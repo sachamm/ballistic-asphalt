@@ -17,9 +17,11 @@ been copied into the scaffold. No rulebook files belong in this repository.
 
 ## Edition decisions
 
-Classic is the proposed first profile. Confirm the precise publication and edition
-before implementing its numeric procedures. Pocket Box and Deluxe support may
-need separate profiles. Unresolved differences belong here rather than being guessed.
+The first profile uses **Car Wars Classic, 2014**, the publisher's 64-page PDF:
+https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf
+
+Printed page numbers match PDF page numbers. The reference is kept outside Git.
+Pocket Box and Deluxe procedures are not silently mixed into this profile.
 
 ## Implementation references
 
@@ -28,4 +30,13 @@ the original function or data file implementing it, and behavioral checks. Recor
 mechanics as formulas, values, or concise original descriptions. Do not transcribe
 publisher explanations, crash narratives, worked examples, or equipment prose.
 
-No mechanics have been implemented yet.
+| Procedure | Pages | Original implementation | Behavioral checks |
+| --- | --- | --- | --- |
+| Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
+| Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
+
+Movement distances are generated mathematically using a repeating phase order.
+Control thresholds are numeric functional relationships; no table artwork,
+explanatory prose or crash narratives are reproduced.

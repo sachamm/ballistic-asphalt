@@ -1,0 +1,74 @@
+import { finite, choice, clamp, nonnegative } from "./validation.mjs";
+
+export const PHASES = 5;
+const ORDER = [0, 2, 4, 1, 3];
+
+// Classic pp. 7-8. Distances are tabletop inches, not real-world miles.
+export function movementSchedule(speed) {
+  finite(speed, "Speed", { min: -300, max: 300 });
+  if (!Number.isInteger(speed / 2.5)) throw new RangeError("Speed must use 2.5 mph steps.");
+  const magnitude = Math.abs(speed);
+  const full = Math.floor(magnitude / 10);
+  const result = Array(5).fill(0);
+  for (let move = 0; move < full; move++) result[ORDER[move % 5]]++;
+  result[ORDER[full % 5]] += (magnitude % 10) / 10;
+  return result;
+}
+
+export function nextPhase({ turn, phase }) {
+  finite(turn, "Turn", { min: 1, integer: true });
+  finite(phase, "Phase", { min: 1, max: 5, integer: true });
+  return phase === 5 ? { turn: turn + 1, phase: 1 } : { turn, phase: phase + 1 };
+}
+
+export function braking(difference) {
+  finite(difference, "Deceleration", { min: 0, max: 45 });
+  const amount = Math.ceil(difference / 5) * 5;
+  return {
+    difficulty: amount <= 10 ? 0 : amount <= 25 ? (amount - 10) / 5 : (amount - 20) / 2.5 + 1,
+    tireDamage: amount < 35 ? "0" : amount === 35 ? "2" : amount === 40 ? "1d6" : "1d6+3"
+  };
+}
+
+export function changeSpeed({ speed, target, acceleration, topSpeed, changed = false, stoppedTurn = false }) {
+  movementSchedule(speed); movementSchedule(target);
+  nonnegative(acceleration, "Acceleration"); nonnegative(topSpeed, "Top speed");
+  if (changed) throw new Error("Speed has already changed this turn.");
+  if (speed * target < 0 || (speed === 0 && target < 0 && !stoppedTurn)) {
+    throw new Error("Stop for a complete turn before reversing direction.");
+  }
+  const limit = target < 0 ? topSpeed / 5 : topSpeed;
+  if (Math.abs(target) > limit && Math.abs(target) > Math.abs(speed)) throw new Error("Speed exceeds the powered limit.");
+  const difference = Math.abs(target) - Math.abs(speed);
+  if (difference > acceleration) throw new Error("Acceleration limit exceeded.");
+  return { speed: target, changed: true, ...braking(Math.max(0, -difference)) };
+}
+
+export function maneuverDifficulty({ kind, angle = 0, distance = 0.25, reverse = false, road = 0 }) {
+  choice(kind, ["straight", "bend", "drift", "swerve", "pivot"], "maneuver");
+  finite(angle, "Angle", { min: -360, max: 360 }); finite(road, "Road modifier", { integer: true });
+  let difficulty = 0;
+  if (["bend", "swerve"].includes(kind)) {
+    if (Math.abs(angle) > 90 || angle === 0) throw new RangeError("Bends require an angle greater than zero and at most 90 degrees.");
+    difficulty = Math.ceil(Math.abs(angle) / 15) + (kind === "swerve" ? 1 : 0);
+  }
+  if (kind === "drift") {
+    finite(Math.abs(distance), "Drift", { min: Number.EPSILON, max: 0.5 });
+    difficulty = Math.abs(distance) <= 0.25 ? 1 : 3;
+  }
+  return kind === "straight" ? 0 : Math.max(0, difficulty + (reverse ? 1 : 0) + road);
+}
+
+export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { distance, kind = "straight", speed }) {
+  nonnegative(allowance, "Allowance"); nonnegative(spent, "Spent movement");
+  finite(distance, "Distance", { min: 0.25 });
+  if (spent + distance > allowance + 1e-8) throw new Error("This phase has insufficient movement remaining.");
+  if (kind !== "straight") {
+    if (maneuvered) throw new Error("Only one maneuver is allowed per phase.");
+    if (kind === "pivot" ? Math.abs(speed) !== 5 || distance !== 0.25 : distance !== 1) {
+      throw new Error("This maneuver requires an ordinary one-inch move; pivots require 5 mph and a quarter-inch move.");
+    }
+    if (kind !== "pivot" && Math.floor(allowance) - spent < 1) throw new Error("The fractional move must remain straight.");
+  }
+  return { allowance, spent: clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
+}
