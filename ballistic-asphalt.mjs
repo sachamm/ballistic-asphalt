@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
 import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
 

@@ -4,7 +4,7 @@
   "private": true,
   "description": "An independent, unofficial implementation of classic Car Wars for Foundry VTT.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "engines": { "node": ">=22" },
   "scripts": { "check": "node scripts/check.mjs" }
 }

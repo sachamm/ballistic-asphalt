@@ -1,8 +1,8 @@
 # Release policy
 
 Agreed with Sacha on 2026-12-02. This records the intended process; it does not
-configure hosting, packaging, automation, or publication. The license remains
-undecided until Sacha chooses it; see [licensing](licensing.md).
+configure hosting, packaging, automation, or publication. Sacha selected
+GPL-3.0-only on 2026-12-02; see [licensing](licensing.md).
 
 ## Development and release stages
 
@@ -31,14 +31,17 @@ explicit throughout development.
 
 ## Packaging and hosting
 
-Use GitHub Releases for public distribution once hosting is configured and the
-licensing decision is complete. Publish an installable ZIP, `system.json`,
-checksums, and release notes for each version.
+Use GitHub Releases for public distribution once hosting is configured. Publish
+an installable ZIP, `system.json`, a matching corresponding-source archive,
+checksums, and release notes for each version. The source archive must come from
+the same identified commit as the tested package and include the source, notices,
+and any scripts and configuration needed to build it.
 
 Keep native ES modules. Packaging should copy an explicit list of runtime files
 and required notices into the archive and validate its contents; do not introduce
 compilation or bundling without a demonstrated need. Place `system.json` at the
-archive root. Exclude Git metadata, local configuration, credentials, rulebook
+archive root, and include LICENSE and the applicable copyright and license
+notices. Exclude Git metadata, local configuration, credentials, rulebook
 references, worlds, test output, and other development runtime files.
 
 Use version-specific archive URLs. Configure stable and testing manifest URLs as
@@ -68,7 +71,8 @@ Before publishing:
 - Record the exact Foundry build and actual results. Set `compatibility.verified`
   only after testing that build; do not imply support for untested generations.
 - Check the packaged content against the project's provenance and licensing rules.
-  Include required license notices once the license is selected.
+  Include LICENSE, required notices, and matching corresponding source under
+  GPL-3.0-only. Verify that the source archive matches the packaged version.
 
 Release notes describe player-visible changes, supported rules and editions,
 known limitations, the tested Foundry build, and any migration or backup
@@ -85,8 +89,8 @@ this policy.
 
 Examples include publishing an untested archive, automatically releasing every
 commit, sending alpha builds to the stable channel, replacing published assets,
-claiming untested compatibility, or distributing publicly before the licensing
-decision is complete.
+claiming untested compatibility, or distributing without the required license
+notices and corresponding source.
 
 An explicit later instruction can authorize an exception or revise this policy.
 Record whether the change is temporary or permanent and its scope and reason;

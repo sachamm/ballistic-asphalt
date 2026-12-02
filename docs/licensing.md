@@ -5,9 +5,52 @@ for Foundry VTT. It is not affiliated with or endorsed by Steve Jackson Games.
 Car Wars identifies the game this project supports; its trademarks and publisher
 materials are not project-owned assets.
 
-The license for this project's original code and assets has not been selected.
-This scaffold grants no open-source license by implication. Choose a license before
-public distribution; a code license would cover only material we own or can license.
+## Project license
+
+Sacha selected the GNU General Public License, version 3, on 2026-12-02.
+The SPDX identifier is `GPL-3.0-only`: version 3 applies, without an automatic
+grant to use later GPL versions. The full, unmodified license is in
+[LICENSE](../LICENSE).
+
+Copyright (C) 2026 Sacha.
+
+Unless separately identified, the project's original code, documentation, and
+assets are free software/material that you may redistribute and modify under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License.
+
+This project is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+A copy of the GNU General Public License accompanies this project. It is also
+available at <https://www.gnu.org/licenses/gpl-3.0.html>.
+
+Commercial use and distribution are allowed under the license. Distributed
+modified versions must follow the GPL's source, notice, and licensing requirements;
+modifications kept private do not have to be published merely because they exist.
+See the [GNU GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html).
+
+## Scope and distribution
+
+The grant applies only to rights held by the project's contributors. It does not
+license Steve Jackson Games' text, art, trademarks, or other publisher-owned
+material, or Foundry VTT itself. Separately identified third-party material and
+license texts retain their own terms. No additional linking exception is granted.
+
+Preserve copyright, license, and warranty notices, and identify distributed
+modifications as required by the GPL. Ship LICENSE with every installable package.
+Provide the complete corresponding source for that exact release, including any
+scripts and configuration needed to build it, alongside the installable archive.
+The [release policy](releasing.md) records this requirement; a different branch's
+current source is not a substitute for the matching release source.
+
+Future contributions to original project material must be under GPL-3.0-only
+unless Sacha explicitly approves a compatible, separately documented component.
+Do not import material merely because another game system uses the GPL: confirm
+the actual provenance and permissions for each imported component.
+
+## Publisher material and provenance
 
 Implement mechanics in original code and explain them in original prose. Keep
 publisher text, scans, artwork, logos, and setting fiction out of the repository.

@@ -33,8 +33,12 @@ blanket exclusion to rules or tables.
 - Keep credentials, local runtime configuration, worlds, and generated output out
   of Git. No remote publication or deployment is implied by local setup.
 
-The source license is undecided. Do not invent a reuse grant for this project or
-assume another system's license applies.
+The project's original code, documentation, and assets use GPL-3.0-only, selected
+by Sacha on 2026-12-02. See LICENSE and docs/licensing.md. Preserve license and
+copyright notices, include the license and matching corresponding source with
+releases, and retain any separately identified third-party terms. This license
+does not grant rights to publisher material or Foundry itself. Do not change the
+license or add a linking exception without Sacha's explicit instruction.
 
 ## Releases and deviation reminders
 

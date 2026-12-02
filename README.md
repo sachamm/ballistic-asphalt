@@ -47,5 +47,16 @@ also records milestone expectations, update channels, and deviation reminders.
 ## Sources and licensing
 
 See [rule source decisions](docs/rules-sources.md) and [licensing](docs/licensing.md).
-No code or assets from Foundry-Car-Wars-Deluxe are included. The license for our
-original work is undecided; no public hosting or release URLs are configured.
+No code or assets from Foundry-Car-Wars-Deluxe are included. No public hosting or
+release URLs are configured.
+
+Copyright (C) 2026 Sacha.
+
+Unless separately identified, the project's original code, documentation, and
+assets are licensed under the GNU General Public License, version 3 only
+(`GPL-3.0-only`). You may redistribute and modify them under those terms.
+The project is provided without warranty, including any implied warranty of
+merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
+for the full terms and [licensing](docs/licensing.md) for scope and source
+distribution requirements. Publisher material and Foundry itself are not covered
+by this grant.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 const { NumberField, StringField, SchemaField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({

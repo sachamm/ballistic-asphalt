@@ -42,7 +42,8 @@ and manually editable resources are a development foundation, not the final scop
 
 - Follow the agreed [release policy](releasing.md); public releases are deliberate
   milestones after packaging and live testing.
-- Choose the license for original code/assets.
+- GPL-3.0-only was selected for original code, documentation, and assets on
+  2026-12-02; include LICENSE, required notices, and matching release source.
 - Review bundled content and compatibility wording for the actual release contents.
 - Provide original icons, instructions, examples, accessibility checks, migration
   coverage, packaging, and installation/release URLs once hosting is selected.
