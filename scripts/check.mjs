@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { dirname, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const files = [];
+
+async function collect(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if ([".git", "node_modules", "dist", "coverage", ".runtime"].includes(entry.name)) continue;
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) await collect(path);
+    else if (entry.isFile()) files.push(path);
+  }
+}
+
+async function checkFile(path) {
+  const local = relative(root, path);
+  assert(local !== ".." && !local.startsWith(`..${sep}`), `Path escapes project: ${path}`);
+  assert((await stat(path)).isFile(), `Missing file: ${local}`);
+}
+
+await collect(root);
+for (const path of files.filter(path => path.endsWith(".json"))) {
+  JSON.parse(await readFile(path, "utf8"));
+}
+
+const manifest = JSON.parse(await readFile(resolve(root, "system.json"), "utf8"));
+const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+assert.equal(manifest.id, "ballistic-asphalt");
+assert.equal(manifest.version, pkg.version, "Package and system versions differ");
+assert.equal(manifest.compatibility.minimum, "14");
+assert.deepEqual(Object.keys(manifest.documentTypes.Actor).sort(), ["driver", "vehicle"]);
+assert.deepEqual(Object.keys(manifest.documentTypes.Item).sort(), ["component", "weapon"]);
+for (const asset of [
+  ...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(language => language.path)
+]) await checkFile(resolve(root, asset));
+
+const modules = files.filter(path => path.endsWith(".mjs"));
+for (const path of modules) {
+  const result = spawnSync(process.execPath, ["--check", path], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  const source = await readFile(path, "utf8");
+  for (const match of source.matchAll(/\bfrom\s+["'](\.[^"']+)["']/g)) {
+    await checkFile(resolve(dirname(path), match[1]));
+  }
+  for (const match of source.matchAll(/template:\s*["']systems\/ballistic-asphalt\/([^"']+)["']/g)) {
+    await checkFile(resolve(root, match[1]));
+  }
+}
+
+console.log(`Checked ${files.filter(path => path.endsWith(".json")).length} JSON files, ${modules.length} JavaScript modules, manifest assets, imports, and template paths.`);

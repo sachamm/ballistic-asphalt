@@ -1,0 +1,37 @@
+<section class="record-body">
+  <fieldset {{#unless editable}}disabled{{/unless}}>
+    <label class="record-name">
+      <span>{{localize "BA.Name"}}</span>
+      <input type="text" name="name" value="{{name}}" required>
+    </label>
+    <div class="record-groups">
+      {{#each groups}}
+      <fieldset>
+        <legend>{{label}}</legend>
+        {{#each fields}}
+        <label class="record-field">
+          <span>{{label}}</span>
+          <input type="{{type}}" name="{{name}}" value="{{value}}" min="{{min}}" step="{{step}}">
+        </label>
+        {{/each}}
+      </fieldset>
+      {{/each}}
+    </div>
+    <label class="record-notes">
+      <span>{{localize "BA.Notes"}}</span>
+      <textarea name="system.notes" rows="4">{{notes}}</textarea>
+    </label>
+  </fieldset>
+  {{#if hasEquipment}}
+  <section class="record-equipment">
+    <h2>{{localize "BA.Equipment"}}</h2>
+    <ul>
+      {{#each equipment}}
+      <li><button type="button" data-action="editItem" data-item-id="{{id}}">{{name}}</button></li>
+      {{else}}
+      <li>{{localize "BA.NoEquipment"}}</li>
+      {{/each}}
+    </ul>
+  </section>
+  {{/if}}
+</section>

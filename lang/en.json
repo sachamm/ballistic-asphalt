@@ -1,0 +1,34 @@
+{
+  "TYPES": {
+    "Actor": { "vehicle": "Vehicle", "driver": "Driver" },
+    "Item": { "weapon": "Weapon", "component": "Component" }
+  },
+  "BA": {
+    "Sheet": "Ballistic Asphalt record",
+    "Name": "Name",
+    "Notes": "Notes",
+    "Current": "Current",
+    "Maximum": "Maximum",
+    "Movement": "Movement",
+    "Speed": "Speed (mph)",
+    "Handling": "Handling",
+    "Armor": {
+      "front": "Front armor", "rear": "Rear armor", "left": "Left armor",
+      "right": "Right armor", "top": "Top armor", "underbody": "Underbody armor"
+    },
+    "Skills": "Skills",
+    "Driving": "Driving",
+    "Gunnery": "Gunnery",
+    "Health": "Health",
+    "Construction": "Construction",
+    "Weight": "Weight (lb)",
+    "Cost": "Cost ($)",
+    "Spaces": "Spaces",
+    "Durability": "Durability",
+    "Weapon": "Weapon",
+    "Damage": "Damage formula",
+    "Ammunition": "Ammunition",
+    "Equipment": "Installed equipment",
+    "NoEquipment": "Drag weapon or component Items onto this vehicle."
+  }
+}
