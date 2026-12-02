@@ -40,6 +40,8 @@ and manually editable resources are a development foundation, not the final scop
 
 ## 5. Release preparation
 
+- Follow the agreed [release policy](releasing.md); public releases are deliberate
+  milestones after packaging and live testing.
 - Choose the license for original code/assets.
 - Review bundled content and compatibility wording for the actual release contents.
 - Provide original icons, instructions, examples, accessibility checks, migration

@@ -35,3 +35,17 @@ blanket exclusion to rules or tables.
 
 The source license is undecided. Do not invent a reuse grant for this project or
 assume another system's license applies.
+
+## Releases and deviation reminders
+
+Follow [the release policy](docs/releasing.md), agreed with Sacha on 2026-12-02.
+Read it before changing packaging, update channels, versioning, compatibility
+claims, or release automation, and before publishing a release.
+
+Sacha explicitly wants a prompt when a requested action would deviate from this
+policy. Identify the specific departure, explain its practical consequence, and
+ask whether it is intentional before taking the affected release action. Continue
+unaffected work. Routine work within the policy does not need extra approval.
+Honor an explicitly authorized exception without asking again for the same action;
+record its scope and reason in the release notes or policy as appropriate. Distinguish
+a one-time exception from a permanent policy change.

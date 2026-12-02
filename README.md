@@ -37,6 +37,13 @@ Its separate runtime directory is reserved under
 `C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\project-setup`.
 See the development instructions for the outstanding live smoke test.
 
+## Release process
+
+Follow [the release policy](docs/releasing.md): task branch, reviewed integration
+into `main`, packaged candidate, isolated Foundry testing, then deliberate
+publication. Development commits do not automatically become releases. The policy
+also records milestone expectations, update channels, and deviation reminders.
+
 ## Sources and licensing
 
 See [rule source decisions](docs/rules-sources.md) and [licensing](docs/licensing.md).
