@@ -18,3 +18,13 @@ crash effect descriptors, rectangular counter geometry and arc tests.
 
 Validation: `node --test tests/*.test.mjs`, followed by `node scripts/check.mjs`.
 Live integration and the remaining roadmap stages are still in progress.
+
+## Combat and construction engine
+
+Implemented attack modifiers, per-weapon/crew firing limits, ablative and metal
+armor, laser reflection, internal damage layers, fire and extinguishers, collision
+damage and final speeds, car/cycle/trike construction, tires, armor, loaded
+ammunition, budgets, turret limits and powered performance.
+
+Thirteen behavioral tests pass. Added a repository-content boundary check and a
+comparison against external reference text for copied twelve-word prose runs.

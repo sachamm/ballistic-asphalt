@@ -11,3 +11,7 @@ playwright-report/
 Thumbs.db
 .runtime/
 *.local.json
+*.pdf
+*.epub
+*.zip
+reference/
