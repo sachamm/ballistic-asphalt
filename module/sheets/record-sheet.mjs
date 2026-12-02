@@ -89,7 +89,8 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),modifier:this._input("modifier",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true)});},
+        automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer")});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB")});},
         removeItem: async function(event,target) {if(!this.isEditable||encounter().active)return ui.notifications.warn("Remove equipment between encounters.");await this.document.deleteEmbeddedDocuments("Item",[target.dataset.itemId]);}
@@ -128,7 +129,7 @@ function recordSheet(Base) {
           label: game.i18n.localize(group.label),
           fields: group.rows.map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
-            value: foundry.utils.getProperty(document.system, path)
+            value: foundry.utils.getProperty(document.system, path),readonly:state.active&&!game.user.isGM
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",

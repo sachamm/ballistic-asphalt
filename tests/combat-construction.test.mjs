@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackModifiers, attackResult, effectiveTargetSpeed, spendShot, penetrateArmor, damageLayers, fireEndTurn } from "../module/rules/combat.mjs";
+import { attackModifiers, attackResult, effectiveTargetSpeed, spendShot, penetrateArmor, damageLayers, fireEndTurn, interiorDamage } from "../module/rules/combat.mjs";
 import { collisionResult, damageModifier, temporarySpeed } from "../module/rules/collision.mjs";
 import { performance, construction } from "../module/rules/construction.mjs";
 
@@ -35,6 +35,14 @@ test("projectiles pass inward; collision damage is shared across exposed compone
 test("fire extinguishes before damage, and explosion requires an active fire", () => {
   assert.deepEqual(fireEndTurn({burning: true,extinguisher: 3,extinguisherRoll: 3,explosive: true,explosionRoll: 1}), {burning: false,extinguished: true,damage: 0,exploded: false});
   assert.equal(fireEndTurn({burning: true,explosive: true,explosionRoll: 1}).exploded, true);
+});
+test("side impacts choose an internal compartment, while rams share by compartment first",()=>{
+  const layers={near:[],locations:[[{id:"plant",value:8}],[{id:"driver",value:3},{id:"gunner",value:3}],[{id:"cargo",value:0}]],far:[],sideHit:true};
+  assert.deepEqual(interiorDamage(3,layers,{location:1,selections:[0,0,1]}).changes,[{id:"gunner",value:0}]);
+  const ram=interiorDamage(9,layers,{collision:true});
+  assert.equal(ram.changes.find(change=>change.id==="plant").value,5);
+  assert.equal(ram.changes.find(change=>change.id==="driver").value,1);
+  assert.equal(ram.remaining,3);
 });
 test("collision damage uses opposing weight and the post-impact speed relationship", () => {
   assert.equal(damageModifier(6600), 1); assert.equal(damageModifier(2300), 2/3);

@@ -45,3 +45,19 @@ template compiles with Foundry's installed Handlebars and escapes user text.
 The isolated localhost instance is staged on port 30140 and requires license-key
 activation. No license key or campaign data has been copied. Browser smoke testing
 is pending activation. Additional edge-case hardening is in progress.
+
+## Gameplay hardening and practice scene
+
+Added swept counter contact, side-compartment damage distribution, opposite-side
+armor, individual tire and turret attacks, pending roll/vault consequences,
+reverse-stop timing, movement ordering, full-phase movement checks, consecutive
+turn sustained fire, linked volleys, scheduled automatic fire, mine/spike/oil
+contact, smoke/paint visibility and persistent paint effects. Commands authorize
+the authenticated Foundry hook initiator, never a claimed message author.
+
+Twenty-six tests pass, including an entire deterministic two-car duel through
+weapon disablement across repeated turns. This exercises the real gameplay
+service with a document adapter; it is not a multiplayer browser test.
+
+Added a settings menu that creates original practice vehicles, drivers and an
+arena. The source license remains undecided at the user's request.

@@ -22,6 +22,8 @@ test("speed and maneuver budgets enforce per-turn and fractional restrictions", 
   assert.throws(() => changeSpeed({speed: 30,target: 40,acceleration: 5,topSpeed: 100}));
   assert.throws(() => changeSpeed({speed: 0,target: -5,acceleration: 5,topSpeed: 100}));
   assert.equal(maneuverDifficulty({kind: "bend",angle: -31,reverse: true}), 4);
+  assert.equal(maneuverDifficulty({kind: "drift",distance: 1,drift: -0.5}), 3);
+  assert.throws(()=>changeSpeed({speed:0,target:5,acceleration:5,topSpeed:100,previousDirection:-1}));
   assert.throws(() => consumeMovement({allowance: 1.5,spent: 1}, {distance: 1,kind: "bend",speed: 65}));
   assert.throws(() => consumeMovement({allowance: 2,spent: 1,maneuvered: true}, {distance: 1,kind: "bend",speed: 60}));
 });

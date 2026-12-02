@@ -80,3 +80,20 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
   burning &&= !extinguished;
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll === 1 };
 }
+
+export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = []} = {}) {
+  const changes=[],events=[];
+  const apply=(value,layers,choices=[])=>{const result=damageLayers(value,layers,{collision,selections:choices});changes.push(...result.changes);events.push(...result.events);return result.remaining;};
+  amount=apply(amount,[near],[selections[0]??0]);
+  if(sideHit&&locations.length) {
+    if(collision) {
+      const damage=amount;amount=0;
+      locations.forEach((group,index)=>{const share=Math.floor(damage/locations.length)+(index<damage%locations.length?1:0);amount+=apply(share,[group]);});
+    } else {
+      finite(location,"Internal location",{min:0,max:locations.length-1,integer:true});
+      amount=apply(amount,[locations[location]],[selections[location+1]??0]);
+    }
+  } else amount=apply(amount,locations,selections.slice(1));
+  amount=apply(amount,[far],[selections.at(-1)??0]);
+  return {changes,events,remaining:amount};
+}

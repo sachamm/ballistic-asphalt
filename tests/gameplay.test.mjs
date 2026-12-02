@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { execute, encounter, phaseKey, registerGameplay, designFor } from "../module/services/gameplay.mjs";
 
-const documents=new Map();let saved,sequence=0;
+const documents=new Map();let saved,sequence=0,scene,hooks;
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
 function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
 class Collection extends Array {
@@ -19,17 +19,19 @@ class Document {
 }
 function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
 function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}
-function token(actor,x,y,rotation){const data={id:`t${++sequence}`,documentName:"Token",actor,parent:{id:"scene",grid:{size:100,distance:15}},x,y,rotation,width:0.5,height:1,testUserPermission:user=>actor.testUserPermission(user,"OWNER")};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);return data;}
+function token(actor,x,y,rotation){const data={id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x,y,rotation,width:0.5,height:1,testUserPermission:user=>actor.testUserPermission(user,"OWNER")};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
 function command(action,actor,payload={}){return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);}
 
 beforeEach(()=>{
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.foundry={utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
-  globalThis.game={user:gm,users:{activeGM:gm},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
+  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
   globalThis.canvas={scene:null};globalThis.CONFIG={Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
   globalThis.fromUuid=async uuid=>documents.get(uuid);
-  globalThis.Hooks={on:()=>{}};
+  hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
+  globalThis.ui={notifications:{error:()=>{}}};
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};
 });
 
@@ -70,4 +72,39 @@ test("crew changes are saved and cannot be made during an encounter",async()=>{
   const p=driver("Pilot"),q=driver("Gunner"),a=vehicle("A",p);game.actors.push(p,q,a);
   await command("crew",a,{person:q.id,role:"gunner"});assert.equal(a.system.crew.length,2);
   await command("start");await assert.rejects(command("removeCrew",a,{person:q.id}),/between encounters/);
+});
+test("authenticated command initiator is checked instead of trusting a claimed chat author",async()=>{
+  const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);registerGameplay();
+  const flags={status:"pending",command:{action:"build",actorUuid:car.uuid,payload:{}}};
+  const message={author:gm,getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{flags[key]=value;},update:async update=>{message.content=update.content;flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};
+  hooks.createChatMessage(message,{},observer.id);
+  for(let i=0;i<10&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(flags.status,"failed");assert.equal(car.items.length,0);assert.match(message.content,/own/);
+});
+test("linked weapons consume one crew action but individual ammunition and hit rolls",async()=>{
+  const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ga=await gun(a);await gun(a);for(const weapon of a.items)weapon.system.link="pair";
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
+  assert.equal(saved.pending.length,2);assert.equal(a.items[0].system.ammunition.value,19);assert.equal(a.items[1].system.ammunition.value,19);
+  assert.equal(p.system.lastFired,"duel:1");
+});
+test("automatic fire consumes ammunition at turn end without a second crew action",async()=>{
+  const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a);token(a,0,400,0);token(b,0,0,180);await command("start");
+  await command("automatic",a,{itemId:weapon.id,person:p.id});
+  for(let phase=1;phase<=5;phase++)await command("next");
+  assert.equal(weapon.system.ammunition.value,19);assert.equal(b.system.armor.front.value,17);assert.equal(saved.turn,2);
+});
+test("a complete deterministic practice duel persists through repeated turns",async()=>{
+  const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);await command("build",a);await command("build",b);await command("start");
+  let turns=0;
+  while(ga.system.durability.value>0&&gb.system.durability.value>0&&turns<12){
+    await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
+    await command("attack",b,{tokenUuid:tb.uuid,targetUuid:ta.uuid,itemId:gb.id,side:"front",person:q.id});
+    for(let phase=1;phase<=5;phase++)await command("next");turns++;
+  }
+  assert(turns>5&&turns<12);assert.equal(ga.system.durability.value,0);assert.equal(gb.system.durability.value,0);
+  assert.equal(ga.system.ammunition.value,20-turns);await command("end");assert.equal(saved.active,false);
 });

@@ -40,6 +40,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Armor, internal penetration, fire | 28-31, 48-49 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Collision speeds and opposing mass | 19-21 | module/rules/collision.mjs | tests/combat-construction.test.mjs |
 | Body, chassis, suspension, plant, tires, armor and load limits | 48-54 | module/rules/construction.mjs | tests/combat-construction.test.mjs |
+| Automatic and linked fire; road weapons and clouds | 31-33, 55-58 | module/services/gameplay.mjs, module/rules/hazards.mjs | tests/gameplay.test.mjs, tests/hazards.test.mjs |
 
 Movement distances are generated mathematically using a repeating phase order.
 Control thresholds are numeric functional relationships; no table artwork,
@@ -51,3 +52,8 @@ equipment text, layout, illustrations and stock vehicle designs are not included
 
 The temporary-speed relationship is calculated by rounding the damage-modifier
 ratio to quarters. Maximum powered speed is rounded down in 2.5 mph steps.
+
+Original practice vehicles and the arena are new compositions, not transcribed
+stock vehicles, scenarios or maps. The vehicle and weapon SVGs are authored
+directly as simple geometric shapes. Equipment presets use concise original
+names and bare numerical mechanics, with no publisher catalogue prose.

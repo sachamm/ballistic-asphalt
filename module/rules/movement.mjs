@@ -44,7 +44,7 @@ export function changeSpeed({ speed, target, acceleration, topSpeed, changed = f
   return { speed: target, changed: true, ...braking(Math.max(0, -difference)) };
 }
 
-export function maneuverDifficulty({ kind, angle = 0, distance = 0.25, reverse = false, road = 0 }) {
+export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, reverse = false, road = 0 }) {
   choice(kind, ["straight", "bend", "drift", "swerve", "pivot"], "maneuver");
   finite(angle, "Angle", { min: -360, max: 360 }); finite(road, "Road modifier", { integer: true });
   let difficulty = 0;
@@ -53,8 +53,8 @@ export function maneuverDifficulty({ kind, angle = 0, distance = 0.25, reverse =
     difficulty = Math.ceil(Math.abs(angle) / 15) + (kind === "swerve" ? 1 : 0);
   }
   if (kind === "drift") {
-    finite(Math.abs(distance), "Drift", { min: Number.EPSILON, max: 0.5 });
-    difficulty = Math.abs(distance) <= 0.25 ? 1 : 3;
+    finite(Math.abs(drift), "Drift", { min: Number.EPSILON, max: 0.5 });
+    difficulty = Math.abs(drift) <= 0.25 ? 1 : 3;
   }
   return kind === "straight" ? 0 : Math.max(0, difficulty + (reverse ? 1 : 0) + road);
 }

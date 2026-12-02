@@ -44,9 +44,27 @@ export function targetBearing(source, target) {
   return normalizeAngle(Math.atan2(target.x - source.x, source.y - target.y) * 180 / Math.PI - source.rotation);
 }
 export function inArc(source, target, mount) {
-  if (["turret", "top"].includes(mount)) return true;
+  if (mount === "turret") return true;
   const heading = { front: 0, right: 90, rear: 180, left: 270 }[mount];
   if (heading === undefined) return false;
   const angle = normalizeAngle(targetBearing(source, target) - heading + 180) - 180;
   return Math.abs(angle) <= 45 + 1e-8;
+}
+
+export function sweptPoses(start,end,step=0.05) {
+  const delta=normalizeAngle(end.rotation-start.rotation+180)-180;
+  const count=Math.max(1,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/step),Math.ceil(Math.abs(delta)/5));
+  return Array.from({length:count+1},(_,index)=>{const t=index/count;return{x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,rotation:normalizeAngle(start.rotation+delta*t)};});
+}
+
+export function rayIntersection(origin, polygon) {
+  const direction=vector(origin.rotation),cross=(a,b)=>a.x*b.y-a.y*b.x;
+  let nearest=Infinity;
+  for(let index=0;index<polygon.length;index++) {
+    const a=polygon[index],b=polygon[(index+1)%polygon.length],edge={x:b.x-a.x,y:b.y-a.y},offset={x:a.x-origin.x,y:a.y-origin.y};
+    const denominator=cross(direction,edge);if(Math.abs(denominator)<1e-10)continue;
+    const distance=cross(offset,edge)/denominator,along=cross(offset,direction)/denominator;
+    if(distance>=0&&along>=0&&along<=1)nearest=Math.min(nearest,distance);
+  }
+  return nearest;
 }
