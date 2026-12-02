@@ -1,9 +1,11 @@
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
 import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
+import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
 Hooks.once("init", () => {
+  registerGameplay();
   Object.assign(CONFIG.Actor.dataModels, { vehicle: VehicleData, driver: DriverData });
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
@@ -13,4 +15,11 @@ Hooks.once("init", () => {
   foundry.documents.collections.Items.registerSheet(SYSTEM_ID, BallisticItemSheet, {
     types: ["weapon", "component"], makeDefault: true, label: "BA.Sheet"
   });
+});
+
+Hooks.once("ready",()=>{
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor};
+});
+Hooks.on("preCreateActor",(actor,data)=>{
+  if(actor.type==="vehicle")actor.updateSource({img:"systems/ballistic-asphalt/assets/vehicle.svg",prototypeToken:{name:data.name,actorLink:true,width:0.5,height:1,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg"}}});
 });

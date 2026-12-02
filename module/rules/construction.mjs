@@ -55,8 +55,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
+    const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
@@ -64,6 +66,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   }
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   const errors = [];
+  if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
+  if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");

@@ -1,5 +1,9 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
+import { BODIES, PLANTS, TIRES, FACINGS } from "../rules/construction.mjs";
+import { movementSchedule } from "../rules/movement.mjs";
+import { PRESETS } from "../data/equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -9,7 +13,12 @@ const equipmentGroups = [
   { label: "BA.Construction", rows: [
     ["weight", "BA.Weight", "number", 0, "any"],
     ["cost", "BA.Cost", "number", 0, "any"],
-    ["spaces", "BA.Spaces", "number", 0, "any"]
+    ["spaces", "BA.Spaces", "number", 0, "any"],
+    ["quantity", "Quantity", "number", 1, 1],
+    ["mount", "Weapon facing / turret", "text"],
+    ["location", "equipment / cargo / frontPlant / rearPlant", "text"],
+    ["kind", "Equipment kind", "text"],
+    ["capacity", "Capacity / suppressant threshold", "number", 0, 1]
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }
 ];
@@ -17,22 +26,39 @@ const groupsByType = {
   vehicle: [
     { label: "BA.Movement", rows: [
       ["speed", "BA.Speed", "number", undefined, "any"],
-      ["handling", "BA.Handling", "number", undefined, 1]
+      ["handling", "BA.Handling", "number", -6, 1],
+      ["handlingClass", "Handling class", "number", undefined, 1],
+      ["acceleration", "Acceleration (mph)", "number", 0, 2.5],
+      ["topSpeed", "Top speed (mph)", "number", 0, 2.5]
     ] },
     ...["front", "rear", "left", "right", "top", "underbody"].map(side => ({
-      label: `BA.Armor.${side}`, rows: resourceRows(`armor.${side}`)
-    }))
+      label: `BA.Armor.${side}`, rows: [...resourceRows(`armor.${side}`),
+        [`armor.${side}.metal`, "Metal current", "number", 0, 1],
+        [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]]
+    })),
+    {label:"Power units",rows:resourceRows("power")}
   ],
   driver: [
     { label: "BA.Skills", rows: [
       ["driving", "BA.Driving", "number", undefined, 1],
       ["gunnery", "BA.Gunnery", "number", undefined, 1]
     ] },
-    { label: "BA.Health", rows: resourceRows("health") }
+    { label: "BA.Health", rows: resourceRows("health") },
+    { label: "Body armor", rows: resourceRows("bodyArmor") },
+    { label: "Aiming aid", rows: [["computer","Computer modifier","number",0,1]] }
   ],
   weapon: [
     ...equipmentGroups,
-    { label: "BA.Weapon", rows: [["damage", "BA.Damage", "text"]] },
+    { label: "BA.Weapon", rows: [
+      ["damage", "BA.Damage", "text"], ["toHit","To-hit threshold","number",2,1],
+      ["maxRange","Maximum range (inches)","number",0,"any"],
+      ["ammoCost","Cost per round","number",0,"any"],
+      ["ammoWeight","Weight per round (lb)","number",0,"any"],
+      ["energyCost","Power units per shot","number",0,1],
+      ["fireModifier","Ignition modifier","number",0,1],
+      ["burnDuration","Ignition duration (turns)","number",0,1],
+      ["link","Linked fire group","text"]
+    ] },
     { label: "BA.Ammunition", rows: resourceRows("ammunition") }
   ],
   component: equipmentGroups
@@ -43,12 +69,30 @@ function recordSheet(Base) {
     static DEFAULT_OPTIONS = {
       classes: ["ballistic-asphalt", "record-sheet"],
       tag: "form",
-      position: { width: 560, height: 700 },
+      position: { width: 720, height: 820 },
       form: { submitOnChange: true, closeOnSubmit: false },
       actions: {
         editItem(event, target) {
           this.document.items?.get(target.dataset.itemId)?.sheet.render({ force: true });
-        }
+        },
+        start: function() {return this._command("start");},
+        next: function() {return this._command("next");},
+        end: function() {return this._command("end");},
+        build: function() {return this._command("build");},
+        speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
+        hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
+        move: function() {return this._command("move",this._moveInput());},
+        crash: function() {return this._command("crash");},
+        skip: function() {return this._command("skipMovement");},
+        preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid()});}catch(error){ui.notifications.error(error.message);}},
+        clearPreview: function() {clearPreview();},
+        install: function() {return this._command("preset",{preset:this._input("preset")});},
+        assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
+        removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),modifier:this._input("modifier",true)});},
+        damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
+        collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB")});},
+        removeItem: async function(event,target) {if(!this.isEditable||encounter().active)return ui.notifications.warn("Remove equipment between encounters.");await this.document.deleteEmbeddedDocuments("Item",[target.dataset.itemId]);}
       }
     };
 
@@ -56,9 +100,25 @@ function recordSheet(Base) {
       record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs" }
     };
 
+    _input(key,numeric=false) {
+      const input=this.element.querySelector(`[data-input="${key}"]`);
+      return numeric?Number(input?.value??0):input?.value??"";
+    }
+    _tokenUuid() {return this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
+    _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),road:this._input("road",true)};}
+    async _command(action,payload={}) {
+      try {await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
+      catch(error){ui.notifications.error(error.message);}
+    }
+
     async _prepareContext(options) {
       const context = await super._prepareContext(options);
       const document = this.document;
+      const vehicle=document.documentName==="Actor"&&document.type==="vehicle";
+      const state=encounter();
+      const active=state.active&&state.participants.includes(document.uuid);
+      const stat=vehicle?designFor(document):null;
+      const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
         editable: this.isEditable,
@@ -72,7 +132,29 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
-        equipment: document.items?.contents.map(item => ({ id: item.id, name: item.name })) ?? []
+        equipment: document.items?.contents.map(item => ({ id: item.id, name: item.name,weapon:item.type==="weapon",mount:item.system.mount,ammo:item.system.kind==="laser"?"power":item.system.ammunition?.value,durability:item.system.durability.value,automatic:item.system.automatic })) ?? [],
+        vehicle, gm:game.user.isGM, active, encounterActive:state.active,
+        phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
+        spent:active&&document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0,
+        pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
+        burning:document.system.burning, destroyed:document.system.destroyed,
+        stats:stat, tires:vehicle?document.system.tires.map(tire=>({label:tire.label,value:tire.value,max:tire.max})):[],
+        crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
+        people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
+        presets:Object.entries(PRESETS).map(([value,preset])=>({value,label:preset.name})),
+        facings:FACINGS.map(value=>({value,label:value})),
+        designChoices:vehicle?[
+          {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
+          {name:"chassis",label:"Chassis",options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
+          {name:"suspension",label:"Suspension",options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
+          {name:"plant",label:"Power unit",options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
+          {name:"tire",label:"Tire",options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
+          {name:"armorType",label:"Armor material",options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
+        ]:[],
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
+        design:vehicle?document.system.design:null,
+        weapon:document.documentName==="Item"&&document.type==="weapon",
+        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst"].map(name=>({name,checked:document.system[name]})):[]
       };
     }
   };

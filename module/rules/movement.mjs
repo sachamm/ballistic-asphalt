@@ -30,11 +30,11 @@ export function braking(difference) {
   };
 }
 
-export function changeSpeed({ speed, target, acceleration, topSpeed, changed = false, stoppedTurn = false }) {
+export function changeSpeed({ speed, target, acceleration, topSpeed, changed = false, stoppedTurn = false, previousDirection = 1 }) {
   movementSchedule(speed); movementSchedule(target);
   nonnegative(acceleration, "Acceleration"); nonnegative(topSpeed, "Top speed");
   if (changed) throw new Error("Speed has already changed this turn.");
-  if (speed * target < 0 || (speed === 0 && target < 0 && !stoppedTurn)) {
+  if (speed * target < 0 || (speed === 0 && target !== 0 && Math.sign(target) !== previousDirection && !stoppedTurn)) {
     throw new Error("Stop for a complete turn before reversing direction.");
   }
   const limit = target < 0 ? topSpeed / 5 : topSpeed;
