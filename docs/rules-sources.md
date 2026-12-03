@@ -998,6 +998,30 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Backpack storage and access
+
+Rendered Classic p. 45 supplies the $40 pack, separate five-GE contents limit,
+zero bulk when worn and five GE when carried by hand. Putting it on or taking it
+off uses the character's firing action. Contents can change only while the pack
+is laid down, with an actual d6 determining the seconds required. Each second
+is five phases; unfinished access retains the prior item position. Gear condition
+and ammunition remain unchanged. Packed weapons cannot fire, serve as clubs or
+reload, and packed spares must be retrieved before use. Records cannot be deleted
+while stored or while a backpack contains them.
+
+This profile includes hand weapons and their spare ammunition within the pack's
+hand-weapon allowance; it does not extend that wording to medical kits, power
+packs or arbitrary gear. It permits one worn backpack. Combat use is implemented
+for pedestrians; storage on a vehicle floor is arranged between encounters.
+Laying a pack down records its scene and position. Pickup and content changes
+require an adjacent occupied quarter-inch square with no intervening wall;
+this reach convention follows the existing personal-equipment workflow rather
+than inventing ranged retrieval. Position is rechecked when timed access ends,
+and relocation, incapacitation or a new encounter cancels incomplete access.
+Between encounters the completed access records its actual elapsed die result.
+Backpacks have an availability marker, not an invented damage-point rating.
+Battle vests, their slots and armored interception remain separate work.
+
 ## Portable extinguishers
 
 Rendered Classic p. 46 supplies $150, three GE, twenty uses, the $20 refill,

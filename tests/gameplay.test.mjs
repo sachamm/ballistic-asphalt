@@ -60,6 +60,27 @@ function roadDrawing(data) {
   scene.drawings.push(drawing);return drawing;
 }
 
+test("backpack storage persists timed access and prevents firing or removing packed weapons",async()=>{
+  const p=driver("Backpack wearer"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);rifle.system.ammunition.value=9;
+  await command("movePersonalStorage",p,{itemId:rifle.id,packId:pack.id});assert.equal(rifle.system.storedIn,pack.id);
+  await assert.rejects(command("removePersonal",p,{itemId:pack.id}),/Empty the backpack/);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("start");
+  await assert.rejects(command("personalAttack",p,{itemId:rifle.id,targetUuid:target.uuid}),/Retrieve this weapon/);
+  await assert.rejects(command("movePersonalStorage",p,{itemId:rifle.id,packId:""}),/Lay the backpack/);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});await assert.rejects(command("movePersonalStorage",p,{itemId:rifle.id,packId:""}),/firing action/);
+  await phases(5);const report=await command("movePersonalStorage",p,{itemId:rifle.id,packId:""});assert.match(report,/die 3; completes in 15 phases/);
+  await assert.rejects(command("skillCheck",p,{skill:"paramedic"}),/equipment action/);await phases(14);assert.equal(rifle.system.storedIn,pack.id);await command("next");assert.equal(rifle.system.storedIn,"");assert.equal(rifle.system.ammunition.value,9);assert.deepEqual(p.system.personalOperation,{});
+});
+
+test("backpack pickup checks the saved scene position and timed access cancels after relocation",async()=>{
+  const p=driver("Backpack owner");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const foot=token(p,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("start");
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});await phases(5);foot.x=200;await assert.rejects(command("changeBackpack",p,{itemId:pack.id,mode:"worn"}),/Stand beside/);foot.x=0;
+  await command("movePersonalStorage",p,{itemId:rifle.id,packId:pack.id});foot.x=200;const report=await phases(15);assert.match(report,/backpack access cancelled/);assert.equal(rifle.system.storedIn??"","");assert.deepEqual(p.system.personalOperation,{});
+});
+
 beforeEach(()=>{
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.foundry={data:{operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};

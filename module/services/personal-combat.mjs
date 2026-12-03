@@ -29,6 +29,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   }
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
+  if(data?.storedIn)throw new Error("Retrieve this weapon from its backpack before firing.");
   if(weapon?.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")throw new Error("Choose a supported personal weapon.");
   if((data.quantity??1)!==1)throw new Error("Use individual weapon records.");
   if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))throw new Error("Use a whole number or Nd6 damage formula.");

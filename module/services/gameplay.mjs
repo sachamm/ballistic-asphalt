@@ -37,6 +37,7 @@ import {meleeAttack} from "./melee.mjs";
 import {wearPersonalArmor,wearFireSuit} from "./personal-armor.mjs";
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 import {wornFireSuit} from "../rules/fire-suits.mjs";
+import {changeBackpack,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
@@ -438,7 +439,7 @@ async function startEncounter(user) {
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true});}
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -520,7 +521,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await expireMedical(state));
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
-    const gear=await finishPersonalGear(person,state);if(gear)summaries.push(gear);
+    const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
@@ -560,6 +561,8 @@ export async function execute({action,actorUuid,payload={}},user) {
   const actor=await fromUuid(actorUuid);
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
+  if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
+  if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);

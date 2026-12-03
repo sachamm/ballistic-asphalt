@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {finite,choice} from "./validation.mjs";
+export const backpackItem=item=>item.system.personal&&item.system.kind==="personalBackpack";
+export const packable=item=>item.system.personal&&(item.type==="weapon"||["personalClip","personalShell"].includes(item.system.kind));
+export const itemBulk=item=>finite(item.system.ge??0,"Equipment bulk",{min:0})*finite(item.system.quantity??1,"Quantity",{min:1,integer:true});
+export function validatePersonalStorage(items) {
+  for(const item of items.filter(item=>item.system.storedIn)) {
+    const pack=items.find(pack=>pack.id===item.system.storedIn);
+    if(!pack||!backpackItem(pack)||!packable(item)||pack.system.storedIn)throw new Error("Repair the invalid backpack contents before using this loadout.");
+  }
+  for(const pack of items.filter(backpackItem)) {
+    choice(pack.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position");
+    if((pack.system.quantity??1)!==1)throw new Error("Track backpacks as individual equipment records.");
+    if(items.filter(item=>pack.id&&item.system.storedIn===pack.id).reduce((sum,item)=>sum+itemBulk(item),0)>5)throw new Error("A backpack holds at most five GE of hand weapons and ammunition.");
+  }
+}
+export function backpackBulk(item) {return choice(item.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position")==="carried"?5:0;}
+export function storageMove(items,itemId,packId) {
+  const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
+  if(!item||!packable(item)||packId&&(!pack||!backpackItem(pack)))throw new Error("Choose a hand weapon or ammunition and an owned backpack.");
+  if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
+  for(const container of [old,pack].filter(Boolean))if(container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");
+  const proposed=items.map(entry=>entry.id===itemId?{...entry,system:{...entry.system,storedIn:packId??""}}:entry);
+  validatePersonalStorage(proposed);return {item,pack,old,proposed};
+}

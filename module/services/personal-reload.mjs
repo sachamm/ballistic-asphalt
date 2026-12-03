@@ -25,6 +25,7 @@ function canHelp(person,helper,state,tokenPose) {
 }
 function reloadParts(person,operation) {
   const weapon=person.items.get(operation.weapon),clip=person.items.get(operation.clip);
+  if(weapon?.system.storedIn||clip?.system.storedIn)throw new Error("Retrieve the weapon and spare from their backpacks before reloading.");
   if(weapon?.type!=="weapon"||!weapon.system.personal||weapon.system.durability.value<=0||!clip?.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))throw new Error("The weapon or loaded spare is unavailable.");
   const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
   if(clip.system.personalProfile!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
@@ -48,7 +49,7 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
 }
 export async function finishPersonalReload(person,state,{tokenPose,reset=false}={}) {
-  const operation=person.system.personalOperation??{};if(operation.kind==="portableKit"||!operation.encounter||operation.owner!==person.uuid)return;
+  const operation=person.system.personalOperation??{};if(operation.kind||!operation.encounter||operation.owner!==person.uuid)return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   const helper=operation.helper?await fromUuid(operation.helper):null;
   let report;

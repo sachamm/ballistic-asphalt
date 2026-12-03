@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {finishPersonalStorage} from "./personal-storage.mjs";
 import {portableKitBulk} from "../rules/personal-gear.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -28,8 +29,8 @@ export async function changePortableKit(actor,payload,state,user,{assertMovement
   await actor.update({"system.personalOperation":replace({kind:"portableKit",owner:actor.uuid,encounter:state.id,item:kit.id,mode:payload.mode,previous:kit.system.wearMode,at:phaseStamp(state)+10}),"system.lastFired":`${state.id}:${state.turn}`,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   return `${actor.name}: changing ${kit.name} to ${payload.mode}; completes in ten phases, retaining its old bulk and protection until then.`;
 }
-export async function finishPersonalGear(actor,state,{reset=false}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind!=="portableKit")return;
+export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={}) {
+  const operation=actor.system.personalOperation??{};if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,state,{reset,tokenPose});if(operation.kind!=="portableKit")return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   let report;
   try {

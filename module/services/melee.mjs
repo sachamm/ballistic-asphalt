@@ -26,6 +26,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks contact.");
   const posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
   const mode=choice(payload.mode??"fist",["fist","carriedWeapon","object"],"melee object"),held=mode==="carriedWeapon"?actor.items.get(payload.itemId):null;
+  if(held?.system.storedIn)throw new Error("Retrieve this weapon from its backpack before using it.");
   if(mode==="carriedWeapon"&&(held?.type!=="weapon"||!held.system.personal))throw new Error("Select a carried hand weapon to use as a club.");
   if(mode==="object"&&(!user.isGM||payload.objectAvailable!==true))throw new Error("The GM must confirm an available rock or other heavy object.");
   if(!person&&(mode==="fist"||previous.vehicles>=1))throw new Error(mode==="fist"?"An object is required to strike vehicle armor.":"Only one improvised strike against a vehicle is allowed per turn.");

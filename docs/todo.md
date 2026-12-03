@@ -116,6 +116,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add portable fire extinguishers with finite uses, actual fuel-dependent
   rolls, shared firing actions, adjacent/occupied reach and flat-price refills.
 - [ ] Add backpacks and vests, remaining gas/vision gear and tripod workflows.
+- [x] Add separate backpack contents, carried/worn/laid-down positions, saved
+  scene reach, firing-action changes and timed access without free ammunition or attacks.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.
