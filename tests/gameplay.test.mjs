@@ -108,3 +108,33 @@ test("a complete deterministic practice duel persists through repeated turns",as
   assert(turns>5&&turns<12);assert.equal(ga.system.durability.value,0);assert.equal(gb.system.durability.value,0);
   assert.equal(ga.system.ammunition.value,20-turns);await command("end");assert.equal(saved.active,false);
 });
+
+test("practice pairs pilots by identity when Foundry reorders bulk creation results",async()=>{
+  globalThis.Actor={
+    createDocuments:async records=>{
+      const people=records.map(record=>driver(record.name));game.actors.push(...people);return people.reverse();
+    },
+    create:async data=>{
+      const car=vehicle(data.name,{id:data.system.crew[0].actorId});
+      for(const [side,armor] of Object.entries(data.system.armor))Object.assign(car.system.armor[side],armor);
+      car.getTokenDocument=async data=>({toObject:()=>data});game.actors.push(car);return car;
+    }
+  };
+  let activated=false,tokens=[];
+  globalThis.Scene={create:async()=>({createEmbeddedDocuments:async(type,records)=>{tokens=records;},activate:async()=>{activated=true;}})};
+  await execute({action:"practice"},gm);
+  for(const color of ["Amber","Slate"]){
+    const car=game.actors.find(actor=>actor.name===`${color} runner`);
+    assert.equal(game.actors.get(car.system.crew[0].actorId).name,`${color} pilot`);
+  }
+  assert.equal(tokens.length,2);assert.equal(activated,true);
+});
+
+test("encounter changes refresh vehicle and equipment sheets so resource locks stay current",()=>{
+  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{registration=options;};
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(car);
+  const item=new Document("weapon","Gun",{});car.items.push(item);
+  const refreshed=[];
+  for(const record of [car,item])record.apps.sheet={rendered:true,render:()=>refreshed.push(record.name)};
+  registerGameplay();registration.onChange();assert.deepEqual(refreshed,["Car","Gun"]);
+});

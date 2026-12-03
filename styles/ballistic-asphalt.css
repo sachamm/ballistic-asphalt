@@ -12,6 +12,7 @@
 .ballistic-asphalt .ba-buttons button { flex: 1 1 150px; }
 .ballistic-asphalt .ba-stats span { border: 1px solid var(--color-border-light-primary); border-radius: 4px; padding: 0.4rem; }
 .ballistic-asphalt .ba-danger,.ba-error { color: #e26755; font-weight: bold; }
+.theme-light .ballistic-asphalt .ba-danger { color: #a02a21; }
 .ballistic-asphalt .ba-list { list-style: none; padding: 0; }
 .ballistic-asphalt .ba-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--color-border-light-primary); }
 .ballistic-asphalt .ba-list li > span:first-child,.ballistic-asphalt .ba-list .ba-item { flex: 1; text-align: start; }

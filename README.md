@@ -6,7 +6,7 @@ An independent, unofficial implementation of classic Car Wars. Not affiliated
 with or endorsed by Steve Jackson Games. All project code, explanatory wording,
 practice designs, arena layout and SVG artwork are original.
 
-## Development build 0.1.0
+## Playable alpha candidate 0.1.1
 
 Implemented movement phases and previews, basic maneuvers, handling and control,
 crash effects, attacks and simultaneous phase-end damage, six armor facings,
@@ -19,11 +19,12 @@ gameplay workflow is a car duel. Collision values are calculated; the GM places
 counters at contact and adjudicates conforming movement. Read the
 [quick start](docs/quick-start.md) for controls and supported workflows.
 
-Twenty-six automated tests pass, including a multi-turn duel through weapon
-disablement. The installed Foundry 14.370 core validates the manifest and models;
-additive schema checks preserve scaffold records. Both templates compile.
-**Live browser and multiplayer testing remain pending license activation of the
-isolated test instance.** A verified Foundry build is deliberately not declared.
+Thirty automated tests pass. Live testing on Foundry 14.370 includes two connected
+GM/player clients, a six-turn duel through weapon disablement, simultaneous damage,
+ownership restrictions, reconnects, saved records, hazards, crashes and collisions.
+See [the verification record](docs/live-verification.md) for test conditions and
+limits. The installed core also validates the manifest, four models and templates;
+additive schema checks preserve scaffold records. Foundry 14.370 is verified.
 
 ## Development
 
@@ -43,9 +44,6 @@ Packaging creates a local ZIP and SHA-256 checksum in ignored dist/. See
 [development instructions](docs/development.md) for isolated staging and testing.
 Read [AGENTS.md](AGENTS.md), [architecture](docs/architecture.md), and
 [progress](docs/progress.md) before changing source.
-
-Worktree: C:\Users\sacha\Projects\worktrees\ballistic-asphalt\classic-implementation
-Branch: codex/classic-implementation
 
 ## Release process
 
