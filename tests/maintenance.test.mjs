@@ -15,6 +15,7 @@ test("repair skill, tools and time follow the dedicated repair chart",()=>{
 
 test("restoration distinguishes armor, damaged components and one-time jury-rigging",()=>{
   assert.equal(restoreDurability({value:4,max:9,armor:true,success:true}).value,7);
+  assert.equal(restoreDurability({value:0,max:9,armor:true,success:true}).value,3);
   assert.equal(restoreDurability({value:8,max:9,armor:true,success:true}).value,9);
   assert.equal(restoreDurability({value:2,max:4,success:false}).value,2);
   assert.throws(()=>restoreDurability({value:0,max:4,success:true}),/destroyed/);

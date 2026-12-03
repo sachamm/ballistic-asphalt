@@ -326,6 +326,23 @@ test("pod damage destroys live rockets permanently even after repairing its stru
   assert.equal(weapon.system.rockets,2);
 });
 
+test("paid pod replacement supplies six new rockets and preserves the spent pod in stock",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);
+  await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];
+  weapon.system.ammunition.value=0;weapon.system.rockets=0;
+  a.system.service={funds:450,minutes:0,log:[],salvaged:[],replacements:[]};
+  const payload={operation:"replaceDisposable",target:weapon.id,person:p.id,tools:"garage"};
+  await command("service",a,payload);assert.equal(a.system.service.funds,0);assert.equal(a.system.service.salvaged[0].system.rockets,0);
+  await command("service",a,payload);assert.equal(weapon.system.rockets,6);assert.equal(weapon.system.ammunition.value,1);
+  assert.equal(a.system.service.replacements.length,0);
+});
+
+test("a fully depleted armor facing can be repaired without restoring other facings",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);a.system.armor.front.value=0;
+  await command("service",a,{operation:"repair",target:"armor:front",person:p.id,tools:"basic"});
+  assert.equal(a.system.armor.front.value,3);assert.equal(a.system.armor.rear.value,20);
+});
+
 test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];

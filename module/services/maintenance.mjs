@@ -59,6 +59,7 @@ export async function performService(actor,payload,state,user,roll,designFor) {
         const spent=item.toObject();delete spent._id;delete spent.id;spent.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;service.salvaged.push(spent);
         const replacement=foundry.utils.deepClone(spent);
         Object.assign(replacement.system,{ammunition:{value:1,max:1},durability:{value:item.system.durability.max,max:item.system.durability.max},juryRigged:false,lastFired:"",sustained:0});
+        if(replacement.system.rocketPod)replacement.system.rockets=6;
         service.replacements.push({itemId:item.id,name:item.name,costPaid:cost,item:replacement});
         await item.update({"system.durability.value":0});
       }

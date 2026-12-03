@@ -34,7 +34,7 @@ export function restoreDurability({value,max,juryRigged=false,action="repair",ar
   if(value>max)throw new Error("Current durability exceeds its installed value.");
   if(juryRigged)throw new Error("A jury-rigged component cannot be restored again.");
   if(action==="juryRig"&&value!==0)throw new Error("Jury-rigging requires a destroyed component.");
-  if(action==="repair"&&value===0)throw new Error("A destroyed component requires replacement or jury-rigging.");
+  if(action==="repair"&&value===0&&!armor)throw new Error("A destroyed component requires replacement or jury-rigging.");
   if(value===max)throw new Error("This component is undamaged.");
   return {value:success?(action==="juryRig"?1:Math.min(max,value+(armor?3:1))):value,juryRigged:juryRigged||(success&&action==="juryRig")};
 }
