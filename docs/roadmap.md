@@ -1,5 +1,8 @@
 # Roadmap status
 
+Remaining work is tracked in the [active TODO list](todo.md), including
+[all-classic-sourcebook coverage and the collection checklist](sourcebooks.md).
+
 ## 0. Project setup — implemented
 
 Original identity, Foundry v14 manifest, typed records, native ES modules,

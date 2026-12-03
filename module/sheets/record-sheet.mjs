@@ -125,12 +125,14 @@ function recordSheet(Base) {
       const state=encounter();
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle?designFor(document):null;
+      const source=document.getFlag?.("ballistic-asphalt","source");
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
         editable: this.isEditable,
         name: document.name,
         notes: document.system.notes,
+        rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         groups: (groupsByType[document.type] ?? []).map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.map(([path, label, type, min, step]) => ({

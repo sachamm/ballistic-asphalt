@@ -12,6 +12,15 @@ globalThis.release=new foundry.config.ReleaseData(JSON.parse(await readFile(reso
 const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",import.meta.url)),"utf8"));
 assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
+const {PRESETS}=await import("../module/data/equipment.mjs");
+for(const preset of Object.values(PRESETS)) {
+  const Model=preset.type==="weapon"?WeaponData:ComponentData;
+  const record=new Model(preset.system);
+  assert.equal(record.validate(),true,`${preset.name} must validate`);
+  const roundtrip=new Model(record.toObject());
+  assert.deepEqual(roundtrip.toObject(),record.toObject());
+  assert.equal(record.spaces,preset.system.spaces??0);
+}
 for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
   const record=new Model({});assert.equal(record.validate(),true);
   const roundtrip=new Model(record.toObject());assert.deepEqual(roundtrip.toObject(),record.toObject());

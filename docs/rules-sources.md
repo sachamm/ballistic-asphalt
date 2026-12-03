@@ -57,3 +57,25 @@ Original practice vehicles and the arena are new compositions, not transcribed
 stock vehicles, scenarios or maps. The vehicle and weapon SVGs are authored
 directly as simple geometric shapes. Equipment presets use concise original
 names and bare numerical mechanics, with no publisher catalogue prose.
+
+## Expanded data coverage
+
+Sacha requested all classic sourcebook data on December 2, 2026, using neutral
+AI-assisted naming and original wording. The [active TODO list](todo.md) and
+[sourcebook inventory](sourcebooks.md) track that work. Publication listings and
+physical ownership do not establish that a section has been implemented or checked.
+
+The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
+for seven direct-fire presets, p. 58 for enhanced suppressant and the large
+rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.
+New preset Items carry publication/page references in flags; existing Items are
+unchanged. tests/equipment.test.mjs checks loaded construction totals, fractional
+spaces, van-only mount capacity and suppression thresholds. tests/gameplay.test.mjs
+checks installation, expenditure, queued damage and phase-end application for all
+seven weapons. scripts/check-foundry.mjs validates every preset with native models.
+
+Weapons requiring ammunition-specific effects, multiple separate attacks or new
+scene actions remain unimplemented rather than receiving generic success behavior.
+Later editions require explicit conflict/errata decisions before their values are
+selected. Assess individual compilations and expressive entries while preserving
+verified mechanical outcomes and independently written code, names and explanations.

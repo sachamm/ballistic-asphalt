@@ -1,0 +1,66 @@
+# Active TODO list
+
+Updated December 2, 2026. The [roadmap](roadmap.md) records delivered milestones;
+this checklist tracks remaining work. Complete items after implementing and
+checking their behavior. The installed 0.1.1 candidate is separate from this branch.
+
+## Classic data coverage
+
+- [x] Add seven direct-fire presets: anti-armor gun, three single-rocket sizes,
+  light rocket launcher and medium/heavy beams. Check construction totals,
+  fractional spaces, ammunition/power, fire ratings and phase-end damage.
+- [x] Add enhanced fire suppressant and three-space rotating mount; verify
+  suppression thresholds and the van-only capacity restriction.
+- [x] Persist publication/page references in new preset Item flags and display
+  references on Item sheets. Existing Items keep their current data.
+- [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
+  actions before exposing grenade ammunition, multi-rocket attacks, infrared
+  beams, projected spikes, improved mines, burning oil and other accessories.
+- [ ] Implement magazines, ammunition selection, reloads and disposable launcher
+  replacement; distinguish those actions from the current rebuild/refill abstraction.
+- [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
+  dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
+- [ ] Add searchable equipment selection as the catalogue grows.
+
+## Remaining Classic workflows
+
+- [ ] Complete advanced maneuvers, jumping/falling, terrain and obstacles with
+  sourced rules, deterministic checks and scene controls.
+- [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
+  support alone does not establish complete gameplay support.
+- [ ] Implement pedestrians, personal equipment, grenades and associated skills.
+- [ ] Implement repair/salvage, character advancement and campaign bookkeeping.
+- [ ] Extend collision geometry and conforming movement beyond GM positioning.
+
+## All classic sourcebooks
+
+- [x] Start a [publication and collection checklist](sourcebooks.md) from publisher
+  listings, including rulebooks, catalogues, guides, magazines and maps/scenarios.
+- [ ] Record Sacha's missing books and exact editions/printings. Physical ownership
+  and availability of a page-verifiable reference are separate fields.
+- [ ] Reconcile the Compendium and Catalog from Hell first, then audit every
+  classic supplement and magazine for additional mechanics and equipment. Keep
+  differing editions in explicit profiles rather than replacing Classic (2014).
+- [ ] Add data from **all classic sourcebooks**, publication by publication:
+  neutral AI-assisted names, independently written descriptions, verified fields,
+  original examples/art, page references, errata decisions and focused tests.
+  Assess catalogue compilations and expressive entries individually.
+- [ ] Cover trucks/trailers, gasoline engines/racing, boats, hovercraft, aircraft,
+  military vehicles and other sourcebook families after implementing their rules.
+- [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
+  duplicate or expressive material explicitly; renaming a stock design, map,
+  story or copied description does not make an original replacement.
+- [ ] Track publication/section coverage as unreviewed, duplicate, implemented,
+  awaiting mechanics, or excluded with a reason. Store full references outside Git.
+
+## Verification and release follow-up
+
+- [ ] Live-test new equipment and Item references in the disposable task runtime,
+  including GM/player saves and reloads, before preparing a release candidate.
+- [ ] Verify supported saved-data upgrades using disposable worlds.
+- [ ] Prepare hosting/update channels and release automation when requested,
+  following [the release policy](releasing.md).
+
+The first data batch has 42 behavioral tests plus source, external Classic prose
+comparison and installed Foundry model/template checks. No new live multiplayer
+verification, sourcebook completeness or release publication is claimed.

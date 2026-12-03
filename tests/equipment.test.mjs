@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {fireEndTurn} from "../module/rules/combat.mjs";
+
+test("Classic direct-fire additions include loaded ammunition in construction",()=>{
+  const empty=construction({body:"luxury"});
+  for(const [key,cost,weight] of [["antiArmor",2500,700],["lightRocket",75,25],["mediumRocket",140,50],["miniRocket",50,20],["microLauncher",950,125],["mediumLaser",5500,350],["heavyLaser",12000,1000]]) {
+    const loaded=construction({body:"luxury",items:[PRESETS[key]]});
+    assert.equal(loaded.cost-empty.cost,cost,key);
+    assert.equal(loaded.weight-empty.weight,weight,key);
+  }
+});
+
+test("three compact rockets use one construction space",()=>{
+  const empty=construction({body:"luxury"});
+  const rocket=structuredClone(PRESETS.miniRocket);rocket.system.quantity=3;
+  const loaded=construction({body:"luxury",items:[rocket]});
+  assert.equal(loaded.usedSpaces-empty.usedSpaces,1);
+  assert.equal(loaded.cost-empty.cost,150);
+  assert.equal(loaded.weight-empty.weight,60);
+});
+
+test("the large rotating mount occupies two spaces and holds three only on a van",()=>{
+  const weapon=structuredClone(PRESETS.cannon);weapon.system.mount="turret";
+  const items=[PRESETS.turret3,weapon];
+  const van=construction({body:"van",items});
+  assert.equal(van.valid,true,van.errors.join(" "));
+  assert.equal(van.usedSpaces-construction({body:"van"}).usedSpaces,2);
+  assert(construction({body:"luxury",items}).errors.some(error=>error.includes("Turret capacity")));
+});
+
+test("enhanced suppressant extinguishes on four, but not five",()=>{
+  const fire={burning:true,extinguisherRoll:4};
+  assert.equal(fireEndTurn({...fire,extinguisher:PRESETS.extinguisher.system.capacity}).burning,true);
+  assert.equal(fireEndTurn({...fire,extinguisher:PRESETS.improvedExtinguisher.system.capacity}).burning,false);
+  assert.equal(fireEndTurn({...fire,extinguisher:PRESETS.improvedExtinguisher.system.capacity,extinguisherRoll:5}).burning,true);
+});
+
+test("equipment references survive cloning without sharing installed state",()=>{
+  for(const preset of Object.values(PRESETS)) {
+    const installed=structuredClone(preset);
+    assert.equal(installed.flags["ballistic-asphalt"].source.publication,"classic-2014");
+    assert([55,56,57,58].includes(installed.flags["ballistic-asphalt"].source.page));
+    installed.system.durability.value=0;
+    assert(preset.system.durability.value>0);
+  }
+});

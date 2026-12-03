@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Add seven Classic direct-fire presets, enhanced fire suppressant, and a
+  three-space rotating mount with neutral names and verified mechanical values.
+- Retain publication/page references on newly installed preset Items and show
+  those references on their sheets.
+- Start an active TODO list and classic sourcebook collection/coverage inventory.
+- Add construction, fire threshold, ammunition/power and phase-end damage checks;
+  validate every preset against installed Foundry models. These additions await
+  live multiplayer verification and are not installed on the main server.
+
 ## 0.1.1 — playable alpha candidate
 
 - Save focused record fields before closing actor/item sheets, including edits

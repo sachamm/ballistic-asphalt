@@ -19,12 +19,14 @@ gameplay workflow is a car duel. Collision values are calculated; the GM places
 counters at contact and adjudicates conforming movement. Read the
 [quick start](docs/quick-start.md) for controls and supported workflows.
 
-Thirty automated tests pass. Live testing on Foundry 14.370 includes two connected
+Forty-two automated tests pass. Live testing on Foundry 14.370 includes two connected
 GM/player clients, a six-turn duel through weapon disablement, simultaneous damage,
 ownership restrictions, reconnects, saved records, hazards, crashes and collisions.
 See [the verification record](docs/live-verification.md) for test conditions and
 limits. The installed core also validates the manifest, four models and templates;
 additive schema checks preserve scaffold records. Foundry 14.370 is verified.
+The unreleased equipment additions have automated/core checks; their live
+multiplayer verification remains on the [TODO list](docs/todo.md).
 
 ## Development
 
@@ -55,8 +57,9 @@ also records milestone expectations, update channels, and deviation reminders.
 ## Sources and licensing
 
 See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), and
-[roadmap status](docs/roadmap.md). Publisher references stay outside Git and the
-install archive. A source scan checks for matching twelve-word prose passages;
+[roadmap status](docs/roadmap.md). The [active TODO list](docs/todo.md) includes
+[classic sourcebook coverage](docs/sourcebooks.md). Publisher references stay
+outside Git and the install archive. A source scan checks for matching twelve-word prose passages;
 short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.

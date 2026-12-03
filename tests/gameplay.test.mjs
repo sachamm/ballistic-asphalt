@@ -1,6 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { execute, encounter, phaseKey, registerGameplay, designFor } from "../module/services/gameplay.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
 
 const documents=new Map();let saved,sequence=0,scene,hooks;
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
@@ -13,7 +14,7 @@ class Document {
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
   async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system)};}
-  async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,data.system);item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
+  async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
   getActiveTokens(){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this);}
 }
@@ -62,6 +63,27 @@ test("both vehicles may declare fire before phase-end damage is applied",async()
   assert.equal(a.system.armor.front.value,17);assert.equal(b.system.armor.front.value,17);assert.equal(saved.pending.length,0);
   await assert.rejects(command("next",null,{phase:old}),/phase has changed/);
 });
+
+for(const [key,damage,power] of [["antiArmor",9,0],["lightRocket",3,0],["mediumRocket",6,0],["miniRocket",2,0],["microLauncher",3,0],["mediumLaser",6,2],["heavyLaser",12,3]]) {
+  test(`${key} preset installs and resolves ammunition or power and phase-end damage`,async()=>{
+    const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+    await command("preset",a,{preset:key});
+    const weapon=a.items[0],ta=token(a,0,400,0),tb=token(b,0,0,180);
+    const ammo=weapon.system.ammunition.value;
+    assert.deepEqual(weapon.flags["ballistic-asphalt"].source,PRESETS[key].flags["ballistic-asphalt"].source);
+    await command("start");
+    await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"front",person:p.id,modifier:10});
+    assert.equal(weapon.system.ammunition.value,ammo-(power?0:1));
+    assert.equal(a.system.power.value,250-power);
+    assert.equal(saved.pending[0].amount,damage);
+    assert.equal(saved.pending[0].fireModifier??0,key==="mediumLaser"?1:key==="heavyLaser"?2:0);
+    if(!power)assert.equal(weapon.system.explosive,true);
+    assert.equal(b.system.armor.front.value,20);
+    await command("next");
+    assert.equal(b.system.armor.front.value,20-damage);
+    assert.equal(PRESETS[key].system.ammunition.value,ammo);
+  });
+}
 test("an inaccessible target facing is rejected before spending ammunition",async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const weapon=await gun(a),ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");

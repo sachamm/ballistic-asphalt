@@ -1,0 +1,102 @@
+# Classic sourcebook and collection checklist
+
+Started December 2, 2026. Sacha reports physical copies of all or most material;
+**ownership of each title is unconfirmed** until the missing titles are identified.
+Record exact editions/printings before checking rules differences. Bundles and
+reprints do not automatically represent additional rules sources.
+
+This is an initial publisher-verified inventory, not an exhaustive list of every
+historical article, licensed spinoff or printing. Store listings confirm titles,
+not the contents needed to implement rules. Full rule text for the expanded
+sourcebook batch has not been acquired; the Classic (2014) reference is available.
+
+## Core rules and major supplements
+
+| Publication | Reference / implementation status |
+| --- | --- |
+| Original Car Wars / Pocket Box | Reprint bundles listed; edition audit pending. |
+| Car Wars Classic | Publisher's 2014 PDF available; partially implemented. Check earlier printings separately. |
+| Car Wars Deluxe Edition | Digital edition listed; physical printing and rules audit pending. |
+| Car Wars Compendium, first and second editions | Digital Compendium listed; exact edition/printing and page checks pending. |
+| Truck Stop | Listed; reference and rules audit pending. |
+| Crash City | Listed; reference and rules audit pending. |
+| Dueltrack, including Chassis & Crossbow | Listed; reference and rules audit pending. |
+| Boat Wars | Listed; reference and rules audit pending. |
+| Car Wars Aeroduel | Listed; reference and rules audit pending. |
+| Car Wars Tanks | Listed; reference and rules audit pending. |
+| Autoduel Champions | Historical crossover/helicopter rules; publisher notes the earlier rules vintage. Keep a distinct profile. |
+| Mini Car Wars | Simplified branch; catalogue separately from full Classic. |
+
+Publisher references: [classic collection](https://warehouse23.com/collections/car-wars-classic),
+[additional listings](https://warehouse23.com/collections/car-wars-classic?page=2),
+[Compendium](https://warehouse23.com/products/car-wars-compendium),
+[Deluxe](https://warehouse23.com/products/car-wars-deluxe-edition),
+[Dueltrack](https://warehouse23.com/products/dueltrack),
+[Autoduel Champions](https://warehouse23.com/products/autoduel-champions-1),
+[Classic rules](https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf).
+
+## Equipment and vehicle books
+
+- Uncle Albert's 2035 Catalog.
+- Uncle Albert's 2036 Catalog Update.
+- Uncle Albert's 2038 Catalog Update.
+- Uncle Albert's 2039 Catalog Update.
+- Uncle Albert's 2038 Calendar.
+- Uncle Albert's Catalog from Hell.
+- The AADA Vehicle Guide, volumes 1, 2 and 3.
+- Car Wars Combat Showcase.
+- Car Wars Military Vehicle Guide.
+
+Titles and alternate short names appear in the publisher's two classic collection
+pages above. [Catalog from Hell](https://warehouse23.com/products/uncle-alberts-catalog-from-hell)
+overlaps the Compendium, Boat Wars, Aeroduel, Tanks, earlier catalogues and ADQ.
+The [Compendium](https://warehouse23.com/products/car-wars-compendium) overlaps
+Deluxe, Boat Wars, Dueltrack, earlier catalogues and ADQ. Compare actual entries
+and errata before deduplicating. Listings are not marked as acquired references.
+
+## Magazines and campaign books
+
+- Autoduel Quarterly: volumes 1-10, four issues each (40 issues).
+- The Best of Autoduel Quarterly, volume 1.
+- AADA Road Atlas and Survival Guide 1: The East Coast.
+- AADA Road Atlas and Survival Guide 2: The West Coast.
+- AADA Road Atlas and Survival Guide 3: The South.
+- AADA Road Atlas and Survival Guide 4: Australia.
+- AADA Road Atlas and Survival Guide 5: The Midwest.
+- AADA Road Atlas and Survival Guide 6: The Free Oil States.
+- AADA Road Atlas and Survival Guide 7: Mountain West.
+
+Publisher references: [ADQ catalogue](https://warehouse23.com/collections/autoduel-quarterly),
+[atlas listings](https://warehouse23.com/collections/gurps-autoduel),
+[Mountain West](https://warehouse23.com/products/aada-road-atlas-v7-mountain-west).
+Atlases also support GURPS; identify Classic mechanical content separately from
+setting prose and GURPS procedures. Audit other periodicals and official errata
+in a further bibliography pass rather than assuming ADQ is exhaustive.
+
+## Scenarios, arenas and map supplements
+
+- Convoy; Mean Streets; The AADA Duel Circuit: L'Outrance.
+- Midville; Muskogee Mayhem.
+- Car Wars Arena Book / Arena Book 1 (check editions and overlapping listings).
+- Car Wars Classic Arenas; Car Wars Classic Arenas 2.
+- City Blocks 1-4.
+- Expansion sets 1-10: Road Sections and Counters; Set 2; East Midville; Armadillo
+  Autoduel Arena; Double Arena; AADA Vehicle Guide Counters; Off-Road Duelling;
+  Chopper Challenge; Muskogee Fairground & Family Emporium; Deluxe Wheelie.
+- Deluxe Road Sections sets 1-3; AADA Vehicle Guide volume 2 counters.
+
+Publisher references: [classic collection](https://warehouse23.com/collections/car-wars-classic)
+and [additional listings](https://warehouse23.com/collections/car-wars-classic?page=2).
+Audit rules additions in map products, especially Off-Road Duelling and Chopper
+Challenge. Do not import publisher maps, counter art or stock compositions.
+
+## Coverage records
+
+For every reviewed publication/section, record: title, edition/printing, page,
+reference location outside Git, ownership, errata, overlapping sources, profile,
+neutral entry IDs/names, implementation, tests and coverage status (unreviewed,
+duplicate, implemented, awaiting mechanics, or excluded with a reason). Record
+implemented procedures in [rules-sources.md](rules-sources.md).
+
+Check edition compatibility even when a store groups a product under Classic.
+GURPS procedures and other Car Wars systems are not silently merged into Classic.
