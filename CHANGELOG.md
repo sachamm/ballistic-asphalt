@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 — development
+## 0.1.1 — playable alpha candidate
 
 - Save focused record fields before closing actor/item sheets, including edits
   immediately followed by closing the window.
@@ -10,6 +10,9 @@
   refresh equipment sheets when encounters start or end.
 - Live verification uses the installed license in a separate disposable runtime;
   no campaign data or credentials enter the repository or install archive.
+- Verified Foundry 14.370 with simultaneous GM/player clients, a six-turn duel,
+  persistence, ownership, designer validation, hazards, crashes and collisions.
+- Improve error-text contrast in light-themed record sheets.
 
 ## 0.1.0 — development
 

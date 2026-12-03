@@ -1,6 +1,9 @@
 # Implementation progress
 
-Working branch: `codex/classic-implementation`.
+The implementation baseline was merged in PR #1. The following sections record
+historical implementation milestones. Current licensed results are in
+[live verification](live-verification.md); the earlier activation blockers below
+were resolved on December 2, 2026.
 
 The first profile uses the publisher's 2014 Classic rules PDF (64 pages).
 The reference PDF and extracted text are stored outside the repository in the

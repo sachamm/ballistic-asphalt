@@ -2,11 +2,11 @@
 
 Use a dedicated task worktree and inspect Git status before edits. This task uses:
 
-- Worktree: C:\Users\sacha\Projects\worktrees\ballistic-asphalt\classic-implementation
-- Branch: codex/classic-implementation
-- Runtime: C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-implementation
+- Worktree: C:\Users\sacha\Projects\worktrees\ballistic-asphalt\foundry-verification
+- Branch: codex/foundry-verification
+- Runtime: C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\foundry-verification
 - User Data: the runtime's UserData subdirectory
-- Localhost port: 30140
+- Localhost port: 30142
 
 The integration checkout remains under repos/ballistic-asphalt. Implementation
 commits are reconciled with the GPL/release-policy baseline before integration
@@ -41,7 +41,7 @@ Check listeners and task ownership before starting a server. Use a separate User
 Data directory per task. The staging command copies only system source and assets:
 
 ```powershell
-node scripts/stage-runtime.mjs C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-implementation\UserData\Data\systems\ballistic-asphalt
+node scripts/stage-runtime.mjs C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\foundry-verification\UserData\Data\systems\ballistic-asphalt
 ```
 
 It refuses to overwrite a runtime link. It copies no credentials, campaign data,
@@ -49,15 +49,17 @@ references, Git metadata, dependencies or test output. The development instance'
 options disable UPnP. Keep it on localhost. Never use runtime/foundry/play or
 repoint another task's junction.
 
-## Live test gate
+## Live verification
 
-The isolated Foundry 14.370 instance is available at http://127.0.0.1:30140 and
-currently stops at License Key Activation. No key was copied, and no terms were
-accepted. The user must activate this separate instance before browser testing.
+The isolated Foundry 14.370 instance uses http://127.0.0.1:30142. Sacha explicitly
+authorized using the installed server's license for this instance. Its signed
+license record stays outside Git in the isolated UserData/Config directory. The
+original server and its campaign data were not modified. No new terms acceptance
+was required. See [live results](live-verification.md).
 
-After activation:
+For repeat verification:
 
-1. Create a disposable world using Ballistic Asphalt 0.1.0.
+1. Install the identified candidate ZIP and create a disposable world.
 2. Inspect startup/browser logs and create the practice scene from the system
    settings menu. Verify both vehicle sheets, both driver sheets and embedded Items.
 3. Edit records, close/reopen sheets and reload the client. Check saved state.
@@ -71,7 +73,7 @@ After activation:
 
 ## Local install archive
 
-Packaging produces dist/ballistic-asphalt-0.1.0.zip and its SHA-256 checksum.
+Packaging produces dist/ballistic-asphalt-0.1.1.zip and its SHA-256 checksum.
 The install archive places system.json at its root and includes original system
 files, LICENSE, a quick start, licensing terms and change notes. Extract its contents
 under an isolated Foundry Data/systems/ballistic-asphalt directory. Packaging
