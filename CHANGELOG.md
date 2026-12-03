@@ -5,6 +5,9 @@
 - Save focused record fields before closing actor/item sheets, including edits
   immediately followed by closing the window.
 - Activate the practice arena for the whole group when creating practice records.
+- Match practice pilots by identity even when Foundry reorders bulk-created records.
+- Omit GM-managed resources from player form submissions during encounters and
+  refresh equipment sheets when encounters start or end.
 - Live verification uses the installed license in a separate disposable runtime;
   no campaign data or credentials enter the repository or install archive.
 

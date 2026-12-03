@@ -75,7 +75,8 @@ export async function requestAction(action, actorUuid, payload = {}) {
 export function registerGameplay() {
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: () => {
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
-    for (const actor of actors) for (const app of Object.values(actor.apps)) if (app.rendered) app.render({force: true});
+    const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
+    for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
@@ -400,7 +401,7 @@ async function createPractice(user) {
   const vehicles=[];
   for(let i=0;i<2;i++) {
     const actor=await Actor.create({name:i?"Slate runner":"Amber runner",type:"vehicle",system:{
-      crew:[{actorId:people[i].id,role:"driver"}],
+      crew:[{actorId:people.find(person=>person.name===(i?"Slate pilot":"Amber pilot")).id,role:"driver"}],
       armor:Object.fromEntries(FACINGS.map(face=>[face,{max:["front","rear"].includes(face)?20:12}]))
     }});
     await actor.createEmbeddedDocuments("Item",[clone(PRESETS.gun)]);

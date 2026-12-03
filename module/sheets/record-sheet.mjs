@@ -135,7 +135,7 @@ function recordSheet(Base) {
           label: game.i18n.localize(group.label),
           fields: group.rows.map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
-            value: foundry.utils.getProperty(document.system, path),readonly:state.active&&!game.user.isGM
+            value: foundry.utils.getProperty(document.system, path),locked:state.active&&!game.user.isGM
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
@@ -160,7 +160,7 @@ function recordSheet(Base) {
         ]:[],
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
         design:vehicle?document.system.design:null,
-        weapon:document.documentName==="Item"&&document.type==="weapon",
+        weapon:document.documentName==="Item"&&document.type==="weapon", resourcesLocked:state.active&&!game.user.isGM,
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst"].map(name=>({name,checked:document.system[name]})):[]
       };
     }
