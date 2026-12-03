@@ -20,6 +20,8 @@ are also available.
 - Truck Stop; Crash City; Dueltrack, including Chassis & Crossbow; Boat Wars;
   Aeroduel.
 - Uncle Albert's 2035 Catalog; 2036, 2038 and 2039 Catalog Updates.
+- Uncle Albert's Catalog from Hell: Sacha supplied a digital copy on December 3,
+  2026; 1992 copyright, 211 PDF pages. Information-only extraction prepared outside Git.
 - The AADA Vehicle Guide volumes 1, 2 and 3; Combat Showcase.
 - The Best of Autoduel Quarterly, volume 1.
 - AADA Road Atlas and Survival Guide volumes 1-7 (all).
@@ -27,7 +29,7 @@ are also available.
 
 Prioritize these references for implementation. Start with the Compendium and
 owned equipment catalogues, reconcile overlapping mechanics, then work through
-the vehicle-family supplements and other books. Catalog from Hell, Tanks,
+the vehicle-family supplements and other books. Tanks,
 Military Vehicle Guide and other unconfirmed books remain later inventory work.
 Exact physical printings still need to be recorded when comparing page references.
 

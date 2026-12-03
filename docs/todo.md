@@ -1,6 +1,6 @@
 # Active TODO list
 
-Updated December 2, 2026. The [roadmap](roadmap.md) records delivered milestones;
+Updated December 3, 2026. The [roadmap](roadmap.md) records delivered milestones;
 this checklist tracks remaining work. Complete items after implementing and
 checking their behavior. The installed 0.1.1 candidate is separate from this branch.
 
@@ -46,7 +46,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   including original Pocket Box, first Compendium, exact Crash City, Boat Wars,
   Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8.
 - [x] OCR image-only and poor-text references and prepare information-only copies:
-  [45 sources, 526 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
+  [46 sources, 737 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
+- [x] Prepare Sacha's supplied Catalog from Hell as information-only text and
+  per-book ingestion chunks, with printed/PDF page references and distinct joke-equipment flags.
 - [ ] Audit acquired scans for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then

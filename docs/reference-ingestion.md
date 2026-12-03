@@ -7,12 +7,13 @@ not system content or release assets.
 
 ## Prepared corpus
 
-- 20 primary references: 19 acquired scans plus the full publisher Classic (2014) rules.
+- 21 primary references: 19 acquired scans, full publisher Classic (2014) rules,
+  and Sacha's supplied Catalog from Hell (1992).
 - 25 publisher previews, separately labelled as partial samples.
-- 1,252 source PDF pages accounted for in sequential machine records.
-- 526 pages recognized locally with Windows' English OCR engine.
-- About 2.2 MB of selected plain text from about 483 MB of source PDFs.
-- 1,103 primary ingestion chunks and 105 optional preview chunks, each at most
+- 1,463 source PDF pages accounted for in sequential machine records.
+- 737 pages recognized locally with Windows' English OCR engine.
+- About 2.8 MB of selected plain text from about 629 MB of source PDFs.
+- 1,365 primary ingestion chunks and 105 optional preview chunks, each at most
   3,200 characters, carrying source identity, edition note, PDF page, extraction
   method, source checksum and review flags.
 
@@ -25,6 +26,15 @@ copies; `previews/` contains the sample copies. Use `chunks.jsonl` for primary
 ingestion or `all-chunks.jsonl` when deliberately including the labelled samples.
 `machine/` retains one record for every source page, including pages without
 selected mechanical information.
+
+Catalog from Hell has a standalone pair in `books/`:
+`uncle-alberts-catalog-from-hell.txt` and
+`uncle-alberts-catalog-from-hell.chunks.jsonl`. Its 262 chunks cover selected
+equipment, tournament restrictions, jumping/falling, design rules and weapon
+summaries. Chunks include printed-page references (PDF page minus two). The
+satirical equipment section has an explicit `joke-equipment` profile and review
+flag. The readable copy also labels that section. No rules from this book were
+implemented as part of preparing the extraction.
 
 `manifest.json` records sources and artifacts. `TOPICS.tsv` provides heading/page
 locators. `NUMERIC-PASSAGES.tsv` provides selected numeric passages without
@@ -45,11 +55,20 @@ The Classic control-table page has an explicit layout rule to keep its full-widt
 table separate from the two prose columns below it. Table rows are retained in
 monospaced text rather than flattened into guessed numeric records.
 
-138 checks passed: original PDF checksums, all page records, local index links,
+153 checks passed: original PDF checksums, all page records, local index links,
 preview isolation, unique chunk IDs, chunk-size limits, no pictures/PDFs in the
 deliverable folder, and focused checks for table columns, ammunition values,
 mounting restrictions, repair categories, vehicle variants and sideways data.
 Original PDFs remain unchanged.
+
+All 211 Catalog from Hell pages received fresh OCR. Comparison found missing
+values in shaded tables, so the selected copy retains embedded text for its
+turret table and rules/design/weapon-summary appendix pages (56 pages), with
+fresh OCR retained separately for review. The catalogue uses an edition-specific
+text-size filter to separate mechanical paragraphs from larger sales prose,
+with explicit exceptions for larger-type specifications. Restriction symbols,
+fractions, embedded OCR and fresh OCR remain flagged; the original user's PDF
+checksum matches the reserved runtime copy.
 
 These checks establish structural integrity and selected extraction behavior.
 They do not certify every numeral, table association, source page, or filtering
@@ -65,7 +84,8 @@ Classic (2014) profile. A preview is never counted as full-book coverage.
 
 ## Local repeatability
 
-The runtime reference folder retains `prepare-ingestion.py`, `ocr-batch.ps1`,
+The runtime reference folder retains `extra-sources.json` for user-provided
+sources, plus `prepare-ingestion.py`, `ocr-batch.ps1`,
 `run-ingestion-ocr.py`, `orient-showcase.py`, `build-ingestion-copies.py`,
 `finish-ingestion-pack.py` and `validate-ingestion-pack.py`. The sequence prepares
 page records, runs missing OCR, corrects Showcase orientation, builds filtered

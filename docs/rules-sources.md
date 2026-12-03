@@ -84,6 +84,13 @@ removing fiction, advertising, flavour prose, colour and pictures. The outputs
 are reference extractions, not independently verified rule outcomes or runtime
 data. Keep them outside Git and validate values against the source before use.
 
+On December 3, 2026, Sacha supplied a 211-page Catalog from Hell PDF (1992
+copyright; 2041 catalogue). Its local extraction includes equipment, tournament
+restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
+pages in selected content are PDF pages minus two. Joke equipment has a separate
+chunk profile and review flag; military and other vehicle-family content still
+requires edition/profile reconciliation. This acquisition adds no implemented rules.
+
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
 rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.
