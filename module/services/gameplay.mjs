@@ -10,6 +10,7 @@ import { zoneContact, zoneEffect, cloudDistance } from "../rules/hazards.mjs";
 import {performService} from "./maintenance.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
+import {characterAction} from "./characters.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -314,7 +315,9 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
-  const actor=await fromUuid(actorUuid);owned(actor,user);
+  const actor=await fromUuid(actorUuid);
+  if(["recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
+  owned(actor,user);
   const state=encounter();
   if(action==="build") return buildVehicle(actor,state);
   if(action==="service")return performService(actor,payload,state,user,roll);

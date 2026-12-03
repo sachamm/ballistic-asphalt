@@ -60,6 +60,18 @@ names and bare numerical mechanics, with no publisher catalogue prose.
 
 ## Expanded data coverage
 
+Character progression uses Classic (2014), pp. 38-43: free baseline skills,
+general/restricted point balances, stepped improvement costs, new-skill training,
+general skill rolls and natural-two failure, mechanic-only full-time advancement
+and wages, prestige thresholds, personal vehicle/repair discounts, arena prize
+bonuses and weekly upkeep. `module/rules/characters.mjs` calculates outcomes;
+character document updates retain the ledger. The GM records awards, available
+downtime and transactions; no kill, surrender or prize is automatically inferred.
+Downtime must be recorded before training can consume it. Generic skill checks
+do not replace specialized handling, firing or repair procedures. Skill-specific
+points are spent only on their named skill, ahead of general points.
+`tests/characters.test.mjs` checks cost/discount boundaries and training exceptions.
+
 Magazine mechanics use Classic (2014), p. 57: each extra feed adds $50, 15 lb,
 one interior space and one weapon DP. Its ammunition has the original weapon's
 capacity and adds its own loaded cost/weight. Extra magazines occupy interior

@@ -6,6 +6,7 @@ import { BODIES, PLANTS, TIRES, FACINGS } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment } from "../data/equipment.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
+import {SKILLS,characterSkill} from "../rules/characters.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -85,6 +86,10 @@ function recordSheet(Base) {
         end: function() {return this._command("end");},
         build: function() {return this._command("build");},
         service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
+        improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
+        skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
+        campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         move: function() {return this._command("move",this._moveInput());},
@@ -170,6 +175,9 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,
+        character:document.documentName==="Actor"&&document.type==="driver",
+        campaign:document.system.campaign,
+        characterSkills:document.type==="driver"?Object.entries(SKILLS).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active&&document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,

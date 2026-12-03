@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {choice,finite} from "../rules/validation.mjs";
+import {SKILLS,characterSkill,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
+
+export async function characterAction(actor,action,payload,state,user,roll) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
+  const campaign=foundry.utils.deepClone(actor.system.campaign??{general:0,funds:0,months:0,skillPoints:[],skills:[],log:[]});
+  campaign.prestige??=0;
+  if(action==="skillCheck") {
+    if(actor.system.health.value<2)throw new Error("An unconscious character cannot attempt this check.");
+    const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
+    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")-(actor.system.health.value===2?2:0)});
+    return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}, total ${result.total}; ${result.success?"success":"failure"}.`;
+  }
+  if(state.active)throw new Error("Resolve campaign advancement between encounters.");
+  if(action==="campaignTransaction") {
+    if(!user.isGM)throw new Error("Only the GM records campaign transactions.");
+    const result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:campaign.funds,personalUse:payload.personalUse===true});
+    campaign.funds=result.funds;campaign.log.push({action,kind:payload.kind,amount:payload.amount,...result});
+    await actor.update({"system.campaign":campaign});return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
+  }
+  if(action==="recordCampaign") {
+    if(!user.isGM)throw new Error("Only the GM records campaign awards and transactions.");
+    const kind=choice(payload.kind,["funds","months","general","specific","prestige"],"campaign entry");
+    const amount=finite(payload.amount,"Amount",{integer:kind!=="funds"});
+    const note=String(payload.note??"").trim();if(!note)throw new Error("Describe the campaign award or transaction.");
+    if(kind==="specific") {
+      const key=choice(payload.skill,Object.keys(SKILLS),"skill");
+      if(["running","mechanic"].includes(key))throw new Error("This skill does not earn skill-specific points.");
+      const entry=campaign.skillPoints.find(entry=>entry.key===key)??{key,points:0};
+      if(entry.points+amount<0)throw new Error("The skill-point balance cannot be negative.");
+      if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=amount;
+    } else {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
+    campaign.log.push({action,kind,amount,skill:payload.skill??null,note});
+    await actor.update({"system.campaign":campaign});return `${actor.name}: campaign entry recorded.`;
+  }
+  if(action!=="improveSkill")throw new Error("Unknown character action.");
+  const key=choice(payload.skill,Object.keys(SKILLS),"skill"),specific=campaign.skillPoints.find(entry=>entry.key===key);
+  const plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:campaign.funds,months:campaign.months});
+  Object.assign(campaign,{general:plan.general,funds:plan.funds,months:plan.months});
+  if(specific)specific.points=plan.specific;
+  const update={"system.campaign":campaign};
+  if(["driving","gunnery","mechanic"].includes(key))update[`system.${key}`]=plan.level;
+  else {const existing=campaign.skills.find(entry=>entry.key===key);if(existing)existing.level=plan.level;else campaign.skills.push({key,level:plan.level});}
+  campaign.log.push({action,skill:key,...plan});await actor.update(update);
+  return `${actor.name}: ${SKILLS[key]} improved to ${plan.level}; ${plan.pointsSpent} points, ${plan.monthsUsed} training months.`;
+}

@@ -141,6 +141,40 @@ test("disposable launcher replacement preserves a paid spare across failed insta
   assert.equal(car.system.service.replacements.length,0);assert.equal(car.system.service.salvaged.length,1);
 });
 
+test("campaign advancement persists restricted spending, money and training time",async()=>{
+  const person=driver("Pilot");game.actors.push(person);
+  await command("recordCampaign",person,{kind:"general",amount:5,note:"Event award"});
+  await command("recordCampaign",person,{kind:"specific",skill:"gunnery",amount:7,note:"Combat use"});
+  await command("improveSkill",person,{skill:"gunnery"});
+  assert.equal(person.system.gunnery,1);assert.equal(person.system.campaign.general,2);
+  assert.equal(person.system.campaign.skillPoints[0].points,0);
+  await command("recordCampaign",person,{kind:"general",amount:8,note:"Mission award"});
+  await command("recordCampaign",person,{kind:"funds",amount:1000,note:"Training allowance"});
+  await command("recordCampaign",person,{kind:"months",amount:3,note:"Downtime completed"});
+  await command("improveSkill",person,{skill:"handgunner"});
+  assert.equal(person.system.campaign.skills[0].level,0);
+  assert.equal(person.system.campaign.funds,0);assert.equal(person.system.campaign.months,0);
+  await assert.rejects(execute({action:"recordCampaign",actorUuid:person.uuid,payload:{kind:"general",amount:10,note:"Self award"}},owner),/GM/);
+  await assert.rejects(command("recordCampaign",person,{kind:"specific",skill:"running",amount:1,note:"Run"}),/does not earn/);
+  await command("recordCampaign",person,{kind:"months",amount:12,note:"Mechanic apprenticeship"});
+  await command("improveSkill",person,{skill:"mechanic"});
+  assert.equal(person.system.mechanic,0);assert.equal(person.system.campaign.funds,6000);
+  await command("recordCampaign",person,{kind:"prestige",amount:17,note:"Recorded arena results"});
+  await command("campaignTransaction",person,{kind:"arenaPrize",amount:1000});
+  assert.equal(person.system.campaign.funds,7170);
+  await command("campaignTransaction",person,{kind:"upkeep",amount:2});
+  assert.equal(person.system.campaign.funds,6870);
+  await assert.rejects(execute({action:"campaignTransaction",actorUuid:person.uuid,payload:{kind:"arenaPrize",amount:1000}},owner),/GM/);
+});
+
+test("character checks enforce consciousness and campaign improvement is encounter-locked",async()=>{
+  const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
+  person.system.gunnery=2;assert.match(await command("skillCheck",person,{skill:"gunnery"}),/success/);
+  person.system.health.value=1;await assert.rejects(command("skillCheck",person,{skill:"gunnery"}),/unconscious/);
+  person.system.health.value=3;
+  await command("start");await assert.rejects(command("improveSkill",person,{skill:"gunnery"}),/between encounters/);
+});
+
 test("both vehicles may declare fire before phase-end damage is applied",async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);

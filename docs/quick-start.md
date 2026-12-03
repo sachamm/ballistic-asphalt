@@ -82,6 +82,15 @@ automatic dispensers place a marker during movement phases.
 
 ## Adjudication and persistence
 
+Character sheets include a campaign ledger and skill checks. The GM records
+general points, points restricted to a selected skill, money, prestige and available
+downtime, with a reason for each adjustment. Training spends eligible points and,
+for a new skill, its money and downtime requirements. Mechanic improvement uses
+its full-time training schedule and net earnings instead of skill points.
+Arena prizes, personal new-vehicle purchases/repair bills and weekly upkeep have
+separate transaction types; prestige discounts do not apply to ammunition.
+
+
 The GM damage tool applies a known amount to the chosen facing. Collision tools
 calculate impact damage, speed changes and control consequences; the GM positions
 the counters at contact and performs conforming movement. A pending crash is

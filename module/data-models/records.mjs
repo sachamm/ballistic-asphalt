@@ -56,6 +56,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),
       mechanic: number({min:-1,max:3,integer:true,initial:-1}),
+      campaign:new SchemaField({general:count(),funds:number({min:0}),prestige:number({integer:true}),months:count(),skillPoints:new ArrayField(new SchemaField({key:text(),points:count()})),skills:new ArrayField(new SchemaField({key:text(),level:number({min:-1,integer:true})})),log:new ArrayField(new ObjectField())}),
       notes: text()
     };
   }

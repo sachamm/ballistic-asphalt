@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {choice,finite} from "./validation.mjs";
+
+export const SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cycle handling",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Local knowledge",computerTech:"Computer systems",fastTalk:"Persuasion",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Street contacts"};
+const FREE_SKILLS=["running","climbing","areaKnowledge"];
+export function characterSkill(system,key) {
+  choice(key,Object.keys(SKILLS),"skill");
+  if(["driving","gunnery","mechanic"].includes(key))return system[key]??(key==="mechanic"?-1:0);
+  return system.campaign?.skills?.find(skill=>skill.key===key)?.level??(FREE_SKILLS.includes(key)?0:-1);
+}
+
+export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0}) {
+  choice(skill,Object.keys(SKILLS),"skill");finite(level,"Skill level",{min:-1,integer:true});
+  for(const [name,value] of Object.entries({general,specific,funds,months}))finite(value,name,{min:0,integer:name!=="funds"});
+  if(skill==="mechanic") {
+    if(level>=3)throw new Error("Mechanic advancement ends at level +3.");
+    const years=[1,2,3,5][level+1],requiredMonths=years*12;
+    if(months<requiredMonths)throw new Error(`Mechanic training requires ${requiredMonths} available downtime months.`);
+    return {level:level+1,general,specific,funds:funds+years*[6000,8000,10000,15000][level+1],months:months-requiredMonths,monthsUsed:requiredMonths,pointsSpent:0,cost:0};
+  }
+  const points=level<0?10:10*(Math.floor(level/3)+1);
+  const cost=level<0?1000:0,requiredMonths=level<0?3:0;
+  if(general+specific<points)throw new Error(`Improvement requires ${points} eligible skill points.`);
+  if(funds<cost)throw new Error(`Learning this skill requires $${cost}.`);
+  if(months<requiredMonths)throw new Error(`Learning this skill requires ${requiredMonths} available downtime months.`);
+  const usedSpecific=Math.min(specific,points);
+  return {level:level+1,general:general-(points-usedSpecific),specific:specific-usedSpecific,funds:funds-cost,months:months-requiredMonths,monthsUsed:requiredMonths,pointsSpent:points,cost};
+}
+
+export function skillCheck({dice,level=-1,modifier=0}) {
+  finite(dice,"Two-die roll",{min:2,max:12,integer:true});finite(level,"Skill level",{min:-1,integer:true});finite(modifier,"Skill modifier");
+  const total=dice+(level<0?-4:level)+modifier;
+  return {dice,total,success:dice!==2&&total>=7};
+}
+
+export function campaignTransaction({kind,amount,prestige=0,funds=0,personalUse=false}) {
+  choice(kind,["arenaPrize","newVehicle","repairBill","ammunition","upkeep"],"transaction type");
+  finite(amount,"Amount",{min:0});finite(prestige,"Prestige",{integer:true});finite(funds,"Funds",{min:0});
+  if(kind==="upkeep")finite(amount,"Upkeep weeks",{min:0,integer:true});
+  const prizeBonus=prestige>=10?prestige/100:0;
+  const discount=personalUse&&["newVehicle","repairBill"].includes(kind)?prestige>=25?0.5:prestige>=15?0.25:0:0;
+  const base=kind==="upkeep"?amount*150:amount;
+  const delta=Math.round((kind==="arenaPrize"?base*(1+prizeBonus):-base*(1-discount))*100)/100;
+  if(funds+delta<0)throw new Error("Insufficient campaign funds.");
+  return {funds:Math.round((funds+delta)*100)/100,delta,discount,prizeBonus:kind==="arenaPrize"?prizeBonus:0};
+}
