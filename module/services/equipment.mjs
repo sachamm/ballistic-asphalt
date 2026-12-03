@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons,installedWorking,equipmentHandling,aerodynamicDamage} from "../rules/equipment.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 
 export async function refreshHandlingEquipment(actor) {
-  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions);
+  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
   if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+}
+
+export async function settleAerodynamics(actor,side,amount) {
+  const armor=actor.system.armor[side];
+  const updates=aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
+  if(updates.length)await actor.updateEmbeddedDocuments("Item",updates);
 }
 
 export async function assignAiming(actor,payload,state) {

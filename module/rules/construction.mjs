@@ -1,5 +1,5 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {equipmentHandling} from "./equipment.mjs";
+import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -25,7 +25,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={} }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={},speed=0 }) {
   choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -68,17 +68,20 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
     const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
+    const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
   }
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
-  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions);
+  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed);
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [];
+  for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");

@@ -2,13 +2,13 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
-import { BODIES, PLANTS, TIRES, FACINGS } from "../rules/construction.mjs";
+import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment } from "../data/equipment.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,crewPosition} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition} from "../rules/equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -196,6 +196,9 @@ function recordSheet(Base) {
         editable: this.isEditable,
         name: document.name,
         notes: document.system.notes,
+        aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
+        aeroMetal:document.system.aeroMetal,
+        aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
         groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({

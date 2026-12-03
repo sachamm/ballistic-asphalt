@@ -16,8 +16,8 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment} from "./equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS,aerodynamicDifficulty} from "../rules/equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics} from "./equipment.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -37,7 +37,7 @@ let commands = Promise.resolve();
 
 export function designFor(actor,items) {
   const crew = actor.system.crew;
-  return construction({ ...actor.system.design,conditions:actor.system.conditions, crew: crew.filter(member => member.role !== "passenger").length || 1,
+  return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => member.role === "gunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
@@ -280,7 +280,9 @@ async function damageVehicle(actor, hit, state) {
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
-  await settleDependents(actor,{frontArmorLost:side==="front"&&armor.plastic+armor.metal===0});
+  await settleDependents(actor,{frontArmorLost:actor.system.armor.front.value+actor.system.armor.front.metal===0});
+  await settleAerodynamics(actor,side,amount);
+  if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
   await refreshHandlingEquipment(actor);
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = data.crew.find(member => member.role === "driver");
@@ -299,7 +301,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -376,13 +378,14 @@ async function advancePhase(user,payload) {
     else if(!driver || driver.system.health.value<2 || !plant || plant.system.durability.value<=0 || actor.system.power.value<=0) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
     await settleDependents(actor,{frontArmorLost:fire.damage&&actor.system.armor.front.value+actor.system.armor.front.metal===0});
+    if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState.deceleration;
-    if(scheduled&&scheduled.at<=phaseStamp(state))await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});
+    if(scheduled&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(actor&&!actor.system.destroyed){const summary=await offroadWear(actor,state);if(summary)summaries.push(summary);}
@@ -454,6 +457,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   }
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
   if(action==="speed") {
     if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
@@ -465,6 +469,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     let summary="";
     if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading,{braking:true});
     await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
+    await refreshHandlingEquipment(actor);
     if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
@@ -489,7 +494,7 @@ export async function execute({action,actorUuid,payload={}},user) {
       const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
       if(Math.abs(other.system.speed)>Math.abs(actor.system.speed)&&localState(other,state).spent<movementSchedule(other.system.speed)[state.phase-1])throw new Error(`${other.name} has faster movement to resolve first.`);
     }
-    let difficulty=Math.max(0,maneuverDifficulty({...payload,reverse:actor.system.speed<0})+conditionDifficulty(actor.system.conditions,payload));
+    let difficulty=Math.max(0,maneuverDifficulty({...payload,reverse:actor.system.speed<0})+conditionDifficulty(actor.system.conditions,payload)+(payload.kind==="straight"?0:aerodynamicDifficulty(actor.items.contents,actor.system.speed)));
     const spent=consumeMovement({allowance:movementSchedule(actor.system.speed)[state.phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed:actor.system.speed});
     const preview=movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:actor.system.speed<0});
     const path=sweptPoses(geometry.pose,preview);
@@ -634,6 +639,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(next)next.notBefore=phaseStamp(state)+1;
   const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
+  await refreshHandlingEquipment(actor);
   if(!["roll","vault"].includes(crash.kind))await processZones(actor,token,path,state);
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.`;
@@ -798,6 +804,7 @@ async function collide(actor,payload,state,user) {
   await damageVehicle(target.actor,{side:payload.sideB??"front",amount:result.damageB,collision:true,cause:"ram"},state);
   await applyControl(actor,result.hazardA,2,state,source.rotation);await applyControl(target.actor,result.hazardB,2,state,target.rotation);
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
+  await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Position counters at contact and conform them to the collision result.`;
 }
 

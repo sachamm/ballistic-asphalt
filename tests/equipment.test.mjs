@@ -4,7 +4,28 @@ import assert from "node:assert/strict";
 import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
-import {protectedInterior} from "../module/rules/equipment.mjs";
+import {protectedInterior,equipmentHandling,aerodynamicDifficulty,aerodynamicDamage} from "../module/rules/equipment.mjs";
+
+test("aerodynamic aids use independent armor materials and exact speed thresholds",()=>{
+  const base=construction({});
+  for(const [material,metal,cost,weight]of [["plastic",false,400,80],["reflective",false,440,88],["plastic",true,1000,400]]) {
+    const item=structuredClone(PRESETS.spoiler);Object.assign(item.system,{armorType:material,aeroMetal:metal});const added=construction({items:[item]});
+    assert.equal(added.cost-base.cost,cost);assert.equal(added.weight-base.weight,weight);assert.equal(added.usedSpaces,base.usedSpaces);
+  }
+  const pair=[PRESETS.spoiler,PRESETS.airdam];
+  assert.equal(equipmentHandling(pair,{},60),0);assert.equal(equipmentHandling(pair,{},62.5),1);
+  assert.equal(aerodynamicDifficulty(pair,59.9),0);assert.equal(aerodynamicDifficulty(pair,60),-1);assert.equal(aerodynamicDifficulty([PRESETS.spoiler],80),0);
+  assert.equal(construction({items:pair,speed:65}).handlingClass,base.handlingClass+1);
+});
+
+test("aerodynamic destruction distinguishes end armor from cumulative damage on metal bodies",()=>{
+  const item={id:"aero",...structuredClone(PRESETS.airdam)};item.system.impactDamage=29;
+  const metal=aerodynamicDamage([item],{side:"front",amount:1,metalArmor:true,armorLost:false});assert.equal(metal[0]["system.durability.value"],0);assert.equal(metal[0]["system.impactDamage"],30);
+  item.system.aeroMetal=true;
+  assert.equal(aerodynamicDamage([item],{side:"front",amount:1,metalArmor:true,armorLost:false})[0]["system.durability.value"],undefined);
+  assert.equal(aerodynamicDamage([item],{side:"front",amount:1,metalArmor:true,armorLost:true})[0]["system.durability.value"],0);
+  assert.deepEqual(aerodynamicDamage([item],{side:"rear",amount:10}),[]);
+});
 
 test("roll frame construction follows family facings and bare metal armor weight",()=>{
   for(const [body,plant,weight,cost] of [["midsize","car3",240,900],["cycleMedium","cycle2",50,300],["trikeMedium","cycle3",180,900]]) {

@@ -2,9 +2,20 @@
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,"rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate"];
+export const AERO_KINDS=["spoiler","airdam"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
-export function equipmentHandling(items,conditions={}) {return installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0;}
+export function equipmentHandling(items,conditions={},speed=0) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0);}
+export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
+
+export function aerodynamicDamage(items,{side,amount,armorLost,metalArmor}) {
+  if(!["front","rear"].includes(side))return [];
+  return items.filter(item=>item.system.kind===(side==="front"?"airdam":side==="rear"?"spoiler":"")&&item.system.location!=="cargo"&&item.system.durability.value>0).map(item=>{
+    const cumulative=(item.system.impactDamage??0)+amount;
+    const lost=metalArmor&&!item.system.aeroMetal?cumulative>=30:armorLost;
+    return {_id:item.id,"system.impactDamage":cumulative,...(lost?{"system.durability.value":0}:{})};
+  });
+}
 
 export function protectedInterior(amount,{cage=false,cause=""}={}) {
   return cage?(cause==="roll"?0:cause==="ram"?Math.ceil(amount/2):amount):amount;

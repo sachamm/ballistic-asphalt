@@ -435,3 +435,20 @@ An installed/disabled marker on unrated hardware is not a one-DP specification:
 ordinary fire does not erase that equipment after one turn. Explicit dependencies
 (plant loss, front armor loss) still operate, and an explosion disables all Items.
 This also corrects the earlier status markers on suppressants and turret mounts.
+
+Front/rear aerodynamic stabilizers implement the airdam/spoiler on rendered
+Classic p. 59. Each costs twenty-five base armor points and weighs ten, modified
+by its independently selected material; metal adds the ordinary 2.5 cost and five
+weight factors. They occupy no space. Either working aid supplies one HC point
+strictly above 60 mph, with no second HC point for the pair. Both together reduce
+maneuver difficulty by one at 60 mph or more. Speed changes, crash deceleration,
+collisions and lost equipment refresh the saved contribution rather than stacking.
+
+Front aids follow front armor; rear aids follow rear armor. Normally depletion
+of that end's armor disables its aid. A nonmetal aid on an end with installed
+metal armor instead fails after thirty accumulated damage points to that end;
+its saved counter includes incoming damage before armor absorption, including
+ram/roll impacts and per-turn fire. This is the explicit cumulative-damage
+interpretation used here. Opposite-end armor penetrated by a through-shot also
+updates that end's aid using the damage reaching it. Cargo aids do not operate
+or follow these installed dependencies. Armor repair does not restore lost aids.

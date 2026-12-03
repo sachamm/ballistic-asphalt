@@ -198,6 +198,36 @@ test("ordinary fire erodes rated components without treating hardware status mar
   assert.equal(plant.system.durability.value,9);assert.equal(frame.system.durability.value,1);assert.equal(controller.system.durability.value,1);assert.equal(a.system.handlingClass,4);
 });
 
+test("aerodynamic HC follows commanded speed changes without stacking",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"spoiler"});await command("preset",a,{preset:"airdam"});await command("build",a);await command("start");a.system.speed=60;
+  await command("speed",a,{speed:65});assert.equal(a.system.handlingClass,4);assert.equal(a.system.equipmentHandling,1);
+  await command("hazard",a,{difficulty:0});assert.equal(a.system.handlingClass,4);
+  saved.turn++;await command("speed",a,{speed:60});assert.equal(a.system.handlingClass,3);assert.equal(a.system.equipmentHandling,0);
+});
+
+for(const both of [false,true])test(`a ${both?"paired":"single"} aerodynamic aid changes maneuver difficulty at exactly sixty`,async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("preset",a,{preset:"spoiler"});if(both)await command("preset",a,{preset:"airdam"});await command("build",a);a.system.speed=60;await command("start");
+  await command("move",a,{tokenUuid:t.uuid,kind:"bend",distance:1,angle:15});
+  assert.equal(a.system.handlingClass,3);assert.equal(a.system.handling,both?3:2);
+});
+
+test("plastic aerodynamic aids on metal armor retain cumulative damage and lose benefits independently",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"airdam"});await command("preset",a,{preset:"spoiler"});a.system.armor.front.metal=a.system.armor.front.metalMax=10;
+  a.system.speed=65;await command("build",a);const front=a.items.find(item=>item.system.kind==="airdam"),rear=a.items.find(item=>item.system.kind==="spoiler");
+  await command("damage",a,{side:"front",amount:15});assert.equal(front.system.durability.value,1);assert.equal(front.system.impactDamage,15);
+  await command("damage",a,{side:"front",amount:15});assert.equal(front.system.durability.value,0);assert.equal(front.system.impactDamage,30);assert.equal(rear.system.durability.value,1);assert.equal(a.system.handlingClass,4);
+  await command("damage",a,{side:"rear",amount:20});assert.equal(rear.system.durability.value,0);assert.equal(a.system.handlingClass,3);
+});
+
+test("a penetrating hit also disables a stabilizer behind depleted opposite armor",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"spoiler"});const rear=a.items[0];p.system.health.value=0;a.system.armor.front.value=0;a.system.armor.rear.value=1;
+  await command("damage",a,{side:"front",amount:3});assert.equal(a.system.armor.rear.value,0);assert.equal(rear.system.durability.value,0);assert.equal(rear.system.impactDamage,3);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

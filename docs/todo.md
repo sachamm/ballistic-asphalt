@@ -49,6 +49,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   reduction to adverse road/oil modifiers during braking.
 - [x] Add adaptive suspension with reversible on-road HC, a two-point wheel-loss
   penalty and ordinary D6 checks in place of forced handling/crash loss.
+- [x] Add front/rear aerodynamic stabilizers, independent material pricing,
+  speed-dependent HC/maneuvers and end-armor/cumulative-damage destruction.
 - [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
