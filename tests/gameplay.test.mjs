@@ -188,6 +188,26 @@ test("portable kit interception of vehicle gunfire waits for phase-end resolutio
   await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:20});assert.equal(kit.system.durability.value,2);const report=await command("next");assert.equal(kit.system.durability.value,1);assert.equal(q.system.health.value,3);assert.match(report,/portable kit 1d6 1, 1 damage intercepted/);
 });
 
+for(const [fireType,die,success]of [["electric",2,true],["electric",3,false],["gasoline",1,true],["gasoline",2,false]])test(`portable extinguisher uses the ${fireType} fire threshold on an actual ${die}`,async()=>{
+  const p=driver("Equipped occupant"),a=vehicle("Burning car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a);const target=token(a,400,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"portableExtinguisher"});const item=p.items[0],weapon=await gun(a);await command("start");a.system.burning=true;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=die;this.dice=[{results:[{result:die,active:true}]}];}return this;}};
+  const report=await command("usePortableExtinguisher",p,{itemId:item.id,targetUuid:target.uuid,fireType});assert.match(report,new RegExp(`1d6 ${die}`));assert.equal(item.system.charges.value,19);assert.equal(a.system.burning,!success);assert.equal(a.system.destroyed,false);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.health.value,3);
+  await assert.rejects(command("usePortableExtinguisher",p,{itemId:item.id,targetUuid:target.uuid,fireType}),/already used/);await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id}),/already fired/);
+});
+
+test("on-foot extinguishing requires unobstructed adjacent reach and does not repair a burning wreck",async()=>{
+  const p=driver("Foot responder"),q=driver("Occupant"),a=vehicle("Burning wreck",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);const foot=token(p,200,400,0),target=token(a,400,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"portableExtinguisher"});const item=p.items[0];await command("start");a.system.burning=true;a.system.destroyed=true;saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);
+  await assert.rejects(command("usePortableExtinguisher",p,{itemId:item.id,targetUuid:target.uuid}),/adjacent/);assert.equal(item.system.charges.value,20);assert.equal(p.system.lastFired,"");foot.x=target.x-25;foot.y=target.y+25;CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;await assert.rejects(command("usePortableExtinguisher",p,{itemId:item.id,targetUuid:target.uuid}),/wall/);assert.equal(item.system.charges.value,20);CONFIG.Canvas.polygonBackends.sight.testCollision=()=>false;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  await command("usePortableExtinguisher",p,{itemId:item.id,targetUuid:target.uuid});assert.equal(a.system.burning,false);assert.equal(a.system.destroyed,true);assert.equal(q.system.health.value,3);
+});
+
+test("portable extinguisher refills charge the flat twenty-dollar price and never use the ammunition-refill action",async()=>{
+  const p=driver("Prepared responder");p.system.campaign={funds:25,log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"portableExtinguisher"});const item=p.items[0];item.system.charges.value=19;await command("refillPortableExtinguisher",p,{itemId:item.id});assert.equal(item.system.charges.value,20);assert.equal(p.system.campaign.funds,5);assert.equal(p.system.campaign.log[0].amount,-20);
+  await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/already full/);item.system.charges.value=0;await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/costs \$20/);await assert.rejects(command("refillPersonal",p,{itemId:item.id}),/reusable personal/);assert.equal(item.system.charges.value,0);assert.equal(p.system.campaign.funds,5);
+  await assert.rejects(execute({action:"refillPortableExtinguisher",actorUuid:p.uuid,payload:{itemId:item.id}},observer),/Own/);
+});
+
 for(const working of [true,false])test(`a ${working?"working":"destroyed"} carried medical kit determines the actual rescue modifier without healing DP`,async()=>{
   const p=driver("Equipped paramedic"),q=driver("Casualty");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};p.system.campaign={skills:[{key:"paramedic",level:0}],skillPoints:[],log:[]};game.actors.push(p,q);token(p,0,400,0);token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"medikit"});const kit=p.items[0];if(!working)kit.system.durability.value=0;
   await assert.rejects(command("setupPersonal",p,{preset:"lightPistol"}),/six-GE/);await command("start");await command("injurePerson",q,{amount:3});const report=await command("firstAid",q,{person:p.id,inContact:true});assert.equal(q.system.health.value,0);assert.equal(q.system.medical.stable,working);assert.equal(q.system.medical.dead,!working);assert.equal(kit.system.durability.value,working?3:0);if(working){assert.match(report,/equipment \+2, total 8/);assert.equal(p.system.campaign.skillPoints[0].points,2);}

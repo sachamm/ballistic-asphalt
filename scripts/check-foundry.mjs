@@ -61,6 +61,8 @@ const exposedSuit=new ComponentData({...PERSONAL_PRESETS.fireSuit.system,thermal
 assert.deepEqual(new ComponentData(exposedSuit.toObject()).thermalExposure,{turns:39,last:"duel:12"});
 const wornKit=new ComponentData({...PERSONAL_PRESETS.portableMedikit.system,wearMode:"worn",ge:3,durability:{value:1,max:2}});
 assert.deepEqual(new ComponentData(wornKit.toObject()).toObject(),wornKit.toObject());
+const portableExtinguisher=new ComponentData({...PERSONAL_PRESETS.portableExtinguisher.system,charges:{value:7,max:20}});
+assert.equal(new ComponentData(portableExtinguisher.toObject()).charges.value,7);assert.equal(portableExtinguisher.weight,20);assert.equal(portableExtinguisher.spaces,0.5);
 const fatalCasualty=new DriverData({health:{value:-2,max:3},medical:{dead:true,injury:{encounter:"test",at:7},log:[{action:"injury",health:-2}]}});
 assert.deepEqual(new DriverData(fatalCasualty.toObject()).toObject(),fatalCasualty.toObject());assert.equal(fatalCasualty.health.value,-2);
 assert.deepEqual(new DriverData({health:{value:0,max:3}}).medical,{});

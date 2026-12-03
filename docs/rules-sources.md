@@ -997,3 +997,25 @@ with the observed shields before applying any document changes. Injury uses
 those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
+
+## Portable extinguishers
+
+Rendered Classic p. 46 supplies $150, three GE, twenty uses, the $20 refill,
+and explicit cargo metadata of twenty pounds/half a space. An actual d6 of
+1–2 extinguishes an electric vehicular fire, while gasoline fire requires one.
+The fire type is explicit GM-adjudicated resolution context; it does not claim
+that gasoline engine construction has been implemented. Each attempt spends
+one use and the character's firing action, including failed attempts. The
+availability marker is not a fabricated DP rating. Charges remain separate
+from firearm ammunition and power so generic reloads cannot refill it for free.
+
+This profile permits use from the occupied vehicle or an adjacent occupied
+square while on foot, with a wall check; the source paragraph gives no distance
+scale for spraying from farther away, so longer-range use is not invented.
+Other movement must be resolved first and sprinting/crawling or busy characters
+cannot operate it. Successful use changes only the target's burning state; it
+does not repair damage, restore destroyed vehicles or remove ignition history.
+An on-foot responder can put out an adjacent wreck. Refills occur between
+encounters and cost the flat $20 even when only one use was missing, with a
+campaign receipt and no change to the item's availability state. Reports retain
+the chosen fire type, actual die, outcome and remaining uses.

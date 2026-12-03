@@ -113,8 +113,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
   saved two-second equipment changes and correct personal/crew damage overflow.
-- [ ] Add backpacks and vests, remaining gas/vision gear, portable extinguishers
-  and tripod workflows.
+- [x] Add portable fire extinguishers with finite uses, actual fuel-dependent
+  rolls, shared firing actions, adjacent/occupied reach and flat-price refills.
+- [ ] Add backpacks and vests, remaining gas/vision gear and tripod workflows.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.

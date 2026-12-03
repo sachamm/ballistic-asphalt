@@ -87,7 +87,7 @@ function equipmentFields() {
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
-    personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn"]}),
+    personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn"]}),
     capacity: count(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),

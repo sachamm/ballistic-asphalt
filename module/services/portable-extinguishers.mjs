@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {choice} from "../rules/validation.mjs";
+import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {meleeAdjacent} from "../rules/melee.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+function extinguisherFor(actor,id) {
+  const item=actor.items.get(id);
+  if(item?.system.kind!=="personalExtinguisher"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available carried portable extinguisher.");return item;
+}
+export async function refillPortableExtinguisher(actor,payload,state,user) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to refill equipment.");
+  if(state.active)throw new Error("Refill portable extinguishers between encounters.");
+  const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value>=20)throw new Error("This extinguisher is already full.");
+  const funds=actor.system.campaign?.funds??0;if(funds<20)throw new Error("An extinguisher refill costs $20.");
+  await actor.update({"system.campaign.funds":funds-20,"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"extinguisherRefill",name:item.name,amount:-20}]});
+  await item.update({"system.charges":{value:20,max:20}});return `${actor.name}: ${item.name} refilled to twenty uses for $20.`;
+}
+export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll}) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to use carried equipment.");
+  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  const ped=actor.system.pedestrian??{},key=`${state.id}:${state.turn}`;
+  if(actor.system.health.value<2||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("This character is incapacitated or busy with another action.");
+  if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
+  const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value<=0)throw new Error("This portable extinguisher is empty.");
+  const target=await fromUuid(payload.targetUuid),vehicle=target?.actor,foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  if(target?.documentName!=="Token"||vehicle?.type!=="vehicle"||!vehicle.system.burning)throw new Error("Target a burning vehicle in this scene.");
+  if(canvas.scene&&target.parent.id!==canvas.scene.id)throw new Error("Target a burning vehicle in the current scene.");
+  if(foot) {
+    if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
+    if(["sprint","crawl"].includes(ped.pace))throw new Error("Stop sprinting or crawling before using the extinguisher.");
+    const source=await tokenFor(actor,payload.tokenUuid,user),first=tokenPose(source),second=tokenPose(target);
+    if(source.parent.id!==target.parent.id||!meleeAdjacent(first.pose,second.pose,second))throw new Error("Stand in an adjacent occupied square to reach the burning vehicle.");
+    if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.pose.x*first.scale,y:first.pose.y*first.scale},{x:second.pose.x*first.scale,y:second.pose.y*first.scale},{type:"sight",mode:"any"}))throw new Error("A wall prevents reaching the fire.");
+  } else if(!state.participants.includes(vehicle.uuid)||!vehicle.system.crew.some(member=>member.actorId===actor.id)||actor.system.seatedVehicle&&actor.system.seatedVehicle!==vehicle.uuid)throw new Error("Use the extinguisher inside the occupied vehicle or stand beside the target.");
+  await assertMovementComplete(state);
+  const fireType=choice(payload.fireType??"electric",["electric","gasoline"],"fire type"),result=await roll("1d6"),success=result.total<=(fireType==="gasoline"?1:2);
+  await item.update({"system.charges.value":item.system.charges.value-1});
+  await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
+  if(success)await vehicle.update({"system.burning":false});
+  return `${actor.name}, ${item.name} → ${vehicle.name}: ${fireType} fire, 1d6 ${result.total}, ${success?"extinguished":"still burning"}; ${item.system.charges.value} uses remain.`;
+}
