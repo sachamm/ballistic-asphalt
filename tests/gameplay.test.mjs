@@ -377,6 +377,17 @@ test("a fully depleted armor facing can be repaired without restoring other faci
   assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].cost,100);
 });
 
+for(const [armorType,expectedCost]of [["plastic",100],["fireproof",200],["reflective",200],["reflectiveFireproof",400]]) {
+  test(`${armorType} repairs use the repair multiplier, independently of construction price`,async()=>{
+    const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);
+    a.system.design.armorType=armorType;a.system.armor.front.value=17;
+    a.system.service={funds:500,minutes:0,log:[],salvaged:[]};
+    await command("service",a,{operation:"repair",target:"armor:front",person:p.id,tools:"garage"});
+    assert.equal(a.system.armor.front.value,20);assert.equal(a.system.service.funds,500-expectedCost);
+    assert.equal(a.system.service.log[0].cost,expectedCost);
+  });
+}
+
 test("repair funding is checked before the roll, and failed repairs spend time without charging parts",async()=>{
   const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);const weapon=await gun(a);weapon.system.durability.value=1;
   const payload={operation:"repair",target:weapon.id,person:p.id,tools:"basic"};

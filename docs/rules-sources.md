@@ -240,7 +240,8 @@ for the scene's grid distance. Recalculation keeps the counter center fixed and
 preserves custom artwork. The included cycle SVG is original geometric artwork.
 
 Self-service repair parts use Classic p. 52: armor's $50 per repaired point with
-the Classic material cost multiplier, and component repair bills of 10% for one
+p. 48's repair multiplier (plastic ×1, fireproof ×2, reflective ×2, combined ×4),
+and component repair bills of 10% for one
 missing point, 30% for two, 50% for three, continuing in 20-point percentage
 increments. Doing the work oneself removes one third of that bill. Each p. 41
 repair attempt charges the difference between the remaining before/after repair
@@ -253,6 +254,11 @@ discounts remain explicit campaign transactions. The zero-armor case follows
 p. 52's armor repair procedure; the destroyed-component restriction on p. 41 is
 retained for weapons and other components. Later-edition armor repair multipliers
 are not substituted into Classic.
+
+Reflective armor's repair multiplier is explicitly independent of its construction
+price. The first service implementation reused construction factors; the p. 48
+audit corrected this before release. Existing service receipts remain historical
+records rather than being silently repriced.
 
 Starting characters use Classic p. 38: thirty points, ten per purchased level,
 with Running, Climbing and hometown Area Knowledge free at base level. The

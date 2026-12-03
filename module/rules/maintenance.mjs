@@ -5,6 +5,8 @@ import {choice, finite} from "./validation.mjs";
 const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,11],[1,3,5,7,11]];
 const DIFFICULTIES = ["trivial","easy","medium","hard","veryHard"];
 const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
+// Classic p. 48 repair multipliers differ from construction prices.
+export const ARMOR_REPAIR_MULTIPLIERS={plastic:1,fireproof:2,reflective:2,reflectiveFireproof:4};
 
 export function repairPartsCost({value,max,armor=false,armorMultiplier=1,originalCost=0}) {
   finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
