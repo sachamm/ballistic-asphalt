@@ -19,6 +19,18 @@ export async function settleDependents(actor,options) {
   if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0})));
 }
 
+export async function configureSeat(actor,payload,state) {
+  if(state.active)throw new Error("Configure pre-seated crew and harnesses between encounters.");
+  const seat=actor.items.get(payload.itemId);
+  if(!seat||seat.system.kind!=="safetySeat"||seat.system.location==="cargo")throw new Error("Choose an installed restrained impact seat.");
+  if(vehicleFamily(actor.system.design.body)==="cycle")throw new Error("Cycles cannot carry restrained impact seats.");
+  if(!actor.system.crew.some(member=>member.actorId===payload.person))throw new Error("Choose a crew member assigned to this vehicle.");
+  if(typeof payload.harness!=="boolean")throw new Error("Choose whether the harness is engaged.");
+  if(actor.items.some(item=>item.id!==seat.id&&item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===payload.person))throw new Error("This occupant already has an assigned impact seat.");
+  await seat.update({"system.assignedCrew":payload.person,"system.seatHarness":payload.harness});
+  return `${seat.name}: occupant assigned; harness ${payload.harness?"engaged":"disengaged"}.`;
+}
+
 export async function configureLink(actor,payload,state) {
   if(state.active)throw new Error("Configure weapon links between encounters.");
   const link=actor.items.get(payload.itemId);

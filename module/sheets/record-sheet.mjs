@@ -104,6 +104,7 @@ function recordSheet(Base) {
         clearPreview: function() {clearPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
+        configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
@@ -205,6 +206,7 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
+        safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         equipment: document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
           const aimingAid=AIMING_KINDS.includes(item.system.kind);

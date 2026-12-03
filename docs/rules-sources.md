@@ -395,3 +395,16 @@ Weapons, plants, occupants and cargo inside the armor receive that protection;
 tires and exterior armor do not. Ordinary weapon hits and vault landing impacts
 are distinct causes and receive no cage reduction. The frame's one-point saved
 durability is an installed/disabled marker, not a new damage-point rating.
+
+Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
+cycles and future sidecars cannot install them. Between encounters each seat
+records one assigned occupant and whether its harness is engaged. The protected
+occupant's own collision/roll share is halved before health/body-armor loss and
+overflow; absorbed damage does not pass to another component. Other occupants
+take their full shares. Ordinary weapon damage receives no reduction. Odd shares
+round upward as an explicit interpretation because the page supplies an even
+example without an odd-damage rule. Roll-frame and seat reductions apply in
+sequence to their respective internal and individual shares. Seat durability is
+an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
+one turn without a harness) remains part of the pedestrian workflow; the current
+assignment control sets crew already seated before encounter start.

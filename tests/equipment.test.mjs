@@ -43,6 +43,13 @@ test("explicit links include each physical link's cost without weight or space",
   assert.equal(linked.cost-empty.cost,600);assert.equal(linked.weight,empty.weight);assert.equal(linked.usedSpaces,empty.usedSpaces);
 });
 
+test("impact seats add their load and cost and exclude cycles",()=>{
+  const base=construction({}),seat=construction({items:[PRESETS.safetySeat]});
+  assert.equal(seat.weight-base.weight,25);assert.equal(seat.cost-base.cost,500);assert.equal(seat.usedSpaces,base.usedSpaces);
+  assert(construction({body:"cycleHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("impact seats")));
+  assert(!construction({body:"trikeHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("impact seats")));
+});
+
 test("infrared beams double only purchase cost and retain their source and power ratings",()=>{
   for(const key of ["lightLaser","mediumLaser","laser","heavyLaser"]) {
     const base=PRESETS[key],infrared=PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`];
@@ -94,7 +101,7 @@ test("equipment references survive cloning without sharing installed state",()=>
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
     assert.equal(installed.flags["ballistic-asphalt"].source.publication,"classic-2014");
-    assert([33,55,56,57,58].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert([33,55,56,57,58,59].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }

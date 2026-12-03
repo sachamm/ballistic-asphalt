@@ -32,6 +32,15 @@ test("projectiles pass inward; collision damage is shared across exposed compone
   assert.deepEqual(damageLayers(5,layers).changes, [{id: "gun-a",value: 0},{id: "plant",value: 6}]);
   assert.deepEqual(damageLayers(3,layers,{collision: true}).changes, [{id: "gun-a",value: 1},{id: "gun-b",value: 2}]);
 });
+
+test("impact seats absorb their occupant's share before overflow and do not shield weapon hits",()=>{
+  const crew=[[{id:"driver",value:10,impactProtection:true},{id:"gunner",value:10}]];
+  assert.deepEqual(damageLayers(12,crew,{collision:true}).changes,[{id:"driver",value:7},{id:"gunner",value:4}]);
+  assert.equal(damageLayers(5,[[crew[0][0]]],{collision:true}).changes[0].value,7);
+  assert.equal(damageLayers(5,[[crew[0][0]]]).changes[0].value,5);
+  const overflow=damageLayers(12,[[{id:"driver",value:2,impactProtection:true}],[{id:"cargo",value:10}]],{collision:true});
+  assert.equal(overflow.changes[1].value,6);assert.equal(overflow.remaining,0);
+});
 test("fire extinguishes before damage, and explosion requires an active fire", () => {
   assert.deepEqual(fireEndTurn({burning: true,extinguisher: 3,extinguisherRoll: 3,explosive: true,explosionRoll: 1}), {burning: false,extinguished: true,damage: 0,exploded: false});
   assert.equal(fireEndTurn({burning: true,explosive: true,explosionRoll: 1}).exploded, true);

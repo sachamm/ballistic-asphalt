@@ -8,6 +8,10 @@ export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===
 export function protectedInterior(amount,{cage=false,cause=""}={}) {
   return cage?(cause==="roll"?0:cause==="ram"?Math.ceil(amount/2):amount):amount;
 }
+
+export function protectedCrew(items,personId) {
+  return items.some(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.assignedCrew===personId&&item.system.seatHarness===true);
+}
 export const crewPosition=member=>member?.role==="driver"?"driver":member?.role==="gunner"?`gunner:${member.actorId}`:"";
 
 export function weaponType(data) {

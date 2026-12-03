@@ -43,6 +43,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Add original-construction roll frames with family-specific cost/weight,
   roll immunity for internals and rounded-up half internal ram damage.
+- [x] Assign impact seats to pre-seated crew, persist harness state and halve
+  only the protected occupant's collision/roll share; exclude cycles.
+- [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
+  (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
   participants' traces until every automatic weapon has checked them.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon

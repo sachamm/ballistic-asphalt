@@ -107,6 +107,36 @@ test("scheduled rolling damage reaches armor but is stopped before protected int
   assert.equal(a.system.armor.right.value,0);assert.equal(a.items.find(item=>item.system.kind==="plant").system.durability.value,10);assert.equal(p.system.health.value,3);
 });
 
+test("saved impact-seat assignments protect only the harnessed occupant in impacts",async()=>{
+  const p=driver("Driver"),q=driver("Gunner"),a=vehicle("Car",p);game.actors.push(p,q,a);
+  a.system.crew.push({actorId:q.id,role:"gunner"});p.system.health={value:10,max:10};q.system.health={value:10,max:10};
+  await command("preset",a,{preset:"safetySeat"});const seat=a.items[0];
+  await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:true});
+  assert.equal(seat.toObject().system.seatHarness,true);
+  a.system.armor.front.value=0;
+  await command("damage",a,{side:"front",amount:12,collision:true,cause:"ram"});
+  assert.equal(p.system.health.value,7);assert.equal(q.system.health.value,4);
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d2")this.total=1;return this;}};
+  await command("damage",a,{side:"front",amount:4});assert.equal(p.system.health.value,3);
+  await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:false});p.system.health.value=10;q.system.health.value=10;
+  await command("damage",a,{side:"front",amount:12,collision:true,cause:"roll"});assert.equal(p.system.health.value,4);assert.equal(q.system.health.value,4);
+  await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:true});seat.system.location="cargo";p.system.health.value=10;q.system.health.value=10;
+  await command("damage",a,{side:"front",amount:12,collision:true});assert.equal(p.system.health.value,4);
+});
+
+test("seat assignment rejects missing crew, duplicates, cycles and mid-encounter changes",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"safetySeat"});const seat=a.items[0];
+  await assert.rejects(command("configureSeat",a,{itemId:seat.id,person:"missing",harness:true}),/crew member/);
+  await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:true});
+  await command("preset",a,{preset:"safetySeat"});
+  await assert.rejects(command("configureSeat",a,{itemId:a.items[1].id,person:p.id,harness:true}),/already/);
+  a.system.design.body="cycleHeavy";
+  await assert.rejects(command("configureSeat",a,{itemId:seat.id,person:p.id,harness:true}),/Cycles/);a.system.design.body="midsize";
+  await command("start");await assert.rejects(command("configureSeat",a,{itemId:seat.id,person:p.id,harness:false}),/between encounters/);
+  assert.equal(seat.system.seatHarness,true);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

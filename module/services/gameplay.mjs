@@ -16,8 +16,8 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents} from "./equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew} from "../rules/equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat} from "./equipment.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -238,7 +238,7 @@ async function damageVehicle(actor, hit, state) {
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = data.crew.map(member => game.actors.get(member.actorId)).filter(Boolean).map(person => ({id: `crew:${person.id}`,value: person.system.health.value + person.system.bodyArmor.value}));
+  const crew = data.crew.map(member => game.actors.get(member.actorId)).filter(Boolean).map(person => ({id: `crew:${person.id}`,value: person.system.health.value + person.system.bodyArmor.value,impactProtection:protectedCrew(installed,person.id)}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -417,6 +417,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   }
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
+  if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
