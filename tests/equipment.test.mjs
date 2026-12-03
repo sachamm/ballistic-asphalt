@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {PRESETS} from "../module/data/equipment.mjs";
+import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
+
+test("equipment search combines words and kind while separating components",()=>{
+  assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser"]);
+  assert.equal(searchEquipment("laser").length,4);
+  assert.equal(searchEquipment("beam","component").length,0);
+  assert.deepEqual(searchEquipment("enhanced","component").map(choice=>choice.value),["improvedExtinguisher"]);
+  assert.equal(searchEquipment("does not exist").length,0);
+  assert.equal(searchEquipment().length,Object.keys(PRESETS).length);
+});
 
 test("Classic direct-fire additions include loaded ammunition in construction",()=>{
   const empty=construction({body:"luxury"});

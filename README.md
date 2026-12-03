@@ -19,7 +19,7 @@ gameplay workflow is a car duel. Collision values are calculated; the GM places
 counters at contact and adjudicates conforming movement. Read the
 [quick start](docs/quick-start.md) for controls and supported workflows.
 
-Forty-two automated tests pass. Live testing on Foundry 14.370 includes two connected
+Automated rules and saved-workflow tests pass. Live testing on Foundry 14.370 includes two connected
 GM/player clients, a six-turn duel through weapon disablement, simultaneous damage,
 ownership restrictions, reconnects, saved records, hazards, crashes and collisions.
 See [the verification record](docs/live-verification.md) for test conditions and

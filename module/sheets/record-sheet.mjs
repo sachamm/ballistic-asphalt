@@ -4,7 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
-import { PRESETS } from "../data/equipment.mjs";
+import { searchEquipment } from "../data/equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -107,6 +107,23 @@ function recordSheet(Base) {
       return super.close(options);
     }
 
+    async _onRender(context, options) {
+      await super._onRender(context, options);
+      const search=this.element.querySelector('[data-input="equipmentSearch"]');
+      const type=this.element.querySelector('[data-input="equipmentType"]');
+      const select=this.element.querySelector('[data-input="preset"]');
+      if(!search||!type||!select)return;
+      search.value=this._equipmentQuery??"";type.value=this._equipmentType??"";
+      const filter=()=>{
+        this._equipmentQuery=search.value;this._equipmentType=type.value;
+        const choices=searchEquipment(search.value,type.value),selected=select.value;
+        select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
+        this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
+        this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
+      };
+      search.addEventListener("input",filter);type.addEventListener("change",filter);filter();
+    }
+
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
@@ -150,7 +167,7 @@ function recordSheet(Base) {
         stats:stat, tires:vehicle?document.system.tires.map(tire=>({label:tire.label,value:tire.value,max:tire.max})):[],
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
-        presets:Object.entries(PRESETS).map(([value,preset])=>({value,label:preset.name})),
+        presets:searchEquipment(),
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

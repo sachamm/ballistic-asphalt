@@ -20,7 +20,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   replacement; distinguish those actions from the current rebuild/refill abstraction.
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
-- [ ] Add searchable equipment selection as the catalogue grows.
+- [x] Add searchable equipment selection with combined text/kind queries, weapon
+  and component filters, match counts and an empty-result installation guard.
 
 ## Remaining Classic workflows
 

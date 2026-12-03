@@ -35,3 +35,11 @@ export const PRESETS = {
   turret3: {name: "Three-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 2500,weight: 300,spaces: 2,capacity: 3,durability: {value: 1,max: 1}}},
   ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
 };
+
+export function searchEquipment(query = "", type = "") {
+  const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return Object.entries(PRESETS).filter(([, preset]) => {
+    const searchable = `${preset.name} ${preset.system.kind} ${preset.type}`.toLocaleLowerCase();
+    return (!type || preset.type === type) && terms.every(term => searchable.includes(term));
+  }).map(([value, preset]) => ({value, label: preset.name}));
+}
