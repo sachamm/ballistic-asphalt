@@ -998,6 +998,33 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Grenade timing and landing helpers
+
+Rendered Classic pp. 34–35 establish one-second flight, landing-phase accuracy
+rolls, one-to-five-second timers and impact fuses. Deterministic helpers schedule
+five-phase flight and the end of the turn in which a timer expires; impact fuses
+detonate at contact. Placement into one's own/adjacent square needs no roll
+outside a vehicle. This profile treats placement as immediate ground placement,
+rather than a thrown flight, while retaining its timer. Vehicle throws use no
+automatic adjacent placement and natural two/three produce the specified
+inside-vehicle disaster. Handgunner improves grenade throwing but its untrained
+aimed-weapon penalty does not apply; the ordinary wound penalty still does.
+
+Natural twelve gives the exact selected square. Other rolls select the sourced
+distance expression according to their modified shortfall, with separate rolls
+for lateral and longitudinal directions. Negative distance from d6−3 becomes
+zero; specified one-square and eight-square minima remain distinct. The saved
+direction convention uses even for long and odd for short. Local throw axes
+handle diagonal flight with quarter-inch distances, close throws cap deviation
+at two squares per axis, and excessive short deviation returns to the thrower's
+feet. Bounce reflects the flight vector across the struck surface normal and
+uses d6−1 quarter-inch squares; an impact fuse stays at contact.
+
+These helpers have focused numeric/geometry tests. They do not expose grenade
+presets or claim saved delivery, automatic solid-object detection, fuse editing,
+launcher load order or explosion/cloud/status effects before those workflows are
+implemented. The acquisition/coverage ledger retains their separate scope.
+
 ## Personal masks and night optics
 
 Rendered Classic p. 46 supplies the $30 mask, $300 night goggles and $400

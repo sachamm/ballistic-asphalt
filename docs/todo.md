@@ -109,6 +109,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   direct-flame reduction and single-application crew penetration/overflow.
 - [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
+- [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
+  independent scatter distances, adjacent placement and reflected bounce helpers.
+  Saved delivery, fuses, effect resolution and inventory controls remain below.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
@@ -213,6 +216,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Finish browser firing checks for the remaining new weapon families before
   preparing a release candidate.
 - [ ] Verify supported saved-data upgrades using disposable worlds.
+- [ ] Prevent duplicate command resolution from two connected GM tabs; the
+  current workflow requires a single responding GM client.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
