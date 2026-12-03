@@ -19,6 +19,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
+      if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
       if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))throw new Error("The salvaged tire must match the vehicle's tire specification.");
     } else {
@@ -31,6 +32,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
   } else {
     if(!payload.target?.startsWith("tire:"))throw new Error("Choose a tire position.");
     index=finite(Number(payload.target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true});tire=tires[index];
+    if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before servicing a tire.");
     if(operation==="salvageTire"&&tire.missing)throw new Error("This tire was already removed.");
     if(operation==="replaceTire") {
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");

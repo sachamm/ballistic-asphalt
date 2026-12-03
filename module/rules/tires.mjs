@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {finite} from "./validation.mjs";
+import {finite,choice} from "./validation.mjs";
 
-// Tire-only loss. Whole-wheel destruction has a separate rule, Classic p. 15.
-export function tireCondition(tires) {
+export function tireCondition(tires,{family="car"}={}) {
+  choice(family,["car","cycle","trike"],"vehicle family");
   const corners=new Map();
   for(const tire of tires) {
     finite(tire.value,"Tire durability",{min:0,integer:true});
@@ -10,14 +10,15 @@ export function tireCondition(tires) {
     if(!corners.has(tire.corner))corners.set(tire.corner,[]);
     corners.get(tire.corner).push(tire);
   }
-  const bare=[...corners].filter(([,pair])=>pair.every(tire=>tire.missing||!tire.value)).map(([corner])=>corner);
-  return {penalty:bare.length*2,bare};
+  const bare=[...corners].filter(([,pair])=>pair.every(tire=>tire.wheelLost||tire.missing||!tire.value)).map(([corner])=>corner);
+  const lostWheels=[...corners].filter(([,pair])=>pair.every(tire=>tire.wheelLost)).map(([corner])=>corner);
+  return {penalty:bare.length*2+lostWheels.length,bare,lostWheels,immobilized:lostWheels.length>=(family==="car"?2:1)};
 }
 
-export function tireLossEvents(before,after) {
+export function tireLossEvents(before,after,options={}) {
   if(before.length!==after.length||before.some((tire,index)=>tire.corner!==after[index].corner))throw new Error("Resolve tire damage without changing wheel positions.");
-  const old=tireCondition(before),current=tireCondition(after),changed=new Set();
-  for(let index=0;index<before.length;index++)if(before[index].value>0&&!before[index].missing&&(!after[index].value||after[index].missing))changed.add(before[index].corner);
+  const old=tireCondition(before,options),current=tireCondition(after,options),changed=new Set();
+  for(let index=0;index<before.length;index++)if((!before[index].wheelLost&&after[index].wheelLost)||(before[index].value>0&&!before[index].missing&&(!after[index].value||after[index].missing)))changed.add(before[index].corner);
   const hazards=[...changed].map(corner=>({corner,difficulty:current.bare.includes(corner)?6:2}));
-  return {classChange:old.penalty-current.penalty,handlingLost:current.bare.some(corner=>!old.bare.includes(corner)),hazards};
+  return {classChange:old.penalty-current.penalty,handlingLost:current.bare.some(corner=>!old.bare.includes(corner))||current.lostWheels.some(corner=>!old.lostWheels.includes(corner)),hazards,forcedCrash:current.immobilized&&!old.immobilized};
 }

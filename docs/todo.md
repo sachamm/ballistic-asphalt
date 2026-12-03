@@ -48,6 +48,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   training money/downtime, mechanic training earnings, prestige and campaign transactions.
 - [x] Add tire salvage/replacement and matching-tire installation; preserve
   removed-tire state and distinguish first/last tire loss in paired wheel positions.
+- [x] Distinguish whole-wheel destruction, force the family-specific crash
+  threshold, block steering/speed changes and apply 30 mph-per-turn coasting.
 - [x] Install supported salvaged components without restoring their condition,
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.

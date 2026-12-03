@@ -37,7 +37,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag()
       }),
       crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
-      tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag()})),
+      tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag()})),
       armor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),

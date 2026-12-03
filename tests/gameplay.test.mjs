@@ -342,6 +342,40 @@ test("end-turn tire burnouts apply handling loss once and survive phase recovery
   saved.phase=5;await command("next");assert.equal(a.system.handlingClass,1);
 });
 
+test("whole-wheel loss forces a crash at two car corners and prevents steering or braking",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await command("build",a);token(a,0,400,0);
+  await command("start");a.system.speed=60;
+  await assert.rejects(execute({action:"wheel",actorUuid:a.uuid,payload:{tire:0}},owner),/GM/);
+  await command("wheel",a,{tire:0});assert.equal(a.system.handlingClass,0);
+  await command("wheel",a,{tire:1});assert.equal(a.system.handlingClass,-3);
+  assert.equal(a.system.handling,-6);assert(a.system.turnState.crash);
+  await assert.rejects(command("speed",a,{speed:55}),/Missing wheels/);
+  await assert.rejects(command("move",a,{kind:"bend"}),/steering/);
+  saved.phase=5;a.system.turnState={phase:phaseKey(saved),spent:2};
+  await command("next");assert.equal(a.system.speed,30);
+  saved.phase=5;a.system.turnState={phase:phaseKey(saved),spent:1};
+  await command("next");assert.equal(a.system.speed,0);
+});
+
+test("recording a wheel replacement does not restore its tire or spend invented service costs",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
+  await command("wheel",a,{tire:0});assert.equal(a.system.tires[0].wheelLost,true);
+  await command("build",a);assert.equal(a.system.tires[0].wheelLost,true);assert.equal(a.system.handlingClass,0);
+  await assert.rejects(command("service",a,{operation:"replaceTire",target:"tire:0",person:p.id,tools:"basic"}),/wheel replacement/);
+  await command("wheel",a,{tire:0,present:true});assert.equal(a.system.tires[0].wheelLost,false);
+  assert.equal(a.system.tires[0].value,0);assert.equal(a.system.tires[0].missing,true);assert.equal(a.system.handlingClass,1);
+});
+
+for(const body of ["cycleLight","trikeLight"]) {
+  test(`${body} loses steering and forces Crash Table 1 after one whole-wheel loss`,async()=>{
+    const p=driver("Pilot"),a=vehicle("A",p);a.system.design.body=body;game.actors.push(p,a);
+    await command("start");a.system.speed=15;await command("wheel",a,{tire:0});
+    assert.equal(a.system.handlingClass,0);assert.equal(a.system.turnState.crash.kind,"skid");
+    await assert.rejects(command("speed",a,{speed:10}),/Missing wheels/);
+    await assert.rejects(command("wheel",a,{tire:0,present:true}),/between encounters/);
+  });
+}
+
 test("igniting oil persists its delay, becomes smoke after five seconds and then expires",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("preset",a,{preset:"burningOil"});const weapon=a.items[0],ta=token(a,0,400,0);canvas.scene=scene;

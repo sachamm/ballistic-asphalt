@@ -200,3 +200,14 @@ weapon's additional -4 penalty, and queue one-die tire damage without damaging
 armor. Armor targets are rejected before ammunition is spent. Pedestrians and an
 automatic ground firing solution remain explicit TODOs; unsupported automatic mode
 is rejected rather than pretending a generic vehicle hit implements those effects.
+
+Whole-wheel destruction uses Classic (2014), p. 15. The last wheel at a position
+costs three handling-class points; changing an already bare tire position to a
+lost wheel costs the additional point. Losing two car wheel positions, or one
+cycle/trike wheel position, forces Crash Table 1, prevents steering and commanded
+acceleration/braking, and makes the vehicle coast down 30 mph each turn. Paired
+wheels retain their independent loss states. Recalculation and native-model
+round trips preserve wheel loss. GM adjudication records destroyed/replaced wheel
+assemblies separately from tires; recording a replaced wheel fits no tire and
+does not invent a wheel price or service difficulty. Tire service refuses an
+absent wheel until that replacement has been adjudicated and recorded.

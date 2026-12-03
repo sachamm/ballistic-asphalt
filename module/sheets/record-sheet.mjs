@@ -105,6 +105,7 @@ function recordSheet(Base) {
         fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer")});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
+        wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
         collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB")});},
         removeItem: async function(event,target) {if(!this.isEditable||encounter().active)return ui.notifications.warn("Remove equipment between encounters.");if(this.document.system.service?.replacements?.some(replacement=>replacement.itemId===target.dataset.itemId))return ui.notifications.warn("Finish the pending replacement installation first.");await this.document.deleteEmbeddedDocuments("Item",[target.dataset.itemId]);}
       }
@@ -209,7 +210,7 @@ function recordSheet(Base) {
         spent:active&&document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
         burning:document.system.burning, destroyed:document.system.destroyed,
-        stats:stat, tires:vehicle?document.system.tires.map(tire=>({label:tire.label,value:tire.value,max:tire.max})):[],
+        stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),

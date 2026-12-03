@@ -10,6 +10,23 @@ test("one lost tire in a pair is a D2 hazard without the last-tire handling loss
   const last=tireLossEvents(after,after.map(tire=>({...tire,value:0})));
   assert.equal(last.classChange,-2);assert.equal(last.handlingLost,true);assert.equal(last.hazards[0].difficulty,6);
 });
+
+test("whole wheels have a distinct penalty even after their tires were already lost",()=>{
+  const before=[{corner:"front-left",value:0}],after=[{corner:"front-left",value:0,wheelLost:true,missing:true}];
+  assert.equal(tireCondition(after).penalty,3);
+  const result=tireLossEvents(before,after);assert.equal(result.classChange,-1);assert.equal(result.handlingLost,true);assert.equal(result.hazards[0].difficulty,6);
+  assert.equal(result.forcedCrash,false);
+});
+
+test("wheel-loss crash thresholds depend on the vehicle family and paired wheels",()=>{
+  const car=[{corner:"front-left",value:0,wheelLost:true},{corner:"front-right",value:0,wheelLost:true}];
+  assert.equal(tireCondition(car).immobilized,true);
+  assert.equal(tireCondition(car.slice(0,1)).immobilized,false);
+  assert.equal(tireCondition(car.slice(0,1),{family:"cycle"}).immobilized,true);
+  assert.equal(tireCondition(car.slice(0,1),{family:"trike"}).immobilized,true);
+  const pair=[{corner:"rear-left",value:0,wheelLost:true},{corner:"rear-left",value:9}];
+  assert.equal(tireCondition(pair).penalty,0);assert.deepEqual(tireCondition(pair).lostWheels,[]);
+});
 test("tire-only losses are counted by position and do not repeat on already bare rims",()=>{
   const before=[{corner:"front-left",value:0},{corner:"front-right",value:9}],after=before.map(tire=>({...tire,value:0}));
   assert.equal(tireCondition(after).penalty,4);assert.equal(tireLossEvents(before,after).classChange,-2);
