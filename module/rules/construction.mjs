@@ -1,4 +1,5 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
+import {equipmentHandling} from "./equipment.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -24,7 +25,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={} }) {
   choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -75,6 +76,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
   }
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
+  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions);
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [];
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");

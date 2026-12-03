@@ -16,6 +16,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       speed: number(),
       handling: number({ integer: true }),
       handlingClass: number({integer: true}),
+      equipmentHandling:number({integer:true}),
+      activeSuspension:flag(),
       reflex: number({integer: true}),
       acceleration: number({min: 0}),
       topSpeed: number({min: 0}),

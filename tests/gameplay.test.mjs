@@ -168,6 +168,28 @@ test("anti-lock braking reduces combined oil and weather by one without reducing
   await command("speed",a,{speed:5});assert.equal(a.system.handling,5);
 });
 
+test("adaptive suspension handling is reversible off-road and survives recalculation",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"activeSuspension"});await command("build",a);assert.equal(a.system.handlingClass,4);
+  await command("conditions",a,{surface:"offroad",weather:"dry",bank:"flat"});assert.equal(a.system.handlingClass,0);
+  await command("build",a);assert.equal(a.system.handlingClass,0);
+  await command("conditions",a,{surface:"paved",weather:"dry",bank:"flat"});assert.equal(a.system.handlingClass,4);
+  await command("conditions",a,{surface:"paved",weather:"dry",bank:"flat"});assert.equal(a.system.handlingClass,4);
+  await command("start");a.items.find(item=>item.system.kind==="activeSuspension").system.durability.value=0;
+  await command("hazard",a,{difficulty:0});assert.equal(a.system.handlingClass,3);assert.equal(a.system.equipmentHandling,0);
+  await command("hazard",a,{difficulty:0});assert.equal(a.system.handlingClass,3);
+});
+
+test("adaptive suspension wheel loss uses normal D6 checks while still immobilizing a cycle",async()=>{
+  const p=driver("Pilot"),a=vehicle("Cycle",p);game.actors.push(p,a);token(a,0,400,0);
+  a.system.design={...a.system.design,body:"cycleHeavy",plant:"cycle4",wheels:2};
+  for(const side of ["left","right","top","underbody"])a.system.armor[side]={value:0,max:0,metal:0,metalMax:0};
+  await command("preset",a,{preset:"activeSuspension"});await command("build",a);await command("start");a.system.handling=12;
+  const before=a.system.handlingClass;await command("wheel",a,{tire:0,present:false});
+  assert.equal(a.system.handlingClass,before-2);assert.equal(a.system.handling,6);assert.equal(a.system.turnState.crash,undefined);
+  await assert.rejects(command("speed",a,{speed:5}),/Missing wheels/);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

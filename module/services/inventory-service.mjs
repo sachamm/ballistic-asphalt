@@ -3,6 +3,7 @@ import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "../rules/maintenance.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
+import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 
 export async function inventoryService(actor,payload,person,roll,designFor) {
   const operation=payload.operation;
@@ -56,7 +57,9 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
       service.salvaged.splice(index,1);
     }
     if(tire) {
-      const handlingClass=stats.handlingClass-tireCondition(tires).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+      const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
+      const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+      await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions),"system.activeSuspension":activeSuspension});
       await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }

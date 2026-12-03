@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
+import {tireCondition} from "../rules/tires.mjs";
+
+export async function refreshHandlingEquipment(actor) {
+  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions);
+  const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
+  const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
+  if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+}
 
 export async function assignAiming(actor,payload,state) {
   if(state.active)throw new Error("Configure aiming hardware between encounters.");

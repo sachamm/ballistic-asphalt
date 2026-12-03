@@ -418,3 +418,14 @@ It does not reduce ordinary maneuver or enemy-fire hazards, or skid wear. Cargo
 and disabled controllers do not operate. All currently supported vehicle families
 are permitted; the stated oversized-vehicle exclusion must also be enforced when
 that separate family is introduced.
+
+Adaptive suspension implements active suspension on rendered Classic p. 59:
+$4,000, 100 lb, no space and one additional handling-class point on-road only.
+Saved equipment contributions let terrain changes and controller disablement
+remove that point once without overwriting unrelated handling adjustments.
+Working controllers reduce each lost whole-wheel penalty from three to two and
+replace the automatic handling/crash loss with the ordinary D6 hazard check.
+Tire-only losses retain their existing consequences. Off-road travel suppresses
+the HC bonus, not the separately stated wheel-loss benefit. Missing-wheel
+immobilization and thirty-mph coasting still apply. Multiple controllers do not
+stack, and cargo or disabled controllers provide neither benefit.

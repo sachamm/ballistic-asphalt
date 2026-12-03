@@ -34,3 +34,13 @@ test("tire-only losses are counted by position and do not repeat on already bare
   assert.throws(()=>tireLossEvents(before,[]),/positions/);
   assert.equal(recoverHandling({handling:-6,handlingClass:-7}),-6);
 });
+
+test("active suspension changes wheel loss to a D6 hazard with a two-point class penalty",()=>{
+  const before=[{corner:"front",value:9}],after=[{corner:"front",value:0,wheelLost:true,missing:true}],options={family:"cycle",activeSuspension:true};
+  const event=tireLossEvents(before,after,options);
+  assert.equal(event.classChange,-2);assert.equal(event.handlingLost,false);assert.equal(event.forcedCrash,false);assert.equal(event.hazards[0].difficulty,6);
+  assert.equal(tireCondition(after,options).immobilized,true);
+  const bare=[{corner:"front",value:0}];
+  assert.equal(tireLossEvents(bare,after,options).classChange,0);
+  const tireOnly=tireLossEvents(before,bare,options);assert.equal(tireOnly.handlingLost,true);assert.equal(tireOnly.classChange,-2);
+});

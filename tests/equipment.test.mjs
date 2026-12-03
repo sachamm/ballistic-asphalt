@@ -50,6 +50,13 @@ test("impact seats add their load and cost and exclude cycles",()=>{
   assert(!construction({body:"trikeHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("impact seats")));
 });
 
+test("adaptive suspension adds its load and on-road handling without stacking",()=>{
+  const empty=construction({}),active=construction({items:[PRESETS.activeSuspension]}),offroad=construction({items:[PRESETS.activeSuspension],conditions:{surface:"offroad"}});
+  assert.equal(active.cost-empty.cost,4000);assert.equal(active.weight-empty.weight,100);assert.equal(active.usedSpaces,empty.usedSpaces);assert.equal(active.handlingClass,empty.handlingClass+1);
+  assert.equal(offroad.handlingClass,empty.handlingClass);
+  assert.equal(construction({items:[PRESETS.activeSuspension,PRESETS.activeSuspension]}).handlingClass,active.handlingClass);
+});
+
 test("infrared beams double only purchase cost and retain their source and power ratings",()=>{
   for(const key of ["lightLaser","mediumLaser","laser","heavyLaser"]) {
     const base=PRESETS[key],infrared=PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`];
