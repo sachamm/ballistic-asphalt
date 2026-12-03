@@ -6,12 +6,15 @@ Download Preview buttons. Sacha confirmed physical copies of the books in the
 
 ## Available now
 
+The broader search also acquired [19 third-party reference PDFs](third-party-references.md),
+with edition and OCR findings tracked separately from the publisher samples below.
+
 - Full [Classic (2014) rules, free from the publisher](https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf).
   This is the project's existing rules profile. The commercial Classic package
   below is a distinct bundle; do not assume it matches every original Pocket Box printing.
 - 25 official commercial PDF listings were verified, and all 25 publicly offered
   previews were downloaded and opened. They contain 176 PDF pages in total.
-- No full commercial ebook was acquired and no purchase was made. Samples are
+- No purchased ebook was acquired and no purchase was made. Publisher samples are
   partial references: their page counts are not the full books' page counts.
 
 ## Publisher links

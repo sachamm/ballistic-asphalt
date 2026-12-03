@@ -1,0 +1,94 @@
+# Third-party reference acquisitions
+
+Checked December 2, 2026. Sacha explicitly requested extending the search beyond
+publisher sources to scans, archives and mirrors for the confirmed owned collection.
+This acquisition record covers the stated starting collection.
+
+## Acquired references
+
+19 PDFs were downloaded from the mirror's current public file index, opened with
+a PDF parser and checked for page counts and extractable text. They contain 1,012
+PDF pages. Six are image-only. Representative covers/credits were rendered and
+visually checked; every page has not yet been audited for completeness, legibility
+or agreement with Sacha's exact physical printings. No paid account or purchase was used.
+
+The old search-indexed mirror paths return 404. The working paths below were found
+by following the site's current public navigation and search. Downloads, extracted
+text, renderings, source URLs and SHA-256 records remain outside Git under:
+
+`C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-sourcebook-todo\reference\third-party`
+
+`acquired-references.json` records local paths, hashes, page counts, text status and
+edition notes. `local-index.md` in that folder opens the downloaded PDFs directly.
+PDF counts below include covers, reference pages and sometimes two-page spreads;
+they are not necessarily the publications' printed page counts.
+
+| Reference | PDF pages | Reading status |
+| --- | --- | --- |
+| [Sunday Drivers, second edition (1982)](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Car%20Wars%20Sunday%20Drivers%202nd%20Edition.pdf) | 27 | Image-only; OCR or visual transcription needed |
+| [Truck Stop booklet](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Car%20Wars%20Truck%20Stop%20Booklet.pdf) | 12 | Image-only; OCR or visual transcription needed |
+| [Compendium (1990 scan)](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Core/Car%20Wars%202e%20-%20Compendium%20%7BSJG%207142%7D.pdf) | 114 | Extracted/OCR text available; values need visual checks |
+| [Classic rules (1990)](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Core/Car%20Wars%20Corebook.pdf) | 64 | Extracted/OCR text available; values need visual checks |
+| [Deluxe Edition rules (1985)](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Core/Deluxe%20Edition%20-%201301/Car%20Wars-Book.pdf) | 68 | Image-only; OCR or visual transcription needed |
+| [Combat Showcase](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Supplement/Car%20Wars%20-%20Combat%20Showcase%20%7BSJG%20-%207126%7D.pdf) | 30 | Image-only; OCR or visual transcription needed |
+| [Uncle Albert's 2035 Catalog](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Supplement/Uncle%20Albert%27s/Car%20Wars%207116%20-%20Uncle%20Albert%27s%202035%20Catalog.pdf) | 41 | Extracted/OCR text available; values need visual checks |
+| [Uncle Albert's 2036 Catalog Update](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Supplement/Uncle%20Albert%27s/Car%20Wars%207124%20-%20Uncle%20Albert%27s%202036%20Catalog.pdf) | 42 | Extracted/OCR text available; values need visual checks |
+| [Uncle Albert's 2038 Catalog Update](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Supplement/Uncle%20Albert%27s/Car%20Wars%207130%20-%20Uncle%20Albert%27s%202038%20Catalog.pdf) | 41 | Extracted/OCR text available; values need visual checks |
+| [Uncle Albert's 2039 Catalog Update](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Supplement/Uncle%20Albert%27s/Car%20Wars%207140%20-%20Uncle%20Albert%27s%202039%20Catalog.pdf) | 42 | Extracted/OCR text available; values need visual checks |
+| [Dueltrack rules (1986), including Chassis & Crossbow](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/EXTRAS/Novel/Car%20Wars%201302%20-%20Dueltrack.pdf) | 42 | Extracted/OCR text available; values need visual checks |
+| [Road Atlas 1: The East Coast](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/AADA%20Road%20Atlas%20Vol%201%20-%20The%20East%20Coast%20%7BSJG%206301%7D.pdf) | 66 | Extracted/OCR text available; values need visual checks |
+| [Road Atlas 2: The West Coast](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/AADA%20Road%20Atlas%20Vol%202%20-%20The%20West%20Coast%20%7BSJG%206302%7D.pdf) | 66 | Extracted/OCR text available; values need visual checks |
+| [Road Atlas 3: The South](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/AADA%20Road%20Atlas%20Vol%203%20-%20The%20South%20%7BSJG%206303%7D.pdf) | 66 | Extracted/OCR text available; values need visual checks |
+| [AADA Vehicle Guide, volume 2](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/Car%20Wars%20-%20AADA%20Vehicle%20Guide%20-%20Volume%202%20%7BSJG%20-%207128%7D.pdf) | 68 | Image-only; OCR or visual transcription needed |
+| [AADA Vehicle Guide, volume 3](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/Car%20Wars%20-%20AADA%20Vehicle%20Guide%20-%20Volume%203%20%7BSJG%20-%207148%7D.pdf) | 25 | Extracted/OCR text available; values need visual checks |
+| [AADA Vehicle Guide, volume 1](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/tabletop-gaming-magazines/AADA%20Vehicle%20Guide%20%28Car%20Wars%29%20%28GURPS%29/Car%20Wars%20-%20AADA%20Vehicle%20Guide%20%7BSJG%207113%7D.pdf) | 66 | Extracted/OCR text available; values need visual checks |
+| [Road Atlas 4: Australia](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/GURPS%20Classic/SETTING/Autoduel/Autoduel%20-%20Road%20Atlas%20%28Gurps%203e%29/Car%20Wars%20-%20The%20AADA%20Road%20Atlas%20and%20Survival%20Guide%20-%20Volume%204%20-%20Australia.pdf) | 66 | Extracted/OCR text available; values need visual checks |
+| [Road Atlas 6: The Free Oil States](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/GURPS%20Classic/SETTING/Autoduel/Autoduel%20-%20Road%20Atlas%20%28Gurps%203e%29/Car%20Wars%20-%20The%20AADA%20Road%20Atlas%20and%20Survival%20Guide%20-%20Volume%206%20-%20The%20Free%20Oil%20States.pdf) | 66 | Image-only; OCR or visual transcription needed |
+
+## Identity and quality findings
+
+- The generic Corebook filename is Classic's 1990 Fourth Edition, not an original
+  Pocket Box scan. Retain the existing Classic (2014) profile and compare differences.
+- The Compendium scan is an earlier 1990 version with ISBN 1-55634-145-8 and a
+  number line beginning at 3. It is distinct from the current publisher preview;
+  it has not been identified as the first-edition Compendium.
+- The Deluxe scan's cover and credits identify Deluxe Edition with copyright
+  dates through 1985. Its initial reference pages shift PDF-to-printed pagination.
+- Sunday Drivers is explicitly second edition, copyright 1982. Treat it as an
+  earlier Crash City-related reference; do not silently label it an exact match.
+- The acquired Dueltrack is the 1986 rules supplement with Chassis & Crossbow.
+  The archive also lists a similarly named adventure gamebook, which was not acquired.
+- Truck Stop contains two-page spreads. Vehicle Guide 3 needs a cover/spread audit.
+  Image-only files and imperfect OCR require rendered-page checks before entering data.
+
+## Remaining acquisition gaps
+
+No verified matching full PDF was acquired for the original Pocket Box rules,
+first-edition Compendium, Boat Wars, Aeroduel, Best of ADQ Volume 1, Road Atlas 5
+or 7, or Expansion Sets 7 and 8. Keep the existing publisher previews/listings
+and continue the acquisition checklist without marking those books complete.
+The exact Crash City edition also remains unmatched; the earlier Sunday Drivers
+reference above is available for comparison.
+
+Public read-online leads, not acquired PDF files:
+
+- [Truck Stop booklet](https://www.scribd.com/document/1057067286/Car-Wars-Truck-Stop-Booklet).
+- [Dueltrack](https://www.scribd.com/document/1057063727/Car-Wars-1302-Dueltrack).
+- [2035 catalogue](https://www.scribd.com/document/804731302/Car-Wars-Uncle-Albert-s-2035-Catalog).
+- [2036 catalogue](https://www.scribd.com/document/804731294/Car-Wars-Uncle-Albert-s-2036-Catalog-Update).
+- [2038 catalogue](https://www.scribd.com/document/804731289/Car-Wars-Uncle-Albert-s-2038-Catalog-Update).
+- [2039 catalogue](https://www.scribd.com/document/804731295/Car-Wars-Uncle-Albert-s-2039-Catalog-Update).
+- [Road Atlas 5](https://www.scribd.com/document/527405178/AADA-Road-Atlas-5-Midwest-1988).
+
+Scribd reading/download availability may depend on its current account controls;
+no restricted download was obtained. Two Internet Archive candidates were rejected:
+`carwars_rules` describes the card game and `car-wars-1981` is a Texas Instruments
+computer-game manual. Their names alone do not establish Classic rules coverage.
+
+## Implementation use
+
+Use these as references for independently written mechanics and neutral data,
+recording exact editions, printed/PDF page mappings, errata and behavioral checks.
+Acquisition does not mean implementation, data clearance or a completed catalogue
+audit. Publisher prose, art, scans and stock compositions stay out of Git and
+releases. See [rules provenance](rules-sources.md) and [the active TODO list](todo.md).

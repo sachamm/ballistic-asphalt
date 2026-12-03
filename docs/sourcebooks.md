@@ -8,8 +8,10 @@ reprints do not automatically represent additional rules sources.
 This is an initial publisher-verified inventory, not an exhaustive list of every
 historical article, licensed spinoff or printing. Store listings confirm titles,
 not the contents needed to implement rules. The [digital reference index](digital-editions.md)
-records 25 official PDF listings and acquired public previews. Full ebooks for
-the expanded batch have not been acquired; the full Classic (2014) rules are available.
+records 25 official PDF listings and acquired public previews. A broader search
+acquired [19 third-party scan candidates](third-party-references.md); edition,
+OCR and full page-coverage review remain separate work. Full Classic (2014) rules
+are also available.
 
 ## Confirmed starting collection
 

@@ -70,6 +70,13 @@ Sacha subsequently confirmed a starting physical collection; see
 links the matching publisher listings and 25 free previews acquired outside Git.
 Preview coverage is partial and is not recorded as a complete rulebook reference.
 
+Sacha explicitly broadened the reference search beyond publisher-hosted copies
+to third-party scans, archives and mirrors for the owned collection. The
+[acquisition record](third-party-references.md) documents 19 downloaded PDFs,
+edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
+not establish rules accuracy: verify page coverage and numbers against rendered
+pages before adding mechanics or data, and keep reference files outside Git.
+
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
 rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.

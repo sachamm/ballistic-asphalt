@@ -40,8 +40,13 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   remain unconfirmed; exact physical printings and additional expansion sets await audit.
 - [x] Locate official digital editions and acquire public previews for the starting
   collection: 25 PDF listings/previews, full Classic rules already available.
-- [ ] Obtain full references beyond previews for the owned books; resolve first-edition
-  Compendium and Best of ADQ digital availability. See [digital sources](digital-editions.md).
+- [x] Broaden the search to third-party archives and acquire 19 reference PDFs;
+  record edition findings, text extraction status and checksums outside Git.
+- [ ] Finish the [remaining reference acquisitions](third-party-references.md),
+  including original Pocket Box, first Compendium, exact Crash City, Boat Wars,
+  Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8.
+- [ ] Audit all acquired scans for page coverage and printed/PDF page mappings;
+  OCR the six image-only files and verify numeric data against rendered pages.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
