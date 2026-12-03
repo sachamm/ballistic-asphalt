@@ -31,6 +31,14 @@ const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,m
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);
 assert.equal(new DriverData({}).health.value,3);
+// Validate replacement semantics against the installed v14 model rather than
+// assuming an ObjectField update replaces its previous object.
+const transient=new VehicleData({turnState:{crash:{kind:"roll",damage:"1d6"},firePenalty:null}});
+transient.updateSource({turnState:new foundry.data.operators.ForcedReplacement({phase:"next:1:1",spent:0})});
+assert.deepEqual(transient.turnState,{phase:"next:1:1",spent:0});
+transient.updateSource({"turnState.crash":{kind:"roll",damage:"1d6",started:true}});
+transient.updateSource({"turnState.crash":new foundry.data.operators.ForcedReplacement({kind:"skid"})});
+assert.deepEqual(transient.turnState.crash,{kind:"skid"});
 const require=createRequire(pathToFileURL(resolve(app,"package.json")));
 const handlebars=require("handlebars");
 const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");

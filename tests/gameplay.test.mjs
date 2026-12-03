@@ -5,14 +5,25 @@ import {PRESETS} from "../module/data/equipment.mjs";
 
 const documents=new Map();let saved,sequence=0,scene,hooks;
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
+class ForcedReplacement {constructor(value){this.value=value;}}
+function mergeValue(current,value){
+  if(value instanceof ForcedReplacement)return structuredClone(value.value);
+  if(value&&typeof value==="object"&&!Array.isArray(value)){
+    const result=current&&typeof current==="object"&&!Array.isArray(current)?structuredClone(current):{};
+    for(const [key,entry]of Object.entries(value))result[key]=mergeValue(result[key],entry);
+    return result;
+  }
+  return structuredClone(value);
+}
 function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
+function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
 class Collection extends Array {
   get contents(){return [...this];} get(id){return this.find(item=>item.id===id);}
 }
 class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
-  async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}
+  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
   async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
@@ -34,7 +45,7 @@ function roadDrawing(data) {
 
 beforeEach(()=>{
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
-  globalThis.foundry={utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
+  globalThis.foundry={data:{operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
   scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
@@ -425,6 +436,30 @@ test("untrained cycle handling applies once across encounter restarts and change
   await command("end");p.system.campaign={skills:[{key:"cyclist",level:2}]};
   await command("start");assert.equal(a.system.handlingClass,2);assert.equal(a.system.reflex,1);assert.equal(a.system.handling,3);
   await assert.rejects(command("speed",a,{speed:-2.5}),/powered reverse/);
+});
+
+test("starting another encounter discards old crash, movement and firing restrictions",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
+  await command("build",a);
+  a.system.turnState={crash:{kind:"roll",damage:"1d6",started:true},firePenalty:null,paintedUntil:99,speedChangedTurn:"duel:1",trace:[{x:1,y:2}],rollSide:3};
+  await command("start");
+  assert.equal(a.system.turnState.crash,undefined);
+  assert.equal(a.system.turnState.firePenalty,undefined);
+  assert.equal(a.system.turnState.paintedUntil,undefined);
+  assert.equal(a.system.turnState.trace,undefined);
+  await command("speed",a,{speed:5});assert.equal(a.system.speed,5);
+});
+
+test("a new wheel-loss crash does not inherit damage from an older crash type",async()=>{
+  const p=driver("Pilot"),a=vehicle("Cycle",p);game.actors.push(p,a);a.system.design.body="cycleLight";
+  p.system.campaign={skills:[{key:"cyclist",level:0}]};
+  await command("start");a.system.speed=15;
+  a.system.turnState.crash={kind:"roll",total:0,damage:"1d6",started:true,ignition:true,firePenalty:null};
+  await command("wheel",a,{tire:0});
+  assert.equal(a.system.turnState.crash.kind,"skid");
+  assert.equal(a.system.turnState.crash.damage,undefined);
+  assert.equal(a.system.turnState.crash.started,undefined);
+  assert.equal(a.system.turnState.crash.ignition,undefined);
 });
 
 test("trike side guns can link for the front arc and queue separate attacks",async()=>{

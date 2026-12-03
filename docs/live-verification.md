@@ -129,3 +129,33 @@ The Player owned Amber's vehicle/driver and observed Slate's vehicle.
 These checks cover current-branch saved records and the listed interactions.
 They do not establish exhaustive legacy-world migration, every new weapon's
 browser firing workflow, or a release archive's installation behavior.
+
+## December 3 installed TODO archive
+
+Installed the actual development ZIP from `7ede2ce` into an empty system directory
+in the disposable `complete-todo` runtime, with the world backed up while stopped.
+Archive SHA-256: `722580de37f5ce7743a163cd45390baa9b3a823b829be0fe789cfc9176360232`.
+The matching source, commit identity and all 38 installed runtime files passed
+the archive audit. This is a development artifact, not a published candidate.
+
+- A newly built medium cycle used the original cycle artwork. Foundry's token
+  configuration showed a linked, square 0.5 by 0.5 counter.
+- Losing its front wheel forced a pending crash, reduced handling class by three
+  and rejected commanded speed changes. GM movement waivers isolated the coasting
+  check: 30 mph became zero at the next turn. Crash geometry was not tested here.
+- Between encounters, recording the wheel replacement kept the tire missing.
+  Fitting a paid matching tire consumed $200 and 60 minutes, restored 9 DP and
+  restored the cycle's handling class to two.
+- With an explicitly GM-assigned Mechanic +3 test fixture and garage tools,
+  repairing front armor from zero to three consumed $100 and 30 minutes.
+- An overloaded front mount was rejected. Moving the kinetic gun to a side mount
+  allowed a valid rebuild with a projected-spike launcher and rocket pod.
+- Aimed projected spikes consumed one round and placed a ground field after a
+  successful rolled attack at the entered coordinates. Pod firing remains pending.
+
+The sequence exposed an old crash surviving encounter initialization: Foundry
+merges ObjectField updates. Transient-state and crash replacements now use the
+v14 ForcedReplacement operator. Regression tests model recursive document merges;
+installed-core checks verify the operator on real VehicleData. Browser confirmation
+of the correction remains pending. Actor export did not yield a verified download
+and is not counted as a successful check.
