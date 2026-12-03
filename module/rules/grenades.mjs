@@ -48,3 +48,14 @@ export function grenadeBounce(impact,{incoming,normal,distanceDie,fuse="timer"})
   const dx=incoming.x/magnitude,dy=incoming.y/magnitude,nx=normal.x/size,ny=normal.y/size,dot=dx*nx+dy*ny,distance=(distanceDie-1)*0.25;
   return {x:impact.x+(dx-2*dot*nx)*distance,y:impact.y+(dy-2*dot*ny)*distance};
 }
+export function grenadeFirstImpact(origin,target,segments) {
+  point(origin);point(target);const dx=target.x-origin.x,dy=target.y-origin.y;let first=null;
+  for(const segment of segments) {
+    const a=point(segment.a),b=point(segment.b),ex=b.x-a.x,ey=b.y-a.y,cross=dx*ey-dy*ex;
+    if(Math.abs(cross)<1e-10)continue;
+    const ax=a.x-origin.x,ay=a.y-origin.y,t=(ax*ey-ay*ex)/cross,u=(ax*dy-ay*dx)/cross;
+    if(t<=1e-8||t>1+1e-8||u<0||u>1||first&&t>=first.fraction)continue;
+    first={point:{x:origin.x+t*dx,y:origin.y+t*dy},normal:{x:-ey,y:ex},fraction:t,id:segment.id};
+  }
+  return first;
+}

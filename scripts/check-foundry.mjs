@@ -66,6 +66,8 @@ const groundPack=new ComponentData({...PERSONAL_PRESETS.backpack.system,wearMode
 const wornVest=new ComponentData({...PERSONAL_PRESETS.vest.system,wearMode:"worn",ge:3});
 const armoredVest=new ComponentData({...PERSONAL_PRESETS.armoredVest.system,wearMode:"worn",ge:3,durability:{value:1,max:3}});
 const paintedOptics=new ComponentData({...PERSONAL_PRESETS.nightMask.system,wearMode:"worn",painted:true});
+const spentGrenade=new ComponentData({...PERSONAL_PRESETS.smokeGrenade.system,grenadeFuse:"impact",grenadeDelay:4,charges:{value:0,max:1},ge:0});
+assert.equal(new ComponentData(spentGrenade.toObject()).grenadeFuse,"impact");assert.equal(spentGrenade.grenadeDelay,4);assert.equal(spentGrenade.charges.value,0);
 assert.equal(new ComponentData(paintedOptics.toObject()).personalVision,"combined");assert.equal(paintedOptics.painted,true);
 assert.equal(new ComponentData(armoredVest.toObject()).vestArmored,true);assert.equal(armoredVest.durability.value,1);
 assert.equal(new ComponentData(wornVest.toObject()).wearMode,"worn");assert.equal(wornVest.ge,3);

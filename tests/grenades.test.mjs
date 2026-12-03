@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {grenadeSkill,grenadeSchedule,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce} from "../module/rules/grenades.mjs";
+import {grenadeSkill,grenadeSchedule,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeFirstImpact} from "../module/rules/grenades.mjs";
 test("untrained grenade throwing has no aimed-handgun penalty but injury still applies",()=>{
   const system={health:{value:3},campaign:{skills:[]}};assert.equal(grenadeSkill(system),0);
   system.campaign.skills=[{key:"handgunner",level:2}];assert.equal(grenadeSkill(system),2);system.health.value=2;assert.equal(grenadeSkill(system),0);
@@ -36,4 +36,9 @@ test("solid-object bounces reflect the incoming angle and impact fuses stay at c
   const glancing=grenadeBounce(impact,{incoming:{x:1,y:1},normal:{x:-1,y:0},distanceDie:5});assert(Math.abs(glancing.x-(2-Math.SQRT1_2))<1e-12);assert(Math.abs(glancing.y-Math.SQRT1_2)<1e-12);
   assert.deepEqual(grenadeBounce(impact,{incoming:{x:1,y:0},normal:{x:-1,y:0},distanceDie:1}),impact);
   assert.deepEqual(grenadeBounce(impact,{incoming:{x:1,y:0},normal:{x:-1,y:0},distanceDie:6,fuse:"impact"}),impact);
+});
+test("flight collision selects the first actual segment and ignores surfaces behind the thrower",()=>{
+  const origin={x:0,y:0},target={x:4,y:0},segments=[-1,3,2].map(x=>({id:`wall${x}`,a:{x,y:-1},b:{x,y:1}}));
+  const first=grenadeFirstImpact(origin,target,segments);assert.equal(first.id,"wall2");assert.deepEqual(first.point,{x:2,y:0});assert.equal(first.fraction,0.5);
+  assert.equal(grenadeFirstImpact(origin,{x:0,y:2},segments),null);
 });

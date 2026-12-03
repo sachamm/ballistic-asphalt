@@ -998,6 +998,47 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Saved on-foot grenades and cloud payloads
+
+Rendered Classic pp. 34–36 supply one-GE smoke/paint ($20), burning-oil ($75)
+and inert ($5) devices. These four supported presets use independently written
+names and no publisher imagery or expressive descriptions. Initial impact fuses
+add $50 to setup value or the actual purchase debit; the fuse replaces the timer.
+One-to-five-second timer settings can be established between encounters or changed
+through a persisted five-phase combat operation. Incomplete setting retains the
+prior delay and never activates a grenade. Interruption/new encounters cancel it.
+
+On-foot throws consume one actual retrieved device and the character's firing
+action. The expended Item remains as a zero-GE/zero-availability record; it cannot
+be thrown or refilled. Stored devices must be retrieved first. The flight/landing
+state persists independently of subsequent actor injury, with actual dice rolled
+only at arrival. This explicit throw profile uses the specific p. 35 range bonuses,
+Handgunner/wound modifiers, personal night/paint, cloud visibility and an explicit
+GM modifier; it does not additionally stack generic stationary-ground bonuses on
+top of the grenade threshold. Launch conditions are retained during flight.
+
+Movement-blocking scene walls (excluding open doors) and vehicle-counter edges
+provide planar solid-object contacts. At landing, the final deviated ray checks
+their current document geometry. Timer fuses reflect once with an actual d6−1
+bounce; impact fuses activate at contact. This is a two-dimensional profile, not
+an arc-height or historical moving-obstacle simulation. Adjacent placement rejects
+a blocked reach before spending inventory. Flights never finish behind the
+thrower, including a reflected endpoint. Off-scene detonation is reported for GM
+resolution rather than inventing off-map targets.
+
+Impact cloud payloads appear at arrival; timer payloads appear at the appropriate
+turn end after that phase's declared automatic fire. Smoke and paint create one-
+inch squares with their existing sourced lifetimes. Burning oil creates a half-
+inch square, initially ordinary oil, igniting next phase through the existing
+burn/cloud lifecycle. An inert device has no mechanical payload effect. Active
+flights/timers block ending an encounter; completed delivery metadata retain a
+bounded history and actual landing/bounce reports. An unavailable recorded scene
+keeps the projectile pending for resolution when that scene returns.
+
+Explosive/status payloads, moving-vehicle throws, live-obstacle history, retrieval
+and launcher load order remain separate. No such unsupported grenade presets are
+exposed by this unit.
+
 ## Grenade timing and landing helpers
 
 Rendered Classic pp. 34–35 establish one-second flight, landing-phase accuracy

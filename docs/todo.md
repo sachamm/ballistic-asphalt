@@ -112,6 +112,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
+- [x] Add saved on-foot smoke/paint/burning-oil/inert grenades, timed fuse setting,
+  initial impact-fuse purchases, actual landing/bounce dice, persistent cloud/slick
+  effects and encounter-end guards for unresolved projectiles.
+- [ ] Complete explosive/status grenade payloads, moving-vehicle throws,
+  in-flight solid-object history, retrieval and launcher ammunition/load order.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
