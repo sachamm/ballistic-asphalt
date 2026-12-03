@@ -40,6 +40,8 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
@@ -208,6 +210,7 @@ function pedestrianRoadKinds(token,state) {
 }
 async function processPedestrianZones(actor,token,path,state) {
   const kinds=pedestrianRoadKinds(token,state),reports=[];
+  const shape=tokenPose(token);if(roadZones(token.parent,shape.scale,state).some(zone=>zone.data.kind==="paint"&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone))){const report=await markPersonalPaint(actor);if(report)reports.push(report);}
   if(kinds.has("spikes")) {
     const trigger=await roll("2d6");reports.push(`${actor.name}, spikes: ${rollReport("2d6",trigger)}`);
     if(trigger.total<=3) {const damage=await roll("1d6-4");reports.push(rollReport("1d6-4",damage),await injurePerson(actor,damage.total,state,{cause:"road spikes"}));}
@@ -441,11 +444,11 @@ async function startEncounter(user) {
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
-  const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
+  const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false,nightCombat:encounter().nightCombat??false};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
   for(const actor of actors) {
-    if(actor.type==="driver"){await startPedestrian(actor,state);continue;}
+    if(actor.type==="driver"){await startPedestrian(actor,state);const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     await refreshInstalledPerformance(actor);
@@ -529,7 +532,7 @@ async function advancePhase(user,payload) {
   }
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -558,11 +561,13 @@ async function advancePhase(user,payload) {
 
 export async function execute({action,actorUuid,payload={}},user) {
   if(!primaryGM()) throw new Error("Only the active GM resolves shared commands.");
+  if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
+  if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
   if(action==="attachBayonet")return attachBayonet(actor,payload,encounter(),user);
@@ -940,7 +945,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
   const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const vision=personalVision(gunner,{night:state.nightCombat,automatic});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   const attacks=[];
   for(let i=0;i<shotCount;i++) {

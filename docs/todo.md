@@ -122,6 +122,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   compact-tool storage and seated access without bypassing firing or reload actions.
 - [x] Add armored-vest interception, preserved DP, two-way body-armor compatibility
   and consistent portable-kit/suit/crew overflow using each actual die once.
+- [x] Add masks, night optics and combined gear, persistent paint/cleaning,
+  built-in heavy-armor gas protection and explicit encounter-night attack modifiers.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [x] Add blade/bayonet attacks with an explicit combined Handgunner/Martial Arts

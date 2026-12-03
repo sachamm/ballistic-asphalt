@@ -129,6 +129,31 @@ test("armored vest protection excludes collision and periodic fire and is not re
   await command("injurePerson",p,{amount:1});assert.equal(checks,1);assert.equal(kit.system.durability.value,1);assert.equal(vest.system.durability.value,3);await command("injurePerson",p,{amount:1,kind:"vehicleFire"});assert.equal(checks,1);assert.equal(p.system.bodyArmor.value,2);await command("injurePerson",p,{amount:1,kind:"impact"});assert.equal(checks,1);assert.equal(p.system.health.value,2);assert.equal(vest.system.durability.value,3);
 });
 
+test("night combat persists across encounters and applies clean/painted personal optics to actual aimed attacks",async()=>{
+  const p=driver("Night firer"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};q.system.bodyArmor={value:20,max:20};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"nightMask"});const mask=p.items.at(-1);await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items.at(-1);
+  await command("setNightCombat",null,{enabled:true});await command("start");assert.equal(saved.nightCombat,true);const report=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});assert.match(report,/"visibility":-1/);
+  await command("recordPersonalPaint",p);assert.equal(mask.system.painted,true);await phases(5);const dirty=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});assert.match(dirty,/"visibility":-5/);
+  await phases(5);await command("wearPersonalVision",p,{itemId:mask.id,mode:"carried"});await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid}),/already fired/);assert.equal(mask.system.painted,true);await phases(5);const removed=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});assert.match(removed,/"visibility":-3/);
+  await command("next");await command("end");await command("cleanPersonalVision",p,{itemId:mask.id,note:"GM test cleaning access"});assert.equal(mask.system.painted,false);assert.equal(p.system.campaign.log.at(-1).kind,"faceEquipmentCleaned");
+});
+
+test("overlapping masks/goggles reject and stationary paint contact coats worn face equipment",async()=>{
+  const p=driver("Optics wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"nightMask"});const combo=p.items.at(-1);await command("wearPersonalVision",p,{itemId:combo.id,mode:"worn"});await command("setupPersonal",p,{preset:"gasMask"});const spare=p.items.at(-1);await assert.rejects(command("wearPersonalVision",p,{itemId:spare.id,mode:"worn"}),/overlapping/);
+  roadDrawing({x:0,y:425,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}});await command("start");assert.equal(combo.system.painted,true);assert.notEqual(spare.system.painted,true);
+  await assert.rejects(command("cleanPersonalVision",p,{itemId:combo.id,note:"No combat cleaning"}),/between encounters/);await assert.rejects(execute({action:"setNightCombat",payload:{enabled:true,phase:phaseKey(saved)}},owner),/GM/);
+});
+
+test("personal night optics affect crew-operated vehicle guns but do not grant automatic weapons a benefit",async()=>{
+  const p=driver("Night gunner"),q=driver("Target driver"),a=vehicle("Night car",p),b=vehicle("Target car",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const weapon=await gun(a);
+  await command("setupPersonal",p,{preset:"nightGoggles"});await command("wearPersonalVision",p,{itemId:p.items.at(-1).id,mode:"worn"});await command("setNightCombat",null,{enabled:true});await command("start");const report=await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});assert.match(report,/"visibility":-1/);
+  await command("next");await command("end");weapon.system.automatic=true;foundry.utils.randomID=()=>"automatic-night";await command("start");const automatic=await phases(5);assert.match(automatic,/"visibility":-3/);
+});
+test("moving through paint coats a worn mask while its removal preserves the coating",async()=>{
+  const p=driver("Paint walker");p.system.pedestrian={pace:"run"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"gasMask"});const mask=p.items.at(-1);await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});await command("start");
+  roadDrawing({x:37.5,y:437.5,rotation:0,shape:{width:25,height:25},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}});await command("movePedestrian",p,{dx:1,dy:0});assert.equal(mask.system.painted,true);await command("finishPedestrianMove",p);await command("wearPersonalVision",p,{itemId:mask.id,mode:"carried"});assert.equal(mask.system.painted,true);
+});
+
 test("backpack pickup checks the saved scene position and timed access cancels after relocation",async()=>{
   const p=driver("Backpack owner");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const foot=token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("start");

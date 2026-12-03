@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {personalVision} from "../rules/personal-vision.mjs";
 import {bladeAvailable} from "../rules/personal-blades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
@@ -36,7 +37,8 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(mode==="object"&&(!user.isGM||payload.objectAvailable!==true))throw new Error("The GM must confirm an available rock or other heavy object.");
   if(!person&&(mode==="fist"||previous.vehicles>=1))throw new Error(mode==="fist"?"An object is required to strike vehicle armor.":"Only one improvised strike against a vehicle is allowed per turn.");
   const bearing=targetBearing(second,first),side=person?"front":bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
-  const modifiers=attackModifiers({range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:arts.toHit+(mode==="blade"?personalGunnery(actor.system)+(actor.system.health.value===2?2:0):0),other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  const vision=personalVision(actor,{night:state.nightCombat});
+  const modifiers=attackModifiers({visibility:vision.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:arts.toHit+(mode==="blade"?personalGunnery(actor.system)+(actor.system.health.value===2?2:0):0),other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
   const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};
   let amount=0,result;

@@ -11,7 +11,7 @@ function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
   if(personalLoad(items,capacity)>capacity)throw new Error("Make room in the carried load before moving this equipment.");
 }
-async function context(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
+export async function personalEquipmentContext(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change backpack equipment.");
   if(!state.active) {
     const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);
@@ -40,7 +40,7 @@ function reach(pack,pose) {
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:pose.x*pose.scale,y:pose.y*pose.scale},{x:where.x*pose.scale,y:where.y*pose.scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks access to the backpack.");
 }
 export async function changeBackpack(actor,payload,state,user,deps) {
-  const pose=await context(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
   if(!pack||!backpackItem(pack)||(pack.system.quantity??1)!==1||pack.system.durability.value<=0)throw new Error("Choose an available individual backpack.");
   if(pack.system.wearMode===mode)throw new Error("This backpack is already in that position.");
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
@@ -51,7 +51,7 @@ export async function changeBackpack(actor,payload,state,user,deps) {
   return `${actor.name}: ${pack.name} now ${mode}; contents and ammunition unchanged${state.active?"; firing action used":""}.`;
 }
 export async function changeVest(actor,payload,state,user,deps) {
-  const pose=await context(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
   if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||!vest.system.vestArmored&&vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
   if(mode==="worn"&&vest.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
   if(vest.system.wearMode===mode)throw new Error("This vest is already in that position.");
@@ -64,7 +64,7 @@ export async function changeVest(actor,payload,state,user,deps) {
 export async function movePersonalStorage(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change stored equipment.");
   const parts=storageMove(actor.items.contents,payload.itemId,payload.packId),packs=[parts.old,parts.pack].filter(item=>item&&backpackItem(item)),timed=packs.length>0;
-  const pose=await context(actor,payload,state,user,deps,timed,!timed);
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps,timed,!timed);
   for(const pack of packs)reach(pack,pose);
   fits(actor,parts.proposed);
   if(!timed){await parts.item.update({"system.storedIn":parts.pack?.id??""});return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the vest"}; no firing action used.`;}

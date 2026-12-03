@@ -998,6 +998,37 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Personal masks and night optics
+
+Rendered Classic p. 46 supplies the $30 mask, $300 night goggles and $400
+combined item, each one GE. Worn masks protect against irritant gas; ordinary
+improved body armor also supplies its built-in mask while it retains DP.
+Impact and concealed improved armor do not supply that protection. These flags
+are available to the gas-exposure workflow; grenade delivery and gas effects
+remain separate work. One mask feature and one goggles feature can be worn;
+the combined item occupies both. Carried items supply neither benefit.
+
+Classic pp. 27 and 46 establish night −3, reduced to −1 with working unpainted
+goggles. A painted mask/goggles supplies a non-stacking −2; paint also removes
+the affected goggles' night improvement. Thus painted combined optics at night
+produce −5. Worn personal gear affects its character's personal/melee and crew
+vehicle attacks; fixed automatic fire retains the ordinary night penalty and
+receives no benefit from someone's goggles. Smoke/cloud penalties still apply
+independently. A GM-recorded encounter lighting flag persists across encounter
+starts; it does not infer nighttime from Foundry's darkness slider or claim
+searchlight/headlight geometry. The GM can adjudicate local illumination through
+the existing additional attack modifier.
+
+On-foot paint-cloud movement/contact and stationary phase checks coat worn face
+gear, including the built-in mask's armor record. The GM can also record explicit
+exposure. Coating remains on the Item across removal/re-wear; removing it ends its
+active penalty, without silently cleaning it. Cleaning requires a GM reason
+between encounters because the equipment paragraph supplies no cleaning price
+or time. Combat donning/removal uses one firing action in this explicit workflow;
+the mask paragraph does not itself specify an action duration. Busy, ownership,
+current-phase and movement checks still apply. No fabricated protective DP is
+assigned to masks or goggles.
+
 ## Armored vests
 
 Rendered Classic p. 46 supplies the $225 armored vest with three protective DP

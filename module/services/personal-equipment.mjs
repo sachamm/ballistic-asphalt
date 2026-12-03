@@ -39,6 +39,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(["personalBackpack","personalVest"].includes(item.system.kind)&&item.system.wearMode!=="carried")throw new Error("Carry this empty container before removing its record.");
     if(item.id===actor.system.wornArmor)throw new Error("Remove worn armor before removing its loadout record.");
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
+    if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");
     if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
