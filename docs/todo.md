@@ -85,8 +85,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
   duplicate or expressive material explicitly; renaming a stock design, map,
   story or copied description does not make an original replacement.
-- [ ] Track publication/section coverage as unreviewed, duplicate, implemented,
-  awaiting mechanics, or excluded with a reason. Store full references outside Git.
+- [x] Establish an [external publication/section/page ledger](coverage-ledger.md)
+  with explicit review states, acquisition gaps, source checksums and separate
+  preview identities; continue filling it as each source is audited.
 
 ## Verification and release follow-up
 

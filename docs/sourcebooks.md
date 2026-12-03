@@ -115,6 +115,10 @@ Challenge. Do not import publisher maps, counter art or stock compositions.
 
 ## Coverage records
 
+The [external coverage ledger](coverage-ledger.md) now tracks every acquired
+source and PDF page, with separate preview records and acquisition gaps. Its
+initial unreviewed states remain open until the corresponding audit is performed.
+
 For every reviewed publication/section, record: title, edition/printing, page,
 reference location outside Git, ownership, errata, overlapping sources, profile,
 neutral entry IDs/names, implementation, tests and coverage status (unreviewed,
