@@ -412,7 +412,7 @@ async function createPractice(user) {
     const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
     tokens.push(token.toObject());
   }
-  await scene.createEmbeddedDocuments("Token",tokens);await scene.view();
+  await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 

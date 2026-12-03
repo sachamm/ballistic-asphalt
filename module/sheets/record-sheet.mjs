@@ -102,6 +102,11 @@ function recordSheet(Base) {
       record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs" }
     };
 
+    async close(options={}) {
+      if(this.rendered&&this.isEditable&&this.form)await this.submit();
+      return super.close(options);
+    }
+
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";

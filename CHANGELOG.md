@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — development
+
+- Save focused record fields before closing actor/item sheets, including edits
+  immediately followed by closing the window.
+- Activate the practice arena for the whole group when creating practice records.
+- Live verification uses the installed license in a separate disposable runtime;
+  no campaign data or credentials enter the repository or install archive.
+
 ## 0.1.0 — development
 
 - Original Classic movement, handling, control, attack, damage, collision and
