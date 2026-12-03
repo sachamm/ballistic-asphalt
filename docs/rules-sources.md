@@ -998,6 +998,26 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Concussion, flash and irritant duration helpers
+
+Rendered Classic pp. 35–36 supply the concussion die outcomes and distinct cover
+modifiers. The helpers track unconsciousness separately from controls-disabled
+stun, including the additional two minutes after the ten-second or one-minute
+unconscious interval. Solid cover adds five, an opening/breached vehicle adds
+three, and intervening intact vehicle armor protects its occupant. Durations
+are represented as five phases per second and combined by the remaining maximum,
+not added repeatedly to extend identical effects.
+
+Flash has no daytime effect and lasts five phases at night, ten while wearing
+night-enhancement optics. A turn-end application can add the boundary phase so
+the next turn still receives the full specified interval. Irritant rolls retain
+separate five-minute unconscious, one-minute severe and current-plus-three-turn
+mild clocks. Severe/mild gas penalties use the worse active result, never −8.
+An actual protected exposure has no gas effect. The helpers use the p. 27 blinded
+accuracy penalty as an explicit general-blindness interpretation; action/movement
+integration and payload exposure are separate work and no status presets are
+exposed by this helper unit.
+
 ## Grenade blast and fire payloads
 
 Rendered Classic pp. 28 and 36 supply the implemented fragmentation, needle,

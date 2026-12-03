@@ -121,6 +121,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
 - [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
   interactions with buildings and other destructible scene objects.
+- [x] Verify concussion cover/duration, flash/night-optic duration and irritant
+  severity clocks, including later stun time and non-stacking gas penalties.
+- [ ] Connect those effect clocks to saved character state, movement, crew,
+  attacks and payload exposure before exposing the remaining status grenades.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
