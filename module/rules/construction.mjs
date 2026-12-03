@@ -81,6 +81,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed);
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [];
+  if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");

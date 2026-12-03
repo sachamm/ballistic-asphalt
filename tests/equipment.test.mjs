@@ -16,6 +16,8 @@ test("aerodynamic aids use independent armor materials and exact speed threshold
   assert.equal(equipmentHandling(pair,{},60),0);assert.equal(equipmentHandling(pair,{},62.5),1);
   assert.equal(aerodynamicDifficulty(pair,59.9),0);assert.equal(aerodynamicDifficulty(pair,60),-1);assert.equal(aerodynamicDifficulty([PRESETS.spoiler],80),0);
   assert.equal(construction({items:pair,speed:65}).handlingClass,base.handlingClass+1);
+  assert(construction({body:"trikeHeavy",plant:"cycle4",items:pair}).errors.some(error=>error.includes("Only reversed trikes")));
+  assert(!construction({body:"trikeHeavy",plant:"cycle4",reversed:true,items:pair}).errors.some(error=>error.includes("Only reversed trikes")));
 });
 
 test("aerodynamic destruction distinguishes end armor from cumulative damage on metal bodies",()=>{

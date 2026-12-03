@@ -452,3 +452,5 @@ ram/roll impacts and per-turn fire. This is the explicit cumulative-damage
 interpretation used here. Opposite-end armor penetrated by a through-shot also
 updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
+Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
+is rejected. Reversed trikes may use either end or both.
