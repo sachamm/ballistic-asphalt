@@ -17,9 +17,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   attenuation, saved configuration and power/phase-end damage checks.
 - [x] Add disposable six-rocket pods, separate hit/damage rolls, permanent
   destruction of live rockets and one combined damage hazard.
+- [x] Add improved mines and timed burning oil, including wheel-triggered mine
+  blasts, nearby tire damage, repeated oil exposure and the remaining smoke cloud.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition,
-  projected spikes, improved mines, burning oil and other accessories.
+  projected spikes and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [ ] Track mixed grenade ammunition in exact load order and resolve each round's
@@ -90,6 +92,6 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 
-The task has 82 behavioral tests plus source, external Classic prose comparison
+Behavioral tests run alongside source, external Classic prose comparison
 and installed Foundry model/template checks. Focused GM browser checks are recorded
 in live-verification.md; multiplayer and sourcebook completeness remain open.

@@ -171,3 +171,22 @@ Saved live-rocket counts decrease under impact and fire; structural repairs do
 not recreate destroyed rockets. The spent pod uses the existing paid replacement
 workflow and cannot take extra magazines or reloads. Building breaches and debris
 remain part of the outstanding obstacle workflows.
+
+Improved mines and burning oil use Classic (2014), pp. 31-33 and 56. The improved
+mine retains the ordinary trigger and one-inch tire blast range but uses 1d6-3
+tire damage and 2d6+3 underbody damage. Only the triggering vehicle takes the
+underbody attack; nearby vehicles' tires are included in the blast. Wheel points
+use the recorded front/rear/left/right counter corners (paired tires share their
+position); these are explicit counter geometry, not image recognition. Mine and
+spike drawings are half-inch squares; liquids/clouds are one by half an inch.
+Turret drops offer a direction, and automatic dropped fire is placed behind the
+vehicle as specified on p. 32.
+
+Burning oil begins as oil, ignites one phase later, burns for 25 phases, then
+leaves a normal one-minute smoke cloud. Its contact damage repeats after each
+five phases of continued exposure, as specified on p. 33. Fire ratings are 3/2
+from p. 31. Contact itself is D1; the slick's D2 modifier applies to other
+hazards and maneuvers without repeatedly charging stationary contact. Pure phase
+timers retain precision across turn boundaries; older turn-based drawing expiry
+flags remain readable. Tests cover staged ignition, repeat exposure, cloud
+expiry, blast range, wheel triggers and loaded construction values.

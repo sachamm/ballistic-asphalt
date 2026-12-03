@@ -24,12 +24,21 @@ function vehicle(name,person){return new Document("vehicle",name,{design:{body:"
 function token(actor,x,y,rotation){const data={id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x,y,rotation,width:0.5,height:1,testUserPermission:user=>actor.testUserPermission(user,"OWNER")};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
 function command(action,actor,payload={}){return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);}
+function roadDrawing(data) {
+  const drawing={id:`road${++sequence}`,...structuredClone(data),
+    getFlag(scope,key){return this.flags?.[scope]?.[key];},
+    async setFlag(scope,key,value){setPath(this,`flags.${scope}.${key}`,value);},
+    async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);}};
+  scene.drawings.push(drawing);return drawing;
+}
 
 beforeEach(()=>{
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.foundry={utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
+  scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
+  scene.deleteEmbeddedDocuments=async(type,ids)=>{for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);};
   globalThis.canvas={scene:null};globalThis.CONFIG={Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
   globalThis.fromUuid=async uuid=>documents.get(uuid);
   hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
@@ -331,6 +340,77 @@ test("end-turn tire burnouts apply handling loss once and survive phase recovery
   await command("next");assert.equal(a.system.tires[0].value,0);
   assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-6);
   saved.phase=5;await command("next");assert.equal(a.system.handlingClass,1);
+});
+
+test("igniting oil persists its delay, becomes smoke after five seconds and then expires",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"burningOil"});const weapon=a.items[0],ta=token(a,0,400,0);canvas.scene=scene;
+  await command("start");saved.phase=5;
+  await command("attack",a,{tokenUuid:ta.uuid,itemId:weapon.id,person:p.id});
+  const drawing=scene.drawings[0];drawing.y+=1000;
+  assert.equal(weapon.system.ammunition.value,24);
+  assert.equal(drawing.getFlag("ballistic-asphalt","hazard").ignites,5);
+  await command("next");assert.equal(drawing.getFlag("ballistic-asphalt","hazard").kind,"burningOil");
+  saved.turn=6;saved.phase=5;await command("next");
+  assert.equal(drawing.getFlag("ballistic-asphalt","hazard").kind,"smoke");
+  saved.turn=66;saved.phase=5;await command("next");assert.equal(scene.drawings.length,0);
+});
+
+test("stationary burning-oil exposure repeats every five phases rather than every phase",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[]}}}});
+  await command("start");await command("next");
+  assert.equal(a.system.armor.underbody.value,19);assert.equal(a.system.turnState.fireEffects[0].modifier,3);
+  await command("next");assert.equal(a.system.armor.underbody.value,19);
+  saved.turn=2;saved.phase=1;await command("next");assert.equal(a.system.armor.underbody.value,18);
+});
+
+test("an improved mine's saved road marker applies its own damage and is consumed",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine",checked:[]}}}});
+  await command("start");await command("next");
+  assert.equal(a.system.armor.underbody.value,11);assert.equal(a.system.tires[0].value,9);assert.equal(scene.drawings.length,0);
+});
+
+test("mines damage nearby tires on other vehicles, with underbody damage only to the trigger",async()=>{
+  const p=driver("A"),q=driver("B"),r=driver("C"),a=vehicle("A",p),b=vehicle("B",q),c=vehicle("C",r);game.actors.push(p,q,r,a,b,c);
+  token(a,0,400,0);token(b,100,400,0);token(c,300,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");await command("next");
+  assert.equal(a.system.tires[0].value,6);assert.equal(b.system.tires[0].value,6);assert.equal(c.system.tires[0].value,9);
+  assert.equal(a.system.armor.underbody.value,14);assert.equal(b.system.armor.underbody.value,20);
+});
+
+test("a mine beneath a counter does not directly trigger without wheel contact",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:20,y:445,rotation:0,shape:{width:10,height:10},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");await command("next");
+  assert.equal(a.system.armor.underbody.value,20);assert.equal(scene.drawings.length,1);
+  assert.deepEqual(scene.drawings[0].getFlag("ballistic-asphalt","hazard").checked,[]);
+});
+
+test("oil adds D2 to hazards without causing a hazard merely from stationary contact",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  await command("start");await command("next");assert.equal(a.system.handling,3);
+  await command("hazard",a,{difficulty:1});assert.equal(a.system.handling,0);
+});
+
+test("dropped counter dimensions and turret direction follow their actual mounts",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
+  await command("preset",a,{preset:"improvedMine"});const mine=a.items[0];mine.system.mount="turret";
+  await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,itemId:mine.id,person:p.id,dropMount:"right"});
+  const drawing=scene.drawings[0];assert.equal(drawing.shape.width,50);assert.equal(drawing.shape.height,50);
+  assert.equal(drawing.x,50);assert.equal(drawing.y,425);
+});
+
+test("automatic dropped fire lays behind the counter even for a side-mounted weapon",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"oil"});const oil=a.items[0];oil.system.mount="right";oil.system.automatic=true;
+  await command("start");saved.phase=5;await command("next");
+  assert.equal(scene.drawings[0].x,0);assert.equal(scene.drawings[0].y,500);
+  assert.equal(oil.system.ammunition.value,24);
 });
 
 for(const kind of ["smoke","paint","burningOil"]) {

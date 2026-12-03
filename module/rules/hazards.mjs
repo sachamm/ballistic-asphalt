@@ -1,7 +1,40 @@
 import { counterCorners, overlaps, sweptPoses } from "./geometry.mjs";
-import { choice, die } from "./validation.mjs";
+import { choice, die, finite } from "./validation.mjs";
 
-export const ZONE_KINDS=["mine","spikes","oil","burningOil","smoke","paint"];
+export function phaseStamp({turn, phase}) {
+  finite(turn,"Turn",{min:1,integer:true});finite(phase,"Phase",{min:1,max:5,integer:true});
+  return (turn-1)*5+phase-1;
+}
+export function hazardTiming(kind,state) {
+  const stamp=phaseStamp(state);
+  if(kind==="burningOil")return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+26,expiresPhase:stamp+326};
+  if(kind==="smoke")return {expiresPhase:stamp+300};
+  if(kind==="paint")return {expiresPhase:(state.turn+1)*5};
+  return {};
+}
+export function hazardState(data,state) {
+  const stamp=phaseStamp(state);
+  if(data.expiresPhase!==undefined&&stamp>=data.expiresPhase)return null;
+  if(data.expiresPhase===undefined&&data.expires>0&&data.expires<state.turn)return null;
+  if((data.sourceKind??data.kind)==="burningOil"&&data.ignites!==undefined) {
+    return {...data,kind:stamp<data.ignites?"oil":stamp<data.burnsOut?"burningOil":"smoke"};
+  }
+  return {...data};
+}
+
+export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
+export function tirePoint(pose,corner,length,width) {
+  choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
+  const forward=(corner.startsWith("front")?1:-1)*length/2;
+  const right=corner.endsWith("left")?-width/2:corner.endsWith("right")?width/2:0;
+  const angle=pose.rotation*Math.PI/180;
+  return {...pose,x:pose.x+Math.sin(angle)*forward+Math.cos(angle)*right,y:pose.y-Math.cos(angle)*forward+Math.sin(angle)*right};
+}
+export function zoneDistance(point,zone) {
+  const angle=zone.pose.rotation*Math.PI/180,dx=point.x-zone.pose.x,dy=point.y-zone.pose.y;
+  const x=dx*Math.cos(angle)+dy*Math.sin(angle),y=-dx*Math.sin(angle)+dy*Math.cos(angle);
+  return Math.hypot(Math.max(0,Math.abs(x)-zone.width/2),Math.max(0,Math.abs(y)-zone.length/2));
+}
 export function zoneContact(path,length,width,zone,padding=0) {
   const polygon=counterCorners(zone.pose,zone.length+padding*2,zone.width+padding*2);
   const samples=path.flatMap((pose,index)=>index?sweptPoses(path[index-1],pose):[pose]);
@@ -13,10 +46,11 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false}={}) {
   return {
     road:["oil","burningOil"].includes(kind)?2:0,
     hazard:kind==="burningOil"?1:0,
-    tireDamage:kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
+    tireDamage:kind==="improvedMine"&&triggered?"1d6-3":kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
     tireHalf:kind==="spikes"&&solid,
-    underbodyDamage:kind==="mine"&&triggered?"2d6":kind==="burningOil"?"1d6-2":"0",
-    consumed:kind==="mine"&&triggered,
+    underbodyDamage:kind==="improvedMine"&&triggered?"2d6+3":kind==="mine"&&triggered?"2d6":kind==="burningOil"?"1d6-2":"0",
+    consumed:["mine","improvedMine"].includes(kind)&&triggered,
+    fireModifier:kind==="burningOil"?3:0,burnDuration:kind==="burningOil"?2:0,
     painted:kind==="paint"
   };
 }

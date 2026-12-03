@@ -6,7 +6,7 @@ import { construction, FACINGS } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS } from "../data/equipment.mjs";
-import { zoneContact, zoneEffect, cloudDistance } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
 import {performService} from "./maintenance.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
@@ -117,29 +117,45 @@ function tokenPose(token) {
 async function updatePose(token, pose, scale) {
   await token.update({x: pose.x * scale - token.width * token.parent.grid.size/2,y: pose.y * scale - token.height * token.parent.grid.size/2,rotation: pose.rotation},{animate: false});
 }
-function roadZones(scene,scale) {
-  return (scene.drawings?.contents??[]).filter(drawing=>drawing.getFlag(ID,"hazard")).map(drawing=>({
-    drawing,data:clone(drawing.getFlag(ID,"hazard")),
-    pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale
-  }));
+function roadZones(scene,scale,state=encounter()) {
+  return (scene.drawings?.contents??[]).flatMap(drawing=>{
+    const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state);
+    return data?[{drawing,data,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
+  });
 }
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
-  for(const zone of roadZones(token.parent,geometry.scale)) {
-    const proximity=["mine","spikes"].includes(zone.data.kind)?0.25:0;
-    const direct=zoneContact(path,geometry.length,geometry.width,zone),adjacent=!direct&&proximity>0&&zoneContact(path,geometry.length,geometry.width,zone,proximity);
-    const current=zoneContact([path.at(-1)],geometry.length,geometry.width,zone,proximity);
+  for(const zone of roadZones(token.parent,geometry.scale,state)) {
+    const mine=["mine","improvedMine"].includes(zone.data.kind);
+    const proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
+    const wheelContact=(poses,padding=0)=>actor.system.tires.some(tire=>!tire.missing&&zoneContact(poses.map(pose=>tirePoint(pose,tire.corner,geometry.length,geometry.width)),0,0,zone,padding));
+    const direct=mine?wheelContact(path):zoneContact(path,geometry.length,geometry.width,zone),adjacent=!direct&&proximity>0&&(mine?wheelContact(path,proximity):zoneContact(path,geometry.length,geometry.width,zone,proximity));
+    const current=mine?wheelContact([path.at(-1)],proximity):zoneContact([path.at(-1)],geometry.length,geometry.width,zone,proximity);
     const checked=zone.data.checked??[];
-    if((direct||adjacent)&&!checked.includes(actor.uuid)) {
+    const contacts={...(zone.data.contacts??{})},prior=contacts[actor.uuid],stamp=phaseStamp(state);
+    const repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
+    if((direct||adjacent)&&(!checked.includes(actor.uuid)||repeat)) {
       const effect=zoneEffect(zone.data.kind,{roll:(await roll("1d6")).total,adjacent,solid:actor.system.design.tire==="solid"});
-      if(effect.tireDamage!=="0")await damageTires(actor,effect.tireDamage,{half:effect.tireHalf});
-      if(effect.underbodyDamage!=="0")await damageVehicle(actor,{side:"underbody",amount:(await roll(effect.underbodyDamage)).total},state);
-      if(effect.hazard)await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation);
+      if(effect.tireDamage!=="0") {
+        if(mine&&effect.consumed) {
+          const detonation=path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1),damaged=new Set();
+          for(const other of token.parent.tokens) {
+            if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
+            damaged.add(other.actor.uuid);
+            const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
+            await damageTires(other.actor,effect.tireDamage,{select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9});
+          }
+        } else await damageTires(actor,effect.tireDamage,{half:effect.tireHalf});
+      }
+      if(effect.underbodyDamage!=="0")await damageVehicle(actor,{side:"underbody",amount:(await roll(effect.underbodyDamage)).total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined},state);
+      if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation,{road:false});
       if(effect.painted)await actor.update({"system.turnState.paintedUntil":state.turn+3});
       if(effect.consumed){await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);continue;}
+      contacts[actor.uuid]={kind:zone.data.kind,stamp};
     }
     const next=checked.filter(uuid=>uuid!==actor.uuid);if(current)next.push(actor.uuid);
-    await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next});
+    if(!current)delete contacts[actor.uuid];
+    await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
 }
 
@@ -161,7 +177,12 @@ export async function previewMove(actor, payload, user = game.user) {
 }
 export function clearPreview() { game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
 
-async function applyControl(actor, difficulty, table, state, travelHeading) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true}={}) {
+  const token=actor.getActiveTokens(false,true)[0];
+  if(road&&difficulty>0&&token) {
+    const geometry=tokenPose(token);
+    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)))difficulty+=2;
+  }
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll: (await roll("1d6")).total});
   const update = {"system.handling": check.handling};
   let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
@@ -308,8 +329,18 @@ async function advancePhase(user,payload) {
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
   if(canvas.scene) {
-    const expired=canvas.scene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&hazard.expires>0&&hazard.expires<state.turn;});
+    const expired=canvas.scene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
     if(expired.length)await canvas.scene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
+    for(const drawing of canvas.scene.drawings) {
+      const hazard=drawing.getFlag(ID,"hazard");if(!hazard)continue;
+      const data=hazardState(hazard,state);
+      if(data&&data.kind!==hazard.kind)await drawing.update({fillColor:data.kind==="burningOil"?"#d66b35":"#737b89",[`flags.${ID}.hazard`]:data});
+    }
+    for(const uuid of state.participants) {
+      const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
+      const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene.id);
+      if(token)await processZones(actor,token,[tokenPose(token).pose],state);
+    }
   }
   await saveEncounter(state);
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
@@ -387,7 +418,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     await updatePose(token,preview,geometry.scale);
     await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
-    const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation):"";
+    const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false}):"";
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       await actor.update({"system.turnState.crash":{kind:"skid",total:0,distance:payload.skid,deceleration:[0,5,5,10][index],tireDamage:["0","0","1","2"][index],firePenalty:[-1,-3,-6,null][index],followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true}});
@@ -435,8 +466,8 @@ async function createPractice(user) {
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 
-async function damageTires(actor,formula,{half=false}={}) {
-  const tires=[];for(const tire of actor.system.tires){const damage=(await roll(formula)).total;tires.push({...tire.toObject?.()??tire,value:Math.max(0,tire.value-(half?Math.floor(damage/2):damage))});}
+async function damageTires(actor,formula,{half=false,select=()=>true}={}) {
+  const tires=[];for(const tire of actor.system.tires){const damage=select(tire)&&!tire.missing?(await roll(formula)).total:0;tires.push({...tire.toObject?.()??tire,value:Math.max(0,tire.value-(half?Math.floor(damage/2):damage))});}
   await updateTires(actor,tires,encounter());
 }
 
@@ -495,7 +526,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
-  if(["mine","spikes","oil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
+  if(["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Target another vehicle in the same scene.");
   const first=tokenPose(source).pose,second=tokenPose(target).pose;
@@ -552,7 +583,7 @@ async function automaticFire(state) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
     const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
     for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.automatic&&item.system.durability.value>0)) {
-      const dropped=["mine","spikes","oil","smoke","paint"].includes(weapon.system.kind);
+      const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;
         if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state))await dropWeapon(actor,weapon,null,{tokenUuid:token.uuid},state,game.user);
@@ -604,13 +635,15 @@ async function collide(actor,payload,state,user) {
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user) {
   const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
-  let mount=weapon.system.mount;if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
+  const zoneLength=["mine","improvedMine","spikes"].includes(kind)?0.5:1;
+  let mount=weapon.system.automatic?"rear":weapon.system.mount;
+  if(mount==="turret")mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
+  if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
   const stationary=actor.system.speed===0;
-  const forward=mount==="rear"?-(length/2+0.5):mount==="front"?length/2+(stationary?0.5:-0.5):stationary?0:-0.5;
+  const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
-  const ttl={smoke:60,paint:1,oil:0,mine:0,spikes:0}[kind];
-  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",mine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind,created:state.turn,expires:ttl?state.turn+ttl:0,checked:[]}}}}]);
+  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;
