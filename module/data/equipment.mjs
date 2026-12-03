@@ -48,6 +48,15 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
 
+for(const [key,name,kind,cost,capacity,page,weight,spaces]of [
+  ["aimComputer","Station aim processor","aimingComputer",1000,1,58,0,0],
+  ["precisionAimComputer","Precision station aim processor","aimingComputer",4000,2,58,0,0],
+  ["singleComputer","Type-limited aim processor","singleComputer",500,1,58,0,0],
+  ["precisionSingleComputer","Precision type-limited aim processor","singleComputer",2500,2,58,0,0],
+  ["neuralAim","Neural weapon interface","neuralAim",16000,3,57,100,1],
+  ["vehicleComputer","Station utility processor","vehicleComputer",4000,1,58,0,0]
+])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,capacity,weight,spaces,repairClass:"computer",requiresPlant:kind!=="neuralAim",durability:{value:1,max:1}}};
+
 export function searchEquipment(query = "", type = "") {
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return Object.entries(PRESETS).filter(([, preset]) => {

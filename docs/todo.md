@@ -33,6 +33,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effect as part of the remaining equipment work.
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
+- [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
+  non-stacking bonuses, automatic-fire exclusion and plant-dependent destruction.
+- [x] Destroy installed suppressants with their power plant and ram faces with
+  their front armor; preserve cargo spares and do not revive dependent gear on plant repair.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 

@@ -14,6 +14,16 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment().length,Object.keys(PRESETS).length);
 });
 
+test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{
+  const empty=construction({body:"luxury"});
+  for(const [key,cost,bonus]of [["aimComputer",1000,1],["precisionAimComputer",4000,2],["singleComputer",500,1],["precisionSingleComputer",2500,2],["neuralAim",16000,3],["vehicleComputer",4000,1]]) {
+    const preset=PRESETS[key],stats=construction({body:"luxury",items:[preset]});
+    assert.equal(stats.cost-empty.cost,cost);assert.equal(preset.system.capacity,bonus);
+    assert.equal(stats.weight-empty.weight,key==="neuralAim"?100:0);
+    assert.equal(stats.usedSpaces-empty.usedSpaces,key==="neuralAim"?1:0);
+  }
+});
+
 test("infrared beams double only purchase cost and retain their source and power ratings",()=>{
   for(const key of ["lightLaser","mediumLaser","laser","heavyLaser"]) {
     const base=PRESETS[key],infrared=PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`];

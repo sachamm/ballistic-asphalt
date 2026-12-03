@@ -16,6 +16,8 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
+import {aimingBonus} from "../rules/equipment.mjs";
+import {assignAiming,settleDependents} from "./equipment.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -271,6 +273,7 @@ async function damageVehicle(actor, hit, state) {
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
+  await settleDependents(actor,{frontArmorLost:side==="front"&&armor.plastic+armor.metal===0});
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = data.crew.find(member => member.role === "driver");
     if (hazard && driver && game.actors.get(driver.actorId)?.system.health.value >= 2) await applyControl(actor,hazard,2,state,hit.travelHeading);
@@ -304,6 +307,7 @@ async function startEncounter(user) {
   if(!actors.length) throw new Error("Place at least one vehicle in the scene.");
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const actor of actors) {
+    await settleDependents(actor);
     const driver = crewActor(actor,null,"driver");
     const ability=driverAbility(actor,driver),handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
     const reflex = reflexBonus((await roll("1d6")).total,ability.skill);
@@ -344,10 +348,11 @@ async function advancePhase(user,payload) {
   }
   if(state.phase===5) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid); if(!actor)continue;
+    await settleDependents(actor);
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember && game.actors.get(driverMember.actorId);
     const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
-    const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.durability.value>0);
+    const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
     const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
@@ -360,6 +365,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || !plant || plant.system.durability.value<=0 || actor.system.power.value<=0) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    await settleDependents(actor,{frontArmorLost:fire.damage&&actor.system.armor.front.value+actor.system.armor.front.metal===0});
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
@@ -406,6 +412,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     return `${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`;
   }
   if(action==="build") return buildVehicle(actor,state);
+  if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
@@ -649,7 +656,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const offFacing=!ground&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((source.rotation-target.rotation+360)%360)>90});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer:automatic?0:gunner.system.computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const computer=aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
     attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));

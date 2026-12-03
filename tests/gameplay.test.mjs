@@ -835,6 +835,37 @@ test("crew changes are saved and cannot be made during an encounter",async()=>{
   await command("crew",a,{person:q.id,role:"gunner"});assert.equal(a.system.crew.length,2);
   await command("start");await assert.rejects(command("removeCrew",a,{person:q.id}),/between encounters/);
 });
+
+test("aiming assignments persist and affect only their supported crew station",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a);await command("build",a);
+  await command("preset",a,{preset:"precisionAimComputer"});const aid=a.items.find(item=>item.system.kind==="aimingComputer");
+  await assert.rejects(command("assignAiming",a,{itemId:aid.id,person:"missing"}),/assigned driver/);
+  await command("assignAiming",a,{itemId:aid.id,person:p.id});assert.equal(aid.system.aimingPosition,"driver");
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await assert.rejects(command("assignAiming",a,{itemId:aid.id,person:p.id}),/between encounters/);
+  const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",modifier:10});
+  assert.match(result,/"computer":2/);
+  assert.equal(JSON.parse(JSON.stringify(aid.toObject())).system.assignedCrew,p.id);
+});
+
+test("power-plant destruction permanently disables its aiming aid and suppressant",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await command("build",a);
+  await command("preset",a,{preset:"aimComputer"});await command("preset",a,{preset:"improvedExtinguisher"});
+  const plant=a.items.find(item=>item.system.kind==="plant"),aid=a.items.find(item=>item.system.kind==="aimingComputer"),ext=a.items.find(item=>item.system.kind==="extinguisher");
+  a.system.armor.front.value=0;
+  await command("damage",a,{side:"front",amount:plant.system.durability.value});
+  assert.equal(plant.system.durability.value,0);assert.equal(aid.system.durability.value,0);assert.equal(ext.system.durability.value,0);
+  await plant.update({"system.durability.value":1});await command("start");
+  assert.equal(aid.system.durability.value,0);assert.equal(ext.system.durability.value,0);
+});
+
+test("a depleted front facing destroys its ram face",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"ramplate"});const ram=a.items[0];
+  a.system.armor.front.value=1;await command("damage",a,{side:"front",amount:1});
+  assert.equal(ram.system.durability.value,0);
+});
 test("authenticated command initiator is checked instead of trusting a claimed chat author",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);registerGameplay();
   const flags={status:"pending",command:{action:"build",actorUuid:car.uuid,payload:{}}};

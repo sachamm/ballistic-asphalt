@@ -99,6 +99,6 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return equipmentFields();
+    return {...equipmentFields(),requiresPlant:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text()};
   }
 }

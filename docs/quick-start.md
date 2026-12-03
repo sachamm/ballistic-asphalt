@@ -88,6 +88,14 @@ and spends ammunition separately. Automatic fire is toggled from the equipment
 row during an encounter and costs a crew action. Fixed guns fire at turn end;
 automatic dispensers place a marker during movement phases.
 
+Install an aiming processor or neural interface, then use **Assign aiming aid**
+on its equipment row between encounters. Choose the crew member and, for a
+type-limited processor or neural interface, the weapon. Station processors follow
+that crew position; type-limited aids also require the chosen person, weapon type
+and mount. Neural interfaces aid the particular selected weapon. Bonuses do not
+stack and automatic fire receives none. Plant loss destroys dependent processors
+and suppressants; repairing the plant does not replace them.
+
 ## Adjudication and persistence
 
 Character sheets include a campaign ledger and skill checks. The GM records

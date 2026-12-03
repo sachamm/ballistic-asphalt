@@ -30,6 +30,8 @@ assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(lega
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
 const terrainRecord=new VehicleData({conditions:{surface:"offroad",weather:"heavyRain",bank:"steepLeft"}});
 assert.deepEqual(new VehicleData(terrainRecord.toObject()).toObject().conditions,terrainRecord.toObject().conditions);
+const assignedAim=new ComponentData({...PRESETS.precisionSingleComputer.system,aimingPosition:"driver",assignedCrew:"person",assignedWeapon:"weapon",aimingWeaponType:"original-type-key",aimingMount:"front"});
+assert.deepEqual(new ComponentData(assignedAim.toObject()).toObject(),assignedAim.toObject());
 const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,max:9,missing:true,wheelLost:true}]});
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);

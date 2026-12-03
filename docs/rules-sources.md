@@ -324,3 +324,25 @@ contact when creating a solid field; leaving that contact clears it, so returnin
 to the field triggers the ordinary check. This is contact history, not permanent
 immunity for a vehicle's own mines. Earlier stationary-mine test fixtures were
 replaced with real movement across wheel-contact paths.
+
+Aiming hardware uses Classic pp. 57–58, checked on rendered pages: station
+processors +1/$1,000 and +2/$4,000; type-limited processors +1/$500 and +2/$2,500;
+the neural interface +3/$16,000/100 lb/one space; the utility processor +1/$4,000.
+Station processors follow one vehicle crew position. The driver position persists
+through a change of driver; each gunner assignment identifies its existing seat.
+Type-limited aids additionally retain the configured crew member, weapon's bare
+mechanical type and mount. The neural interface retains the particular Item and
+crew member, honoring its specific-weapon restriction. Identical other weapons
+can share a type-limited aid; a different mount/type cannot. Applicable bonuses
+use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
+
+Plant-dependent aiming hardware and suppressants are destroyed with their plant;
+repairing/replacing the plant does not restore that equipment. The utility
+processor's p. 58 comparison to an ordinary targeting computer is interpreted to
+include the same plant dependency. Neural-interface plant destruction is not
+invented. Ram faces are destroyed when front armor is depleted (p. 58). Cargo
+spares neither operate nor follow installed-equipment destruction. Aiming-aid
+durability is an installed/disabled status marker, not a fabricated independent
+damage-point specification. Their sheets omit a numeric durability control.
+Saved manual crew aiming modifiers remain available only on vehicles with no
+installed aiming aids; installing hardware makes explicit assignments authoritative.
