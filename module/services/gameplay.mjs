@@ -32,6 +32,7 @@ import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
+import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -76,7 +77,7 @@ const outsideCrew=(person,state)=>representedOnFoot(person.system,state.particip
 const occupants=(actor,state)=>actor.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
-  return person&&!outsideCrew(person,state)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
+  return person&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
@@ -86,6 +87,7 @@ function crewActor(actor, id, role) {
   if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==actor.uuid)throw new Error("This crew member occupies another vehicle.");
   if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
+  if(person.system.personalOperation?.encounter)throw new Error("This crew member is busy reloading.");
   if(resting(person.system.pedestrian??{}))throw new Error("This crew member must finish resting.");
   return person;
 }
@@ -421,6 +423,7 @@ async function startEncounter(user) {
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter))await finishPersonalReload(person,state,{tokenPose,reset:true});
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -500,6 +503,9 @@ async function advancePhase(user,payload) {
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
   summaries.push(...await expireMedical(state));
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
+    const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
+  }
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
     if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));continue;}
@@ -536,7 +542,8 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
-  if(["setupPersonal","buyPersonal","removePersonal"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
+  if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
+  if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});

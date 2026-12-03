@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {phaseStamp} from "../rules/hazards.mjs";
+import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+function available(person,state) {
+  if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious character.");
+  const ped=person.system.pedestrian??{};
+  if(person.system.personalOperation?.encounter||person.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before reloading.");
+  if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+}
+function occupiedVehicle(person,state) {
+  if(representedOnFoot(person.system,state.participants.includes(person.uuid)))return null;
+  const vehicles=game.actors.filter(actor=>actor.type==="vehicle"&&state.participants.includes(actor.uuid)&&actor.system.crew.some(member=>member.actorId===person.id)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
+  if(vehicles.length!==1)throw new Error("Record the occupied vehicle before reloading.");return vehicles[0];
+}
+function canHelp(person,helper,state,tokenPose) {
+  const first=occupiedVehicle(person,state),second=occupiedVehicle(helper,state);
+  if(first||second)return Boolean(first&&first.uuid===second?.uuid);
+  const foot=person.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id),other=helper.getActiveTokens(false,true).find(token=>token.parent.id===foot?.parent.id);
+  if(!foot||!other)return false;
+  const a=tokenPose(foot).pose,b=tokenPose(other).pose;
+  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:a.x*tokenPose(foot).scale,y:a.y*tokenPose(foot).scale},{x:b.x*tokenPose(other).scale,y:b.y*tokenPose(other).scale},{type:"sight",mode:"any"}))return false;
+  return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=0.25+1e-8;
+}
+function reloadParts(person,operation) {
+  const weapon=person.items.get(operation.weapon),clip=person.items.get(operation.clip);
+  if(weapon?.type!=="weapon"||!weapon.system.personal||weapon.system.durability.value<=0||!clip?.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))throw new Error("The weapon or loaded spare is unavailable.");
+  const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
+  if(clip.system.personalProfile!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
+  if(weapon.system.personalProfile==="bazooka"&&weapon.system.ammunition.value>0)throw new Error("The anti-armor tube is already loaded.");
+  return {weapon,clip,expected};
+}
+export async function beginPersonalReload(person,payload,state,user,{assertMovementComplete,tokenPose}) {
+  if(!person?.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload.");
+  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  available(person,state);occupiedVehicle(person,state);
+  const {weapon}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId}),shell=weapon.system.personalProfile==="bazooka";
+  let helper;
+  if(payload.person) {
+    if(!shell)throw new Error("A helper shortens only the reusable anti-armor tube reload.");
+    helper=game.actors.get(payload.person);if(helper?.id===person.id||!helper?.testUserPermission(user,"OWNER"))throw new Error("Choose another owned helper.");
+    available(helper,state);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
+  }
+  await assertMovementComplete(state);
+  const operation={encounter:state.id,owner:person.uuid,weapon:weapon.id,clip:payload.clipId,helper:helper?.uuid??"",at:phaseStamp(state)+(shell&&!helper?10:5)};
+  for(const actor of [person,helper].filter(Boolean))await actor.update({"system.personalOperation":replace(operation),"system.lastFired":`${state.id}:${state.turn}`,...(representedOnFoot(actor.system,state.participants.includes(actor.uuid))?{"system.pedestrian.pace":"stationary"}:{})});
+  return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
+}
+export async function finishPersonalReload(person,state,{tokenPose,reset=false}={}) {
+  const operation=person.system.personalOperation??{};if(!operation.encounter||operation.owner!==person.uuid)return;
+  if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
+  const helper=operation.helper?await fromUuid(operation.helper):null;
+  let report;
+  try {
+    if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
+    if(person.system.health.value<2||helper&&helper.system.health.value<2)throw new Error("a reloader is incapacitated");
+    if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
+    const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
+    const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
+    await weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk});
+    if(shell)await person.deleteEmbeddedDocuments("Item",[clip.id]);
+    else {
+      const removed=personalClip(weapon.system.personalProfile,oldType);
+      await clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost});
+    }
+    report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?"; spare shell consumed":`; removed clip retains ${oldRounds} rounds`}.`;
+  } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}
+  for(const actor of [person,helper].filter(Boolean))if(actor.system.personalOperation?.owner===person.uuid)await actor.update({"system.personalOperation":replace({})});
+  return report;
+}

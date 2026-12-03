@@ -20,3 +20,4 @@ export const PERSONAL_PRESETS={
   compactAntiTank:weapon("Disposable one-die anti-armor tube",1,"1d6",8,200,1,0,"full",{disposable:true}),
   bazooka:weapon("Reusable three-die anti-armor tube",4,"3d6",8,1500,1,50,"full")
 };
+for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

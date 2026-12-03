@@ -14,7 +14,8 @@ assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
-for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS)]) {
+const {personalClip}=await import("../module/rules/personal-equipment.mjs");
+for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS),personalClip("heavyPistol","extended"),personalClip("bazooka")]) {
   const Model=preset.type==="weapon"?WeaponData:ComponentData;
   const record=new Model(preset.system);
   assert.equal(record.validate(),true,`${preset.name} must validate`);
@@ -65,6 +66,9 @@ const opening=new VehicleData({doors:{left:true},ignition:{running:false,operati
 assert.deepEqual(new VehicleData(opening.toObject()).toObject(),opening.toObject());
 opening.updateSource({"ignition.operation":new foundry.data.operators.ForcedReplacement({})});assert.deepEqual(opening.ignition.operation,{});
 assert.equal(new VehicleData({}).ignition.running,true);
+const reloadState=new DriverData({personalOperation:{encounter:"test",owner:"Actor.person",weapon:"sidearm",clip:"spare",at:7},lastFired:"test:1"});
+assert.deepEqual(new DriverData(reloadState.toObject()).personalOperation,reloadState.personalOperation);
+reloadState.updateSource({personalOperation:new foundry.data.operators.ForcedReplacement({})});assert.deepEqual(reloadState.personalOperation,{});
 const compactBurst=new WeaponData(PRESETS.miniRocket.system);assert.equal(compactBurst.burstRadius,0.5);
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);

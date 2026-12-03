@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice} from "./validation.mjs";
 import {characterSkill} from "./characters.mjs";
+import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol"];
+export function personalClip(profile,type="standard") {
+  const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
+  if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
+  choice(type,["standard","extended"],"clip type");
+  if(type==="extended"&&!EXTENDED_CLIPS.includes(profile))throw new Error("This weapon has no extended clip in the selected profile.");
+  const shell=profile==="bazooka",capacity=weapon.system.ammunition.max*(type==="extended"?2:1),cost=(shell?0:type==="extended"?80:50)+capacity*weapon.system.ammoCost;
+  return {name:shell?"Spare three-die anti-armor shell":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:shell?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:shell?1:(profile==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
+}
+export const installedClipBulk=(profile,type)=>type==="extended"?(profile==="smg"?1:0.5):0;
 export function personalLoad(items) {
   return items.filter(item=>item.system.personal).reduce((sum,item)=>sum+finite(item.system.ge??0,"Equipment bulk",{min:0})*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }

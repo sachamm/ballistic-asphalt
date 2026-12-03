@@ -143,6 +143,42 @@ test("personal loadout setup and paid purchases enforce bulk, money and ownershi
   token(p,0,400,0);canvas.scene=scene;await command("start");await assert.rejects(command("removePersonal",p,{itemId:p.items[0].id}),/between encounters/);
 });
 
+test("paid spare clips and ammunition debit only their actual purchase costs",async()=>{
+  const p=driver("Supplied character");game.actors.push(p);p.system.campaign={funds:100,log:[]};await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];
+  await command("buyPersonalClip",p,{itemId:weapon.id,clipType:"standard"});const clip=p.items[1];assert.equal(p.system.campaign.funds,42);assert.equal(clip.system.ammunition.value,8);
+  weapon.system.ammunition.value=3;await command("refillPersonal",p,{itemId:weapon.id});assert.equal(p.system.campaign.funds,37);assert.equal(weapon.system.ammunition.value,8);
+  clip.system.ammunition.value=2;await command("refillPersonal",p,{itemId:clip.id});assert.equal(p.system.campaign.funds,31);assert.equal(clip.system.ammunition.value,8);
+  await assert.rejects(command("buyPersonalClip",p,{itemId:weapon.id,clipType:"extended"}),/Insufficient/);assert.equal(p.items.length,2);
+});
+
+test("timed personal clip swaps preserve both ammunition records and installed bulk",async()=>{
+  const p=driver("Reloading character");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id,clipType:"extended"});const clip=p.items[1];weapon.system.ammunition.value=2;await command("start");
+  await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:10}),/reloading/);await assert.rejects(command("skillCheck",p,{skill:"running"}),/reloading/);await assert.rejects(command("personalAttack",p,{itemId:weapon.id}),/reloading/);
+  await phases(4);assert(p.system.personalOperation.encounter);assert.equal(weapon.system.ammunition.value,2);
+  await command("next");assert.deepEqual(p.system.personalOperation,{});assert.deepEqual(weapon.system.ammunition,{value:16,max:16});assert.equal(weapon.system.ge,1.5);assert.equal(weapon.system.clipType,"extended");assert.deepEqual(clip.system.ammunition,{value:2,max:8});assert.equal(clip.system.ge,0.5);
+  await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});await phases(5);assert.equal(weapon.system.ge,1);assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);assert.equal(clip.system.ge,1);
+});
+
+for(const assisted of [false,true])test(`anti-armor tube reload ${assisted?"with":"without"} a helper consumes a shell after the sourced interval`,async()=>{
+  const p=driver("Launcher user"),q=driver("Helper");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);const foot=token(p,0,400,0),helper=token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"bazooka"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id});const shell=p.items[1];weapon.system.ammunition.value=0;await command("start");helper.x=foot.x+25;helper.y=foot.y;
+  await command("reloadPersonal",p,{itemId:weapon.id,clipId:shell.id,...(assisted?{person:q.id}:{})});if(assisted)assert(q.system.personalOperation.encounter);
+  await phases((assisted?5:10)-1);assert.equal(weapon.system.ammunition.value,0);assert(p.items.get(shell.id));await command("next");assert.equal(weapon.system.ammunition.value,1);assert.equal(p.items.get(shell.id),undefined);assert.deepEqual(p.system.personalOperation,{});if(assisted)assert.deepEqual(q.system.personalOperation,{});
+});
+
+for(const reason of ["injury","spare","newEncounter"])test(`interrupted personal reload preserves ammunition after ${reason}`,async()=>{
+  const p=driver("Interrupted reloader");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id});const clip=p.items[1];weapon.system.ammunition.value=2;await command("start");await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});
+  if(reason==="injury")await command("injurePerson",p,{amount:2});
+  if(reason==="spare")clip.system.durability.value=0;
+  if(reason==="newEncounter"){await command("end");await command("start");}else await phases(5);
+  assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,8);assert.deepEqual(p.system.personalOperation,{});
+});
+
+test("reloading a seated driver's personal weapon blocks steering and speed changes without making them an outside pedestrian",async()=>{
+  const p=driver("Seated reloader"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a);token(a,400,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id});const clip=p.items[1];weapon.system.ammunition.value=0;await command("start");await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});
+  await assert.rejects(command("speed",a,{speed:5}),/reloading/);assert(!saved.participants.includes(p.uuid));await phases(5);assert.equal(weapon.system.ammunition.value,8);assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);
+});
+
 test("personal gunfire uses personal skill, queues injury and prevents further movement or firing",async()=>{
   const p=driver("Personal firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=2;game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"rifle"});const weapon=p.items[0];await command("start");
   const report=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});assert.match(report,/"skill":-2/);assert.match(report,/"computer":0/);assert.equal(q.system.health.value,3);assert.equal(weapon.system.ammunition.value,19);

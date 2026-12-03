@@ -808,5 +808,20 @@ stored none/half/full profile; half damage rounds down as this implementation's
 stated interpretation of the otherwise unspecified fraction. A stationary
 vehicle within one inch is hit automatically, for at least one point. The
 dual-barrel shotgun chooses one or two shells, dealing two or four points.
-Personal reloads, power packs, grenades, melee and protective gear remain separate
-work; unsupported effects are not exposed as functional presets.
+Power packs, grenades, melee and protective gear remain separate work;
+unsupported effects are not exposed as functional presets.
+
+Classic pp. 45 and 47 now also supply timed personal reloads and carried spares.
+Ordinary clips take five phases to exchange. Standard and eligible extended
+clips use their separate empty-clip price, ammunition capacity and GE value;
+an installed extended clip adds the difference in carried bulk. The removed
+clip retains its actual remaining rounds. Spare reusable-launcher shells cost
+$50 and one GE, are consumed at completion and take ten phases to load, or five
+with another conscious adjacent character (or an occupant of the same vehicle).
+Both reloaders are occupied throughout. Completion checks the weapon, spare,
+helper and health again. Interruptions and new encounters clear unfinished work
+without refilling or spending those ammunition records. State persists across
+phases/reconnects. Reloading blocks walking, firing, skills, treatment, doors and
+driver controls; a moving driverless vehicle still follows its coasting rules.
+Between encounters, missing ammunition is explicitly purchased with character
+funds. Disposable weapons must be replaced, never refilled.

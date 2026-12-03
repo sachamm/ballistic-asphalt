@@ -116,6 +116,10 @@ function recordSheet(Base) {
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset")});},
         buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset")});},
         removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},
+        setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
+        buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
+        refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
+        reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
         personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,targetType:this._input("personalTarget"),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,barrels:this._input("personalBarrels",true),modifier:this._input("personalModifier",true)});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
@@ -260,7 +264,7 @@ function recordSheet(Base) {
         hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,
         personalItem,
         bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
-        groups: (personalItem?[{label:"Personal equipment",rows:[["cost","Unloaded price","number",0,"any"],["ge","Bulk (GE)","number",0,0.5],["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]},{label:"BA.Ammunition",rows:resourceRows("ammunition")}]:groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
+        groups: (personalItem?[{label:"Personal equipment",rows:[["cost",document.type==="weapon"?"Unloaded price":"Loaded spare price","number",0,"any"],["ge","Bulk (GE)","number",0,0.5],...(document.type==="weapon"?[["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]:[])]},{label:"BA.Ammunition",rows:resourceRows("ammunition")}]:groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
@@ -293,7 +297,8 @@ function recordSheet(Base) {
         character:document.documentName==="Actor"&&document.type==="driver",
         personalLoad:document.type==="driver"?personalLoad(document.items.contents):0,
         personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.ge} GE · $${item.system.cost+item.system.ammunition.max*item.system.ammoCost} loaded`})),
-        personalEquipment:document.type==="driver"?document.items.filter(item=>item.system.personal).map(item=>({id:item.id,name:item.name,ge:item.system.ge,ammo:item.system.ammunition?.value,max:item.system.ammunition?.max,weapon:item.type==="weapon",ready:item.system.durability.value>0,doubleBarrel:item.system.doubleBarrel})):[],
+        personalEquipment:document.type==="driver"?document.items.filter(item=>item.system.personal).map(item=>({id:item.id,name:item.name,ge:item.system.ge,ammo:item.system.ammunition?.value,max:item.system.ammunition?.max,weapon:item.type==="weapon",reloadable:item.type==="weapon"&&!item.system.disposable,ready:item.system.durability.value>0,doubleBarrel:item.system.doubleBarrel,spares:document.items.filter(clip=>["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===item.system.personalProfile&&clip.system.ammunition.value>0).map(clip=>({value:clip.id,label:`${clip.name} · ${clip.system.ammunition.value} rounds`}))})):[],
+        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of reloading remain; other actions are unavailable.`:null,
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,

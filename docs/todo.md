@@ -99,7 +99,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
 - [x] Add ordinary personal firearm loadouts with GE limits, setup/paid purchases,
   personal skill, vehicle damage profiles, side arcs, ammunition and shared firing actions.
-- [ ] Complete timed personal reloads, energy weapons, protective/carried gear,
+- [x] Add timed personal clip swaps and anti-armor shell reloads, paid ammunition,
+  extended-clip bulk, actual spare inventory and adjacent-helper timing.
+- [ ] Complete energy weapons, protective/carried gear,
   melee attacks and grenade flight/fuses; ordinary firearms do not cover these.
 - [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
   quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
