@@ -81,7 +81,7 @@ export function damageLayers(amount, layers, { collision = false, selections = [
       const received=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
       const loss = Math.min(component.value, received);
       changes.push({ id: component.id, value: component.value - loss });
-      events.push({ id: component.id, loss }); overflow += received - loss;
+      events.push({ id: component.id, loss,...(component.mortal?{received}:{}) }); overflow += received - loss;
     });
     amount = overflow;
   }

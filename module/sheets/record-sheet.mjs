@@ -11,6 +11,7 @@ import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition} from "../rules/equipment.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
+import {medicalStatus} from "../rules/medical.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -53,7 +54,7 @@ const groupsByType = {
       ["gunnery", "BA.Gunnery", "number", undefined, 1],
       ["mechanic", "Mechanic level (-1 = untrained)", "number", -1, 1]
     ] },
-    { label: "BA.Health", rows: resourceRows("health") },
+    { label: "BA.Health", rows: [["health.value","BA.Current","number",undefined,1],["health.max","BA.Maximum","number",0,1]] },
     { label: "Body armor", rows: resourceRows("bodyArmor") },
     { label: "Aiming override", rows: [["computer","Manual aiming modifier (no installed aid)","number",0,1]] }
   ],
@@ -95,6 +96,11 @@ function recordSheet(Base) {
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
+        injurePerson: function() {return this._command("injurePerson",{amount:this._input("injuryAmount",true),bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked});},
+        firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
+        recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
+        adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
+        endResponsiveness: function() {return this._command("endResponsiveness");},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
@@ -258,6 +264,10 @@ function recordSheet(Base) {
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
+        medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
+        medicalLog:document.system.medical?.log??[],
+        medicalResponsive:document.system.medical?.responsive??false,
+        medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&actor.system.health.value>=2).map(actor=>({id:actor.id,name:actor.name})):[],
         campaign:document.system.campaign,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

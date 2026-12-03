@@ -24,6 +24,7 @@ import {weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,specialStep} from "../rules/special-movement.mjs";
+import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -264,7 +265,7 @@ async function damageVehicle(actor, hit, state) {
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = data.crew.map(member => game.actors.get(member.actorId)).filter(Boolean).map(person => ({id: `crew:${person.id}`,value: person.system.health.value + person.system.bodyArmor.value,impactProtection:protectedCrew(installed,person.id)}));
+  const crew = data.crew.map(member => game.actors.get(member.actorId)).filter(Boolean).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+person.system.bodyArmor.value,mortal:true,impactProtection:protectedCrew(installed,person.id)}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -294,9 +295,8 @@ async function damageVehicle(actor, hit, state) {
       itemUpdates.push(update);
     }
     if (kind === "crew") {
-      const person = game.actors.get(id), loss = person.system.health.value + person.system.bodyArmor.value - change.value;
-      const armorLoss = Math.min(person.system.bodyArmor.value,loss);
-      await person.update({"system.bodyArmor.value":person.system.bodyArmor.value-armorLoss,"system.health.value":Math.max(0,person.system.health.value-(loss-armorLoss))});
+      const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
+      await injurePerson(person,received,state,{cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
     }
   }
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
@@ -358,9 +358,9 @@ async function startEncounter(user) {
     await finishGuardOperations(actor,state,{reset:true});
     await finishTurretOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
-    const driver = crewActor(actor,null,"driver");
-    const ability=driverAbility(actor,driver),handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
-    const reflex = reflexBonus((await roll("1d6")).total,ability.skill);
+    const driverId=actor.system.crew.find(member=>member.role==="driver")?.actorId,driver=game.actors.get(driverId),awake=driver?.type==="driver"&&driver.system.health.value>=2;
+    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    const reflex = awake?reflexBonus((await roll("1d6")).total,ability.skill):0;
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty})});
   }
   await saveEncounter(state);
@@ -409,7 +409,7 @@ async function advancePhase(user,payload) {
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
-      for(const member of actor.system.crew) {const person=game.actors.get(member.actorId);if(person) await person.update({"system.health.value":fire.exploded?0:Math.max(0,person.system.health.value-(person.system.bodyArmor.value?0:1)),"system.bodyArmor.value":Math.max(0,person.system.bodyArmor.value-1)});}
+      for(const member of actor.system.crew) {const person=game.actors.get(member.actorId);if(person)await injurePerson(person,1,state,{cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded});}
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
@@ -422,6 +422,7 @@ async function advancePhase(user,payload) {
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
+  summaries.push(...await expireMedical(state));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState.deceleration;
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
@@ -456,6 +457,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
+  if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
   const state=encounter();
@@ -739,7 +741,7 @@ async function resolveCrash(actor,payload,state,user) {
     const dice=ramDice(Math.abs(actor.system.speed));
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
     await damageVehicle(actor,{side:"top",amount:Math.floor(damage*damageModifier(designFor(actor).weight)),collision:true},state);
-    for(const member of actor.system.crew){const person=game.actors.get(member.actorId);if(person)await person.update({"system.health.value":Math.max(0,person.system.health.value-1)});}
+    for(const member of actor.system.crew){const person=game.actors.get(member.actorId);if(person)await injurePerson(person,1,state,{bypassArmor:true,cause:"vault landing"});}
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
   await actor.update({"system.turnState.special":null});

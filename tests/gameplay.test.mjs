@@ -73,6 +73,52 @@ test("ownership and GM authority apply before mutation",async()=>{
   await assert.rejects(execute({action:"start"},owner),/GM/);
   game.user=owner;await assert.rejects(execute({action:"build",actorUuid:car.uuid},owner),/active GM/);
 });
+
+test("personal injury records the zero-DP clock and distinguishes overkill death",async()=>{
+  const p=driver("Casualty");game.actors.push(p);saved={...saved,active:true,id:"medical",turn:2,phase:3};p.system.bodyArmor.value=2;
+  await command("injurePerson",p,{amount:5});assert.equal(p.system.health.value,0);assert.equal(p.system.bodyArmor.value,0);assert.deepEqual(p.system.medical.injury,{encounter:"medical",at:7});
+  const onset=structuredClone(p.system.medical.injury);await command("injurePerson",p,{amount:0});assert.deepEqual(p.system.medical.injury,onset);
+  await command("injurePerson",p,{amount:1});assert.equal(p.system.health.value,-1);assert.equal(p.system.medical.dead,true);
+  await assert.rejects(command("recoverPerson",p,{days:28}),/between encounters/);
+  await command("end");await assert.rejects(command("recoverPerson",p,{days:28}),/dead/);
+});
+
+test("fatal first aid preserves zero health, records one chance and awards actual successful use",async()=>{
+  const p=driver("Casualty"),q=driver("Medic");q.system.campaign={skills:[{key:"paramedic",level:1}],skillPoints:[],log:[]};game.actors.push(p,q);
+  saved={...saved,active:true,id:"medical",turn:1,phase:1};await command("injurePerson",p,{amount:3});
+  await assert.rejects(command("firstAid",p,{person:q.id}),/reached/);
+  await command("firstAid",p,{person:q.id,inContact:true});assert.equal(p.system.health.value,0);assert.equal(p.system.medical.stable,true);assert.equal(p.system.medical.attempted,true);assert.deepEqual(q.system.campaign.skillPoints,[{key:"paramedic",points:2}]);
+  await assert.rejects(command("firstAid",p,{person:q.id,inContact:true}),/already stabilized/);assert.equal(q.system.campaign.skillPoints[0].points,2);
+  await command("end");await command("recoverPerson",p,{days:13});assert.equal(p.system.health.value,0);
+  await command("recoverPerson",p,{days:1});assert.equal(p.system.health.value,1);await command("firstAid",p,{person:q.id,inContact:true});assert.equal(p.system.health.value,1);assert.equal(p.system.medical.responsive,true);assert.equal(q.system.campaign.skillPoints[0].points,4);
+  await command("endResponsiveness",p);assert.equal(p.system.medical.responsive,false);assert.equal(p.system.health.value,1);
+});
+
+test("a failed zero-DP rescue marks death and forbids another attempt or natural healing",async()=>{
+  const p=driver("Casualty"),q=driver("Medic");game.actors.push(p,q);saved={...saved,active:true,id:"medical"};
+  await command("injurePerson",p,{amount:3});await command("firstAid",p,{person:q.id,inContact:true});assert.equal(p.system.medical.dead,true);assert.equal(p.system.health.value,0);
+  await assert.rejects(command("firstAid",p,{person:q.id,inContact:true}),/dead/);assert.equal(q.system.campaign,undefined);
+  await command("end");await assert.rejects(command("recoverPerson",p,{days:14}),/dead/);
+});
+
+test("the rescue clock expires after twenty turns without being restarted by phase or encounter resets",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("start");await command("injurePerson",p,{amount:3});
+  saved.turn=21;saved.phase=1;await command("next");assert.equal(p.system.medical.dead,true);assert.equal(p.system.health.value,0);
+  await command("end");await command("start");assert.equal(p.system.medical.dead,true);
+});
+
+test("medical actions require GM adjudication and older zero-DP casualties receive no invented clock",async()=>{
+  const p=driver("Casualty"),q=driver("Medic");game.actors.push(p,q);p.system.health.value=0;
+  for(const action of ["injurePerson","firstAid","recoverPerson","adjudicateMedical"])await assert.rejects(execute({action,actorUuid:p.uuid,payload:{amount:1,person:q.id,days:14,outcome:"stable",note:"fixture"}},owner),/GM/);
+  await assert.rejects(command("firstAid",p,{person:q.id,inContact:true}),/GM adjudication/);
+  await assert.rejects(command("adjudicateMedical",p,{outcome:"stable"}),/reason/);
+  await command("adjudicateMedical",p,{outcome:"stable",note:"Prior treatment confirmed by GM"});assert.equal(p.system.medical.stable,true);
+});
+
+test("penetrating crew damage preserves overkill while passing the same surplus onward",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);a.system.armor.front.value=0;
+  await command("damage",a,{side:"front",amount:4});assert.equal(p.system.health.value,-1);assert.equal(p.system.medical.dead,true);assert.equal(a.system.armor.rear.value,19);
+});
 test("building persists derived limits, armor, power, tires and a single power unit",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
   await command("build",car);await command("build",car);

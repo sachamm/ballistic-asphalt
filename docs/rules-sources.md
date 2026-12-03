@@ -624,3 +624,31 @@ During the sideways travel the movement heading is independent of the facing.
 Collision and road contact use sampled swept poses as for existing maneuvers;
 precise physical corner trajectories and automatic collision conforming remain
 separate TODO work. No publisher diagrams are included in the system.
+
+## Personal injury and Paramedic care
+
+Rendered Classic pp. 42 and 44 distinguish wounded (2 DP), unconscious (1 DP),
+fatal but potentially rescuable (exactly 0 DP), and dead (below 0 DP). Character
+health now preserves negative values. Crew penetration, collision/seat shares,
+fire and vault injuries use the same personal armor/injury procedure. Surplus
+damage both records the person's negative DP and continues through the existing
+interior damage layers; it is not applied twice to another person. A vehicle
+explosion records death rather than creating a rescuable zero-DP survivor.
+Driverless/unconscious vehicles may participate in encounters without a reflex
+bonus; their existing steering, firing and coasting restrictions remain.
+
+New zero-DP injuries record the encounter and phase. First aid accepts a rescue
+through exactly 100 elapsed phases (twenty turns); the next phase records death.
+Failure of the one permitted fatal rescue attempt also records death at zero DP.
+Success stabilizes without restoring DP and awards the helper two restricted
+Paramedic points. The general skill check and wounded-helper modifier use Classic
+pp. 38–39. A successful check on a one-DP casualty permits brief responsiveness,
+without restoring health or vehicle actions. Its unspecified few-minute duration
+is ended explicitly by the GM rather than replaced with an invented timer.
+
+The GM confirms that the helper has reached the casualty; automated pedestrian
+reach/boarding is separate work. Medical mutations and elapsed recovery time are
+GM-resolved. Natural recovery restores one DP per fourteen days, carries partial
+periods and caps at the character's maximum; it cannot revive dead or unstabilized
+casualties. An older zero-DP record receives no fabricated injury time. A separate
+GM ruling with a recorded reason can identify prior stabilization or death.

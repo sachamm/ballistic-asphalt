@@ -56,7 +56,8 @@ export class DriverData extends foundry.abstract.TypeDataModel {
     return {
       driving: number({ integer: true }),
       gunnery: number({ integer: true }),
-      health: resource(3),
+      health: new SchemaField({value:number({integer:true,initial:3}),max:number({min:0,integer:true,initial:3})}),
+      medical:state(),
       bodyArmor: resource(),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),

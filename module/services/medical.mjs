@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {injury,medicalStatus,firstAidEligibility,firstAid,recovery} from "../rules/medical.mjs";
+import {characterSkill} from "../rules/characters.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+const copy=value=>foundry.utils.deepClone(value??{});
+const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false}={}) {
+  const result=injury({health:person.system.health.value,armor:person.system.bodyArmor.value,amount,bypassArmor});
+  const medical=copy(person.system.medical);
+  if(fatal){result.health=Math.min(-1,result.health);result.armor=0;}
+  if(result.loss>0||fatal) {
+    medical.responsive=false;medical.carriedDays=0;
+    if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
+    if(result.health<0||fatal)medical.dead=true;
+    medical.log=[...(medical.log??[]),{action:"injury",cause,amount,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
+  }
+  await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical)});
+  return `${person.name}: ${result.absorbed} body armor absorbed; ${result.health} DP, ${medicalStatus(result.health,medical).toLowerCase()}.`;
+}
+
+export async function expireMedical(state) {
+  const reports=[];
+  for(const person of game.actors.filter(actor=>actor.type==="driver")) {
+    const medical=copy(person.system.medical);
+    if(person.system.health.value!==0||medical.stable||medical.dead||medical.injury?.encounter!==state.id||phaseStamp(state)-medical.injury.at<=100)continue;
+    medical.dead=true;medical.log=[...(medical.log??[]),{action:"deadline",encounter:state.id,at:phaseStamp(state)}];
+    await person.update({"system.medical":replace(medical)});reports.push(`${person.name}: twenty-turn rescue window expired.`);
+  }
+  return reports;
+}
+
+export async function medicalAction(patient,action,payload,state,user,roll) {
+  if(patient?.type!=="driver"||!patient.testUserPermission(user,"OWNER"))throw new Error("Own the character record to record treatment.");
+  if(!user.isGM)throw new Error("The GM resolves injuries, treatment access and recovery time.");
+  if(action==="injurePerson")return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,cause:"GM damage"});
+  const medical=copy(patient.system.medical);
+  if(action==="endResponsiveness") {
+    if(!medical.responsive)throw new Error("This casualty is not temporarily responsive.");
+    medical.responsive=false;medical.log=[...(medical.log??[]),{action}];await patient.update({"system.medical":replace(medical)});
+    return `${patient.name}: temporary responsiveness ended; DP unchanged.`;
+  }
+  if(action==="firstAid") {
+    const helper=game.actors.get(payload.person);
+    if(helper?.type!=="driver"||helper.id===patient.id||helper.system.health.value<2)throw new Error("Choose a conscious helper other than the casualty.");
+    if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
+    firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});
+    const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),wounded:helper.system.health.value===2});
+    Object.assign(medical,{attempted:patient.system.health.value===0||medical.attempted,stable:result.stable,dead:result.dead,responsive:result.responsive});
+    medical.log=[...(medical.log??[]),{action,helper:helper.id,dice:result.dice,total:result.total,success:result.success,encounter:state.id,at:phaseStamp(state)}];
+    await patient.update({"system.medical":replace(medical)});
+    if(result.points) {
+      const campaign=copy(helper.system.campaign);campaign.skillPoints??=[];campaign.log??=[];
+      const entry=campaign.skillPoints.find(entry=>entry.key==="paramedic");if(entry)entry.points+=2;else campaign.skillPoints.push({key:"paramedic",points:2});
+      campaign.log.push({action:"firstAid",patient:patient.id,points:2});await helper.update({"system.campaign":campaign});
+    }
+    return `${helper.name}: first aid 2d6 ${result.dice}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${medicalStatus(patient.system.health.value,medical).toLowerCase()}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
+  }
+  if(action==="recoverPerson") {
+    if(state.active)throw new Error("Record recovery time between encounters.");
+    const result=recovery({health:patient.system.health.value,max:patient.system.health.max,medical,days:payload.days,carriedDays:medical.carriedDays??0});
+    Object.assign(medical,{carriedDays:result.carriedDays,responsive:false});
+    medical.log=[...(medical.log??[]),{action,days:payload.days,health:result.health}];
+    await patient.update({"system.health.value":result.health,"system.medical":replace(medical)});
+    return `${patient.name}: ${result.health} DP after ${payload.days} recovery days; ${result.carriedDays} days toward the next point.`;
+  }
+  if(action==="adjudicateMedical") {
+    if(!["stable","dead"].includes(payload.outcome)||patient.system.health.value!==0)throw new Error("Choose stabilized or dead for a zero-DP casualty.");
+    const note=String(payload.note??"").trim();if(!note)throw new Error("Record the reason for the historical medical ruling.");
+    Object.assign(medical,{stable:payload.outcome==="stable",dead:payload.outcome==="dead",attempted:true,responsive:false});
+    medical.log=[...(medical.log??[]),{action,outcome:payload.outcome,note}];await patient.update({"system.medical":replace(medical)});
+    return `${patient.name}: GM recorded ${payload.outcome==="stable"?"prior stabilization":"death"}.`;
+  }
+  throw new Error("Unknown medical action.");
+}
