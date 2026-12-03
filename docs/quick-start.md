@@ -120,7 +120,8 @@ The GM sets each vehicle's **Road conditions** as it enters or leaves terrain.
 These settings apply weather, gravel, banked-turn and off-road handling/crash
 modifiers. Set a bank's inside direction relative to that vehicle's facing.
 Conditions persist between encounters; change them when the vehicle returns to
-clear pavement. Terrain boundaries and off-road damage still need adjudication.
+clear pavement. Ordinary car wear is checked at turn beginnings. Terrain
+boundaries and other terrain-specific hazards still need adjudication.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

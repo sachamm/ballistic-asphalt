@@ -280,5 +280,15 @@ Bank direction is explicitly GM-set relative to the vehicle: inward bends and
 outward drifts receive the reductions. Steep-bank adjustments use two difficulty
 steps. Off-road changes replace the prior terrain adjustment rather than stacking
 it, and survive design recalculation and tire service. A reversed trike's capped
-radial bonus is not removed twice. Terrain detection, wear rolls, water, ditches
+radial bonus is not removed twice. Terrain detection, water, ditches
 and obstacle contact remain separate outstanding workflows.
+
+The p. 23 ordinary-car off-road wear procedure now runs at encounter start and
+subsequent turn beginnings above 10 mph, adding one check beyond each further
+20 mph threshold. Rolls 2–3 affect underbody armor without internal penetration;
+4–5 select one tire. Off-road suspension protects the underbody, solids protect
+tires, and p. 50 off-road tires prevent normal off-road wear. Wear-induced tire
+loss retains a rim and uses the existing tire-loss handling workflow. Reports
+include actual wear rolls and outcomes. The stated ordinary-car check is not
+extended to cycles/trikes by an invented roll procedure; their family-specific
+terrain interactions remain part of the outstanding family audit.

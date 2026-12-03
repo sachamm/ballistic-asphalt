@@ -494,6 +494,29 @@ test("a bank can reduce a bend to zero difficulty without inventing a hazard",as
   assert.equal(a.system.handling,handling);assert.equal(a.system.turnState.maneuver,0);
 });
 
+test("off-road wear runs at turn beginnings without penetrating a depleted underbody",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await gun(a);
+  a.system.speed=32.5;a.system.armor.underbody.value=3;
+  await command("conditions",a,{surface:"offroad"});
+  const BaseRoll=Roll;let wearRolls=0;
+  globalThis.Roll=class extends BaseRoll {async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=2;wearRolls++;}return this;}};
+  await command("start");assert.equal(wearRolls,2);assert.equal(a.system.armor.underbody.value,1);
+  const handling=a.system.handling;
+  await command("skipMovement",a);await command("next");assert.equal(a.system.armor.underbody.value,1);
+  saved.phase=5;await command("skipMovement",a);await command("next");
+  assert.equal(a.system.armor.underbody.value,0);assert.equal(a.items[0].system.durability.value,3);
+  assert.equal(a.system.turnState.crash,undefined);assert(a.system.handling>=handling);
+});
+
+test("off-road tire wear uses the shared tire-loss workflow and leaves the wheel present",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);a.system.speed=12.5;
+  a.system.tires[0].value=1;await command("conditions",a,{surface:"offroad"});
+  const BaseRoll=Roll;
+  globalThis.Roll=class extends BaseRoll {async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=4;return this;}};
+  await command("start");assert.equal(a.system.tires[0].value,0);
+  assert.equal(a.system.tires[0].wheelLost??false,false);assert.equal(a.system.handlingClass,-2);
+});
+
 test("starting another encounter discards old crash, movement and firing restrictions",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("build",a);

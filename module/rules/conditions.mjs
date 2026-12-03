@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {choice} from "./validation.mjs";
+import {choice,finite} from "./validation.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 
 export const SURFACES={paved:"Paved",gravel:"Gravel",offroad:"Open country"};
@@ -33,3 +33,17 @@ export function terrainHandling(design,data) {
 }
 
 export function terrainCrashModifier(data) {return roadConditions(data).surface==="offroad"?-3:0;}
+
+export function offroadWearChecks(design,data,speed) {
+  finite(speed,"Speed",{min:-300,max:300});
+  if(roadConditions(data).surface!=="offroad"||vehicleFamily(design.body)!=="car"||design.offroad)return 0;
+  return Math.max(0,Math.ceil((Math.abs(speed)-10)/20));
+}
+
+export function offroadWearEffect(design,dice) {
+  finite(dice,"Off-road wear roll",{min:2,max:12,integer:true});
+  if(design.offroad)return null;
+  if(dice<=3&&design.suspension!=="offroad")return "underbody";
+  if(dice>=4&&dice<=5&&design.tire!=="solid")return "tire";
+  return null;
+}

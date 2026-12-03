@@ -15,7 +15,7 @@ import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
-import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier} from "../rules/conditions.mjs";
+import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -306,7 +306,24 @@ async function startEncounter(user) {
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,fireEffects:[],driverPenalty:ability.penalty})});
   }
   await saveEncounter(state);
-  return `Encounter started with ${actors.length} vehicles. Turn 1, phase 1.`;
+  const wear=[];for(const actor of actors){const summary=await offroadWear(actor,state);if(summary)wear.push(summary);}
+  return `Encounter started with ${actors.length} vehicles. Turn 1, phase 1.${wear.length?` ${wear.join("; ")}`:""}`;
+}
+
+async function offroadWear(actor,state) {
+  const results=[];
+  for(let check=0;check<offroadWearChecks(actor.system.design,actor.system.conditions,actor.system.speed);check++) {
+    const dice=(await roll("2d6")).total,effect=offroadWearEffect(actor.system.design,dice);
+    let outcome="no damage";
+    if(effect==="underbody"&&(actor.system.armor.underbody.value>0||actor.system.armor.underbody.metal>0))outcome=await damageVehicle(actor,{side:"underbody",amount:1,controlAmount:0},state);
+    if(effect==="tire"&&actor.system.tires.length) {
+      const index=await randomIndex(actor.system.tires.length);
+      await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-1):tire.value})),state);
+      outcome=`${actor.system.tires[index].label}: one point wear, ${actor.system.tires[index].value} DP remaining`;
+    }
+    results.push(`2d6 ${dice}: ${outcome}`);
+  }
+  return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
 async function advancePhase(user,payload) {
@@ -342,6 +359,9 @@ async function advancePhase(user,payload) {
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
+  if(state.phase===1)for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);if(actor&&!actor.system.destroyed){const summary=await offroadWear(actor,state);if(summary)summaries.push(summary);}
+  }
   if(canvas.scene) {
     const expired=canvas.scene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
     if(expired.length)await canvas.scene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));

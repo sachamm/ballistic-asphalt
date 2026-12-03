@@ -40,7 +40,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [x] Persist GM-set per-vehicle road conditions, apply weather/gravel/banked-turn
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
-- [ ] Add terrain-region detection and the remaining off-road wear, water,
+- [x] Check ordinary car off-road wear at turn beginnings, honor equipment
+  exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
+- [ ] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
 - [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support.
