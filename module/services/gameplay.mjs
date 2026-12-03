@@ -7,6 +7,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance } from "../rules/hazards.mjs";
+import {performService} from "./maintenance.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -233,19 +234,19 @@ async function damageVehicle(actor, hit, state) {
 }
 
 async function buildVehicle(actor,state) {
-  if (state.active && state.participants.includes(actor.uuid)) throw new Error("End the encounter before rebuilding or refilling a vehicle.");
+  if (state.active) throw new Error("Update the design between encounters.");
   const stats = designFor(actor);
   if (!stats.valid) throw new Error(stats.errors.join(" "));
-  const armor = clone(actor.system.armor);
-  for (const face of FACINGS) {armor[face].value=armor[face].max;armor[face].metal=armor[face].metalMax;}
-  const corners = stats.wheels === 2 ? ["front","rear"] : stats.wheels === 3 ? ["front","rear-left","rear-right"] : ["front-left","front-right","rear-left","rear-right",...(stats.wheels===6 ? ["rear-left","rear-right"] : [])];
-  await actor.update({"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":stats.handlingClass,"system.handling":stats.handlingClass,"system.reflex":0,"system.speed":0,"system.power":{value:stats.powerCapacity,max:stats.powerCapacity},"system.tires":corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:stats.tireDP,max:stats.tireDP})),"system.burning":false,"system.destroyed":false,"system.turnState":{}});
   const plant = actor.items.find(item=>item.system.kind==="plant");
+  const fresh=!actor.system.initialized&&!plant;
+  const armor = clone(actor.system.armor);
+  for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
+  const corners = stats.wheels === 2 ? ["front","rear"] : stats.wheels === 3 ? ["front","rear-left","rear-right"] : ["front-left","front-right","rear-left","rear-right",...(stats.wheels===6 ? ["rear-left","rear-right"] : [])];
+  await actor.update({"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":stats.handlingClass,"system.handling":fresh?stats.handlingClass:Math.min(actor.system.handling,stats.handlingClass),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP}))});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
-  if (plant) await plant.update(plantData); else await actor.createEmbeddedDocuments("Item",[plantData]);
-  const reloads = actor.items.filter(item=>item.type==="weapon").map(item=>({_id:item.id,"system.ammunition.value":item.system.ammunition.max,"system.durability.value":item.system.durability.max,"system.lastFired":"","system.sustained":0}));
-  if(reloads.length) await actor.updateEmbeddedDocuments("Item",reloads);
-  return `Built and refilled ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph`;
+  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
+  else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
+  return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
 }
 
 async function startEncounter(user) {
@@ -313,6 +314,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   const actor=await fromUuid(actorUuid);owned(actor,user);
   const state=encounter();
   if(action==="build") return buildVehicle(actor,state);
+  if(action==="service")return performService(actor,payload,state,user,roll);
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");

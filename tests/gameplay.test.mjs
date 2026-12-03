@@ -13,9 +13,10 @@ class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
   async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}
-  toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system)};}
+  toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
   async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
+  async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
   getActiveTokens(){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this);}
 }
 function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
@@ -50,6 +51,48 @@ test("building persists derived limits, armor, power, tires and a single power u
   assert.equal(car.system.topSpeed,designFor(car).topSpeed);
   const roundtrip=JSON.parse(JSON.stringify(car.toObject()));assert.equal(roundtrip.system.armor.front.value,20);
 });
+test("recalculating a built vehicle preserves damage, ammunition and power",async()=>{
+  const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
+  const weapon=await gun(car);await command("build",car);
+  await car.update({"system.armor.front.value":7,"system.power.value":12,"system.burning":true});
+  car.system.tires[0].value=2;await weapon.update({"system.ammunition.value":1,"system.durability.value":1});
+  car.items.find(item=>item.system.kind==="plant").system.durability.value=2;
+  await command("build",car);
+  assert.equal(car.system.armor.front.value,7);assert.equal(car.system.power.value,12);
+  assert.equal(car.system.tires[0].value,2);assert.equal(car.system.burning,true);
+  assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.durability.value,1);
+  assert.equal(car.items.find(item=>item.system.kind==="plant").system.durability.value,2);
+});
+
+test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  const weapon=await gun(car);weapon.system.durability.value=1;
+  const payload={operation:"repair",target:weapon.id,person:person.id,tools:"basic"};
+  await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
+  assert.equal(car.system.service.minutes,30);assert.equal(car.system.service.log[0].success,true);
+  weapon.system.kind="laser";
+  await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
+  assert.equal(car.system.service.minutes,60);assert.equal(car.system.service.log[1].success,false);
+  weapon.system.kind="projectile";weapon.system.durability.value=0;
+  await command("service",car,{...payload,operation:"juryRig",tools:"portable"});
+  assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.juryRigged,true);
+  weapon.system.durability.value=0;
+  await assert.rejects(command("service",car,{...payload,operation:"juryRig"}),/again/);
+  assert.equal(car.system.service.minutes,90);
+});
+
+test("salvage transfers a component to saved inventory and enforces campaign authority",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  const weapon=await gun(car);const payload={operation:"salvage",target:weapon.id,person:person.id,tools:"basic"};
+  await assert.rejects(execute({action:"service",actorUuid:car.uuid,payload},owner),/GM/);
+  await command("service",car,payload);assert.equal(car.items.length,0);
+  assert.equal(car.system.service.salvaged[0].name,"Test gun");
+  assert.equal(car.system.service.salvaged[0].system.ammunition.value,20);
+  assert.equal(car.system.service.salvaged[0]._id,undefined);
+  await assert.rejects(command("service",car,payload),/Choose/);
+  await command("start");await assert.rejects(command("service",car,payload),/between encounters/);
+});
+
 test("both vehicles may declare fire before phase-end damage is applied",async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);

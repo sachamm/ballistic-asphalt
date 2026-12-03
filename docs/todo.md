@@ -30,7 +30,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support.
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
-- [ ] Implement repair/salvage, character advancement and campaign bookkeeping.
+- [x] Add sourced component repair, one-time jury-rigging, armor repair and
+  component salvage, with recorded service time and inventory; remove free repair/refill from design recalculation.
+- [ ] Finish tire replacement/salvage, salvaged-part installation, character
+  advancement and campaign bookkeeping.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
 
 ## All classic sourcebooks

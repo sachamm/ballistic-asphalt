@@ -22,6 +22,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       power: resource(),
       burning: flag(),
       destroyed: flag(),
+      initialized: flag(),
+      service: new SchemaField({minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField())}),
       turnState: state(),
       design: new SchemaField({
         body: new StringField({initial: "midsize"}),
@@ -53,6 +55,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       bodyArmor: resource(),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),
+      mechanic: number({min:-1,max:3,integer:true,initial:-1}),
       notes: text()
     };
   }
@@ -69,6 +72,8 @@ function equipmentFields() {
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
     capacity: count(),
+    repairClass: new StringField({initial:"standard"}),
+    juryRigged: flag(),
     notes: text()
   };
 }

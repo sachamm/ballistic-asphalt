@@ -39,11 +39,20 @@ passengers. Add preset equipment or drag your own weapon/component Items onto
 the vehicle. Open each installed Item to set its mount and resource values.
 
 The designer counts fully loaded ammunition, crew, armor, equipment, mounting
-limits, cargo, power, space, weight and budget. **Build, repair & refill vehicle**
-applies a valid design, restores installed armor/equipment, creates tires and the
-power unit, and refills ammunition and power. Rebuilding is available between
+limits, cargo, power, space, weight and budget. **Initialize / update design**
+initializes a new vehicle or recalculates an existing design while preserving
+damage, ammunition, power and fire state. Updates are available between
 encounters. Keep one power unit component; its construction cost and weight are
 already counted by the selected plant.
+
+Use the equipment search and type filter to narrow installation choices.
+The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
+component salvage between encounters. Choose a mechanic, tools and installed
+target. Successful armor work restores up to three points; component work restores
+one. Failed attempts still consume the recorded service interval. Salvaged
+components retain their saved state in the vehicle's service inventory. Destroyed
+components require replacement or a permitted jury rig; tires and computers cannot
+be repaired. Mechanic level -1 represents an untrained character.
 
 Fixed weapon mounts are `front`, `rear`, `left`, or `right`. Use `turret` only
 with an installed rotating mount of sufficient capacity. Equipment normally uses

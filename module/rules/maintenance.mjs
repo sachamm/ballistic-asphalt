@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {choice, finite} from "./validation.mjs";
+
+// Dedicated repair procedure, Classic (2014), p. 41. Rows run from untrained to +3.
+const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,11],[1,3,5,7,11]];
+const DIFFICULTIES = ["trivial","easy","medium","hard","veryHard"];
+const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
+
+export function maintenanceAttempt({skill=-1,difficulty,tools="basic",dice,wounded=false}) {
+  finite(skill,"Mechanic level",{min:-1,max:3,integer:true});
+  choice(difficulty,DIFFICULTIES,"service difficulty");choice(tools,Object.keys(TOOLS),"tools");
+  finite(dice,"Two-die roll",{min:2,max:12,integer:true});
+  const target=TARGETS[skill+1][DIFFICULTIES.indexOf(difficulty)];
+  if(target===null)throw new Error("This job cannot be attempted at this mechanic level.");
+  const total=dice+TOOLS[tools]-(wounded?2:0);
+  return {success:total>=target,target,total,minutes:skill===3?30:60};
+}
+
+export function serviceDifficulty({action,type="component",kind="accessory",repairClass="standard"}) {
+  choice(action,["repair","juryRig","salvage","reload"],"service action");
+  const category=["laser","plant","radio","computer","tire"].includes(kind)?kind:repairClass;
+  if(action==="reload")return "trivial";
+  if(action==="salvage")return ["magazine","ammunition","tire"].includes(kind)?"trivial":["radio","plant","computer"].includes(category)?"medium":"easy";
+  if(["tire","computer"].includes(category))throw new Error("This component cannot be repaired.");
+  if(action==="juryRig")return ["rocket","laser"].includes(category)?"veryHard":"hard";
+  if(["rocket","laser","radio","plant"].includes(category))return "hard";
+  if(kind==="armor"||type==="weapon")return "medium";
+  throw new Error("This component has no supported repair procedure.");
+}
+
+export function restoreDurability({value,max,juryRigged=false,action="repair",armor=false,success}) {
+  finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
+  choice(action,["repair","juryRig"],"restoration action");
+  if(value>max)throw new Error("Current durability exceeds its installed value.");
+  if(juryRigged)throw new Error("A jury-rigged component cannot be restored again.");
+  if(action==="juryRig"&&value!==0)throw new Error("Jury-rigging requires a destroyed component.");
+  if(action==="repair"&&value===0)throw new Error("A destroyed component requires replacement or jury-rigging.");
+  if(value===max)throw new Error("This component is undamaged.");
+  return {value:success?(action==="juryRig"?1:Math.min(max,value+(armor?3:1))):value,juryRigged:juryRigged||(success&&action==="juryRig")};
+}

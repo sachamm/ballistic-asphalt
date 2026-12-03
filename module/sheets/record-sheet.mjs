@@ -19,6 +19,7 @@ const equipmentGroups = [
     ["mount", "Weapon facing / turret", "text"],
     ["location", "equipment / cargo / frontPlant / rearPlant", "text"],
     ["kind", "Equipment kind", "text"],
+    ["repairClass", "Repair category (standard, rocket, laser, radio, computer, tire)", "text"],
     ["capacity", "Capacity / suppressant threshold", "number", 0, 1]
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }
@@ -42,7 +43,8 @@ const groupsByType = {
   driver: [
     { label: "BA.Skills", rows: [
       ["driving", "BA.Driving", "number", undefined, 1],
-      ["gunnery", "BA.Gunnery", "number", undefined, 1]
+      ["gunnery", "BA.Gunnery", "number", undefined, 1],
+      ["mechanic", "Mechanic level (-1 = untrained)", "number", -1, 1]
     ] },
     { label: "BA.Health", rows: resourceRows("health") },
     { label: "Body armor", rows: resourceRows("bodyArmor") },
@@ -80,6 +82,7 @@ function recordSheet(Base) {
         next: function() {return this._command("next");},
         end: function() {return this._command("end");},
         build: function() {return this._command("build");},
+        service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         move: function() {return this._command("move",this._moveInput());},
@@ -168,6 +171,8 @@ function recordSheet(Base) {
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
+        service:vehicle?document.system.service:null,
+        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

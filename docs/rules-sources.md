@@ -60,6 +60,17 @@ names and bare numerical mechanics, with no publisher catalogue prose.
 
 ## Expanded data coverage
 
+The campaign maintenance procedure uses Classic (2014), p. 41, in
+`module/rules/maintenance.mjs`: dedicated repair thresholds, tools, time,
+three-point armor work, one-point component work, one-time jury-rigging and
+component salvage. The dedicated repair chart governs these service rolls,
+including its trivial-job thresholds; the general natural-two skill failure is
+not substituted for that chart. Unsupported component repairs are rejected.
+`tests/maintenance.test.mjs` checks boundaries; saved-workflow tests cover failed
+attempt time, authority, salvage transfer and avoiding repeated jury rigs.
+Recalculating a design preserves existing damage and consumables. Reference
+records and campaign histories remain distinct from free-form GM resource edits.
+
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
 AI-assisted naming and original wording. The [active TODO list](todo.md) and
 [sourcebook inventory](sourcebooks.md) track that work. Publication listings and
