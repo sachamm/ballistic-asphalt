@@ -205,7 +205,10 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
       crash = {...followup,fishtail: crash.angle};
     }
     const old = actor.system.turnState.crash;
-    if (!old || crash.total >= old.total) update["system.turnState.crash"] = replace({...crash,travelHeading: travelHeading ?? 0,direction: (await roll("1d6")).total <= 3 ? -1 : 1,remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
+    if (!old || crash.total >= old.total) {
+      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: travelHeading ?? 0,direction: (await roll("1d6")).total <= 3 ? -1 : 1,remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
+      update["system.turnState.firePenalty"] = crash.firePenalty;
+    }
     summary += `; next movement: ${crash.kind}`;
   }
   await actor.update(update);
@@ -457,7 +460,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="move") {
     if(wheelDisabled(actor)&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
     const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
-    if(local.crash)throw new Error("Resolve the pending crash before choosing a maneuver.");
+    if(local.crash&&(!(local.crash.notBefore>phaseStamp(state))||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
     if((!driver||driver.system.health.value<2)&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
     for(const uuid of state.participants) {
@@ -481,7 +484,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
-      await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
+      await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase. ${control}`;
   }
@@ -543,7 +546,7 @@ async function updateTires(actor,tires,state,heading) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const member=actor.system.crew.find(member=>member.role==="driver"),person=member&&game.actors.get(member.actorId);
     const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.crash":replace({...crash,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
+    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     return;
   }
   if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)await applyControl(actor,hazard.difficulty,2,state,heading);
@@ -552,17 +555,24 @@ async function updateTires(actor,tires,state,heading) {
 async function resolveCrash(actor,payload,state,user) {
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),local=localState(actor,state),crash=local.crash;
   if(!crash)throw new Error("No crash is pending.");
+  if(crash.notBefore>phaseStamp(state))throw new Error("This crash takes effect in the next phase with movement; finish any remaining straight movement first.");
+  if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent);
   if(distance<=0)throw new Error("The crash resolves in the next phase with movement.");
   const travel={...geometry.pose,rotation:crash.travelHeading};
-  let result=movementPreview(travel,{distance});result.rotation=geometry.pose.rotation;
+  let result=movementPreview(travel,{distance}),skidCorner;result.rotation=geometry.pose.rotation;
   if(crash.kind==="fishtail") result=turnAtCorner(geometry.pose,crash.angle*crash.direction,geometry.length,geometry.width,true);
   if(crash.kind==="skid") {
     const skid=Math.min(crash.distance,distance),first=movementPreview(travel,{distance:skid});
-    first.rotation=geometry.pose.rotation;result=movementPreview(first,{distance:distance-skid});
+    first.rotation=geometry.pose.rotation;skidCorner=first;result=movementPreview(first,{distance:distance-skid});
   }
   if(crash.kind==="spin"||(crash.kind==="roll"&&!crash.started))result.rotation=(geometry.pose.rotation+90*crash.direction+360)%360;
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
+  const path=skidCorner?[...sweptPoses(geometry.pose,skidCorner),...sweptPoses(skidCorner,result).slice(1)]:sweptPoses(geometry.pose,result);
+  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle") {
+    const target=tokenPose(other);
+    if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
+  }
   await updatePose(token,result,geometry.scale);
   let next=null;
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
@@ -583,8 +593,14 @@ async function resolveCrash(actor,payload,state,user) {
     for(const member of actor.system.crew){const person=game.actors.get(member.actorId);if(person)await person.update({"system.health.value":Math.max(0,person.system.health.value-1)});}
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
+  const intervening=actor.system.turnState.crash;
+  const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
+  if(newCrash)next=clone(intervening);
+  if(next)next.notBefore=phaseStamp(state)+1;
   const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
-  await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),crash:next?{...next,started:true}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:crash.firePenalty})});
+  await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
+  if(!["roll","vault"].includes(crash.kind))await processZones(actor,token,path,state);
+  state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.`;
 }
 

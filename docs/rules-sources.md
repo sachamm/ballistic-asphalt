@@ -302,3 +302,16 @@ it is not silently discarded, and tire wear is applied once on completion.
 This continuation makes the distance instruction explicit without adding movement
 allowance. A failed control check retains its actual crash instead of applying
 the successful controlled-skid schedule.
+
+Classic p. 17 starts crash effects in the next phase with movement, restricts
+post-skid movement in that phase to straight travel, and preserves the worst
+subsequent crash. Crash records now store their earliest phase; their firing
+penalties apply immediately. Resolving a crash records its physical trace and
+movement-start state, stops grounded counter overlap for GM collision resolution,
+and checks road contact for skids, fishtails and spins. Skid paths retain both
+legs around their change in travel direction. Tire loss during resolution cannot
+be overwritten by the older completed skid. Rolls/vaults still need their separate
+ground/airborne contact audit; these checks do not claim complete crash physics.
+The controlled-skid distance continuation above is an explicit interpretation
+for declared controlled skids, not a change to the p. 17 half-move limit for
+uncontrolled table skids.

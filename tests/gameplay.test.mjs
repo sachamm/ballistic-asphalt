@@ -529,6 +529,66 @@ test("a failed controlled-skid maneuver uses the actual crash instead of a plann
   assert.equal(a.system.turnState.deceleration,undefined);
 });
 
+test("grounded crash movement contacts road fields and records its movement trace",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  roadDrawing({x:0,y:325,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"spikes",created:1,checked:[]}}}});
+  await command("start");a.system.speed=30;
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.tires[0].value,6);assert(a.system.turnState.trace.length>1);
+  assert.equal(saved.movementStarted,true);
+  await assert.rejects(command("speed",a,{speed:25}),/before movement starts/);
+});
+
+test("crash movement cannot pass through another counter without collision resolution",async()=>{
+  const p=driver("Pilot"),q=driver("Other"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const t=token(a,0,400,0);token(b,0,250,0);await command("start");a.system.speed=30;
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await assert.rejects(command("crash",a,{tokenUuid:t.uuid}),/contacts.*collision/);
+  assert.equal(t.y,400);assert.equal(a.system.turnState.spent,0);assert.equal(saved.movementStarted,false);
+});
+
+test("tire loss during a resolved skid preserves its newly rolled worse crash",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("start");a.system.speed=90;a.system.tires[0].value=1;
+  a.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:0,tireDamage:"2",firePenalty:null,followup:0,travelHeading:0,direction:1,controlled:true};
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.tires[0].value,0);assert.equal(a.system.turnState.crash.kind,"roll");
+  assert.equal(a.system.turnState.crash.started,undefined);assert.equal(a.system.turnState.firePenalty,null);
+});
+
+test("a newly rolled severe crash blocks aimed fire before its first movement",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0),weapon=await gun(a);
+  await command("start");a.system.speed=90;a.system.handling=-6;
+  await command("hazard",a,{difficulty:6});assert.equal(a.system.turnState.firePenalty,null);
+  await command("skipMovement",a);
+  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:weapon.id,person:p.id}),/prevents aimed fire/);
+  assert.equal(weapon.system.ammunition.value,20);
+});
+
+test("new crashes wait until the next movement phase and allow only the straight remainder",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("start");a.system.speed=90;a.system.handling=-6;
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  await command("hazard",a,{difficulty:6});
+  await assert.rejects(command("crash",a,{tokenUuid:t.uuid}),/next phase/);
+  await assert.rejects(command("move",a,{tokenUuid:t.uuid,kind:"bend",angle:15,distance:1}),/straight/);
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  await command("next");await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.turnState.spent,1);
+  await assert.rejects(command("crash",a,{tokenUuid:t.uuid}),/next phase/);
+});
+
+test("a completed skid leaves the rest of its phase straight even without a follow-up crash",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("start");a.system.speed=90;
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await command("crash",a,{tokenUuid:t.uuid});
+  await assert.rejects(command("move",a,{tokenUuid:t.uuid,kind:"bend",angle:15,distance:1}),/one maneuver/);
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  assert.equal(a.system.turnState.spent,2);
+});
+
 test("off-road wear runs at turn beginnings without penetrating a depleted underbody",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await gun(a);
   a.system.speed=32.5;a.system.armor.underbody.value=3;

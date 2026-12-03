@@ -40,6 +40,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [x] Correct controlled-skid firing and next-phase deceleration timing; retain
   unfinished skid distance across fractional moves and defer wear until completion.
+- [x] Start crash firing penalties immediately, schedule crash movement for the
+  next phase, preserve worse subsequent crashes and check grounded slide contact.
 - [x] Persist GM-set per-vehicle road conditions, apply weather/gravel/banked-turn
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
 - [x] Check ordinary car off-road wear at turn beginnings, honor equipment
