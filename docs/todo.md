@@ -45,8 +45,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Finish the [remaining reference acquisitions](third-party-references.md),
   including original Pocket Box, first Compendium, exact Crash City, Boat Wars,
   Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8.
-- [ ] Audit all acquired scans for page coverage and printed/PDF page mappings;
-  OCR the six image-only files and verify numeric data against rendered pages.
+- [x] OCR image-only and poor-text references and prepare information-only copies:
+  [45 sources, 526 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
+- [ ] Audit acquired scans for completeness and printed/PDF page mappings;
+  verify numeric data and filtering decisions against rendered pages before implementation.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).

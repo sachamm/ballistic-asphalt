@@ -77,6 +77,13 @@ edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
+The [information-only ingestion pack](reference-ingestion.md) now provides local
+OCR, filtered text, edition/page provenance and machine-readable chunks. Sacha
+specified retaining rules, statistics and useful reference information while
+removing fiction, advertising, flavour prose, colour and pictures. The outputs
+are reference extractions, not independently verified rule outcomes or runtime
+data. Keep them outside Git and validate values against the source before use.
+
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
 rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.

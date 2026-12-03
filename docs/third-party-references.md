@@ -8,7 +8,9 @@ This acquisition record covers the stated starting collection.
 
 19 PDFs were downloaded from the mirror's current public file index, opened with
 a PDF parser and checked for page counts and extractable text. They contain 1,012
-PDF pages. Six are image-only. Representative covers/credits were rendered and
+PDF pages. Six originals are image-only; [OCR and information-only copies are
+now prepared](reference-ingestion.md). The table describes the original text layers.
+Representative covers/credits were rendered and
 visually checked; every page has not yet been audited for completeness, legibility
 or agreement with Sacha's exact physical printings. No paid account or purchase was used.
 
@@ -23,7 +25,7 @@ edition notes. `local-index.md` in that folder opens the downloaded PDFs directl
 PDF counts below include covers, reference pages and sometimes two-page spreads;
 they are not necessarily the publications' printed page counts.
 
-| Reference | PDF pages | Reading status |
+| Reference | PDF pages | Original PDF text layer |
 | --- | --- | --- |
 | [Sunday Drivers, second edition (1982)](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Car%20Wars%20Sunday%20Drivers%202nd%20Edition.pdf) | 27 | Image-only; OCR or visual transcription needed |
 | [Truck Stop booklet](https://files.spawningpool.net/docs/Tabletop%20Gamez/Vault%202.0/Vault2.0.-.TTRPG-Gamebooks/Car%20Wars/Car%20Wars%20Truck%20Stop%20Booklet.pdf) | 12 | Image-only; OCR or visual transcription needed |
