@@ -361,3 +361,35 @@ performance after campaign installation/removal and at encounter initialization,
 preserving all resources. That correction is covered by regression tests pending
 the next staged confirmation. Browser logs contained only the corrected initial
 viewport warning during these checks.
+
+## December 3 concealed turrets and special maneuvers
+
+Staged `036f915` after a cold backup of the disposable regression world. Encounter
+initialization corrected Slate's saved speed limit to 112.5 mph; its $400 funds,
+damaged armor/plant/tires and existing ammunition remained intact. This confirms
+the saved-performance correction described above.
+
+Created a separate vehicle through the GM interface, assigned Slate pilot, added
+a concealed one-space mount and turret-mounted kinetic gun, then initialized it.
+It had a healthy plant, four nine-point tires and no body armor. The fixture used
+a clear lane apart from the two existing vehicles. Test speeds and handling ten
+were explicit GM fixtures for successful placement, not earned driving outcomes.
+
+- Hidden turret fire rejected with twenty rounds retained. Raising used the
+  selected crew action, remained concealed through phase five and a reconnect,
+  then completed at turn two, phase one. Firing at Amber's rear spent one round
+  and queued the actual five-point hit, subsequently absorbed by rear armor.
+- A thirty-mph reversal saved its sideways stage and damaged each tire once.
+  Aimed fire rejected without spending another round. Reconnecting retained the
+  pending continuation. Phase two had no movement; phase three completed the
+  reversal at zero mph with the counter facing 180 degrees from its start.
+- A thirty-five-mph T-stop reduced speed to fifteen on its first stage, then five
+  after the phase-three half-inch slide. The next turn's quarter-inch slide
+  stopped it exactly. Tires stayed at seven after the initial one-point stop
+  wear, following their preceding one-point reversal wear. The encounter ended
+  normally with the fixture stationary and no remaining special operation.
+
+Browser logs showed the initial viewport warning and the two deliberately tested
+rejections, with no additional errors. Unit tests separately cover failed control,
+tire loss, invalid starting speed and unavailable mechanisms. This is source
+staging evidence; it does not validate a newly packaged release archive.
