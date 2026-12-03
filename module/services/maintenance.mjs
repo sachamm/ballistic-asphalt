@@ -7,14 +7,14 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 
-export async function performService(actor,payload,state,user,roll,designFor) {
+export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
   if(state.active)throw new Error("Resolve service work between encounters.");
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
-  if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor);
+  if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
   const facingArmor=payload.target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);
@@ -93,6 +93,7 @@ export async function performService(actor,payload,state,user,roll,designFor) {
     }
   }
   await actor.update({"system.service":service});
+  if(attempt.success&&action==="salvage")await recalculate?.();
   await refreshHandlingEquipment(actor);
   return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}.`;
 }

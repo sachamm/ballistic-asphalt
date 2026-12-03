@@ -6,7 +6,7 @@ import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {serviceDifficulty,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 
-export async function purchaseWeapon(actor,payload,state,user,roll,designFor) {
+export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign equipment purchases.");
   if(state.active)throw new Error("Purchase and install campaign equipment between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
@@ -30,6 +30,6 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor) {
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
   await actor.update({"system.service":service,"system.originalWeapons":original});
-  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools:payload.tools},person,roll,designFor);
+  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools:payload.tools},person,roll,designFor,recalculate);
   return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
 }

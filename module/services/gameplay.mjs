@@ -326,6 +326,12 @@ async function buildVehicle(actor,state) {
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
 }
 
+async function refreshInstalledPerformance(actor) {
+  if(!actor.system.initialized)return;
+  const stats=designFor(actor),handlingClass=stats.handlingClass-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":0,"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+}
+
 async function startEncounter(user) {
   requireGM(user);
   if(encounter().active) throw new Error("End the current encounter before starting another.");
@@ -337,6 +343,7 @@ async function startEncounter(user) {
   for(const actor of actors) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
+    await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
@@ -455,8 +462,8 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
-  if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
-  if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items));
+  if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

@@ -109,10 +109,12 @@ test("encounter start preflights every original construction before resetting an
 
 test("paid weapon modification spends parts and retrofit costs and records installation",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
+  assert.equal(a.system.acceleration,10);assert.equal(a.system.topSpeed,122.5);a.system.power.value=17;a.system.armor.front.value=9;a.system.tires[0].value=4;
   a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
   const report=await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
   assert.match(report,/\$1600, including \$100 retrofit/);assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.salvaged.length,0);
   const weapon=a.items.find(item=>item.type==="weapon");assert.equal(weapon.system.ammunition.value,20);assert.equal(a.system.service.log[0].retrofitCost,100);
+  assert.equal(a.system.acceleration,5);assert.equal(a.system.topSpeed,117.5);assert.equal(a.system.power.value,17);assert.equal(a.system.armor.front.value,9);assert.equal(a.system.tires[0].value,4);
   assert.deepEqual(a.system.originalWeapons.slots,[]);await command("build",a);assert.deepEqual(a.system.originalWeapons.slots,[]);
 });
 
@@ -125,6 +127,22 @@ test("a failed paid installation retains purchased stock and retrying never char
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
   assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,90);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.items.filter(item=>item.type==="weapon").length,1);
   assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+  assert.equal(a.system.acceleration,5);assert.equal(a.system.topSpeed,117.5);
+});
+
+test("campaign component removal refreshes performance without healing or recreating removed plants",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("preset",a,{preset:"gun"});await command("build",a);
+  const weapon=a.items.find(item=>item.type==="weapon"),plant=a.items.find(item=>item.system.kind==="plant");plant.system.durability.value=4;a.system.power.value=11;
+  assert.equal(a.system.acceleration,5);await command("service",a,{operation:"salvage",target:weapon.id,person:p.id,tools:"basic"});
+  assert.equal(a.system.acceleration,10);assert.equal(a.system.topSpeed,122.5);assert.equal(a.system.power.value,11);assert.equal(plant.system.durability.value,4);
+  await command("service",a,{operation:"salvage",target:plant.id,person:p.id,tools:"basic"});assert.equal(a.items.some(item=>item.system.kind==="plant"),false);
+});
+
+test("starting an upgraded saved vehicle refreshes stale equipment performance without refilling it",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);await command("build",a);
+  await command("preset",a,{preset:"gun"});a.system.power.value=12;a.system.armor.front.value=7;
+  assert.equal(a.system.topSpeed,122.5);await command("start");
+  assert.equal(a.system.topSpeed,117.5);assert.equal(a.system.acceleration,5);assert.equal(a.system.power.value,12);assert.equal(a.system.armor.front.value,7);
 });
 
 test("replacing an original weapon in its vacant slot avoids the retrofit premium",async()=>{

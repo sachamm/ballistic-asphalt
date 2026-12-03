@@ -5,7 +5,7 @@ import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 
-export async function inventoryService(actor,payload,person,roll,designFor) {
+export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   const operation=payload.operation;
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   service.funds??=0;
@@ -64,6 +64,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     }
   }
   await actor.update({"system.service":service});
+  if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
   return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes.`;
 }
 

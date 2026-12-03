@@ -546,3 +546,12 @@ inventory installation retries it without another purchase. Existing design/setu
 tools remain available for preparing designs and GM fixtures and are explicitly
 labeled separately. Further accessory, armor and other campaign modification
 categories remain on the TODO list.
+
+Successful stored-part installation and campaign component removal now refresh
+saved acceleration, powered speed limit and derived handling from current equipment
+weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,
+tire condition or component durability, and never creates a missing power plant.
+It corrects a live-observed purchase workflow whose design display updated while
+its saved speed limit retained the preceding equipment load.
+Encounter initialization also refreshes those limits on initialized saved vehicles,
+so upgrading an earlier record does not carry a stale equipment load into play.

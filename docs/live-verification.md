@@ -332,3 +332,32 @@ movement chat omitted trigger/damage rolls and field removal. The follow-up
 reports those outcomes for ordinary/crash movement and timed stationary exposure.
 These live observations precede that reporting fix; its report contents are
 covered by behavioral tests until another staged browser check.
+
+## December 3 campaign purchase and hazard-report checks
+
+Staged `8cc8ce0` after a cold world backup. Rebuilding the existing Slate recorded
+its current chassis/suspension as a labeled legacy snapshot and disabled both
+selectors. Existing damage, ammunition and guard records remained saved.
+
+- With an explicitly GM-set $2000 service-fund fixture, selected a left-mounted
+  kinetic gun. The displayed quote was $1000 weapon, $500 ammunition and $100
+  retrofit, totaling $1600. The existing Mechanic +3 fixture in a garage installed
+  it successfully in thirty minutes. Purchase and installation receipts remained
+  separate, stock was empty, and funds were $400. Reconnecting preserved the gun
+  with twenty rounds, those funds and the locked construction choices.
+- Restaged Amber's counter behind Slate and explicitly reset underbody armor to
+  twelve and speed to forty for a second mine fixture. No campaign repair is
+  implied by that GM reset. After required movement, Slate laid another field,
+  reducing ammunition four to three.
+- Contact reported a trigger die of one, each nearby tire's `1d6-3` roll and
+  applied damage, underbody dice five/two plus three for ten damage, handling one
+  with no required control roll, and field removal. Amber's underbody became two;
+  its tires became 7/7/4/7. Slate's tire two lost two points. The encounter ended
+  and the temporary approach speed returned to zero.
+
+The purchase exposed stale saved performance: Slate's design showed 4319 lb and
+a 112.5 mph limit, while its saved field retained 117.5. The follow-up refreshes
+performance after campaign installation/removal and at encounter initialization,
+preserving all resources. That correction is covered by regression tests pending
+the next staged confirmation. Browser logs contained only the corrected initial
+viewport warning during these checks.
