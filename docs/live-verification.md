@@ -223,3 +223,30 @@ records were copied. These are source-stage checks, not a release ZIP approval.
 This covers representative infrared/pod workflows and saved terrain changes.
 Improved-mine browser contact, other new presets and exhaustive gameplay upgrades
 remain on the active verification checklist.
+
+## December 3 aiming and nested links
+
+Staged `db79a4a` into the same disposable fresh world on Foundry 14.370, after
+a cold backup. These are source-stage checks, not release archive approval.
+
+- Installed a precision station processor and assigned the driver. The saved
+  assignment survived design recalculation and encounter initialization.
+- Added a one-space rotating mount and a second ordinary light beam, assigning
+  it to the turret. The valid design used 4654 lb and all thirteen spaces.
+  A coordinated link saved both front and turret beams as members.
+- The existing smoke field rejected the complete volley. Power remained 249
+  and the crew action remained available. After removing only this disposable
+  drawing through native scene controls, both beams fired with computer +2.
+  Independent rolls queued five and one damage and power fell to 247. Another
+  weapon was rejected because that crew member had already fired. Phase end
+  removed six rear armor points.
+- A new ordinary parent link saved the infrared beam and coordinated child link.
+  Its selected aimed type remained the ordinary beam across encounter start.
+  Firing spent three power units (244 remaining): the two ordinary beams each
+  received computer +2 and the disclosed manual +10; the infrared automatic
+  shot received neither modifier and missed. Independent ordinary hits queued
+  four damage each, resolved at phase end. The encounter ended normally.
+
+This verifies saved assignment, nesting, aimed-type selection and one mixed
+volley through the sheets. Automated tests separately cover crossing traces,
+no-target expenditure, invalid graphs and preflight resource failures.
