@@ -585,3 +585,26 @@ Reconnecting retained enabled night, coated optics, 3/3 vest DP, the stored rifl
 twenty rounds and pistol six/eight. Reset encounter night and recorded named
 optics cleaning between encounters, then closed the completed GM client. The
 final client log contained only the viewport warning, with no script/model error.
+
+## Same-browser GM command gate — December 3, 2026
+
+Staged `6273431`. The fresh browser startup exposed an init-hook lifecycle error:
+the gate tried to read the user before Foundry hydrated it. The client displayed
+the default sheet instead of the system sheet. Corrected this in `09e307e`, added
+an early-init regression and staged/reopened fresh clients. No shared gameplay
+command ran from the failed startup client.
+
+Created disposable Command gate test and opened its sheet in two responding GM
+tabs of the same IAB browser. One named $1,000 test-fund command appeared as exactly
+$1,000 in both sheets. A loaded $108 service-pistol purchase from the first tab
+created one Item and left $892 in both. A purchase from the second created the
+second Item and left $784 in both. Closed the first tab; a third purchase from
+the remaining client created the third Item and left $676. Reconnecting retained
+exactly three pistols and $676. No initialization, command or model errors
+appeared after the correction; logs contained the viewport warning only. Closed
+both completed clients.
+
+This checks same-origin tabs sharing a browser's locks/storage. Different browser
+profiles/devices and unsupported origins retain the single responding active-GM
+client requirement. Behavioral checks separately cover stale independent message
+snapshots, asynchronous serialization, interrupted claims and storage failures.
