@@ -250,3 +250,33 @@ a cold backup. These are source-stage checks, not release archive approval.
 This verifies saved assignment, nesting, aimed-type selection and one mixed
 volley through the sheets. Automated tests separately cover crossing traces,
 no-target expenditure, invalid graphs and preflight resource failures.
+
+## December 3 protection and handling equipment upgrade
+
+Staged `fa53aa6` after another cold backup of the disposable regression world.
+Foundry 14.370 opened its existing records with the additive equipment fields.
+This source-stage check does not establish every historical schema upgrade.
+
+- Earlier aiming/link assignments, the selected aimed type, ammunition and power
+  remained saved. A new impact seat saved Amber pilot with its harness engaged.
+  During an encounter the assignment controls disappeared; the saved summary
+  remained visible. Reconnecting preserved the occupant and harness state.
+- Installed anti-lock and adaptive suspension controllers. Recalculation gave
+  HC four. Open country reduced it to zero; returning to pavement restored four.
+- With a heavy chassis, metal rear stabilizer and ordinary front stabilizer,
+  construction showed 5259/5280 lb, $32408 and thirteen of thirteen spaces.
+  The independent metal checkbox remained checked after reconnecting.
+- HC was five at 65 mph and four at exactly 60. A commanded change from 60 to
+  65 updated HC to five during the encounter without rebuilding.
+- For the braking fixture, speed was explicitly GM-set to 35 between encounters
+  and handling to nine after start. Commanded braking to zero left all four tires
+  at nine DP, with handling two after the base D7 dry-road braking check. This
+  isolates anti-lock wear protection, not an uncontrolled braking scenario.
+- Encounters ended normally. Browser logs contained only the initial corrected
+  viewport warning. Numeric impact-seat reduction and roll-frame damage remain
+  covered by behavioral tests rather than this sheet check.
+
+The material sheet exposed zero-valued base cost/weight inputs even though the
+vehicle correctly charged body-dependent amounts. The follow-up display change
+shows the installed design contribution and omits those misleading editable zeros
+for aerodynamic aids, integral frames and reinforced ram faces.

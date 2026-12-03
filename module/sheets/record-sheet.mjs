@@ -190,6 +190,10 @@ function recordSheet(Base) {
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
+      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","ramplate"].includes(document.system.kind);
+      const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
+      const fullPrice=pricedParent?designFor(pricedParent):null;
+      const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
@@ -201,9 +205,10 @@ function recordSheet(Base) {
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
+        bodyPriced,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
         groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
-          fields: group.rows.map(([path, label, type, min, step]) => ({
+          fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
             value: foundry.utils.getProperty(document.system, path),locked:state.active&&!game.user.isGM
           }))
