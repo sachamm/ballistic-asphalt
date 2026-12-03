@@ -359,6 +359,10 @@ async function advancePhase(user,payload) {
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid),scheduled=actor?.system.turnState.deceleration;
+    if(scheduled&&scheduled.at<=phaseStamp(state))await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});
+  }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(actor&&!actor.system.destroyed){const summary=await offroadWear(actor,state);if(summary)summaries.push(summary);}
   }
@@ -476,7 +480,8 @@ export async function execute({action,actorUuid,payload={}},user) {
     const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false}):"";
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
-      await actor.update({"system.turnState.crash":replace({kind:"skid",total:0,distance:payload.skid,deceleration:[0,5,5,10][index],tireDamage:["0","0","1","2"][index],firePenalty:[-1,-3,-6,null][index],followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
+      const firePenalty=[-1,-3,-6,null][index];
+      await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase. ${control}`;
   }
@@ -560,10 +565,11 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
   await updatePose(token,result,geometry.scale);
   let next=null;
+  if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
   if(crash.kind==="skid"&&crash.followup)next={...crash,distance:crash.followup,followup:0,deceleration:0,tireDamage:"0"};
   if(crash.kind==="spin"||crash.kind==="roll")next={...crash};
   if(crash.kind==="vault"&&crash.remaining>distance)next={...crash,remaining:crash.remaining-distance};
-  if(crash.tireDamage&&crash.tireDamage!=="0"&&!crash.started)await damageTires(actor,crash.tireDamage);
+  if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage);
   if(crash.damage) {
     const side=(crash.direction>0?["right","top","left","underbody"]:["left","top","right","underbody"])[(local.rollSide??0)%4];
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,crash.damage);

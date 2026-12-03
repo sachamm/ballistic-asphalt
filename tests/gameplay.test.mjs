@@ -494,6 +494,41 @@ test("a bank can reduce a bend to zero difficulty without inventing a hazard",as
   assert.equal(a.system.handling,handling);assert.equal(a.system.turnState.maneuver,0);
 });
 
+test("controlled skids penalize fire immediately, slow next phase, and preserve fractional skid distance",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("start");a.system.speed=37.5;a.system.handling=6;
+  await command("move",a,{tokenUuid:t.uuid,kind:"controlledSkid",angle:15,distance:1,skid:0.75});
+  assert.equal(a.system.speed,37.5);assert.equal(a.system.turnState.firePenalty,-6);
+  assert.equal(a.system.tires[0].value,9);
+  await command("next");assert.equal(a.system.speed,32.5);
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.turnState.crash.distance,0.5);assert.equal(a.system.turnState.spent,0.25);
+  assert.equal(a.system.tires[0].value,9);
+  await command("next");await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.turnState.crash,null);assert.equal(a.system.turnState.spent,1);
+  assert.equal(a.system.tires[0].value,8);assert.equal(a.system.speed,32.5);
+  assert.equal(a.system.turnState.firePenalty,-6);
+});
+
+test("one-inch controlled skid prohibits aimed fire before the skid is resolved",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0),weapon=await gun(a);
+  await command("start");a.system.speed=30;a.system.handling=6;
+  await command("move",a,{tokenUuid:t.uuid,kind:"controlledSkid",angle:15,distance:1,skid:1});
+  assert.equal(a.system.turnState.firePenalty,null);
+  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:weapon.id,person:p.id}),/prevents aimed fire/);
+  assert.equal(weapon.system.ammunition.value,20);
+  await command("next");assert.equal(a.system.speed,20);
+  assert.equal(a.system.tires[0].value,9);
+});
+
+test("a failed controlled-skid maneuver uses the actual crash instead of a planned skid",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("start");a.system.speed=90;a.system.handling=-6;
+  await command("move",a,{tokenUuid:t.uuid,kind:"controlledSkid",angle:15,distance:1,skid:0.75});
+  assert(a.system.turnState.crash);assert.equal(a.system.turnState.crash.controlled,undefined);
+  assert.equal(a.system.turnState.deceleration,undefined);
+});
+
 test("off-road wear runs at turn beginnings without penetrating a depleted underbody",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await gun(a);
   a.system.speed=32.5;a.system.armor.underbody.value=3;

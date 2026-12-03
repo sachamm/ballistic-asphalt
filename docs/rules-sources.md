@@ -292,3 +292,13 @@ loss retains a rim and uses the existing tire-loss handling workflow. Reports
 include actual wear rolls and outcomes. The stated ordinary-car check is not
 extended to cycles/trikes by an invented roll procedure; their family-specific
 terrain interactions remain part of the outstanding family audit.
+
+Controlled skids follow Classic pp. 12–13: the firing penalty begins with the
+declared maneuver, speed loss occurs at the beginning of the next phase, and
+tire wear follows the skid. A successful planned skid no longer postpones its
+deceleration until movement resolution. If a fractional phase provides less
+distance than the declared skid, the unfinished skid continues on the next move;
+it is not silently discarded, and tire wear is applied once on completion.
+This continuation makes the distance instruction explicit without adding movement
+allowance. A failed control check retains its actual crash instead of applying
+the successful controlled-skid schedule.
