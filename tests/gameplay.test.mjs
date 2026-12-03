@@ -179,6 +179,15 @@ test("a mixed link preflights its unpowered beam before spending any other weapo
   assert.equal(weapon.system.ammunition.value,20);assert.equal(a.system.power.value,250);assert.equal(p.system.lastFired,"");assert.equal(saved.pending.length,0);
 });
 
+for(const side of ["top","underbody"])test(`${side} penetration includes turret weapons in the vertical damage order`,async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"turret1"});await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);weapon.system.mount="turret";await command("build",a);
+  a.system.armor[side].value=0;
+  const opposite=side==="top"?"underbody":"top";
+  await command("damage",a,{side,amount:5});
+  assert.equal(weapon.system.durability.value,0);assert.equal(a.system.armor[opposite].value,18);assert.equal(a.items.find(item=>item.system.kind==="plant").system.durability.value,10);assert.equal(p.system.health.value,3);
+});
+
 test("replacing an original weapon in its vacant slot avoids the retrofit premium",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
   await command("preset",a,{preset:"gun"});await command("build",a);const weapon=a.items.find(item=>item.type==="weapon");

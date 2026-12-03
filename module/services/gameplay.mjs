@@ -267,12 +267,14 @@ async function damageVehicle(actor, hit, state) {
   const internals = [plants,crew,cargo,rearPlants].filter(group => group.length);
   const opposite = {front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top"}[side];
   const center = side === "rear" ? [...internals].reverse() : internals;
-  const layers = [weapons(side),...center,weapons(opposite)];
+  const near=side==="top"?weapons("turret"):side==="underbody"?[]:weapons(side);
+  const far=side==="underbody"?weapons("turret"):side==="top"?[]:weapons(opposite);
+  const layers = [near,...center,far];
   const selections = [];
   for (const layer of layers) selections.push(await randomIndex(layer.length));
   const location=await randomIndex(center.length);
   const internal=protectedInterior(armor.remaining,{cage:installedWorking(installed,"rollCage"),cause:hit.cause});
-  const result=interiorDamage(internal,hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near:layers[0],locations:center,far:layers.at(-1),sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location,selections});
+  const result=interiorDamage(internal,hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location,selections});
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});

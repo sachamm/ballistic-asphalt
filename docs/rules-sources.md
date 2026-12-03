@@ -566,3 +566,12 @@ Scheduled automatic beams skip without power expenditure or blocking phase
 advancement, while ordinary automatic weapons still operate. Cargo plants cannot
 supply the installed plant requirement. Existing electric fuel/deceleration and
 damage procedures otherwise retain their separate state.
+
+Rendered Classic p. 29 puts turret weapons between top armor and the internal
+compartments for top/underbody penetration. Top hits pass through turret weapons
+before selecting an internal location; underbody hits select that location first,
+then pass through turret weapons before top armor. This corrects their earlier
+omission from vertical hits. Ordinary side shots still bypass turret weapons,
+while called side shots at a turret use top armor and discard remaining damage
+above the body. GM top-facing damage represents attacks from above rather than
+that distinct side-shot target declaration.

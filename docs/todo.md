@@ -65,6 +65,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
   participants' traces until every automatic weapon has checked them.
+- [x] Include turret weapons between top armor and the interior for vertical
+  penetration; preserve the distinct called-turret side-shot overflow rule.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 
