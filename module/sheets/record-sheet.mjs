@@ -8,7 +8,7 @@ import { searchEquipment } from "../data/equipment.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,crewPosition} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,crewPosition} from "../rules/equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -188,7 +188,7 @@ function recordSheet(Base) {
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
-      const configurationRecord=document.documentName==="Item"&&[...AIMING_KINDS,...LINK_KINDS].includes(document.system.kind);
+      const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
@@ -211,7 +211,7 @@ function recordSheet(Base) {
           const explicitLink=LINK_KINDS.includes(item.system.kind);
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:item.name,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
-            explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:aimingAid||explicitLink,
+            explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
             linkSummary:(item.system.linkMembers??[]).map(id=>document.items.get(id)?.name??"Missing item").join(", ")||"Choose weapons or other links",
             linkAimChoices:explicitLink?document.items.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!DROPPED_KINDS.includes(other.system.kind)).map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.linkAimedWeapon})):[],
             linkChoices:explicitLink?document.items.filter(other=>other.id!==item.id&&other.system.location!=="cargo"&&(other.type==="weapon"||LINK_KINDS.includes(other.system.kind))).map(other=>({value:other.id,label:other.name,checked:(item.system.linkMembers??[]).includes(other.id)})):[],

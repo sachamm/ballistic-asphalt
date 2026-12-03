@@ -7,6 +7,7 @@ const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammo
   system: { kind: "projectile", toHit, damage, cost, weight, spaces, durability: {value: dp,max: dp}, ammunition: {value: shots,max: shots}, ammoCost, ammoWeight, ...extras }
 });
 export const PRESETS = {
+  rollCage: {name:"Integral roll frame",type:"component",flags:reference(58),system:{kind:"rollCage",spaces:1,durability:{value:1,max:1}}},
   gun: weapon(55,"Standard kinetic gun",7,"1d6",1000,150,1,3,20,25,2.5),
   rotary: weapon(55,"Twin-die rotary gun",6,"2d6",2000,350,2,3,20,35,5),
   cannon: weapon(55,"Heavy automatic cannon",6,"3d6",6500,500,3,4,10,75,10,{burst: true}),

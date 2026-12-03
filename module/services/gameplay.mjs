@@ -16,7 +16,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents} from "./equipment.mjs";
 
 const ID = "ballistic-asphalt";
@@ -250,7 +250,8 @@ async function damageVehicle(actor, hit, state) {
   const selections = [];
   for (const layer of layers) selections.push(await randomIndex(layer.length));
   const location=await randomIndex(center.length);
-  const result=interiorDamage(armor.remaining,hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near:layers[0],locations:center,far:layers.at(-1),sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location,selections});
+  const internal=protectedInterior(armor.remaining,{cage:installedWorking(installed,"rollCage"),cause:hit.cause});
+  const result=interiorDamage(internal,hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near:layers[0],locations:center,far:layers.at(-1),sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location,selections});
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
@@ -422,7 +423,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);
   }
-  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
@@ -608,7 +609,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.damage) {
     const side=(crash.direction>0?["right","top","left","underbody"]:["left","top","right","underbody"])[(local.rollSide??0)%4];
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,crash.damage);
-    else await damageVehicle(actor,{side,amount:(await roll(crash.damage)).total,collision:true},state);
+    else await damageVehicle(actor,{side,amount:(await roll(crash.damage)).total,collision:true,cause:"roll"},state);
   }
   if(crash.ignition&&!crash.started&&(await roll("1d6")).total>=4)await actor.update({"system.burning":true});
   if(crash.kind==="vault"&&!next) {
@@ -784,8 +785,8 @@ async function collide(actor,payload,state,user) {
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0),ramplateB:target.actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0)};
   const initial=collisionResult(input),damage=await roll(initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0");
   const result=collisionResult({...input,damageRoll:damage.total});
-  await damageVehicle(actor,{side:payload.sideA??"front",amount:result.damageA,collision:true},state);
-  await damageVehicle(target.actor,{side:payload.sideB??"front",amount:result.damageB,collision:true},state);
+  await damageVehicle(actor,{side:payload.sideA??"front",amount:result.damageA,collision:true,cause:"ram"},state);
+  await damageVehicle(target.actor,{side:payload.sideB??"front",amount:result.damageB,collision:true,cause:"ram"},state);
   await applyControl(actor,result.hazardA,2,state,source.rotation);await applyControl(target.actor,result.hazardB,2,state,target.rotation);
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Position counters at contact and conform them to the collision result.`;

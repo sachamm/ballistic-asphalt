@@ -384,3 +384,14 @@ shot, including all live rockets in a pod. A turret cannot supply a fixed unaime
 line (p. 31). Unsupported automatic projected-spike effects remain rejected before
 volley expenditure. Buildings, pedestrians and missed-shot terrain effects remain
 part of their separate outstanding workflows.
+
+Integral roll frames implement the roll cage on rendered Classic p. 58: one
+space, $150 per armor facing and one metal armor point's weight per facing.
+Cycles have two facings; cars and trikes have six. The first-build installation
+guard and salvage-install rejection enforce original construction. A single
+working installed frame prevents internal rolling damage and halves incoming
+internal ram damage once, rounded upward, after armor has taken its full damage.
+Weapons, plants, occupants and cargo inside the armor receive that protection;
+tires and exterior armor do not. Ordinary weapon hits and vault landing impacts
+are distinct causes and receive no cage reduction. The frame's one-point saved
+durability is an installed/disabled marker, not a new damage-point rating.

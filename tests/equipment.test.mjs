@@ -4,6 +4,19 @@ import assert from "node:assert/strict";
 import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
+import {protectedInterior} from "../module/rules/equipment.mjs";
+
+test("roll frame construction follows family facings and bare metal armor weight",()=>{
+  for(const [body,plant,weight,cost] of [["midsize","car3",240,900],["cycleMedium","cycle2",50,300],["trikeMedium","cycle3",180,900]]) {
+    const empty=construction({body,plant}),frame=construction({body,plant,items:[PRESETS.rollCage]});
+    assert.equal(frame.weight-empty.weight,weight);assert.equal(frame.cost-empty.cost,cost);assert.equal(frame.usedSpaces-empty.usedSpaces,1);
+  }
+  assert(construction({items:[PRESETS.rollCage,PRESETS.rollCage]}).errors.some(error=>error.includes("one integral")));
+  assert.equal(protectedInterior(9,{cage:true,cause:"ram"}),5);
+  assert.equal(protectedInterior(9,{cage:true,cause:"roll"}),0);
+  assert.equal(protectedInterior(9,{cage:true,cause:"landing"}),9);
+  assert.equal(protectedInterior(9,{cage:true}),9);
+});
 
 test("equipment search combines words and kind while separating components",()=>{
   assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser","infraredHeavyLaser"]);

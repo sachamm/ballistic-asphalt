@@ -41,6 +41,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add original-construction roll frames with family-specific cost/weight,
+  roll immunity for internals and rounded-up half internal ram damage.
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
   participants' traces until every automatic weapon has checked them.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon

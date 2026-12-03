@@ -84,6 +84,29 @@ test("recalculating a built vehicle preserves damage, ammunition and power",asyn
   assert.equal(car.items.find(item=>item.system.kind==="plant").system.durability.value,2);
 });
 
+test("integral roll frames protect only penetrated impact damage and cannot be retrofitted",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"rollCage"});const frame=a.items[0];await gun(a);const weapon=a.items.find(item=>item.type==="weapon");
+  await command("build",a);const plant=a.items.find(item=>item.system.kind==="plant");
+  await assert.rejects(command("preset",a,{preset:"rollCage"}),/first build/);
+  a.system.armor.front.value=2;
+  await command("damage",a,{side:"front",amount:11,collision:true,cause:"ram"});
+  assert.equal(a.system.armor.front.value,0);assert.equal(weapon.system.durability.value,0);assert.equal(plant.system.durability.value,8);
+  await command("damage",a,{side:"front",amount:9,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,8);
+  await command("damage",a,{side:"front",amount:3});assert.equal(plant.system.durability.value,5);
+  frame.system.location="cargo";
+  await command("damage",a,{side:"front",amount:1,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,4);
+});
+
+test("scheduled rolling damage reaches armor but is stopped before protected internals",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("preset",a,{preset:"rollCage"});await command("build",a);await command("start");a.system.speed=10;
+  a.system.armor.right.value=1;
+  a.system.turnState.crash={kind:"roll",total:11,direction:1,travelHeading:0,damage:"1d6",firePenalty:null};
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.equal(a.system.armor.right.value,0);assert.equal(a.items.find(item=>item.system.kind==="plant").system.durability.value,10);assert.equal(p.system.health.value,3);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

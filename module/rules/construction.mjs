@@ -66,8 +66,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
     const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
@@ -76,6 +77,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [];
+  if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");

@@ -17,6 +17,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     index=service.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
     if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
     stock=service.salvaged[index];
+    if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
