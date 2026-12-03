@@ -21,6 +21,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   blasts, nearby tire damage, repeated oil exposure and the remaining smoke cloud.
 - [x] Check solid road hazards on movement rather than stationary phase ticks;
   let a dropper leave a new field and check its own field normally on reentry.
+- [x] Report actual road-hazard trigger/damage rolls, nearby tire outcomes,
+  underbody damage and field removal during movement and timed exposure.
 - [x] Add aimed projected spikes with ground coordinates, persistent spike fields
   and the distinct direct-tire accuracy penalty and phase-end damage.
 - [ ] Add projected-spike automatic firing solutions and pedestrian targets;

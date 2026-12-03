@@ -502,3 +502,12 @@ reflective repair rule to include that finish. Metal's inherent fireproofing add
 no further fireproof premium. Failed attempts retain both damage and funds but
 record time. A successful repair from zero reactivates the guard and its HC
 penalty; design recalculation and reassignment never substitute for paid repair.
+
+Road-contact chat now reports the actual trigger and damage dice from the existing
+Classic pp. 15, 31–33 and 56 procedures, including no-effect checks, each nearby
+tire's applied loss, underbody penetration and consumed fields. Ordinary/crash
+movement and timed stationary exposure return these details through the same
+command result. Non-random oil/cloud/coating contact no longer consumes an unused
+trigger die. Control feedback exposes a required control die and identifies an
+already worse pending crash when a lesser result is discarded. These are reporting
+changes to the recorded procedures, not new damage or automatic-success rules.

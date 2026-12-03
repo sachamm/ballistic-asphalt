@@ -310,3 +310,25 @@ repair rejection. No unexpected system errors occurred. The comparison above
 also exposed an unconfigured actuator labeled Raised and doubled punctuation
 in phase damage chat; their follow-up display fixes are separate from the tested
 rules behavior.
+
+## December 3 improved-mine contact
+
+The same staged `f552f8c` world tested a rear improved-mine dispenser on Slate.
+Recalculation showed 4119 lb, $9158 and twelve spaces. Amber's 40 mph approach
+was explicitly GM-set between encounters; its speed was reset to zero afterward.
+
+- The ordinary phase movement requirement rejected firing before Amber moved.
+  After its first one-inch move, Slate laid the field and ammunition fell five
+  to four. The next stationary phase check left Slate's underbody at twelve and
+  the visible field intact.
+- Amber made two more one-inch straight moves. Wheel contact detonated the field
+  and removed its drawing. Amber's underbody fell twelve to three and its tires
+  became 8/8/7/8. Slate's underbody stayed twelve; its rear tires fell nine to
+  eight. Its raised guards stayed at five points and did not intercept road mines.
+- The encounter ended normally and the temporary approach speed was cleared.
+
+This exposed missing hazard feedback: the damage was saved correctly, but the
+movement chat omitted trigger/damage rolls and field removal. The follow-up
+reports those outcomes for ordinary/crash movement and timed stationary exposure.
+These live observations precede that reporting fix; its report contents are
+covered by behavioral tests until another staged browser check.

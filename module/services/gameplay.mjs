@@ -138,8 +138,11 @@ function roadZones(scene,scale,state=encounter()) {
     return data?[{drawing,data,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
 }
+const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
+const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
+  const summaries=[];
   for(const zone of roadZones(token.parent,geometry.scale,state)) {
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)continue;
     const mine=["mine","improvedMine"].includes(zone.data.kind);
@@ -151,7 +154,9 @@ async function processZones(actor,token,path,state) {
     const contacts={...(zone.data.contacts??{})},prior=contacts[actor.uuid],stamp=phaseStamp(state);
     const repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
     if((direct||adjacent)&&(!checked.includes(actor.uuid)||repeat)) {
-      const effect=zoneEffect(zone.data.kind,{roll:(await roll("1d6")).total,adjacent,solid:actor.system.design.tire==="solid"});
+      const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
+      const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
+      summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {
           const detonation=path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1),damaged=new Set();
@@ -159,20 +164,24 @@ async function processZones(actor,token,path,state) {
             if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
             damaged.add(other.actor.uuid);
             const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
-            await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9});
+            summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9}));
           }
-        } else await damageTires(actor,effect.tireDamage,{half:effect.tireHalf});
+        } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf}));
       }
-      if(effect.underbodyDamage!=="0")await damageVehicle(actor,{side:"underbody",amount:(await roll(effect.underbodyDamage)).total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined},state);
-      if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation,{road:false});
-      if(effect.painted)await actor.update({"system.turnState.paintedUntil":state.turn+3});
-      if(effect.consumed){await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);continue;}
+      if(effect.underbodyDamage!=="0") {
+        const damage=await roll(effect.underbodyDamage);
+        summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined},state));
+      }
+      if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation,{road:false}));
+      if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
+      if(effect.consumed){await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");continue;}
       contacts[actor.uuid]={kind:zone.data.kind,stamp};
     }
     const next=checked.filter(uuid=>uuid!==actor.uuid);if(current)next.push(actor.uuid);
     if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
+  return summaries;
 }
 
 export async function previewMove(actor, payload, user = game.user) {
@@ -203,9 +212,10 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
-  const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll: (await roll("1d6")).total});
+  const controlRoll=(await roll("1d6")).total;
+  const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
-  let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
+  let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success) {
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
     const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
@@ -219,7 +229,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
       update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: travelHeading ?? 0,direction: (await roll("1d6")).total <= 3 ? -1 : 1,remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
       update["system.turnState.firePenalty"] = crash.firePenalty;
     }
-    summary += `; next movement: ${crash.kind}`;
+    summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
   await actor.update(update);
   return summary;
@@ -233,9 +243,9 @@ async function damageVehicle(actor, hit, state) {
     const intercepted=await interceptWheelguard(actor,index,{...hit,amount},roll);
     tires[index].value=Math.max(0,tires[index].value-intercepted.amount);
     if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
-    await updateTires(actor,tires,state,hit.travelHeading);
-    if(hit.wheelDamage&&damageHazard(hit.controlAmount??amount))await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading);
-    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}`;
+    const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
+    const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
+    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
   }
   const side = choice(hit.side,FACINGS,"damage facing");
   const amount = finite(hit.amount,"Damage",{min: 0,integer: true});
@@ -289,8 +299,8 @@ async function damageVehicle(actor, hit, state) {
   await refreshHandlingEquipment(actor);
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = data.crew.find(member => member.role === "driver");
-    if (hazard && driver && game.actors.get(driver.actorId)?.system.health.value >= 2) await applyControl(actor,hazard,2,state,hit.travelHeading);
-  return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated`;
+  const control=hazard&&driver&&game.actors.get(driver.actorId)?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
+  return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${control?`; ${control}`:""}`;
 }
 
 async function buildVehicle(actor,state) {
@@ -407,7 +417,7 @@ async function advancePhase(user,payload) {
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
       const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene.id);
-      if(token)await processZones(actor,token,[tokenPose(token).pose],state);
+      if(token)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
   await saveEncounter(state);
@@ -461,8 +471,8 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(present&&state.active)throw new Error("Adjudicate wheel replacement between encounters.");
     if(Boolean(tires[index].wheelLost)===!present)throw new Error("This wheel already has that recorded state.");
     tires[index]={...tires[index],wheelLost:!present,missing:true,value:0};
-    await updateTires(actor,tires,state);
-    return `${actor.name}: ${tires[index].label} wheel ${present?"replacement recorded by GM; fit a tire separately":"assembly destroyed"}.`;
+    const consequences=await updateTires(actor,tires,state);
+    return `${actor.name}: ${tires[index].label} wheel ${present?"replacement recorded by GM; fit a tire separately":"assembly destroyed"}.${consequences.length?` ${consequences.join("; ")}.`:""}`;
   }
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
@@ -519,7 +529,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     }
     await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
     await updatePose(token,preview,geometry.scale);
-    await processZones(actor,token,path,state);
+    const road=await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false}):"";
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
@@ -527,7 +537,7 @@ export async function execute({action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase. ${control}`;
+    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${[control,...road].filter(Boolean).length?` ${[control,...road].filter(Boolean).join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
@@ -590,20 +600,30 @@ async function createPractice(user) {
 }
 
 async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage=false}={}) {
-  const tires=[];for(const tire of actor.system.tires){const damage=select(tire)&&!tire.missing?(await roll(formula)).total:0,value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});}
-  await updateTires(actor,tires,encounter());
+  const tires=[],summaries=[];
+  for(const [index,tire]of actor.system.tires.entries()) {
+    const result=select(tire)&&!tire.missing?await roll(formula):null,damage=result?.total??0,value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));
+    tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
+    if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}; ${tire.value-value} damage`);
+  }
+  summaries.push(...await updateTires(actor,tires,encounter()));
+  return summaries;
 }
 
 async function updateTires(actor,tires,state,heading) {
   const result=tireLossEvents(actor.system.tires,tires,tireOptions(actor));
+  const summaries=[];
   await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
+  if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const member=actor.system.crew.find(member=>member.role==="driver"),person=member&&game.actors.get(member.actorId);
-    const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
+    const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
     if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
-    return;
+    summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
+    return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)await applyControl(actor,hazard.difficulty,2,state,heading);
+  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${await applyControl(actor,hazard.difficulty,2,state,heading)}`);
+  return summaries;
 }
 
 async function resolveCrash(actor,payload,state,user) {
@@ -654,9 +674,9 @@ async function resolveCrash(actor,payload,state,user) {
   const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   await refreshHandlingEquipment(actor);
-  if(!["roll","vault"].includes(crash.kind))await processZones(actor,token,path,state);
+  const road=!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state):[];
   state.movementStarted=true;await saveEncounter(state);clearPreview();
-  return `${actor.name}: resolved ${crash.kind}.`;
+  return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 
 async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false,validateOnly=false,computerOverride,automaticSolution}={}) {
@@ -836,5 +856,5 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;
+  return `${actor.name}: placed ${roadNames[kind]} field; ammunition ${weapon.system.ammunition.value}.`;
 }

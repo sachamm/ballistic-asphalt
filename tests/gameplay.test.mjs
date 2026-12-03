@@ -943,8 +943,34 @@ test("stationary burning-oil exposure repeats every five phases rather than ever
 test("an improved mine's saved road marker applies its own damage and is consumed",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
   roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine",checked:[]}}}});
-  await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  await command("start");a.system.speed=10;const report=await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(a.system.armor.underbody.value,11);assert.equal(a.system.tires[0].value,9);assert.equal(scene.drawings.length,0);
+  assert.match(report,/reinforced mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+  assert.match(report,/underbody 2d6\+3 \[3, 3\] = 9/);assert.match(report,/tire 1: 1d6-3 \[3\] = 0; 0 damage/);assert.match(report,/mine field removed/);
+});
+
+test("failed mine checks report the real trigger without inventing damage or another roll",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");a.system.speed=10;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=6;this.dice[0].results[0].result=6;}return this;}};
+  const report=await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  assert.match(report,/trigger 1d6 \[6\] = 6, no effect/);assert.doesNotMatch(report,/underbody 2d6/);assert.equal(a.system.armor.underbody.value,20);assert.equal(scene.drawings.length,1);
+});
+
+test("stationary burning oil reports each actual timed exposure",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[]}}}});
+  await command("start");const report=await command("next");
+  assert.match(report,/burning oil: direct contact/);assert.match(report,/underbody 1d6-2 \[3\] = 1/);assert.match(report,/tire 1: 1d6-2 \[3\] = 1; 1 damage/);
+  const repeat=await command("next");assert.doesNotMatch(repeat,/burning oil: direct contact/);
+});
+
+test("control feedback identifies a worse retained crash rather than the discarded result",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);await command("start");
+  a.system.speed=100;a.system.handling=-6;a.system.turnState.crash={kind:"vault",total:99};
+  const report=await command("hazard",a,{difficulty:1});
+  assert.match(report,/1d6 3, control target/);assert.match(report,/vault retained over/);assert.equal(a.system.turnState.crash.total,99);
 });
 
 test("mines damage nearby tires on other vehicles, with underbody damage only to the trigger",async()=>{
