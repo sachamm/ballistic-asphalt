@@ -188,6 +188,63 @@ for(const side of ["top","underbody"])test(`${side} penetration includes turret 
   assert.equal(weapon.system.durability.value,0);assert.equal(a.system.armor[opposite].value,18);assert.equal(a.items.find(item=>item.system.kind==="plant").system.durability.value,10);assert.equal(p.system.health.value,3);
 });
 
+test("concealed turrets take a crew action and five phases before changing exposure or permitting fire",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);
+  await command("preset",a,{preset:"popup1"});const turret=a.items.at(-1);await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);weapon.system.mount="turret";await command("build",a);await command("start");
+  const attack={itemId:weapon.id,targetUuid:target.uuid,person:p.id,side:"front",modifier:10};
+  await assert.rejects(command("attack",a,attack),/Raise the concealed/);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
+  await command("deployTurret",a,{itemId:turret.id,person:p.id,raised:true});assert.equal(p.system.lastFired,`${saved.id}:1`);
+  assert.deepEqual(turret.toObject().system.turretOperation,{encounter:saved.id,at:5,raised:true});
+  await assert.rejects(command("deployTurret",a,{itemId:turret.id,person:p.id,raised:true}),/already moving/);
+  for(let i=0;i<4;i++)await command("next");assert.equal(turret.system.turretRaised,false);
+  await command("next");assert.equal(turret.system.turretRaised,true);assert.deepEqual(turret.system.turretOperation,{});
+  await command("attack",a,attack);assert.equal(weapon.system.ammunition.value,19);
+  await assert.rejects(command("deployTurret",a,{itemId:turret.id,person:p.id,raised:false}),/already acted/);
+  for(let i=0;i<5;i++)await command("next");
+  await command("deployTurret",a,{itemId:turret.id,person:p.id,raised:false});
+  for(let i=0;i<4;i++)await command("next");assert.equal(turret.system.turretRaised,true);
+  await command("next");assert.equal(turret.system.turretRaised,false);
+});
+
+test("concealed turret targeting and unusable mounts reject without spending supplies",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);
+  const weapon=await gun(a);await command("preset",b,{preset:"popup1"});const turret=b.items.at(-1);await command("start");
+  const attack={itemId:weapon.id,targetUuid:target.uuid,person:p.id,targetType:"turret",side:"top",modifier:10};
+  await assert.rejects(command("attack",a,attack),/no exposed/);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
+  weapon.system.mount="turret";
+  await assert.rejects(command("attack",a,attack),/operational installed mount/);
+  await a.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.turret1),system:{...PRESETS.turret1.system,location:"cargo"}}]);
+  await assert.rejects(command("attack",a,attack),/operational installed mount/);
+  const spare=a.items.at(-1);spare.system.location="equipment";spare.system.durability.value=0;
+  await assert.rejects(command("attack",a,attack),/operational installed mount/);assert.equal(weapon.system.ammunition.value,20);
+  weapon.system.mount="front";turret.system.turretRaised=true;
+  await command("attack",a,attack);assert.equal(weapon.system.ammunition.value,19);assert.equal(saved.pending[0].turret,true);
+});
+
+test("disabled concealed mounts cancel deployment and new encounters discard unfinished operations",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"popup1"});const turret=a.items.at(-1);
+  await command("configureTurret",a,{itemId:turret.id,raised:true});await command("start");
+  await assert.rejects(command("configureTurret",a,{itemId:turret.id,raised:false}),/between encounters/);
+  await command("deployTurret",a,{itemId:turret.id,person:p.id,raised:false});turret.system.durability.value=0;
+  let report;for(let i=0;i<5;i++)report=await command("next");assert.match(report,/deployment cancelled/);assert.equal(turret.system.turretRaised,true);assert.deepEqual(turret.system.turretOperation,{});
+  await assert.rejects(command("deployTurret",a,{itemId:turret.id,person:p.id,raised:false}),/disabled/);
+  turret.system.durability.value=1;await command("deployTurret",a,{itemId:turret.id,person:p.id,raised:false});
+  await command("end");await command("start");assert.equal(turret.system.turretRaised,true);assert.deepEqual(turret.system.turretOperation,{});
+});
+
+test("legacy automatic turret weapons skip firing and can be switched off",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"turret2"});await command("preset",a,{preset:"oil"});const weapon=a.items.at(-1);weapon.system.mount="turret";weapon.system.automatic=true;
+  await command("start");saved.phase=5;await command("next");assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,25);
+  await command("automatic",a,{itemId:weapon.id,person:p.id});assert.equal(weapon.system.automatic,false);
+});
+
+test("called turret shots discard overflow above the vehicle interior",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await command("preset",a,{preset:"turret1"});await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);weapon.system.mount="turret";await command("build",a);a.system.armor.top.value=0;
+  await command("damage",a,{side:"top",turret:true,amount:30});assert.equal(weapon.system.durability.value,0);assert.equal(p.system.health.value,3);assert.equal(a.system.armor.underbody.value,20);assert.equal(a.items.find(item=>item.system.kind==="plant").system.durability.value,10);
+});
+
 test("replacing an original weapon in its vacant slot avoids the retrofit premium",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
   await command("preset",a,{preset:"gun"});await command("build",a);const weapon=a.items.find(item=>item.type==="weapon");
@@ -1153,6 +1210,7 @@ test("oil adds D2 to hazards without causing a hazard merely from stationary con
 test("dropped counter dimensions and turret direction follow their actual mounts",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
   await command("preset",a,{preset:"improvedMine"});const mine=a.items[0];mine.system.mount="turret";
+  await command("preset",a,{preset:"turret2"});
   await command("start");
   await command("attack",a,{tokenUuid:ta.uuid,itemId:mine.id,person:p.id,dropMount:"right"});
   const drawing=scene.drawings[0];assert.equal(drawing.shape.width,50);assert.equal(drawing.shape.height,50);

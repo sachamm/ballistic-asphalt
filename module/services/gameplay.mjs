@@ -21,6 +21,8 @@ import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlin
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
 import {weaponPlan} from "../rules/purchases.mjs";
+import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
+import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -351,6 +353,7 @@ async function startEncounter(user) {
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
+    await finishTurretOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
     const driver = crewActor(actor,null,"driver");
     const ability=driverAbility(actor,driver),handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
@@ -419,6 +422,7 @@ async function advancePhase(user,payload) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState.deceleration;
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
+    if(actor)summaries.push(...await finishTurretOperations(actor,state));
     if(scheduled&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
@@ -465,6 +469,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
+  if(action==="configureTurret")return configureTurret(actor,payload,state);
   if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
@@ -497,10 +502,10 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
-  if(action==="deployGuardPair") {
+  if(["deployGuardPair","deployTurret"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
     if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
-    return deployGuardPair(actor,payload,state,person);
+    return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
     if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
@@ -520,7 +525,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic)throw new Error("Automatic projected-spike fire needs a supported ground firing solution. Use aimed ground or tire fire.");
-    if(weapon.system.mount==="turret")throw new Error("A rotating mount cannot use automatic fire.");
+    if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":""});
     await person.update({"system.lastFired":turnKey(state)});
@@ -578,6 +583,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     for(const weapon of linked) {
       const data=weapon.system;
       requireWeaponPower(actor,data);
+      requireWeaponMount(actor.items.contents,data);
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
@@ -711,6 +717,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   requireWeaponPower(actor,data);
+  requireWeaponMount(actor.items.contents,data);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
@@ -737,7 +744,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const visible=sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90;
   if(!ground&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
-  if(payload.targetType==="turret"&&!target.actor.items.some(item=>item.system.kind==="turret"))throw new Error("The target has no turret.");
+  if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const obstruction of source.parent.tokens.contents)if(obstruction.id!==source.id&&obstruction.id!==target.id&&obstruction.actor?.type==="vehicle") {
     const shape=tokenPose(obstruction),distance=rayIntersection(firingRay,counterCorners(shape.pose,shape.length,shape.width));
@@ -824,6 +831,7 @@ async function automaticFire(state) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
     const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
     for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.automatic&&item.system.durability.value>0)) {
+      if(weapon.system.mount==="turret")continue;
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;

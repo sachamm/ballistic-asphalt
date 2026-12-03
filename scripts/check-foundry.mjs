@@ -44,6 +44,11 @@ const retractingPair=new ComponentData({...PRESETS.guardActuator.system,guardMem
 assert.deepEqual(new ComponentData(retractingPair.toObject()).toObject(),retractingPair.toObject());
 retractingPair.updateSource({guardOperation:new foundry.data.operators.ForcedReplacement({})});
 assert.deepEqual(retractingPair.guardOperation,{});
+const raisingTurret=new ComponentData({...PRESETS.popup1.system,turretOperation:{encounter:"test",at:7,raised:true}});
+assert.deepEqual(new ComponentData(raisingTurret.toObject()).toObject(),raisingTurret.toObject());
+raisingTurret.updateSource({turretOperation:new foundry.data.operators.ForcedReplacement({})});
+assert.deepEqual(raisingTurret.turretOperation,{});assert.equal(raisingTurret.turretRaised,false);
+assert.equal(new ComponentData(PRESETS.turret1.system).turretRaised,true);
 const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,max:9,missing:true,wheelLost:true}]});
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);

@@ -45,6 +45,9 @@ export const PRESETS = {
   turret1: {name: "One-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 1000,weight: 150,spaces: 1,capacity: 1,durability: {value: 1,max: 1}}},
   turret2: {name: "Two-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 1500,weight: 200,spaces: 2,capacity: 2,durability: {value: 1,max: 1}}},
   turret3: {name: "Three-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 2500,weight: 300,spaces: 2,capacity: 3,durability: {value: 1,max: 1}}},
+  popup1: {name:"Concealed one-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2000,weight:300,spaces:3,capacity:1,durability:{value:1,max:1}}},
+  popup2: {name:"Concealed two-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2500,weight:350,spaces:4,capacity:2,durability:{value:1,max:1}}},
+  popup3: {name:"Concealed three-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:3500,weight:450,spaces:5,capacity:3,durability:{value:1,max:1}}},
   ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
 };
 

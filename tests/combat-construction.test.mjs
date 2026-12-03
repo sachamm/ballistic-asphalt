@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { attackModifiers, attackResult, effectiveTargetSpeed, spendShot, penetrateArmor, damageLayers, fireEndTurn, interiorDamage } from "../module/rules/combat.mjs";
 import { collisionResult, damageModifier, temporarySpeed } from "../module/rules/collision.mjs";
 import { performance, construction } from "../module/rules/construction.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
+
+for(const [size,body,spaces]of [[1,"luxury",2],[2,"luxury",2],[3,"van",3]])test(`concealed size-${size} turrets retain capacity and add their sourced construction costs`,()=>{
+  const ordinary=construction({body,items:[PRESETS[`turret${size}`]]});
+  const concealed=construction({body,items:[PRESETS[`popup${size}`]]});
+  assert(ordinary.valid);assert(concealed.valid);assert.equal(concealed.cost-ordinary.cost,1000);assert.equal(concealed.weight-ordinary.weight,150);assert.equal(concealed.usedSpaces-ordinary.usedSpaces,spaces);
+});
+test("turret construction excludes cargo spares and rejects duplicate or oversized installed mounts",()=>{
+  const spare=structuredClone(PRESETS.turret1);spare.system.location="cargo";
+  const gun=structuredClone(PRESETS.gun);gun.system.mount="turret";
+  assert.equal(construction({body:"luxury",items:[spare,gun]}).valid,false);
+  assert.equal(construction({body:"luxury",items:[PRESETS.turret1,PRESETS.popup1]}).valid,false);
+  assert.equal(construction({body:"compact",items:[PRESETS.popup2]}).valid,false);
+  assert.equal(construction({body:"luxury",items:[PRESETS.popup3]}).valid,false);
+  assert.equal(construction({body:"compact",items:[PRESETS.popup1]}).valid,true);
+});
 
 test("attacks apply distance, stationary bonuses and natural-two failure", () => {
   const modifiers = attackModifiers({range: 0.5,firerSpeed: 0,targetSpeed: 0,target: "tire"});

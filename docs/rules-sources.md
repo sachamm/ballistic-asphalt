@@ -575,3 +575,18 @@ omission from vertical hits. Ordinary side shots still bypass turret weapons,
 while called side shots at a turret use top armor and discard remaining damage
 above the body. GM top-facing damage represents attacks from above rather than
 that distinct side-shot target declaration.
+
+Rendered Classic p. 58 supplies the three concealed turret profiles and their
+body limits. The baseline supports one installed turret per vehicle; cargo spares
+provide no firing capacity. Conceal/raise consumes the selected driver's or
+gunner's firing action. Completion occurs after five elapsed phases, retaining the
+previous exposure and firing availability until then. That endpoint convention is
+an explicit interpretation of the one-turn operation, matching retractable guards.
+The deadline is saved on the Item; missing/disabled mechanisms cancel completion,
+and a new encounter discards unfinished operations without changing position.
+Between encounters the initial position can be set without a combat action.
+Concealed mounts cannot fire or be selected as a called turret target. Ordinary
+vertical damage still follows p. 29. Installed operational hardware is required
+for turret fire; a cargo spare cannot operate weapons. Classic p. 31 excludes
+turrets from automatic fire, including legacy saved flags on dropped weapons.
+Those flags can be switched off without being allowed to fire automatically.

@@ -67,6 +67,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   participants' traces until every automatic weapon has checked them.
 - [x] Include turret weapons between top armor and the interior for vertical
   penetration; preserve the distinct called-turret side-shot overflow rule.
+- [x] Add concealed turret construction and timed crew deployment, prevent hidden
+  turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 
