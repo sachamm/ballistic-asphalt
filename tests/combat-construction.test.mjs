@@ -62,3 +62,14 @@ test("construction includes armor, crew, loaded ammunition and powered performan
   assert.equal(construction({body: "subcompact",items: [{type: "weapon",system: {spaces: 3,mount: "front"}}]}).valid, false);
   assert.equal(construction({radial: true,offroad: true}).valid, false);
 });
+import {beamThroughCloud} from "../module/rules/combat.mjs";
+
+test("infrared attenuation counts cloud half inches per damage die and cannot heal targets",()=>{
+  assert.equal(beamThroughCloud({distance:0.1}).blocked,true);
+  assert.equal(beamThroughCloud({}).blocked,false);
+  assert.deepEqual(beamThroughCloud({distance:0.5,infrared:true,damage:9,dice:3}),{blocked:false,reduction:3,damage:6});
+  assert.equal(beamThroughCloud({distance:0.50000000001,infrared:true,damage:9,dice:3}).damage,6);
+  assert.equal(beamThroughCloud({distance:0.51,infrared:true,damage:9,dice:3}).damage,3);
+  assert.equal(beamThroughCloud({distance:3,infrared:true,damage:9,dice:3}).damage,0);
+  assert.throws(()=>beamThroughCloud({distance:-1}),/Cloud/);
+});

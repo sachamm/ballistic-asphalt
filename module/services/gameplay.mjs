@@ -1,7 +1,7 @@
 import { movementSchedule, nextPhase, changeSpeed, maneuverDifficulty, consumeMovement } from "../rules/movement.mjs";
 import { controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud } from "../rules/combat.mjs";
 import { construction, FACINGS } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -397,7 +397,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     const gunner=crewActor(actor,payload.person,"driver");
     for(const weapon of linked) {
       const data=weapon.system,first=selected.system;
-      if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit)throw new Error("This link requires identical weapons on the same mount.");
+      if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared))throw new Error("This link requires identical weapons on the same mount.");
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
@@ -495,7 +495,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const first=tokenPose(source).pose,second=tokenPose(target).pose;
   const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const obscured=cloudDistance(first,second,clouds);
-  if(energy&&obscured>0)throw new Error("A smoke or paint cloud blocks this beam weapon.");
+  if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=Math.hypot(second.x-first.x,second.y-first.y);
   const arc=inArc(first,second,data.mount);
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
@@ -525,7 +525,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   let damage=0;
   if(attack.hit) {
-    const result=await roll(data.damage);damage=result.total;
+    const result=await roll(data.damage);
+    damage=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
     state.pending.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,turret:payload.targetType==="turret",amount:damage,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
     await saveEncounter(state);
   }

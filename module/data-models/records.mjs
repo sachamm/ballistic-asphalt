@@ -90,7 +90,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: count(), burnDuration: count(),
-      automatic: flag(), explosive: flag(), burst: flag(),
+      automatic: flag(), explosive: flag(), burst: flag(), infrared: flag(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }

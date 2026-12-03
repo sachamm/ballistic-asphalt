@@ -13,9 +13,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   suppression thresholds and the van-only capacity restriction.
 - [x] Persist publication/page references in new preset Item flags and display
   references on Item sheets. Existing Items keep their current data.
+- [x] Add all four infrared beam sizes with doubled purchase cost, cloud
+  attenuation, saved configuration and power/phase-end damage checks.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
-  actions before exposing grenade ammunition, multi-rocket attacks, infrared
-  beams, projected spikes, improved mines, burning oil and other accessories.
+  actions before exposing grenade ammunition, multi-rocket attacks,
+  projected spikes, improved mines, burning oil and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [ ] Track mixed grenade ammunition in exact load order and resolve each round's
@@ -86,6 +88,6 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 
-The first data batch has 42 behavioral tests plus source, external Classic prose
-comparison and installed Foundry model/template checks. No new live multiplayer
-verification, sourcebook completeness or release publication is claimed.
+The task has 74 behavioral tests plus source, external Classic prose comparison
+and installed Foundry model/template checks. Focused GM browser checks are recorded
+in live-verification.md; multiplayer and sourcebook completeness remain open.

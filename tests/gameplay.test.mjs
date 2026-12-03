@@ -270,6 +270,26 @@ test("an inaccessible target facing is rejected before spending ammunition",asyn
   await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"rear",person:p.id}),/hidden/);
   assert.equal(weapon.system.ammunition.value,20);
 });
+
+for(const kind of ["smoke","paint","burningOil"]) {
+  test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
+    const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+    await command("preset",a,{preset:"infraredLaser"});
+    const weapon=a.items[0],ta=token(a,0,400,0),tb=token(b,0,0,180);
+    scene.drawings.push({x:0,y:200,rotation:0,shape:{width:50,height:50},getFlag:()=>({kind})});
+    await command("start");
+    const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"front",person:p.id,modifier:10};
+    weapon.system.infrared=false;
+    await assert.rejects(command("attack",a,payload),/blocks/);
+    assert.equal(a.system.power.value,250);assert.equal(weapon.system.lastFired,undefined);
+    weapon.system.infrared=true;
+    await command("attack",a,payload);
+    assert.equal(a.system.power.value,248);assert.equal(saved.pending[0].amount,6);
+    assert.equal(b.system.armor.front.value,20);
+    await command("next");assert.equal(b.system.armor.front.value,14);
+    assert.equal(JSON.parse(JSON.stringify(weapon.toObject())).system.infrared,true);
+  });
+}
 test("crew changes are saved and cannot be made during an encounter",async()=>{
   const p=driver("Pilot"),q=driver("Gunner"),a=vehicle("A",p);game.actors.push(p,q,a);
   await command("crew",a,{person:q.id,role:"gunner"});assert.equal(a.system.crew.length,2);

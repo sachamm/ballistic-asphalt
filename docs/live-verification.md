@@ -76,3 +76,27 @@ Final candidate ZIP installation and ordinary world creation are recorded with
 the archive's commit and checksums in the isolated runtime verification evidence.
 No public release is published by this work. Advanced maneuvers, edition variants
 and exhaustive combinations of weapons/hazards remain outside this focused test.
+
+## December 3 TODO work: GM browser checks
+
+The disposable `ba-todo-test` world used Foundry 14.370 on localhost port 30145
+and a separate task runtime. Source through commit `2f0660e` was staged directly;
+this was not a release archive or a multiplayer test.
+
+- Equipment search combined text and type filters, showed zero matches and
+  disabled installation for an empty result.
+- An added magazine and selector persisted. Reloading the selected empty
+  magazine consumed $500 and an hour of service while preserving the base feed.
+- Dropdown selections and expanded service sections survived service actions.
+  The checks exposed an autosave reset and a history-label collision; both were
+  corrected and covered by regression tests in the referenced commit.
+- Gunnery advancement consumed ten general points and survived closing the sheet.
+  Prestige 17 raised a $1,000 prize to $1,170; two weeks of upkeep deducted $300.
+- Removing a tire reduced handling class from 3 to 1 and saved the removed tire.
+  Recalculation preserved its missing state. Fitting the saved tire consumed that
+  inventory entry and restored handling class to 3.
+- Editing base ammunition to seven preserved a twenty-round extra magazine.
+  The combined 27 rounds survived design recalculation and closing/reopening.
+- Item source references rendered. No unexpected browser errors occurred during
+  this sequence. Player ownership, reconnects, upgrades and later equipment
+  additions still require their separate checks.

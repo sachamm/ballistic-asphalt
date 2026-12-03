@@ -36,6 +36,14 @@ export const PRESETS = {
   ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
 };
 
+for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
+  const preset = structuredClone(PRESETS[key]);
+  preset.name = `Infrared ${preset.name.toLowerCase()}`;
+  preset.system.cost *= 2;
+  preset.system.infrared = true;
+  PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
+}
+
 export function searchEquipment(query = "", type = "") {
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return Object.entries(PRESETS).filter(([, preset]) => {

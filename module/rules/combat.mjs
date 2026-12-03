@@ -1,5 +1,14 @@
 import { finite, nonnegative, choice } from "./validation.mjs";
 
+export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0}) {
+  nonnegative(distance, "Cloud distance");
+  finite(damage, "Beam damage", {min: 0, integer: true});
+  finite(dice, "Damage dice", {min: 0, integer: true});
+  const segments = Math.ceil(Math.max(0, distance - 1e-9) / 0.5);
+  const reduction = infrared ? segments * dice : 0;
+  return {blocked: !infrared && distance > 1e-9, reduction, damage: Math.max(0, damage - reduction)};
+}
+
 export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false }) {
   nonnegative(firerSpeed, "Firer speed"); nonnegative(targetSpeed, "Target speed");
   for (const arc of [firerInTargetArc, targetInFirerArc]) choice(arc, ["front", "rear", "side"], "relative arc");

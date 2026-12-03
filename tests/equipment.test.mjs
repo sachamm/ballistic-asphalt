@@ -6,12 +6,25 @@ import {construction} from "../module/rules/construction.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
 
 test("equipment search combines words and kind while separating components",()=>{
-  assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser"]);
-  assert.equal(searchEquipment("laser").length,4);
+  assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser","infraredHeavyLaser"]);
+  assert.equal(searchEquipment("laser").length,8);
   assert.equal(searchEquipment("beam","component").length,0);
   assert.deepEqual(searchEquipment("enhanced","component").map(choice=>choice.value),["improvedExtinguisher"]);
   assert.equal(searchEquipment("does not exist").length,0);
   assert.equal(searchEquipment().length,Object.keys(PRESETS).length);
+});
+
+test("infrared beams double only purchase cost and retain their source and power ratings",()=>{
+  for(const key of ["lightLaser","mediumLaser","laser","heavyLaser"]) {
+    const base=PRESETS[key],infrared=PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`];
+    const expected=structuredClone(base.system);expected.cost*=2;expected.infrared=true;
+    assert.deepEqual(infrared.system,expected);
+    assert.deepEqual(infrared.flags,base.flags);
+    const ordinary=construction({body:"van",items:[base]}),upgraded=construction({body:"van",items:[infrared]});
+    assert.equal(upgraded.cost-ordinary.cost,base.system.cost);
+    assert.equal(upgraded.weight,ordinary.weight);
+    assert.equal(upgraded.usedSpaces,ordinary.usedSpaces);
+  }
 });
 
 test("Classic direct-fire additions include loaded ammunition in construction",()=>{

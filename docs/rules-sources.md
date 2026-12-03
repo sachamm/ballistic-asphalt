@@ -153,3 +153,12 @@ scene actions remain unimplemented rather than receiving generic success behavio
 Later editions require explicit conflict/errata decisions before their values are
 selected. Assess individual compilations and expressive entries while preserving
 verified mechanical outcomes and independently written code, names and explanations.
+
+Infrared beams use Classic (2014), pp. 33 and 56. All four sizes retain ordinary
+beam construction and power ratings, with twice the purchase cost. Smoke/paint
+length uses the union of crossed clouds; the p. 33 rounded-up half-inch measure
+also governs p. 56 attenuation. Each measure subtracts one damage point per
+rolled damage die, with damage floored at zero. The ordinary visibility penalty
+still applies. Burning oil uses its smoke-cloud behavior on p. 56. Ordinary beams
+remain blocked, with rejection before resource expenditure. Infrared configuration
+persists on Items and distinguishes otherwise matching linked weapons.
