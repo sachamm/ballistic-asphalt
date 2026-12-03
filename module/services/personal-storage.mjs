@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
+import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
@@ -10,7 +10,7 @@ function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
   if(personalLoad(items,capacity)>capacity)throw new Error("Make room in the carried load before moving this equipment.");
 }
-async function context(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true) {
+async function context(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change backpack equipment.");
   if(!state.active) {
     const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);
@@ -21,9 +21,14 @@ async function context(actor,payload,state,user,{tokenFor,tokenPose,assertMoveme
   const ped=actor.system.pedestrian??{},foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   if(actor.system.health.value<2||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.");
   if(checkAction&&actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  if(!foot&&allowSeated) {
+    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
+    if(vehicles.length!==1||vehicles[0].system.destroyed)throw new Error("Record an available occupied vehicle before using a vest.");
+    if(checkAction)await assertMovementComplete(state);return {};
+  }
   if(!foot)throw new Error("This backpack workflow requires an on-foot participant; arrange vehicle-floor storage between encounters.");
   if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
-  await assertMovementComplete(state);
+  if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
   return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
 }
@@ -44,10 +49,23 @@ export async function changeBackpack(actor,payload,state,user,deps) {
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   return `${actor.name}: ${pack.name} now ${mode}; contents and ammunition unchanged${state.active?"; firing action used":""}.`;
 }
+export async function changeVest(actor,payload,state,user,deps) {
+  const pose=await context(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
+  if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
+  if(vest.system.wearMode===mode)throw new Error("This vest is already in that position.");
+  if(mode==="worn"&&actor.items.some(other=>other.id!==vest.id&&vestItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn vest.");
+  fits(actor,actor.items.map(item=>item.id===vest.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));
+  await vest.update({"system.wearMode":mode,"system.ge":mode==="worn"?3:6});
+  if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
+  return `${actor.name}: ${vest.name} now ${mode}; contents unchanged${state.active?"; firing action used":""}.`;
+}
 export async function movePersonalStorage(actor,payload,state,user,deps) {
-  const pose=await context(actor,payload,state,user,deps),parts=storageMove(actor.items.contents,payload.itemId,payload.packId);
-  for(const pack of [parts.old,parts.pack].filter(Boolean))reach(pack,pose);
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change stored equipment.");
+  const parts=storageMove(actor.items.contents,payload.itemId,payload.packId),packs=[parts.old,parts.pack].filter(item=>item&&backpackItem(item)),timed=packs.length>0;
+  const pose=await context(actor,payload,state,user,deps,timed,!timed);
+  for(const pack of packs)reach(pack,pose);
   fits(actor,parts.proposed);
+  if(!timed){await parts.item.update({"system.storedIn":parts.pack?.id??""});return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the vest"}; no firing action used.`;}
   const time=await deps.roll("1d6"),seconds=time.total;
   if(!state.active) {
     await parts.item.update({"system.storedIn":parts.pack?.id??""});
@@ -68,7 +86,7 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===operation.pose.scene);
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
     const shape=tokenPose(token),pose={...operation.pose,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
-    for(const pack of [parts.old,parts.pack].filter(Boolean))reach(pack,pose);
+    for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
     fits(actor,parts.proposed);await parts.item.update({"system.storedIn":operation.pack});
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;
   }catch(error){report=`${actor.name}: backpack access cancelled; ${error.message}.`;}

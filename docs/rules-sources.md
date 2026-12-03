@@ -998,6 +998,24 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Vest storage
+
+Rendered Classic pp. 45–46 supply the $75 vest, three GE while worn, six while
+carried, and contents of one pistol, two grenades, two hand-weapon magazines and
+one blade. A compact mechanic kit can occupy a grenade slot. Contents use those
+typed slots rather than a generic GE pool; pistol magazines and extended clips
+retain their own saved ammunition/capacity. This profile permits one worn vest.
+Stored contents are included in its fixed bulk, not charged again individually.
+
+Putting the vest on or taking it off uses a firing action. Adding/retrieving
+contents from a worn vest is immediate and leaves that action unchanged, even
+after another action or while a crew member's vehicle has movement left. The
+subsequent attack/reload still obeys its own action and movement requirements.
+Carried vests do not grant this access benefit. Stored weapons and tools must be
+retrieved before use; no automatic reload, repair bonus or shot is supplied by
+ownership of stored equipment. Backpack transfers still require their actual
+timed ground access. Armored-vest protection is separate from this storage unit.
+
 ## Blades, bayonets and armor spikes
 
 Rendered Classic p. 47 gives the melee-only blade one GE, $50, threshold eight

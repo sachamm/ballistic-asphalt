@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {personalLoad,personalClip} from "../module/rules/personal-equipment.mjs";
+import {storageMove} from "../module/rules/personal-storage.mjs";
+import {mechanicToolChoice} from "../module/rules/personal-tools.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+const item=(key,id,storedIn="")=>{const entry={id,...structuredClone(PERSONAL_PRESETS[key])};entry.system.storedIn=storedIn;return entry;};
+test("worn vests use fixed three GE, separate typed slots, and do not expose stored tools",()=>{
+  const vest=item("vest","vest");vest.system.wearMode="worn";
+  const pistol=item("heavyPistol","pistol","vest"),tools=item("miniTools","tools","vest"),knife=item("blade","knife","vest");
+  const clip={id:"clip",...personalClip("heavyAntiVehicleRifle","extended")};clip.system.storedIn="vest";clip.system.quantity=2;
+  assert.equal(personalLoad([vest,pistol,tools,knife,clip]),3);assert.equal(mechanicToolChoice([tools],"improvised"),"improvised");
+  clip.system.quantity=3;assert.throws(()=>personalLoad([vest,pistol,clip]),/room for 2 magazine/);clip.system.quantity=2;
+  const second=item("lightPistol","second","vest");assert.throws(()=>personalLoad([vest,pistol,second]),/room for 1 pistol/);
+  const rifle=item("rifle","rifle","vest");assert.throws(()=>personalLoad([vest,rifle]),/invalid backpack or vest/);
+  vest.system.wearMode="carried";assert.equal(personalLoad([vest,pistol]),6);assert.throws(()=>storageMove([vest,pistol],pistol.id,""),/Wear the vest/);
+});

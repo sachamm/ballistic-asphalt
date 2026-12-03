@@ -38,7 +38,7 @@ import {wearPersonalArmor,wearFireSuit} from "./personal-armor.mjs";
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
-import {changeBackpack,movePersonalStorage} from "./personal-storage.mjs";
+import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
@@ -564,6 +564,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
   if(action==="attachBayonet")return attachBayonet(actor,payload,encounter(),user);
   if(["setupArmorSpikes","buyArmorSpikes"].includes(action))return addArmorSpikes(actor,payload,encounter(),user,{paid:action==="buyArmorSpikes"});
+  if(action==="changeVest")return changeVest(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});

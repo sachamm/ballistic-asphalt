@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {attachedRifle} from "./personal-blades.mjs";
-import {validatePersonalStorage,backpackItem,backpackBulk} from "./personal-storage.mjs";
+import {validatePersonalStorage,containerItem,containerBulk} from "./personal-storage.mjs";
 import {finite,choice} from "./validation.mjs";
 import {characterSkill} from "./characters.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
@@ -19,7 +19,7 @@ export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammun
 export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});
   validatePersonalStorage(items);for(const item of items)attachedRifle(item,items);
-  return items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(backpackItem(item)?backpackBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

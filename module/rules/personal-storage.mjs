@@ -1,12 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice} from "./validation.mjs";
 export const backpackItem=item=>item.system.personal&&item.system.kind==="personalBackpack";
+export const vestItem=item=>item.system.personal&&item.system.kind==="personalVest";
+export const containerItem=item=>backpackItem(item)||vestItem(item);
 export const packable=item=>item.system.personal&&(item.type==="weapon"||["personalClip","personalShell"].includes(item.system.kind));
+export function vestSlot(item) {
+  if(!item.system.personal)return null;
+  if(["heavyPistol","lightPistol","machinePistol","gaussPistol"].includes(item.system.personalProfile)&&item.type==="weapon")return "pistol";
+  if(["personalGrenade","personalMiniTools"].includes(item.system.kind))return "grenade";
+  if(item.system.kind==="personalClip")return "magazine";
+  if(item.system.personalMelee&&!item.system.attachedTo)return "knife";
+  return null;
+}
+export const VEST_SLOTS={pistol:1,grenade:2,magazine:2,knife:1};
 export const itemBulk=item=>finite(item.system.ge??0,"Equipment bulk",{min:0})*finite(item.system.quantity??1,"Quantity",{min:1,integer:true});
 export function validatePersonalStorage(items) {
   for(const item of items.filter(item=>item.system.storedIn)) {
     const pack=items.find(pack=>pack.id===item.system.storedIn);
-    if(!pack||!backpackItem(pack)||!packable(item)||pack.system.storedIn)throw new Error("Repair the invalid backpack contents before using this loadout.");
+    if(!pack||!containerItem(pack)||(backpackItem(pack)?!packable(item):!vestSlot(item))||item.system.attachedTo||pack.system.storedIn)throw new Error("Repair the invalid backpack or vest contents before using this loadout.");
+  }
+  for(const vest of items.filter(vestItem)) {
+    choice(vest.system.wearMode??"carried",["carried","worn"],"vest position");
+    if((vest.system.quantity??1)!==1)throw new Error("Track vests as individual equipment records.");
+    const contents=items.filter(item=>vest.id&&item.system.storedIn===vest.id);
+    for(const [slot,limit]of Object.entries(VEST_SLOTS))if(contents.filter(item=>vestSlot(item)===slot).reduce((sum,item)=>sum+(item.system.quantity??1),0)>limit)throw new Error(`The vest has room for ${limit} ${slot} item${limit===1?"":"s"}.`);
   }
   for(const pack of items.filter(backpackItem)) {
     choice(pack.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position");
@@ -15,12 +32,16 @@ export function validatePersonalStorage(items) {
   }
 }
 export function backpackBulk(item) {return choice(item.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position")==="carried"?5:0;}
+export const containerBulk=item=>vestItem(item)?item.system.wearMode==="worn"?3:6:backpackBulk(item);
 export function storageMove(items,itemId,packId) {
   const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
   if(item?.system.attachedTo)throw new Error("Detach the bayonet before moving it separately from its rifle.");
-  if(!item||!packable(item)||packId&&(!pack||!backpackItem(pack)))throw new Error("Choose a hand weapon or ammunition and an owned backpack.");
+  if(!item||!(packable(item)||vestSlot(item))||packId&&(!pack||!containerItem(pack)))throw new Error("Choose supported equipment and an owned backpack or vest.");
   if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
-  for(const container of [old,pack].filter(Boolean))if(container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");
+  for(const container of [old,pack].filter(Boolean)) {
+    if(backpackItem(container)&&container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");
+    if(vestItem(container)&&container.system.wearMode!=="worn")throw new Error("Wear the vest before changing its contents.");
+  }
   const proposed=items.map(entry=>entry.id===itemId?{id:entry.id,type:entry.type,system:{...entry.system,storedIn:packId??""}}:entry);
   validatePersonalStorage(proposed);return {item,pack,old,proposed};
 }

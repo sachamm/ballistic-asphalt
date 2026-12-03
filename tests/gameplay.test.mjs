@@ -91,6 +91,21 @@ test("paid armor spikes preserve DP and are charged once; detached blades requir
   await assert.rejects(command("attachBayonet",p,{itemId:blade.id,rifleId:""}),/Make room/);assert.equal(blade.system.attachedTo,rifle.id);
 });
 
+test("vest contents use typed slots and can be retrieved after the wear action without spending another firing action",async()=>{
+  const p=driver("Vest wearer"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};q.system.bodyArmor={value:20,max:20};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"vest"});const vest=p.items.at(-1);await command("changeVest",p,{itemId:vest.id,mode:"worn"});await command("setupPersonal",p,{preset:"heavyPistol"});const pistol=p.items.at(-1);
+  await command("movePersonalStorage",p,{itemId:pistol.id,packId:vest.id});assert.equal(pistol.system.storedIn,vest.id);assert.deepEqual(p.system.personalOperation??{},{});
+  await command("start");await command("movePersonalStorage",p,{itemId:pistol.id,packId:""});assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);
+  await command("personalAttack",p,{itemId:pistol.id,targetUuid:target.uuid,modifier:10});assert.equal(pistol.system.ammunition.value,7);await command("movePersonalStorage",p,{itemId:pistol.id,packId:vest.id});assert.equal(pistol.system.storedIn,vest.id);
+  await assert.rejects(command("changeVest",p,{itemId:vest.id,mode:"carried"}),/firing action/);await phases(5);await command("changeVest",p,{itemId:vest.id,mode:"carried"});assert.equal(vest.system.ge,6);await assert.rejects(command("movePersonalStorage",p,{itemId:pistol.id,packId:""}),/Wear the vest/);
+});
+
+test("seated crew can retrieve vest contents while their vehicle still has movement to resolve",async()=>{
+  const p=driver("Seated vest wearer"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"vest"});const vest=p.items.at(-1);await command("changeVest",p,{itemId:vest.id,mode:"worn"});await command("setupPersonal",p,{preset:"heavyPistol"});const pistol=p.items.at(-1);await command("movePersonalStorage",p,{itemId:pistol.id,packId:vest.id});a.system.speed=20;await command("start");
+  await command("movePersonalStorage",p,{itemId:pistol.id,packId:""});assert.equal(pistol.system.storedIn,"");assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
+
 test("backpack pickup checks the saved scene position and timed access cancels after relocation",async()=>{
   const p=driver("Backpack owner");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const foot=token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("start");
