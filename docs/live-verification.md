@@ -100,3 +100,32 @@ this was not a release archive or a multiplayer test.
 - Item source references rendered. No unexpected browser errors occurred during
   this sequence. Player ownership, reconnects, upgrades and later equipment
   additions still require their separate checks.
+
+## December 3 multiplayer and equipment-schema restart
+
+Source commit `844c429` was staged into the same isolated runtime and the server
+restarted on Foundry 14.370. A stopped-world backup was retained outside Git.
+No campaign world or campaign credentials were used. The current task's saved
+magazines, 27 remaining rounds, selected extra feed, tire state, Gunnery +1,
+Prestige 17 and $870 balance survived the restart with the new equipment fields.
+
+The GM connected through `127.0.0.1` and a disposable Player through `localhost`.
+The Player owned Amber's vehicle/driver and observed Slate's vehicle.
+
+- An owner note saved on immediate close and appeared on the GM client.
+- The observer's fields, installation controls and magazine actions were disabled.
+- The owner installed the infrared light beam; its doubled $6,000 price,
+  infrared flag, source reference and owner-written Item note appeared for the GM.
+  The note, configuration and magazine state survived a full Player reload.
+- Starting an encounter disabled the Player's Item resource fields and all weapon
+  flags, including infrared. Notes remained editable.
+- The Player installed a burning-oil dispenser between encounters and recalculated
+  the design. Its firing command resolved through the active GM, reduced 25 rounds
+  to 24 on both clients, and placed a visible oil rectangle behind the vehicle.
+  Advancing to phase 2 changed it to the orange burning marker on both clients.
+- The encounter ended normally. Both clients' logs contained only the initial
+  minimum-viewport warning, corrected by using 1280 by 900; no system errors arose.
+
+These checks cover current-branch saved records and the listed interactions.
+They do not establish exhaustive legacy-world migration, every new weapon's
+browser firing workflow, or a release archive's installation behavior.

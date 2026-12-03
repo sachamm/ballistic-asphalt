@@ -86,8 +86,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 
 ## Verification and release follow-up
 
-- [ ] Live-test new equipment and Item references in the disposable task runtime,
-  including GM/player saves and reloads, before preparing a release candidate.
+- [x] Verify GM/player Item references, owner saves, observer restrictions,
+  encounter resource locks and reconnects in the disposable task runtime.
+- [x] Live-test burning-oil firing through the GM and next-phase ignition across
+  independent clients; verify current saved magazine/service/campaign state after restart.
+- [ ] Finish browser firing checks for the remaining new weapon families before
+  preparing a release candidate.
 - [ ] Verify supported saved-data upgrades using disposable worlds.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
