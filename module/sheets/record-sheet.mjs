@@ -254,7 +254,7 @@ function recordSheet(Base) {
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
-        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`Salvage: ${part.name}`}))]:[],
+        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`Salvage: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

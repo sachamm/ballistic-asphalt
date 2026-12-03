@@ -55,7 +55,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   limits, interception, penetration and HC restoration after destruction.
 - [x] Add retractable wheelguard pairs and timed firing-action deployment,
   retaining protection/HC until completion and clearing invalid saved operations.
-- [ ] Extend armor service to wheelguards without resetting their damage.
+- [x] Extend paid armor service to wheelguard plastic/metal layers, preserving
+  failed-attempt damage/funds and restoring interception/HC only after repair.
 - [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
@@ -99,6 +100,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Install supported salvaged components without restoring their condition,
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
+- [ ] Record original chassis/suspension and enforce legal campaign modifications
+  and retrofit charges; unrestricted GM designer edits are still available.
 
 ## All classic sourcebooks
 

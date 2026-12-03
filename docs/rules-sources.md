@@ -476,7 +476,7 @@ That overflow is an explicit Classic armor interpretation, also consistent with
 the Compendium's separate armored-hub description, not an imported hub profile.
 Enemy tire attacks now produce their normal damage hazard as well as any distinct
 tire-loss consequence. Burning erodes guard plastic armor rather than its status
-marker. Guard repair remains separate follow-up work.
+marker. Guard layers have separate campaign-service repair targets.
 
 Paired shroud actuators implement retractable wheelguards on Classic p. 58:
 $250, 50 lb and one space per pair, in addition to both guards' armor. A pair
@@ -491,3 +491,13 @@ while retaining the last completed position. Unavailable pairs cancel without
 moving a surviving guard. Removing actuators between encounters restores their
 former guards to fixed raised positions. All removals now use the authenticated
 ownership-checked command and retain pending-replacement service locks.
+
+Wheelguard armor service uses Classic pp. 41, 48–49 and 52, applying the ordinary
+armor procedure to the selected guard layer: up to three restored points per
+successful attempt, recorded mechanic time and two-thirds of the shop parts/labor
+price. Plastic uses its repair-specific material multiplier. Metal uses 2.5;
+the reflective finish additionally doubles repair cost, interpreting p. 48's
+reflective repair rule to include that finish. Metal's inherent fireproofing adds
+no further fireproof premium. Failed attempts retain both damage and funds but
+record time. A successful repair from zero reactivates the guard and its HC
+penalty; design recalculation and reassignment never substitute for paid repair.

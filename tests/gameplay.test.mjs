@@ -321,6 +321,34 @@ test("removing an actuator restores fixed guards and still honors ownership and 
   assert.equal(a.items.get(actuator.id),undefined);assert(guards.every(guard=>guard.system.guardRaised));assert.equal(a.system.handlingClass,2);
 });
 
+test("paid guard armor repair restores three points and reactivates the appropriate HC penalty",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});await command("build",a);
+  await command("damage",a,{tire:0,amount:5,wheelDamage:true});assert.equal(guard.system.durability.value,0);assert.equal(a.system.handlingClass,3);
+  a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
+  await command("service",a,{operation:"repair",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"});
+  assert.equal(guard.system.guardArmor.value,3);assert.equal(guard.system.guardArmor.max,5);assert.equal(guard.system.durability.value,1);assert.equal(a.system.handlingClass,2);
+  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.log[0].cost,100);
+});
+
+test("guard repair failures keep damage and funds while recording time",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=0;game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"rear-left",plastic:5,metal:0});guard.system.guardArmor.value=1;
+  a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
+  await command("service",a,{operation:"repair",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"});
+  assert.equal(guard.system.guardArmor.value,1);assert.equal(a.system.service.funds,200);assert.equal(a.system.service.minutes,60);
+  assert.equal(a.system.service.log[0].success,false);assert.equal(a.system.service.log[0].cost,0);
+  await assert.rejects(command("service",a,{operation:"juryRig",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"}),/repair only/);
+});
+
+for(const [material,cost,remaining]of [["plastic",166.67,833.33],["reflective",333.33,666.67]])test(`guard metal repair charges its ${material} material parts price`,async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);a.system.design.armorType=material;a.system.armor.front.metalMax=1;
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"rear-left",plastic:0,metal:2});
+  guard.system.guardMetal.value=0;guard.system.durability.value=0;a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
+  await command("service",a,{operation:"repair",target:`guard:${guard.id}:metal`,person:p.id,tools:"basic"});
+  assert.equal(guard.system.guardMetal.value,2);assert.equal(guard.system.durability.value,1);assert.equal(a.system.service.log[0].cost,cost);assert.equal(a.system.service.funds,remaining);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

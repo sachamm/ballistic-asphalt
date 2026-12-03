@@ -4,6 +4,8 @@ import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,A
 import {FACINGS,PLANTS} from "../rules/construction.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
+import {refreshHandlingEquipment} from "./equipment.mjs";
+import {removeEquipment} from "./wheelguards.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
@@ -13,12 +15,17 @@ export async function performService(actor,payload,state,user,roll,designFor) {
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor);
-  const armor=payload.target?.startsWith("armor:");
-  const side=armor?choice(payload.target.slice(6),FACINGS,"armor facing"):null;
-  const item=armor?null:actor.items.get(payload.target);
+  const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
+  if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
+  const facingArmor=payload.target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);
+  const side=facingArmor?choice(payload.target.slice(6),FACINGS,"armor facing"):null;
+  const item=facingArmor?null:actor.items.get(guardTarget?guardTarget[1]:payload.target);
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
+  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
+  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheelguard armor.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
-  const resource=armor?actor.system.armor[side]:item.system.durability;
+  const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
+  const resource=guardTarget?item.system[guardResource]:facingArmor?actor.system.armor[side]:item.system.durability;
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   service.funds??=0;
   service.replacements??=[];
@@ -48,13 +55,14 @@ export async function performService(actor,payload,state,user,roll,designFor) {
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?PLANTS[actor.system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
-    const armorMultiplier=ARMOR_REPAIR_MULTIPLIERS[actor.system.design.armorType];
+    const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
+    const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     if(service.funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:armor?`${side} armor`:item.name,mechanicId:person.id,cost:attempt.success?cost:0,...attempt};
+  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
   if(attempt.success) {
     service.funds=Math.round((service.funds-cost)*100)/100;
@@ -76,13 +84,15 @@ export async function performService(actor,payload,state,user,roll,designFor) {
     } else if(action==="salvage") {
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);
-      await actor.deleteEmbeddedDocuments("Item",[item.id]);
+      await removeEquipment(actor,item.id,state);
     } else {
       const result=restoreDurability({...restoration,success:true});
-      if(armor)await actor.update({[`system.armor.${side}.value`]:result.value});
+      if(guardTarget)await item.update({[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0});
+      else if(armor)await actor.update({[`system.armor.${side}.value`]:result.value});
       else await item.update({"system.durability.value":result.value,"system.juryRigged":result.juryRigged});
     }
   }
   await actor.update({"system.service":service});
+  await refreshHandlingEquipment(actor);
   return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}.`;
 }

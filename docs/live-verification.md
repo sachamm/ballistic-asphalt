@@ -263,7 +263,7 @@ This source-stage check does not establish every historical schema upgrade.
   remained visible. Reconnecting preserved the occupant and harness state.
 - Installed anti-lock and adaptive suspension controllers. Recalculation gave
   HC four. Open country reduced it to zero; returning to pavement restored four.
-- With a heavy chassis, metal rear stabilizer and ordinary front stabilizer,
+- With an explicitly GM-edited heavy-chassis fixture, metal rear stabilizer and ordinary front stabilizer,
   construction showed 5259/5280 lb, $32408 and thirteen of thirteen spaces.
   The independent metal checkbox remained checked after reconnecting.
 - HC was five at 65 mph and four at exactly 60. A commanded change from 60 to
