@@ -17,11 +17,25 @@ not system content or release assets.
   3,200 characters, carrying source identity, edition note, PDF page, extraction
   method, source checksum and review flags.
 
-All outputs are under:
+All reference material is centralized outside the repository and Foundry runtimes:
 
-`C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-sourcebook-todo\reference\ingest`
+`C:\Users\sacha\Projects\references\ballistic-asphalt`
 
-Start with `INDEX.html` or `INDEX.txt`. `books/` contains the plain-text primary
+Start with `LIBRARY.html` at that root. It pairs each original PDF with its
+information-only text, ingestion chunks and page records. The `ingest/` folder
+contains the AI ingestion pack described below. Original acquired scans are in
+`third-party/`; supplied files are in `user-provided/`; publisher previews are
+at the library root. `classic-2014-originals/` holds the first Classic PDF,
+raw extraction and inspection images. `research/book-search/` holds acquisition
+research. OCR intermediates and processing scripts also remain within this library.
+
+The library was moved from three task runtime reference folders on December 3,
+2026. All 1,382 files matched their pre-move checksums. Active paths in metadata,
+indexes, extracted-copy headers and processing scripts were rebased to the new
+root; `migration/` retains the historical move record. Original PDF bytes remain
+unchanged. Future acquisitions and derived references belong here too.
+
+Inside `ingest/`, start with `INDEX.html` or `INDEX.txt`. `books/` contains the plain-text primary
 copies; `previews/` contains the sample copies. Use `chunks.jsonl` for primary
 ingestion or `all-chunks.jsonl` when deliberately including the labelled samples.
 `machine/` retains one record for every source page, including pages without
@@ -84,7 +98,7 @@ Classic (2014) profile. A preview is never counted as full-book coverage.
 
 ## Local repeatability
 
-The runtime reference folder retains `extra-sources.json` for user-provided
+The central library retains `extra-sources.json` for user-provided
 sources, plus `prepare-ingestion.py`, `ocr-batch.ps1`,
 `run-ingestion-ocr.py`, `orient-showcase.py`, `build-ingestion-copies.py`,
 `finish-ingestion-pack.py` and `validate-ingestion-pack.py`. The sequence prepares
@@ -94,6 +108,6 @@ reused. The OCR helper uses process-scoped RemoteSigned, without changing a
 persistent PowerShell execution setting.
 
 The scripts use the located Codex Python/Poppler runtime and the installed
-Windows OCR languages. Paths identify this task's reserved reference folder;
+Windows OCR languages. Reference paths identify the central external library;
 they are not dependencies of the Foundry system. No build step, runtime package,
 Foundry world, campaign data or public distribution was changed.

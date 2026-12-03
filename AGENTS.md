@@ -19,6 +19,12 @@ are implemented. Necessary numeric outcomes may be implemented; assess catalogue
 compilations and expressive descriptions individually rather than applying a
 blanket exclusion to rules or tables.
 
+Keep all sourcebook PDFs, reference extracts, OCR, ingestion copies, search records
+and reference-only processing scripts in the central external library:
+`C:\Users\sacha\Projects\references\ballistic-asphalt`.
+Start with its `LIBRARY.html`; see docs/reference-ingestion.md for the layout.
+Do not put reference material in this repository, task worktrees or Foundry runtimes.
+
 ## Development
 
 - Read README.md, docs/architecture.md and docs/roadmap.md before changing source.

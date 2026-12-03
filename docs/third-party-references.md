@@ -18,7 +18,7 @@ The old search-indexed mirror paths return 404. The working paths below were fou
 by following the site's current public navigation and search. Downloads, extracted
 text, renderings, source URLs and SHA-256 records remain outside Git under:
 
-`C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-sourcebook-todo\reference\third-party`
+`C:\Users\sacha\Projects\references\ballistic-asphalt\third-party`
 
 `acquired-references.json` records local paths, hashes, page counts, text status and
 edition notes. `local-index.md` in that folder opens the downloaded PDFs directly.

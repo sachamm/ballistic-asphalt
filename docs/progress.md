@@ -7,7 +7,8 @@ were resolved on December 2, 2026.
 
 The first profile uses the publisher's 2014 Classic rules PDF (64 pages).
 The reference PDF and extracted text are stored outside the repository in the
-isolated runtime reference folder. Only original code, concise labels, numeric
+central external library described in [reference ingestion](reference-ingestion.md).
+Only original code, concise labels, numeric
 relationships and publication references belong in the source tree.
 
 The initial implementation left the license undecided. Later on December 2, 2026,

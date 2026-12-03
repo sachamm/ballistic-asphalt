@@ -75,7 +75,7 @@ provide the current full-edition format, contents and price.
 All downloaded publisher PDFs, extracted text, rendered inspection pages, checksums
 and acquisition metadata are stored outside the repository under:
 
-`C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\classic-sourcebook-todo\reference`
+`C:\Users\sacha\Projects\references\ballistic-asphalt`
 
 `digital-editions.json` records each checked product URL, digital SKU, preview URL,
 local path, byte count, SHA-256, PDF page count and access status. These reference

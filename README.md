@@ -59,7 +59,8 @@ also records milestone expectations, update channels, and deviation reminders.
 See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), and
 [roadmap status](docs/roadmap.md). The [active TODO list](docs/todo.md) includes
 [classic sourcebook coverage](docs/sourcebooks.md). Publisher references stay
-outside Git and the install archive. A source scan checks for matching twelve-word prose passages;
+in the [central external library](docs/reference-ingestion.md), outside Git and
+the install archive. A source scan checks for matching twelve-word prose passages;
 short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.
