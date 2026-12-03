@@ -1,7 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {advancementPlan,characterSkill,skillCheck,campaignTransaction} from "../module/rules/characters.mjs";
+import {startingSkills,vehicleGunnery,advancementPlan,characterSkill,skillCheck,campaignTransaction} from "../module/rules/characters.mjs";
+
+test("starting allocation pays for every purchased level and preserves the three free skills",()=>{
+  const trio=startingSkills({driving:0,gunnery:0,handgunner:0});
+  assert.equal(trio.spent,30);assert.equal(trio.levels.running,0);assert.equal(trio.levels.climbing,0);
+  assert.equal(trio.levels.areaKnowledge,0);assert.equal(trio.levels.mechanic,-1);
+  assert.equal(startingSkills({mechanic:2}).levels.driving,-1);
+  assert.equal(startingSkills({running:3}).levels.running,3);
+  assert.throws(()=>startingSkills({gunnery:3}),/40/);
+  assert.throws(()=>startingSkills({driving:0}),/10/);
+  assert.throws(()=>startingSkills({running:-1,driving:2}),/starting level/);
+  assert.throws(()=>startingSkills({unknown:0}),/skill/);
+});
+
+test("untrained vehicle gunnery uses its specific penalty and adds the wounded penalty",()=>{
+  assert.equal(vehicleGunnery({gunnery:-1,health:{value:3}}),-3);
+  assert.equal(vehicleGunnery({gunnery:-1,health:{value:2}}),-5);
+  assert.equal(vehicleGunnery({gunnery:2,health:{value:2}}),0);
+});
 
 test("skill improvements cross cost bands and spend restricted points first",()=>{
   const next=advancementPlan({skill:"gunnery",level:3,general:15,specific:7});

@@ -98,6 +98,13 @@ its full-time training schedule and net earnings instead of skill points.
 Arena prizes, personal new-vehicle purchases/repair bills and weekly upkeep have
 separate transaction types; prestige discounts do not apply to ammunition.
 
+For a fresh character, the GM can expand **Starting character skills**, select
+levels and choose **Initialize starting skills**. Allocate exactly thirty points;
+each purchased level costs ten, with the three indicated baseline skills free.
+This records the initial allocation once and charges no money or downtime.
+Characters with campaign advancement or recorded combat use cannot be reset this
+way. Later changes use training or the GM's ordinary record controls.
+
 
 The GM damage tool applies a known amount to the chosen facing. Collision tools
 calculate impact damage, speed changes and control consequences; the GM positions

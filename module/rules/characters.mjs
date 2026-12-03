@@ -3,10 +3,29 @@ import {choice,finite} from "./validation.mjs";
 
 export const SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cycle handling",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Local knowledge",computerTech:"Computer systems",fastTalk:"Persuasion",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Street contacts"};
 const FREE_SKILLS=["running","climbing","areaKnowledge"];
+export function startingSkills(allocations) {
+  if(!allocations||typeof allocations!=="object"||Array.isArray(allocations))throw new Error("Choose starting skill levels.");
+  for(const key of Object.keys(allocations))choice(key,Object.keys(SKILLS),"skill");
+  const levels=Object.fromEntries(Object.keys(SKILLS).map(key=>[key,FREE_SKILLS.includes(key)?0:-1]));
+  let spent=0;
+  for(const [key,value]of Object.entries(allocations)) {
+    const baseline=FREE_SKILLS.includes(key)?0:-1;
+    levels[key]=finite(value,`${SKILLS[key]} starting level`,{min:baseline,max:3,integer:true});
+    spent+=(value-baseline)*10;
+  }
+  if(spent!==30)throw new Error(`Allocate exactly 30 starting points; selected levels cost ${spent}.`);
+  return {levels,spent};
+}
+
 export function characterSkill(system,key) {
   choice(key,Object.keys(SKILLS),"skill");
   if(["driving","gunnery","mechanic"].includes(key))return system[key]??(key==="mechanic"?-1:0);
   return system.campaign?.skills?.find(skill=>skill.key===key)?.level??(FREE_SKILLS.includes(key)?0:-1);
+}
+
+export function vehicleGunnery(system) {
+  const level=characterSkill(system,"gunnery");
+  return (level<0?-3:level)-(system.health?.value===2?2:0);
 }
 
 export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0}) {

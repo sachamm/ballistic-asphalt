@@ -51,6 +51,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   attempt time, and price generated power units from their design specifications.
 - [x] Add character skill checks and advancement, restricted/general points,
   training money/downtime, mechanic training earnings, prestige and campaign transactions.
+- [x] Add a one-time, GM-initialized 30-point starting skill allocation with free
+  baseline skills, no training charges and the distinct untrained gunnery penalty.
 - [x] Add tire salvage/replacement and matching-tire installation; preserve
   removed-tire state and distinguish first/last tire loss in paired wheel positions.
 - [x] Distinguish whole-wheel destruction, force the family-specific crash

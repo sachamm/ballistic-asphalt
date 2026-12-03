@@ -197,6 +197,25 @@ test("character checks enforce consciousness and campaign improvement is encount
   await command("start");await assert.rejects(command("improveSkill",person,{skill:"gunnery"}),/between encounters/);
 });
 
+test("starting allocation is atomic, GM-only and unavailable after campaign advancement",async()=>{
+  const p=driver("New character");game.actors.push(p);
+  const allocations={mechanic:2};
+  await assert.rejects(execute({action:"startingSkills",actorUuid:p.uuid,payload:{allocations}},owner),/GM/);
+  await assert.rejects(command("startingSkills",p,{allocations:{mechanic:3}}),/40/);
+  assert.equal(p.system.mechanic,undefined);
+  await command("startingSkills",p,{allocations});
+  assert.equal(p.system.mechanic,2);assert.equal(p.system.driving,-1);assert.equal(p.system.gunnery,-1);
+  assert.equal(p.system.campaign.general,0);assert.equal(p.system.campaign.funds,0);assert.equal(p.system.campaign.months,0);
+  assert.equal(p.system.campaign.log[0].pointsSpent,30);
+  assert.equal(p.system.campaign.skills.find(skill=>skill.key==="running").level,0);
+  await assert.rejects(command("startingSkills",p,{allocations}),/new character/);
+  const q=driver("Experienced");game.actors.push(q);
+  await command("recordCampaign",q,{kind:"general",amount:10,note:"Event"});
+  await assert.rejects(command("startingSkills",q,{allocations}),/new character/);
+  const car=vehicle("Car",p);game.actors.push(car);await command("start");
+  await assert.rejects(command("startingSkills",q,{allocations}),/between encounters/);
+});
+
 test("tire service removes before replacement, preserves missing tires and installs matching salvage",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   await command("build",car);car.system.service={funds:200,minutes:0,log:[],salvaged:[]};

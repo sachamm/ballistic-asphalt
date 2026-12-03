@@ -4,6 +4,7 @@
   <fieldset {{#unless editable}}disabled{{/unless}}>
     <label class="record-name"><span>{{localize "BA.Name"}}</span><input type="text" name="name" value="{{name}}" required></label>
     {{#if character}}<section class="ba-panel"><h2>Skills &amp; campaign</h2>
+    {{#if canInitializeCharacter}}<details><summary>Starting character skills</summary><p>Spend exactly 30 points. Each purchased level costs 10. Running, Climbing and Local knowledge begin at zero for free. Use −1 for other untrained skills.</p><div class="ba-controls">{{#each startingSkills}}<label>{{label}}<input type="number" min="{{min}}" max="3" step="1" value="{{level}}" data-starting-skill="{{key}}" data-input="starting_{{key}}"></label>{{/each}}</div><button type="button" data-action="startingSkills">Initialize starting skills</button></details>{{/if}}
     <p>{{campaign.general}} general points · ${{campaign.funds}} · {{campaign.months}} available downtime months · Prestige {{campaign.prestige}}</p>
     <div class="ba-controls"><label>Skill<select data-input="characterSkill">{{#each characterSkills}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label><label>Check modifier<input type="number" data-input="skillModifier" value="0"></label><button type="button" data-action="skillCheck">Roll skill check</button>{{#unless encounterActive}}<button type="button" data-action="improveSkill">Train / improve selected skill</button>{{/unless}}</div>
     <ul>{{#each campaign.skillPoints}}<li>{{key}}: {{points}} restricted points</li>{{/each}}</ul>

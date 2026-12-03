@@ -253,3 +253,13 @@ discounts remain explicit campaign transactions. The zero-armor case follows
 p. 52's armor repair procedure; the destroyed-component restriction on p. 41 is
 retained for weapons and other components. Later-edition armor repair multipliers
 are not substituted into Classic.
+
+Starting characters use Classic p. 38: thirty points, ten per purchased level,
+with Running, Climbing and hometown Area Knowledge free at base level. The
+initial allocation is separate from p. 39 advancement, so learning costs and
+downtime are not charged at creation. Mechanic may be selected at creation,
+including +1/+2 as discussed on p. 42. A GM initializes an unused record once;
+the recorded allocation prevents repeating it. Existing characters retain their
+saved skills. Vehicle gunnery uses p. 40's −3 untrained penalty, plus p. 30's
+wounded penalty where applicable; the general untrained skill-check penalty is
+not substituted for this weapon-specific rule.

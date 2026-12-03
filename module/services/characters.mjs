@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
 
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
@@ -13,6 +13,18 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}, total ${result.total}; ${result.success?"success":"failure"}.`;
   }
   if(state.active)throw new Error("Resolve campaign advancement between encounters.");
+  if(action==="startingSkills") {
+    if(!user.isGM)throw new Error("Only the GM initializes a starting character.");
+    if(campaign.log.length||campaign.skills.length||campaign.skillPoints.length||campaign.general||campaign.months||campaign.prestige||actor.system.lastFired)throw new Error("Use a new character without campaign advancement or combat history.");
+    const plan=startingSkills(payload.allocations);
+    const update={};
+    for(const key of ["driving","gunnery","mechanic"])update[`system.${key}`]=plan.levels[key];
+    campaign.skills=Object.entries(plan.levels).filter(([key])=>!["driving","gunnery","mechanic"].includes(key)).map(([key,level])=>({key,level}));
+    campaign.log.push({action,pointsSpent:plan.spent,note:"Starting skill allocation",levels:plan.levels});
+    update["system.campaign"]=campaign;
+    await actor.update(update);
+    return `${actor.name}: 30 starting points allocated; no training bill or downtime.`;
+  }
   if(action==="campaignTransaction") {
     if(!user.isGM)throw new Error("Only the GM records campaign transactions.");
     const result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:campaign.funds,personalUse:payload.personalUse===true});
