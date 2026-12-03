@@ -676,17 +676,17 @@ test("stationary burning-oil exposure repeats every five phases rather than ever
 });
 
 test("an improved mine's saved road marker applies its own damage and is consumed",async()=>{
-  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
-  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine",checked:[]}}}});
-  await command("start");await command("next");
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine",checked:[]}}}});
+  await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(a.system.armor.underbody.value,11);assert.equal(a.system.tires[0].value,9);assert.equal(scene.drawings.length,0);
 });
 
 test("mines damage nearby tires on other vehicles, with underbody damage only to the trigger",async()=>{
   const p=driver("A"),q=driver("B"),r=driver("C"),a=vehicle("A",p),b=vehicle("B",q),c=vehicle("C",r);game.actors.push(p,q,r,a,b,c);
-  token(a,0,400,0);token(b,100,400,0);token(c,300,400,0);canvas.scene=scene;
-  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
-  await command("start");await command("next");
+  const t=token(a,0,400,0);token(b,100,300,0);token(c,300,300,0);canvas.scene=scene;
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(a.system.tires[0].value,6);assert.equal(b.system.tires[0].value,6);assert.equal(c.system.tires[0].value,9);
   assert.equal(a.system.armor.underbody.value,14);assert.equal(b.system.armor.underbody.value,20);
 });
@@ -697,6 +697,33 @@ test("a mine beneath a counter does not directly trigger without wheel contact",
   await command("start");await command("next");
   assert.equal(a.system.armor.underbody.value,20);assert.equal(scene.drawings.length,1);
   assert.deepEqual(scene.drawings[0].getFlag("ballistic-asphalt","hazard").checked,[]);
+});
+
+for(const kind of ["mine","improvedMine","spikes"]) {
+  test(`${kind} does not treat a phase tick as crossing a solid hazard`,async()=>{
+    const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+    roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind,checked:[]}}}});
+    await command("start");await command("next");await command("next");
+    assert.equal(a.system.tires[0].value,9);assert.equal(a.system.armor.underbody.value,20);
+    assert.equal(scene.drawings.length,1);assert.deepEqual(scene.drawings[0].getFlag("ballistic-asphalt","hazard").checked,[]);
+  });
+}
+
+test("a dropper can leave its freshly laid mines but must check them on reentry",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"mine"});const mine=a.items.find(item=>item.system.kind==="mine");await command("start");
+  await command("attack",a,{tokenUuid:t.uuid,itemId:mine.id,person:p.id});
+  const drawing=scene.drawings[0];assert.deepEqual(drawing.getFlag("ballistic-asphalt","hazard").checked,[a.uuid]);
+  await command("next");assert.equal(scene.drawings.length,1);
+  a.system.speed=10;saved.turn=2;saved.phase=1;
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  assert.equal(scene.drawings.length,1);assert.equal(a.system.armor.underbody.value,20);
+  assert.deepEqual(drawing.getFlag("ballistic-asphalt","hazard").checked,[]);
+  const BaseRoll=Roll;
+  globalThis.Roll=class extends BaseRoll {async evaluate(){await super.evaluate();if(this.formula==="1d6")this.total=1;return this;}};
+  a.system.speed=-10;saved.turn=4;saved.phase=1;
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  assert.equal(scene.drawings.length,0);assert.equal(a.system.armor.underbody.value,14);
 });
 
 test("oil adds D2 to hazards without causing a hazard merely from stationary contact",async()=>{
@@ -778,9 +805,9 @@ test("a final enemy weapon hit destroys the whole wheel, while a burnout leaves 
 });
 
 test("a final mine hit destroys nearby wheels rather than only deflating tires",async()=>{
-  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);a.system.tires[0].value=3;canvas.scene=scene;
-  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
-  await command("start");await command("next");
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);a.system.tires[0].value=3;canvas.scene=scene;
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(a.system.tires[0].wheelLost,true);assert.equal(a.system.handlingClass,0);
 });
 

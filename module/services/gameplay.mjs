@@ -135,6 +135,7 @@ function roadZones(scene,scale,state=encounter()) {
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
   for(const zone of roadZones(token.parent,geometry.scale,state)) {
+    if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)continue;
     const mine=["mine","improvedMine"].includes(zone.data.kind);
     const proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     const wheelContact=(poses,padding=0)=>actor.system.tires.some(tire=>!tire.missing&&zoneContact(poses.map(pose=>tirePoint(pose,tire.corner,geometry.length,geometry.width)),0,0,zone,padding));
@@ -740,7 +741,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user) {
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
-  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}]);
+  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;

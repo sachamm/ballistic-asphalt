@@ -315,3 +315,12 @@ ground/airborne contact audit; these checks do not claim complete crash physics.
 The controlled-skid distance continuation above is an explicit interpretation
 for declared controlled skids, not a change to the p. 17 half-move limit for
 uncontrolled table skids.
+
+Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
+area. Merely advancing a phase with a stationary counter is not a crossing.
+Solid road fields therefore check movement paths, while burning-oil exposure
+still has its separate timed stationary check. A dispenser records its existing
+contact when creating a solid field; leaving that contact clears it, so returning
+to the field triggers the ordinary check. This is contact history, not permanent
+immunity for a vehicle's own mines. Earlier stationary-mine test fixtures were
+replaced with real movement across wheel-contact paths.

@@ -19,6 +19,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   destruction of live rockets and one combined damage hazard.
 - [x] Add improved mines and timed burning oil, including wheel-triggered mine
   blasts, nearby tire damage, repeated oil exposure and the remaining smoke cloud.
+- [x] Check solid road hazards on movement rather than stationary phase ticks;
+  let a dropper leave a new field and check its own field normally on reentry.
 - [x] Add aimed projected spikes with ground coordinates, persistent spike fields
   and the distinct direct-tire accuracy penalty and phase-end damage.
 - [ ] Add projected-spike automatic firing solutions and pedestrian targets;
