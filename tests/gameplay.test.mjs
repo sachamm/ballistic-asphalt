@@ -882,6 +882,81 @@ test("linked weapons consume one crew action but individual ammunition and hit r
   assert.equal(saved.pending.length,2);assert.equal(a.items[0].system.ammunition.value,19);assert.equal(a.items[1].system.ammunition.value,19);
   assert.equal(p.system.lastFired,"duel:1");
 });
+
+test("explicit nested links fire each weapon once using one crew action",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  for(let i=0;i<4;i++)await gun(a);const weapons=[...a.items];
+  const links=[];
+  for(let i=0;i<3;i++){await command("preset",a,{preset:"weaponLink"});links.push(a.items.at(-1));}
+  await command("configureLink",a,{itemId:links[0].id,members:weapons.slice(0,2).map(item=>item.id)});
+  await command("configureLink",a,{itemId:links[1].id,members:weapons.slice(2).map(item=>item.id)});
+  await command("configureLink",a,{itemId:links[2].id,members:[links[0].id,links[1].id,weapons[0].id]});
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:links[2].id,person:p.id,side:"front",modifier:10});
+  assert(weapons.every(item=>item.system.ammunition.value===19));assert.equal(saved.pending.length,4);assert.equal(p.system.lastFired,"duel:1");
+  await assert.rejects(command("configureLink",a,{itemId:links[0].id,members:[]}),/between encounters/);
+});
+
+test("one member of a legacy linked group can fire independently",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);for(const item of a.items)item.system.link="pair";
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,single:true,person:p.id,side:"front",modifier:10});
+  assert.equal(a.items[0].system.ammunition.value,19);assert.equal(a.items[1].system.ammunition.value,20);assert.equal(saved.pending.length,1);
+});
+
+test("smart-link arc preflight rejects the entire volley before spending ammunition",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);const second=a.items[1];second.system.mount="rear";
+  await command("preset",a,{preset:"smartLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id]});
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front"}),/firing arc/);
+  assert.equal(first.system.ammunition.value,20);assert.equal(second.system.ammunition.value,20);assert.equal(saved.pending.length,0);assert.equal(p.system.lastFired,"");
+});
+
+test("invalid damage and grouped weapon records fail complete-volley preflight",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);const second=a.items[1];first.system.link="pair";second.system.link="pair";
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,person:p.id,side:"front"};
+  first.system.damage="invalid";second.system.damage="invalid";
+  await assert.rejects(command("attack",a,payload),/Nd6 formula/);
+  first.system.damage="1d6";second.system.damage="1d6";second.system.quantity=2;
+  await assert.rejects(command("attack",a,payload),/Split grouped weapons/);
+  assert.equal(first.system.ammunition.value,20);assert.equal(second.system.ammunition.value,20);assert.equal(saved.pending.length,0);
+});
+
+test("a smart link fires matching body and turret weapons at the same valid target",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);const second=a.items[1];second.system.mount="turret";
+  await command("preset",a,{preset:"turret1"});
+  await command("preset",a,{preset:"smartLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id]});
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10});
+  assert.equal(saved.pending.length,2);assert.equal(first.system.ammunition.value,19);assert.equal(second.system.ammunition.value,19);
+});
+
+test("linked unlike dropped effects require no target and consume one crew action",async()=>{
+  const p=driver("A"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
+  await command("preset",a,{preset:"mine"});const mine=a.items.at(-1);
+  await command("preset",a,{preset:"smoke"});const smoke=a.items.at(-1);
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[mine.id,smoke.id]});
+  await command("start");await command("attack",a,{tokenUuid:ta.uuid,itemId:link.id,person:p.id});
+  assert.equal(mine.system.ammunition.value,9);assert.equal(smoke.system.ammunition.value,9);assert.equal(scene.drawings.length,2);assert.equal(p.system.lastFired,"duel:1");
+});
+
+test("an aimed linked volley shares its applicable computer bonus",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);const second=a.items[1];first.system.link="pair";second.system.link="pair";
+  await command("preset",a,{preset:"neuralAim"});const aid=a.items.at(-1);
+  await command("assignAiming",a,{itemId:aid.id,person:p.id,weaponId:first.id});
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,person:p.id,side:"front",modifier:10});
+  assert.equal([...result.matchAll(/"computer":3/g)].length,2);assert.equal(saved.pending.length,2);
+});
 test("automatic fire consumes ammunition at turn end without a second crew action",async()=>{
   const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const weapon=await gun(a);token(a,0,400,0);token(b,0,0,180);await command("start");

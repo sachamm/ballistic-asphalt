@@ -8,7 +8,7 @@ import { searchEquipment } from "../data/equipment.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,crewPosition} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,crewPosition} from "../rules/equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -104,10 +104,11 @@ function recordSheet(Base) {
         clearPreview: function() {clearPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
+        configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer")});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
@@ -187,7 +188,7 @@ function recordSheet(Base) {
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
-      const aimingRecord=document.documentName==="Item"&&AIMING_KINDS.includes(document.system.kind);
+      const configurationRecord=document.documentName==="Item"&&[...AIMING_KINDS,...LINK_KINDS].includes(document.system.kind);
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
@@ -195,8 +196,8 @@ function recordSheet(Base) {
         name: document.name,
         notes: document.system.notes,
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
-        aimingHardwareStatus:aimingRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
-        groups: (groupsByType[document.type] ?? []).filter(group=>!aimingRecord||group.label!=="BA.Durability").map(group => ({
+        hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
+        groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
@@ -207,8 +208,12 @@ function recordSheet(Base) {
         equipment: document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
           const aimingAid=AIMING_KINDS.includes(item.system.kind);
+          const explicitLink=LINK_KINDS.includes(item.system.kind);
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:item.name,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
+            explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:aimingAid||explicitLink,
+            linkSummary:(item.system.linkMembers??[]).map(id=>document.items.get(id)?.name??"Missing item").join(", ")||"Choose weapons or other links",
+            linkChoices:explicitLink?document.items.filter(other=>other.id!==item.id&&other.system.location!=="cargo"&&(other.type==="weapon"||LINK_KINDS.includes(other.system.kind))).map(other=>({value:other.id,label:other.name,checked:(item.system.linkMembers??[]).includes(other.id)})):[],
             aimingAid,aimingNeedsWeapon:["singleComputer","neuralAim"].includes(item.system.kind),aimingSummary:member?`Assigned: ${game.actors.get(member.actorId)?.name??"Missing crew"}${item.system.aimingMount?`, ${item.system.aimingMount}`:""}`:"Choose an aiming assignment",
             aimingPeople:aimingAid?(document.system.crew??[]).filter(member=>crewPosition(member)).map(person=>({value:person.actorId,label:`${game.actors.get(person.actorId)?.name??"Missing crew"} · ${person.role}`,selected:person.actorId===(item.system.kind==="aimingComputer"||item.system.kind==="vehicleComputer"?member?.actorId:item.system.assignedCrew)})):[],
             aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.assignedWeapon})):[],

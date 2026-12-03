@@ -346,3 +346,25 @@ durability is an installed/disabled status marker, not a fabricated independent
 damage-point specification. Their sheets omit a numeric durability control.
 Saved manual crew aiming modifiers remain available only on vehicles with no
 installed aiming aids; installing hardware makes explicit assignments authoritative.
+
+Explicit weapon links use Classic p. 33 ($50, no weight/space) and smart links
+use p. 58 ($500, no weight/space). A link can contain other links; repeated leaves
+fire only once. Cycles, missing members and cargo weapons are rejected. Ordinary
+links require a common aimed location; smart links can bridge locations but every
+weapon must still have a valid arc to the same target. A nested smart link may
+join an ordinary link where that ordinary group shares one of its locations.
+The existing trike common-front exception remains target-dependent. Unlike
+dropped effects may share any link, including an aimed weapon's trigger, because
+they need no hit roll. Unlike direct-fire types remain rejected pending the p. 33
+immediate-unaimed-shot workflow. Individual weapons retain their independent
+trigger, including those in saved legacy link-name groups.
+
+All members preflight before a linked volley spends ammunition or rolls attacks;
+an invalid arc, empty/disabled weapon, scheduled automatic weapon or inadequate
+shared power rejects the whole declaration. Each valid shot still rolls/spends
+separately with one crew action. Per p. 33's shared modifier instruction, the best
+applicable aiming-aid bonus among the aimed members applies to that aimed volley
+without stacking; the configured weapon must be part of it. A computer assigned
+only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
+the neural interface when its particular weapon is in the linked volley; firing
+another member alone still receives no bonus from that interface.

@@ -57,6 +57,8 @@ for(const [key,name,kind,cost,capacity,page,weight,spaces]of [
   ["vehicleComputer","Station utility processor","vehicleComputer",4000,1,58,0,0]
 ])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,capacity,weight,spaces,repairClass:"computer",requiresPlant:kind!=="neuralAim",durability:{value:1,max:1}}};
 
+for(const [key,name,kind,cost,page]of [["weaponLink","Weapon trigger link","weaponLink",50,33],["smartLink","Coordinated trigger link","smartLink",500,58]])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,weight:0,spaces:0,linkMembers:[],durability:{value:1,max:1}}};
+
 export function searchEquipment(query = "", type = "") {
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return Object.entries(PRESETS).filter(([, preset]) => {

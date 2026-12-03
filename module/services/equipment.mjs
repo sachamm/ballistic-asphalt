@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {AIMING_KINDS,crewPosition,weaponType,dependentDestructions} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons} from "../rules/equipment.mjs";
+import {vehicleFamily} from "../rules/vehicles.mjs";
 
 export async function assignAiming(actor,payload,state) {
   if(state.active)throw new Error("Configure aiming hardware between encounters.");
@@ -16,4 +17,15 @@ export async function assignAiming(actor,payload,state) {
 export async function settleDependents(actor,options) {
   const ids=dependentDestructions(actor.items.contents,options);
   if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0})));
+}
+
+export async function configureLink(actor,payload,state) {
+  if(state.active)throw new Error("Configure weapon links between encounters.");
+  const link=actor.items.get(payload.itemId);
+  if(!link||!LINK_KINDS.includes(link.system.kind))throw new Error("Choose an installed weapon link.");
+  if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
+  const proposed=actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,linkMembers:payload.members}}:item);
+  linkedWeapons(proposed,link.id,{trike:vehicleFamily(actor.system.design.body)==="trike"});
+  await link.update({"system.linkMembers":[...new Set(payload.members)]});
+  return `${link.name}: ${link.system.linkMembers.length} members configured.`;
 }

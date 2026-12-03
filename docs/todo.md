@@ -37,6 +37,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   non-stacking bonuses, automatic-fire exclusion and plant-dependent destruction.
 - [x] Destroy installed suppressants with their power plant and ram faces with
   their front armor; preserve cargo spares and do not revive dependent gear on plant repair.
+- [x] Configure explicit ordinary/smart links, nested groups, single-weapon fire,
+  mixed dropped effects and complete-volley preflight before ammunition is spent.
+- [ ] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
+  and immediate unaimed shots from the others; unsupported mixed groups remain rejected.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 

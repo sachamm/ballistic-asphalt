@@ -24,6 +24,12 @@ test("assigned aiming-aid presets charge their distinct prices and physical size
   }
 });
 
+test("explicit links include each physical link's cost without weight or space",()=>{
+  const empty=construction({body:"luxury"});
+  const linked=construction({body:"luxury",items:[PRESETS.weaponLink,PRESETS.weaponLink,PRESETS.smartLink]});
+  assert.equal(linked.cost-empty.cost,600);assert.equal(linked.weight,empty.weight);assert.equal(linked.usedSpaces,empty.usedSpaces);
+});
+
 test("infrared beams double only purchase cost and retain their source and power ratings",()=>{
   for(const key of ["lightLaser","mediumLaser","laser","heavyLaser"]) {
     const base=PRESETS[key],infrared=PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`];
@@ -75,7 +81,7 @@ test("equipment references survive cloning without sharing installed state",()=>
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
     assert.equal(installed.flags["ballistic-asphalt"].source.publication,"classic-2014");
-    assert([55,56,57,58].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert([33,55,56,57,58].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }

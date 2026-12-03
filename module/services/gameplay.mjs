@@ -16,8 +16,8 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus} from "../rules/equipment.mjs";
-import {assignAiming,settleDependents} from "./equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons} from "../rules/equipment.mjs";
+import {assignAiming,configureLink,settleDependents} from "./equipment.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -65,8 +65,11 @@ function crewActor(actor, id, role) {
 const localState = (actor,state) => actor.system.turnState.phase === phaseKey(state) ? clone(actor.system.turnState) : {
   ...clone(actor.system.turnState),phase: phaseKey(state),spent: 0,maneuvered: false,maneuver: 0
 };
-async function roll(formula) {
+function validateRollFormula(formula) {
   if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
+}
+async function roll(formula) {
+  validateRollFormula(formula);
   const result = await new Roll(formula).evaluate();
   return { total: Math.max(0,result.total), dice: result.dice.flatMap(term => term.results.filter(result => result.active).map(result => result.result)) };
 }
@@ -413,6 +416,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   }
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
+  if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
@@ -498,23 +502,29 @@ export async function execute({action,actorUuid,payload={}},user) {
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
-    const selected=actor.items.get(payload.itemId);if(selected?.type!=="weapon")throw new Error("Choose a weapon.");
-    const linked=selected.system.link?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):[selected];
+    const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
+    if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
+    if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
+    const group=explicitLink?linkedWeapons(actor.items.contents,selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true}):null;
+    const linked=group?.weapons??(selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):[selected]);
     const gunner=crewActor(actor,payload.person,"driver");
     let frontLinked=false;
-    if(vehicleFamily(actor.system.design.body)==="trike"&&linked.some(weapon=>weapon.system.mount!==selected.system.mount)) {
+    if((group?.trikeFront||!explicitLink&&vehicleFamily(actor.system.design.body)==="trike")&&linked.some(weapon=>weapon.system.mount!==linked[0].system.mount)) {
       const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
       const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
-      frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&linked.every(weapon=>["front","left","right"].includes(weapon.system.mount));
+      frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)).every(weapon=>["front","left","right"].includes(weapon.system.mount));
     }
+    if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
     for(const weapon of linked) {
       const data=weapon.system,first=selected.system;
-      if((data.mount!==first.mount&&!frontLinked)||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared)||Boolean(data.rocketPod)!==Boolean(first.rocketPod))throw new Error("This link requires identical weapons sharing a supported firing arc.");
+      if(!explicitLink&&((data.mount!==first.mount&&!frontLinked)||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared)||Boolean(data.rocketPod)!==Boolean(first.rocketPod)))throw new Error("This link requires identical weapons sharing a supported firing arc.");
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
     if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
-    const results=[];for(let i=0;i<linked.length;i++)results.push(await fireWeapon(actor,{...payload,itemId:linked[i].id},state,user,{sharedCrew:i>0}));
+    const computer=linked.length>1?Math.max(0,...linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)).map(weapon=>aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
+    for(let i=0;i<linked.length;i++)await fireWeapon(actor,{...payload,itemId:linked[i].id},state,user,{sharedCrew:i>0,validateOnly:true,computerOverride:computer});
+    const results=[];for(let i=0;i<linked.length;i++)results.push(await fireWeapon(actor,{...payload,itemId:linked[i].id},state,user,{sharedCrew:i>0,computerOverride:computer}));
     return results.join(" ");
   }
   if(action==="collision") return collide(actor,payload,state,user);
@@ -612,18 +622,22 @@ async function resolveCrash(actor,payload,state,user) {
   return `${actor.name}: resolved ${crash.kind}.`;
 }
 
-async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false}={}) {
+async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false,validateOnly=false,computerOverride}={}) {
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
+  if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
   await assertMovementComplete(state);
   const gunner=automatic?null:crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
+  if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
+  validateRollFormula(data.damage);
+  finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(DROPPED_KINDS.includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly,sharedCrew});
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
-  if(["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
   const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
   if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
   if(data.kind==="projectedSpikes"&&!ground&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire or a ground square.");
@@ -656,8 +670,9 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const offFacing=!ground&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((source.rotation-target.rotation+360)%360)>90});
-  const computer=aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
+  const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  if(validateOnly)return;
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
     attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
@@ -739,7 +754,7 @@ async function collide(actor,payload,state,user) {
   return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Position counters at contact and conform them to the collision result.`;
 }
 
-async function dropWeapon(actor,weapon,gunner,payload,state,user) {
+async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false}={}) {
   const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
   const zoneLength=["mine","improvedMine","spikes"].includes(kind)?0.5:1;
   let mount=weapon.system.automatic?"rear":weapon.system.mount;
@@ -749,8 +764,9 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user) {
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
+  if(validateOnly)return;
   await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
-  if(!weapon.system.automatic)await gunner.update({"system.lastFired":turnKey(state)});
+  if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;
 }

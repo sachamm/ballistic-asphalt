@@ -96,6 +96,14 @@ and mount. Neural interfaces aid the particular selected weapon. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
+Use **Weapon trigger link** or **Coordinated trigger link** for explicit groups.
+Select weapons or other links on its equipment row and **Save link members**.
+The coordinated version supports weapons at different locations; each must still
+aim at the target. During an encounter, **Fire link** fires the selected group;
+**Fire weapon** fires a single member. Older named groups keep **Fire linked group**.
+Dropped effects may mix with other members. Different aimed weapon types still
+need their unsupported unaimed-shot workflow and cannot yet share a configured group.
+
 ## Adjudication and persistence
 
 Character sheets include a campaign ledger and skill checks. The GM records
