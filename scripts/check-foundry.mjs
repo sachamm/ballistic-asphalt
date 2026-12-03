@@ -64,6 +64,7 @@ const opening=new VehicleData({doors:{left:true},ignition:{running:false,operati
 assert.deepEqual(new VehicleData(opening.toObject()).toObject(),opening.toObject());
 opening.updateSource({"ignition.operation":new foundry.data.operators.ForcedReplacement({})});assert.deepEqual(opening.ignition.operation,{});
 assert.equal(new VehicleData({}).ignition.running,true);
+const compactBurst=new WeaponData(PRESETS.miniRocket.system);assert.equal(compactBurst.burstRadius,0.5);
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
 // Validate replacement semantics against the installed v14 model rather than

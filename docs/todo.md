@@ -27,8 +27,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   underbody damage and field removal during movement and timed exposure.
 - [x] Add aimed projected spikes with ground coordinates, persistent spike fields
   and the distinct direct-tire accuracy penalty and phase-end damage.
-- [ ] Add projected-spike automatic firing solutions and pedestrian targets;
+- [ ] Add projected-spike automatic firing solutions;
   automatic mode is rejected until its ground-target workflow is supported.
+- [x] Add projected-spike pedestrian targets with the distinct direct-fire penalty
+  and phase-end personal armor/injury; direct hits do not create a road field.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
@@ -102,6 +104,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   checks on oil and turn-end burning-oil injuries; exclude pedestrian mine triggers.
 - [x] Add stationary boarding through reserved crew positions, timed doors and
   open-door damage, explicit occupant state, safe exit placement and vehicle startup.
+- [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
+  minimum injury, phase-end personal damage and automatic crossed-position checks.
+- [x] Reconcile matching Compendium projectile burst radii with explicit field
+  provenance; apply nearby personal burst injuries with wall/vehicle cover.
+- [ ] Complete grenade/mine burst interactions and multi-person area sweeps with
+  defender casualty selection; direct projectile bursts do not complete these.
 - [x] Preserve negative character DP, distinguish fatal/rescued/dead casualties,
   record the twenty-turn first-aid window and one rescue chance, award Paramedic
   use points and track natural recovery without healing during first aid.

@@ -14,6 +14,7 @@ import {wheelPositions} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {burstSpecification} from "../rules/weapon-effects.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -68,6 +69,7 @@ const groupsByType = {
       ["ammoCost","Cost per round","number",0,"any"],
       ["ammoWeight","Weight per round (lb)","number",0,"any"],
       ["energyCost","Power units per shot","number",0,1],
+      ["burstRadius","Override burst radius (inches; 0 = matching profile)","number",0,"any"],
       ["rockets","Live rockets in disposable pod","number",0,1],
       ["fireModifier","Ignition modifier","number",0,1],
       ["burnDuration","Ignition duration (turns)","number",0,1],
@@ -108,6 +110,7 @@ function recordSheet(Base) {
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
         standUp: function() {return this._command("standUp");},
+        personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
         board: function() {return this._command("board",this._boardingInput());},
@@ -231,6 +234,7 @@ function recordSheet(Base) {
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
+      const burst=document.type==="weapon"?burstSpecification(document.system):null;
       const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","ramplate","wheelguard"].includes(document.system.kind);
       const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
       const fullPrice=pricedParent?designFor(pricedParent):null;
@@ -245,6 +249,7 @@ function recordSheet(Base) {
         aeroMetal:document.system.aeroMetal,
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
+        burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
         hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
         bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
         groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
@@ -287,6 +292,7 @@ function recordSheet(Base) {
         medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&actor.system.health.value>=2).map(actor=>({id:actor.id,name:actor.name})):[],
         pedestrian:document.type==="driver"?{onFoot:document.system.onFoot,prone:document.system.pedestrian.prone,standing:Boolean(document.system.pedestrian.standingUntil),speed:pedestrianSpeed(document.system),chosenSpeed:document.system.pedestrian.speed??Math.min(25,12.5+2.5*Math.max(0,characterSkill(document.system,"running"))),sprintSeconds:(document.system.pedestrian.sprintPhases??0)/5,restSeconds:Math.max(0,restRequired(document.system.pedestrian)-(document.system.pedestrian.restPhases??0))/5}:null,
         pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],
+        personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         campaign:document.system.campaign,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,

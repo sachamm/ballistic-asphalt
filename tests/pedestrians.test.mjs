@@ -1,8 +1,14 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {pedestrianSpeed,pedestrianAllowance,pedestrianStep,choosePace,tickPedestrian,resting,pedestrianSize} from "../module/rules/pedestrians.mjs";
+import {pedestrianSpeed,pedestrianAllowance,pedestrianStep,choosePace,tickPedestrian,resting,pedestrianSize,pedestrianTarget} from "../module/rules/pedestrians.mjs";
 const state={id:"test",active:true,turn:1,phase:1};
 const person={health:{value:3},onFoot:true,pedestrian:{pace:"run"},campaign:{skills:[]}};
+test("pedestrian targeting distinguishes prone, rubble, peeking and complete protection",()=>{
+  assert.deepEqual(pedestrianTarget({pedestrian:{prone:true}}),{blocked:false,modifier:-1});
+  assert.equal(pedestrianTarget({pedestrian:{prone:true,cover:"rubble"}}).modifier,-5);
+  assert.equal(pedestrianTarget({pedestrian:{cover:"peeking"}}).modifier,-2);
+  assert.equal(pedestrianTarget({pedestrian:{cover:"safe"}}).blocked,true);
+});
 test("pedestrian movement uses the four-times-speed line and quarter-inch steps",()=>{
   assert.equal(pedestrianSpeed(person),12.5);assert.deepEqual([1,2,3,4,5].map(phase=>pedestrianAllowance(person,{...state,phase})),[0.25,0.25,0.25,0.25,0.25]);
   const trained={...person,campaign:{skills:[{key:"running",level:2}]}};

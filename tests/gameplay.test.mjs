@@ -74,6 +74,57 @@ beforeEach(()=>{
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};
 });
 
+test("vehicle gunfire against a prone pedestrian uses personal armor and resolves injury at phase end",async()=>{
+  const p=driver("Driver"),q=driver("Pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary",prone:true,cover:"rubble"};q.system.bodyArmor.value=2;game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;const weapon=await gun(a);await command("start");
+  const report=await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:10});assert.match(report,/"location":-3/);assert.match(report,/"other":5/);assert.equal(q.system.health.value,3);assert.equal(q.system.bodyArmor.value,2);
+  await command("next");assert.equal(q.system.bodyArmor.value,0);assert.equal(q.system.health.value,2);
+});
+
+test("projected spikes can hit an individual pedestrian with their extra direct-fire penalty",async()=>{
+  const p=driver("Driver"),q=driver("Pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=1;game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items.at(-1);await command("start");
+  const report=await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:10});assert.match(report,/"location":-3/);assert.match(report,/"other":6/);assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,0);
+  await command("next");assert.equal(q.system.health.value,1);assert.equal(q.system.bodyArmor.value,0);
+});
+
+test("successful pedestrian weapon hits do at least one damage and solid cover rejects before expenditure",async()=>{
+  const p=driver("Driver"),q=driver("Pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;const weapon=await gun(a);weapon.system.damage="0";await command("start");const payload={itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:10};
+  await command("personalCover",q,{cover:"safe"});await assert.rejects(command("attack",a,payload),/fully protected/);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
+  await assert.rejects(execute({action:"personalCover",actorUuid:q.uuid,payload:{phase:phaseKey(saved),cover:"open"}},owner),/GM records/);
+  await command("personalCover",q,{cover:"open"});await command("attack",a,payload);assert.equal(saved.pending[0].amount,1);await command("next");assert.equal(q.system.health.value,2);
+});
+
+for(const cover of ["clear","vehicle","wall"])test(`a verified rocket burst respects ${cover} cover and queues actual nearby personal damage`,async()=>{
+  const p=driver("A"),q=driver("B"),r=driver("Nearby pedestrian"),a=vehicle("A",p),b=vehicle("B",q);r.system.pedestrian={pace:"stationary"};game.actors.push(p,q,r,a,b);token(a,0,600,0);const target=token(b,0,200,180),foot=token(r,100,350,0);canvas.scene=scene;await command("preset",a,{preset:"rocket"});const weapon=a.items.at(-1);await command("build",a);await command("start");
+  foot.x=cover==="vehicle"?0:100;foot.y=cover==="vehicle"?150:350;
+  if(cover==="wall")CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  const report=await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});assert.equal(r.system.health.value,3);assert.equal(saved.pending.filter(hit=>hit.personalBurst).length,cover==="clear"?1:0);
+  if(cover==="clear")assert.match(report,/Nearby pedestrian: burst 1d6 \[3\] = 3/);
+  await command("next");assert.equal(b.system.armor.front.value,11);assert.equal(r.system.health.value,cover==="clear"?0:3);
+});
+
+test("a directly hit pedestrian takes both the projectile and its additional burst injury",async()=>{
+  const p=driver("Driver"),q=driver("Armored pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=20;game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("preset",a,{preset:"rocket"});const weapon=a.items.at(-1);await command("start");
+  await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:10});assert.equal(saved.pending.length,2);assert.equal(saved.pending[0].amount,9);assert.equal(saved.pending[1].amount,3);await command("next");assert.equal(q.system.bodyArmor.value,8);assert.equal(q.system.health.value,3);
+});
+
+test("automatic gunfire uses a pedestrian's crossed pose rather than only its final square",async()=>{
+  const p=driver("Driver"),q=driver("Crossing pedestrian"),a=vehicle("Car",p);game.actors.push(p,q,a);token(a,0,400,0);const foot=token(q,0,0,0);canvas.scene=scene;const weapon=await gun(a);weapon.system.automatic=true;await command("start");
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=12;this.dice=[{results:[{result:6,active:true},{result:6,active:true}]}];}return this;}};
+  await command("movePedestrian",q,{dx:1,dy:0});assert(foot.x>25);saved.phase=5;await command("finishPedestrianMove",q);await command("next");assert.equal(weapon.system.ammunition.value,19);assert.equal(q.system.health.value,0);assert.deepEqual(q.system.pedestrian.trace,[]);
+});
+
+test("pod burst injuries do not steal the vehicle's single combined control hazard",async()=>{
+  const p=driver("A"),q=driver("B"),r=driver("Armored bystander"),a=vehicle("A",p),b=vehicle("B",q);r.system.pedestrian={pace:"stationary"};r.system.bodyArmor={value:100,max:100};game.actors.push(p,q,r,a,b);token(a,0,600,0);const target=token(b,0,200,180),foot=token(r,100,350,0);canvas.scene=scene;await command("preset",a,{preset:"rocketPod"});const weapon=a.items.at(-1);await command("start");foot.x=100;foot.y=350;
+  await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});assert.equal(saved.pending.filter(hit=>hit.personalBurst).length,6);const direct=saved.pending.filter(hit=>!hit.personalBurst);assert.deepEqual(direct.map(hit=>hit.controlAmount),[0,0,0,0,0,18]);
+  await command("next");assert.equal(b.system.armor.front.value,2);assert.equal(b.system.handling,0);assert.equal(r.system.bodyArmor.value,82);
+});
+
+test("unidentified custom burst profiles reject manual fire and skip automatic fire without spending",async()=>{
+  const p=driver("Driver"),q=driver("Pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("preset",a,{preset:"rocket"});const weapon=a.items.at(-1);weapon.system.cost=201;weapon.system.burstRadius=0;await command("start");
+  await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid}),/verified burst radius/);assert.equal(weapon.system.ammunition.value,1);assert.equal(p.system.lastFired,"");
+  weapon.system.automatic=true;saved.phase=5;const report=await command("next");assert.match(report,/automatic fire skipped; configure/);assert.equal(saved.turn,2);assert.equal(weapon.system.ammunition.value,1);
+});
+
 test("ownership and GM authority apply before mutation",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
   await assert.rejects(execute({action:"build",actorUuid:car.uuid},observer),/own/);
@@ -1479,7 +1530,7 @@ test("projected spikes reject armor targets and apply the additional direct-fire
   const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
   await command("start");const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"};
-  await assert.rejects(command("attack",a,payload),/tire or a ground/);assert.equal(weapon.system.ammunition.value,10);
+  await assert.rejects(command("attack",a,payload),/tire, pedestrian or ground/);assert.equal(weapon.system.ammunition.value,10);
   // 6 roll + two stationary bonuses -1 range -3 tire -4 projector = 0.
   const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total 0 vs 7: miss/);
   assert.equal(saved.pending.length,0);assert.equal(weapon.system.ammunition.value,9);
@@ -1698,7 +1749,7 @@ test("a mixed-link unaimed pod expends its rockets even when no modeled target c
   const ta=token(a,0,400,0),tb=token(b,200,0,180);await command("start");
   const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10});
   assert.equal(saved.pending.length,1);assert.equal(pod.system.ammunition.value,0);assert.equal(pod.system.rockets,0);
-  assert.match(result,/no vehicle crossed the fixed firing line/);
+  assert.match(result,/no vehicle or pedestrian crossed the fixed firing line/);
 });
 
 test("fixed-line shots use an intersected movement pose rather than aiming at the target's later position",async()=>{

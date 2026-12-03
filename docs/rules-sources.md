@@ -741,3 +741,46 @@ models a parked vehicle. Existing prepared vehicles default to running, preservi
 saved behavior rather than inventing an earlier shutdown. An interrupted start
 does not turn the engine on when another encounter begins. With ignition off,
 normal unpowered coasting and braking still apply.
+
+## Pedestrian targets and projectile bursts
+
+Rendered Classic pp. 27–28, 44–45 and 55 support individual pedestrian targets,
+their three-point targeting penalty, prone/cover adjustments, phase-end injury
+and minimum one point on a successful weapon hit. The occupied quarter-inch
+square supplies the firing point. GM scene-cover choices distinguish open ground,
+prone rubble (five-point penalty), peeking from solid cover (two), and complete
+protection. Prone open-ground targets impose one additional point. Scene walls
+and vehicle obstruction also retain their ordinary line-of-fire checks. Seated
+tokens cannot be selected as exposed pedestrian targets. Projected spikes apply
+their extra four-point direct-fire penalty, roll ordinary damage and create no
+road field when aimed at a person. Automatic fixed-line shots inspect pedestrian
+traces as well as vehicle traces; all traces remain available through that pass.
+
+The public Classic PDF references a weapon-table insert that is absent from the
+download. For **burstRadius only**, this implementation explicitly adopts matching
+entries in **Car Wars Compendium, second edition (1990), printed p. 34 / PDF p. 35**.
+The rendered comparison confirms half-inch compact-rocket bursts, one-inch light
+and medium rockets and micromissiles, and two-inch heavy rockets, launcher, pod,
+recoilless, automatic cannon and anti-armor gun. New Item flags identify this
+supplemental field source; sheets display it separately from their Classic source.
+No other Compendium table values are imported. In particular, its larger spike
+field does not replace Classic's half-inch square. This is an explicit numeric
+completion profile, not a claim that Classic's missing insert was acquired.
+
+Existing weapons with matching mechanical signatures can derive that radius
+without rewriting their resources or saved fields. An entered nonzero radius
+overrides the profile and is identified as an entered value. Unrecognized custom
+burst weapons require a verified radius before firing around exposed pedestrians;
+manual volleys reject before spending, and scheduled automatic fire skips with a
+report. This avoids inventing a radius from the burst flag alone.
+
+Classic p. 28 adds a separate d6 burst injury to exposed pedestrians in radius,
+including an otherwise directly hit pedestrian. This profile rolls per affected
+person, measures to the occupied square and uses the struck vehicle's first
+contact point as blast origin. Solid walls/vehicles and GM-recorded solid cover
+protect against the burst. A primary automatic pedestrian target uses its traced
+pose for this check; collateral targets currently use their phase-end positions.
+Each pod rocket retains its own burst, while vehicle handling still receives one
+combined direct-damage hazard. Reports include actual burst dice. Multi-person
+area sweeps and their defender-selected victims, grenade effects and mine burst
+interactions remain separate TODO work; these are not inferred from this profile.

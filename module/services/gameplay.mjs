@@ -26,9 +26,10 @@ import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting,pedestrianTarget} from "../rules/pedestrians.mjs";
 import {boardingAction,finishBoarding,finishIgnition} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
+import {burstSpecification} from "../rules/weapon-effects.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -165,6 +166,28 @@ function roadZones(scene,scale,state=encounter()) {
 }
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
+const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
+function burstCovered(scene,point,target,state,pose) {
+  if(["safe","peeking"].includes(target.actor.system.pedestrian?.cover))return true;
+  const shape=tokenPose(target);if(pose)shape.pose=pose;const distance=Math.hypot(shape.pose.x-point.x,shape.pose.y-point.y);if(distance<1e-8)return false;
+  const path=sweptPoses({...point,rotation:0},shape.pose).slice(1,-1);
+  for(const token of scene.tokens.contents)if(token.actor?.type==="vehicle") {
+    const body=tokenPose(token),polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+    if(path.some(pose=>overlaps(counterCorners(pose,1e-6,1e-6),polygon)))return true;
+  }
+  return CONFIG.Canvas.polygonBackends.sight.testCollision({x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{type:"sight",mode:"any"});
+}
+async function burstHits(scene,point,radius,state,{primary,pose}={}) {
+  const hits=[],reports=[],seen=new Set();
+  for(const token of exposedPedestrians(scene,state)) {
+    if(seen.has(token.actor.uuid))continue;
+    const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
+    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose))continue;
+    seen.add(token.actor.uuid);const damage=await roll("1d6");
+    hits.push({actorUuid:token.actor.uuid,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${token.actor.name}: burst ${rollReport("1d6",damage)}`);
+  }
+  return {hits,reports};
+}
 function pedestrianRoadKinds(token,state) {
   const shape=tokenPose(token);
   return new Set(roadZones(token.parent,shape.scale,state).filter(zone=>zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
@@ -437,8 +460,7 @@ async function advancePhase(user,payload) {
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   await assertMovementComplete(state);
-  await automaticFire(state);
-  const summaries = [];
+  const summaries=await automaticFire(state);
   while(state.pending.length) {
     const hit = state.pending[0], target = await fromUuid(hit.actorUuid);
     if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{cause:"weapon hit"}):await damageVehicle(target,hit,state));
@@ -513,7 +535,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
@@ -836,10 +858,16 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
   if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
-  if(data.kind==="projectedSpikes"&&!ground&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire or a ground square.");
   const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${point.x}, ${point.y})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
-  if(!ground&&(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id))throw new Error("Target another vehicle in the same scene.");
+  const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
+  if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
+  if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
+  if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
+  const radius=burstSpecification(data).radius;
+  if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
+  if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
   const first=tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
   const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const obscured=cloudDistance(first,impact,clouds);
@@ -849,11 +877,11 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   const origin=source.object?.center,destination=ground||automaticSolution?{x:impact.x*tokenPose(source).scale,y:impact.y*tokenPose(source).scale}:target.object?.center;
   if(origin&&destination&&CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
-  const side=ground?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
+  const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
   if(["top","underbody"].includes(side)&&payload.targetType!=="turret")throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
   const visible=sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90;
-  if(!ground&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
+  if(!ground&&!pedestrian&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
@@ -863,11 +891,12 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
   const sustained=data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
+  const offFacing=!ground&&!pedestrian&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const firerArc=facing(second,first),targetArc=facing(first,second);
-  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
+  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
   const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
@@ -876,15 +905,23 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   await weapon.update({...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,sustained+1)});
   if(energy)await actor.update({"system.power.value":actor.system.power.value-data.energyCost});
   if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  let damage=0;const hits=[];
+  let damage=0;const hits=[],burstReports=[];
   for(const attack of attacks)if(attack.hit&&!ground) {
     const result=await roll(data.damage);
-    const amount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
+    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+    if(radius) {
+      let point=impact;
+      if(!pedestrian) {
+        const shape=tokenPose(target),heading=Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI,ray={...first,rotation:heading};
+        const distance=rayIntersection(ray,counterCorners(second,shape.length,shape.width));if(Number.isFinite(distance))point=movementPreview(ray,{distance});
+      }
+      const burst=await burstHits(source.parent,point,radius,state,pedestrian?{primary:target.actor.uuid,pose:second}:{});hits.push(...burst.hits);burstReports.push(...burst.reports);
+    }
   }
   if(hits.length) {
-    if(data.rocketPod)hits.forEach((hit,index)=>{hit.controlAmount=index===hits.length-1?damage:0;});
+    if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
     state.pending.push(...hits);
     await saveEncounter(state);
   }
@@ -892,7 +929,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const scale=tokenPose(source).scale;
     await source.parent.createEmbeddedDocuments("Drawing",[{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}]);
   }
-  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.`;
+  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.${burstReports.length?` ${burstReports.join("; ")}; queued for phase end.`:""}`;
 }
 
 async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
@@ -909,21 +946,21 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
   for(const other of token.parent.tokens.contents) {
-    if(other.id===token.id||other.actor?.type!=="vehicle")continue;
+    if(other.id===token.id||!(other.actor?.type==="vehicle"||(other.actor?.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid))))continue;
     const shape=tokenPose(other);
-    for(const pose of [shape.pose,...(other.actor.system.turnState.trace??[])]) {
+    for(const pose of [shape.pose,...(other.actor.type==="driver"?other.actor.system.pedestrian.trace??[]:other.actor.system.turnState.trace??[])]) {
       const range=rayIntersection(ray,counterCorners(pose,shape.length,shape.width));
       if(Number.isFinite(range))candidates.push({target:other,pose,range});
     }
   }
   candidates.sort((a,b)=>a.range-b.range);
   const candidate=candidates[0],payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"body"};
-  if(!candidate)return {payload,reason:"no vehicle crossed the fixed firing line"};
+  if(!candidate)return {payload,reason:"no vehicle or pedestrian crossed the fixed firing line"};
   const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:source.x+Math.sin(angle)*candidate.range,y:source.y-Math.cos(angle)*candidate.range}};
   Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
   try {await fireWeapon(actor,payload,state,user,{automatic:true,validateOnly:true,automaticSolution:solution});}
   catch(error) {
-    if(!/cloud blocks|wall blocks|blocks the firing line/.test(error.message))throw error;
+    if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover/.test(error.message))throw error;
     return {payload,reason:error.message};
   }
   return {payload,solution};
@@ -938,6 +975,7 @@ async function fireAutomaticShot(actor,weapon,plan,state,user) {
 }
 
 async function automaticFire(state) {
+  const reports=[];
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
@@ -950,13 +988,15 @@ async function automaticFire(state) {
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
+      if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
       if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;
       const plan=await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid);
-      await fireAutomaticShot(actor,weapon,plan,state,game.user);
+      reports.push(await fireAutomaticShot(actor,weapon,plan,state,game.user));
     }
   }
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
+  return reports;
 }
 
 async function assertMovementComplete(state) {

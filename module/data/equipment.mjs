@@ -59,6 +59,13 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
 
+// Classic's public PDF omits its table insert. Adopt only these matching
+// entries' radii from Compendium 2e (1990), printed p. 34 / PDF p. 35.
+for(const [key,radius]of Object.entries({cannon:2,recoilless:2,antiArmor:2,rocket:2,lightRocket:1,mediumRocket:1,miniRocket:0.5,rocketPod:2,microLauncher:1,launcher:2})) {
+  PRESETS[key].system.burstRadius=radius;
+  PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:"compendium-2e-1990",page:34,fields:["burstRadius"]}];
+}
+
 for(const [key,name,kind,cost,capacity,page,weight,spaces]of [
   ["aimComputer","Station aim processor","aimingComputer",1000,1,58,0,0],
   ["precisionAimComputer","Precision station aim processor","aimingComputer",4000,2,58,0,0],

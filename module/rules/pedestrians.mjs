@@ -7,6 +7,10 @@ import {phaseStamp} from "./hazards.mjs";
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
 export const representedOnFoot=(system,participating=false)=>system.onFoot!==false&&(participating||Boolean(system.pedestrian?.encounter));
+export function pedestrianTarget(system) {
+  const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover");
+  return {blocked:cover==="safe",modifier:cover==="peeking"?-2:data.prone?(cover==="rubble"?-5:-1):0};
+}
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
 export function pedestrianSpeed(system) {

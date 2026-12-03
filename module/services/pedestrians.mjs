@@ -4,6 +4,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
+import {choice} from "../rules/validation.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
 export async function startPedestrian(actor,state) {
@@ -24,6 +25,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to perform the action.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false)throw new Error("Start an encounter including this pedestrian first.");
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("The phase has changed; refresh before acting.");
+  if(action==="personalCover") {
+    if(!user.isGM)throw new Error("The GM records scene cover.");
+    const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");await actor.update({"system.pedestrian.cover":cover});return `${actor.name}: ${cover} cover recorded.`;
+  }
   if(actor.system.health.value<2)throw new Error("This character cannot act.");
   if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
   const data=foundry.utils.deepClone(actor.system.pedestrian??{});
