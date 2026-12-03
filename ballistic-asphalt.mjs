@@ -3,6 +3,7 @@ import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/dat
 import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
 import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
+import {initializeActorCounter,normalizeVehicleCounter} from "./module/services/counters.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
@@ -23,6 +24,5 @@ Hooks.once("init", () => {
 Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor};
 });
-Hooks.on("preCreateActor",(actor,data)=>{
-  if(actor.type==="vehicle")actor.updateSource({img:"systems/ballistic-asphalt/assets/vehicle.svg",prototypeToken:{name:data.name,actorLink:true,width:0.5,height:1,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg"}}});
-});
+Hooks.on("preCreateActor",initializeActorCounter);
+Hooks.on("preCreateToken",normalizeVehicleCounter);

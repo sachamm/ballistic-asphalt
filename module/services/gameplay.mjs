@@ -13,6 +13,7 @@ import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
+import {resizeVehicleCounters} from "./counters.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -282,6 +283,7 @@ async function buildVehicle(actor,state) {
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
+  await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
 }
 

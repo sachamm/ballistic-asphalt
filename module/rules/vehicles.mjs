@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
+import {finite} from "./validation.mjs";
 
 export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
+export function counterSize(body,gridDistance=15) {
+  finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
+  return {width:7.5/gridDistance,height:(vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+}
 export function drivingAbility(design,person) {
   const family=vehicleFamily(design.body);
   const key=family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";

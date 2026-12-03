@@ -230,8 +230,14 @@ Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
 ram-face restriction and expanded side arcs. Identical front/side trike weapons
 can link against a target in the common front arc. Opposite-side and rear targets
-remain outside inappropriate mounts. Sidecars, rider hits, counter sizing and
+remain outside inappropriate mounts. Sidecars, rider hits and
 the remaining family-specific damage/movement rules are still outstanding.
+
+Classic pp. 5 and 11 use half-inch square cycle counters, with a cycle replacing
+the front half of the ordinary car counter. Creation and design recalculation
+now normalize physical counter dimensions at 15 feet per tabletop inch, adjusting
+for the scene's grid distance. Recalculation keeps the counter center fixed and
+preserves custom artwork. The included cycle SVG is original geometric artwork.
 
 Self-service repair parts use Classic p. 52: armor's $50 per repaired point with
 the Classic material cost multiplier, and component repair bills of 10% for one

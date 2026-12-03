@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {drivingAbility,vehicleArc,wheelPositions} from "../module/rules/vehicles.mjs";
+import {drivingAbility,vehicleArc,wheelPositions,counterSize} from "../module/rules/vehicles.mjs";
+import {initializeActorCounter,normalizeVehicleCounter,resizeVehicleCounters} from "../module/services/counters.mjs";
 import {construction} from "../module/rules/construction.mjs";
 
 test("cycles and regular trikes use Cyclist while reversed trikes use Driver",()=>{
@@ -12,6 +13,30 @@ test("cycles and regular trikes use Cyclist while reversed trikes use Driver",()
   assert.equal(drivingAbility({body:"cycleLight"},{health:{value:3},driving:5}).penalty,3);
   assert.equal(drivingAbility({body:"midsize"},{health:{value:3},driving:-1}).penalty,2);
   person.health.value=2;assert.equal(drivingAbility({body:"cycleLight"},person).skill,0);
+});
+
+test("counter footprints preserve tabletop size across scene grid distances",()=>{
+  assert.deepEqual(counterSize("cycleLight"),{width:0.5,height:0.5});
+  assert.deepEqual(counterSize("trikeHeavy"),{width:0.5,height:1});
+  assert.deepEqual(counterSize("midsize",30),{width:0.25,height:0.5});
+  assert.throws(()=>counterSize("midsize",0),/Scene grid/);
+});
+
+test("counter creation initializes cycle art and uses the destination scene's scale",()=>{
+  let actorUpdate,tokenUpdate;
+  const actor={type:"vehicle",system:{design:{body:"cycleLight"}},updateSource:data=>{actorUpdate=data;}};
+  initializeActorCounter(actor,{name:"Cycle"});assert.equal(actorUpdate.prototypeToken.height,0.5);assert.match(actorUpdate.img,/cycle.svg$/);
+  normalizeVehicleCounter({actor,parent:{grid:{distance:30}},updateSource:data=>{tokenUpdate=data;}});
+  assert.deepEqual(tokenUpdate,{width:0.25,height:0.25});
+});
+
+test("recalculation resizes active counters around their centers while retaining custom art",async()=>{
+  let actorUpdate,tokenUpdate;
+  const token={x:100,y:200,width:0.5,height:1,texture:{src:"custom.svg"},parent:{grid:{size:100,distance:15}},update:async data=>{tokenUpdate=data;}};
+  const actor={system:{design:{body:"cycleLight"}},img:"custom.svg",getActiveTokens:()=>[token],update:async data=>{actorUpdate=data;}};
+  await resizeVehicleCounters(actor);
+  assert.equal(actorUpdate["prototypeToken.height"],0.5);assert.equal(actorUpdate.img,undefined);
+  assert.deepEqual(tokenUpdate,{width:0.5,height:0.5,x:100,y:225});assert.equal(tokenUpdate["texture.src"],undefined);
 });
 
 test("trike side weapons include the front arc but keep their distinct opposite-side limits",()=>{

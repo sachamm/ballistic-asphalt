@@ -43,6 +43,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   support alone does not establish complete gameplay support.
 - [x] Select Cyclist/Driver by vehicle configuration, persist untrained handling
   penalties, use trike side/front firing arcs and links, and place reversed-trike wheels correctly.
+- [x] Use square cycle counters and scale vehicle footprints to the scene grid;
+  recalculate around token centers and preserve custom artwork.
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
 - [x] Add sourced component repair, one-time jury-rigging, armor repair and
   component salvage, with recorded service time and inventory; remove free repair/refill from design recalculation.
