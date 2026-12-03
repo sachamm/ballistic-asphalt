@@ -7,6 +7,7 @@ import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
+import {personalCarryLimit} from "../rules/personal-armor.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -15,7 +16,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(actor.system.personalOperation?.encounter)throw new Error("Finish reloading before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
-  if(personalLoad(actor.items.contents)>6)throw new Error("Reduce this loadout to six GE before firing.");
+  if(personalLoad(actor.items.contents)>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   let carrier,role;
   if(foot) {

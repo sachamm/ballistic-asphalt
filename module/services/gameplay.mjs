@@ -34,6 +34,8 @@ import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
 import {meleeAttack} from "./melee.mjs";
+import {wearPersonalArmor} from "./personal-armor.mjs";
+import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -338,7 +340,7 @@ async function damageVehicle(actor, hit, state) {
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+person.system.bodyArmor.value,mortal:true,impactProtection:protectedCrew(installed,person.id)}));
+  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system)}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -359,7 +361,7 @@ async function damageVehicle(actor, hit, state) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
     update[`system.armor.${opposite}.value`]=far.plastic;update[`system.armor.${opposite}.metal`]=far.metal;
   }
-  const itemUpdates = [];
+  const itemUpdates = [],injuryReports=[];
   for (const change of result.changes) {
     const [kind,id] = change.id.split(":");
     if (kind === "item") {
@@ -369,7 +371,7 @@ async function damageVehicle(actor, hit, state) {
     }
     if (kind === "crew") {
       const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
-      await injurePerson(person,received,state,{cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
+      injuryReports.push(await injurePerson(person,received,state,{physicalImpact:Boolean(hit.collision),cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
   }
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
@@ -385,7 +387,7 @@ async function damageVehicle(actor, hit, state) {
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver=vehicleDriver(actor,state);
   const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
-  return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}`;
+  return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 
 async function buildVehicle(actor,state) {
@@ -437,7 +439,7 @@ async function startEncounter(user) {
     await refreshHandlingEquipment(actor);
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
     const ability=awake?driverAbility(actor,driver):{skill:0,penalty:0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
-    const reflex = awake?reflexBonus((await roll("1d6")).total,ability.skill):0;
+    const reflex = awake?reflexBonus((await roll("1d6")).total,ability.skill-personalReflexPenalty(driver.system)):0;
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty})});
   }
   await saveEncounter(state);
@@ -490,7 +492,7 @@ async function advancePhase(user,payload) {
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
-      for(const person of occupants(actor,state))await injurePerson(person,1,state,{cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded});
+      for(const person of occupants(actor,state))summaries.push(await injurePerson(person,1,state,{vehicleFire:!fire.exploded,cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded}));
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
@@ -543,6 +545,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
+  if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
@@ -834,7 +837,7 @@ async function resolveCrash(actor,payload,state,user) {
     const dice=ramDice(Math.abs(actor.system.speed));
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
     await damageVehicle(actor,{side:"top",amount:Math.floor(damage*damageModifier(designFor(actor).weight)),collision:true},state);
-    for(const person of occupants(actor,state))await injurePerson(person,1,state,{bypassArmor:true,cause:"vault landing"});
+    for(const person of occupants(actor,state))await injurePerson(person,1,state,{physicalImpact:true,cause:"vault landing"});
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
   await actor.update({"system.turnState.special":null});

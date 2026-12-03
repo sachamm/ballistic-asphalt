@@ -3,22 +3,26 @@ import {injury,medicalStatus,firstAidEligibility,firstAid,recovery} from "../rul
 import {characterSkill} from "../rules/characters.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {resting} from "../rules/pedestrians.mjs";
+import {protectedPersonalInjury} from "../rules/personal-armor.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false}={}) {
-  const result=injury({health:person.system.health.value,armor:person.system.bodyArmor.value,amount,bypassArmor});
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false}={}) {
+  const protectionRoll=!bypassArmor&&vehicleFire&&person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0?(await new Roll("1d6").evaluate()).total:null;
+  const protectedHit=protectedPersonalInjury(person.system,amount,{bypassArmor,physicalImpact,vehicleFire,fireRoll:protectionRoll??6});
+  const result=injury({health:person.system.health.value,armor:person.system.bodyArmor.value,...protectedHit});
   const medical=copy(person.system.medical);
   if(fatal){result.health=Math.min(-1,result.health);result.armor=0;}
   if(result.loss>0||fatal) {
     medical.responsive=false;medical.carriedDays=0;
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
-    medical.log=[...(medical.log??[]),{action:"injury",cause,amount,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   }
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null)medical.log=[...(medical.log??[]),{action:"injury",cause,amount,applied:protectedHit.amount,protectionRoll,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
-  return `${person.name}: ${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
+  const worn=person.items.get(person.system.wornArmor);if(worn?.system.kind==="personalArmor")await worn.update({"system.durability.value":result.armor});
+  return `${person.name}: ${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
 export async function expireMedical(state) {
@@ -35,7 +39,7 @@ export async function expireMedical(state) {
 export async function medicalAction(patient,action,payload,state,user,roll) {
   if(patient?.type!=="driver"||!patient.testUserPermission(user,"OWNER"))throw new Error("Own the character record to record treatment.");
   if(!user.isGM)throw new Error("The GM resolves injuries, treatment access and recovery time.");
-  if(action==="injurePerson")return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,cause:"GM damage"});
+  if(action==="injurePerson")return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,physicalImpact:payload.physicalImpact===true,cause:payload.physicalImpact?"GM fall or collision":"GM damage"});
   const medical=copy(patient.system.medical);
   if(action==="endResponsiveness") {
     if(!medical.responsive)throw new Error("This casualty is not temporarily responsive.");

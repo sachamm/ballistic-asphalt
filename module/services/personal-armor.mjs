@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {personalLoad} from "../rules/personal-equipment.mjs";
+import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
+import {choice} from "../rules/validation.mjs";
+export async function wearPersonalArmor(actor,payload,state,user) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change worn armor.");
+  if(state.active)throw new Error("Change worn body armor between encounters.");
+  const armor=payload.itemId?actor.items.get(payload.itemId):null;
+  if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
+  const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
+  if(personalLoad(actor.items.contents)>personalCarryLimit({...actor.system,bodyArmorType:type}))throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
+  const prior=actor.items.get(actor.system.wornArmor);
+  if(prior&&prior.id===armor?.id)throw new Error("This armor is already worn.");
+  if(prior)await prior.update({"system.durability":{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}});
+  else if(actor.system.bodyArmor.max>0)await actor.createEmbeddedDocuments("Item",[{name:"Previously recorded body armor",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",system:{personal:true,kind:"personalArmor",armorProtection:actor.system.bodyArmorType||"legacy",ge:0,durability:{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}}}]);
+  await actor.update({"system.wornArmor":armor?.id??"","system.bodyArmorType":type,"system.bodyArmor":{value:armor?.system.durability.value??0,max:armor?.system.durability.max??0}});
+  return `${actor.name}: ${armor?`${armor.name} worn with ${armor.system.durability.value}/${armor.system.durability.max} armor DP`:"body armor removed"}; previous armor condition preserved.`;
+}

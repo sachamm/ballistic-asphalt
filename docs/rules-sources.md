@@ -885,3 +885,34 @@ projectors skip with a report and can be switched off/reconfigured; they cannot
 block the phase or silently invent a firing distance. Turrets retain the ordinary
 automatic-fire prohibition. Wall tests use document coordinates even when the
 token has no rendered canvas object.
+
+## Worn personal body armor
+
+Rendered Classic p. 46 supplies the three-DP/$250 standard, six-DP/$1,500 heavy,
+six-DP/$2,000 impact, and concealed three-/six-DP base prices of $750/$5,000.
+Concealed heavy armor keeps the heavy armor penalties but has no fire/gas
+protection. These are stored equipment records with explicit between-encounter
+wear/remove actions; only one body armor profile is worn. The character's armor
+resource remains authoritative while worn, and damage synchronizes the stored
+Item. Removing/re-equipping never refills it. Earlier untyped armor is preserved
+as a legacy stored record when first replaced, with its actual saved condition.
+Unworn armor represents stored equipment; no unsourced in-combat donning time
+or transport bulk is invented. Existing untyped resources retain standard armor
+behavior until an explicit profile is chosen.
+
+Heavy, impact and concealed heavy armor reduce carrying capacity to five GE,
+running/sprint speed by five mph, and the driver reflex roll by one. Their bulk
+penalties remain until removal even when armor DP is exhausted. The separate
+p. 44 fixed crawling schedule is retained. Intact heavy armor makes an actual
+d6 vehicular-fire check each turn: 1–3 prevents that exposure, 4–6 applies it.
+This does not extend its fire protection to oil or other weapon hits.
+
+Standard, heavy and concealed body armor do not absorb falls/collisions. Intact
+impact armor halves such injury before its armor resource; the profile rounds
+this half down. When depleted it loses that protection. Vehicle interior layer
+accounting applies this reduction once and forwards the pre-armor personal share
+to injury resolution, so overkill and overflow are neither lost nor doubled.
+An impact-seat/harness reduction remains separate and precedes body impact
+armor. GM injury controls now identify physical-impact damage explicitly.
+Spiked armor, armored vests, fireproof suits and the gas/vision interactions
+remain separate workflows and are not implied by these five armor presets.

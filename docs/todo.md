@@ -103,8 +103,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   extended-clip bulk, actual spare inventory and adjacent-helper timing.
 - [x] Add personal beam/magnetic weapons, separate internal/pack power and
   ammunition, shared pack capacity, paid clips and recorded GM recharge rulings.
-- [ ] Complete protective/carried gear,
-  melee attacks and grenade flight/fuses; ordinary firearms do not cover these.
+- [x] Add worn standard/heavy/impact/concealed body armor, preserved condition,
+  carrying/running/reflex penalties, impact protection and actual heavy-armor fire rolls.
+- [ ] Complete suits, carried/medical gear, blades and grenade flight/fuses;
+  ordinary firearms and body armor do not cover these.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.

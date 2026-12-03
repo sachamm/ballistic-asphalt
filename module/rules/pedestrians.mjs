@@ -3,6 +3,7 @@ import {characterSkill} from "./characters.mjs";
 import {movementSchedule} from "./movement.mjs";
 import {finite,choice} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {personalSpeedPenalty} from "./personal-armor.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -13,17 +14,18 @@ export function pedestrianTarget(system) {
 }
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
+export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
 export function pedestrianSpeed(system) {
-  const data=system.pedestrian??{},base=Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running")));
+  const data=system.pedestrian??{},base=normalRunningSpeed(system);
   if(system.health.value<2||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?5:0;
   if(data.prone)return 0;
-  return data.pace==="sprint"?Math.min(25,base+5):Math.min(base,data.speed??base);
+  return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
 export function pedestrianAllowance(system,state) {
   const data=system.pedestrian??{};
   if(system.health.value<2||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
-  if(data.pace==="crawl")return data.prone&&[2,4].includes(state.phase)?0.25:0;
+  if(data.pace==="crawl")return pedestrianSpeed(system)>0&&data.prone&&[2,4].includes(state.phase)?0.25:0;
   return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
@@ -36,7 +38,7 @@ export function choosePace(system,{pace,speed},state) {
   if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
   if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
   if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
-  const base=Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running")));
+  const base=normalRunningSpeed(system);
   if(pace==="run"){finite(speed,"Running speed",{min:0,max:base});if(!Number.isInteger(speed/2.5))throw new Error("Running speeds use 2.5 mph steps.");}
   return {...data,pace,...(pace==="run"?{speed}:{}),...(pace==="rest"&&data.pace!=="rest"?{restPhases:0}:{})};
 }

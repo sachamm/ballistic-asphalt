@@ -2,6 +2,7 @@
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {choice} from "../rules/validation.mjs";
+import {personalCarryLimit} from "../rules/personal-armor.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -15,7 +16,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
     const clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard");
-    if(personalLoad([...actor.items.contents,clip])>6)throw new Error("The spare exceeds the six-GE carrying limit.");
+    if(personalLoad([...actor.items.contents,clip])>personalCarryLimit(actor.system))throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);
     if(action==="buyPersonalClip") {
       const funds=actor.system.campaign?.funds??0;if(funds<clip.system.cost)throw new Error(`Insufficient campaign funds; loaded spare costs $${clip.system.cost}.`);
       await actor.update({"system.campaign.funds":funds-clip.system.cost,"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalPurchase",name:clip.name,amount:-clip.system.cost}]});
@@ -32,10 +33,11 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(action==="removePersonal") {
     const item=actor.items.get(payload.itemId);if(!item?.system.personal)throw new Error("Choose a personal equipment record.");
+    if(item.id===actor.system.wornArmor)throw new Error("Remove worn armor before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);
-  if(personalLoad([...actor.items.contents,preset])>6)throw new Error("This loadout exceeds the six-GE carrying limit.");
+  if(personalLoad([...actor.items.contents,preset])>personalCarryLimit(actor.system))throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
   const price=personalLoadedPrice(preset);
   if(action==="buyPersonal") {
     const funds=actor.system.campaign?.funds??0;if(funds<price)throw new Error(`Insufficient campaign funds; loaded cost is $${price}.`);

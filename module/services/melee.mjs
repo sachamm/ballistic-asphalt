@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
 import {characterSkill} from "../rules/characters.mjs";
-import {pedestrianSpeed,pedestrianTarget,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,pedestrianTarget,resting,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {attackModifiers,attackResult} from "../rules/combat.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -14,7 +14,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(["sprint","crawl"].includes(data.pace))throw new Error("Finish sprinting or crawling before melee.");
   if(actor.system.lastFired===key&&!previous.count)throw new Error("This character has already used this turn's firing action.");
   if(previous.count>=arts.attacks)throw new Error("No melee attacks remain this turn.");
-  const moved=data.movementTurn===key?data.turnMoved??0:0,budget=data.movementTurn===key?data.turnBudget:Math.min(25,12.5+2.5*Math.max(0,characterSkill(actor.system,"running")))/10;
+  const moved=data.movementTurn===key?data.turnMoved??0:0,budget=data.movementTurn===key?data.turnBudget:normalRunningSpeed(actor.system)/10;
   if(moved>budget/2+1e-8)throw new Error("This character moved more than half the turn's movement allowance.");
   await assertMovementComplete(state);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);

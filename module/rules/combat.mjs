@@ -78,10 +78,11 @@ export function damageLayers(amount, layers, { collision = false, selections = [
     let overflow = 0;
     selected.forEach((component, i) => {
       finite(component.value, "Component durability", { min: 0, integer: true });
-      const received=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
+      const raw=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
+      const received=collision&&component.impactArmor?Math.floor(raw/2):raw;
       const loss = Math.min(component.value, received);
       changes.push({ id: component.id, value: component.value - loss });
-      events.push({ id: component.id, loss,...(component.mortal?{received}:{}) }); overflow += received - loss;
+      events.push({ id: component.id, loss,...(component.mortal?{received:raw}:{}) }); overflow += received - loss;
     });
     amount = overflow;
   }

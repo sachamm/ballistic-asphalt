@@ -143,6 +143,45 @@ test("personal loadout setup and paid purchases enforce bulk, money and ownershi
   token(p,0,400,0);canvas.scene=scene;await command("start");await assert.rejects(command("removePersonal",p,{itemId:p.items[0].id}),/between encounters/);
 });
 
+test("worn body armor preserves damage through removal and re-equipping without free repair",async()=>{
+  const p=driver("Armor wearer");p.system.campaign={funds:300,log:[]};game.actors.push(p);await command("buyPersonal",p,{preset:"bodyArmor"});const armor=p.items[0];assert.equal(p.system.campaign.funds,50);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,3);
+  await command("injurePerson",p,{amount:2});assert.equal(p.system.bodyArmor.value,1);assert.equal(armor.system.durability.value,1);await assert.rejects(command("removePersonal",p,{itemId:armor.id}),/Remove worn armor/);
+  await command("wearPersonalArmor",p);assert.equal(p.system.bodyArmor.value,0);assert.equal(armor.system.durability.value,1);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,1);assert.equal(p.system.health.value,3);assert.equal(p.system.campaign.funds,50);
+  await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{}},observer),/Own/);
+});
+
+test("replacing legacy recorded armor preserves its condition as a stored record",async()=>{
+  const p=driver("Legacy armor wearer");p.system.bodyArmor={value:2,max:3};game.actors.push(p);await command("setupPersonal",p,{preset:"impactArmor"});const armor=p.items[0];await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.items.length,2);const legacy=p.items[1];assert.equal(legacy.name,"Previously recorded body armor");assert.deepEqual(legacy.system.durability,{value:2,max:3});
+  await command("wearPersonalArmor",p,{itemId:legacy.id});assert.equal(p.items.length,2);assert.equal(p.system.bodyArmor.value,2);assert.equal(p.system.bodyArmorType,"legacy");
+});
+
+test("heavy personal armor cannot be worn with six GE or accept added gear beyond five",async()=>{
+  const p=driver("Loaded armor wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"heavyAntiVehicleRifle"});const weapon=p.items[0];await command("setupPersonal",p,{preset:"smg"});const smg=p.items[1];await command("setupPersonal",p,{preset:"improvedArmor"});const armor=p.items[2];await assert.rejects(command("wearPersonalArmor",p,{itemId:armor.id}),/five-GE/);assert.equal(p.system.bodyArmor.value,0);
+  await command("removePersonal",p,{itemId:smg.id});await command("wearPersonalArmor",p,{itemId:armor.id});await assert.rejects(command("setupPersonal",p,{preset:"rifle"}),/5-GE/);await command("setupPersonalClip",p,{itemId:weapon.id,clipType:"standard"});assert.equal(p.items.at(-1).system.ge,0.5);
+});
+
+test("ordinary personal armor bypasses GM fall damage and impact armor halves and absorbs it until depleted",async()=>{
+  const p=driver("Falling character");game.actors.push(p);await command("setupPersonal",p,{preset:"bodyArmor"});await command("wearPersonalArmor",p,{itemId:p.items[0].id});await command("injurePerson",p,{amount:1,physicalImpact:true});assert.equal(p.system.health.value,2);assert.equal(p.system.bodyArmor.value,3);
+  await command("setupPersonal",p,{preset:"impactArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});await command("injurePerson",p,{amount:13,physicalImpact:true});assert.equal(p.system.bodyArmor.value,0);assert.equal(armor.system.durability.value,0);assert.equal(p.system.health.value,2);await command("injurePerson",p,{amount:1,physicalImpact:true});assert.equal(p.system.health.value,1);
+});
+
+for(const impact of [false,true])test(`vehicle collision penetration respects ${impact?"impact":"ordinary"} personal armor exactly once`,async()=>{
+  const p=driver("Protected occupant"),a=vehicle("Unarmored side",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:impact?"impactArmor":"bodyArmor"});await command("wearPersonalArmor",p,{itemId:p.items[0].id});a.system.armor.left.value=0;await command("start");
+  const report=await command("damage",a,{side:"left",amount:12,collision:true});assert.equal(p.system.health.value,impact?3:-3);assert.equal(p.system.bodyArmor.value,3);assert.equal(p.items[0].system.durability.value,3);if(impact)assert.match(report,/impact-adjusted injury 3/);
+});
+
+test("heavy personal armor subtracts one from the actual driver reflex roll",async()=>{
+  const p=driver("Bulky driver"),a=vehicle("Car",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:"improvedArmor"});await command("wearPersonalArmor",p,{itemId:p.items[0].id});
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=6;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
+  await command("start");assert.equal(a.system.reflex,1);await assert.rejects(command("wearPersonalArmor",p),/between encounters/);
+});
+
+for(const protection of [true,false])test(`improved personal armor ${protection?"protects from":"fails its check against"} an actual burning-vehicle exposure`,async()=>{
+  const p=driver("Armored driver"),a=vehicle("Burning car",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:"improvedArmor"});await command("wearPersonalArmor",p,{itemId:p.items[0].id});await command("build",a);await command("start");a.system.burning=true;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=protection?3:4;this.dice=[{results:[{result:this.total,active:true}]}];}return this;}};
+  saved.phase=5;const report=await command("next");assert.match(report,new RegExp(`armor fire protection 1d6 ${protection?3:4}`));assert.equal(p.system.bodyArmor.value,protection?6:5);assert.equal(p.items[0].system.durability.value,protection?6:5);assert.equal(p.system.health.value,3);
+});
+
 test("trained melee makes its sourced number of adjacent strikes without point-blank or personal-fire skill bonuses",async()=>{
   const p=driver("Martial character"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};p.system.campaign={skills:[{key:"martialArts",level:2}],log:[]};q.system.bodyArmor.value=10;game.actors.push(p,q);const foot=token(p,0,400,0),target=token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"lightPistol"});await command("start");target.x=foot.x+25;target.y=foot.y;
   const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=6;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
