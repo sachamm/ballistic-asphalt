@@ -2037,6 +2037,9 @@ test("authenticated command initiator is checked instead of trusting a claimed c
   for(let i=0;i<10&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(flags.status,"failed");assert.equal(car.items.length,0);assert.match(message.content,/own/);
 });
+test("gameplay registration runs during init before the current user and world are hydrated",()=>{
+  game.user=null;game.world=null;assert.doesNotThrow(()=>registerGameplay());game.user=gm;
+});
 test("two registered GM clients with stale pending messages do not duplicate equipment setup",async()=>{
   const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator"),oldStorage=Object.getOwnPropertyDescriptor(globalThis,"localStorage"),values=new Map();let queued=Promise.resolve();
   Object.defineProperty(globalThis,"navigator",{configurable:true,value:{locks:{request(name,task){const run=queued.then(task);queued=run.catch(()=>{});return run;}}}});
