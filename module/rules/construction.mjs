@@ -17,7 +17,7 @@ export const PLANTS = {
 };
 export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12] };
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
-const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
+export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 export function performance(power, weight) {
   nonnegative(power, "Power factors"); finite(weight, "Weight", { min: Number.EPSILON });

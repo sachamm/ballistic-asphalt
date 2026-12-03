@@ -232,3 +232,18 @@ ram-face restriction and expanded side arcs. Identical front/side trike weapons
 can link against a target in the common front arc. Opposite-side and rear targets
 remain outside inappropriate mounts. Sidecars, rider hits, counter sizing and
 the remaining family-specific damage/movement rules are still outstanding.
+
+Self-service repair parts use Classic p. 52: armor's $50 per repaired point with
+the Classic material cost multiplier, and component repair bills of 10% for one
+missing point, 30% for two, 50% for three, continuing in 20-point percentage
+increments. Doing the work oneself removes one third of that bill. Each p. 41
+repair attempt charges the difference between the remaining before/after repair
+bills, rounded in cents, so multiple one-point repairs do not repeat the complete
+bill or accumulate cent drift. Power plants use their actual design price; ammo
+is excluded and fitted magazine hardware is included. Funds are checked before
+rolling; successful work pays for restored points, while failed work records time
+without an unspecified parts-loss charge. Rental/garage fees and negotiated
+discounts remain explicit campaign transactions. The zero-armor case follows
+p. 52's armor repair procedure; the destroyed-component restriction on p. 41 is
+retained for weapons and other components. Later-edition armor repair multipliers
+are not substituted into Classic.

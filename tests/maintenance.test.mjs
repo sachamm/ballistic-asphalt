@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {maintenanceAttempt,serviceDifficulty,restoreDurability} from "../module/rules/maintenance.mjs";
+import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost} from "../module/rules/maintenance.mjs";
 
 test("repair skill, tools and time follow the dedicated repair chart",()=>{
   assert.equal(maintenanceAttempt({difficulty:"trivial",dice:2}).success,true);
@@ -11,6 +11,16 @@ test("repair skill, tools and time follow the dedicated repair chart",()=>{
   assert.equal(maintenanceAttempt({skill:3,difficulty:"hard",dice:7}).minutes,30);
   assert.equal(maintenanceAttempt({skill:2,difficulty:"hard",dice:9,tools:"mini"}).success,false);
   assert.equal(maintenanceAttempt({skill:2,difficulty:"hard",dice:9,wounded:true}).success,false);
+});
+
+test("self-repair parts use the difference between remaining repair bills without rounding drift",()=>{
+  const first=repairPartsCost({value:1,max:3,originalCost:1000});assert.equal(first.cost,133.33);
+  const last=repairPartsCost({value:2,max:3,originalCost:1000});assert.equal(last.cost,66.67);
+  assert.equal(first.cost+last.cost,200);
+  assert.deepEqual(repairPartsCost({value:0,max:5,armor:true}),{restored:3,cost:100});
+  assert.equal(repairPartsCost({value:3,max:5,armor:true}).cost,66.67);
+  assert.equal(repairPartsCost({value:0,max:5,armor:true,armorMultiplier:2}).cost,200);
+  assert.throws(()=>repairPartsCost({value:1,max:3}),/price/);
 });
 
 test("restoration distinguishes armor, damaged components and one-time jury-rigging",()=>{

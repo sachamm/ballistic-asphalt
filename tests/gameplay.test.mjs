@@ -75,6 +75,7 @@ test("recalculating a built vehicle preserves damage, ammunition and power",asyn
 
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
   const weapon=await gun(car);weapon.system.durability.value=1;
   const payload={operation:"repair",target:weapon.id,person:person.id,tools:"basic"};
   await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
@@ -317,6 +318,7 @@ test("a pod rolls each rocket separately, with misses contributing no damage",as
 
 test("pod damage destroys live rockets permanently even after repairing its structure",async()=>{
   const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);
+  a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
   await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];a.system.armor.front.value=0;
   await command("damage",a,{side:"front",amount:1});
   assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
@@ -339,8 +341,30 @@ test("paid pod replacement supplies six new rockets and preserves the spent pod 
 
 test("a fully depleted armor facing can be repaired without restoring other facings",async()=>{
   const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);a.system.armor.front.value=0;
+  a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:"armor:front",person:p.id,tools:"basic"});
   assert.equal(a.system.armor.front.value,3);assert.equal(a.system.armor.rear.value,20);
+  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].cost,100);
+});
+
+test("repair funding is checked before the roll, and failed repairs spend time without charging parts",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);const weapon=await gun(a);weapon.system.durability.value=1;
+  const payload={operation:"repair",target:weapon.id,person:p.id,tools:"basic"};
+  await assert.rejects(command("service",a,payload),/Repair parts require/);assert.equal(a.system.service,undefined);
+  a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
+  await command("service",a,payload);assert.equal(a.system.service.funds,66.67);assert.equal(a.system.service.log[0].cost,133.33);
+  weapon.system.kind="laser";await command("service",a,payload);
+  assert.equal(a.system.service.funds,66.67);assert.equal(a.system.service.minutes,60);
+  assert.equal(a.system.service.log[1].cost,0);assert.equal(a.system.service.log[1].success,false);
+});
+
+test("power-unit repair pricing uses the designer's original price rather than its zero-cost bookkeeping Item",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
+  const plant=a.items.find(item=>item.system.kind==="plant");plant.system.durability.value--;
+  a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
+  await command("service",a,{operation:"repair",target:plant.id,person:p.id,tools:"garage"});
+  assert.equal(plant.system.durability.value,plant.system.durability.max);
+  assert.equal(a.system.service.funds,1866.67);assert.equal(a.system.service.log[0].cost,133.33);
 });
 
 test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{

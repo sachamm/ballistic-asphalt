@@ -6,6 +6,16 @@ const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,1
 const DIFFICULTIES = ["trivial","easy","medium","hard","veryHard"];
 const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
 
+export function repairPartsCost({value,max,armor=false,armorMultiplier=1,originalCost=0}) {
+  finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
+  finite(originalCost,"Original component price",{min:0});finite(armorMultiplier,"Armor price multiplier",{min:Number.EPSILON});
+  if(value>max)throw new Error("Current durability exceeds its installed value.");
+  if(!armor&&originalCost===0)throw new Error("Record the original component price before repairing it.");
+  const missing=max-value,restored=Math.min(missing,armor?3:1);
+  const quote=damage=>Math.round((armor?damage*50*armorMultiplier:(damage?2*damage-1:0)*originalCost/10)*2/3*100);
+  return {restored,cost:(quote(missing)-quote(missing-restored))/100};
+}
+
 export function maintenanceAttempt({skill=-1,difficulty,tools="basic",dice,wounded=false}) {
   finite(skill,"Mechanic level",{min:-1,max:3,integer:true});
   choice(difficulty,DIFFICULTIES,"service difficulty");choice(tools,Object.keys(TOOLS),"tools");

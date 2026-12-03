@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "../rules/validation.mjs";
-import {maintenanceAttempt,serviceDifficulty,restoreDurability} from "../rules/maintenance.mjs";
-import {FACINGS} from "../rules/construction.mjs";
+import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost} from "../rules/maintenance.mjs";
+import {FACINGS,PLANTS,ARMOR} from "../rules/construction.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
 
@@ -45,12 +45,19 @@ export async function performService(actor,payload,state,user,roll,designFor) {
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
+  if(action==="repair") {
+    if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
+    const originalCost=armor?0:item.system.kind==="plant"?PLANTS[actor.system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const armorMultiplier=ARMOR[actor.system.design.armorType][0];
+    cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    if(service.funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
+  }
   const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
   const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:armor?`${side} armor`:item.name,mechanicId:person.id,cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
   if(attempt.success) {
-    service.funds-=cost;
+    service.funds=Math.round((service.funds-cost)*100)/100;
     if(action==="replaceDisposable") {
       if(pending) {
         await item.update({name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}});
