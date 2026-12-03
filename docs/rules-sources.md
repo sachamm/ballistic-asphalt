@@ -476,4 +476,18 @@ That overflow is an explicit Classic armor interpretation, also consistent with
 the Compendium's separate armored-hub description, not an imported hub profile.
 Enemy tire attacks now produce their normal damage hazard as well as any distinct
 tire-loss consequence. Burning erodes guard plastic armor rather than its status
-marker. Retractable actuators and guard repair remain separate follow-up work.
+marker. Guard repair remains separate follow-up work.
+
+Paired shroud actuators implement retractable wheelguards on Classic p. 58:
+$250, 50 lb and one space per pair, in addition to both guards' armor. A pair
+contains opposite wheels on one axle, with the trike axle restrictions from
+p. 54. The initial raised/retracted position is configured between encounters.
+Raising or retracting consumes one eligible crew member's firing action and
+completes five phases later, preserving its old protection and HC until then.
+This uses a full elapsed turn from the declaration phase as the explicit timing
+interpretation of one second. The saved deadline survives reconnect/restart;
+a newly initialized encounter clears an unfinished old encounter's operation
+while retaining the last completed position. Unavailable pairs cancel without
+moving a surviving guard. Removing actuators between encounters restores their
+former guards to fixed raised positions. All removals now use the authenticated
+ownership-checked command and retain pending-replacement service locks.

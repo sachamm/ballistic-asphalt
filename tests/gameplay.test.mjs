@@ -35,6 +35,16 @@ function vehicle(name,person){return new Document("vehicle",name,{design:{body:"
 function token(actor,x,y,rotation){const data={id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x,y,rotation,width:0.5,height:1,testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
 function command(action,actor,payload={}){return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);}
+async function retractableGuards(actor,{raised=true}={}) {
+  const guards=[];
+  for(const corner of ["front-left","front-right"]) {
+    await command("preset",actor,{preset:"wheelguard"});const guard=actor.items.at(-1);guards.push(guard);
+    await command("configureWheelguard",actor,{itemId:guard.id,corner,plastic:5,metal:0});
+  }
+  await command("preset",actor,{preset:"guardActuator"});const actuator=actor.items.at(-1);
+  await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
+  return {guards,actuator};
+}
 function roadDrawing(data) {
   const drawing={id:`road${++sequence}`,...structuredClone(data),
     getFlag(scope,key){return this.flags?.[scope]?.[key];},
@@ -267,6 +277,48 @@ test("reflective metal guards use armor penetration while exposed mines bypass t
   roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
   await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(guard.system.guardArmor.value,1);assert.equal(a.system.tires[0].value,6);
+});
+
+test("retracting a pair consumes a firing action and changes protection only after five phases",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  const {guards,actuator}=await retractableGuards(a);await gun(a);const weapon=a.items.find(item=>item.type==="weapon");await command("build",a);await command("start");
+  await command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false});
+  assert.equal(p.system.lastFired,`${saved.id}:1`);assert.equal(actuator.toObject().system.guardOperation.raised,false);
+  await assert.rejects(command("automatic",a,{itemId:weapon.id,person:p.id}),/already acted/);
+  for(let i=0;i<4;i++)await command("next");
+  assert(guards.every(guard=>guard.system.guardRaised));assert.equal(a.system.handlingClass,2);
+  await command("next");assert(guards.every(guard=>!guard.system.guardRaised));assert.equal(a.system.handlingClass,3);assert.deepEqual(actuator.system.guardOperation,{});
+  await command("damage",a,{tire:0,amount:1,wheelDamage:true});assert.equal(a.system.tires[0].value,8);assert.equal(guards[0].system.guardArmor.value,5);
+  await command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:true});
+  for(let i=0;i<5;i++)await command("next");assert(guards.every(guard=>guard.system.guardRaised));assert.equal(a.system.handlingClass,2);
+});
+
+test("invalid or unavailable retractable pairs reject before consuming the crew action",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  const {guards,actuator}=await retractableGuards(a);await command("build",a);await command("start");
+  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:true}),/already in/);assert.equal(p.system.lastFired,"");
+  guards[0].system.durability.value=0;
+  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/destroyed wheelguard/);assert.equal(p.system.lastFired,"");
+  guards[0].system.durability.value=1;actuator.system.durability.value=0;
+  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/disabled/);assert.equal(p.system.lastFired,"");
+});
+
+test("a missing guard cancels pending deployment and a fresh encounter clears stale operations",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  const {guards,actuator}=await retractableGuards(a);await command("build",a);await command("start");
+  await command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false});await a.deleteEmbeddedDocuments("Item",[guards[0].id]);
+  let result;for(let i=0;i<5;i++)result=await command("next");assert.match(result,/cancelled/);assert.equal(guards[1].system.guardRaised,true);assert.deepEqual(actuator.system.guardOperation,{});
+  actuator.system.guardOperation={encounter:saved.id,at:999,raised:false};await command("end");await command("start");assert.deepEqual(actuator.system.guardOperation,{});assert.equal(guards[1].system.guardRaised,true);
+});
+
+test("removing an actuator restores fixed guards and still honors ownership and service locks",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  const {guards,actuator}=await retractableGuards(a,{raised:false});await command("build",a);assert.equal(a.system.handlingClass,3);
+  await assert.rejects(execute({action:"removeEquipment",actorUuid:a.uuid,payload:{itemId:actuator.id}},observer),/own/);
+  a.system.service={funds:0,minutes:0,log:[],salvaged:[],replacements:[{itemId:actuator.id}]};
+  await assert.rejects(command("removeEquipment",a,{itemId:actuator.id}),/pending replacement/);
+  a.system.service.replacements=[];await command("removeEquipment",a,{itemId:actuator.id});
+  assert.equal(a.items.get(actuator.id),undefined);assert(guards.every(guard=>guard.system.guardRaised));assert.equal(a.system.handlingClass,2);
 });
 
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{

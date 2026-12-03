@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {wheelguardConstruction,wheelguardProfile,wheelguardIntercept} from "../module/rules/wheelguards.mjs";
+import {wheelguardConstruction,wheelguardProfile,wheelguardIntercept,wheelguardPair} from "../module/rules/wheelguards.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 
@@ -32,4 +32,18 @@ test("construction charges each guard and applies one front HC penalty",()=>{
   const cycle=structuredClone(left);cycle.system.guardCorner="front";
   const cycleBase=construction({body:"cycleHeavy",plant:"cycle4"}),protectedCycle=construction({body:"cycleHeavy",plant:"cycle4",items:[cycle]});
   assert.equal(protectedCycle.weight-cycleBase.weight,10);assert.equal(protectedCycle.handlingClass,cycleBase.handlingClass);
+});
+
+test("retractable actuators charge per complete axle pair and reject crossed axles",()=>{
+  const guards=["front-left","front-right"].map((corner,index)=>({_id:`g${index}`,type:"component",system:{...structuredClone(PRESETS.wheelguard.system),guardCorner:corner,guardConfigured:true}}));
+  const actuator={...structuredClone(PRESETS.guardActuator),system:{...PRESETS.guardActuator.system,guardMembers:["g0","g1"]}};
+  const base=construction({items:guards}),pair=construction({items:[...guards,actuator]});
+  assert.equal(pair.cost-base.cost,250);assert.equal(pair.weight-base.weight,50);assert.equal(pair.usedSpaces-base.usedSpaces,1);assert.equal(pair.valid,true);
+  assert.equal(wheelguardPair(guards,["g0","g1"],{body:"midsize"}).length,2);
+  guards[1].system.guardCorner="rear-right";
+  assert.throws(()=>wheelguardPair(guards,["g0","g1"],{body:"midsize"}),/one axle/);
+  assert.throws(()=>wheelguardPair(guards,["g0","g0"],{body:"midsize"}),/two different/);
+  guards[1].system.guardCorner="front-right";
+  assert.throws(()=>wheelguardPair(guards,["g0","g1"],{body:"trikeHeavy",reversed:false}),/cannot carry/);
+  assert.equal(wheelguardPair(guards,["g0","g1"],{body:"trikeHeavy",reversed:true}).length,2);
 });

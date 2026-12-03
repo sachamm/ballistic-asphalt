@@ -1,6 +1,6 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
-import {wheelguardConstruction} from "./wheelguards.mjs";
+import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -89,6 +89,13 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors];
+  const actuatedGuards=[];
+  for(const item of items.filter(item=>(item.system??item).kind==="guardActuator"&&(item.system??item).location!=="cargo")) {
+    const data=item.system??item;
+    try{wheelguardPair(items.map(item=>({...item,system:item.system??item})),data.guardMembers,{body,reversed});actuatedGuards.push(...data.guardMembers);}catch(error){errors.push(error.message);}
+    if((data.quantity??1)!==1)errors.push("Record each actuator pair as a separate item.");
+  }
+  if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheelguard cannot belong to two actuator pairs.");
   if(new Set(guardCorners).size!==guardCorners.length)errors.push("Install only one wheelguard at each wheel position.");
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");

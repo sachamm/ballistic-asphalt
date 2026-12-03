@@ -34,6 +34,10 @@ const assignedAim=new ComponentData({...PRESETS.precisionSingleComputer.system,a
 assert.deepEqual(new ComponentData(assignedAim.toObject()).toObject(),assignedAim.toObject());
 const configuredLink=new ComponentData({...PRESETS.smartLink.system,linkMembers:["weapon-one","weapon-two"],linkAimedWeapon:"weapon-two"});
 assert.deepEqual(new ComponentData(configuredLink.toObject()).toObject(),configuredLink.toObject());
+const retractingPair=new ComponentData({...PRESETS.guardActuator.system,guardMembers:["guard-left","guard-right"],guardOperation:{encounter:"test",at:9,raised:false}});
+assert.deepEqual(new ComponentData(retractingPair.toObject()).toObject(),retractingPair.toObject());
+retractingPair.updateSource({guardOperation:new foundry.data.operators.ForcedReplacement({})});
+assert.deepEqual(retractingPair.guardOperation,{});
 const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,max:9,missing:true,wheelLost:true}]});
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);

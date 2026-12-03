@@ -27,3 +27,14 @@ export function wheelguardIntercept(design,corner,dice) {
   finite(dice,"Wheelguard interception die",{min:1,max:6,integer:true});
   return dice<=wheelguardProfile(design,corner).interception;
 }
+
+export function wheelguardPair(items,ids,design) {
+  if(!Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2)throw new Error("Choose two different wheelguards for the retractable pair.");
+  const guards=ids.map(id=>items.find(item=>(item.id??item._id)===id));
+  if(guards.some(item=>!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"||!item.system.guardConfigured))throw new Error("Choose installed, configured wheelguards.");
+  const corners=guards.map(item=>item.system.guardCorner).sort();
+  if(!["front","rear"].some(axle=>corners[0]===`${axle}-left`&&corners[1]===`${axle}-right`))throw new Error("A retractable pair must cover the left and right wheels of one axle.");
+  const family=vehicleFamily(design.body);
+  if(family==="cycle"||(family==="trike"&&corners[0].startsWith(design.reversed?"rear":"front")))throw new Error("This wheel location cannot carry a retractable pair.");
+  return guards;
+}

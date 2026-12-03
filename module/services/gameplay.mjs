@@ -18,7 +18,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS,aerodynamicDifficulty} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
-import {interceptWheelguard,burnWheelguards} from "./wheelguards.mjs";
+import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -322,6 +322,7 @@ async function startEncounter(user) {
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const actor of actors) {
     await settleDependents(actor);
+    await finishGuardOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
     const driver = crewActor(actor,null,"driver");
     const ability=driverAbility(actor,driver),handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
@@ -389,6 +390,7 @@ async function advancePhase(user,payload) {
   Object.assign(state,nextPhase(state),{movementStarted:false});
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState.deceleration;
+    if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(scheduled&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
@@ -434,6 +436,8 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
+  if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
+  if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
@@ -464,6 +468,11 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
+  if(action==="deployGuardPair") {
+    const person=crewActor(actor,payload.person,"driver");
+    if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
+    return deployGuardPair(actor,payload,state,person);
+  }
   if(action==="speed") {
     if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
     if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");

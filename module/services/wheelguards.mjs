@@ -1,7 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
+import {workingWheelguards,wheelguardIntercept,wheelguardPair} from "../rules/wheelguards.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+
+const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
+function actuatorFor(actor,id) {
+  const item=actor.items.get(id);
+  if(!item||item.system.kind!=="guardActuator"||item.system.location==="cargo")throw new Error("Choose an installed pair of shroud actuators.");
+  return item;
+}
+
+export async function configureGuardPair(actor,payload,state) {
+  if(state.active)throw new Error("Configure retractable wheelguards between encounters.");
+  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design);
+  if(typeof payload.raised!=="boolean")throw new Error("Choose the pair's initial position.");
+  if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheelguard already belongs to another actuator pair.");
+  const old=(item.system.guardMembers??[]).filter(id=>!payload.members.includes(id)&&actor.items.get(id)?.system.kind==="wheelguard");
+  await actor.updateEmbeddedDocuments("Item",[...old.map(_id=>({_id,"system.guardRaised":true})),...guards.map(guard=>({_id:guard.id,"system.guardRaised":payload.raised}))]);
+  await item.update({"system.guardMembers":payload.members,"system.guardOperation":clearOperation()});await refreshHandlingEquipment(actor);
+  return `${item.name}: pair configured ${payload.raised?"raised":"retracted"}.`;
+}
+
+export async function deployGuardPair(actor,payload,state,person) {
+  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);
+  if(item.system.durability.value<=0)throw new Error("The shroud actuators are disabled.");
+  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheelguard before operating this pair.");
+  if(typeof payload.raised!=="boolean")throw new Error("Choose raise or retract.");
+  if(item.system.guardOperation?.encounter)throw new Error("This pair is already moving.");
+  if(guards.every(guard=>guard.system.guardRaised===payload.raised))throw new Error("This pair is already in that position.");
+  if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
+  await item.update({"system.guardOperation":new foundry.data.operators.ForcedReplacement({encounter:state.id,at:phaseStamp(state)+5,raised:payload.raised})});
+  await person.update({"system.lastFired":`${state.id}:${state.turn}`});
+  return `${item.name}: ${payload.raised?"raising":"retracting"}; completes in five phases.`;
+}
+
+export async function finishGuardOperations(actor,state,{reset=false}={}) {
+  const results=[];
+  for(const item of actor.items.filter(item=>item.system.kind==="guardActuator"&&item.system.guardOperation?.encounter)) {
+    const operation=item.system.guardOperation;
+    if(reset||operation.encounter!==state.id){await item.update({"system.guardOperation":clearOperation()});continue;}
+    if(operation.at>phaseStamp(state))continue;
+    let guards;
+    try{if(item.system.location==="cargo"||item.system.durability.value<=0)throw new Error("actuators unavailable");guards=wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);}catch{results.push(`${item.name}: movement cancelled because its pair is unavailable.`);}
+    if(guards){await actor.updateEmbeddedDocuments("Item",guards.map(guard=>({_id:guard.id,"system.guardRaised":operation.raised})));results.push(`${item.name}: ${operation.raised?"raised":"retracted"}.`);}
+    await item.update({"system.guardOperation":clearOperation()});
+  }
+  await refreshHandlingEquipment(actor);return results;
+}
+
+export async function removeEquipment(actor,itemId,state) {
+  if(state.active)throw new Error("Remove equipment between encounters.");
+  const item=actor.items.get(itemId);if(!item)throw new Error("Choose installed equipment.");
+  if(actor.system.service?.replacements?.some(replacement=>replacement.itemId===itemId))throw new Error("Finish the pending replacement installation first.");
+  if(item.system.kind==="guardActuator")await actor.updateEmbeddedDocuments("Item",(item.system.guardMembers??[]).filter(id=>actor.items.get(id)?.system.kind==="wheelguard").map(_id=>({_id,"system.guardRaised":true})));
+  await actor.deleteEmbeddedDocuments("Item",[itemId]);await refreshHandlingEquipment(actor);
+  return `${item.name} removed from ${actor.name}.`;
+}
 
 export async function interceptWheelguard(actor,index,hit,roll) {
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===actor.system.tires[index].corner);
