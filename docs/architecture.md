@@ -1,38 +1,52 @@
 # Architecture
 
-Target Foundry VTT v14 with native ES modules. No compilation or third-party
-runtime dependencies are required for the initial scaffold.
+Target Foundry VTT v14 with native ES modules and no compilation or external
+runtime dependencies. The first rules profile is Classic (2014).
 
-- `system.json`: Foundry package manifest and document type declarations.
-- `ballistic-asphalt.mjs`: lifecycle hooks, model and sheet registration.
-- `module/data-models/`: typed persisted state for vehicles, drivers, weapons,
-  and components. These are initial bookkeeping schemas, not finished construction
-  rules. Add explicit migrations before changing the meaning of saved fields.
-- `module/sheets/`: ApplicationV2 sheets with Foundry document form submission.
-- `module/rules/`: future deterministic calculations with plain input/output data.
-  Keep Foundry globals, random rolls, chat, and document mutation outside this layer.
-- `templates/`, `styles/`, `lang/`: presentation and localization.
-- `scripts/`: development checks.
+- system.json declares package identity, assets and document types.
+- ballistic-asphalt.mjs registers lifecycle hooks, models, sheets and the practice menu.
+- module/data-models contains persisted vehicle, driver, weapon and component schemas.
+- module/rules contains deterministic functions with no Foundry globals.
+- module/services/gameplay.mjs coordinates authenticated commands, dice, document
+  updates, scene geometry, phase-end damage and encounter state.
+- module/sheets, templates, styles and lang contain presentation.
+- module/data/equipment.mjs contains neutral presets with original names and bare mechanics.
+- assets contains original geometric SVG artwork.
+- scripts contains source checks, installed-core validation, staging and ZIP packaging.
 
 Vehicle Actors own installed weapon/component Items. Driver Actors remain
-independent records. Crew assignments and mounting rules are future work; do not
-embed duplicate driver statistics in a vehicle. Numeric fields start at zero as
-empty bookkeeping values, not as legal vehicle or character defaults.
+independent and are assigned by ID. Crew statistics have one authoritative copy.
+The designer counts the selected power unit; its generated component is excluded
+from duplicate construction totals. Saved schemas are additive from 0.0.1;
+check-foundry.mjs verifies that scaffold state survives normalization.
 
-Sheet inputs go through Foundry's document update mechanism. Rule services will
-calculate proposed state transitions; Foundry-facing actions will validate ownership
-and persist them. Never maintain a second authoritative vehicle state in the UI.
+Shared actions are submitted as chat commands. The active GM serializes them and
+checks the authenticated hook initiator's permissions. A claimed message author
+is not trusted for authorization. Keep one GM resolver session open. Document
+updates and the world encounter setting provide persistence; multiple document
+updates are not a single database transaction. Pending/running/failed chat states
+make incomplete actions visible rather than silently replaying them.
 
-The first rules profile is intended to cover Classic. The original Pocket Box and
-Deluxe variants need explicit edition decisions and separate profiles where their
-procedures differ. Do not silently mix tables or assumptions across editions.
+Movement uses counter centers in tabletop inches, north at rotation zero and
+clockwise-positive angles. Scene coordinates are converted using 15 feet per
+inch. Configure scene grid distance in feet. Pure rules return outcomes; the
+service persists them through Foundry document APIs.
 
-## API references
+Attack results are queued until phase end. All declared attacks can resolve even
+if an earlier queued hit disables the attacker. Construction, crew changes and
+refilling are restricted to time between encounters. A GM can explicitly waive
+movement or apply adjudicated damage. Collision counter positioning remains GM-led.
+
+Pocket Box and Deluxe variations require explicit profiles rather than silently
+changing Classic mechanics. Publisher references remain outside Git and packages.
+
+API references:
 
 - https://foundryvtt.com/article/system-development/
 - https://foundryvtt.com/api/v14/classes/foundry.abstract.TypeDataModel.html
 - https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActorSheetV2.html
 - https://foundryvtt.com/api/v14/classes/foundry.applications.api.DocumentSheetV2.html
+- https://foundryvtt.com/api/v14/classes/foundry.documents.ChatMessage.html
 
-The manifest declares minimum version 14. Add a verified version only after an
-actual Foundry smoke test on that build.
+Minimum Foundry version is 14. Verification metadata is added only after a live
+smoke test on the stated build, not from passing isolated core/rules checks.

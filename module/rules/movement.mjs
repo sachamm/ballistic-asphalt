@@ -44,13 +44,16 @@ export function changeSpeed({ speed, target, acceleration, topSpeed, changed = f
   return { speed: target, changed: true, ...braking(Math.max(0, -difference)) };
 }
 
-export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, reverse = false, road = 0 }) {
-  choice(kind, ["straight", "bend", "drift", "swerve", "pivot"], "maneuver");
+export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, skid = 0.25, reverse = false, road = 0 }) {
+  choice(kind, ["straight", "bend", "drift", "swerve", "pivot", "controlledSkid", "controlledSwerve"], "maneuver");
   finite(angle, "Angle", { min: -360, max: 360 }); finite(road, "Road modifier", { integer: true });
   let difficulty = 0;
-  if (["bend", "swerve"].includes(kind)) {
+  if (["bend", "swerve", "controlledSkid", "controlledSwerve"].includes(kind)) {
     if (Math.abs(angle) > 90 || angle === 0) throw new RangeError("Bends require an angle greater than zero and at most 90 degrees.");
-    difficulty = Math.ceil(Math.abs(angle) / 15) + (kind === "swerve" ? 1 : 0);
+    difficulty = Math.ceil(Math.abs(angle) / 15) + (["swerve","controlledSwerve"].includes(kind) ? 1 : 0);
+  }
+  if(["controlledSkid","controlledSwerve"].includes(kind)) {
+    finite(skid,"Controlled skid",{min:0.25,max:1});if(!Number.isInteger(skid*4))throw new RangeError("Skids use quarter-inch steps.");difficulty+=skid*4;
   }
   if (kind === "drift") {
     finite(Math.abs(drift), "Drift", { min: Number.EPSILON, max: 0.5 });
@@ -69,6 +72,7 @@ export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { 
       throw new Error("This maneuver requires an ordinary one-inch move; pivots require 5 mph and a quarter-inch move.");
     }
     if (kind !== "pivot" && Math.floor(allowance) - spent < 1) throw new Error("The fractional move must remain straight.");
+    if(kind==="pivot"&&(spent!==0||allowance!==0.5))throw new Error("A pivot replaces the complete half-move.");
   }
-  return { allowance, spent: clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
+  return { allowance, spent: kind==="pivot"?allowance:clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
 }

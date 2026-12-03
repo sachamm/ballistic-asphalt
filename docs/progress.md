@@ -61,3 +61,16 @@ service with a document adapter; it is not a multiplayer browser test.
 
 Added a settings menu that creates original practice vehicles, drivers and an
 arena. The source license remains undecided at the user's request.
+
+## Local release preparation
+
+Prepared version 0.1.0 with a quick start, change notes, architecture and test
+instructions, native ZIP packaging and SHA-256 output. Archive integrity and
+the exclusion of reference files were checked independently with Python zipfile.
+The manifest now also passes Foundry's installed BaseSystem schema validator.
+Controlled skids and mount-aligned road markers were added during the review.
+
+All 26 behavioral tests, source checks, installed-core checks and reference-text
+comparison pass. Browser layout, actual GM/player persistence and reconnects
+remain unverified until the user activates the isolated Foundry instance. No
+verified build, public release, source license or remote publication is claimed.

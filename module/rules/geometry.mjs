@@ -20,8 +20,8 @@ export function movementPreview(pose, { kind = "straight", distance = 1, angle =
   for (const value of [pose.x, pose.y, pose.rotation, angle, drift]) finite(value, "Geometry value");
   nonnegative(distance, "Distance");
   finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
-  let result = translate(pose, (reverse ? -1 : 1) * distance, kind === "drift" ? drift : kind === "swerve" ? -Math.sign(angle) * 0.25 : 0);
-  if (["bend", "swerve", "pivot"].includes(kind)) result = turnAtCorner(result, angle, length, width, reverse);
+  let result = translate(pose, (reverse ? -1 : 1) * distance, kind === "drift" ? drift : ["swerve","controlledSwerve"].includes(kind) ? -Math.sign(angle) * 0.25 : 0);
+  if (["bend", "swerve", "pivot", "controlledSkid", "controlledSwerve"].includes(kind)) result = turnAtCorner(result, angle, length, width, reverse);
   return result;
 }
 

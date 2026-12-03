@@ -1,0 +1,79 @@
+# Quick start
+
+Ballistic Asphalt is an independent Classic vehicle-combat implementation for
+Foundry v14. The first implementation supports a car duel and construction
+calculations for cars, cycles and trikes. Keep your rules reference available for
+adjudication and options beyond the implemented controls.
+
+## Start a practice encounter
+
+1. Create a disposable Foundry world using Ballistic Asphalt.
+2. Open Game Settings → Configure Settings → Ballistic Asphalt → Create practice
+   scene. The menu adds two original cars, two drivers and an empty arena.
+3. Open either vehicle sheet and select **Start scene encounter**. An active GM
+   resolves shared gameplay commands. All participating vehicles need a driver.
+4. At the start of a phase, set a new speed if desired. A vehicle can change speed
+   once per turn. Resolve faster vehicles' movement first.
+5. Select an owned token. Choose a maneuver and distance, then use **Preview
+   movement** and **Commit movement**. Rotation zero faces the top of the map;
+   positive turn/drift values go right. Fractional movement remains straight,
+   except for a pivot at 5 mph.
+   Controlled skids add a quarter-inch-step distance to a bend or swerve; use the
+   pending-crash control to perform the skid on the next movement phase.
+6. After movement, target the opposing token using Foundry's target tool. Choose
+   a firer, exposed facing and target part, then fire from the equipment list.
+7. The GM uses **Resolve damage & next phase** after movement is complete. Attacks
+   declared in that phase resolve together; a target may return fire before its
+   pending damage is applied. Use **Waive remaining movement** for adjudicated
+   exceptions rather than bypassing the phase budget.
+8. Repeat through phase five. Handling recovery, automatic fire and fire effects
+   are processed at the turn boundary. End the encounter after pending attacks
+   have resolved.
+
+## Design a vehicle
+
+Create a vehicle Actor and a driver Actor. In the vehicle sheet, choose body,
+chassis, suspension, plant, tires and armor type. Set **Maximum** plastic armor
+and **Metal installed** on each facing. Assign the driver, any gunners and
+passengers. Add preset equipment or drag your own weapon/component Items onto
+the vehicle. Open each installed Item to set its mount and resource values.
+
+The designer counts fully loaded ammunition, crew, armor, equipment, mounting
+limits, cargo, power, space, weight and budget. **Build, repair & refill vehicle**
+applies a valid design, restores installed armor/equipment, creates tires and the
+power unit, and refills ammunition and power. Rebuilding is available between
+encounters. Keep one power unit component; its construction cost and weight are
+already counted by the selected plant.
+
+Fixed weapon mounts are `front`, `rear`, `left`, or `right`. Use `turret` only
+with an installed rotating mount of sufficient capacity. Equipment normally uses
+location `equipment`; cargo uses `cargo`; a power unit may use `frontPlant` or
+`rearPlant`. Custom weapons accept a number or `Nd6` formula with an optional
+integer modifier, such as `2d6+1`. All descriptive notes are user-authored.
+
+Give identical weapons on the same mount the same nonempty **Linked fire group**
+to fire them with one crew action. A link adds $50 to construction. Each gun rolls
+and spends ammunition separately. Automatic fire is toggled from the equipment
+row during an encounter and costs a crew action. Fixed guns fire at turn end;
+automatic dispensers place a marker during movement phases.
+
+## Adjudication and persistence
+
+The GM damage tool applies a known amount to the chosen facing. Collision tools
+calculate impact damage, speed changes and control consequences; the GM positions
+the counters at contact and performs conforming movement. A pending crash is
+resolved with its dedicated control before normal maneuver selection resumes.
+
+Road markers are native Foundry drawings. Mines and spikes test contact, oil
+increases maneuver difficulty, smoke/paint affect firing lines, and paint contact
+temporarily hinders aiming. The GM can inspect or remove a marker with Foundry's
+drawing tools.
+
+Gameplay state is stored in Actor/Item documents and a world encounter setting.
+Commands appear in chat with pending, completed or failed status. Ownership is
+checked against the authenticated requesting user. Keep one active GM resolver
+session open. If it disconnects mid-command, inspect the saved records and chat
+before retrying; cross-document updates are not an atomic database transaction.
+
+The source license remains undecided. This is a development build; live browser
+and multiplayer verification are recorded separately in development.md.

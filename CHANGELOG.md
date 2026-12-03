@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0 — development
+
+- Original Classic movement, handling, control, attack, damage, collision and
+  construction engines with focused behavioral tests.
+- Persistent Foundry vehicle, driver and equipment records; crew and mounting;
+  phase tracking, movement previews, simultaneous attack resolution and chat results.
+- Armor and internal damage, ammunition and power, individual tires, fire,
+  linked/automatic weapons and road hazards.
+- Vehicle designer, original practice cars/arena and original geometric SVG assets.
+- Additive schema checks, copied-prose scan, isolated runtime staging and a local
+  installable archive with a checksum.
+- Foundry 14.370 core model/template checks pass. Licensed browser and multiplayer
+  smoke tests remain pending activation of the isolated test instance.
+
+## 0.0.1
+
+- Initial repository, manifest, record schemas and development plan.

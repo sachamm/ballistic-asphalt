@@ -369,6 +369,10 @@ export async function execute({action,actorUuid,payload={}},user) {
     await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation):"";
+    if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
+      const index=payload.skid*4-1;
+      await actor.update({"system.turnState.crash":{kind:"skid",total:0,distance:payload.skid,deceleration:[0,5,5,10][index],tireDamage:["0","0","1","2"][index],firePenalty:[-1,-3,-6,null][index],followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true}});
+    }
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase. ${control}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
@@ -552,6 +556,8 @@ async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target?.actor||target.actor.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Choose another vehicle in this scene.");
+  const sourceShape=tokenPose(source),targetShape=tokenPose(target);
+  if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0),ramplateB:target.actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0)};
   const initial=collisionResult(input),damage=await roll(initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0");
   const result=collisionResult({...input,damageRoll:damage.total});
@@ -563,10 +569,14 @@ async function collide(actor,payload,state,user) {
 }
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user) {
-  const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose}=tokenPose(token),kind=weapon.system.kind;
-  const center=movementPreview(pose,{distance:0.75,reverse:true});
+  const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
+  let mount=weapon.system.mount;if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
+  const stationary=actor.system.speed===0;
+  const forward=mount==="rear"?-(length/2+0.5):mount==="front"?length/2+(stationary?0.5:-0.5):stationary?0:-0.5;
+  const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
+  const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   const ttl={smoke:60,paint:1,oil:0,mine:0,spikes:0}[kind];
-  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/2,y:center.y*scale-scale/4,rotation:token.rotation,shape:{type:"r",width:scale,height:scale/2},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",mine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind,created:state.turn,expires:ttl?state.turn+ttl:0,checked:[]}}}}]);
+  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",mine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind,created:state.turn,expires:ttl?state.turn+ttl:0,checked:[]}}}}]);
   await weapon.update({"system.ammunition.value":weapon.system.ammunition.value-1,"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;
