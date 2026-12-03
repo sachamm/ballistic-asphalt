@@ -474,3 +474,38 @@ Logs contained the initial viewport warning and the two intended action
 rejections, with no additional script/model errors. Automated tests separately
 cover burst cover, automatic pedestrian traces, assisted launcher reloads and
 interrupted operations; those are not claimed as live checks in this record.
+## Personal protection, energy, melee and automatic ground fire — December 3
+
+Staged `325ced2` after cold backup `regression-world-before-protection-325ced2`.
+Created a new disposable Protection test character through Foundry's UI, with
+its actual thirty starting points allocated to Martial Arts +2. Setup inventory
+contained a personal beam rifle, carried power pack, impact body armor and fire
+suit: five/five GE while wearing the armor, two internal beam shots and full pack.
+
+- GM five-point fall damage consumed two impact-armor points, preserving three
+  health. Removing/re-wearing retained 4/6 armor. Thirty explicitly elapsed
+  GM environmental-fire exposures consumed no armor. Removing/re-wearing the
+  suit retained those thirty; exposures 31–39 still did no damage, and 40 consumed
+  one armor point. A three-point direct flame hit consumed one further armor
+  point. Reconnecting retained 2/6 armor and forty suit exposure turns.
+- Placed its new occupied-square counter immediately north of Footwork test.
+  Actual beam attack rolls four and eight, with explicit +20 test modifiers,
+  each rolled four damage. The first consumed an internal shot, 2→1. The second
+  used the selected pack, 100→95%, retaining the internal shot. Phase-end armor
+  on Footwork changed eighteen→ten; health remained three.
+- On the next turn, adjacent unarmed attacks rolled three and ten to hit.
+  Martial Arts supplied +1 accuracy and permitted two strikes. Damage dice three
+  and two both yielded zero injury after the fist/skill adjustments; reports
+  retained those results. The third strike rejected the exhausted allowance.
+- Added a setup projected-spike weapon to Maneuver test vehicle. Enabled its
+  fixed one-inch automatic ground distance using the seated Slate pilot. No
+  shot occurred during phases one–four. The turn-end attack rolled eight,
+  total fourteen versus seven, with zero skill/computer/sustained bonuses and
+  the +4 ground modifier. It placed a half-inch field and spent one round,
+  10→9. Reconnecting retained the one-inch configuration, enabled mode and nine
+  rounds. Switched automatic mode off and ended the encounter normally.
+
+Only the initial viewport warning and intended third-melee rejection appeared
+in client logs. All changes concern disposable test records. A following display
+cleanup rounds reported ground coordinates to three decimal places without
+altering their stored geometry.

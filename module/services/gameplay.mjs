@@ -878,7 +878,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
   if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
   const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
-  const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${point.x}, ${point.y})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
+  const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
