@@ -157,5 +157,30 @@ The sequence exposed an old crash surviving encounter initialization: Foundry
 merges ObjectField updates. Transient-state and crash replacements now use the
 v14 ForcedReplacement operator. Regression tests model recursive document merges;
 installed-core checks verify the operator on real VehicleData. Browser confirmation
-of the correction remains pending. Actor export did not yield a verified download
+is recorded below. Actor export did not yield a verified download
 and is not counted as a successful check.
+
+## December 3 creation and reset regression
+
+Staged `7bda843` into the same disposable runtime after stopping its identified
+process and making a cold world backup. This source staging superseded the
+development archive for these checks; these results do not describe an unchanged ZIP.
+
+- A new character's starting form rejected its default twenty-point selection.
+  Adding Personal weapons at base level completed thirty points, saved the three
+  purchased skills and free baseline skills, hid initialization and wrote history.
+  General points, funds and downtime remained zero.
+- On Slate, explicitly GM-set 100 mph and handling −6 forced a roll through a D6
+  hazard. Ending that fixture, setting speed zero and starting another encounter
+  removed the pending crash and allowed aimed fire. This tests initialization,
+  not the correctness of roll movement geometry.
+- A six-rocket pod fired with a disclosed +10 manual attack bonus for workflow
+  coverage. Six independent hit rolls queued six hits, emptied the launcher and
+  dealt 4+2+4+1+3+1=15 front damage at phase end. The target's armor absorbed it.
+  The encounter then ended normally. Replacement remains a separate check.
+- Browser errors were limited to the corrected initial minimum viewport and the
+  deliberately incomplete starting allocation. No unexpected system errors arose.
+
+The earlier cycle remains visible but was absent from the later participant count;
+that separate fixture discrepancy has not yet been diagnosed. The reset correction
+above was reproduced and verified on an included vehicle.
