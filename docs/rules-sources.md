@@ -408,3 +408,13 @@ sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
+
+The anti-lock brake controller uses rendered Classic p. 59 ($1,000, no weight
+or space). A working installed controller prevents tire wear from rapid braking.
+When braking creates a hazard, it reduces the combined adverse weather, gravel
+and oil modifier by one, never the base dry-road braking difficulty. This applies
+one reduction to the combined conditions rather than one per overlapping source.
+It does not reduce ordinary maneuver or enemy-fire hazards, or skid wear. Cargo
+and disabled controllers do not operate. All currently supported vehicle families
+are permitted; the stated oversized-vehicle exclusion must also be enforced when
+that separate family is introduced.

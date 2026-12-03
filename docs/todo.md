@@ -45,6 +45,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   roll immunity for internals and rounded-up half internal ram damage.
 - [x] Assign impact seats to pre-seated crew, persist harness state and halve
   only the protected occupant's collision/roll share; exclude cycles.
+- [x] Add anti-lock braking with rapid-deceleration tire protection and a D1
+  reduction to adverse road/oil modifiers during braking.
 - [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all

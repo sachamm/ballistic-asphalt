@@ -192,13 +192,15 @@ export async function previewMove(actor, payload, user = game.user) {
 }
 export function clearPreview() { game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true}={}) {
-  if(road&&difficulty>0)difficulty=Math.max(0,difficulty+conditionDifficulty(actor.system.conditions));
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false}={}) {
+  let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
     const geometry=tokenPose(token);
-    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)))difficulty+=2;
+    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)))environment+=2;
   }
+  if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
+  difficulty=Math.max(0,difficulty+environment);
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll: (await roll("1d6")).total});
   const update = {"system.handling": check.handling};
   let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
@@ -455,9 +457,9 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(!actor.items.some(item=>item.system.kind==="plant"&&item.system.durability.value>0))throw new Error("The power unit is destroyed or missing.");
     const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
     let summary="";
-    if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading);
+    if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading,{braking:true});
     await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
-    if(speed.tireDamage!=="0")await damageTires(actor,speed.tireDamage);
+    if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
   if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);

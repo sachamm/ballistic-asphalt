@@ -137,6 +137,37 @@ test("seat assignment rejects missing crew, duplicates, cycles and mid-encounter
   assert.equal(seat.system.seatHarness,true);
 });
 
+for(const [weather,expected]of [["dry",2],["heavyRain",1],["ice",-1]]) {
+  test(`anti-lock braking preserves rapid-braking tires and reduces adverse ${weather} conditions once`,async()=>{
+    const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+    await command("preset",a,{preset:"brakeControl"});await command("build",a);await command("start");a.system.speed=35;a.system.handling=9;
+    a.system.conditions={surface:"paved",weather,bank:"flat"};
+    await command("speed",a,{speed:0});
+    assert.equal(a.system.handling,expected);assert(a.system.tires.every(tire=>tire.value===9));
+  });
+}
+
+test("anti-lock controllers leave normal hazards unchanged and cargo or disabled gear cannot stop tire wear",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"brakeControl"});const controller=a.items[0];await command("build",a);await command("start");
+  a.system.conditions={surface:"gravel",weather:"heavyRain",bank:"flat"};a.system.handling=9;
+  await command("hazard",a,{difficulty:1});assert.equal(a.system.handling,5);
+  for(const location of ["cargo","equipment"]) {
+    controller.system.location=location;if(location==="equipment")controller.system.durability.value=0;
+    saved.turn++;a.system.speed=35;a.system.handling=9;
+    await command("speed",a,{speed:0});
+  }
+  assert(a.system.tires.every(tire=>tire.value===5));
+});
+
+test("anti-lock braking reduces combined oil and weather by one without reducing base difficulty",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"brakeControl"});await command("build",a);await command("start");a.system.speed=20;a.system.handling=9;
+  a.system.conditions={surface:"paved",weather:"heavyRain",bank:"flat"};
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  await command("speed",a,{speed:5});assert.equal(a.system.handling,5);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

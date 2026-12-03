@@ -2,7 +2,7 @@
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,"rollCage","safetySeat"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,"rollCage","safetySeat","brakeControl"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 
 export function protectedInterior(amount,{cage=false,cause=""}={}) {
