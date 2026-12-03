@@ -92,9 +92,9 @@ function personalItemGroups(document) {
 }
 function personalEquipmentRows(document) {
   return document.items.filter(item=>item.system.personal).map(item=>{
-    const data=item.system,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id;
+    const data=item.system,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
     const resource=armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
-    return {id:item.id,name:item.name,ge:data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,worn,resource,weapon:item.type==="weapon",rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!data.disposable&&!data.personalBeam,ready:data.durability.value>0,doubleBarrel:data.doubleBarrel,
+    return {id:item.id,name:item.name,ge:data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,worn,resource,weapon:item.type==="weapon",rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!data.disposable&&!data.personalBeam,ready:data.durability.value>0,doubleBarrel:data.doubleBarrel,
       spares:document.items.filter(clip=>["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===data.personalProfile&&clip.system.ammunition.value>0).map(clip=>({value:clip.id,label:`${clip.name} · ${clip.system.ammunition.value} rounds`}))};
   });
 }
@@ -138,6 +138,7 @@ function recordSheet(Base) {
         removeWornArmor: function() {return this._command("wearPersonalArmor");},
         wearFireSuit: function(event,target) {return this._command("wearFireSuit",{itemId:target.dataset.itemId});},
         removeFireSuit: function() {return this._command("wearFireSuit");},
+        changePortableKit: function(event,target) {return this._command("changePortableKit",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
         buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
@@ -328,7 +329,7 @@ function recordSheet(Base) {
         personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)} loaded`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document):[],
-        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of reloading remain; other actions are unavailable.`:null,
+        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?"changing the medical kit":"reloading"} remain; other actions are unavailable.`:null,
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,

@@ -35,6 +35,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     const item=actor.items.get(payload.itemId);if(!item?.system.personal)throw new Error("Choose a personal equipment record.");
     if(item.id===actor.system.wornArmor)throw new Error("Remove worn armor before removing its loadout record.");
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
+    if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);

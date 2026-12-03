@@ -48,7 +48,7 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
 }
 export async function finishPersonalReload(person,state,{tokenPose,reset=false}={}) {
-  const operation=person.system.personalOperation??{};if(!operation.encounter||operation.owner!==person.uuid)return;
+  const operation=person.system.personalOperation??{};if(operation.kind==="portableKit"||!operation.encounter||operation.owner!==person.uuid)return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   const helper=operation.helper?await fromUuid(operation.helper):null;
   let report;

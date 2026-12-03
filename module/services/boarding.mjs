@@ -15,7 +15,7 @@ function crewMember(vehicle,person) {if(!vehicle.system.crew.some(member=>member
 function available(person,state,{firingAction=true}={}) {
   conscious(person);
   if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
-  if(person.system.personalOperation?.encounter)throw new Error("Finish reloading before a door or seat action.");
+  if(person.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a door or seat action.");
   if(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish resting or standing before boarding actions.");
   if(firingAction&&person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
 }

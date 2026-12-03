@@ -7,13 +7,19 @@ import {protectedPersonalInjury} from "../rules/personal-armor.mjs";
 import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
+import {wornPortableKit} from "../rules/personal-gear.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,kitInterceptionDie}={}) {
   finite(amount,"Injury",{min:0,integer:true});
-  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let suitReport="";
+  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null,kit=!bypassArmor&&weaponHit&&amount>0?wornPortableKit(person):null;let suitReport="",kitReport="";
+  if(kit) {
+    const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
+    if(absorbed)await kit.update({"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
+    kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
+  }
   if(suit&&amount>0&&(environmentalFire||vehicleFire)) {
     const previous=suit.system.thermalExposure??{},stamp=state.active?`${state.id}:${state.turn}`:"";
     if(stamp&&previous.last===stamp){amount=0;suitReport="fire suit exposure already counted this turn";}
@@ -32,10 +38,10 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
   }
-  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||suitReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,suitReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||suitReport||kitReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,suitReport,kitReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
   const worn=person.items.get(person.system.wornArmor);if(worn?.system.kind==="personalArmor")await worn.update({"system.durability.value":result.armor});
-  return `${person.name}: ${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
+  return `${person.name}: ${kitReport?`${kitReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
 export async function expireMedical(state) {
@@ -54,7 +60,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
   if(!user.isGM)throw new Error("The GM resolves injuries, treatment access and recovery time.");
   if(action==="injurePerson") {
     const kind=choice(payload.kind??(payload.physicalImpact?"impact":"ordinary"),["ordinary","impact","environmentalFire","vehicleFire","flamethrower"],"personal injury kind");
-    return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,physicalImpact:kind==="impact",vehicleFire:kind==="vehicleFire",environmentalFire:kind==="environmentalFire",flamethrower:kind==="flamethrower",cause:`GM ${kind}`});
+    return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,physicalImpact:kind==="impact",vehicleFire:kind==="vehicleFire",environmentalFire:kind==="environmentalFire",flamethrower:kind==="flamethrower",weaponHit:["ordinary","flamethrower"].includes(kind),cause:`GM ${kind}`});
   }
   const medical=copy(patient.system.medical);
   if(action==="endResponsiveness") {
@@ -66,7 +72,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
     const helper=game.actors.get(payload.person);
     if(helper?.type!=="driver"||helper.id===patient.id||helper.system.health.value<2)throw new Error("Choose a conscious helper other than the casualty.");
     if(helper.system.boarding?.encounter)throw new Error("The helper must finish the pending door or boarding action.");
-    if(helper.system.personalOperation?.encounter)throw new Error("The helper must finish reloading before treatment.");
+    if(helper.system.personalOperation?.encounter)throw new Error("The helper must finish the pending personal equipment action before treatment.");
     if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
     if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
     firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});

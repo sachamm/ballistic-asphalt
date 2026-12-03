@@ -150,6 +150,44 @@ test("worn body armor preserves damage through removal and re-equipping without 
   await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{}},observer),/Own/);
 });
 
+test("portable medical kit wear changes take ten phases and retain old bulk and condition until completion",async()=>{
+  const p=driver("Portable kit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];kit.system.durability.value=1;await command("start");await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});assert.equal(kit.system.wearMode,"carried");assert.equal(kit.system.ge,5);
+  await assert.rejects(command("skillCheck",p,{skill:"paramedic"}),/equipment action/);await phases(9);assert.equal(kit.system.ge,5);assert.equal(p.system.personalOperation.kind,"portableKit");await command("next");assert.equal(kit.system.wearMode,"worn");assert.equal(kit.system.ge,3);assert.equal(kit.system.durability.value,1);assert.deepEqual(p.system.personalOperation,{});
+});
+
+test("taking a portable kit off requires free carrying capacity and preserves its worn mode on rejection",async()=>{
+  const p=driver("Loaded portable kit wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});await command("setupPersonal",p,{preset:"lightPistol"});await assert.rejects(command("changePortableKit",p,{itemId:kit.id,mode:"carried"}),/Make room/);assert.equal(kit.system.ge,3);assert.equal(kit.system.wearMode,"worn");
+});
+
+for(const reason of ["injury","missing","newEncounter"])test(`portable kit wear cancels without changing bulk after ${reason}`,async()=>{
+  const p=driver("Interrupted kit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("start");await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});
+  if(reason==="injury")await command("injurePerson",p,{amount:2});if(reason==="missing")await p.deleteEmbeddedDocuments("Item",[kit.id]);if(reason==="newEncounter"){await command("end");await command("start");}else await phases(10);
+  assert.equal(kit.system.wearMode,"carried");assert.equal(kit.system.ge,5);assert.deepEqual(p.system.personalOperation,{});
+});
+
+test("a worn portable kit intercepts an actual one on a weapon hit and stops supplying a medical bonus when destroyed",async()=>{
+  const p=driver("Hit kit wearer");p.system.campaign={skills:[{key:"paramedic",level:0}],log:[]};p.system.bodyArmor={value:3,max:3};game.actors.push(p);await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});const skill=await command("skillCheck",p,{skill:"paramedic"});assert.match(skill,/equipment \+1, total 7; success/);
+  let checks=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){checks++;this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  const report=await command("injurePerson",p,{amount:3});assert.match(report,/portable kit 1d6 1, 2 damage intercepted/);assert.equal(kit.system.durability.value,0);assert.equal(p.system.bodyArmor.value,2);assert.equal(p.system.health.value,3);
+  await command("injurePerson",p,{amount:1});assert.equal(checks,1);assert.equal(p.system.bodyArmor.value,1);const noKit=await command("skillCheck",p,{skill:"paramedic"});assert.match(noKit,/total 6; failure/);
+});
+
+test("a portable kit takes incoming flame first and the worn suit then halves the remaining crew share without lost overflow",async()=>{
+  const p=driver("Suited kit wearer"),a=vehicle("Car",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});await command("setupPersonal",p,{preset:"fireSuit"});await command("wearFireSuit",p,{itemId:p.items[1].id});a.system.armor.front.value=0;await command("start");
+  let checks=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){checks++;this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  const report=await command("damage",a,{side:"front",amount:12,flamethrower:true});assert.equal(checks,1);assert.equal(kit.system.durability.value,0);assert.equal(p.system.health.value,-2);assert.equal(a.system.armor.rear.value,18);assert.match(report,/portable kit 1d6 1, 2 damage intercepted/);assert.match(report,/halves flame injury to 5/);
+});
+
+test("portable medical kits do not intercept falling injuries or ordinary fire exposure",async()=>{
+  const p=driver("Exposed kit wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});await command("injurePerson",p,{amount:1,physicalImpact:true});assert.equal(p.system.health.value,2);await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(kit.system.durability.value,2);assert.equal(p.system.health.value,1);
+});
+
+test("portable kit interception of vehicle gunfire waits for phase-end resolution",async()=>{
+  const p=driver("Vehicle firer"),q=driver("Kit wearer"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",q,{preset:"portableMedikit"});const kit=q.items[0];await command("changePortableKit",q,{itemId:kit.id,mode:"worn"});const weapon=await gun(a);await command("start");
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:20});assert.equal(kit.system.durability.value,2);const report=await command("next");assert.equal(kit.system.durability.value,1);assert.equal(q.system.health.value,3);assert.match(report,/portable kit 1d6 1, 1 damage intercepted/);
+});
+
 for(const working of [true,false])test(`a ${working?"working":"destroyed"} carried medical kit determines the actual rescue modifier without healing DP`,async()=>{
   const p=driver("Equipped paramedic"),q=driver("Casualty");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};p.system.campaign={skills:[{key:"paramedic",level:0}],skillPoints:[],log:[]};game.actors.push(p,q);token(p,0,400,0);token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"medikit"});const kit=p.items[0];if(!working)kit.system.durability.value=0;
   await assert.rejects(command("setupPersonal",p,{preset:"lightPistol"}),/six-GE/);await command("start");await command("injurePerson",q,{amount:3});const report=await command("firstAid",q,{person:p.id,inContact:true});assert.equal(q.system.health.value,0);assert.equal(q.system.medical.stable,working);assert.equal(q.system.medical.dead,!working);assert.equal(kit.system.durability.value,working?3:0);if(working){assert.match(report,/equipment \+2, total 8/);assert.equal(p.system.campaign.skillPoints[0].points,2);}
@@ -291,7 +329,7 @@ test("personal beams use reflective vehicle armor and magnetic weapons retain th
 test("timed personal clip swaps preserve both ammunition records and installed bulk",async()=>{
   const p=driver("Reloading character");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id,clipType:"extended"});const clip=p.items[1];weapon.system.ammunition.value=2;await command("start");
   await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);
-  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:10}),/reloading/);await assert.rejects(command("skillCheck",p,{skill:"running"}),/reloading/);await assert.rejects(command("personalAttack",p,{itemId:weapon.id}),/reloading/);
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:10}),/equipment action/);await assert.rejects(command("skillCheck",p,{skill:"running"}),/equipment action/);await assert.rejects(command("personalAttack",p,{itemId:weapon.id}),/equipment action/);
   await phases(4);assert(p.system.personalOperation.encounter);assert.equal(weapon.system.ammunition.value,2);
   await command("next");assert.deepEqual(p.system.personalOperation,{});assert.deepEqual(weapon.system.ammunition,{value:16,max:16});assert.equal(weapon.system.ge,1.5);assert.equal(weapon.system.clipType,"extended");assert.deepEqual(clip.system.ammunition,{value:2,max:8});assert.equal(clip.system.ge,0.5);
   await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});await phases(5);assert.equal(weapon.system.ge,1);assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);assert.equal(clip.system.ge,1);
@@ -313,7 +351,7 @@ for(const reason of ["injury","spare","newEncounter"])test(`interrupted personal
 
 test("reloading a seated driver's personal weapon blocks steering and speed changes without making them an outside pedestrian",async()=>{
   const p=driver("Seated reloader"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a);token(a,400,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id});const clip=p.items[1];weapon.system.ammunition.value=0;await command("start");await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});
-  await assert.rejects(command("speed",a,{speed:5}),/reloading/);assert(!saved.participants.includes(p.uuid));await phases(5);assert.equal(weapon.system.ammunition.value,8);assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);
+  await assert.rejects(command("speed",a,{speed:5}),/personal equipment/);assert(!saved.participants.includes(p.uuid));await phases(5);assert.equal(weapon.system.ammunition.value,8);assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);
 });
 
 test("personal gunfire uses personal skill, queues injury and prevents further movement or firing",async()=>{

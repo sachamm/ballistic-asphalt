@@ -37,6 +37,8 @@ import {meleeAttack} from "./melee.mjs";
 import {wearPersonalArmor,wearFireSuit} from "./personal-armor.mjs";
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 import {wornFireSuit} from "../rules/fire-suits.mjs";
+import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {wornPortableKit} from "../rules/personal-gear.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -91,7 +93,7 @@ function crewActor(actor, id, role) {
   if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==actor.uuid)throw new Error("This crew member occupies another vehicle.");
   if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
-  if(person.system.personalOperation?.encounter)throw new Error("This crew member is busy reloading.");
+  if(person.system.personalOperation?.encounter)throw new Error("This crew member is busy with personal equipment.");
   if(resting(person.system.pedestrian??{}))throw new Error("This crew member must finish resting.");
   return person;
 }
@@ -356,7 +358,15 @@ async function damageVehicle(actor, hit, state) {
   for (const layer of layers) selections.push(await randomIndex(layer.length));
   const location=await randomIndex(center.length);
   const internal=protectedInterior(armor.remaining,{cage:installedWorking(installed,"rollCage"),cause:hit.cause});
-  const result=interiorDamage(internal,hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location,selections});
+  const compartments=hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},damageOptions={collision:hit.collision,location,selections},kitDice=new Map();
+  let result=interiorDamage(internal,compartments,damageOptions);
+  // Determine actual struck occupants before rolling their personal interception.
+  // Recompute the pure layers with those shields, then apply documents once.
+  if(!hit.collision)for(const event of result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
+    const person=game.actors.get(event.id.split(":")[1]),kit=wornPortableKit(person);if(!kit)continue;
+    const die=(await roll("1d6")).total;kitDice.set(person.id,die);crew.find(member=>member.id===event.id).personalShield=die===1?kit.system.durability.value:0;
+  }
+  if(kitDice.size)result=interiorDamage(internal,compartments,damageOptions);
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
@@ -372,7 +382,7 @@ async function damageVehicle(actor, hit, state) {
     }
     if (kind === "crew") {
       const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
-      injuryReports.push(await injurePerson(person,received,state,{physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
+      injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kitDice.get(person.id),physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
   }
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
@@ -427,7 +437,7 @@ async function startEncounter(user) {
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter))await finishPersonalReload(person,state,{tokenPose,reset:true});
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true});}
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -472,7 +482,7 @@ async function advancePhase(user,payload) {
   const summaries=await automaticFire(state);
   while(state.pending.length) {
     const hit = state.pending[0], target = await fromUuid(hit.actorUuid);
-    if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{flamethrower:hit.flamethrower===true,cause:"weapon hit"}):await damageVehicle(target,hit,state));
+    if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,cause:"weapon hit"}):await damageVehicle(target,hit,state));
     state.pending.shift(); await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
@@ -509,6 +519,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await expireMedical(state));
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
+    const gear=await finishPersonalGear(person,state);if(gear)summaries.push(gear);
   }
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
@@ -548,6 +559,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   const actor=await fromUuid(actorUuid);
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
+  if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});

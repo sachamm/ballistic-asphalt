@@ -31,7 +31,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   if(actor.system.health.value<2)throw new Error("This character cannot act.");
   if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
-  if(actor.system.personalOperation?.encounter)throw new Error("Finish reloading before another pedestrian action.");
+  if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
   const data=foundry.utils.deepClone(actor.system.pedestrian??{});
   if(action==="pedestrianPace") {
     await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state))});return `${actor.name}: ${payload.pace}, ${pedestrianSpeed(actor.system)} mph.`;

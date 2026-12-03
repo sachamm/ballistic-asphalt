@@ -13,7 +13,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(actor.system.health.value<2)throw new Error("This character cannot act.");
-  if(actor.system.personalOperation?.encounter)throw new Error("Finish reloading before firing.");
+  if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
   if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);

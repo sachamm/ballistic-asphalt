@@ -966,5 +966,34 @@ selection still represents externally available equipment; owning a carried kit
 does not replace that existing access adjudication. Parts bills, repair time and
 failed-attempt accounting remain unchanged.
 
-Portable medical kits, container access, vests, gas/vision protection, portable
-extinguishers and tripods require their remaining effects before being exposed.
+The portable medical kit is implemented separately below. Container access,
+vests, gas/vision protection, portable extinguishers and tripods still require
+their remaining effects before being exposed.
+
+## Portable medical kits and equipment changes
+
+Rendered Classic p. 46 supplies the $750 kit, two DP, three GE worn/five carried,
+two-second don/remove time, +1 Paramedic modifier and one-in-six interception.
+The bonus applies from an available carried or worn kit and never stacks with
+the full medical kit. Only a worn kit intercepts incoming weapon hits; this
+profile does not extend that benefit to falls, collisions or periodic fire
+exposure. A worn available kit rolls an actual d6 when its wearer is hit: one
+routes damage through the kit first, with remaining damage continuing to the
+person. Destruction removes both its interception and skill benefit, with no
+free replacement or repair.
+
+During an encounter, wear/carry changes take ten phases and use the character's
+action. The shared personal-equipment busy state blocks other actions while
+changing it. The previous position, GE and protection remain until completion;
+missing/unavailable gear, incapacitation or a new encounter cancel unfinished
+work. Completed between-encounter changes record the two-second action directly.
+This profile permits one worn portable kit; taking it off requires the carried
+load to fit, without inventing a free ground-storage workflow. Condition remains
+unchanged on either operation.
+
+For vehicle penetration, pure interior layers first identify actually struck
+crew. Their interception dice are rolled once, then the layers are recomputed
+with the observed shields before applying any document changes. Injury uses
+those same dice, so kit absorption, subsequent suit/body-armor protection and
+overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
+and injury history identify actual interception rolls and damage stopped.
