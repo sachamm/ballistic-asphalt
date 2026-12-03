@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "../rules/validation.mjs";
 import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
+import {resting} from "../rules/pedestrians.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
 
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
   const campaign=foundry.utils.deepClone(actor.system.campaign??{general:0,funds:0,months:0,skillPoints:[],skills:[],log:[]});
   campaign.prestige??=0;
   if(action==="skillCheck") {
+    if(state.active&&state.participants.includes(actor.uuid)&&(resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
     if(actor.system.health.value<2)throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
     const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")-(actor.system.health.value===2?2:0)});

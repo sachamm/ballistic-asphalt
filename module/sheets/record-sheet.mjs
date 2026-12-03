@@ -12,6 +12,7 @@ import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition} from "../rules/equipment.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
+import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired} from "../rules/pedestrians.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -101,6 +102,11 @@ function recordSheet(Base) {
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},
+        pedestrianPace: function() {return this._command("pedestrianPace",{pace:this._input("pedestrianPace"),speed:this._input("pedestrianSpeed",true)});},
+        movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
+        finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
+        dropProne: function() {return this._command("dropProne");},
+        standUp: function() {return this._command("standUp");},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
@@ -268,12 +274,15 @@ function recordSheet(Base) {
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
         medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&actor.system.health.value>=2).map(actor=>({id:actor.id,name:actor.name})):[],
+        pedestrian:document.type==="driver"?{onFoot:document.system.onFoot,prone:document.system.pedestrian.prone,standing:Boolean(document.system.pedestrian.standingUntil),speed:pedestrianSpeed(document.system),chosenSpeed:document.system.pedestrian.speed??Math.min(25,12.5+2.5*Math.max(0,characterSkill(document.system,"running"))),sprintSeconds:(document.system.pedestrian.sprintPhases??0)/5,restSeconds:Math.max(0,restRequired(document.system.pedestrian)-(document.system.pedestrian.restPhases??0))/5}:null,
+        pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],
+        pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         campaign:document.system.campaign,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
         characterSkills:document.type==="driver"?Object.entries(SKILLS).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
-        phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
-        spent:active&&document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0,
+        phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
+        spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         burning:document.system.burning, destroyed:document.system.destroyed,

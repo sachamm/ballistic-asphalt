@@ -56,6 +56,8 @@ assert.equal(new DriverData({}).health.value,3);
 const fatalCasualty=new DriverData({health:{value:-2,max:3},medical:{dead:true,injury:{encounter:"test",at:7},log:[{action:"injury",health:-2}]}});
 assert.deepEqual(new DriverData(fatalCasualty.toObject()).toObject(),fatalCasualty.toObject());assert.equal(fatalCasualty.health.value,-2);
 assert.deepEqual(new DriverData({health:{value:0,max:3}}).medical,{});
+const pedestrian=new DriverData({onFoot:true,pedestrian:{encounter:"test",pace:"rest",sprintPhases:30,restPhases:4,prone:true,standingUntil:null}});
+assert.deepEqual(new DriverData(pedestrian.toObject()).toObject(),pedestrian.toObject());
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
 // Validate replacement semantics against the installed v14 model rather than

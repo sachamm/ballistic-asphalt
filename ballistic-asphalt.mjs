@@ -3,7 +3,7 @@ import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/dat
 import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
 import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
-import {initializeActorCounter,normalizeVehicleCounter} from "./module/services/counters.mjs";
+import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
@@ -25,4 +25,4 @@ Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor};
 });
 Hooks.on("preCreateActor",initializeActorCounter);
-Hooks.on("preCreateToken",normalizeVehicleCounter);
+Hooks.on("preCreateToken",normalizeCounter);

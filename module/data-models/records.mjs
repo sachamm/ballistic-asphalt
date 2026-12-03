@@ -58,6 +58,8 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       gunnery: number({ integer: true }),
       health: new SchemaField({value:number({integer:true,initial:3}),max:number({min:0,integer:true,initial:3})}),
       medical:state(),
+      onFoot:new BooleanField({initial:true}),
+      pedestrian:state(),
       bodyArmor: resource(),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),

@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {drivingAbility,vehicleArc,wheelPositions,counterSize} from "../module/rules/vehicles.mjs";
-import {initializeActorCounter,normalizeVehicleCounter,resizeVehicleCounters} from "../module/services/counters.mjs";
+import {initializeActorCounter,normalizeCounter,resizeVehicleCounters} from "../module/services/counters.mjs";
 import {construction} from "../module/rules/construction.mjs";
 
 test("cycles and regular trikes use Cyclist while reversed trikes use Driver",()=>{
@@ -26,7 +26,7 @@ test("counter creation initializes cycle art and uses the destination scene's sc
   let actorUpdate,tokenUpdate;
   const actor={type:"vehicle",system:{design:{body:"cycleLight"}},updateSource:data=>{actorUpdate=data;}};
   initializeActorCounter(actor,{name:"Cycle"});assert.equal(actorUpdate.prototypeToken.height,0.5);assert.match(actorUpdate.img,/cycle.svg$/);
-  normalizeVehicleCounter({actor,parent:{grid:{distance:30}},updateSource:data=>{tokenUpdate=data;}});
+  normalizeCounter({actor,parent:{grid:{distance:30}},updateSource:data=>{tokenUpdate=data;}});
   assert.deepEqual(tokenUpdate,{width:0.25,height:0.25});
 });
 
@@ -37,6 +37,13 @@ test("recalculation resizes active counters around their centers while retaining
   await resizeVehicleCounters(actor);
   assert.equal(actorUpdate["prototypeToken.height"],0.5);assert.equal(actorUpdate.img,undefined);
   assert.deepEqual(tokenUpdate,{width:0.5,height:0.5,x:100,y:225});assert.equal(tokenUpdate["texture.src"],undefined);
+});
+
+test("pedestrian creation uses the occupied square and aligns it to the destination quarter-inch grid",()=>{
+  let actorData,tokenData;const actor={type:"driver",updateSource:data=>{actorData=data;}};
+  initializeActorCounter(actor,{name:"Walker"});assert.equal(actorData.prototypeToken.width,0.25);assert.equal(actorData.prototypeToken.height,0.25);assert.match(actorData.img,/pedestrian.svg$/);
+  normalizeCounter({actor,x:110,y:245,parent:{grid:{size:100,distance:30}},updateSource:data=>{tokenData=data;}});
+  assert.deepEqual(tokenData,{width:0.125,height:0.125,x:112.5,y:250,rotation:0});
 });
 
 test("trike side weapons include the front arc but keep their distinct opposite-side limits",()=>{

@@ -2,6 +2,7 @@
 import {injury,medicalStatus,firstAidEligibility,firstAid,recovery} from "../rules/medical.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {resting} from "../rules/pedestrians.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
@@ -43,6 +44,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
   if(action==="firstAid") {
     const helper=game.actors.get(payload.person);
     if(helper?.type!=="driver"||helper.id===patient.id||helper.system.health.value<2)throw new Error("Choose a conscious helper other than the casualty.");
+    if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
     if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
     firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});
     const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),wounded:helper.system.health.value===2});

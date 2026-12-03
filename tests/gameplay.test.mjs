@@ -128,6 +128,51 @@ test("building persists derived limits, armor, power, tires and a single power u
   const roundtrip=JSON.parse(JSON.stringify(car.toObject()));assert.equal(roundtrip.system.armor.front.value,20);
 });
 
+test("an on-foot-only encounter resizes occupied squares, moves diagonally and persists phase budgets",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  assert.deepEqual(saved.participants,[p.uuid]);assert.equal(t.width,0.25);assert.equal(t.height,0.25);const start={x:t.x,y:t.y};
+  await command("movePedestrian",p,{dx:1,dy:-1});assert.equal(t.x,start.x+25);assert.equal(t.y,start.y-25);assert.equal(p.system.pedestrian.spent,0.25);
+  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/No quarter/);
+  await command("next");assert.equal(p.system.pedestrian.spent,0);assert.equal(p.system.pedestrian.phase,`${saved.id}:1:2`);
+  await assert.rejects(execute({action:"movePedestrian",actorUuid:p.uuid,payload:{phase:phaseKey(saved),dx:1,dy:0}},observer),/Own/);
+  await assert.rejects(execute({action:"movePedestrian",actorUuid:p.uuid,payload:{phase:"old",dx:1,dy:0}},owner),/phase has changed/);
+  const roundtrip=JSON.parse(JSON.stringify(p.toObject()));assert.equal(roundtrip.system.pedestrian.encounter,saved.id);
+});
+
+test("pedestrians may decline movement and must finish before equal-speed cars",async()=>{
+  const p=driver("Walker"),q=driver("Driver"),a=vehicle("Car",q);p.system.pedestrian={pace:"run",speed:20};p.system.campaign={skills:[{key:"running",level:3}]};game.actors.push(p,q,a);token(p,500,500,0);token(a,0,400,0);canvas.scene=scene;a.system.speed=20;await command("start");
+  await assert.rejects(command("move",a,{kind:"straight",distance:1}),/movement to resolve first/);
+  await assert.rejects(command("next"),/movement to resolve/);
+  await command("finishPedestrianMove",p);await command("move",a,{kind:"straight",distance:1});await command("next");assert.equal(saved.phase,2);
+});
+
+test("faster vehicle movement precedes pedestrians and a pedestrian cannot walk through a counter",async()=>{
+  const p=driver("Walker"),q=driver("Driver"),a=vehicle("Car",q);game.actors.push(p,q,a);token(p,0,250,0);token(a,0,400,0);canvas.scene=scene;a.system.speed=30;await command("start");
+  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/faster movement/);
+  await command("skipMovement",a);await command("movePedestrian",p,{dx:1,dy:0});await command("next");
+  const foot=p.getActiveTokens()[0],car=a.getActiveTokens()[0];foot.x=car.x;foot.y=car.y-25;
+  await assert.rejects(command("movePedestrian",p,{dx:0,dy:1}),/enters/);
+});
+
+test("prone, crawling and standing use saved five-phase timing without granting free movement",async()=>{
+  const p=driver("Walker");game.actors.push(p);token(p,100,400,0);canvas.scene=scene;await command("start");
+  await command("dropProne",p);await command("pedestrianPace",p,{pace:"crawl"});await assert.rejects(command("movePedestrian",p,{dx:0,dy:-1}),/No quarter/);
+  await command("next");await command("movePedestrian",p,{dx:0,dy:-1});await command("standUp",p);assert.equal(p.system.pedestrian.standingUntil,6);
+  for(let i=0;i<4;i++)await command("next");assert.equal(p.system.pedestrian.prone,true);
+  await assert.rejects(command("skillCheck",p,{skill:"running"}),/Finish resting or standing/);
+  await command("next");assert.equal(p.system.pedestrian.prone,false);assert.equal(p.system.pedestrian.pace,"stationary");
+  await command("pedestrianPace",p,{pace:"run",speed:12.5});await command("movePedestrian",p,{dx:0,dy:-1});
+});
+
+test("a new encounter keeps unpaid sprint rest and an on-foot crew member cannot operate a vehicle",async()=>{
+  const p=driver("Walker"),a=vehicle("Car",p);game.actors.push(p,a);token(p,500,500,0);token(a,0,400,0);canvas.scene=scene;p.system.pedestrian={pace:"rest",sprintPhases:10,restPhases:2};await command("start");
+  assert.equal(a.system.reflex,0);await assert.rejects(command("speed",a,{speed:5}),/on foot/);
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:12.5}),/required rest/);
+  await assert.rejects(command("skillCheck",p,{skill:"running"}),/Finish resting/);
+  await command("end");await command("start");assert.equal(p.system.pedestrian.sprintPhases,10);assert.equal(p.system.pedestrian.restPhases,2);
+  for(let i=0;i<3;i++)await command("next");await command("pedestrianPace",p,{pace:"run",speed:12.5});assert.equal(p.system.pedestrian.sprintPhases,0);
+});
+
 test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);
   assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build"});

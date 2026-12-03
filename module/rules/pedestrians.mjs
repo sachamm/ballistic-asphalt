@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {characterSkill} from "./characters.mjs";
+import {movementSchedule} from "./movement.mjs";
+import {finite,choice} from "./validation.mjs";
+import {phaseStamp} from "./hazards.mjs";
+
+export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
+export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
+export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
+export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
+export function pedestrianSpeed(system) {
+  const data=system.pedestrian??{},base=Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running")));
+  if(system.health.value<2||system.onFoot===false||["stationary","rest"].includes(data.pace))return 0;
+  if(data.pace==="crawl")return data.prone?5:0;
+  if(data.prone)return 0;
+  return data.pace==="sprint"?Math.min(25,base+5):Math.min(base,data.speed??base);
+}
+export function pedestrianAllowance(system,state) {
+  const data=system.pedestrian??{};
+  if(system.health.value<2||system.onFoot===false||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
+  if(data.pace==="crawl")return data.prone&&[2,4].includes(state.phase)?0.25:0;
+  return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
+}
+export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
+export function choosePace(system,{pace,speed},state) {
+  choice(pace,PEDESTRIAN_PACES,"pace");const data=system.pedestrian??{};
+  if(data.standingUntil>phaseStamp(state))throw new Error("Finish standing up before choosing a pace.");
+  if(pedestrianSpent(system,state)>0)throw new Error("Choose pace before moving in this phase.");
+  if(resting(data)&&pace!=="rest")throw new Error("Finish the required rest before acting again.");
+  if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
+  if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
+  if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
+  const base=Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running")));
+  if(pace==="run"){finite(speed,"Running speed",{min:0,max:base});if(!Number.isInteger(speed/2.5))throw new Error("Running speeds use 2.5 mph steps.");}
+  return {...data,pace,...(pace==="run"?{speed}:{}),...(pace==="rest"&&data.pace!=="rest"?{restPhases:0}:{})};
+}
+export function tickPedestrian(data,elapsed=1) {
+  finite(elapsed,"Elapsed phases",{min:0,max:50000,integer:true});const next={...data};
+  for(let i=0;i<elapsed;i++) {
+    if(next.pace==="sprint"||next.sprintedPhase) {next.sprintPhases=(next.sprintPhases??0)+1;next.sprintedPhase=false;if(next.sprintPhases>=50&&next.pace==="sprint")next.pace="run";}
+    else if(next.pace==="rest") {next.restPhases=(next.restPhases??0)+1;if(next.restPhases>=restRequired(next))Object.assign(next,{sprintPhases:0,runAfterSprint:0,restPhases:0});}
+    else if(next.sprintPhases>0) {next.runAfterSprint=(next.runAfterSprint??0)+1;if(next.runAfterSprint>=50)Object.assign(next,{pace:"rest",restPhases:0});}
+  }
+  return next;
+}
+export function pedestrianStep({x,y},dx,dy) {
+  finite(dx,"Horizontal step",{min:-1,max:1,integer:true});finite(dy,"Vertical step",{min:-1,max:1,integer:true});
+  if(dx===0&&dy===0)throw new Error("Choose an adjacent square.");
+  return {x:x+dx*0.25,y:y+dy*0.25};
+}
+export function pedestrianSize(gridDistance=15) {
+  finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});return {width:3.75/gridDistance,height:3.75/gridDistance};
+}

@@ -95,6 +95,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Use square cycle counters and scale vehicle footprints to the scene grid;
   recalculate around token centers and preserve custom artwork.
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
+- [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
+  quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
+  sprint/rest accounting. Road hazards, stairs, boarding and attacks remain separate.
 - [x] Preserve negative character DP, distinguish fatal/rescued/dead casualties,
   record the twenty-turn first-aid window and one rescue chance, award Paramedic
   use points and track natural recovery without healing during first aid.

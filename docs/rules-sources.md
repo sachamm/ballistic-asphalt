@@ -652,3 +652,35 @@ GM-resolved. Natural recovery restores one DP per fourteen days, carries partial
 periods and caps at the character's maximum; it cannot revive dead or unstabilized
 casualties. An older zero-DP record receives no fabricated injury time. A separate
 GM ruling with a recorded reason can identify prior stabilization or death.
+
+## Pedestrian encounter movement
+
+Rendered Classic pp. 42–44 provide the Running skill, movement schedule, occupied
+square, sprint limits and posture. Driver-type scene tokens marked on foot join
+the shared encounter; assigned crew represented separately on foot cannot also
+operate vehicle controls. The active counter uses only the occupied quarter-inch
+square, rather than the printed counter's extra handling space. It scales to
+scene feet and aligns to quarter-inch squares. New characters use original art;
+existing custom art is preserved when older counters resize.
+
+Normal speed is 12.5 mph plus 2.5 per Running level, capped at 25. Movement uses
+the chart's four-times-speed line and quarter-inch steps, including diagonals.
+Faster participants act first; pedestrians precede equal-speed vehicles. A
+pedestrian may decline remaining steps. Firing ends that person's movement for
+the turn; personal attacks are a separate implementation. Counter contact rejects
+walking through another occupied person/vehicle; boarding and collision outcomes
+are separate work. Terrain, stairs and scene-wall traversal remain on the TODO.
+
+Sprinting adds five mph, capped at 25, for at most ten seconds. It permits up to
+ten more seconds before forcing rest. Rest debt is half the sprint time, rounded
+up to the next elapsed phase when necessary; this fractional-time convention is
+explicit. Choosing rest begins an uninterrupted recovery period; pace changes,
+skill checks and treatment cannot cancel mandatory rest. Fatigue persists across
+new encounters rather than granting recovery on restart. Sprinting prohibition
+on hand fire will be enforced with personal attacks.
+
+Dropping prone is immediate. Crawling moves one square in phases two and four.
+Standing takes five elapsed phases, saves its deadline and retains the prone
+position until completion. Pace changes are allowed before the person's movement
+in a phase; they cannot add a second movement allowance after stepping. New
+encounters clear unfinished standing without changing the saved prone position.
