@@ -211,3 +211,10 @@ round trips preserve wheel loss. GM adjudication records destroyed/replaced whee
 assemblies separately from tires; recording a replaced wheel fits no tire and
 does not invent a wheel price or service difficulty. Tire service refuses an
 absent wheel until that replacement has been adjudicated and recorded.
+
+Classic p. 9 distinguishes the final damage source: mines, grenades and enemy
+weapon fire destroy the whole wheel when they finish a tire. Direct tire attacks
+and mine blasts therefore carry wheel-destruction context; tire wear, road spikes
+and burning damage do not. Tests verify this distinction, including nearby mine
+blast targets. The GM's manual tire-damage tool keeps its tire-only default and
+the explicit wheel control records separately adjudicated wheel destruction.

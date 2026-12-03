@@ -145,7 +145,7 @@ async function processZones(actor,token,path,state) {
             if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
             damaged.add(other.actor.uuid);
             const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
-            await damageTires(other.actor,effect.tireDamage,{select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9});
+            await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9});
           }
         } else await damageTires(actor,effect.tireDamage,{half:effect.tireHalf});
       }
@@ -210,6 +210,7 @@ async function damageVehicle(actor, hit, state) {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
     tires[index].value=Math.max(0,tires[index].value-amount);
+    if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
     await updateTires(actor,tires,state,hit.travelHeading);
     return `${actor.name}: tire ${index+1} took ${amount} damage.`;
   }
@@ -482,8 +483,8 @@ async function createPractice(user) {
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 
-async function damageTires(actor,formula,{half=false,select=()=>true}={}) {
-  const tires=[];for(const tire of actor.system.tires){const damage=select(tire)&&!tire.missing?(await roll(formula)).total:0;tires.push({...tire.toObject?.()??tire,value:Math.max(0,tire.value-(half?Math.floor(damage/2):damage))});}
+async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage=false}={}) {
+  const tires=[];for(const tire of actor.system.tires){const damage=select(tire)&&!tire.missing?(await roll(formula)).total:0,value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});}
   await updateTires(actor,tires,encounter());
 }
 
@@ -594,7 +595,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const result=await roll(data.damage);
     const amount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
     damage+=amount;
-    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
   }
   if(hits.length) {
     if(data.rocketPod)hits.forEach((hit,index)=>{hit.controlAmount=index===hits.length-1?damage:0;});

@@ -492,6 +492,22 @@ test("projected spike hits damage tires at phase end without damaging body armor
   assert.equal(b.system.tires[0].value,6);assert.equal(b.system.armor.front.value,20);
 });
 
+test("a final enemy weapon hit destroys the whole wheel, while a burnout leaves its rim",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ta=token(a,0,400,0),tb=token(b,0,0,180),weapon=await gun(a);b.system.tires[0].value=3;
+  await command("start");await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",targetType:"tire",tire:0,modifier:10});
+  await command("next");assert.equal(b.system.tires[0].wheelLost,true);assert.equal(b.system.handlingClass,0);
+  a.system.tires[0].value=1;a.system.burning=true;saved.phase=5;await command("next");
+  assert.equal(a.system.tires[0].value,0);assert.equal(a.system.tires[0].wheelLost??false,false);assert.equal(a.system.handlingClass,1);
+});
+
+test("a final mine hit destroys nearby wheels rather than only deflating tires",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);a.system.tires[0].value=3;canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");await command("next");
+  assert.equal(a.system.tires[0].wheelLost,true);assert.equal(a.system.handlingClass,0);
+});
+
 for(const kind of ["smoke","paint","burningOil"]) {
   test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
