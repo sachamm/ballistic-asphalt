@@ -509,3 +509,42 @@ Only the initial viewport warning and intended third-melee rejection appeared
 in client logs. All changes concern disposable test records. A following display
 cleanup rounds reported ground coordinates to three decimal places without
 altering their stored geometry.
+
+## Medical gear, backpack access and bayonets — December 3, 2026
+
+Staged `fb5f0b6` after the cold disposable-world backup
+`regression-world-before-gear-fb5f0b6`, then staged the storage correction
+`6240c5f` and reloaded the client. Created Equipment test through the UI.
+The full medical kit occupied six GE and supplied +2 on an actual Paramedic
+roll of nine, producing seven after the untrained penalty. Replacing it with
+the worn portable kit occupied three GE and supplied +1 on an actual roll of
+four, producing one. These checks do not claim additional first-aid healing.
+
+Changing the portable kit from worn to carried retained three GE and 2/2 DP
+for nine phases. Reconnecting preserved one phase remaining. The final phase
+changed its bulk to five GE, retaining 2/2 DP. An extinguisher's uses were then
+explicitly set to nineteen as a GM fixture; a named $20 test-fund entry followed
+by the refill action restored twenty uses and left zero funds. Actual spray
+rolls and nearby-vehicle reach remain behavioral-test coverage in this batch.
+
+A worn backpack, sporting rifle, attached bayonet and spiked body armor showed
+two total GE. Combat storage of the rifle initially exposed a non-enumerable
+Foundry document-ID bug; the command rejected before mutation. After the focused
+fix and a document-getter regression test, its actual access die of one scheduled
+five phases. Reconnecting with one phase left retained the old position; the
+last phase stored the rifle and reduced carried bulk to zero. Firing it while
+packed rejected without spending ammunition. The retrieval die of four took
+twenty phases and retained the attached bayonet and all twenty rifle rounds.
+Putting the pack on again used the firing action and the encounter ended.
+
+The GM positioned Equipment test beside Footwork test through Token Configuration
+for an isolated adjacent attack. The bayonet rolled eight, total twenty-five
+versus eight with an explicit +20 test modifier and untrained Handgunner −2.
+Damage die five produced four after the blade adjustment and worn-armor spikes.
+Footwork's armor remained ten until phase end, then changed to six; health stayed
+three. The encounter ended. No ammunition was used by the blade.
+
+Logs include viewport warnings, movement/action/target validation and the fixed
+bayonet-storage rejection. No additional script/model error appeared. Following
+sheet cleanup labels blades as melee-only, uses readable pack positions and
+limits the loaded-price suffix to equipment that contains ammunition.
