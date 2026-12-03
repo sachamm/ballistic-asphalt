@@ -76,6 +76,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 
 - [ ] Complete advanced maneuvers, jumping/falling, terrain and obstacles with
   sourced rules, deterministic checks and scene controls.
+- [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
+  diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
 - [x] Correct controlled-skid firing and next-phase deceleration timing; retain
   unfinished skid distance across fractional moves and defer wear until completion.
 - [x] Start crash firing penalties immediately, schedule crash movement for the

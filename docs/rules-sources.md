@@ -590,3 +590,37 @@ vertical damage still follows p. 29. Installed operational hardware is required
 for turret fire; a cargo spare cannot operate weapons. Classic p. 31 excludes
 turrets from automatic fire, including legacy saved flags on dropped weapons.
 Those flags can be switched off without being allowed to fire automatically.
+
+## Bootlegger reversals and T-stops
+
+Rendered Classic pp. 13–14 supply the two maneuvers, their start-of-turn 20–35 mph
+restriction, aiming restrictions and diagrams. Both current and turn-start speed
+must be in that interval in this profile. The latter is saved on encounter start
+and every new turn; older active encounters without it must reach a new turn.
+Cycles cannot reverse this way. Oversized families are not yet supported.
+
+The reversal is D7 and costs one point per tire at the first stage. Its saved
+second stage automatically stops the vehicle facing 180 degrees from its starting
+heading, on the next phase with movement. As an explicit timing interpretation,
+that fixed second placement consumes the remaining movement up to one inch even
+when the phase offers only a fractional move. Tire loss cancels success; if its
+ordinary tire hazard produces no crash, roll Table 1 for the failed D7 reversal.
+Other crashes also cancel the planned continuation and retain their actual outcome.
+
+The T-stop makes its initial control check at the original speed: D1 per 10 mph
+of planned deceleration, rounded up for intermediate speeds. Its additional crash
+modifier is one per 20 mph or fraction of that deceleration, alongside the normal
+speed modifier. It loses 20 mph per inch, including fractional continuation, and
+wears each tire once per full 20 mph lost cumulatively. Final movement stops at
+the exact remaining slide distance. Speed changes and other maneuvers cannot
+replace either pending operation. Aimed fire is blocked until stopping; dropped
+and automatic weapons retain their separate action rules.
+
+Figures 6–7 establish the counter placements. The initial sideways placement
+aligns the leading edge past the former front edge by half an inch for the
+reversal, or one inch for the T-stop. The second reversal placement shifts one
+counter width into the return lane and completes the remaining 90-degree turn.
+During the sideways travel the movement heading is independent of the facing.
+Collision and road contact use sampled swept poses as for existing maneuvers;
+precise physical corner trajectories and automatic collision conforming remain
+separate TODO work. No publisher diagrams are included in the system.

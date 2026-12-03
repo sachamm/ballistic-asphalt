@@ -942,6 +942,46 @@ test("a bank can reduce a bend to zero difficulty without inventing a hazard",as
   assert.equal(a.system.handling,handling);assert.equal(a.system.turnState.maneuver,0);
 });
 
+test("a bootlegger persists its sideways stage, blocks aimed fire and stops reversed on the next movement phase",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0),weapon=await gun(a);a.system.speed=30;
+  await command("start");a.system.handling=10;
+  await command("move",a,{kind:"bootlegger",angle:15,distance:1,tokenUuid:t.uuid});
+  assert.equal(t.rotation,90);assert.equal(a.system.speed,30);assert.equal(a.system.tires[0].value,8);assert.equal(a.system.turnState.special.kind,"bootlegger");
+  assert.equal(JSON.parse(JSON.stringify(a.toObject())).system.turnState.special.notBefore,1);
+  await assert.rejects(command("continueSpecial",a),/next phase/);
+  await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id}),/prevents aimed fire/);assert.equal(weapon.system.ammunition.value,20);
+  await assert.rejects(command("speed",a,{speed:20}),/Complete the special/);
+  await command("next");await assert.rejects(command("continueSpecial",a),/next phase/);
+  await command("next");await assert.rejects(command("move",a,{kind:"straight",distance:1}),/Continue the pending/);
+  await command("continueSpecial",a);assert.equal(a.system.speed,0);assert.equal(t.rotation,180);assert.equal(a.system.turnState.special,null);assert.equal(a.system.turnState.specialAimBlocked,false);assert.equal(a.system.tires[0].value,8);
+});
+
+test("a sideways stop continues over fractional phases, preserves tire wear totals and cannot accelerate out",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);a.system.speed=35;await command("build",a);await command("start");a.system.handling=10;
+  await command("move",a,{kind:"tStop",angle:-15,distance:1});assert.equal(a.system.speed,15);assert(a.system.tires.every(tire=>tire.value===8));
+  await command("next");await command("next");await command("continueSpecial",a);assert.equal(a.system.speed,5);assert.equal(a.system.turnState.special.lost,30);assert(a.system.tires.every(tire=>tire.value===8));
+  for(let i=0;i<3;i++)await command("next");await command("continueSpecial",a);assert.equal(a.system.speed,0);assert.equal(a.system.turnState.special,null);assert(a.system.tires.every(tire=>tire.value===8));
+  await command("next");await assert.rejects(command("speed",a,{speed:5}),/already changed/);
+});
+
+test("special maneuver validation precedes movement or wear and uses the actual turn-start speed",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);a.system.speed=40;await command("build",a);await command("start");
+  await command("speed",a,{speed:30});const original={x:t.x,y:t.y,rotation:t.rotation};
+  for(const kind of ["bootlegger","tStop"])await assert.rejects(command("move",a,{kind,angle:15,distance:1}),/starting the turn/);
+  assert.deepEqual({x:t.x,y:t.y,rotation:t.rotation},original);assert(a.system.tires.every(tire=>tire.value===9));
+});
+
+test("a failed sideways stop adds its deceleration crash modifier and replaces planned movement",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);a.system.speed=35;await command("start");a.system.handling=-6;
+  await command("move",a,{kind:"tStop",angle:15,distance:1});assert.equal(a.system.turnState.special,null);assert.equal(a.system.turnState.crash.total,9);assert.equal(a.system.turnState.crash.travelHeading,0);assert.equal(a.system.speed,15);
+  await assert.rejects(command("continueSpecial",a),/No special/);
+});
+
+test("tire loss prevents successful bootlegger completion even when its initial control check passes",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);a.system.speed=30;a.system.tires[0].value=1;await command("start");a.system.handling=10;
+  await command("move",a,{kind:"bootlegger",angle:15,distance:1});assert.equal(a.system.turnState.special,null);assert(a.system.turnState.crash);assert.equal(a.system.speed,30);assert.equal(a.system.tires[0].value,0);
+});
+
 test("controlled skids penalize fire immediately, slow next phase, and preserve fractional skid distance",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
   await command("start");a.system.speed=37.5;a.system.handling=6;

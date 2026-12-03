@@ -53,6 +53,8 @@ const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,m
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);
 assert.equal(new DriverData({}).health.value,3);
+const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
+assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
 // Validate replacement semantics against the installed v14 model rather than
 // assuming an ObjectField update replaces its previous object.
 const transient=new VehicleData({turnState:{crash:{kind:"roll",damage:"1d6"},firePenalty:null}});

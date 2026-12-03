@@ -3,6 +3,32 @@ import assert from "node:assert/strict";
 import { movementSchedule, nextPhase, braking, changeSpeed, maneuverDifficulty, consumeMovement } from "../module/rules/movement.mjs";
 import { controlTarget, controlCheck, crashResult, recoverHandling, reflexBonus } from "../module/rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc } from "../module/rules/geometry.mjs";
+import {specialManeuver,specialPreview,specialStep} from "../module/rules/special-movement.mjs";
+
+test("special maneuvers require the turn-start speed, direction and eligible family",()=>{
+  const data={kind:"bootlegger",speed:30,turnStartSpeed:30,body:"midsize",angle:-15};
+  assert.equal(specialManeuver(data).difficulty,7);assert.equal(specialManeuver(data).direction,-1);
+  assert.throws(()=>specialManeuver({...data,turnStartSpeed:40}),/starting the turn/);
+  assert.throws(()=>specialManeuver({...data,speed:15}),/20–35/);
+  assert.throws(()=>specialManeuver({...data,body:"cycleHeavy"}),/Cycles/);
+  assert.throws(()=>specialManeuver({...data,angle:0}),/direction/);
+  const stop=specialManeuver({...data,kind:"tStop",speed:35});assert.equal(stop.difficulty,4);assert.equal(stop.crashModifier,2);
+});
+for(const direction of [-1,1])test(`special maneuver geometry follows the ${direction<0?"left":"right"} diagram alignment`,()=>{
+  const origin={x:0,y:0,rotation:0};
+  const first=specialPreview(origin,{kind:"bootlegger",direction});
+  assert.equal(first.x,0);assert.equal(first.y,-1.25);assert.equal(first.rotation,direction<0?270:90);
+  const last=specialPreview(first,{kind:"bootlegger",direction,continuing:true,travelHeading:0});
+  assert.equal(last.x,-direction*0.5);assert.equal(last.y,-2.5);assert.equal(last.rotation,180);
+  const stop=specialPreview(origin,{kind:"tStop",direction});assert.equal(stop.y,-1.75);assert.equal(stop.x,0);
+  const slide=specialPreview(stop,{kind:"tStop",direction,continuing:true,travelHeading:0,distance:0.5});assert.equal(slide.y,-2.25);assert.equal(slide.rotation,stop.rotation);
+});
+test("sideways stops lose twenty mph per inch and wear only full twenty-mph totals",()=>{
+  const operation={kind:"tStop",initialSpeed:35,lost:0};
+  const first=specialStep(operation,35);assert.deepEqual(first,{speed:15,wear:1,lost:20,complete:false});
+  const second=specialStep({...operation,lost:first.lost},15,0.5);assert.deepEqual(second,{speed:5,wear:0,lost:30,complete:false});
+  assert.deepEqual(specialStep({...operation,lost:30},5,0.25),{speed:0,wear:0,lost:35,complete:true});
+});
 
 test("Classic movement timing and total distance for every supported speed", () => {
   assert.deepEqual(movementSchedule(30), [1,0,1,0,1]);
