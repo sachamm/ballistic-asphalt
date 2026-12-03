@@ -324,6 +324,15 @@ test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
   await command("next");assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
 });
 
+test("end-turn tire burnouts apply handling loss once and survive phase recovery",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
+  await command("build",a);a.system.tires[0].value=1;
+  await command("start");saved.phase=5;a.system.burning=true;
+  await command("next");assert.equal(a.system.tires[0].value,0);
+  assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-6);
+  saved.phase=5;await command("next");assert.equal(a.system.handlingClass,1);
+});
+
 for(const kind of ["smoke","paint","burningOil"]) {
   test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);

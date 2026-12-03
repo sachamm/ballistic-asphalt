@@ -298,13 +298,13 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
-      update["system.tires"]=actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)}));
       await actor.updateEmbeddedDocuments("Item",actor.items.map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
       for(const member of actor.system.crew) {const person=game.actors.get(member.actorId);if(person) await person.update({"system.health.value":fire.exploded?0:Math.max(0,person.system.health.value-(person.system.bodyArmor.value?0:1)),"system.bodyArmor.value":Math.max(0,person.system.bodyArmor.value-1)});}
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     if(!driver || driver.system.health.value<2 || !plant || plant.system.durability.value<=0 || actor.system.power.value<=0) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
   if(canvas.scene) {

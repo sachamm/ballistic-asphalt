@@ -90,6 +90,6 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 
-The task has 81 behavioral tests plus source, external Classic prose comparison
+The task has 82 behavioral tests plus source, external Classic prose comparison
 and installed Foundry model/template checks. Focused GM browser checks are recorded
 in live-verification.md; multiplayer and sourcebook completeness remain open.
