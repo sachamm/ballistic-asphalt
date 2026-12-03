@@ -21,6 +21,14 @@ export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
+export function originalConstruction(design,record={},legacy=false) {
+  if(record.chassis||record.suspension) {
+    if(design.chassis!==record.chassis||design.suspension!==record.suspension)throw new Error("The original chassis and suspension cannot be changed on this vehicle.");
+    return {...record};
+  }
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build"};
+}
+
 export function performance(power, weight) {
   nonnegative(power, "Power factors"); finite(weight, "Weight", { min: Number.EPSILON });
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };

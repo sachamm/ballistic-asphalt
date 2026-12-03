@@ -81,6 +81,31 @@ test("building persists derived limits, armor, power, tires and a single power u
   assert.equal(car.system.topSpeed,designFor(car).topSpeed);
   const roundtrip=JSON.parse(JSON.stringify(car.toObject()));assert.equal(roundtrip.system.armor.front.value,20);
 });
+
+test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);
+  assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build"});
+  a.system.power.value=12;a.system.armor.front.value=7;
+  a.system.design.chassis="heavy";await assert.rejects(command("build",a),/original chassis and suspension/);
+  assert.equal(a.system.power.value,12);assert.equal(a.system.armor.front.value,7);assert.equal(a.system.originalConstruction.chassis,"standard");
+  a.system.design.chassis="standard";a.system.design.suspension="light";await assert.rejects(command("build",a),/original chassis and suspension/);
+  a.system.design.suspension="heavy";await command("build",a);assert.equal(a.system.power.value,12);assert.equal(a.system.armor.front.value,7);
+});
+
+test("legacy initialized vehicles record current choices without inventing historical originals or restoring resources",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);a.system.initialized=true;a.system.design.chassis="heavy";a.system.power.value=9;
+  await a.createEmbeddedDocuments("Item",[{name:"Old plant",type:"component",system:{kind:"plant",durability:{value:6,max:10}}}]);
+  await command("build",a);
+  assert.deepEqual(a.system.originalConstruction,{chassis:"heavy",suspension:"heavy",origin:"legacy-current"});assert.equal(a.system.power.value,9);assert.equal(a.items[0].system.durability.value,6);
+  a.system.design.chassis="standard";await assert.rejects(command("build",a),/original chassis and suspension/);
+});
+
+test("encounter start preflights every original construction before resetting any participant",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);token(b,0,0,180);
+  await command("build",a);await command("build",b);a.system.turnState={evidence:"keep until valid start"};b.system.design.suspension="light";
+  await assert.rejects(command("start"),/original chassis and suspension/);
+  assert.deepEqual(a.system.turnState,{evidence:"keep until valid start"});assert.equal(saved.active,false);
+});
 test("recalculating a built vehicle preserves damage, ammunition and power",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
   const weapon=await gun(car);await command("build",car);

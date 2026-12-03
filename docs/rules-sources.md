@@ -511,3 +511,14 @@ command result. Non-random oil/cloud/coating contact no longer consumes an unuse
 trigger die. Control feedback exposes a required control die and identifies an
 already worse pending crash when a lesser result is discarded. These are reporting
 changes to the recorded procedures, not new damage or automatic-success rules.
+
+Classic p. 52 prohibits changing chassis or suspension from the original design.
+The first successful build records both choices outside transient encounter state.
+Their sheet selectors then lock, and rebuild/start commands reject discrepancies
+before changing resources or initializing participants. Existing initialized
+vehicles with no construction record use their current saved choices at the next
+build/start, marked `legacy-current`; no earlier design history is invented.
+The unrestricted GM chassis change used in the earlier browser fixture predates
+this enforcement and is not evidence of a legal campaign retrofit. Pricing and
+installation of paid campaign modifications, including the p. 52 ten-percent
+surcharge, remain separate from the current design/setup equipment tools.

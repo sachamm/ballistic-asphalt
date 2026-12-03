@@ -102,8 +102,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Install supported salvaged components without restoring their condition,
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
-- [ ] Record original chassis/suspension and enforce legal campaign modifications
-  and retrofit charges; unrestricted GM designer edits are still available.
+- [x] Record original chassis/suspension, lock the sheet choices after first build
+  and reject changed choices on rebuild or encounter start; identify legacy snapshots.
+- [ ] Add paid campaign equipment modifications and the ten-percent retrofit
+  surcharge; current designer equipment installation remains a design/setup tool.
 
 ## All classic sourcebooks
 

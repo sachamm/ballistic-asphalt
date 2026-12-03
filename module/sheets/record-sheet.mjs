@@ -258,12 +258,13 @@ function recordSheet(Base) {
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
-          {name:"chassis",label:"Chassis",options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
-          {name:"suspension",label:"Suspension",options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
+          {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
+          {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
           {name:"tire",label:"Tire",options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
           {name:"armorType",label:"Armor material",options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
         ]:[],
+        legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon", resourcesLocked:state.active&&!game.user.isGM,
