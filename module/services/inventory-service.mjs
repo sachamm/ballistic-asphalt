@@ -53,7 +53,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
       if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
-      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;await actor.createEmbeddedDocuments("Item",[data]);}
+      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;await actor.createEmbeddedDocuments("Item",[data]);}
       service.salvaged.splice(index,1);
     }
     if(tire) {

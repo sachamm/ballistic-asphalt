@@ -18,14 +18,18 @@ export function repairPartsCost({value,max,armor=false,armorMultiplier=1,origina
   return {restored,cost:(quote(missing)-quote(missing-restored))/100};
 }
 
-export function maintenanceAttempt({skill=-1,difficulty,tools="basic",dice,wounded=false}) {
+export function maintenanceRequirements({skill=-1,difficulty,tools="basic",wounded=false}) {
   finite(skill,"Mechanic level",{min:-1,max:3,integer:true});
   choice(difficulty,DIFFICULTIES,"service difficulty");choice(tools,Object.keys(TOOLS),"tools");
-  finite(dice,"Two-die roll",{min:2,max:12,integer:true});
   const target=TARGETS[skill+1][DIFFICULTIES.indexOf(difficulty)];
   if(target===null)throw new Error("This job cannot be attempted at this mechanic level.");
-  const total=dice+TOOLS[tools]-(wounded?2:0);
-  return {success:total>=target,threshold:target,total,minutes:skill===3?30:60};
+  return {threshold:target,modifier:TOOLS[tools]-(wounded?2:0),minutes:skill===3?30:60};
+}
+
+export function maintenanceAttempt({dice,...options}) {
+  finite(dice,"Two-die roll",{min:2,max:12,integer:true});
+  const {threshold,modifier,minutes}=maintenanceRequirements(options),total=dice+modifier;
+  return {success:total>=threshold,threshold,total,minutes};
 }
 
 export function serviceDifficulty({action,type="component",kind="accessory",repairClass="standard"}) {

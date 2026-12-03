@@ -19,6 +19,8 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS,aerodynamicDifficulty} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
+import {purchaseWeapon} from "./purchases.mjs";
+import {weaponPlan} from "../rules/purchases.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -315,7 +317,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.originalConstruction":original,"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -334,6 +336,7 @@ async function startEncounter(user) {
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const actor of actors) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
+    if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
@@ -453,6 +456,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
+  if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

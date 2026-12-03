@@ -104,8 +104,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
 - [x] Record original chassis/suspension, lock the sheet choices after first build
   and reject changed choices on rebuild or encounter start; identify legacy snapshots.
-- [ ] Add paid campaign equipment modifications and the ten-percent retrofit
-  surcharge; current designer equipment installation remains a design/setup tool.
+- [x] Buy supported campaign weapon presets with a separate quote, original-slot
+  matching, retrofit surcharge and paid stock retained across failed installation.
+- [ ] Extend paid modifications to remaining accessories, armor and other part
+  categories after verifying their installation procedures and original profiles.
 
 ## All classic sourcebooks
 

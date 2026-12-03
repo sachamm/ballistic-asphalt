@@ -31,6 +31,9 @@ assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",ban
 assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:""});
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
 assert.deepEqual(new VehicleData(originalFrame.toObject()).toObject().originalConstruction,originalFrame.toObject().originalConstruction);
+assert.equal(legacy.originalWeapons.recorded,false);
+const weaponBaseline=new VehicleData({originalWeapons:{recorded:true,origin:"first-build",slots:[{key:'["front","original type"]',count:2}]}});
+assert.deepEqual(new VehicleData(weaponBaseline.toObject()).toObject().originalWeapons,weaponBaseline.toObject().originalWeapons);
 const terrainRecord=new VehicleData({conditions:{surface:"offroad",weather:"heavyRain",bank:"steepLeft"}});
 assert.deepEqual(new VehicleData(terrainRecord.toObject()).toObject().conditions,terrainRecord.toObject().conditions);
 const assignedAim=new ComponentData({...PRESETS.precisionSingleComputer.system,aimingPosition:"driver",assignedCrew:"person",assignedWeapon:"weapon",aimingWeaponType:"original-type-key",aimingMount:"front"});

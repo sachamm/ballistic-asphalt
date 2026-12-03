@@ -522,3 +522,27 @@ The unrestricted GM chassis change used in the earlier browser fixture predates
 this enforcement and is not evidence of a legal campaign retrofit. Pricing and
 installation of paid campaign modifications, including the p. 52 ten-percent
 surcharge, remain separate from the current design/setup equipment tools.
+
+Supported campaign weapon purchases now use p. 52's original-design comparison
+and ten-percent retrofit surcharge, with p. 41 installation checks. A separate
+original-weapon plan records mechanical type, mounting and counts at first build;
+older initialized vehicles record their current weapons as a labeled legacy
+snapshot. Renaming a weapon changes no mechanical identity. Replacing an original
+weapon in a vacant matching slot incurs no premium; an extra weapon, changed
+mechanical type or changed mounting does. Cargo spares create no original slots.
+
+The quote charges the full new weapon price and its initial ammunition, plus
+ten percent of the weapon price for a modification. Ammunition retains its normal
+per-round price, interpreting the retrofit rule as a weapon/part surcharge rather
+than a new ammunition premium. This is purchase/installation pricing, not the
+self-repair discount. The UI shows the breakdown and uses the selected mechanic
+and tools. Standard weapons use Medium installation, rocket/laser types Hard,
+directly following the repair categories on p. 41. Unsupported accessory purchases
+are rejected rather than assigned an invented installation threshold.
+
+Purchase records debit vehicle service funds and store the part before attempting
+installation. A failed attempt consumes time and retains that paid part; ordinary
+inventory installation retries it without another purchase. Existing design/setup
+tools remain available for preparing designs and GM fixtures and are explicitly
+labeled separately. Further accessory, armor and other campaign modification
+categories remain on the TODO list.

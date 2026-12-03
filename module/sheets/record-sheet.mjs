@@ -4,7 +4,8 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
-import { searchEquipment } from "../data/equipment.mjs";
+import { searchEquipment,PRESETS } from "../data/equipment.mjs";
+import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
@@ -104,6 +105,7 @@ function recordSheet(Base) {
         preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid()});}catch(error){ui.notifications.error(error.message);}},
         clearPreview: function() {clearPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
+        purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -164,13 +166,25 @@ function recordSheet(Base) {
       const select=this.element.querySelector('[data-input="preset"]');
       if(!search||!type||!select)return;
       search.value=this._equipmentQuery??"";type.value=this._equipmentType??"";
+      const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
+      const quote=()=>{
+        if(!purchase)return;
+        const preset=PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
+        if(purchase.disabled){quoteOutput.textContent="Select a weapon preset for a campaign purchase.";return;}
+        const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;
+        const plan=this.document.system.originalWeapons?.recorded?this.document.system.originalWeapons:weaponPlan(this.document.items.contents,{legacy:true});
+        const price=weaponPurchaseQuote(part,plan,this.document.items.contents);
+        quoteOutput.textContent=`$${price.total}: weapon $${price.base}, ammunition $${price.ammunition}, retrofit $${price.surcharge}. Failed installation leaves the purchased part in inventory.`;
+      };
       const filter=()=>{
         this._equipmentQuery=search.value;this._equipmentType=type.value;
         const choices=searchEquipment(search.value,type.value),selected=select.value;
         select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
         this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
         this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
+        quote();
       };
+      select.addEventListener("change",quote);purchaseMount?.addEventListener("change",quote);
       search.addEventListener("input",filter);type.addEventListener("change",filter);filter();
     }
 
@@ -236,7 +250,7 @@ function recordSheet(Base) {
             aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.assignedWeapon})):[],
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],
-        vehicle, gm:game.user.isGM, active, encounterActive:state.active,
+        vehicle, gm:game.user.isGM, active, encounterActive:state.active,initialized:vehicle&&document.system.initialized,
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
@@ -254,7 +268,7 @@ function recordSheet(Base) {
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
-        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`Salvage: ${part.name}`}))]:[],
+        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

@@ -106,6 +106,45 @@ test("encounter start preflights every original construction before resetting an
   await assert.rejects(command("start"),/original chassis and suspension/);
   assert.deepEqual(a.system.turnState,{evidence:"keep until valid start"});assert.equal(saved.active,false);
 });
+
+test("paid weapon modification spends parts and retrofit costs and records installation",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
+  a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
+  const report=await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
+  assert.match(report,/\$1600, including \$100 retrofit/);assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.salvaged.length,0);
+  const weapon=a.items.find(item=>item.type==="weapon");assert.equal(weapon.system.ammunition.value,20);assert.equal(a.system.service.log[0].retrofitCost,100);
+  assert.deepEqual(a.system.originalWeapons.slots,[]);await command("build",a);assert.deepEqual(a.system.originalWeapons.slots,[]);
+});
+
+test("a failed paid installation retains purchased stock and retrying never charges twice",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=0;game.actors.push(p,a);await command("build",a);
+  a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
+  await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
+  assert.equal(a.items.filter(item=>item.type==="weapon").length,0);assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,60);
+  const stock=a.system.service.salvaged[0];assert.equal(stock.purchaseCost,1600);assert.equal(stock.system.ammunition.value,20);assert.equal(a.system.service.log[1].success,false);
+  p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
+  assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,90);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.items.filter(item=>item.type==="weapon").length,1);
+  assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+});
+
+test("replacing an original weapon in its vacant slot avoids the retrofit premium",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
+  await command("preset",a,{preset:"gun"});await command("build",a);const weapon=a.items.find(item=>item.type==="weapon");
+  await command("removeEquipment",a,{itemId:weapon.id});a.system.service={funds:1500,minutes:0,log:[],salvaged:[]};
+  await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
+  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
+});
+
+test("purchase preflight rejects unsupported parts, inadequate skill, funds and mounting without expenditure",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
+  const payload={preset:"gun",mount:"front",person:p.id,tools:"basic"};
+  await assert.rejects(command("purchaseWeapon",a,{...payload,preset:"extinguisher"}),/weapon preset/);
+  await assert.rejects(command("purchaseWeapon",a,payload),/cannot be attempted/);p.system.mechanic=3;
+  await assert.rejects(command("purchaseWeapon",a,{...payload,mount:"turret"}),/Turret capacity/);
+  a.system.service.funds=100;await assert.rejects(command("purchaseWeapon",a,payload),/\$1600/);
+  assert.equal(a.system.service.funds,100);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
+  await assert.rejects(execute({action:"purchaseWeapon",actorUuid:a.uuid,payload},owner),/GM resolves/);
+});
 test("recalculating a built vehicle preserves damage, ammunition and power",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
   const weapon=await gun(car);await command("build",car);
