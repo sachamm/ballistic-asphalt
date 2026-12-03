@@ -421,3 +421,30 @@ three intended rejection messages, with no additional errors. Unit tests cover
 road effects, failed treatment, deadline expiry, fatigue and movement ordering;
 those broader cases are not claimed as browser-tested here. Minor report cleanup
 after this check removes a doubled period and preserves uppercase DP in chat.
+
+## December 3 doors, seats and ignition checks
+
+Staged `dd96613` after a cold backup. Added an impact seat to the existing
+disposable maneuver vehicle and assigned its existing Slate pilot with harness
+engaged. That character had no on-foot token or earlier boarding state.
+
+- Opening the left door took five phases. The harnessed exit then remained seated
+  through fourteen phases and a reconnect; the fifteenth created a quarter-inch
+  pedestrian token in a free adjacent square. Its existing avatar was retained.
+- Re-entry with the harness selected remained on foot through twenty-four phases.
+  Reconnecting retained the one-phase remainder. Completion recorded the seated
+  state on phase twenty-five and applied the counter's GM-hidden state.
+- Switched off and restarted the vehicle through the driver's sheet. The vehicle
+  sheet displayed Starting, and an acceleration request rejected without moving
+  it. The open door closed after five phases during startup. Starting remained
+  displayed through phase fourteen; phase fifteen reported the running unit.
+  Acceleration to five mph then succeeded. The encounter ended normally and its
+  speed was returned to zero as a GM fixture cleanup, not a braking action.
+
+The earlier shared-pilot fixture had assignments to two vehicles. Boarding now
+identifies the occupied vehicle explicitly; that character cannot operate the
+other reserved position remotely. No campaign world was modified. Logs showed
+only the initial viewport warning and the intended acceleration rejection.
+Open-door damage and cancellation cases are covered by behavioral tests rather
+than claimed as live firing checks. A following sheet cleanup hides on-foot
+movement controls while a participating character is seated.
