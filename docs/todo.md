@@ -120,7 +120,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   scene reach, firing-action changes and timed access without free ammunition or attacks.
 - [x] Add worn/carried vests, typed slots, separate contents, free worn access,
   compact-tool storage and seated access without bypassing firing or reload actions.
-- [ ] Add armored-vest interception and body-armor compatibility.
+- [x] Add armored-vest interception, preserved DP, two-way body-armor compatibility
+  and consistent portable-kit/suit/crew overflow using each actual die once.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [x] Add blade/bayonet attacks with an explicit combined Handgunner/Martial Arts

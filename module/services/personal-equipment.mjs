@@ -3,6 +3,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -42,6 +43,11 @@ export async function personalEquipment(actor,action,payload,state,user) {
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);
+  if(["personalBackpack","personalVest","personalPortableMedikit"].includes(preset.system.kind)&&payload.initialMode==="worn") {
+    if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
+    if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
+    preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="personalBackpack"?0:3;
+  }
   if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
   const price=personalLoadedPrice(preset);
   if(action==="buyPersonal") {

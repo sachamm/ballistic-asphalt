@@ -998,6 +998,35 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Armored vests
+
+Rendered Classic p. 46 supplies the $225 armored vest with three protective DP
+and a d6 interception chance of 1–4. It retains ordinary vest storage/bulk.
+The armor cannot combine with improved or impact body armor; this includes the
+concealed improved variant as an improved-armor profile. Both putting on a vest
+and changing body armor enforce the restriction. Directly edited incompatible
+states provide no armored-vest protection until corrected.
+
+This implementation treats it as ordinary personal weapon protection rather
+than impact or environmental protection: weapon hits, including direct flame,
+roll interception; collision/falls and periodic vehicle/oil/building exposure do
+not. With a worn portable kit, the outer kit intercepts first, then the vest,
+then fire-suit/body-armor protection. The source does not specify the order when
+both conditional items are worn; this explicit order preserves a single
+consistent result. Reports and injury history retain each actual roll and
+absorption. Vehicle penetration computes the same shields before its interior
+overflow and reuses those dice during document updates; it never rerolls them.
+If the kit absorbs the entire hit, no vest die is rolled or DP spent.
+
+The vest's remaining DP persist when it is removed and worn again. Depleted
+plating supplies no interception; this profile retains its ordinary pockets and
+carrying bulk without inventing free repairs. Setup and paid additions can start
+vests, backpacks or portable medical kits already worn between encounters, with
+normal final-load, duplicate-worn-item and armor compatibility checks. This
+permits legal initial combinations without requiring both worn items to fit
+simultaneously in their larger carried positions. Encounter changes still use
+their firing action or elapsed-time procedures.
+
 ## Vest storage
 
 Rendered Classic pp. 45–46 supply the $75 vest, three GE while worn, six while

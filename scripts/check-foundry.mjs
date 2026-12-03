@@ -64,6 +64,8 @@ assert.deepEqual(new ComponentData(wornKit.toObject()).toObject(),wornKit.toObje
 const portableExtinguisher=new ComponentData({...PERSONAL_PRESETS.portableExtinguisher.system,charges:{value:7,max:20}});
 const groundPack=new ComponentData({...PERSONAL_PRESETS.backpack.system,wearMode:"laidDown",storagePose:{scene:"scene",x:2,y:3}});
 const wornVest=new ComponentData({...PERSONAL_PRESETS.vest.system,wearMode:"worn",ge:3});
+const armoredVest=new ComponentData({...PERSONAL_PRESETS.armoredVest.system,wearMode:"worn",ge:3,durability:{value:1,max:3}});
+assert.equal(new ComponentData(armoredVest.toObject()).vestArmored,true);assert.equal(armoredVest.durability.value,1);
 assert.equal(new ComponentData(wornVest.toObject()).wearMode,"worn");assert.equal(wornVest.ge,3);
 assert.equal(new ComponentData(groundPack.toObject()).storagePose.y,3);assert.equal(groundPack.wearMode,"laidDown");
 const packedWeapon=new WeaponData({...PERSONAL_PRESETS.rifle.system,storedIn:"pack"});

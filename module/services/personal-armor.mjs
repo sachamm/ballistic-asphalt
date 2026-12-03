@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
@@ -8,6 +9,7 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   const armor=payload.itemId?actor.items.get(payload.itemId):null;
   if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
+  if(!armoredVestCompatible({bodyArmorType:type})&&actor.items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
   const capacity=personalCarryLimit({...actor.system,bodyArmorType:type});
   if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
   const prior=actor.items.get(actor.system.wornArmor);

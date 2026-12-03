@@ -106,6 +106,29 @@ test("seated crew can retrieve vest contents while their vehicle still has movem
   await command("movePersonalStorage",p,{itemId:pistol.id,packId:""});assert.equal(pistol.system.storedIn,"");assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);
 });
 
+for(const die of [4,5])test(`armored vest uses its actual ${die} interception roll before body armor`,async()=>{
+  const p=driver("Protected vest wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});const vest=p.items.at(-1);p.system.bodyArmor={value:3,max:3};
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=die;this.dice=[{results:[{result:die,active:true}]}];}return this;}};
+  const report=await command("injurePerson",p,{amount:4});assert.match(report,new RegExp(`armored vest 1d6 ${die}`));assert.equal(vest.system.durability.value,die===4?0:3);assert.equal(p.system.bodyArmor.value,die===4?2:0);assert.equal(p.system.health.value,die===4?3:2);
+});
+
+test("armored vest compatibility is checked when either layer is put on",async()=>{
+  const p=driver("Layered wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});const vest=p.items.at(-1);await command("setupPersonal",p,{preset:"impactArmor"});const armor=p.items.at(-1);
+  await assert.rejects(command("wearPersonalArmor",p,{itemId:armor.id}),/Take off the armored vest/);await command("changeVest",p,{itemId:vest.id,mode:"carried"});await command("removePersonal",p,{itemId:vest.id});await command("wearPersonalArmor",p,{itemId:armor.id});
+  await assert.rejects(command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"}),/cannot be worn/);assert.equal(p.items.length,1);
+});
+
+test("outer kit and armored vest reuse actual crew interception rolls and preserve flame overflow",async()=>{
+  const p=driver("Layered crew"),a=vehicle("Car",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});const vest=p.items.at(-1);await command("setupPersonal",p,{preset:"portableMedikit",initialMode:"worn"});const kit=p.items.at(-1);await command("setupPersonal",p,{preset:"fireSuit"});await command("wearFireSuit",p,{itemId:p.items.at(-1).id});a.system.armor.front.value=0;await command("start");
+  let checks=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){checks++;this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  const report=await command("damage",a,{side:"front",amount:15,flamethrower:true});assert.equal(checks,2);assert.equal(kit.system.durability.value,0);assert.equal(vest.system.durability.value,0);assert.equal(p.system.health.value,-2);assert.equal(a.system.armor.rear.value,18);assert.match(report,/portable kit 1d6 1, 2 damage intercepted/);assert.match(report,/armored vest 1d6 1, 3 damage intercepted/);assert.match(report,/halves flame injury to 5/);
+});
+test("armored vest protection excludes collision and periodic fire and is not rerolled after a kit stops a whole hit",async()=>{
+  const p=driver("Protected field medic");game.actors.push(p);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});const vest=p.items.at(-1);await command("setupPersonal",p,{preset:"portableMedikit",initialMode:"worn"});const kit=p.items.at(-1);p.system.bodyArmor={value:3,max:3};
+  let checks=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){checks++;this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  await command("injurePerson",p,{amount:1});assert.equal(checks,1);assert.equal(kit.system.durability.value,1);assert.equal(vest.system.durability.value,3);await command("injurePerson",p,{amount:1,kind:"vehicleFire"});assert.equal(checks,1);assert.equal(p.system.bodyArmor.value,2);await command("injurePerson",p,{amount:1,kind:"impact"});assert.equal(checks,1);assert.equal(p.system.health.value,2);assert.equal(vest.system.durability.value,3);
+});
+
 test("backpack pickup checks the saved scene position and timed access cancels after relocation",async()=>{
   const p=driver("Backpack owner");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const foot=token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("start");

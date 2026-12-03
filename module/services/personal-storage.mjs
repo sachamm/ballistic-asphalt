@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -51,7 +52,8 @@ export async function changeBackpack(actor,payload,state,user,deps) {
 }
 export async function changeVest(actor,payload,state,user,deps) {
   const pose=await context(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
-  if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
+  if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||!vest.system.vestArmored&&vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
+  if(mode==="worn"&&vest.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
   if(vest.system.wearMode===mode)throw new Error("This vest is already in that position.");
   if(mode==="worn"&&actor.items.some(other=>other.id!==vest.id&&vestItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn vest.");
   fits(actor,actor.items.map(item=>item.id===vest.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));

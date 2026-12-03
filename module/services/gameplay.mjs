@@ -40,6 +40,7 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 
@@ -361,15 +362,17 @@ async function damageVehicle(actor, hit, state) {
   for (const layer of layers) selections.push(await randomIndex(layer.length));
   const location=await randomIndex(center.length);
   const internal=protectedInterior(armor.remaining,{cage:installedWorking(installed,"rollCage"),cause:hit.cause});
-  const compartments=hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},damageOptions={collision:hit.collision,location,selections},kitDice=new Map();
+  const compartments=hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},damageOptions={collision:hit.collision,location,selections},personalDice=new Map();
   let result=interiorDamage(internal,compartments,damageOptions);
   // Determine actual struck occupants before rolling their personal interception.
   // Recompute the pure layers with those shields, then apply documents once.
   if(!hit.collision)for(const event of result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
-    const person=game.actors.get(event.id.split(":")[1]),kit=wornPortableKit(person);if(!kit)continue;
-    const die=(await roll("1d6")).total;kitDice.set(person.id,die);crew.find(member=>member.id===event.id).personalShield=die===1?kit.system.durability.value:0;
+    const person=game.actors.get(event.id.split(":")[1]),kit=wornPortableKit(person),vest=wornArmoredVest(person);if(!kit&&!vest)continue;
+    const kitDie=kit?(await roll("1d6")).total:6,kitShield=personalInterception({amount:event.received,kitDP:kit?.system.durability.value??0,kitDie}).kit;
+    const vestDie=vest&&event.received>kitShield?(await roll("1d6")).total:6;
+    personalDice.set(person.id,{kit:kitDie,vest:vestDie});crew.find(member=>member.id===event.id).personalShield=personalInterception({amount:event.received,kitDP:kit?.system.durability.value??0,kitDie,vestDP:vest?.system.durability.value??0,vestDie}).total;
   }
-  if(kitDice.size)result=interiorDamage(internal,compartments,damageOptions);
+  if(personalDice.size)result=interiorDamage(internal,compartments,damageOptions);
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
@@ -385,7 +388,7 @@ async function damageVehicle(actor, hit, state) {
     }
     if (kind === "crew") {
       const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
-      injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kitDice.get(person.id),physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
+      injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:personalDice.get(person.id)?.kit,vestInterceptionDie:personalDice.get(person.id)?.vest,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
   }
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {

@@ -7,18 +7,25 @@ import {protectedPersonalInjury} from "../rules/personal-armor.mjs";
 import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
+import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,kitInterceptionDie}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,kitInterceptionDie,vestInterceptionDie}={}) {
   finite(amount,"Injury",{min:0,integer:true});
-  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null,kit=!bypassArmor&&weaponHit&&amount>0?wornPortableKit(person):null;let suitReport="",kitReport="";
+  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null,kit=!bypassArmor&&weaponHit&&amount>0?wornPortableKit(person):null;let suitReport="",kitReport="",vestReport="";
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
     if(absorbed)await kit.update({"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
     kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
+  }
+  const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
+  if(vest) {
+    const die=finite(vestInterceptionDie??(await new Roll("1d6").evaluate()).total,"Vest interception die",{min:1,max:6,integer:true}),absorbed=personalInterception({amount,vestDP:vest.system.durability.value,vestDie:die}).vest;
+    if(absorbed)await vest.update({"system.durability.value":vest.system.durability.value-absorbed});amount-=absorbed;
+    vestReport=`armored vest 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   if(suit&&amount>0&&(environmentalFire||vehicleFire)) {
     const previous=suit.system.thermalExposure??{},stamp=state.active?`${state.id}:${state.turn}`:"";
@@ -38,10 +45,10 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
   }
-  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||suitReport||kitReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,suitReport,kitReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||suitReport||kitReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,suitReport,kitReport,vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
   const worn=person.items.get(person.system.wornArmor);if(worn?.system.kind==="personalArmor")await worn.update({"system.durability.value":result.armor});
-  return `${person.name}: ${kitReport?`${kitReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
+  return `${person.name}: ${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
 export async function expireMedical(state) {
