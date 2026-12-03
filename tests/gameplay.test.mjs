@@ -957,6 +957,65 @@ test("an aimed linked volley shares its applicable computer bonus",async()=>{
   const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,person:p.id,side:"front",modifier:10});
   assert.equal([...result.matchAll(/"computer":3/g)].length,2);assert.equal(saved.pending.length,2);
 });
+
+test("mixed links aim the chosen type and fire the other type down its fixed line immediately",async()=>{
+  const p=driver("A"),q=driver("B"),r=driver("C"),a=vehicle("A",p),b=vehicle("Aimed target",q),c=vehicle("Line target",r);game.actors.push(p,q,r,a,b,c);
+  p.system.gunnery=4;p.system.computer=3;
+  const first=await gun(a);await gun(a);const second=a.items[1];second.system.damage="2d6";
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id],aimedWeaponId:first.id});
+  const ta=token(a,0,400,0),tb=token(b,200,0,180);token(c,0,0,180);await command("start");
+  const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",targetType:"tire",tire:0,modifier:10});
+  assert.equal(saved.pending.length,2);assert.equal(saved.pending[0].actorUuid,b.uuid);assert.equal(saved.pending[0].tire,0);
+  assert.equal(saved.pending[1].actorUuid,c.uuid);assert.equal(saved.pending[1].tire,undefined);
+  assert.match(result,/"skill":4,"computer":3/);assert.match(result,/"skill":0,"computer":0/);
+  assert.equal(first.system.ammunition.value,19);assert.equal(second.system.ammunition.value,19);
+  assert.equal(second.system.automatic,false);assert.equal(second.system.sustained,0);assert.equal(p.system.lastFired,"duel:1");
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(c.system.armor.front.value,14);
+});
+
+test("a mixed-link unaimed pod expends its rockets even when no modeled target crossed its line",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("Offset target",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await command("preset",a,{preset:"rocketPod"});const pod=a.items.at(-1);
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,pod.id],aimedWeaponId:first.id});
+  const ta=token(a,0,400,0),tb=token(b,200,0,180);await command("start");
+  const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10});
+  assert.equal(saved.pending.length,1);assert.equal(pod.system.ammunition.value,0);assert.equal(pod.system.rockets,0);
+  assert.match(result,/no vehicle crossed the fixed firing line/);
+});
+
+test("fixed-line shots use an intersected movement pose rather than aiming at the target's later position",async()=>{
+  const p=driver("A"),q=driver("B"),r=driver("C"),a=vehicle("A",p),b=vehicle("Aimed",q),c=vehicle("Crossed earlier",r);game.actors.push(p,q,r,a,b,c);
+  const first=await gun(a);await gun(a);const second=a.items[1];second.system.damage="2d6";
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id]});
+  const ta=token(a,0,400,0),tb=token(b,200,0,180);token(c,500,400,90);await command("start");
+  c.system.turnState.trace=[{x:0.25,y:0.5,rotation:180}];
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10});
+  assert.equal(saved.pending.length,2);assert.equal(saved.pending[1].actorUuid,c.uuid);assert.equal(saved.pending[1].side,"front");
+});
+
+test("a mixed link can change which type is aimed, while an unaimed rotating mount rejects the whole volley",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const first=await gun(a);await gun(a);const second=a.items[1];second.system.damage="2d6";second.system.mount="turret";
+  await command("preset",a,{preset:"turret1"});await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id],aimedWeaponId:first.id});
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10};
+  await assert.rejects(command("attack",a,payload),/rotating mount/);
+  assert.equal(first.system.ammunition.value,20);assert.equal(second.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
+  await command("attack",a,{...payload,aimedWeaponId:second.id});
+  assert.equal(first.system.ammunition.value,19);assert.equal(second.system.ammunition.value,19);assert.equal(saved.pending.length,2);
+});
+
+test("all automatic weapons see the turn's movement traces before any participant trace is cleared",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("Crossed",p),b=vehicle("Automatic",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(b);weapon.system.automatic=true;token(a,500,400,90);token(b,0,400,0);await command("start");
+  a.system.turnState.trace=[{x:0.25,y:0.5,rotation:180}];saved.phase=5;
+  await command("next");assert.equal(a.system.armor.front.value,17);assert.equal(weapon.system.ammunition.value,19);
+  assert.deepEqual(a.system.turnState.trace,[]);assert.deepEqual(b.system.turnState.trace,[]);
+});
 test("automatic fire consumes ammunition at turn end without a second crew action",async()=>{
   const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const weapon=await gun(a);token(a,0,400,0);token(b,0,0,180);await command("start");

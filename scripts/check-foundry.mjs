@@ -32,6 +32,8 @@ const terrainRecord=new VehicleData({conditions:{surface:"offroad",weather:"heav
 assert.deepEqual(new VehicleData(terrainRecord.toObject()).toObject().conditions,terrainRecord.toObject().conditions);
 const assignedAim=new ComponentData({...PRESETS.precisionSingleComputer.system,aimingPosition:"driver",assignedCrew:"person",assignedWeapon:"weapon",aimingWeaponType:"original-type-key",aimingMount:"front"});
 assert.deepEqual(new ComponentData(assignedAim.toObject()).toObject(),assignedAim.toObject());
+const configuredLink=new ComponentData({...PRESETS.smartLink.system,linkMembers:["weapon-one","weapon-two"],linkAimedWeapon:"weapon-two"});
+assert.deepEqual(new ComponentData(configuredLink.toObject()).toObject(),configuredLink.toObject());
 const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,max:9,missing:true,wheelLost:true}]});
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);

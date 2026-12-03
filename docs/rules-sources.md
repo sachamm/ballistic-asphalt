@@ -355,9 +355,11 @@ weapon must still have a valid arc to the same target. A nested smart link may
 join an ordinary link where that ordinary group shares one of its locations.
 The existing trike common-front exception remains target-dependent. Unlike
 dropped effects may share any link, including an aimed weapon's trigger, because
-they need no hit roll. Unlike direct-fire types remain rejected pending the p. 33
-immediate-unaimed-shot workflow. Individual weapons retain their independent
-trigger, including those in saved legacy link-name groups.
+they need no hit roll. For unlike direct-fire members, the firer selects one type
+to aim; matching weapons aim together and the others make immediate fixed-line
+shots under p. 33. Individual weapons retain their independent trigger, including
+those in saved legacy link-name groups. A saved legacy group's selected weapon
+determines its aimed type; explicit links expose a separate selector.
 
 All members preflight before a linked volley spends ammunition or rolls attacks;
 an invalid arc, empty/disabled weapon, scheduled automatic weapon or inadequate
@@ -368,3 +370,17 @@ without stacking; the configured weapon must be part of it. A computer assigned
 only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
 the neural interface when its particular weapon is in the linked volley; firing
 another member alone still receives no bonus from that interface.
+
+Immediate unaimed shots use p. 31–32's fixed firing line and the movement traces
+already accumulated before the trigger is pressed; future movement is not used.
+This applies the automatic-fire crossing instruction to p. 33's immediate timing.
+The nearest intersected counter/recorded pose supplies the target location and
+facing, rather than aiming toward its later position. Automatic fire at turn end
+uses the same solution, and all traces remain available until every participant's
+automatic weapons have checked them. Unaimed shots have no crew skill, computer,
+manual aimed modifier or sustained bonus; their expenditure and resulting queued
+damage are reported separately. Missing/blocked modeled targets still consume the
+shot, including all live rockets in a pod. A turret cannot supply a fixed unaimed
+line (p. 31). Unsupported automatic projected-spike effects remain rejected before
+volley expenditure. Buildings, pedestrians and missed-shot terrain effects remain
+part of their separate outstanding workflows.

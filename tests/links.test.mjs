@@ -11,13 +11,17 @@ test("nested links flatten stable weapon order without firing duplicate members 
   assert.deepEqual(linkedWeapons(items,"all").weapons.map(item=>item.id),["a","b","c","d"]);
 });
 
-test("link validation rejects cycles, missing hardware and unsupported mixed aimed weapons",()=>{
+test("link validation rejects cycles and missing hardware while splitting unlike aimed types",()=>{
   assert.throws(()=>linkedWeapons([link("a",["a","missing"])],"a"),/cycle/);
   assert.throws(()=>linkedWeapons([link("a",["b","x"]),link("b",["a","y"])],"a"),/cycle/);
   assert.throws(()=>linkedWeapons([gun("a"),link("root",["a","missing"])],"root"),/missing/);
   assert.throws(()=>linkedWeapons([gun("a"),link("root",["a","a"])],"root"),/two distinct/);
   const other=gun("b");other.system.damage="2d6";
-  assert.throws(()=>linkedWeapons([gun("a"),other,link("root",["a","b"])],"root"),/unaimed firing workflow/);
+  const mixed=linkedWeapons([gun("a"),other,link("root",["a","b"])],"root");
+  assert.deepEqual(mixed.aimed.map(item=>item.id),["a"]);assert.deepEqual(mixed.unaimed.map(item=>item.id),["b"]);
+  const alternate=linkedWeapons([gun("a"),other,link("root",["a","b"])],"root",{aimedWeaponId:"b"});
+  assert.deepEqual(alternate.aimed.map(item=>item.id),["b"]);
+  assert.throws(()=>linkedWeapons([gun("a"),other,link("root",["a","b"])],"root",{aimedWeaponId:"missing"}),/belongs to this link/);
 });
 
 test("smart links bridge aimed locations and can themselves belong to ordinary links",()=>{

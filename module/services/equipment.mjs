@@ -25,7 +25,7 @@ export async function configureLink(actor,payload,state) {
   if(!link||!LINK_KINDS.includes(link.system.kind))throw new Error("Choose an installed weapon link.");
   if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
   const proposed=actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,linkMembers:payload.members}}:item);
-  linkedWeapons(proposed,link.id,{trike:vehicleFamily(actor.system.design.body)==="trike"});
-  await link.update({"system.linkMembers":[...new Set(payload.members)]});
+  const group=linkedWeapons(proposed,link.id,{trike:vehicleFamily(actor.system.design.body)==="trike",aimedWeaponId:payload.aimedWeaponId});
+  await link.update({"system.linkMembers":[...new Set(payload.members)],"system.linkAimedWeapon":group.aimedWeaponId});
   return `${link.name}: ${link.system.linkMembers.length} members configured.`;
 }
