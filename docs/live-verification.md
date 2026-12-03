@@ -181,6 +181,10 @@ development archive for these checks; these results do not describe an unchanged
 - Browser errors were limited to the corrected initial minimum viewport and the
   deliberately incomplete starting allocation. No unexpected system errors arose.
 
-The earlier cycle remains visible but was absent from the later participant count;
-that separate fixture discrepancy has not yet been diagnosed. The reset correction
-above was reproduced and verified on an included vehicle.
+Inspection of an isolated copy of the cold backup resolved the participant-count
+question: the cycle was healthy and included. Amber had already burned and exploded
+during the earlier end-turn fixture, so that wreck was excluded from new encounters.
+The old cycle crash was the ObjectField reset bug described above. Consequently,
+the pod volley above demonstrates firing/queue/damage on a wreck, not a healthy
+dueling opponent; a fresh-world opponent check remains necessary. No live database
+was opened for this diagnosis.
