@@ -13,7 +13,7 @@ export function maintenanceAttempt({skill=-1,difficulty,tools="basic",dice,wound
   const target=TARGETS[skill+1][DIFFICULTIES.indexOf(difficulty)];
   if(target===null)throw new Error("This job cannot be attempted at this mechanic level.");
   const total=dice+TOOLS[tools]-(wounded?2:0);
-  return {success:total>=target,target,total,minutes:skill===3?30:60};
+  return {success:total>=target,threshold:target,total,minutes:skill===3?30:60};
 }
 
 export function serviceDifficulty({action,type="component",kind="accessory",repairClass="standard"}) {

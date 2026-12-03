@@ -119,6 +119,7 @@ test("reloading bills only missing rounds in the selected magazine and records t
   assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.magazines[0].ammunition.value,20);
   assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,30);
   assert.equal(car.system.service.log[0].cost,500);
+  assert.equal(car.system.service.log[0].target,"Test gun");assert.equal(car.system.service.log[0].threshold,1);
   await assert.rejects(command("service",car,payload),/full/);
   weapon.system.selectedMagazine="";await assert.rejects(command("service",car,payload),/requires/);
   assert.equal(car.system.service.minutes,30);assert.equal(weapon.system.ammunition.value,1);

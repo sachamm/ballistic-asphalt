@@ -118,8 +118,34 @@ function recordSheet(Base) {
       return super.close(options);
     }
 
+    _rememberControls() {
+      if(!this.element)return;
+      this._controlValues=new Map([...this.element.querySelectorAll("[data-input]")].map(input=>[input.dataset.input,input.type==="checkbox"?input.checked:input.value]));
+      this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
+    }
+
+    _onChangeForm(formConfig,event) {
+      this._rememberControls();
+      if(event.target?.matches?.("[data-input], [data-magazine-select]"))return;
+      return super._onChangeForm(formConfig,event);
+    }
+
     async _onRender(context, options) {
       await super._onRender(context, options);
+      for(const input of this.element.querySelectorAll("[data-input]")) {
+        const value=this._controlValues?.get(input.dataset.input);
+        if(value!==undefined) {
+          if(input.type==="checkbox")input.checked=value;
+          else if(input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))input.value=value;
+        }
+        input.addEventListener("input",()=>this._rememberControls());
+      }
+      this._detailsState??=new Map();
+      for(const details of this.element.querySelectorAll("details")) {
+        const key=details.querySelector("summary")?.textContent;
+        if(this._detailsState.has(key))details.open=this._detailsState.get(key);
+        details.addEventListener("toggle",()=>this._detailsState.set(key,details.open));
+      }
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
       const type=this.element.querySelector('[data-input="equipmentType"]');
       const select=this.element.querySelector('[data-input="preset"]');
@@ -142,7 +168,7 @@ function recordSheet(Base) {
     _tokenUuid() {return this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
     _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
     async _command(action,payload={}) {
-      try {await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
+      try {this._rememberControls();await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
       catch(error){ui.notifications.error(error.message);}
     }
 

@@ -76,5 +76,5 @@ export async function performService(actor,payload,state,user,roll,designFor) {
     }
   }
   await actor.update({"system.service":service});
-  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.target}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}.`;
+  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}.`;
 }
