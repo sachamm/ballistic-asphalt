@@ -102,7 +102,7 @@ function recordSheet(Base) {
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount")});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer")});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB")});},

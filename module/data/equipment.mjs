@@ -27,6 +27,7 @@ export const PRESETS = {
   mine: weapon(56,"Underbody mine layer",7,"2d6",500,150,2,2,10,50,5,{kind: "mine",mount: "rear",explosive: true}),
   improvedMine: weapon(56,"Reinforced underbody mine layer",7,"2d6+3",750,150,2,2,5,100,10,{kind: "improvedMine",mount: "rear",explosive: true}),
   spikes: weapon(56,"Tire spike layer",7,"1d6",100,25,1,4,10,20,5,{kind: "spikes",mount: "rear"}),
+  spikeProjector: weapon(55,"Projected tire spikes",7,"1d6",750,150,2,2,10,40,10,{kind: "projectedSpikes"}),
   oil: weapon(56,"Oil dispenser",7,"0",250,25,2,3,25,10,2,{kind: "oil",mount: "rear"}),
   burningOil: weapon(56,"Igniting oil dispenser",7,"1d6-2",300,30,2,3,25,35,2,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2}),
   smoke: weapon(56,"Smoke dispenser",7,"0",250,25,1,4,10,10,5,{kind: "smoke",mount: "rear"}),

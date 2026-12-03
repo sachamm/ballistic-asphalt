@@ -389,6 +389,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
+    if(weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic)throw new Error("Automatic projected-spike fire needs a supported ground firing solution. Use aimed ground or tire fire.");
     if(weapon.system.mount==="turret")throw new Error("A rotating mount cannot use automatic fire.");
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":""});
@@ -527,22 +528,26 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   if(["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
-  const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
-  if(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Target another vehicle in the same scene.");
-  const first=tokenPose(source).pose,second=tokenPose(target).pose;
+  const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
+  if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
+  if(data.kind==="projectedSpikes"&&!ground&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire or a ground square.");
+  const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
+  const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${point.x}, ${point.y})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
+  if(!ground&&(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id))throw new Error("Target another vehicle in the same scene.");
+  const first=tokenPose(source).pose,second=ground?point:tokenPose(target).pose;
   const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const obscured=cloudDistance(first,second,clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=Math.hypot(second.x-first.x,second.y-first.y);
   const arc=inArc(first,second,data.mount);
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
-  const origin=source.object?.center, destination=target.object?.center;
+  const origin=source.object?.center, destination=ground?{x:second.x*tokenPose(source).scale,y:second.y*tokenPose(source).scale}:target.object?.center;
   if(origin&&destination&&CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
-  const side=choice(payload.side??facing(second,first),FACINGS,"target facing");
+  const side=ground?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
   if(["top","underbody"].includes(side)&&payload.targetType!=="turret")throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
   const visible=sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90;
-  if(!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
+  if(!ground&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(payload.targetType==="turret"&&!target.actor.items.some(item=>item.system.kind==="turret"))throw new Error("The target has no turret.");
   const firingRay={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
@@ -552,10 +557,10 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
   const sustained=data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
+  const offFacing=!ground&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((source.rotation-target.rotation+360)%360)>90});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:skillOf(gunner,"gunnery"),computer:automatic?0:gunner.system.computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:skillOf(gunner,"gunnery"),computer:automatic?0:gunner.system.computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
     attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
@@ -564,7 +569,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(energy)await actor.update({"system.power.value":actor.system.power.value-data.energyCost});
   if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   let damage=0;const hits=[];
-  for(const attack of attacks)if(attack.hit) {
+  for(const attack of attacks)if(attack.hit&&!ground) {
     const result=await roll(data.damage);
     const amount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
     damage+=amount;
@@ -575,7 +580,11 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     state.pending.push(...hits);
     await saveEncounter(state);
   }
-  return `${actor.name}, ${weapon.name} → ${target.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${damage} damage queued for phase end.`;
+  if(ground&&attacks.some(attack=>attack.hit)) {
+    const scale=tokenPose(source).scale;
+    await source.parent.createEmbeddedDocuments("Drawing",[{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}]);
+  }
+  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.`;
 }
 
 async function automaticFire(state) {

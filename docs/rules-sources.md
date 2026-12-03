@@ -190,3 +190,13 @@ hazards and maneuvers without repeatedly charging stationary contact. Pure phase
 timers retain precision across turn boundaries; older turn-based drawing expiry
 flags remain readable. Tests cover staged ignition, repeat exposure, cloud
 expiry, blast range, wheel triggers and loaded construction values.
+
+Projected spikes use Classic (2014), p. 55. Aimed ground fire uses p. 26's ground
+target modifier and creates a half-inch spike field on a hit, with ordinary p. 32
+spike contact behavior. Coordinates are tabletop inches from the scene origin;
+the complete counter must fit inside the scene. A missed shot places no field.
+Direct tire shots receive both the ordinary tire targeting modifier and the
+weapon's additional -4 penalty, and queue one-die tire damage without damaging
+armor. Armor targets are rejected before ammunition is spent. Pedestrians and an
+automatic ground firing solution remain explicit TODOs; unsupported automatic mode
+is rejected rather than pretending a generic vehicle hit implements those effects.

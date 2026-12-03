@@ -19,9 +19,13 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   destruction of live rockets and one combined damage hazard.
 - [x] Add improved mines and timed burning oil, including wheel-triggered mine
   blasts, nearby tire damage, repeated oil exposure and the remaining smoke cloud.
+- [x] Add aimed projected spikes with ground coordinates, persistent spike fields
+  and the distinct direct-tire accuracy penalty and phase-end damage.
+- [ ] Add projected-spike automatic firing solutions and pedestrian targets;
+  automatic mode is rejected until its ground-target workflow is supported.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition,
-  projected spikes and other accessories.
+  and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [ ] Track mixed grenade ammunition in exact load order and resolve each round's

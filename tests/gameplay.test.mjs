@@ -413,6 +413,51 @@ test("automatic dropped fire lays behind the counter even for a side-mounted wea
   assert.equal(oil.system.ammunition.value,24);
 });
 
+test("projected spikes can hit a ground point without a target token and leave a half-inch field",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
+  await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.25,groundY:2,modifier:10});
+  assert.equal(weapon.system.ammunition.value,9);assert.equal(saved.pending.length,0);
+  assert.equal(scene.drawings[0].x,0);assert.equal(scene.drawings[0].y,175);
+  assert.equal(scene.drawings[0].shape.width,50);assert.equal(scene.drawings[0].shape.height,50);
+  assert.equal(scene.drawings[0].getFlag("ballistic-asphalt","hazard").kind,"spikes");
+});
+
+test("projected spikes reject armor targets and apply the additional direct-fire penalty to tires",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
+  await command("start");const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"};
+  await assert.rejects(command("attack",a,payload),/tire or a ground/);assert.equal(weapon.system.ammunition.value,10);
+  // 6 roll + two stationary bonuses -1 range -3 tire -4 projector = 0.
+  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total 0 vs 7: miss/);
+  assert.equal(saved.pending.length,0);assert.equal(weapon.system.ammunition.value,9);
+});
+
+test("invalid ground coordinates and obstructed arcs reject before spending spikes",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
+  await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");
+  const payload={tokenUuid:ta.uuid,itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.25,groundY:2};
+  await assert.rejects(command("attack",a,{...payload,groundX:-1}),/Ground X/);
+  await assert.rejects(command("attack",a,{...payload,groundY:8}),/firing arc/);
+  assert.equal(weapon.system.ammunition.value,10);assert.equal(scene.drawings.length,0);
+  await assert.rejects(command("automatic",a,{itemId:weapon.id,person:p.id}),/ground firing solution/);
+});
+
+test("a missed ground shot consumes one round without placing a spike field",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
+  await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.25,groundY:2,modifier:-20});
+  assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,0);
+});
+
+test("projected spike hits damage tires at phase end without damaging body armor",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
+  await command("start");await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",targetType:"tire",tire:0,modifier:10});
+  assert.equal(b.system.tires[0].value,9);await command("next");
+  assert.equal(b.system.tires[0].value,6);assert.equal(b.system.armor.front.value,20);
+});
+
 for(const kind of ["smoke","paint","burningOil"]) {
   test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
