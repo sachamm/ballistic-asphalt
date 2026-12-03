@@ -107,6 +107,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: count(), burnDuration: count(), rockets: count(),
       automatic: flag(), explosive: flag(), burst: flag(), infrared: flag(), rocketPod: flag(),
+      automaticGroundRange:number({min:0}),
       burstRadius:number({min:0}),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };

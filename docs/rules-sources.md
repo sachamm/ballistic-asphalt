@@ -197,9 +197,8 @@ spike contact behavior. Coordinates are tabletop inches from the scene origin;
 the complete counter must fit inside the scene. A missed shot places no field.
 Direct tire shots receive both the ordinary tire targeting modifier and the
 weapon's additional -4 penalty, and queue one-die tire damage without damaging
-armor. Armor targets are rejected before ammunition is spent. Pedestrians and an
-automatic ground firing solution remain explicit TODOs; unsupported automatic mode
-is rejected rather than pretending a generic vehicle hit implements those effects.
+armor. Armor targets are rejected before ammunition is spent. Pedestrian targets
+and the explicit automatic ground profile are now described in their sections below.
 
 Whole-wheel destruction uses Classic (2014), p. 15. The last wheel at a position
 costs three handling-class points; changing an already bare tire position to a
@@ -381,9 +380,9 @@ automatic weapons have checked them. Unaimed shots have no crew skill, computer,
 manual aimed modifier or sustained bonus; their expenditure and resulting queued
 damage are reported separately. Missing/blocked modeled targets still consume the
 shot, including all live rockets in a pod. A turret cannot supply a fixed unaimed
-line (p. 31). Unsupported automatic projected-spike effects remain rejected before
-volley expenditure. Buildings, pedestrians and missed-shot terrain effects remain
-part of their separate outstanding workflows.
+line (p. 31). Pedestrians and automatic projected-spike ground placement now have
+their own implemented workflows below. Buildings and other missed-shot terrain
+effects remain outstanding.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
@@ -868,3 +867,21 @@ damage results; it can still serve as a club. A loose heavy object requires GM
 confirmation of availability. Walls and protected cover prevent contact. Blade
 and bayonet skill treatment remains a separate unimplemented profile decision;
 these attacks do not claim to complete all personal weapons or melee equipment.
+
+## Automatic projected-spike ground profile
+
+Classic pp. 31–32 establish fixed-line automatic fire after the turn's movement,
+without crew, computer or sustained bonuses. Page 55 permits projected spikes
+to target ground. Combining those procedures needs a ground distance that the
+automatic-fire paragraph does not specify. This profile explicitly saves the
+chosen positive distance when automatic mode is enabled; each turn's shot uses
+that distance on the fixed mount center line from the current vehicle pose,
+rather than tracking an aimed world point or choosing a tire. This is a declared
+implementation profile, not an additional published automatic-fire instruction.
+The normal ground modifier and actual hit roll determine whether a half-inch
+field is placed. A miss, wall/vehicle obstruction or off-scene destination spends
+the scheduled shot without placing a field. Unconfigured legacy automatic
+projectors skip with a report and can be switched off/reconfigured; they cannot
+block the phase or silently invent a firing distance. Turrets retain the ordinary
+automatic-fire prohibition. Wall tests use document coordinates even when the
+token has no rendered canvas object.

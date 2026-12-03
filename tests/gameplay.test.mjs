@@ -96,7 +96,7 @@ test("successful pedestrian weapon hits do at least one damage and solid cover r
 for(const cover of ["clear","vehicle","wall"])test(`a verified rocket burst respects ${cover} cover and queues actual nearby personal damage`,async()=>{
   const p=driver("A"),q=driver("B"),r=driver("Nearby pedestrian"),a=vehicle("A",p),b=vehicle("B",q);r.system.pedestrian={pace:"stationary"};game.actors.push(p,q,r,a,b);token(a,0,600,0);const target=token(b,0,200,180),foot=token(r,100,350,0);canvas.scene=scene;await command("preset",a,{preset:"rocket"});const weapon=a.items.at(-1);await command("build",a);await command("start");
   foot.x=cover==="vehicle"?0:100;foot.y=cover==="vehicle"?150:350;
-  if(cover==="wall")CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  if(cover==="wall")CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>destination.x>80;
   const report=await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});assert.equal(r.system.health.value,3);assert.equal(saved.pending.filter(hit=>hit.personalBurst).length,cover==="clear"?1:0);
   if(cover==="clear")assert.match(report,/Nearby pedestrian: burst 1d6 \[3\] = 3/);
   await command("next");assert.equal(b.system.armor.front.value,11);assert.equal(r.system.health.value,cover==="clear"?0:3);
@@ -1684,7 +1684,23 @@ test("invalid ground coordinates and obstructed arcs reject before spending spik
   await assert.rejects(command("attack",a,{...payload,groundX:-1}),/Ground X/);
   await assert.rejects(command("attack",a,{...payload,groundY:8}),/firing arc/);
   assert.equal(weapon.system.ammunition.value,10);assert.equal(scene.drawings.length,0);
-  await assert.rejects(command("automatic",a,{itemId:weapon.id,person:p.id}),/ground firing solution/);
+  await assert.rejects(command("automatic",a,{itemId:weapon.id,person:p.id}),/Automatic ground distance/);
+});
+
+test("automatic projected spikes place a ground field along the current mount line with no crew or sustained bonus",async()=>{
+  const p=driver("Pilot"),a=vehicle("Projector car",p);p.system.gunnery=5;p.system.computer=3;game.actors.push(p,a);const source=token(a,0,400,0);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");await command("automatic",a,{itemId:weapon.id,person:p.id,groundRange:2});assert.equal(weapon.system.automaticGroundRange,2);
+  source.x=200;await phases(4);assert.equal(weapon.system.ammunition.value,10);const report=await command("next");assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].x,200);assert.equal(scene.drawings[0].y,225);assert.equal(scene.drawings[0].shape.width,50);assert.match(report,/"skill":0/);assert.match(report,/"computer":0/);assert.match(report,/"sustained":0/);assert.match(report,/"location":4/);
+});
+
+for(const reason of ["wall","offScene"])test(`automatic projected spikes consume a blocked ${reason} shot without a ground field or phase failure`,async()=>{
+  const p=driver("Pilot"),a=vehicle("Projector car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");await command("automatic",a,{itemId:weapon.id,person:p.id,groundRange:reason==="wall"?2:10});
+  if(reason==="wall")CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  await phases(4);const report=await command("next");assert.equal(saved.turn,2);assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,0);assert.match(report,/unaimed shot spent/);
+});
+
+test("legacy automatic projectors without a ground solution skip without spending and can be switched off",async()=>{
+  const p=driver("Pilot"),a=vehicle("Legacy projector",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];weapon.system.automatic=true;await command("start");await phases(4);const report=await command("next");assert.match(report,/configure its fixed ground distance/);assert.equal(weapon.system.ammunition.value,10);assert.equal(saved.turn,2);
+  await command("automatic",a,{itemId:weapon.id,person:p.id});assert.equal(weapon.system.automatic,false);
 });
 
 test("a missed ground shot consumes one round without placing a spike field",async()=>{

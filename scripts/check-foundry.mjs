@@ -70,6 +70,8 @@ const reloadState=new DriverData({personalOperation:{encounter:"test",owner:"Act
 assert.deepEqual(new DriverData(reloadState.toObject()).personalOperation,reloadState.personalOperation);
 reloadState.updateSource({personalOperation:new foundry.data.operators.ForcedReplacement({})});assert.deepEqual(reloadState.personalOperation,{});
 const compactBurst=new WeaponData(PRESETS.miniRocket.system);assert.equal(compactBurst.burstRadius,0.5);
+const automaticProjector=new WeaponData({...PRESETS.spikeProjector.system,automatic:true,automaticGroundRange:3.25});
+assert.equal(new WeaponData(automaticProjector.toObject()).automaticGroundRange,3.25);
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
 // Validate replacement semantics against the installed v14 model rather than

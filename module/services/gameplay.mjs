@@ -622,10 +622,10 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
-    if(weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic)throw new Error("Automatic projected-spike fire needs a supported ground firing solution. Use aimed ground or tire fire.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
+    const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
-    await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":""});
+    await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})});
     await person.update({"system.lastFired":turnKey(state)});
     return `${weapon.name}: automatic fire ${weapon.system.automatic?"enabled":"disabled"}.`;
   }
@@ -889,8 +889,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
   const arc=vehicleArc(first,impact,data.mount,actor.system.design.body);
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
-  const origin=source.object?.center,destination=ground||automaticSolution?{x:impact.x*tokenPose(source).scale,y:impact.y*tokenPose(source).scale}:target.object?.center;
-  if(origin&&destination&&CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
+  const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
+  if(CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
   const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
   if(["top","underbody"].includes(side)&&payload.targetType!=="turret")throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
@@ -951,7 +951,6 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   const token=await tokenFor(actor,tokenUuid,user),data=weapon.system;
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
-  if(data.kind==="projectedSpikes")throw new Error("Automatic projected-spike effects are not supported yet.");
   requireWeaponPower(actor,data);
   if(data.location==="cargo")throw new Error("Install this weapon before firing it.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
@@ -959,6 +958,12 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
+  if(data.kind==="projectedSpikes") {
+    const point=movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
+    try{await fireWeapon(actor,payload,state,user,{automatic:true,validateOnly:true});}
+    catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return {payload,reason:error.message};}
+    return {payload,ground:true};
+  }
   for(const other of token.parent.tokens.contents) {
     if(other.id===token.id||!(other.actor?.type==="vehicle"||(other.actor?.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid))))continue;
     const shape=tokenPose(other);
@@ -981,6 +986,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
 }
 
 async function fireAutomaticShot(actor,weapon,plan,state,user) {
+  if(plan.ground)return fireWeapon(actor,plan.payload,state,user,{automatic:true});
   if(plan.solution)return fireWeapon(actor,plan.payload,state,user,{automatic:true,automaticSolution:plan.solution});
   const data=weapon.system;
   await weapon.update({...(data.kind==="laser"?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":"","system.sustained":0});
@@ -1002,6 +1008,7 @@ async function automaticFire(state) {
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
+      if(weapon.system.kind==="projectedSpikes"&&(!Number.isFinite(weapon.system.automaticGroundRange)||weapon.system.automaticGroundRange<0.25||weapon.system.automaticGroundRange>(weapon.system.maxRange??1000))){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure its fixed ground distance by disabling and enabling automatic mode`);continue;}
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
       if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;

@@ -27,8 +27,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   underbody damage and field removal during movement and timed exposure.
 - [x] Add aimed projected spikes with ground coordinates, persistent spike fields
   and the distinct direct-tire accuracy penalty and phase-end damage.
-- [ ] Add projected-spike automatic firing solutions;
-  automatic mode is rejected until its ground-target workflow is supported.
+- [x] Add saved fixed-distance automatic projected-spike ground fire, ordinary
+  ground accuracy and field placement, with safe legacy and obstructed-shot handling.
 - [x] Add projected-spike pedestrian targets with the distinct direct-fire penalty
   and phase-end personal armor/injury; direct hits do not create a road field.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
