@@ -269,3 +269,16 @@ the recorded allocation prevents repeating it. Existing characters retain their
 saved skills. Vehicle gunnery uses p. 40's −3 untrained penalty, plus p. 30's
 wounded penalty where applicable; the general untrained skill-check penalty is
 not substituted for this weapon-specific rule.
+
+Road conditions use Classic p. 15's weather, gravel and bank modifiers, p. 23's
+off-road handling/crash adjustments, p. 49's off-road suspension exemption and
+p. 50's radial/off-road tire effects. These were checked against rendered pages.
+Conditions modify existing hazards or maneuvers; straight travel creates no
+weather control roll. Maneuvers apply their conditions once before the check;
+damage hazards apply the weather/gravel and existing oil-zone modifiers too.
+Bank direction is explicitly GM-set relative to the vehicle: inward bends and
+outward drifts receive the reductions. Steep-bank adjustments use two difficulty
+steps. Off-road changes replace the prior terrain adjustment rather than stacking
+it, and survive design recalculation and tire service. A reversed trike's capped
+radial bonus is not removed twice. Terrain detection, wear rolls, water, ditches
+and obstacle contact remain separate outstanding workflows.

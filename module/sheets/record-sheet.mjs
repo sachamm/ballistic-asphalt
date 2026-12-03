@@ -7,6 +7,7 @@ import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment } from "../data/equipment.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
+import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -94,6 +95,7 @@ function recordSheet(Base) {
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
+        conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
         crash: function() {return this._command("crash");},
         skip: function() {return this._command("skipMovement");},
@@ -204,6 +206,8 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,
+        conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
+        conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
         campaign:document.system.campaign,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,

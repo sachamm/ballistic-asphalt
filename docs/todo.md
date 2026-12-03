@@ -38,6 +38,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 
 - [ ] Complete advanced maneuvers, jumping/falling, terrain and obstacles with
   sourced rules, deterministic checks and scene controls.
+- [x] Persist GM-set per-vehicle road conditions, apply weather/gravel/banked-turn
+  difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
+- [ ] Add terrain-region detection and the remaining off-road wear, water,
+  ditch, debris and obstacle workflows; road-condition selection does not cover these.
 - [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support.
 - [x] Select Cyclist/Driver by vehicle configuration, persist untrained handling

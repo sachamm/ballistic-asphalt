@@ -51,11 +51,12 @@ export function damageHazard(damage) {
   return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
 }
 
-export function crashResult({ table = 1, dice, speed, difficulty, skill = 0 }) {
+export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modifier = 0 }) {
   finite(table, "Crash table", { min: 1, max: 2, integer: true });
   finite(dice, "Crash roll", { min: 2, max: 12, integer: true });
   finite(difficulty, "Difficulty", { min: 0, integer: true }); finite(skill, "Skill", { integer: true });
-  const total = dice + crashModifier(speed) + difficulty - 3 - skill;
+  finite(modifier,"Crash modifier",{integer:true});
+  const total = dice + crashModifier(speed) + difficulty - 3 - skill + modifier;
   if (table === 2) return {
     total, kind: "fishtail", angle: total <= 4 ? 15 : total <= 14 ? 30 : 45,
     followup: total >= 9, firePenalty: total <= 4 ? -3 : total <= 8 ? -6 : null

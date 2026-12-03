@@ -27,6 +27,9 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 }
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
+assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
+const terrainRecord=new VehicleData({conditions:{surface:"offroad",weather:"heavyRain",bank:"steepLeft"}});
+assert.deepEqual(new VehicleData(terrainRecord.toObject()).toObject().conditions,terrainRecord.toObject().conditions);
 const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,max:9,missing:true,wheelLost:true}]});
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);

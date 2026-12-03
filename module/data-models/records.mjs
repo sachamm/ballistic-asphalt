@@ -25,6 +25,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       initialized: flag(),
       service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
+      conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
       design: new SchemaField({
         body: new StringField({initial: "midsize"}),
         chassis: new StringField({initial: "standard"}),

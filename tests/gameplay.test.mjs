@@ -468,6 +468,32 @@ test("untrained cycle handling applies once across encounter restarts and change
   await assert.rejects(command("speed",a,{speed:-2.5}),/powered reverse/);
 });
 
+test("GM terrain changes apply handling once, survive rebuild, and restore the paved baseline",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await command("build",a);
+  await assert.rejects(execute({action:"conditions",actorUuid:a.uuid,payload:{surface:"offroad"}},owner),/GM/);
+  await command("conditions",a,{surface:"offroad",weather:"heavyRain"});assert.equal(a.system.handlingClass,0);
+  await command("conditions",a,{surface:"offroad",weather:"heavyRain"});assert.equal(a.system.handlingClass,0);
+  await command("build",a);assert.equal(a.system.handlingClass,0);
+  await command("conditions",a,{surface:"paved"});assert.equal(a.system.handlingClass,3);
+  assert.equal(a.system.conditions.weather,"dry");
+});
+
+test("weather is charged once on maneuvers and also on damage hazards",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("conditions",a,{weather:"heavyRain"});await command("start");a.system.speed=10;a.system.handling=6;
+  await command("move",a,{tokenUuid:t.uuid,kind:"bend",angle:15,distance:1});
+  assert.equal(a.system.handling,3);assert.equal(a.system.turnState.maneuver,3);
+  await command("damage",a,{side:"front",amount:1});assert.equal(a.system.handling,0);
+});
+
+test("a bank can reduce a bend to zero difficulty without inventing a hazard",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);
+  await command("conditions",a,{bank:"left"});await command("start");a.system.speed=10;
+  const handling=a.system.handling;
+  await command("move",a,{tokenUuid:t.uuid,kind:"bend",angle:-15,distance:1});
+  assert.equal(a.system.handling,handling);assert.equal(a.system.turnState.maneuver,0);
+});
+
 test("starting another encounter discards old crash, movement and firing restrictions",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("build",a);

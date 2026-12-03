@@ -15,6 +15,7 @@ import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
+import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier} from "../rules/conditions.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -186,6 +187,7 @@ export async function previewMove(actor, payload, user = game.user) {
 export function clearPreview() { game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
 
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true}={}) {
+  if(road&&difficulty>0)difficulty=Math.max(0,difficulty+conditionDifficulty(actor.system.conditions));
   const token=actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
     const geometry=tokenPose(token);
@@ -197,9 +199,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   if (!check.success) {
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
     const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
-    let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill});
+    let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)});
     if (crash.followup === true) {
-      const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill});
+      const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)});
       crash = {...followup,fishtail: crash.angle};
     }
     const old = actor.system.turnState.crash;
@@ -281,7 +283,7 @@ async function buildVehicle(actor,state) {
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
-  const handlingClass=stats.handlingClass-tireCondition(tires).penalty;
+  const handlingClass=stats.handlingClass-tireCondition(tires).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -368,6 +370,13 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
   const state=encounter();
+  if(action==="conditions") {
+    requireGM(user);
+    const conditions=roadConditions(payload);
+    const difference=terrainHandling(actor.system.design,conditions)-terrainHandling(actor.system.design,actor.system.conditions);
+    await actor.update({"system.conditions":conditions,"system.handlingClass":actor.system.handlingClass+difference,"system.handling":Math.max(-6,actor.system.handling+difference)});
+    return `${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`;
+  }
   if(action==="build") return buildVehicle(actor,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
@@ -431,7 +440,7 @@ export async function execute({action,actorUuid,payload={}},user) {
       const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
       if(Math.abs(other.system.speed)>Math.abs(actor.system.speed)&&localState(other,state).spent<movementSchedule(other.system.speed)[state.phase-1])throw new Error(`${other.name} has faster movement to resolve first.`);
     }
-    let difficulty=maneuverDifficulty({...payload,reverse:actor.system.speed<0});
+    let difficulty=Math.max(0,maneuverDifficulty({...payload,reverse:actor.system.speed<0})+conditionDifficulty(actor.system.conditions,payload));
     const spent=consumeMovement({allowance:movementSchedule(actor.system.speed)[state.phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed:actor.system.speed});
     const preview=movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:actor.system.speed<0});
     const path=sweptPoses(geometry.pose,preview);
@@ -508,7 +517,7 @@ async function updateTires(actor,tires,state,heading) {
   await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const member=actor.system.crew.find(member=>member.role==="driver"),person=member&&game.actors.get(member.actorId);
-    const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0});
+    const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
     if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.crash":replace({...crash,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     return;
   }

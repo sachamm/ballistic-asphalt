@@ -26,6 +26,7 @@
       <div class="ba-controls"><label>Hazard difficulty<input type="number" min="0" max="20" step="1" value="1" data-input="difficulty"></label><button type="button" data-action="hazard">Resolve hazard</button></div>
       {{#if crash}}<p class="ba-danger">Pending crash: {{crash}}</p><button type="button" data-action="crash">Resolve next crash movement</button>{{/if}}{{/if}}
     </section>
+    <details class="ba-panel"><summary>Road conditions</summary><p>{{conditionLabel}}</p>{{#if gm}}<div class="ba-controls">{{#each conditionChoices}}<label>{{label}}<select data-input="{{input}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/each}}</div><p>Set conditions for this vehicle as it enters or leaves terrain. Bank direction is relative to its current facing.</p><button type="button" data-action="conditions">Apply road conditions</button>{{/if}}</details>
     <details class="ba-panel" {{#unless encounterActive}}open{{/unless}}><summary>Vehicle designer</summary><fieldset {{#if encounterActive}}disabled{{/if}}><div class="ba-controls">
       {{#each designChoices}}<label>{{label}}<select name="system.design.{{name}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/each}}
       <label>Wheels<input type="number" name="system.design.wheels" min="2" max="6" value="{{design.wheels}}"></label><label>Budget (0 = unlimited)<input type="number" name="system.design.budget" min="0" value="{{design.budget}}"></label>
