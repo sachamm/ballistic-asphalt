@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {attachedRifle} from "./personal-blades.mjs";
 import {validatePersonalStorage,backpackItem,backpackBulk} from "./personal-storage.mjs";
 import {finite,choice} from "./validation.mjs";
 import {characterSkill} from "./characters.mjs";
@@ -6,7 +7,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 export function personalClip(profile,type="standard") {
   const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
-  if(weapon.type!=="weapon"||weapon.system.personalBeam)throw new Error("This equipment does not use ammunition clips.");
+  if(weapon.type!=="weapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
   choice(type,["standard","extended"],"clip type");
   if(type==="extended"&&!EXTENDED_CLIPS.includes(profile))throw new Error("This weapon has no extended clip in the selected profile.");
@@ -17,8 +18,8 @@ export const installedClipBulk=(profile,type)=>type==="extended"?(profile==="smg
 export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammunition?.max??0)*(preset.system.ammoCost??0);
 export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});
-  validatePersonalStorage(items);
-  return items.filter(item=>item.system.personal&&!item.system.storedIn).reduce((sum,item)=>sum+(backpackItem(item)?backpackBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  validatePersonalStorage(items);for(const item of items)attachedRifle(item,items);
+  return items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(backpackItem(item)?backpackBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

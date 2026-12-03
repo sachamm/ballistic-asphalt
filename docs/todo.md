@@ -120,7 +120,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   scene reach, firing-action changes and timed access without free ammunition or attacks.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
-- [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.
+- [x] Add blade/bayonet attacks with an explicit combined Handgunner/Martial Arts
+  profile, rifle attachments, no added mounted bulk and stored-weapon restrictions.
+- [x] Add setup/paid armor spikes with preserved DP and worn, intact melee bonuses.
 - [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
   quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
   sprint/rest accounting. Stairs and attacks remain separate.

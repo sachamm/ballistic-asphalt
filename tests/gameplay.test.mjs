@@ -74,6 +74,23 @@ test("backpack storage persists timed access and prevents firing or removing pac
   await assert.rejects(command("skillCheck",p,{skill:"paramedic"}),/equipment action/);await phases(14);assert.equal(rifle.system.storedIn,pack.id);await command("next");assert.equal(rifle.system.storedIn,"");assert.equal(rifle.system.ammunition.value,9);assert.deepEqual(p.system.personalOperation,{});
 });
 
+test("blade attacks combine explicit hand-weapon and martial profiles and preserve bayonet attachments",async()=>{
+  const p=driver("Blade user"),q=driver("Armored target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};q.system.bodyArmor={value:20,max:20};p.system.campaign={skills:[{key:"handgunner",level:2},{key:"martialArts",level:2}]};game.actors.push(p,q);token(p,0,400,0);const target=token(q,25,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blade"});const blade=p.items.at(-1);await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);
+  await command("attachBayonet",p,{itemId:blade.id,rifleId:rifle.id});assert.equal(blade.system.attachedTo,rifle.id);await assert.rejects(command("removePersonal",p,{itemId:rifle.id}),/Detach the bayonet/);
+  await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("setupArmorSpikes",p,{itemId:armor.id});await command("wearPersonalArmor",p,{itemId:armor.id});
+  await command("start");await assert.rejects(command("personalAttack",p,{itemId:blade.id,targetUuid:target.uuid}),/adjacent melee/);
+  const payload={itemId:blade.id,targetUuid:target.uuid,mode:"blade",modifier:10};const report=await command("meleeAttack",p,payload);assert.match(report,/"skill":3/);assert.match(report,/vs 8/);assert.equal(saved.pending[0].amount,3);assert.equal(rifle.system.ammunition.value,20);
+  await command("meleeAttack",p,payload);await assert.rejects(command("meleeAttack",p,payload),/No melee attacks/);await command("next");assert.equal(q.system.bodyArmor.value,14);
+});
+
+test("paid armor spikes preserve DP and are charged once; detached blades require capacity",async()=>{
+  const p=driver("Armor buyer");p.system.campaign={funds:100,log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);armor.system.durability.value=1;
+  await command("buyArmorSpikes",p,{itemId:armor.id});assert.equal(p.system.campaign.funds,0);assert.equal(armor.system.cost,350);assert.equal(armor.system.durability.value,1);await assert.rejects(command("buyArmorSpikes",p,{itemId:armor.id}),/without spikes/);
+  await command("setupPersonal",p,{preset:"blade"});const blade=p.items.at(-1);await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("attachBayonet",p,{itemId:blade.id,rifleId:rifle.id});await command("setupPersonal",p,{preset:"heavyAntiVehicleRifle"});
+  await assert.rejects(command("attachBayonet",p,{itemId:blade.id,rifleId:""}),/Make room/);assert.equal(blade.system.attachedTo,rifle.id);
+});
+
 test("backpack pickup checks the saved scene position and timed access cancels after relocation",async()=>{
   const p=driver("Backpack owner");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const foot=token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("start");

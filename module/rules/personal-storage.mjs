@@ -17,6 +17,7 @@ export function validatePersonalStorage(items) {
 export function backpackBulk(item) {return choice(item.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position")==="carried"?5:0;}
 export function storageMove(items,itemId,packId) {
   const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
+  if(item?.system.attachedTo)throw new Error("Detach the bayonet before moving it separately from its rifle.");
   if(!item||!packable(item)||packId&&(!pack||!backpackItem(pack)))throw new Error("Choose a hand weapon or ammunition and an owned backpack.");
   if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
   for(const container of [old,pack].filter(Boolean))if(container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");

@@ -998,6 +998,35 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Blades, bayonets and armor spikes
+
+Rendered Classic p. 47 gives the melee-only blade one GE, $50, threshold eight
+and d6−2 damage. A rifle-mounted bayonet adds no GE. The blade retains its own
+Item and condition, with an explicit rifle attachment. Attachment/detachment
+occurs between encounters because this table supplies no combat fitting time.
+Detaching requires room for the blade, and either record must be detached before
+removal. A packed rifle also makes its attached bayonet unavailable.
+
+Classic p. 34 assigns Handgunner to hand weapons; p. 41 supplies its aimed-weapon
+untrained penalty and describes Martial Arts bonuses for hand-to-hand combat.
+The blade row's note on p. 47 restricts it to that combat. This implementation
+explicitly combines these passages: threshold eight, Handgunner accuracy plus
+Martial Arts accuracy, Martial Arts strike count and damage bonus, ordinary
+wound penalty once, and the p. 45 adjacency, half-movement and no point-blank
+bonus. This is the chosen Classic interpretation, not a publisher clarification
+of their overlap. Unarmed/improvised strikes retain their separate threshold and
+do not receive Handgunner. Blades cannot be thrown, fired or reloaded. This
+profile does not invent blade damage to vehicle armor; the existing improvised
+heavy-object strike remains separate. Successful blade hits have the ordinary
+minimum one personal weapon damage and resolve at phase end.
+
+Classic p. 46 adds $100 for spikes on any body armor and one extra melee damage.
+The upgrade is tracked on that armor Item, with separate setup/paid actions,
+campaign receipt and no repair or DP increase. This profile applies the bonus
+only while the armor is worn and retains DP; it adds one to the melee damage
+expression before the ordinary minimum is applied. It gives no additional hit
+bonus, ranged damage, improvised vehicle damage or protection.
+
 ## Backpack storage and access
 
 Rendered Classic p. 45 supplies the $40 pack, separate five-GE contents limit,

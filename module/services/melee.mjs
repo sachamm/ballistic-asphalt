@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {bladeAvailable} from "../rules/personal-blades.mjs";
+import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {pedestrianSpeed,pedestrianTarget,resting,normalRunningSpeed} from "../rules/pedestrians.mjs";
@@ -25,19 +27,22 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const scale=tokenPose(source).scale;
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks contact.");
   const posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
-  const mode=choice(payload.mode??"fist",["fist","carriedWeapon","object"],"melee object"),held=mode==="carriedWeapon"?actor.items.get(payload.itemId):null;
+  const mode=choice(payload.mode??"fist",["fist","carriedWeapon","object","blade"],"melee object"),held=["carriedWeapon","blade"].includes(mode)?actor.items.get(payload.itemId):null;
   if(held?.system.storedIn)throw new Error("Retrieve this weapon from its backpack before using it.");
+  if(held?.system.attachedTo&&!bladeAvailable(held,actor.items.contents))throw new Error("Retrieve the available rifle before using its attached bayonet.");
   if(mode==="carriedWeapon"&&(held?.type!=="weapon"||!held.system.personal))throw new Error("Select a carried hand weapon to use as a club.");
+  if(mode==="blade"&&(!held?.system.personalMelee||!bladeAvailable(held,actor.items.contents)))throw new Error("Choose an available retrieved blade or attached bayonet.");
+  if(mode==="blade"&&!person)throw new Error("Use a heavy object for improvised strikes against vehicle armor; blades have no ordinary vehicle effect.");
   if(mode==="object"&&(!user.isGM||payload.objectAvailable!==true))throw new Error("The GM must confirm an available rock or other heavy object.");
   if(!person&&(mode==="fist"||previous.vehicles>=1))throw new Error(mode==="fist"?"An object is required to strike vehicle armor.":"Only one improvised strike against a vehicle is allowed per turn.");
   const bearing=targetBearing(second,first),side=person?"front":bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
-  const modifiers=attackModifiers({range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  const modifiers=attackModifiers({range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:arts.toHit+(mode==="blade"?personalGunnery(actor.system)+(actor.system.health.value===2?2:0):0),other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
-  const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:2,modifiers}):{hit:true};
+  const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};
   let amount=0,result;
-  if(attack.hit){result=await roll("1d6");amount=meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage});}
+  if(attack.hit){result=await roll("1d6");const spikes=person&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes?1:0;amount=mode==="blade"?Math.max(1,result.total-2+arts.damage+spikes):meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage+spikes});}
   if(!person&&held)await held.update({"system.durability.value":0});
   await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary","system.pedestrian.melee":new foundry.data.operators.ForcedReplacement({turn:key,count:previous.count+1,vehicles:previous.vehicles+(person?0:1)})});
   if(amount>0){state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:target.rotation});await saveEncounter(state);}
-  return `${actor.name} → ${target.name??target.actor.name}: ${person?`melee 2d6 ${attack.dice}, total ${attack.total} vs 2; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"}; ${result?`damage die ${result.total}; `:""}${amount} damage queued for phase end; ${previous.count+1}/${arts.attacks} melee attacks used.${!person&&held?` ${held.name} is now usable only as a club.`:""}`;
+  return `${actor.name} → ${target.name??target.actor.name}: ${person?`melee 2d6 ${attack.dice}, total ${attack.total} vs ${mode==="blade"?held.system.toHit:2}; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"}; ${result?`damage die ${result.total}; `:""}${amount} damage queued for phase end; ${previous.count+1}/${arts.attacks} melee attacks used.${!person&&held?` ${held.name} is now usable only as a club.`:""}`;
 }

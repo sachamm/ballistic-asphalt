@@ -65,6 +65,8 @@ const portableExtinguisher=new ComponentData({...PERSONAL_PRESETS.portableExting
 const groundPack=new ComponentData({...PERSONAL_PRESETS.backpack.system,wearMode:"laidDown",storagePose:{scene:"scene",x:2,y:3}});
 assert.equal(new ComponentData(groundPack.toObject()).storagePose.y,3);assert.equal(groundPack.wearMode,"laidDown");
 const packedWeapon=new WeaponData({...PERSONAL_PRESETS.rifle.system,storedIn:"pack"});
+const bayonet=new WeaponData({...PERSONAL_PRESETS.blade.system,attachedTo:"rifle"});
+assert.equal(new WeaponData(bayonet.toObject()).attachedTo,"rifle");assert.equal(bayonet.personalMelee,true);
 assert.equal(new WeaponData(packedWeapon.toObject()).storedIn,"pack");
 assert.equal(new ComponentData(portableExtinguisher.toObject()).charges.value,7);assert.equal(portableExtinguisher.weight,20);assert.equal(portableExtinguisher.spaces,0.5);
 const fatalCasualty=new DriverData({health:{value:-2,max:3},medical:{dead:true,injury:{encounter:"test",at:7},log:[{action:"injury",health:-2}]}});
