@@ -608,3 +608,32 @@ This checks same-origin tabs sharing a browser's locks/storage. Different browse
 profiles/devices and unsupported origins retain the single responding active-GM
 client requirement. Behavioral checks separately cover stale independent message
 snapshots, asynchronous serialization, interrupted claims and storage failures.
+
+## Saved grenade clocks and field payloads — December 3, 2026
+
+Staged `afe5754` and opened one fresh responding GM client. Equipment test added
+a one-GE smoke capsule, filling six/six GE. Its timer was first set to two seconds
+between encounters. In combat a one-second setting operation retained that old
+delay for four phases. Reconnecting preserved one phase remaining and the two-
+second Item value; completion changed it to one without activating the device.
+
+Threw toward (11.125, 6.125) on turn two, phase three. Inventory became expended
+at zero GE and the sheet recorded landing turn three, phase three, timer ending
+turn three, phase five. Ending the encounter rejected. Reconnecting one phase
+before arrival retained the flight. Only on arrival did it roll seven versus
+nine, direction two, then d6+1 with die three for four squares to the left. The
+saved landing was (10.125, 6.125). No cloud appeared until the scheduled turn end;
+advancing to turn four, phase one reported field placement. The canvas visibly
+showed the resulting one-inch square at that location.
+
+A named $70 test-fund entry then bought a $20 pigment capsule with its $50 impact
+fuse, leaving zero funds. Placement in the actor's own square at (11.125, 8.125)
+used no landing roll and immediately produced its one-inch field. The following
+phase recorded paint on the worn combined optics and displayed face-paint −2
+with night disabled. Ended the encounter and closed the client. The final log
+contained only the intended active-grenade encounter-end rejection.
+
+Native form validation exposed a coordinate-field step mismatch for valid
+quarter-square centers ending in .125. The following template correction permits
+decimal target coordinates. Blast/fire, wall bounce and other payload interactions
+remain behavioral/core coverage in this batch; they are not claimed as live hits.
