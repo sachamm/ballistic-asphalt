@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Web Locks serialize same-origin GM tabs; only message IDs are retained locally.
+export function createCommandGate({locks,storage,world,user}) {
+  const key=`ballistic-asphalt:commands:${world}:${user}`;
+  return async (messageId,task)=>{
+    // Foundry also works on insecure LAN origins, where Web Locks may be absent.
+    // Those origins retain the documented single-GM-client requirement.
+    if(!locks?.request||!storage||!messageId)return task();
+    return locks.request(key,async()=>{
+      let attempted;
+      try {attempted=JSON.parse(storage.getItem(key)??"[]");}
+      catch {throw new Error("Command protection could not read browser storage; no command was executed.");}
+      if(!Array.isArray(attempted)||attempted.some(id=>typeof id!=="string"))throw new Error("Command protection found invalid browser storage; no command was executed.");
+      if(attempted.includes(messageId))return;
+      // Claim before the first document mutation. Interrupted actions must be
+      // reviewed by the GM, never automatically repeated after a reload.
+      try {storage.setItem(key,JSON.stringify([...attempted.slice(-255),messageId]));}
+      catch {throw new Error("Command protection could not save its claim; no command was executed.");}
+      return task();
+    });
+  };
+}

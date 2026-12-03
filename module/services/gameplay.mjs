@@ -40,6 +40,7 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {createCommandGate} from "./command-lock.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
@@ -136,6 +137,8 @@ export async function requestAction(action, actorUuid, payload = {}) {
 }
 
 export function registerGameplay() {
+  let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
+  const commandGate=createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id});
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: () => {
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
@@ -143,7 +146,7 @@ export function registerGameplay() {
   }});
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
-    commands = commands.then(async () => {
+    commands = commands.then(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
       await message.setFlag(ID,"status","running");
       try {
@@ -155,7 +158,7 @@ export function registerGameplay() {
         await message.update({content: `<p class="ba-error">${escape(error.message)}</p>`,[`flags.${ID}.status`]: "failed"});
         ui.notifications.error(error.message);
       }
-    }).catch(error => console.error("Ballistic Asphalt command processing",error));
+    })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});
   });
 }
 

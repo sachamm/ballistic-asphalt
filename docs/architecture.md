@@ -22,7 +22,15 @@ check-foundry.mjs verifies that scaffold state survives normalization.
 
 Shared actions are submitted as chat commands. The active GM serializes them and
 checks the authenticated hook initiator's permissions. A claimed message author
-is not trusted for authorization. Keep one GM resolver session open. Document
+is not trusted for authorization. Same-origin GM tabs in the same browser share
+an exclusive command gate using [Web Locks](https://www.w3.org/TR/web-locks/) and
+a bounded local ledger containing only attempted message IDs. The claim precedes
+mutations, so late duplicate events and interrupted attempts are not replayed.
+This does not provide a database transaction or cross-device leadership. Keep
+one responding client for the active GM user across different browser profiles,
+devices or origins without Web Locks/browser storage. Storage read/write failures
+with an available gate reject before execution and display the error; the pending
+message remains available for GM review. Document
 updates and the world encounter setting provide persistence; multiple document
 updates are not a single database transaction. Pending/running/failed chat states
 make incomplete actions visible rather than silently replaying them.

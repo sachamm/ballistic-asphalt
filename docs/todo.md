@@ -216,8 +216,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Finish browser firing checks for the remaining new weapon families before
   preparing a release candidate.
 - [ ] Verify supported saved-data upgrades using disposable worlds.
-- [ ] Prevent duplicate command resolution from two connected GM tabs; the
-  current workflow requires a single responding GM client.
+- [x] Serialize and deduplicate GM commands across tabs in the same browser with
+  Web Locks and bounded message-ID claims; other browser profiles/devices and
+  unsupported origins still require one responding client for the active GM user.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),

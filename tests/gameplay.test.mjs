@@ -2037,6 +2037,19 @@ test("authenticated command initiator is checked instead of trusting a claimed c
   for(let i=0;i<10&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(flags.status,"failed");assert.equal(car.items.length,0);assert.match(message.content,/own/);
 });
+test("two registered GM clients with stale pending messages do not duplicate equipment setup",async()=>{
+  const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator"),oldStorage=Object.getOwnPropertyDescriptor(globalThis,"localStorage"),values=new Map();let queued=Promise.resolve();
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{locks:{request(name,task){const run=queued.then(task);queued=run.catch(()=>{});return run;}}}});
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
+  try {
+    const person=driver("Single setup");game.actors.push(person);registerGameplay();const first=hooks.createChatMessage;registerGameplay();const second=hooks.createChatMessage;
+    const messages=Array.from({length:2},()=>{const flags={status:"pending",command:{action:"setupPersonal",actorUuid:person.uuid,payload:{preset:"heavyPistol"}}};return {id:"shared-message",getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{flags[key]=value;},update:async update=>{flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};});
+    first(messages[0],{},gm.id);second(messages[1],{},gm.id);for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve));assert.equal(person.items.length,1);assert.equal(person.items[0].system.ammunition.value,8);
+  }finally {
+    if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+    if(oldStorage)Object.defineProperty(globalThis,"localStorage",oldStorage);else delete globalThis.localStorage;
+  }
+});
 test("linked weapons consume one crew action but individual ammunition and hit rolls",async()=>{
   const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a);await gun(a);for(const weapon of a.items)weapon.system.link="pair";
