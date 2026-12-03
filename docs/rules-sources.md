@@ -555,3 +555,14 @@ It corrects a live-observed purchase workflow whose design display updated while
 its saved speed limit retained the preceding equipment load.
 Encounter initialization also refreshes those limits on initialized saved vehicles,
 so upgrading an earlier record does not carry a stale equipment load into play.
+
+Rendered Classic p. 49 separates lost-plant restrictions from braking: an
+unpowered vehicle cannot accelerate or fire beams, but its other systems continue
+and it coasts five mph slower per turn unless braking more. Acceleration now
+requires a live installed plant and remaining fuel; braking remains available
+subject to its ordinary driver, wheel and timing restrictions. Manual, linked
+and immediate unaimed beams reject before spending supplies or crew actions.
+Scheduled automatic beams skip without power expenditure or blocking phase
+advancement, while ordinary automatic weapons still operate. Cargo plants cannot
+supply the installed plant requirement. Existing electric fuel/deceleration and
+damage procedures otherwise retain their separate state.

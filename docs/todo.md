@@ -11,6 +11,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   fractional spaces, ammunition/power, fire ratings and phase-end damage.
 - [x] Add enhanced fire suppressant and three-space rotating mount; verify
   suppression thresholds and the van-only capacity restriction.
+- [x] Reject acceleration and beam fire after plant loss, preserve braking,
+  skip unpowered automatic beams and preflight mixed volleys without spending.
 - [x] Persist publication/page references in new preset Item flags and display
   references on Item sheets. Existing Items keep their current data.
 - [x] Add all four infrared beam sizes with doubled purchase cost, cloud

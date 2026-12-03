@@ -31,6 +31,9 @@ export const encounter = () => clone(game.settings.get(ID,"encounter"));
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const turnKey = state => `${state.id}:${state.turn}`;
 const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
+function requireWeaponPower(actor,data) {
+  if(data.kind==="laser"&&!installedWorking(actor.items.contents,"plant"))throw new Error("Beam fire requires an operational installed power unit.");
+}
 const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension")});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
@@ -502,7 +505,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
     if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
     crewActor(actor,null,"driver");
-    if(!actor.items.some(item=>item.system.kind==="plant"&&item.system.durability.value>0))throw new Error("The power unit is destroyed or missing.");
+    if(Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<=0))throw new Error("Acceleration requires an operational power unit with fuel remaining.");
     const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
     let summary="";
     if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading,{braking:true});
@@ -572,6 +575,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
     for(const weapon of linked) {
       const data=weapon.system;
+      requireWeaponPower(actor,data);
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
@@ -704,6 +708,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
+  requireWeaponPower(actor,data);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
@@ -776,6 +781,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
   if(data.kind==="projectedSpikes")throw new Error("Automatic projected-spike effects are not supported yet.");
+  requireWeaponPower(actor,data);
   if(data.location==="cargo")throw new Error("Install this weapon before firing it.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);finite(data.toHit,"To hit",{min:2,integer:true});
@@ -823,7 +829,7 @@ async function automaticFire(state) {
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
-      if(weapon.system.kind==="laser"?actor.system.power.value<weapon.system.energyCost:!ammunitionSupply(weapon.system).ammunition.value)continue;
+      if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
       if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;
       const plan=await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid);
       await fireAutomaticShot(actor,weapon,plan,state,game.user);

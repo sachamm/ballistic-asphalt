@@ -145,6 +145,40 @@ test("starting an upgraded saved vehicle refreshes stale equipment performance w
   assert.equal(a.system.topSpeed,117.5);assert.equal(a.system.acceleration,5);assert.equal(a.system.power.value,12);assert.equal(a.system.armor.front.value,7);
 });
 
+for(const depleted of [false,true])test(`${depleted?"fuel depletion":"a destroyed plant"} prevents acceleration but preserves braking and normal coasting`,async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);await command("build",a);await command("start");a.system.speed=40;
+  if(depleted)a.system.power.value=0;else a.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  await assert.rejects(command("speed",a,{speed:45}),/Acceleration requires/);assert.equal(a.system.speed,40);
+  await command("speed",a,{speed:30});assert.equal(a.system.speed,30);
+  saved.phase=5;await command("skipMovement",a);await command("next");assert.equal(a.system.speed,25);
+});
+
+test("a destroyed plant blocks manual beam fire without spending power or the crew's non-beam action",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);
+  await command("preset",a,{preset:"lightLaser"});const beam=a.items[0];await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);await command("build",a);await command("start");
+  a.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  const payload={itemId:beam.id,targetUuid:target.uuid,person:p.id,side:"front",modifier:10};
+  await assert.rejects(command("attack",a,payload),/operational installed power/);assert.equal(a.system.power.value,250);assert.equal(p.system.lastFired,"");assert.equal(beam.system.lastFired,undefined);
+  await command("attack",a,{...payload,itemId:weapon.id});assert.equal(weapon.system.ammunition.value,19);assert.equal(a.system.power.value,250);
+});
+
+test("unpowered automatic beams skip cleanly while other automatic weapons keep firing",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);token(b,0,0,180);
+  await command("preset",a,{preset:"lightLaser"});const beam=a.items[0];await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);
+  beam.system.automatic=weapon.system.automatic=true;await command("build",a);await command("start");a.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  saved.phase=5;await command("next");assert.equal(saved.turn,2);assert.equal(a.system.power.value,250);assert.equal(beam.system.lastFired,undefined);assert.equal(weapon.system.ammunition.value,19);assert.equal(b.system.armor.front.value,17);
+});
+
+test("a mixed link preflights its unpowered beam before spending any other weapon",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);
+  await command("preset",a,{preset:"gun"});const weapon=a.items[0];await command("preset",a,{preset:"lightLaser"});const beam=a.items.at(-1);await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
+  await command("configureLink",a,{itemId:link.id,members:[weapon.id,beam.id],aimedWeaponId:weapon.id});await command("build",a);await command("start");
+  a.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  await a.createEmbeddedDocuments("Item",[{name:"Cargo power unit",type:"component",system:{kind:"plant",location:"cargo",durability:{value:10,max:10}}}]);
+  await assert.rejects(command("attack",a,{itemId:link.id,targetUuid:target.uuid,person:p.id,side:"front"}),/operational installed power/);
+  assert.equal(weapon.system.ammunition.value,20);assert.equal(a.system.power.value,250);assert.equal(p.system.lastFired,"");assert.equal(saved.pending.length,0);
+});
+
 test("replacing an original weapon in its vacant slot avoids the retrofit premium",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
   await command("preset",a,{preset:"gun"});await command("build",a);const weapon=a.items.find(item=>item.type==="weapon");
@@ -635,6 +669,7 @@ for(const [key,damage,power] of [["antiArmor",9,0],["lightRocket",3,0],["mediumR
   test(`${key} preset installs and resolves ammunition or power and phase-end damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
     await command("preset",a,{preset:key});
+    if(power){if(key==="heavyLaser")a.system.design.chassis="heavy";await command("build",a);}
     const weapon=a.items[0],ta=token(a,0,400,0),tb=token(b,0,0,180);
     const ammo=weapon.system.ammunition.value;
     assert.deepEqual(weapon.flags["ballistic-asphalt"].source,PRESETS[key].flags["ballistic-asphalt"].source);
@@ -1188,6 +1223,7 @@ for(const kind of ["smoke","paint","burningOil"]) {
   test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
     await command("preset",a,{preset:"infraredLaser"});
+    await command("build",a);
     const weapon=a.items[0],ta=token(a,0,400,0),tb=token(b,0,0,180);
     scene.drawings.push({x:0,y:200,rotation:0,shape:{width:50,height:50},getFlag:()=>({kind})});
     await command("start");
