@@ -3,6 +3,7 @@
   <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
   {{#if hardwareStatus}}<p>Equipment state: {{hardwareStatus}}. Configure it on the vehicle sheet between encounters.</p>{{/if}}
   {{#if wornArmorItem}}<p>This armor is worn. Its current protection is tracked on the character sheet; removing it preserves that condition.</p>{{/if}}
+  {{#if personalFullLoad}}<p>This kit occupies the character's full carrying allowance, including a reduced allowance from worn armor.</p>{{/if}}
   {{#if burstReference}}<p>{{burstReference}}</p>{{/if}}
   {{#if bodyPriced}}<p>{{#if guardNeedsConfiguration}}Assign the wheel position and armor on the vehicle sheet to calculate price and weight.{{else}}{{#if bodyPrice}}Installed design contribution: ${{bodyPrice.cost}} · {{bodyPrice.weight}} lb.{{else}}Install on a vehicle to calculate its price and weight.{{/if}}{{/if}}</p>{{/if}}
   <fieldset {{#unless editable}}disabled{{/unless}}>

@@ -3,6 +3,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
@@ -14,8 +15,9 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     if(state.active&&state.participants.includes(actor.uuid)&&(resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
     if(actor.system.health.value<2)throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
-    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")-(actor.system.health.value===2?2:0)});
-    return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}, total ${result.total}; ${result.success?"success":"failure"}.`;
+    const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0;
+    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")+equipmentBonus-(actor.system.health.value===2?2:0)});
+    return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;
   }
   if(state.active)throw new Error("Resolve campaign advancement between encounters.");
   if(action==="startingSkills") {

@@ -109,6 +109,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   direct-flame reduction and single-application crew penetration/overflow.
 - [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
+- [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
+  actual working-item bonuses and damage-dependent availability.
+- [ ] Add portable medical-kit wear/interception, backpacks and vests, remaining
+  gas/vision gear, portable extinguishers and tripod workflows.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
 - [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.

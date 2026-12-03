@@ -16,7 +16,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(actor.system.personalOperation?.encounter)throw new Error("Finish reloading before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
-  if(personalLoad(actor.items.contents)>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
+  if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   let carrier,role;
   if(foot) {

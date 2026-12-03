@@ -150,6 +150,21 @@ test("worn body armor preserves damage through removal and re-equipping without 
   await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{}},observer),/Own/);
 });
 
+for(const working of [true,false])test(`a ${working?"working":"destroyed"} carried medical kit determines the actual rescue modifier without healing DP`,async()=>{
+  const p=driver("Equipped paramedic"),q=driver("Casualty");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};p.system.campaign={skills:[{key:"paramedic",level:0}],skillPoints:[],log:[]};game.actors.push(p,q);token(p,0,400,0);token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"medikit"});const kit=p.items[0];if(!working)kit.system.durability.value=0;
+  await assert.rejects(command("setupPersonal",p,{preset:"lightPistol"}),/six-GE/);await command("start");await command("injurePerson",q,{amount:3});const report=await command("firstAid",q,{person:p.id,inContact:true});assert.equal(q.system.health.value,0);assert.equal(q.system.medical.stable,working);assert.equal(q.system.medical.dead,!working);assert.equal(kit.system.durability.value,working?3:0);if(working){assert.match(report,/equipment \+2, total 8/);assert.equal(p.system.campaign.skillPoints[0].points,2);}
+});
+
+test("a carried medical kit uses a heavy-armor wearer's whole five-GE allowance and applies to ordinary Paramedic checks",async()=>{
+  const p=driver("Heavy-armored paramedic");p.system.campaign={skills:[{key:"paramedic",level:0}],log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"medikit"});await command("setupPersonal",p,{preset:"improvedArmor"});await command("wearPersonalArmor",p,{itemId:p.items[1].id});const report=await command("skillCheck",p,{skill:"paramedic"});assert.match(report,/equipment \+2, total 8; success/);await assert.rejects(command("setupPersonal",p,{preset:"miniTools"}),/5-GE/);
+});
+
+for(const equipment of ["miniTools","brokenMini","tools"])test(`${equipment} supplies the carried mechanic's actual service modifier`,async()=>{
+  const p=driver("Field mechanic"),a=vehicle("Service car",p);p.system.mechanic=1;game.actors.push(p,a);const weapon=await gun(a);weapon.system.durability.value=2;a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};await command("setupPersonal",p,{preset:equipment==="brokenMini"?"miniTools":equipment});const kit=p.items[0];if(equipment==="brokenMini")kit.system.durability.value=0;if(equipment==="tools")kit.system.durability.value=1;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=10;this.dice=[{results:[{result:5,active:true},{result:5,active:true}]}];}return this;}};
+  await command("service",a,{operation:"repair",target:weapon.id,person:p.id,tools:"improvised"});const entry=a.system.service.log[0];assert.equal(entry.total,equipment==="brokenMini"?8:equipment==="tools"?10:9);assert.equal(entry.tools,equipment==="brokenMini"?"improvised":equipment==="tools"?"basic":"mini");assert.equal(weapon.system.durability.value,equipment==="brokenMini"?2:3);assert.equal(a.system.service.minutes,60);
+});
+
 test("fire suit exposure persists through removal and allows the sourced injury on the fortieth exposed turn",async()=>{
   const p=driver("Suit wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"fireSuit"});const suit=p.items[0];await command("wearFireSuit",p,{itemId:suit.id});
   for(let i=0;i<30;i++)await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(p.system.health.value,3);assert.equal(suit.system.thermalExposure.turns,30);

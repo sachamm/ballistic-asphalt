@@ -14,8 +14,9 @@ export function personalClip(profile,type="standard") {
 }
 export const installedClipBulk=(profile,type)=>type==="extended"?(profile==="smg"?1:0.5):0;
 export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammunition?.max??0)*(preset.system.ammoCost??0);
-export function personalLoad(items) {
-  return items.filter(item=>item.system.personal).reduce((sum,item)=>sum+finite(item.system.ge??0,"Equipment bulk",{min:0})*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+export function personalLoad(items,capacity=6) {
+  finite(capacity,"Carrying capacity",{min:0});
+  return items.filter(item=>item.system.personal).reduce((sum,item)=>sum+(item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

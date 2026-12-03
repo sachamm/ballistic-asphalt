@@ -8,7 +8,8 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   const armor=payload.itemId?actor.items.get(payload.itemId):null;
   if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
-  if(personalLoad(actor.items.contents)>personalCarryLimit({...actor.system,bodyArmorType:type}))throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
+  const capacity=personalCarryLimit({...actor.system,bodyArmorType:type});
+  if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
   const prior=actor.items.get(actor.system.wornArmor);
   if(prior&&prior.id===armor?.id)throw new Error("This armor is already worn.");
   if(prior)await prior.update({"system.durability":{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}});

@@ -942,3 +942,29 @@ this reduction exactly once and preserve overflow. The suit does not reduce
 ordinary weapon hits, collisions or falls. Explicit GM injury kinds distinguish
 these cases, with an override to bypass protective equipment. Character sheets
 show the suit's saved exposure rather than an ammunition or durability count.
+
+## Carried medical and mechanic kits
+
+Rendered Classic p. 46 supplies the $1,000 three-DP field medical kit, with a
+non-stacking +2 Paramedic modifier. When carried it fills the person's entire
+current carrying allowance, including a heavy-armor wearer's reduced allowance;
+the stored full-load marker is not a zero-bulk kit. Cargo metadata retains the
+explicit fifty pounds and two spaces. A working carried kit automatically affects
+both first-aid rescue and ordinary Paramedic checks; the actual bonus is reported
+and retained with treatment history. It does not heal DP or invent consumable
+charges. A depleted kit supplies no bonus but still occupies its carried load.
+
+The $50 one-GE compact mechanic tools use an availability marker because p. 46
+gives no DP rating. The $600 six-GE field tool case has the published two DP;
+the first hit damages its case without disabling the tools, while zero DP removes
+their benefit. A working owned case improves an improvised/compact tool choice
+to basic tools; a compact kit improves an improvised choice to the sourced −1
+modifier. Better GM-confirmed shops retain their existing bonuses. This applies
+to ordinary repairs, inventory fitting and paid weapon installations, with the
+effective tool selection retained in the service record. A GM's explicit tool
+selection still represents externally available equipment; owning a carried kit
+does not replace that existing access adjudication. Parts bills, repair time and
+failed-attempt accounting remain unchanged.
+
+Portable medical kits, container access, vests, gas/vision protection, portable
+extinguishers and tripods require their remaining effects before being exposed.

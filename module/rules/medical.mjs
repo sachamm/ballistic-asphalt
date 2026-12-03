@@ -26,9 +26,9 @@ export function firstAidEligibility({health,medical={},encounter,at}) {
     if(at-medical.injury.at>100)throw new Error("The twenty-turn rescue deadline has passed.");
   }
 }
-export function firstAid({health,medical={},encounter,at,dice,level,wounded=false}) {
+export function firstAid({health,medical={},encounter,at,dice,level,wounded=false,modifier=0}) {
   firstAidEligibility({health,medical,encounter,at});
-  const check=skillCheck({dice,level,modifier:wounded?-2:0});
+  const check=skillCheck({dice,level,modifier:finite(modifier,"Medical equipment modifier")-(wounded?2:0)});
   return {...check,stable:health===0&&check.success,dead:health===0&&!check.success,responsive:health===1&&check.success,points:check.success?2:0};
 }
 export function recovery({health,max=3,medical={},days,carriedDays=0}) {

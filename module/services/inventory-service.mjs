@@ -4,8 +4,10 @@ import {maintenanceAttempt,serviceDifficulty} from "../rules/maintenance.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
+import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
+  payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   const operation=payload.operation;
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   service.funds??=0;
@@ -44,7 +46,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   }
   const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,cost:attempt.success?cost:0,...attempt});
+  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt});
   if(attempt.success) {
     service.funds-=cost;
     if(operation==="salvageTire") {

@@ -6,6 +6,7 @@ import {resting} from "../rules/pedestrians.mjs";
 import {protectedPersonalInjury} from "../rules/personal-armor.mjs";
 import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
@@ -69,16 +70,17 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
     if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
     if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
     firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});
-    const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),wounded:helper.system.health.value===2});
+    const equipmentBonus=medicalEquipmentBonus(helper.items.contents);
+    const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),modifier:equipmentBonus,wounded:helper.system.health.value===2});
     Object.assign(medical,{attempted:patient.system.health.value===0||medical.attempted,stable:result.stable,dead:result.dead,responsive:result.responsive});
-    medical.log=[...(medical.log??[]),{action,helper:helper.id,dice:result.dice,total:result.total,success:result.success,encounter:state.id,at:phaseStamp(state)}];
+    medical.log=[...(medical.log??[]),{action,helper:helper.id,equipmentBonus,dice:result.dice,total:result.total,success:result.success,encounter:state.id,at:phaseStamp(state)}];
     await patient.update({"system.medical":replace(medical)});
     if(result.points) {
       const campaign=copy(helper.system.campaign);campaign.skillPoints??=[];campaign.log??=[];
       const entry=campaign.skillPoints.find(entry=>entry.key==="paramedic");if(entry)entry.points+=2;else campaign.skillPoints.push({key:"paramedic",points:2});
       campaign.log.push({action:"firstAid",patient:patient.id,points:2});await helper.update({"system.campaign":campaign});
     }
-    return `${helper.name}: first aid 2d6 ${result.dice}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${statusText(patient.system.health.value,medical)}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
+    return `${helper.name}: first aid 2d6 ${result.dice}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${statusText(patient.system.health.value,medical)}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
   }
   if(action==="recoverPerson") {
     if(state.active)throw new Error("Record recovery time between encounters.");

@@ -6,6 +6,7 @@ import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
+import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
@@ -14,6 +15,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
+  payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
@@ -62,7 +64,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   }
   const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,cost:attempt.success?cost:0,...attempt};
+  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
   if(attempt.success) {
     service.funds=Math.round((service.funds-cost)*100)/100;
