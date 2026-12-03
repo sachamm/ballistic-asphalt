@@ -1,14 +1,33 @@
 # Classic sourcebook and collection checklist
 
-Started December 2, 2026. Sacha reports physical copies of all or most material;
-**ownership of each title is unconfirmed** until the missing titles are identified.
+Started December 2, 2026. Sacha confirmed the starting collection below on that
+date. Titles outside this collection remain unconfirmed, not presumed missing.
 Record exact editions/printings before checking rules differences. Bundles and
 reprints do not automatically represent additional rules sources.
 
 This is an initial publisher-verified inventory, not an exhaustive list of every
 historical article, licensed spinoff or printing. Store listings confirm titles,
-not the contents needed to implement rules. Full rule text for the expanded
-sourcebook batch has not been acquired; the Classic (2014) reference is available.
+not the contents needed to implement rules. The [digital reference index](digital-editions.md)
+records 25 official PDF listings and acquired public previews. Full ebooks for
+the expanded batch have not been acquired; the full Classic (2014) rules are available.
+
+## Confirmed starting collection
+
+- Original Car Wars / Pocket Box; Car Wars Classic; Deluxe Car Wars;
+  Car Wars Compendium, first and second editions.
+- Truck Stop; Crash City; Dueltrack, including Chassis & Crossbow; Boat Wars;
+  Aeroduel.
+- Uncle Albert's 2035 Catalog; 2036, 2038 and 2039 Catalog Updates.
+- The AADA Vehicle Guide volumes 1, 2 and 3; Combat Showcase.
+- The Best of Autoduel Quarterly, volume 1.
+- AADA Road Atlas and Survival Guide volumes 1-7 (all).
+- Expansion Sets 7 and 8. Other expansion sets may also be owned; confirmation pending.
+
+Prioritize these references for implementation. Start with the Compendium and
+owned equipment catalogues, reconcile overlapping mechanics, then work through
+the vehicle-family supplements and other books. Catalog from Hell, Tanks,
+Military Vehicle Guide and other unconfirmed books remain later inventory work.
+Exact physical printings still need to be recorded when comparing page references.
 
 ## Core rules and major supplements
 

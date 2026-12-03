@@ -65,6 +65,11 @@ AI-assisted naming and original wording. The [active TODO list](todo.md) and
 [sourcebook inventory](sourcebooks.md) track that work. Publication listings and
 physical ownership do not establish that a section has been implemented or checked.
 
+Sacha subsequently confirmed a starting physical collection; see
+[sourcebooks.md](sourcebooks.md). The [digital reference index](digital-editions.md)
+links the matching publisher listings and 25 free previews acquired outside Git.
+Preview coverage is partial and is not recorded as a complete rulebook reference.
+
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
 rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.

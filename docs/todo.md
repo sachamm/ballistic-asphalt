@@ -36,10 +36,14 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 
 - [x] Start a [publication and collection checklist](sourcebooks.md) from publisher
   listings, including rulebooks, catalogues, guides, magazines and maps/scenarios.
-- [ ] Record Sacha's missing books and exact editions/printings. Physical ownership
-  and availability of a page-verifiable reference are separate fields.
-- [ ] Reconcile the Compendium and Catalog from Hell first, then audit every
-  classic supplement and magazine for additional mechanics and equipment. Keep
+- [x] Record Sacha's confirmed starting collection and prioritize it. Other titles
+  remain unconfirmed; exact physical printings and additional expansion sets await audit.
+- [x] Locate official digital editions and acquire public previews for the starting
+  collection: 25 PDF listings/previews, full Classic rules already available.
+- [ ] Obtain full references beyond previews for the owned books; resolve first-edition
+  Compendium and Best of ADQ digital availability. See [digital sources](digital-editions.md).
+- [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
+  audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
 - [ ] Add data from **all classic sourcebooks**, publication by publication:
   neutral AI-assisted names, independently written descriptions, verified fields,
