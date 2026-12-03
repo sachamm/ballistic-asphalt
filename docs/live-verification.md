@@ -393,3 +393,31 @@ Browser logs showed the initial viewport warning and the two deliberately tested
 rejections, with no additional errors. Unit tests separately cover failed control,
 tire loss, invalid starting speed and unavailable mechanisms. This is source
 staging evidence; it does not validate a newly packaged release archive.
+
+## December 3 pedestrian and medical checks
+
+Staged `8d42dbc` after another cold backup. Existing vehicles/equipment and the
+stationary maneuver fixture loaded successfully. Created two disposable Driver
+Actors through the GM interface, retaining the original pedestrian art and linked
+quarter-inch tokens. The helper spent its thirty starting points on Paramedic +2;
+Driving/Gunnery were explicitly left untrained, rather than granting extra skills.
+
+- The scene encounter enrolled three vehicles and the on-foot helper. A northeast
+  step spent one quarter-inch allowance; another step rejected without movement.
+  After dropping prone, crawl pace allowed the next phase-two step.
+- Standing retained prone position through four phase advances. A reconnect kept
+  the pending stand; the fifth advance completed it with stationary pace.
+- A second on-foot fixture took three personal damage through the GM action,
+  recording zero DP and a fatal injury. After the GM confirmed helper contact,
+  the actual first-aid roll was seven plus skill two for nine: success. It stayed
+  at zero DP, and a repeated stabilization attempt rejected. Reconnect retained
+  the stabilized status and the helper's two restricted Paramedic points.
+- Between encounters, thirteen recorded recovery days retained zero DP; one more
+  day restored one DP. A subsequent two-point injury saved negative one DP and
+  displayed Dead. Natural recovery rejected without changing that result.
+
+No campaign data was used. Logs contained the initial viewport warning and the
+three intended rejection messages, with no additional errors. Unit tests cover
+road effects, failed treatment, deadline expiry, fatigue and movement ordering;
+those broader cases are not claimed as browser-tested here. Minor report cleanup
+after this check removes a doubled period and preserves uppercase DP in chat.

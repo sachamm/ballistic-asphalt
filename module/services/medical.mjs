@@ -5,6 +5,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
 export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false}={}) {
   const result=injury({health:person.system.health.value,armor:person.system.bodyArmor.value,amount,bypassArmor});
@@ -17,7 +18,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     medical.log=[...(medical.log??[]),{action:"injury",cause,amount,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   }
   await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
-  return `${person.name}: ${result.absorbed} body armor absorbed; ${result.health} DP, ${medicalStatus(result.health,medical).toLowerCase()}.`;
+  return `${person.name}: ${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
 export async function expireMedical(state) {
@@ -56,7 +57,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
       const entry=campaign.skillPoints.find(entry=>entry.key==="paramedic");if(entry)entry.points+=2;else campaign.skillPoints.push({key:"paramedic",points:2});
       campaign.log.push({action:"firstAid",patient:patient.id,points:2});await helper.update({"system.campaign":campaign});
     }
-    return `${helper.name}: first aid 2d6 ${result.dice}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${medicalStatus(patient.system.health.value,medical).toLowerCase()}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
+    return `${helper.name}: first aid 2d6 ${result.dice}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${statusText(patient.system.health.value,medical)}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
   }
   if(action==="recoverPerson") {
     if(state.active)throw new Error("Record recovery time between encounters.");

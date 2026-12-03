@@ -175,10 +175,10 @@ async function processPedestrianZones(actor,token,path,state) {
 }
 async function standOnOil(actor,state) {
   const token=actor.getActiveTokens(false,true)[0];if(!token)return "";
-  const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing.`;
+  const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing`;
   const check=await roll("2d6"),success=check.total>=7;
   if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
-  return `${actor.name}, standing on oil: ${rollReport("2d6",check)}, target 7; ${success?"standing":"still prone"}.`;
+  return `${actor.name}, standing on oil: ${rollReport("2d6",check)}, target 7; ${success?"standing":"still prone"}`;
 }
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
