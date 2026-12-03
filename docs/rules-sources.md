@@ -218,3 +218,17 @@ and mine blasts therefore carry wheel-destruction context; tire wear, road spike
 and burning damage do not. Tests verify this distinction, including nearby mine
 blast targets. The GM's manual tire-damage tool keeps its tire-only default and
 the explicit wheel control records separately adjudicated wheel destruction.
+
+Cycle/trike driver selection uses Classic pp. 9 and 40: cycles and regular
+trikes use Cyclist, while reversed trikes use Driver. Untrained penalties are
+three and two handling-class points respectively, without repeatedly accumulating
+across encounter starts. The selected skill affects reflexes, crash modifiers and
+handling recovery, including wounded-crew penalties. Cycles reject powered
+reverse; pedestrian pushing remains separate.
+
+Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
+reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
+ram-face restriction and expanded side arcs. Identical front/side trike weapons
+can link against a target in the common front arc. Opposite-side and rear targets
+remain outside inappropriate mounts. Sidecars, rider hits, counter sizing and
+the remaining family-specific damage/movement rules are still outstanding.

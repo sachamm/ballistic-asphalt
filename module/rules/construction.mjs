@@ -41,11 +41,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const armorPoints = FACINGS.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
   const metalPoints = FACINGS.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
   let [tireCost, tireWeight, tireDP] = TIRES[tire];
-  if (cycle) tireWeight /= 2;
+  if (small) tireWeight /= 2;
   if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }
   if (radial) { tireCost *= 2.5; tireWeight *= 1.2; tireDP--; handlingClass++; }
-  if (offroad) { tireCost *= 1.2; tireWeight += cycle ? 2.5 : 5; }
+  if (offroad) { tireCost *= 1.2; tireWeight += small ? 2.5 : 5; }
   if (tireFireproof) tireCost *= 2;
+  if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
   let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + armorPoints * armorCost * costFactor + metalPoints * armorCost * 2.5 + (wheels === 6 ? 100 : 0);
   let usedSpaces = plantSpaces + crew * 2 + passengers;
@@ -78,6 +79,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
+  if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="ramplate"))errors.push("Only reversed trikes can carry a reinforced ram face.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");

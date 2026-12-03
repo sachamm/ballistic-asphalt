@@ -369,12 +369,38 @@ test("recording a wheel replacement does not restore its tire or spend invented 
 for(const body of ["cycleLight","trikeLight"]) {
   test(`${body} loses steering and forces Crash Table 1 after one whole-wheel loss`,async()=>{
     const p=driver("Pilot"),a=vehicle("A",p);a.system.design.body=body;game.actors.push(p,a);
+    p.system.campaign={skills:[{key:"cyclist",level:0}]};
     await command("start");a.system.speed=15;await command("wheel",a,{tire:0});
     assert.equal(a.system.handlingClass,0);assert.equal(a.system.turnState.crash.kind,"skid");
     await assert.rejects(command("speed",a,{speed:10}),/Missing wheels/);
     await assert.rejects(command("wheel",a,{tire:0,present:true}),/between encounters/);
   });
 }
+
+test("untrained cycle handling applies once across encounter restarts and changes with training",async()=>{
+  const p=driver("Pilot"),a=vehicle("Cycle",p);game.actors.push(p,a);a.system.design.body="cycleLight";a.system.handlingClass=2;p.system.driving=8;
+  await command("start");assert.equal(a.system.handlingClass,-1);assert.equal(a.system.reflex,0);
+  await command("end");await command("start");assert.equal(a.system.handlingClass,-1);
+  await command("end");p.system.campaign={skills:[{key:"cyclist",level:2}]};
+  await command("start");assert.equal(a.system.handlingClass,2);assert.equal(a.system.reflex,1);assert.equal(a.system.handling,3);
+  await assert.rejects(command("speed",a,{speed:-2.5}),/powered reverse/);
+});
+
+test("trike side guns can link for the front arc and queue separate attacks",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("Trike",p),b=vehicle("Target",q);a.system.design.body="trikeHeavy";game.actors.push(p,q,a,b);
+  await gun(a);await gun(a);const weapons=a.items;
+  weapons[0].system.mount="left";weapons[1].system.mount="right";for(const weapon of weapons)weapon.system.link="pair";
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapons[0].id,person:p.id,side:"front",modifier:10});
+  assert.equal(saved.pending.length,2);assert(weapons.every(weapon=>weapon.system.ammunition.value===19));
+  await command("next");assert.equal(b.system.armor.front.value,14);
+});
+
+test("a newly built reversed trike persists front-pair wheel positions",async()=>{
+  const p=driver("Pilot"),a=vehicle("Trike",p);game.actors.push(p,a);
+  Object.assign(a.system.design,{body:"trikeLight",plant:"cycle2",wheels:3,reversed:true});
+  await command("build",a);assert.deepEqual(a.system.tires.map(tire=>tire.corner),["front-left","front-right","rear"]);
+});
 
 test("igniting oil persists its delay, becomes smoke after five seconds and then expires",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);

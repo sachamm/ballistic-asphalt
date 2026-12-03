@@ -12,6 +12,7 @@ import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -19,7 +20,8 @@ export const encounter = () => clone(game.settings.get(ID,"encounter"));
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const turnKey = state => `${state.id}:${state.turn}`;
 const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
-const tireOptions=actor=>({family:actor.system.design.body.startsWith("cycle")?"cycle":actor.system.design.body.startsWith("trike")?"trike":"car"});
+const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body)});
+const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
@@ -190,7 +192,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success) {
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
-    const skill=driver?.system.health.value>=2?skillOf(driver,"driving"):0;
+    const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
     let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill});
     if (crash.followup === true) {
       const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill});
@@ -273,10 +275,10 @@ async function buildVehicle(actor,state) {
   const fresh=!actor.system.initialized&&!plant;
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
-  const corners = stats.wheels === 2 ? ["front","rear"] : stats.wheels === 3 ? ["front","rear-left","rear-right"] : ["front-left","front-right","rear-left","rear-right",...(stats.wheels===6 ? ["rear-left","rear-right"] : [])];
+  const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires).penalty;
-  await actor.update({"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
@@ -292,8 +294,9 @@ async function startEncounter(user) {
   const state = {active:true,id:foundry.utils.randomID(),turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false};
   for(const actor of actors) {
     const driver = crewActor(actor,null,"driver");
-    const reflex = reflexBonus((await roll("1d6")).total,skillOf(driver,"driving"));
-    await actor.update({"system.reflex":reflex,"system.handling":actor.system.handlingClass+reflex,"system.turnState":{phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,fireEffects:[]}});
+    const ability=driverAbility(actor,driver),handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    const reflex = reflexBonus((await roll("1d6")).total,ability.skill);
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":{phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,fireEffects:[],driverPenalty:ability.penalty}});
   }
   await saveEncounter(state);
   return `Encounter started with ${actors.length} vehicles. Turn 1, phase 1.`;
@@ -314,7 +317,7 @@ async function advancePhase(user,payload) {
   if(state.phase===5) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid); if(!actor)continue;
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember && game.actors.get(driverMember.actorId);
-    const skill=driver?.system.health.value>=2 ? skillOf(driver,"driving") : 0;
+    const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.durability.value>0);
     const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
@@ -390,6 +393,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const local=localState(actor,state);
   if(action==="speed") {
+    if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
     if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
     if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
     crewActor(actor,null,"driver");
@@ -447,9 +451,15 @@ export async function execute({action,actorUuid,payload={}},user) {
     const selected=actor.items.get(payload.itemId);if(selected?.type!=="weapon")throw new Error("Choose a weapon.");
     const linked=selected.system.link?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):[selected];
     const gunner=crewActor(actor,payload.person,"driver");
+    let frontLinked=false;
+    if(vehicleFamily(actor.system.design.body)==="trike"&&linked.some(weapon=>weapon.system.mount!==selected.system.mount)) {
+      const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+      const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
+      frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&linked.every(weapon=>["front","left","right"].includes(weapon.system.mount));
+    }
     for(const weapon of linked) {
       const data=weapon.system,first=selected.system;
-      if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared)||Boolean(data.rocketPod)!==Boolean(first.rocketPod))throw new Error("This link requires identical weapons on the same mount.");
+      if((data.mount!==first.mount&&!frontLinked)||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared)||Boolean(data.rocketPod)!==Boolean(first.rocketPod))throw new Error("This link requires identical weapons sharing a supported firing arc.");
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
@@ -493,7 +503,7 @@ async function updateTires(actor,tires,state,heading) {
   await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const member=actor.system.crew.find(member=>member.role==="driver"),person=member&&game.actors.get(member.actorId);
-    const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?skillOf(person,"driving"):0});
+    const crash=crashResult({table:1,dice:(await roll("2d6")).total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0});
     if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.crash":{...crash,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0}});
     return;
   }
@@ -561,7 +571,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const obscured=cloudDistance(first,second,clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=Math.hypot(second.x-first.x,second.y-first.y);
-  const arc=inArc(first,second,data.mount);
+  const arc=vehicleArc(first,second,data.mount,actor.system.design.body);
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   const origin=source.object?.center, destination=ground?{x:second.x*tokenPose(source).scale,y:second.y*tokenPose(source).scale}:target.object?.center;
   if(origin&&destination&&CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");

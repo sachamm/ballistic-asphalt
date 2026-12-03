@@ -41,6 +41,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support.
+- [x] Select Cyclist/Driver by vehicle configuration, persist untrained handling
+  penalties, use trike side/front firing arcs and links, and place reversed-trike wheels correctly.
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
 - [x] Add sourced component repair, one-time jury-rigging, armor repair and
   component salvage, with recorded service time and inventory; remove free repair/refill from design recalculation.

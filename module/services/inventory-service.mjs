@@ -55,7 +55,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     }
     if(tire) {
       const handlingClass=stats.handlingClass-tireCondition(tires).penalty;
-      await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass)});
+      await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
   await actor.update({"system.service":service});
