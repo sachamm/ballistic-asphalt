@@ -105,6 +105,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ammunition, shared pack capacity, paid clips and recorded GM recharge rulings.
 - [ ] Complete protective/carried gear,
   melee attacks and grenade flight/fuses; ordinary firearms do not cover these.
+- [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
+  turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.
+- [ ] Add blade/bayonet attacks and reconcile their skill treatment explicitly.
 - [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
   quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
   sprint/rest accounting. Stairs and attacks remain separate.

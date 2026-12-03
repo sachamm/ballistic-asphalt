@@ -842,3 +842,29 @@ prices; it does not silently discard the $100 ammunition charge. Recharge access
 time and price are absent from the adopted paragraph. An explicit GM-only
 between-encounter recharge ruling with a recorded reason can restore internal
 charge or a pack; purchasing ammunition never restores power for free.
+
+## Adjacent unarmed and improvised melee
+
+Rendered Classic pp. 41, 45 and 47 support occupied-square adjacency, the base
+two-die threshold of two before targeting modifiers, omission of point-blank
+bonus, half-turn movement limit, and one-die fist/object damage adjustments.
+The implementation now accumulates actual distance across phases rather than
+resetting that limit on each phase or when choosing a stationary pace. It
+retains the allowance used while moving, so stopping cannot erase the history.
+Martial Arts repeats its extra attack, accuracy and damage steps every three
+levels. No general untrained-skill penalty is invented for an ordinary fist.
+The first melee strike uses the turn's character firing action; additional
+strikes are limited to the Martial Arts allowance. A gunshot cannot precede or
+follow that melee sequence in the same turn. All injuries resolve at phase end.
+
+This profile treats the explicit fist damage formula as permitting zero injury;
+a held heavy object is a weapon and therefore retains p. 45's minimum one-point
+successful weapon hit against a person. That reading is stated explicitly because
+the minimum-damage paragraph does not separately discuss fists. Adjacent vehicle
+armor instead takes the distinct one-die-minus-five improvised strike, once per
+turn without an accuracy roll or Martial Arts damage increase. Striking vehicle
+armor with a carried firearm makes it unavailable for shooting even when no
+damage results; it can still serve as a club. A loose heavy object requires GM
+confirmation of availability. Walls and protected cover prevent contact. Blade
+and bayonet skill treatment remains a separate unimplemented profile decision;
+these attacks do not claim to complete all personal weapons or melee equipment.

@@ -143,6 +143,32 @@ test("personal loadout setup and paid purchases enforce bulk, money and ownershi
   token(p,0,400,0);canvas.scene=scene;await command("start");await assert.rejects(command("removePersonal",p,{itemId:p.items[0].id}),/between encounters/);
 });
 
+test("trained melee makes its sourced number of adjacent strikes without point-blank or personal-fire skill bonuses",async()=>{
+  const p=driver("Martial character"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};p.system.campaign={skills:[{key:"martialArts",level:2}],log:[]};q.system.bodyArmor.value=10;game.actors.push(p,q);const foot=token(p,0,400,0),target=token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"lightPistol"});await command("start");target.x=foot.x+25;target.y=foot.y;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=6;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
+  const payload={targetUuid:target.uuid};const report=await command("meleeAttack",p,payload);assert.match(report,/"range":0/);assert.match(report,/"skill":1/);assert.equal(saved.pending[0].amount,2);await command("meleeAttack",p,payload);assert.equal(saved.pending.length,2);
+  await assert.rejects(command("meleeAttack",p,payload),/No melee attacks/);await assert.rejects(command("personalAttack",p,{itemId:p.items[0].id,targetUuid:target.uuid}),/already fired/);await command("next");assert.equal(q.system.bodyArmor.value,6);
+});
+
+test("an untrained fist may hit without causing injury and cannot follow an ordinary firearm shot",async()=>{
+  const p=driver("Untrained striker"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);const foot=token(p,0,400,0),target=token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"lightPistol"});await command("start");target.x=foot.x+25;target.y=foot.y;
+  const report=await command("meleeAttack",p,{targetUuid:target.uuid});assert.match(report,/damage die 3; 0 damage/);assert.equal(saved.pending.length,0);await assert.rejects(command("meleeAttack",p,{targetUuid:target.uuid}),/No melee attacks/);
+  await phases(5);await command("personalAttack",p,{itemId:p.items[0].id,targetUuid:target.uuid,modifier:20});await assert.rejects(command("meleeAttack",p,{targetUuid:target.uuid}),/already used/);
+});
+
+test("turn-wide movement prevents melee even after choosing to remain stationary",async()=>{
+  const p=driver("Moving striker"),q=driver("Target");p.system.pedestrian={pace:"run",speed:12.5};q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,100,400,0);canvas.scene=scene;await command("start");
+  for(let i=0;i<3;i++){await command("movePedestrian",p,{dx:1,dy:0});await command("next");}assert.equal(p.system.pedestrian.turnMoved,0.75);assert.equal(p.system.pedestrian.turnBudget,1.25);await command("pedestrianPace",p,{pace:"stationary"});
+  await assert.rejects(command("meleeAttack",p,{targetUuid:target.uuid}),/more than half/);await phases(2);await command("meleeAttack",p,{targetUuid:target.uuid});
+});
+
+test("using a carried handgun against adjacent vehicle armor disables its shooting function even on zero damage",async()=>{
+  const p=driver("Improvised striker"),q=driver("Driver"),a=vehicle("Adjacent car",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);const foot=token(p,0,400,0),car=token(a,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"lightPistol"});const weapon=p.items[0];await command("start");foot.x=car.x-25;foot.y=car.y+25;
+  await assert.rejects(command("meleeAttack",p,{targetUuid:car.uuid}),/object is required/);assert.equal(p.system.lastFired,"");
+  const report=await command("meleeAttack",p,{targetUuid:car.uuid,mode:"carriedWeapon",itemId:weapon.id});assert.match(report,/0 damage queued/);assert.equal(weapon.system.durability.value,0);assert.equal(weapon.system.ammunition.value,8);assert.equal(a.system.armor.left.value,20);
+  await phases(5);await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:car.uuid}),/destroyed/);
+});
+
 test("paid spare clips and ammunition debit only their actual purchase costs",async()=>{
   const p=driver("Supplied character");game.actors.push(p);p.system.campaign={funds:100,log:[]};await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];
   await command("buyPersonalClip",p,{itemId:weapon.id,clipType:"standard"});const clip=p.items[1];assert.equal(p.system.campaign.funds,42);assert.equal(clip.system.ammunition.value,8);
