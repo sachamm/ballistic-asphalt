@@ -45,6 +45,13 @@ async function retractableGuards(actor,{raised=true}={}) {
   await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
   return {guards,actuator};
 }
+async function boardingFixture({harness=true}={}) {
+  const p=driver("Boarding crew"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+  const car=token(a,400,400,0),foot=token(p,375,425,0);canvas.scene=scene;
+  await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness});await command("build",a);await command("start");foot.x=375;foot.y=425;
+  return {p,a,car,foot,seat,payload:{targetUuid:car.uuid,side:"left"}};
+}
+async function phases(count){let report;for(let i=0;i<count;i++)report=await command("next");return report;}
 function roadDrawing(data) {
   const drawing={id:`road${++sequence}`,...structuredClone(data),
     getFlag(scope,key){return this.flags?.[scope]?.[key];},
@@ -217,6 +224,62 @@ test("crew represented outside a vehicle neither take its interior/fire damage n
   a.system.speed=30;await assert.rejects(command("move",a,{kind:"bend",angle:15,distance:1}),/driverless/);
   a.system.speed=0;a.system.burning=true;saved.phase=5;await command("next");assert.equal(p.system.health.value,3);
   await command("end");await command("start");await assert.rejects(command("speed",a,{speed:5}),/on foot/);
+});
+
+test("doors, harnessed entry and exit save their full deadlines and actual occupant position",async()=>{
+  const {p,a,foot,seat,payload}=await boardingFixture();
+  await assert.rejects(command("board",p,{...payload,harness:true}),/Open the door/);
+  await command("door",p,{...payload,open:true});await phases(4);assert.equal(a.system.doors?.left,undefined);await phases(1);assert.equal(a.system.doors.left,true);
+  await command("board",p,{...payload,harness:true});assert.equal(p.toObject().system.boarding.at,30);
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:12.5}),/pending door or boarding/);
+  await phases(24);assert.notEqual(p.system.onFoot,false);assert.notEqual(foot.hidden,true);
+  await phases(1);assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);assert.equal(foot.hidden,true);assert.equal(seat.system.seatHarness,true);assert.deepEqual(p.system.boarding,{});
+  await command("disembark",p,payload);await phases(14);assert.equal(p.system.onFoot,false);
+  await phases(1);assert.equal(p.system.onFoot,true);assert.equal(p.system.seatedVehicle,"");assert.equal(foot.hidden,false);assert.equal(seat.system.seatHarness,false);assert.equal(p.system.pedestrian.pace,"stationary");
+});
+
+test("unharnessed seats use one second and a closed door prevents disembarking",async()=>{
+  const {p,a,seat,payload}=await boardingFixture();await command("door",p,{...payload,open:true});await phases(5);
+  await command("board",p,{...payload,harness:false});await phases(5);assert.equal(p.system.onFoot,false);assert.equal(seat.system.seatHarness,false);
+  await command("door",p,{...payload,open:false});await phases(4);assert.equal(a.system.doors.left,true);await phases(1);assert.equal(a.system.doors.left,false);
+  await assert.rejects(command("disembark",p,payload),/Open the door/);
+  await command("door",p,{...payload,open:true});await phases(5);await command("disembark",p,payload);await phases(5);assert.equal(p.system.onFoot,true);
+});
+
+test("legacy seated crew remain occupants when opening a door and unfinished actions cancel on restart",async()=>{
+  const p=driver("Driver"),a=vehicle("Car",p);game.actors.push(p,a);const car=token(a,400,400,0);canvas.scene=scene;await command("build",a);await command("start");
+  await command("door",p,{targetUuid:car.uuid,side:"left",open:true});assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);
+  await command("end");await command("start");assert.deepEqual(p.system.boarding,{});assert.equal(a.system.doors?.left,undefined);assert.equal(p.system.onFoot,false);
+});
+
+test("boarding cancellation preserves outside position and does not finish an unavailable seat",async()=>{
+  const {p,a,foot,seat,payload}=await boardingFixture();await command("door",p,{...payload,open:true});await phases(5);await command("board",p,{...payload,harness:true});
+  seat.system.durability.value=0;await phases(25);assert.notEqual(p.system.onFoot,false);assert.notEqual(foot.hidden,true);assert.deepEqual(p.system.boarding,{});
+  await assert.rejects(execute({action:"door",actorUuid:p.uuid,payload:{...payload,open:false,phase:phaseKey(saved)}},observer),/Own this character/);
+  a.system.speed=5;await assert.rejects(command("door",p,{...payload,open:false}),/stationary/);
+});
+
+test("starting an off vehicle takes three seconds without preventing ordinary weapon fire",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);const car=token(a,0,400,0),target=token(b,0,0,180);await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);await command("build",a);await command("start");
+  const payload={targetUuid:car.uuid,side:"left"};await command("stopVehicle",p,payload);await command("startVehicle",p,payload);
+  await assert.rejects(command("speed",a,{speed:5}),/running operational/);
+  await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});assert.equal(weapon.system.ammunition.value,19);
+  await phases(14);assert.equal(a.system.ignition.running,false);await phases(1);assert.equal(a.system.ignition.running,true);assert.deepEqual(a.system.ignition.operation,{});
+  await command("speed",a,{speed:5});assert.equal(a.system.speed,5);
+});
+
+test("open-door damage bypasses or splits the struck armor without losing its internal surplus",async()=>{
+  const p=driver("Driver"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.doors={left:true};
+  let report=await command("damage",a,{side:"left",amount:4});assert.equal(a.system.armor.left.value,20);assert.equal(a.system.armor.right.value,16);assert.match(report,/open door: 1d6 \[3\] = 3, 4 direct/);
+  report=await command("damage",a,{side:"left",amount:7,burst:true});assert.equal(a.system.armor.left.value,17);assert.equal(a.system.armor.right.value,12);assert.match(report,/area-effect split, 4 direct/);
+  await command("damage",a,{side:"left",amount:3,collision:true});assert.equal(a.system.armor.left.value,14);
+});
+
+test("plant loss cancels starting and a fresh encounter clears the unfinished start without turning it on",async()=>{
+  const p=driver("Driver"),a=vehicle("Car",p);game.actors.push(p,a);const car=token(a,0,400,0);await command("build",a);await command("start");const payload={targetUuid:car.uuid,side:"left"};
+  await command("stopVehicle",p,payload);await command("startVehicle",p,payload);a.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  const report=await phases(15);assert.match(report,/start cancelled/);assert.equal(a.system.ignition.running,false);
+  a.items.find(item=>item.system.kind==="plant").system.durability.value=10;await command("startVehicle",p,payload);await command("end");await command("start");assert.deepEqual(a.system.ignition.operation,{});assert.equal(a.system.ignition.running,false);
 });
 
 test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{

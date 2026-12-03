@@ -58,6 +58,12 @@ assert.deepEqual(new DriverData(fatalCasualty.toObject()).toObject(),fatalCasual
 assert.deepEqual(new DriverData({health:{value:0,max:3}}).medical,{});
 const pedestrian=new DriverData({onFoot:true,pedestrian:{encounter:"test",pace:"rest",sprintPhases:30,restPhases:4,prone:true,standingUntil:null}});
 assert.deepEqual(new DriverData(pedestrian.toObject()).toObject(),pedestrian.toObject());
+const boarding=new DriverData({onFoot:false,seatedVehicle:"Actor.vehicle",boarding:{encounter:"test",action:"disembark",at:23,side:"left",point:{x:3.875,y:4.625}}});
+assert.deepEqual(new DriverData(boarding.toObject()).toObject(),boarding.toObject());
+const opening=new VehicleData({doors:{left:true},ignition:{running:false,operation:{encounter:"test",at:15}}});
+assert.deepEqual(new VehicleData(opening.toObject()).toObject(),opening.toObject());
+opening.updateSource({"ignition.operation":new foundry.data.operators.ForcedReplacement({})});assert.deepEqual(opening.ignition.operation,{});
+assert.equal(new VehicleData({}).ignition.running,true);
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
 // Validate replacement semantics against the installed v14 model rather than

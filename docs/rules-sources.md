@@ -702,3 +702,42 @@ excluded from assigned-vehicle interior damage, fire, vault occupant damage,
 driver bonuses and controls (Classic pp. 29, 43–45). Known on-foot state persists
 across encounters until boarding changes it. Legacy assignments without an
 on-foot representation retain their existing seated interpretation.
+
+## Doors, boarding and ignition
+
+Rendered Classic pp. 45 and 59 provide stationary entry/exit, vehicle startup and
+impact-seat timing. Current support uses an owned, stopped vehicle and a crew
+position reserved before the encounter; hostile boarding/capture and jumping out
+of moving vehicles remain separate. A standing pedestrian must occupy an adjacent
+quarter-inch square beside the selected left/right door. Cycles omit the door.
+Opening/closing takes five elapsed phases. Entry takes five phases normally, or
+twenty-five with an installed impact seat and engaged harness. Exit takes five,
+or fifteen while harnessed. These elapsed-time and endpoint conventions retain
+the person's original inside/outside position until the operation completes;
+the door likewise retains its previous position until its deadline. Harness
+protection begins only on completed entry. Each door/seat operation consumes the
+person's action and blocks other controls while pending.
+
+Entry hides the on-foot token and records the occupied vehicle. Exit restores
+the pedestrian counter at a free adjacent quarter-inch square, retaining any
+preexisting GM hidden state. The nearest free square is offered automatically;
+explicit center coordinates can select another legal square. Reservations do
+not add free construction space or occupants to other vehicles. Exit placement
+is checked again at completion. Unavailable people/vehicles, missing seats,
+closed doors and new encounters cancel unfinished operations without completing
+the move. Moving exits, opposed boarding and automatic handling of doors on
+additional body facings remain unsupported.
+
+Open doors remain open until closed. For burst/area-effect hits on that side,
+half the attack goes to armor and the remainder directly inside; odd damage uses
+the rounded-up interior half as an explicit profile choice. Other weapon hits
+roll an actual d6: 1–3 bypass the struck armor. Collision damage retains its
+ordinary armor procedure. Reports identify the bypass roll or area split.
+
+Starting a switched-off power unit takes fifteen phases and requires an intact
+plant and fuel at completion. Acceleration remains unavailable during startup;
+weapons can fire immediately as p. 45 specifies. An explicit stop/start control
+models a parked vehicle. Existing prepared vehicles default to running, preserving
+saved behavior rather than inventing an earlier shutdown. An interrupted start
+does not turn the engine on when another encounter begins. With ignition off,
+normal unpowered coasting and braking still apply.

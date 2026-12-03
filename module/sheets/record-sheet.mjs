@@ -13,6 +13,7 @@ import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPositi
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired} from "../rules/pedestrians.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -107,6 +108,12 @@ function recordSheet(Base) {
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
         standUp: function() {return this._command("standUp");},
+        openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
+        closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
+        board: function() {return this._command("board",this._boardingInput());},
+        disembark: function() {return this._command("disembark",this._boardingInput());},
+        startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
+        stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
@@ -209,6 +216,7 @@ function recordSheet(Base) {
     }
     _tokenUuid() {return this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
     _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
+    _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
     async _command(action,payload={}) {
       try {this._rememberControls();await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
       catch(error){ui.notifications.error(error.message);}
@@ -273,6 +281,9 @@ function recordSheet(Base) {
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
+        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
+        ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
+        openDoors:vehicle?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
         medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&actor.system.health.value>=2).map(actor=>({id:actor.id,name:actor.name})):[],
         pedestrian:document.type==="driver"?{onFoot:document.system.onFoot,prone:document.system.pedestrian.prone,standing:Boolean(document.system.pedestrian.standingUntil),speed:pedestrianSpeed(document.system),chosenSpeed:document.system.pedestrian.speed??Math.min(25,12.5+2.5*Math.max(0,characterSkill(document.system,"running"))),sprintSeconds:(document.system.pedestrian.sprintPhases??0)/5,restSeconds:Math.max(0,restRequired(document.system.pedestrian)-(document.system.pedestrian.restPhases??0))/5}:null,
         pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],

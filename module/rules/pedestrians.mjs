@@ -18,7 +18,7 @@ export function pedestrianSpeed(system) {
 }
 export function pedestrianAllowance(system,state) {
   const data=system.pedestrian??{};
-  if(system.health.value<2||system.onFoot===false||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
+  if(system.health.value<2||system.onFoot===false||system.boarding?.encounter||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
   if(data.pace==="crawl")return data.prone&&[2,4].includes(state.phase)?0.25:0;
   return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
 }

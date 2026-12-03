@@ -29,6 +29,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
+      doors:state(),
+      ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
       conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
       design: new SchemaField({
         body: new StringField({initial: "midsize"}),
@@ -60,6 +62,8 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       medical:state(),
       onFoot:new BooleanField({initial:true}),
       pedestrian:state(),
+      boarding:state(),
+      seatedVehicle:text(),
       bodyArmor: resource(),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),

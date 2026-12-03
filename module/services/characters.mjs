@@ -9,6 +9,7 @@ export async function characterAction(actor,action,payload,state,user,roll) {
   const campaign=foundry.utils.deepClone(actor.system.campaign??{general:0,funds:0,months:0,skillPoints:[],skills:[],log:[]});
   campaign.prestige??=0;
   if(action==="skillCheck") {
+    if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
     if(state.active&&state.participants.includes(actor.uuid)&&(resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
     if(actor.system.health.value<2)throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");

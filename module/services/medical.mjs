@@ -45,6 +45,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
   if(action==="firstAid") {
     const helper=game.actors.get(payload.person);
     if(helper?.type!=="driver"||helper.id===patient.id||helper.system.health.value<2)throw new Error("Choose a conscious helper other than the casualty.");
+    if(helper.system.boarding?.encounter)throw new Error("The helper must finish the pending door or boarding action.");
     if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
     if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
     firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});

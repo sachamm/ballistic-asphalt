@@ -61,7 +61,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   retaining protection/HC until completion and clearing invalid saved operations.
 - [x] Extend paid armor service to wheelguard plastic/metal layers, preserving
   failed-attempt damage/funds and restoring interception/HC only after repair.
-- [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
+- [x] Add timed impact-seat entry/exit to the pedestrian boarding workflow
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
   participants' traces until every automatic weapon has checked them.
@@ -97,9 +97,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
 - [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
   quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
-  sprint/rest accounting. Stairs, boarding and attacks remain separate.
+  sprint/rest accounting. Stairs and attacks remain separate.
 - [x] Add on-foot spike checks, consecutive oil-slip thresholds, timed standing
   checks on oil and turn-end burning-oil injuries; exclude pedestrian mine triggers.
+- [x] Add stationary boarding through reserved crew positions, timed doors and
+  open-door damage, explicit occupant state, safe exit placement and vehicle startup.
 - [x] Preserve negative character DP, distinguish fatal/rescued/dead casualties,
   record the twenty-turn first-aid window and one rescue chance, award Paramedic
   use points and track natural recovery without healing during first aid.
