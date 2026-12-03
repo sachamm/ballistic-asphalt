@@ -1,0 +1,99 @@
+import { finite, nonnegative, choice } from "./validation.mjs";
+
+export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false }) {
+  nonnegative(firerSpeed, "Firer speed"); nonnegative(targetSpeed, "Target speed");
+  for (const arc of [firerInTargetArc, targetInFirerArc]) choice(arc, ["front", "rear", "side"], "relative arc");
+  if (firerInTargetArc === "side") return targetInFirerArc === "side" && !approaching ? Math.max(0, targetSpeed - firerSpeed) : targetSpeed;
+  const following = (firerInTargetArc === "front" && targetInFirerArc === "rear") || (firerInTargetArc === "rear" && targetInFirerArc === "front");
+  return Math.max(0, targetSpeed - (following ? firerSpeed : 0)) / 2;
+}
+
+export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, sustained = 0, target = "body", size = 0, visibility = 0, other = 0 }) {
+  [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver].forEach(value => nonnegative(value, "Attack input"));
+  [skill, computer, sustained, size, visibility, other].forEach(value => finite(value, "Modifier"));
+  choice(target, ["body", "tire", "turret", "ground", "pedestrian"], "target location");
+  return {
+    range: range < 1 ? 4 : -Math.floor(range / 4),
+    stationaryFirer: firerSpeed === 0 ? 1 : 0,
+    stationaryTarget: targetSpeed === 0 ? 1 : 0,
+    speed: effectiveSpeed < 30 ? 0 : -Math.min(6, Math.floor((effectiveSpeed - 20) / 10)),
+    skill, computer, maneuver: -maneuver, sustained: Math.min(2, Math.max(0, sustained)),
+    location: {body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3}[target],
+    size, visibility, other
+  };
+}
+
+export function attackResult({ dice, toHit, modifiers = {}, inArc = true, lineOfFire = true, range = 0, maxRange = Infinity }) {
+  finite(dice, "Attack roll", { min: 2, max: 12, integer: true }); finite(toHit, "To hit", { min: 2, integer: true });
+  const bonus = Object.values(modifiers).reduce((sum, value) => sum + finite(value, "Modifier"), 0);
+  return { dice, modifiers, total: dice + bonus, required: toHit, hit: inArc && lineOfFire && range <= maxRange && dice !== 2 && dice + bonus >= toHit };
+}
+
+export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turnKey, automatic = false, durability = 1 }) {
+  finite(ammunition, "Ammunition", { min: 0, integer: true });
+  if (durability <= 0) throw new Error("The weapon is destroyed.");
+  if (!ammunition) throw new Error("The weapon is empty.");
+  if (lastFired === turnKey) throw new Error("This weapon has already fired this turn.");
+  if (!automatic && crewLastFired === turnKey) throw new Error("This crew member has already fired this turn.");
+  return { ammunition: ammunition - 1, lastFired: turnKey };
+}
+
+export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, collision = false, dice = [], burst = false }) {
+  [amount, plastic, metal].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
+  if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
+  const initial = amount;
+  if (laser && reflective) amount = Math.floor(amount / 2);
+  const stoppedByMetal = Math.min(amount, metal * (collision ? 3 : 1));
+  const metalLoss = collision ? Math.min(Math.ceil(metal / 2), Math.ceil(stoppedByMetal / 3)) : Math.min(metal, dice.filter(value => value >= (burst ? 5 : 6)).length);
+  amount -= stoppedByMetal;
+  const plasticLoss = Math.min(plastic, amount);
+  amount -= plasticLoss;
+  return { plastic: plastic - plasticLoss, metal: metal - metalLoss, remaining: amount, absorbed: initial - amount, plasticLoss, metalLoss };
+}
+
+// Each layer contains competing components; a projectile selects one, a ram shares damage.
+export function damageLayers(amount, layers, { collision = false, selections = [] } = {}) {
+  finite(amount, "Damage", { min: 0, integer: true });
+  const changes = [], events = [];
+  for (let index = 0; index < layers.length && amount > 0; index++) {
+    const layer = layers[index];
+    if (!layer.length) continue;
+    const selected = collision ? layer : [layer[finite(selections[index] ?? 0, "Component selection", { min: 0, max: layer.length - 1, integer: true })]];
+    const shares = selected.map((_, i) => Math.floor(amount / selected.length) + (i < amount % selected.length ? 1 : 0));
+    let overflow = 0;
+    selected.forEach((component, i) => {
+      finite(component.value, "Component durability", { min: 0, integer: true });
+      const loss = Math.min(component.value, shares[i]);
+      changes.push({ id: component.id, value: component.value - loss });
+      events.push({ id: component.id, loss }); overflow += shares[i] - loss;
+    });
+    amount = overflow;
+  }
+  return { changes, events, remaining: amount };
+}
+
+export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false }) {
+  finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
+  for (const value of [extinguisherRoll, explosionRoll]) finite(value, "Fire die", { min: 1, max: 6, integer: true });
+  burning ||= !fireproof && ignition > 0 && ignitionRoll <= ignition;
+  const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
+  burning &&= !extinguished;
+  return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll === 1 };
+}
+
+export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = []} = {}) {
+  const changes=[],events=[];
+  const apply=(value,layers,choices=[])=>{const result=damageLayers(value,layers,{collision,selections:choices});changes.push(...result.changes);events.push(...result.events);return result.remaining;};
+  amount=apply(amount,[near],[selections[0]??0]);
+  if(sideHit&&locations.length) {
+    if(collision) {
+      const damage=amount;amount=0;
+      locations.forEach((group,index)=>{const share=Math.floor(damage/locations.length)+(index<damage%locations.length?1:0);amount+=apply(share,[group]);});
+    } else {
+      finite(location,"Internal location",{min:0,max:locations.length-1,integer:true});
+      amount=apply(amount,[locations[location]],[selections[location+1]??0]);
+    }
+  } else amount=apply(amount,locations,selections.slice(1));
+  amount=apply(amount,[far],[selections.at(-1)??0]);
+  return {changes,events,remaining:amount};
+}

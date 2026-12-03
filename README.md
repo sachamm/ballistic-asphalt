@@ -1,41 +1,51 @@
 # Ballistic Asphalt
 
-Classic vehicular combat for Foundry VTT.
+Classic vehicular combat for Foundry VTT v14.
 
-An independent, unofficial implementation of classic Car Wars for Foundry VTT.
-Not affiliated with or endorsed by Steve Jackson Games.
+An independent, unofficial implementation of classic Car Wars. Not affiliated
+with or endorsed by Steve Jackson Games. All project code, explanatory wording,
+practice designs, arena layout and SVG artwork are original.
 
-This repository starts from original code and assets. The intended system will
-automate movement, handling, attacks, damage, and vehicle construction.
+## Development build 0.1.0
 
-## Current state
+Implemented movement phases and previews, basic maneuvers, handling and control,
+crash effects, attacks and simultaneous phase-end damage, six armor facings,
+metal armor, internal compartments, tires, ammunition, power, fire, linked and
+automatic weapons, road hazards, crew, mounting, vehicle construction and chat
+results. A settings menu creates two original cars and a practice arena.
 
-Version 0.0.1 is a development scaffold targeting Foundry v14. It includes typed
-vehicle, driver, weapon, and component records, starter editable sheets, six armor
-facings, ammunition/durability fields, and an equipment list. These inputs record
-state; they do not yet resolve rules or validate a legal vehicle design.
+The designer supports car, cycle and trike construction relationships. The first
+gameplay workflow is a car duel. Collision values are calculated; the GM places
+counters at contact and adjudicates conforming movement. Read the
+[quick start](docs/quick-start.md) for controls and supported workflows.
 
-Live Foundry integration is unverified. Movement, control checks, combat resolution,
-collisions, and construction automation are planned in [the roadmap](docs/roadmap.md).
-This is not yet a playable system release.
+Twenty-six automated tests pass, including a multi-turn duel through weapon
+disablement. The installed Foundry 14.370 core validates the manifest and models;
+additive schema checks preserve scaffold records. Both templates compile.
+**Live browser and multiplayer testing remain pending license activation of the
+isolated test instance.** A verified Foundry build is deliberately not declared.
 
 ## Development
 
-Use Node.js 22 or later. No dependency installation or build is needed.
+Use Node.js 24.22.1 or later when checking against the installed Foundry v14 core.
+The rules tests require Node.js 22 or later. No dependency installation or build
+step is required.
 
 ```powershell
+node --test tests/*.test.mjs
 node scripts/check.mjs
+node scripts/check-originality.mjs <external-reference-text>
+node scripts/check-foundry.mjs <installed-foundry-app-directory>
+node scripts/package.mjs
 ```
 
+Packaging creates a local ZIP and SHA-256 checksum in ignored dist/. See
+[development instructions](docs/development.md) for isolated staging and testing.
 Read [AGENTS.md](AGENTS.md), [architecture](docs/architecture.md), and
-[development instructions](docs/development.md) before working on source.
-Development happens in task worktrees under
-`C:\Users\sacha\Projects\worktrees\ballistic-asphalt`.
+[progress](docs/progress.md) before changing source.
 
-The initial setup worktree is `project-setup`, on branch `codex/project-setup`.
-Its separate runtime directory is reserved under
-`C:\Users\sacha\Projects\runtime\foundry\development\ballistic-asphalt\project-setup`.
-See the development instructions for the outstanding live smoke test.
+Worktree: C:\Users\sacha\Projects\worktrees\ballistic-asphalt\classic-implementation
+Branch: codex/classic-implementation
 
 ## Release process
 
@@ -46,9 +56,12 @@ also records milestone expectations, update channels, and deviation reminders.
 
 ## Sources and licensing
 
-See [rule source decisions](docs/rules-sources.md) and [licensing](docs/licensing.md).
-No code or assets from Foundry-Car-Wars-Deluxe are included. No public hosting or
-release URLs are configured.
+See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), and
+[roadmap status](docs/roadmap.md). Publisher references stay outside Git and the
+install archive. A source scan checks for matching twelve-word prose passages;
+short labels, numeric mechanics and artwork provenance are reviewed separately.
+No upstream implementation, publisher prose, rulebook files, artwork, logos or
+stock vehicle designs are bundled.
 
 Copyright (C) 2026 Sacha.
 
@@ -59,4 +72,5 @@ The project is provided without warranty, including any implied warranty of
 merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
 for the full terms and [licensing](docs/licensing.md) for scope and source
 distribution requirements. Publisher material and Foundry itself are not covered
-by this grant.
+by this grant. Public release publication and install manifest URLs remain
+unconfigured; pushing source does not publish a tested Foundry release.

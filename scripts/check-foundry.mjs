@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const app=process.argv[2]??process.env.BA_FOUNDRY_APP;
+if(!app)throw new Error("Supply the installed Foundry app directory, containing common/server.mjs.");
+await import(pathToFileURL(resolve(app,"common/server.mjs")));
+globalThis.getDocumentClass=name=>foundry.documents[`Base${name}`];
+globalThis.release=new foundry.config.ReleaseData(JSON.parse(await readFile(resolve(app,"package.json"),"utf8")).release);
+const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",import.meta.url)),"utf8"));
+assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
+const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
+for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
+  const record=new Model({});assert.equal(record.validate(),true);
+  const roundtrip=new Model(record.toObject());assert.deepEqual(roundtrip.toObject(),record.toObject());
+}
+const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
+assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
+assert.equal(new DriverData({}).health.value,3);
+const require=createRequire(pathToFileURL(resolve(app,"package.json")));
+const handlebars=require("handlebars");
+const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");
+handlebars.precompile(template);
+handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
+handlebars.registerHelper("localize",key=>key);
+const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
+assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
+console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; both templates compile and user text is escaped.");
+console.log("This check does not replace a licensed, multiplayer browser smoke test.");

@@ -1,0 +1,70 @@
+import { finite, nonnegative } from "./validation.mjs";
+
+export const normalizeAngle = angle => ((angle % 360) + 360) % 360;
+const radians = angle => angle * Math.PI / 180;
+const vector = heading => ({ x: Math.sin(radians(heading)), y: -Math.cos(radians(heading)) });
+const translate = (pose, forward, right = 0) => {
+  const f = vector(pose.rotation), r = vector(pose.rotation + 90);
+  return { ...pose, x: pose.x + f.x * forward + r.x * right, y: pose.y + f.y * forward + r.y * right };
+};
+
+// Pose uses the counter center, north at zero degrees, clockwise-positive rotation.
+export function turnAtCorner(pose, angle, length = 1, width = 0.5, front = false) {
+  finite(angle, "Turn angle");
+  const pivot = translate(pose, (front ? 1 : -1) * length / 2, Math.sign(angle) * width / 2);
+  const a = radians(angle), dx = pose.x - pivot.x, dy = pose.y - pivot.y;
+  return { ...pose, x: pivot.x + dx * Math.cos(a) - dy * Math.sin(a), y: pivot.y + dx * Math.sin(a) + dy * Math.cos(a), rotation: normalizeAngle(pose.rotation + angle) };
+}
+
+export function movementPreview(pose, { kind = "straight", distance = 1, angle = 0, drift = 0.25, reverse = false, length = 1, width = 0.5 }) {
+  for (const value of [pose.x, pose.y, pose.rotation, angle, drift]) finite(value, "Geometry value");
+  nonnegative(distance, "Distance");
+  finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
+  let result = translate(pose, (reverse ? -1 : 1) * distance, kind === "drift" ? drift : ["swerve","controlledSwerve"].includes(kind) ? -Math.sign(angle) * 0.25 : 0);
+  if (["bend", "swerve", "pivot", "controlledSkid", "controlledSwerve"].includes(kind)) result = turnAtCorner(result, angle, length, width, reverse);
+  return result;
+}
+
+export function counterCorners(pose, length = 1, width = 0.5) {
+  return [[1,1],[1,-1],[-1,-1],[-1,1]].map(([f,r]) => translate(pose, f * length / 2, r * width / 2));
+}
+
+export function overlaps(first, second) {
+  for (const polygon of [first, second]) for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const axis = { x: a.y - b.y, y: b.x - a.x };
+    const project = points => points.map(point => point.x * axis.x + point.y * axis.y);
+    const p = project(first), q = project(second);
+    if (Math.max(...p) < Math.min(...q) || Math.max(...q) < Math.min(...p)) return false;
+  }
+  return true;
+}
+
+export function targetBearing(source, target) {
+  return normalizeAngle(Math.atan2(target.x - source.x, source.y - target.y) * 180 / Math.PI - source.rotation);
+}
+export function inArc(source, target, mount) {
+  if (mount === "turret") return true;
+  const heading = { front: 0, right: 90, rear: 180, left: 270 }[mount];
+  if (heading === undefined) return false;
+  const angle = normalizeAngle(targetBearing(source, target) - heading + 180) - 180;
+  return Math.abs(angle) <= 45 + 1e-8;
+}
+
+export function sweptPoses(start,end,step=0.05) {
+  const delta=normalizeAngle(end.rotation-start.rotation+180)-180;
+  const count=Math.max(1,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/step),Math.ceil(Math.abs(delta)/5));
+  return Array.from({length:count+1},(_,index)=>{const t=index/count;return{x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,rotation:normalizeAngle(start.rotation+delta*t)};});
+}
+
+export function rayIntersection(origin, polygon) {
+  const direction=vector(origin.rotation),cross=(a,b)=>a.x*b.y-a.y*b.x;
+  let nearest=Infinity;
+  for(let index=0;index<polygon.length;index++) {
+    const a=polygon[index],b=polygon[(index+1)%polygon.length],edge={x:b.x-a.x,y:b.y-a.y},offset={x:a.x-origin.x,y:a.y-origin.y};
+    const denominator=cross(direction,edge);if(Math.abs(denominator)<1e-10)continue;
+    const distance=cross(offset,edge)/denominator,along=cross(offset,direction)/denominator;
+    if(distance>=0&&along>=0&&along<=1)nearest=Math.min(nearest,distance);
+  }
+  return nearest;
+}

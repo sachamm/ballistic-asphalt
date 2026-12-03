@@ -47,6 +47,12 @@ for (const path of modules) {
   for (const match of source.matchAll(/\bfrom\s+["'](\.[^"']+)["']/g)) {
     await checkFile(resolve(dirname(path), match[1]));
   }
+  for(const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'](\.[^"']+)["']/g)) {
+    const imported=await readFile(resolve(dirname(path),match[2]),"utf8");
+    for(const name of match[1].split(",").map(value=>value.trim().split(/\s+as\s+/)[0])) {
+      assert(new RegExp(`export\\s+(?:async\\s+)?(?:function|class|const|let|var)\\s+${name}\\b`).test(imported),`Missing named export ${name} imported by ${relative(root,path)}`);
+    }
+  }
   for (const match of source.matchAll(/template:\s*["']systems\/ballistic-asphalt\/([^"']+)["']/g)) {
     await checkFile(resolve(root, match[1]));
   }

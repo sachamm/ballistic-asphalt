@@ -1,0 +1,89 @@
+import { finite, choice, nonnegative } from "./validation.mjs";
+
+// Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
+export const BODIES = {
+  subcompact: [300,1000,2300,7,0,11,5], compact: [400,1300,3700,10,0,13,6],
+  midsize: [600,1600,4800,13,0,16,8], sedan: [700,1700,5100,16,0,18,9],
+  luxury: [800,1800,5500,19,0,20,10], wagon: [800,1800,5500,14,7,20,10],
+  pickup: [900,2100,6500,13,11,22,11], camper: [1400,2300,6500,17,7,30,14],
+  van: [1000,2000,6000,24,6,30,14],
+  cycleLight: [200,250,800,4,0,10,4], cycleMedium: [300,300,1100,5,0,11,5], cycleHeavy: [400,350,1300,7,0,12,6],
+  trikeLight: [250,300,1600,8,0,11,5], trikeMedium: [300,500,2100,10,0,12,6], trikeHeavy: [400,700,2800,12,0,14,7], trikeXL: [550,950,3500,14,0,16,8]
+};
+export const PLANTS = {
+  car1: [500,500,3,5,800], car2: [1000,700,4,8,1400], car3: [2000,900,5,10,2000],
+  car4: [3000,1100,6,12,2600], car5: [6000,1000,6,12,3000], car6: [12000,2000,8,15,6700],
+  cycle1: [500,100,1,2,400], cycle2: [1000,150,1,3,600], cycle3: [1500,175,2,4,800], cycle4: [2000,200,2,5,1000], cycle5: [3000,250,3,6,1200]
+};
+export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12] };
+export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
+const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
+
+export function performance(power, weight) {
+  nonnegative(power, "Power factors"); finite(weight, "Weight", { min: Number.EPSILON });
+  return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
+}
+
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false }) {
+  choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
+  choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
+  [crew, gunners, passengers].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
+  const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
+  wheels ??= cycle ? 2 : trike ? 3 : 4;
+  finite(wheels, "Wheels", { min: 2, max: 6, integer: true }); nonnegative(budget, "Budget");
+  const [baseCost, baseWeight, load, spaces, cargoSpaces, armorCost, armorWeight] = BODIES[body];
+  const [plantCost, plantWeight, plantSpaces, plantDP, power] = PLANTS[plant];
+  const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
+  const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
+  const suspensionCost = (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
+  let handlingClass = (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  const [costFactor, weightFactor] = ARMOR[armorType];
+  const armorPoints = FACINGS.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
+  const metalPoints = FACINGS.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
+  let [tireCost, tireWeight, tireDP] = TIRES[tire];
+  if (cycle) tireWeight /= 2;
+  if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }
+  if (radial) { tireCost *= 2.5; tireWeight *= 1.2; tireDP--; handlingClass++; }
+  if (offroad) { tireCost *= 1.2; tireWeight += cycle ? 2.5 : 5; }
+  if (tireFireproof) tireCost *= 2;
+  let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
+  let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + armorPoints * armorCost * costFactor + metalPoints * armorCost * 2.5 + (wheels === 6 ? 100 : 0);
+  let usedSpaces = plantSpaces + crew * 2 + passengers;
+  const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
+  let cargoUsed = 0;
+  for (const item of items) {
+    const data = item.system ?? item;
+    const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
+    const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
+    const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
+    const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
+    if (data.location === "cargo") cargoUsed += space;
+    else if (data.mount !== "turret") usedSpaces += space;
+    if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
+  }
+  if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
+  cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
+  const errors = [];
+  if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
+  if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
+  if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
+  if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
+  if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
+  if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
+  if (usedSpaces + Math.max(0,cargoUsed - cargoSpaces) > spaces - (reversed && trike ? 1 : 0)) errors.push("Interior space exceeded.");
+  if (budget && cost > budget) errors.push("Budget exceeded.");
+  if (!cycle && FACINGS.some(face => mountSpaces[face] > Math.floor(spaces/3))) errors.push("Weapon space on a facing exceeds one third of body space.");
+  if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
+  if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
+  const turretCapacity = body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
+  const turret = items.find(item => (item.system ?? item).kind === "turret");
+  const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
+  if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
+  const stats = performance(power, weight);
+  if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
+  return { weight: Math.round(weight), cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
+}

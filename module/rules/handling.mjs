@@ -1,0 +1,74 @@
+import { finite, die, clamp, nonnegative } from "./validation.mjs";
+
+// Numeric control relationships, Classic p. 10. 7 represents unavoidable failure.
+const CONTROL = [
+  [-6,2], [-5,2,3], [-5,2,4], [-4,2,3,4], [-3,2,3,4,5],
+  [-2,2,3,4,4,5], [-2,2,3,4,5,6], [-2,3,4,5,5,6],
+  [-1,2,3,5,5,6,7], [-1,2,4,5,6,6,7], [-1,3,4,6,6,7,7],
+  [0,2,3,5,6], [0,2,4,5,6], [0,3,4,6], [1,2,3,5,6],
+  [1,2,4,5,6], [1,3,4,6], [2,2,3,5,6], [2,2,4,5,6],
+  [2,3,4,6], [3,2,3,5,6], [3,2,4,5,6], [3,3,4,6],
+  [4,2,3,5,6], [4,2,4,5,6], [5,2,3,4,6], [5,2,3,5,6],
+  [6,2,3,4,5,6], [6,2,3,4,6], [6,3,4,5,6]
+];
+
+export function controlTarget(speed, handling) {
+  finite(speed, "Speed", { min: -300, max: 300 });
+  finite(handling, "Handling", { min: -6, integer: true });
+  if (speed === 0) return 0;
+  const [first, ...thresholds] = CONTROL[Math.max(0, Math.ceil(Math.abs(speed) / 10) - 1)];
+  return handling > first ? 0 : thresholds[first - handling] ?? 7;
+}
+
+export function crashModifier(speed) {
+  finite(speed, "Speed", { min: -300, max: 300 });
+  const value = Math.abs(speed);
+  return value <= 40 ? Math.max(-3, Math.ceil(value / 10) - 4) : Math.ceil((value - 30) / 30);
+}
+
+export function controlCheck({ speed, handling, difficulty, roll }) {
+  nonnegative(difficulty, "Difficulty");
+  finite(handling, "Handling", { min: -6, integer: true });
+  finite(difficulty, "Difficulty", { min: 0, integer: true });
+  const status = Math.max(-6, handling - difficulty);
+  const target = difficulty === 0 ? 0 : controlTarget(speed, status);
+  if (target > 0 && target < 7) die(roll);
+  return { handling: status, target, success: target === 0 || (target < 7 && roll >= target), crashModifier: crashModifier(speed) };
+}
+
+export function reflexBonus(roll, skill = 0) {
+  die(roll); finite(skill, "Driving skill", { integer: true });
+  return roll + skill >= 6 ? 2 : roll + skill === 5 ? 1 : 0;
+}
+
+export function recoverHandling({ handling, handlingClass, skill = 0, reflex = 0 }) {
+  [handling, handlingClass, skill, reflex].forEach(value => finite(value, "Handling value", { integer: true }));
+  return Math.min(handlingClass + reflex, handling + Math.max(1, handlingClass + skill));
+}
+
+export function damageHazard(damage) {
+  nonnegative(damage, "Damage");
+  return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
+}
+
+export function crashResult({ table = 1, dice, speed, difficulty, skill = 0 }) {
+  finite(table, "Crash table", { min: 1, max: 2, integer: true });
+  finite(dice, "Crash roll", { min: 2, max: 12, integer: true });
+  finite(difficulty, "Difficulty", { min: 0, integer: true }); finite(skill, "Skill", { integer: true });
+  const total = dice + crashModifier(speed) + difficulty - 3 - skill;
+  if (table === 2) return {
+    total, kind: "fishtail", angle: total <= 4 ? 15 : total <= 14 ? 30 : 45,
+    followup: total >= 9, firePenalty: total <= 4 ? -3 : total <= 8 ? -6 : null
+  };
+  const index = total <= 2 ? 0 : Math.min(7, Math.ceil(total / 2) - 1);
+  return { total, ...[
+    { kind: "skid", distance: 0.25, deceleration: 0, tireDamage: "0", firePenalty: -3, followup: 0 },
+    { kind: "skid", distance: 0.5, deceleration: 5, tireDamage: "0", firePenalty: -6, followup: 0 },
+    { kind: "skid", distance: 0.75, deceleration: 10, tireDamage: "1", firePenalty: -6, followup: 0.25 },
+    { kind: "skid", distance: 1, deceleration: 20, tireDamage: "2", firePenalty: null, followup: 0.5 },
+    { kind: "spin", angle: 90, deceleration: 20, tireDamage: "1d6", firePenalty: null },
+    { kind: "roll", angle: 90, deceleration: 20, damage: "1d6", firePenalty: null, ignition: false },
+    { kind: "roll", angle: 90, deceleration: 20, damage: "1d6", firePenalty: null, ignition: true },
+    { kind: "vault", distance: "1d6", tireDamage: "3d6", occupantDamage: 1, firePenalty: null }
+  ][clamp(index, 0, 7)] };
+}

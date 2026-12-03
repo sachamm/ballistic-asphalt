@@ -1,8 +1,15 @@
 # Rules engine
 
-Add deterministic Classic rules here as they are implemented and verified.
-Use plain input/output data; keep Foundry globals and persistence outside this
-directory. Record publication/edition references in docs/rules-sources.md and
-test boundary cases and actual expected numerical outcomes.
+Deterministic Classic rules use plain input/output data. Foundry globals and
+persistence remain in module/services and module/sheets.
 
-No rules are implemented by project setup.
+- movement.mjs: phase schedules, speed changes, braking and maneuver budgets.
+- geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
+- handling.mjs: reflexes, control, recovery and crash effects.
+- combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
+- collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
+- construction.mjs: loaded weight/cost, space, armor, power and design validation.
+- hazards.mjs: road contact, trigger mechanics and cloud visibility.
+
+Source references are in docs/rules-sources.md. Tests check numerical outcomes,
+boundary cases, state transitions and invalid inputs.

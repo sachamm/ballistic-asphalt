@@ -2,7 +2,7 @@
   "id": "ballistic-asphalt",
   "title": "Ballistic Asphalt",
   "description": "An independent, unofficial implementation of classic Car Wars for Foundry VTT. Not affiliated with or endorsed by Steve Jackson Games.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "compatibility": { "minimum": "14" },
   "authors": [{ "name": "Sacha" }],
   "esmodules": ["ballistic-asphalt.mjs"],

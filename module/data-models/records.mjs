@@ -1,20 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const { NumberField, StringField, SchemaField } = foundry.data.fields;
+const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
   required: true, nullable: false, initial: 0, ...options
 });
 const count = () => number({ integer: true, min: 0 });
 const text = () => new StringField({ required: true, nullable: false, initial: "", blank: true });
-const resource = () => new SchemaField({ value: count(), max: count() });
+const resource = (initial = 0) => new SchemaField({ value: number({min: 0,integer: true,initial}), max: number({min: 0,integer: true,initial}) });
+const flag = () => new BooleanField({initial: false});
+const state = () => new ObjectField({initial: () => ({})});
 
 export class VehicleData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
       speed: number(),
       handling: number({ integer: true }),
+      handlingClass: number({integer: true}),
+      reflex: number({integer: true}),
+      acceleration: number({min: 0}),
+      topSpeed: number({min: 0}),
+      power: resource(),
+      burning: flag(),
+      destroyed: flag(),
+      turnState: state(),
+      design: new SchemaField({
+        body: new StringField({initial: "midsize"}),
+        chassis: new StringField({initial: "standard"}),
+        suspension: new StringField({initial: "heavy"}),
+        plant: new StringField({initial: "car3"}),
+        tire: new StringField({initial: "resistant"}),
+        armorType: new StringField({initial: "plastic"}),
+        wheels: number({integer: true,min: 2,max: 6,initial: 4}),
+        budget: number({min: 0}),
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag()
+      }),
+      crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
+      tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count()})),
       armor: new SchemaField(Object.fromEntries(
-        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, resource()])
+        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       notes: text()
     };
@@ -26,7 +49,10 @@ export class DriverData extends foundry.abstract.TypeDataModel {
     return {
       driving: number({ integer: true }),
       gunnery: number({ integer: true }),
-      health: resource(),
+      health: resource(3),
+      bodyArmor: resource(),
+      lastFired: text(),
+      computer: number({min: 0,max: 3,integer: true}),
       notes: text()
     };
   }
@@ -38,13 +64,26 @@ function equipmentFields() {
     cost: number({ min: 0 }),
     spaces: number({ min: 0 }),
     durability: resource(),
+    mount: new StringField({initial: "front"}),
+    location: new StringField({initial: "equipment"}),
+    kind: new StringField({initial: "accessory"}),
+    quantity: number({min: 1,integer: true,initial: 1}),
+    capacity: count(),
     notes: text()
   };
 }
 
 export class WeaponData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return { ...equipmentFields(), damage: text(), ammunition: resource() };
+    return {
+      ...equipmentFields(), damage: new StringField({initial: "1d6"}), ammunition: resource(),
+      toHit: number({min: 2,integer: true,initial: 7}),
+      ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
+      maxRange: number({min: 0,initial: 1000}),
+      energyCost: count(), fireModifier: count(), burnDuration: count(),
+      automatic: flag(), explosive: flag(), burst: flag(),
+      link: text(), lastFired: text(), lastTarget: text(), sustained: count()
+    };
   }
 }
 
