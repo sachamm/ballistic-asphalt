@@ -188,3 +188,38 @@ The old cycle crash was the ObjectField reset bug described above. Consequently,
 the pod volley above demonstrates firing/queue/damage on a wreck, not a healthy
 dueling opponent; a fresh-world opponent check remains necessary. No live database
 was opened for this diagnosis.
+
+## December 3 fresh-world weapon and terrain regression
+
+Source `4961d62` was staged into the reserved runtime on Foundry 14.370. Created
+an empty `ba-todo-regression` world and generated fresh practice records through
+the system menu. The earlier world and cold backups remain separate. No campaign
+records were copied. These are source-stage checks, not a release ZIP approval.
+
+- Applying Open country / Heavy rain changed the car's handling class from three
+  to zero. Reapplying did not stack it; recalculation preserved zero. Dry pavement
+  restored three. The saved condition summary matched all changes.
+- A pod fired at the initially healthy Slate with a disclosed +10 attack modifier.
+  Six independent hits queued 24 damage. Phase end absorbed twenty in front armor,
+  destroyed the three-point front gun and removed one plant point. The encounter
+  ended normally; the opponent remained operational.
+- With an explicitly GM-assigned Mechanic +3 and $450 vehicle-fund test fixture,
+  pod removal succeeded in thirty minutes, charged $450 and saved the spent pod.
+  Installation succeeded in another thirty minutes with no second charge. The
+  pending entry disappeared; ammunition returned to one and the Item showed six
+  live rockets. Funds remained zero.
+- Moved Amber's kinetic gun to the left mount, added a normal light beam and
+  recalculated the valid design. Slate's rear smoke dispenser fired between the
+  cars after its counter was explicitly oriented north in native Token Configuration.
+  Its ammunition fell from ten to nine.
+- Smoke blocked Amber's ordinary beam. Power stayed at 250 and the crew action
+  remained available. The infrared light beam then hit through that cloud with
+  visibility −2, spent one power unit (249 remaining) and queued two reduced damage.
+  Phase end removed two rear armor points. The disclosed manual attack bonus was
+  +10; actual hit and damage dice were rolled normally.
+- Browser errors were limited to the initial minimum-viewport warning and the
+  expected cloud-blocked ordinary beam. No unexpected system errors occurred.
+
+This covers representative infrared/pod workflows and saved terrain changes.
+Improved-mine browser contact, other new presets and exhaustive gameplay upgrades
+remain on the active verification checklist.
