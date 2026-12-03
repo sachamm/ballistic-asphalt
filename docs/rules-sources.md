@@ -473,7 +473,8 @@ Interception applies to aimed tire hits, including direct projected spikes,
 and bypasses ordinary wear, mines and spikes crossed on the road. Intercepted
 damage uses ordinary metal/reflective penetration; excess reaches the tire.
 That overflow is an explicit Classic armor interpretation, also consistent with
-the Compendium's separate armored-hub description, not an imported hub profile.
+the 1990 Compendium scan's separate armored-hub description (printed p. 85,
+PDF p. 86, checked on the rendered page), not an imported hub profile.
 Enemy tire attacks now produce their normal damage hazard as well as any distinct
 tire-loss consequence. Burning erodes guard plastic armor rather than its status
 marker. Guard layers have separate campaign-service repair targets.
