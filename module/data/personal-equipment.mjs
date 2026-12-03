@@ -11,6 +11,9 @@ export const PERSONAL_PRESETS={
   antiVehicleRifle:weapon("One-die anti-armor rifle",3,"1d6",8,600,10,5,"full"),
   heavyAntiVehicleRifle:weapon("Heavy anti-armor rifle",4,"1d6+3",8,800,10,10,"full"),
   assaultRifle:weapon("Automatic infantry rifle",3,"1d6+1",7,400,10,15,"half"),
+  laserRifle:weapon("Personal beam rifle",2,"1d6",6,4500,0,0,"full",{personalBeam:true,powerPerShot:15,personalPower:{value:2,max:2}}),
+  gaussRifle:weapon("Magnetic infantry rifle",2,"1d6",6,1500,20,15,"half",{powerPerShot:5}),
+  gaussPistol:weapon("Magnetic service pistol",1,"1d6-2",6,500,20,5,"none",{powerPerShot:3}),
   shotgun:weapon("Two-point shotgun",2,"2",6,120,10,1),
   doubleShotgun:weapon("Dual-barrel shotgun",3,"2",6,200,10,1,"none",{doubleBarrel:true}),
   heavyPistol:weapon("Two-point service pistol",1,"2",7,100,8,1),
@@ -20,4 +23,5 @@ export const PERSONAL_PRESETS={
   compactAntiTank:weapon("Disposable one-die anti-armor tube",1,"1d6",8,200,1,0,"full",{disposable:true}),
   bazooka:weapon("Reusable three-die anti-armor tube",4,"3d6",8,1500,1,50,"full")
 };
+PERSONAL_PRESETS.powerPack={name:"Carried weapon power pack",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},system:{personal:true,kind:"personalPowerPack",ge:3,cost:1000,power:{value:300,max:300},durability:{value:1,max:1}}};
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

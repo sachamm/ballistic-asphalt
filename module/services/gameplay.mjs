@@ -542,7 +542,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
-  if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
+  if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});

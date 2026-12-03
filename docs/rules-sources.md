@@ -825,3 +825,20 @@ phases/reconnects. Reloading blocks walking, firing, skills, treatment, doors an
 driver controls; a moving driverless vehicle still follows its coasting rules.
 Between encounters, missing ammunition is explicitly purchased with character
 funds. Disposable weapons must be replaced, never refilled.
+
+The p. 47 beam rifle and two magnetic personal weapons retain independent
+ammunition and power. A beam rifle has two internal shots; a carried $1,000,
+three-GE pack provides twenty beam, sixty magnetic-rifle or one hundred
+magnetic-pistol shots. An original 300-unit internal tracker charges 15/5/3 per
+shot respectively so mixed usage stays exact. Selecting pack power does not
+refill the two internal beam shots. Magnetic weapons still spend ammunition;
+beam shots do not. The beam uses ordinary smoke/paint blocking and reflective
+armor rules; the rifle has half vehicle effect and the pistol none, while
+tires retain full effect. Eligible magnetic clips use the normal clip workflow.
+
+The magnetic pistol row prints $500 unloaded, twenty shots at $5 each, but also
+$500 loaded. This profile explicitly computes $600 loaded from the component
+prices; it does not silently discard the $100 ammunition charge. Recharge access,
+time and price are absent from the adopted paragraph. An explicit GM-only
+between-encounter recharge ruling with a recorded reason can restore internal
+charge or a pack; purchasing ammunition never restores power for free.

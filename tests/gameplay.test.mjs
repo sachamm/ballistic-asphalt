@@ -151,6 +151,37 @@ test("paid spare clips and ammunition debit only their actual purchase costs",as
   await assert.rejects(command("buyPersonalClip",p,{itemId:weapon.id,clipType:"extended"}),/Insufficient/);assert.equal(p.items.length,2);
 });
 
+for(const [profile,powerCost] of [["laserRifle",15],["gaussRifle",5],["gaussPistol",3]])test(`${profile} spends its exact share of a carried power pack`,async()=>{
+  const p=driver("Energy firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=20;game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:profile});const weapon=p.items[0];await command("setupPersonal",p,{preset:"powerPack"});const pack=p.items[1];await command("start");
+  const initialAmmo=weapon.system.ammunition.value;await command("personalAttack",p,{itemId:weapon.id,powerPackId:pack.id,targetUuid:target.uuid,modifier:20});assert.equal(pack.system.power.value,300-powerCost);assert.equal(weapon.system.ammunition.value,initialAmmo-(profile==="laserRifle"?0:1));if(profile==="laserRifle")assert.equal(weapon.system.personalPower.value,2);await command("next");assert.equal(q.system.bodyArmor.value,profile==="gaussPistol"?19:17);
+});
+
+test("a personal beam's internal shots deplete independently of pack charge",async()=>{
+  const p=driver("Beam firer"),q=driver("Armored target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=20;game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"laserRifle"});const weapon=p.items[0];await command("start");const payload={itemId:weapon.id,targetUuid:target.uuid,modifier:20};
+  await command("personalAttack",p,payload);assert.equal(weapon.system.personalPower.value,1);await phases(5);await command("personalAttack",p,payload);assert.equal(weapon.system.personalPower.value,0);await phases(5);await assert.rejects(command("personalAttack",p,payload),/Insufficient personal weapon power/);assert.equal(saved.pending.length,0);
+  await command("end");await assert.rejects(command("refillPersonal",p,{itemId:weapon.id}),/reusable personal/);await assert.rejects(command("setupPersonalClip",p,{itemId:weapon.id}),/does not use/);
+  await assert.rejects(command("recordPersonalCharge",p,{itemId:weapon.id}),/GM records/);await assert.rejects(execute({action:"recordPersonalCharge",actorUuid:p.uuid,payload:{itemId:weapon.id,note:"Unapproved charge"}},owner),/GM records/);
+  await command("recordPersonalCharge",p,{itemId:weapon.id,note:"GM test fixture charger and elapsed downtime"});assert.equal(weapon.system.personalPower.value,2);assert.equal(p.system.campaign.log[0].kind,"personalRecharge");
+});
+
+test("magnetic weapons require both actual rounds and a working pack before expenditure",async()=>{
+  const p=driver("Magnetic firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"gaussRifle"});const weapon=p.items[0];await command("setupPersonal",p,{preset:"powerPack"});const pack=p.items[1];await command("start");const payload={itemId:weapon.id,targetUuid:target.uuid,modifier:20};
+  await assert.rejects(command("personalAttack",p,payload),/requires a carried power pack/);assert.equal(weapon.system.ammunition.value,20);
+  pack.system.power.value=4;await assert.rejects(command("personalAttack",p,{...payload,powerPackId:pack.id}),/Insufficient personal/);assert.equal(weapon.system.ammunition.value,20);
+  pack.system.power.value=300;weapon.system.ammunition.value=0;await assert.rejects(command("personalAttack",p,{...payload,powerPackId:pack.id}),/empty/);assert.equal(pack.system.power.value,300);assert.equal(p.system.lastFired,"");
+});
+
+test("smoke blocks personal beams before spending either internal or pack power",async()=>{
+  const p=driver("Beam firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"laserRifle"});const weapon=p.items[0];await command("setupPersonal",p,{preset:"powerPack"});const pack=p.items[1];await command("start");roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  for(const powerPackId of ["",pack.id])await assert.rejects(command("personalAttack",p,{itemId:weapon.id,powerPackId,targetUuid:target.uuid,modifier:20}),/cloud blocks/);
+  assert.equal(weapon.system.personalPower.value,2);assert.equal(pack.system.power.value,300);assert.equal(p.system.lastFired,"");
+});
+
+test("personal beams use reflective vehicle armor and magnetic weapons retain their half-damage profile",async()=>{
+  const p=driver("Personal firer"),q=driver("Driver"),b=vehicle("Reflective car",q);p.system.pedestrian={pace:"stationary"};b.system.design.armorType="reflective";game.actors.push(p,q,b);token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;await command("setupPersonal",p,{preset:"laserRifle"});const beam=p.items[0];await command("setupPersonal",p,{preset:"gaussRifle"});const magnetic=p.items[1];await command("start");await command("personalAttack",p,{itemId:beam.id,targetUuid:target.uuid,modifier:20});assert.equal(saved.pending[0].laser,true);await phases(5);assert.equal(b.system.armor.front.value,19);
+  await command("end");await command("removePersonal",p,{itemId:beam.id});await command("setupPersonal",p,{preset:"powerPack"});const pack=p.items.at(-1);foundry.utils.randomID=()=>"second-personal-encounter";await command("start");await command("personalAttack",p,{itemId:magnetic.id,powerPackId:pack.id,targetUuid:target.uuid,modifier:20});assert.equal(saved.pending[0].amount,1);assert.equal(saved.pending[0].laser,false);await command("next");assert.equal(b.system.armor.front.value,18);
+});
+
 test("timed personal clip swaps preserve both ammunition records and installed bulk",async()=>{
   const p=driver("Reloading character");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id,clipType:"extended"});const clip=p.items[1];weapon.system.ammunition.value=2;await command("start");
   await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);

@@ -32,8 +32,14 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if((data.quantity??1)!==1)throw new Error("Use individual weapon records.");
   if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))throw new Error("Use a whole number or Nd6 damage formula.");
   const barrels=data.doubleBarrel?finite(payload.barrels??1,"Barrels",{min:1,max:2,integer:true}):1;
-  spendShot({ammunition:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
-  if(data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
+  const pack=payload.powerPackId?actor.items.get(payload.powerPackId):null,energy=data.powerPerShot>0;
+  if(pack&&(!pack.system.personal||pack.system.kind!=="personalPowerPack"||pack.system.durability.value<=0||(pack.system.quantity??1)!==1))throw new Error("Choose an available carried weapon power pack.");
+  if(payload.powerPackId&&!pack)throw new Error("The selected power pack is missing.");
+  if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
+  const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):Infinity;
+  if(availablePower<1)throw new Error("Insufficient personal weapon power.");
+  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
+  if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
   const source=await tokenFor(carrier??actor,carrier?undefined:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
@@ -60,14 +66,16 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const local=carrier?localState(carrier,state):{};
   if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
   const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  if(data.personalBeam&&cloudDistance(first,second,clouds)>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,visibility:-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&part!=="turret"&&!inArc(second,first,side)?-2:0)});
   const automaticHit=!person&&range<1&&targetSpeed===0;
   const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
   let amount=0,damage;
   if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);amount=personalDamage(damage.total,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit});}
-  await weapon.update({"system.ammunition.value":data.ammunition.value-barrels,"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  await weapon.update({...(data.personalBeam?(pack?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
-  if(result.hit&&amount>0){state.pending.push({actorUuid:target.actor.uuid,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",amount,dice:damage.dice,travelHeading:target.rotation});await saveEncounter(state);}
+  if(result.hit&&amount>0){state.pending.push({actorUuid:target.actor.uuid,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",amount,dice:damage.dice,laser:Boolean(data.personalBeam),travelHeading:target.rotation});await saveEncounter(state);}
   return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`;
 }

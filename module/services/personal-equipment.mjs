@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
-import {personalLoad,personalClip} from "../rules/personal-equipment.mjs";
+import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {choice} from "../rules/validation.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
+  if(action==="recordPersonalCharge") {
+    if(!user.isGM||!String(payload.note??"").trim())throw new Error("The GM records recharging with a reason after adjudicating access, time and cost.");
+    const item=actor.items.get(payload.itemId),path=item?.system.kind==="personalPowerPack"?"power":item?.system.personalBeam?"personalPower":null;
+    if(!path)throw new Error("Choose a personal power pack or beam rifle.");
+    await item.update({[`system.${path}.value`]:item.system[path].max});
+    await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalRecharge",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} recharge recorded by GM: ${payload.note}.`;
+  }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
     const clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard");
@@ -29,7 +36,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);
   if(personalLoad([...actor.items.contents,preset])>6)throw new Error("This loadout exceeds the six-GE carrying limit.");
-  const price=preset.system.cost+preset.system.ammunition.max*preset.system.ammoCost;
+  const price=personalLoadedPrice(preset);
   if(action==="buyPersonal") {
     const funds=actor.system.campaign?.funds??0;if(funds<price)throw new Error(`Insufficient campaign funds; loaded cost is $${price}.`);
     await actor.update({"system.campaign.funds":funds-price,"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalPurchase",name:preset.name,amount:-price}]});
