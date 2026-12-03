@@ -235,7 +235,7 @@ async function damageVehicle(actor, hit, state) {
     if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
     await updateTires(actor,tires,state,hit.travelHeading);
     if(hit.wheelDamage&&damageHazard(hit.controlAmount??amount))await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading);
-    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}.`;
+    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}`;
   }
   const side = choice(hit.side,FACINGS,"damage facing");
   const amount = finite(hit.amount,"Damage",{min: 0,integer: true});

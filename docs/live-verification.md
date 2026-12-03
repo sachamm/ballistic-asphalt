@@ -280,3 +280,33 @@ The material sheet exposed zero-valued base cost/weight inputs even though the
 vehicle correctly charged body-dependent amounts. The follow-up display change
 shows the installed design contribution and omits those misleading editable zeros
 for aerodynamic aids, integral frames and reinforced ram faces.
+
+## December 3 fixed and retractable wheelguards
+
+Staged `f552f8c` after a cold backup of the same disposable regression world.
+Both vehicles were stationary for deployment checks. Existing records retained
+their equipment and damage. These are source-stage checks, not release approval.
+
+- Installed two five-point front guards and one actuator pair on Slate. Saving
+  their wheel positions and pair produced 3919 lb, $7908, ten spaces and HC two:
+  the pair added $350, 90 lb and one space to the earlier design.
+- An installed guard's Item sheet displayed its calculated $50/20 lb contribution
+  and omitted the former zero base price/weight fields.
+- Retraction remained pending with HC two after four phase advances. Reconnecting
+  retained the operation. The fifth advance completed it and restored HC three.
+  Raising took another five phases and returned HC to two.
+- Two ordinary light-beam attacks used a disclosed +10 manual modifier, computer
+  +2 and the normal tire penalty. A rolled guard bypass (five) let one damage
+  reach tire one. A second attack rolled interception (two): its three damage
+  reduced that guard from five to two and left the tire at eight.
+- With an explicitly GM-assigned $100 service-fund fixture, the existing Mechanic
+  +3 test character repaired the selected front-left plastic guard layer in a
+  garage. The receipt records success, $100 and thirty minutes; the guard returned
+  to five points. An attempted second repair correctly rejected the undamaged
+  layer. An extra GM test-fund edit was removed, leaving zero funds and one receipt.
+
+Logs showed the initial corrected viewport warning and the expected undamaged
+repair rejection. No unexpected system errors occurred. The comparison above
+also exposed an unconfigured actuator labeled Raised and doubled punctuation
+in phase damage chat; their follow-up display fixes are separate from the tested
+rules behavior.
