@@ -47,7 +47,9 @@ model/template validation, additive schema checks, deterministic ZIP packaging,
 checksum and isolated runtime staging are present. Existing files use labeled
 controls, legends, native inputs and escaped user text.
 
-The user explicitly deferred choosing a source license on December 2, 2026.
-Public hosting/publication are not configured. Foundry verification metadata and
+GPL-3.0-only was selected for original project material on December 2, 2026.
+Follow the agreed [release policy](releasing.md), including LICENSE, required
+notices and matching corresponding source for distributed packages.
+Public release publication is not configured. Foundry verification metadata and
 final browser/accessibility review await the licensed smoke test. These items are
 not marked complete by passing rules tests.

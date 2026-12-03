@@ -9,7 +9,8 @@ Use a dedicated task worktree and inspect Git status before edits. This task use
 - Localhost port: 30140
 
 The integration checkout remains under repos/ballistic-asphalt. Implementation
-commits are on the task branch and are not merged or published by this task.
+commits are reconciled with the GPL/release-policy baseline before integration
+into main. Source integration and pushing do not publish a Foundry release.
 
 No npm installation or build is required. Rules tests use Node 22 or later;
 installed Foundry 14.370 requires Node 24.22.1 or later.
@@ -26,7 +27,8 @@ The source check validates JSON, asset/template paths, named imports and JavaScr
 syntax. The originality check rejects source/reference files in Git and checks
 source against an external text for twelve-word prose matches. It does not prove
 legal clearance. Numeric relationships, short labels and artwork provenance are
-reviewed separately. The original-work license remains undecided by user choice.
+reviewed separately. Original project material uses GPL-3.0-only; preserve LICENSE
+and corresponding-source requirements from docs/licensing.md.
 
 The installed-core check loads Foundry's installed common library directly,
 without copying its source into this repository. It validates the manifest and
@@ -70,7 +72,9 @@ After activation:
 ## Local install archive
 
 Packaging produces dist/ballistic-asphalt-0.1.0.zip and its SHA-256 checksum.
-The archive has one ballistic-asphalt/ root and includes only original system
-files, a quick start, licensing status and change notes. Extract that folder under
-an isolated Foundry Data/systems directory. No public manifest/download endpoints
-are invented. License selection, hosting and public publication remain deferred.
+The install archive places system.json at its root and includes original system
+files, LICENSE, a quick start, licensing terms and change notes. Extract its contents
+under an isolated Foundry Data/systems/ballistic-asphalt directory. Packaging
+requires a clean identified commit and also produces matching corresponding source,
+checksums and build metadata. No public manifest/download endpoints are invented.
+Hosting and public release publication remain separate decisions.

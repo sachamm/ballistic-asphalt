@@ -47,6 +47,13 @@ Read [AGENTS.md](AGENTS.md), [architecture](docs/architecture.md), and
 Worktree: C:\Users\sacha\Projects\worktrees\ballistic-asphalt\classic-implementation
 Branch: codex/classic-implementation
 
+## Release process
+
+Follow [the release policy](docs/releasing.md): task branch, reviewed integration
+into `main`, packaged candidate, isolated Foundry testing, then deliberate
+publication. Development commits do not automatically become releases. The policy
+also records milestone expectations, update channels, and deviation reminders.
+
 ## Sources and licensing
 
 See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), and
@@ -56,5 +63,14 @@ short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.
 
-The original-work license remains undecided at the user's request. No public
-hosting, remote repository, install manifest URL or release publication is configured.
+Copyright (C) 2026 Sacha.
+
+Unless separately identified, the project's original code, documentation, and
+assets are licensed under the GNU General Public License, version 3 only
+(`GPL-3.0-only`). You may redistribute and modify them under those terms.
+The project is provided without warranty, including any implied warranty of
+merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
+for the full terms and [licensing](docs/licensing.md) for scope and source
+distribution requirements. Publisher material and Foundry itself are not covered
+by this grant. Public release publication and install manifest URLs remain
+unconfigured; pushing source does not publish a tested Foundry release.

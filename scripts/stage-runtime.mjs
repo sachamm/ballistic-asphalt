@@ -8,7 +8,7 @@ const destination = resolve(target);
 if (!/[/\\]development[/\\]ballistic-asphalt[/\\].+[/\\]Data[/\\]systems[/\\]ballistic-asphalt$/i.test(destination) || !relative(root,destination).startsWith("..")) throw new Error("Destination must be an isolated Ballistic Asphalt development runtime.");
 await mkdir(destination, { recursive: true });
 if ((await lstat(destination)).isSymbolicLink()) throw new Error("Refusing to overwrite a runtime link.");
-for (const entry of ["system.json", "ballistic-asphalt.mjs", "module", "templates", "styles", "lang", "assets"]) {
+for (const entry of ["system.json", "ballistic-asphalt.mjs", "LICENSE", "module", "templates", "styles", "lang", "assets"]) {
   try { await cp(resolve(root,entry), resolve(destination,entry), {recursive: true}); }
   catch (error) { if (error.code !== "ENOENT" || entry !== "assets") throw error; }
 }

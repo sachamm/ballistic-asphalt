@@ -75,5 +75,5 @@ checked against the authenticated requesting user. Keep one active GM resolver
 session open. If it disconnects mid-command, inspect the saved records and chat
 before retrying; cross-document updates are not an atomic database transaction.
 
-The source license remains undecided. This is a development build; live browser
+Original project material uses GPL-3.0-only; see LICENSE. This is a development build; live browser
 and multiplayer verification are recorded separately in development.md.

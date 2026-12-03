@@ -7,8 +7,9 @@ The reference PDF and extracted text are stored outside the repository in the
 isolated runtime reference folder. Only original code, concise labels, numeric
 relationships and publication references belong in the source tree.
 
-The user requested on December 2, 2026 that the original-work license remain
-undecided. Public release and hosting remain separate decisions.
+The initial implementation left the license undecided. Later on December 2, 2026,
+Sacha selected GPL-3.0-only in the release-process chat; that choice is preserved
+when reconciling this branch with main. Public releases remain separate decisions.
 
 ## Movement and handling
 
@@ -60,7 +61,7 @@ weapon disablement across repeated turns. This exercises the real gameplay
 service with a document adapter; it is not a multiplayer browser test.
 
 Added a settings menu that creates original practice vehicles, drivers and an
-arena. The source license remains undecided at the user's request.
+arena. Original project material now uses the subsequently selected GPL-3.0-only.
 
 ## Local release preparation
 
@@ -73,4 +74,5 @@ Controlled skids and mount-aligned road markers were added during the review.
 All 26 behavioral tests, source checks, installed-core checks and reference-text
 comparison pass. Browser layout, actual GM/player persistence and reconnects
 remain unverified until the user activates the isolated Foundry instance. No
-verified build, public release, source license or remote publication is claimed.
+verified build or public release is claimed. The subsequent GPL selection and
+release policy from main are included in the integration branch.
