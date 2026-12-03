@@ -8,12 +8,15 @@ import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance } from "../rules/hazards.mjs";
 import {performService} from "./maintenance.mjs";
+import {configureMagazines} from "./ammunition.mjs";
+import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
 export const encounter = () => clone(game.settings.get(ID,"encounter"));
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const turnKey = state => `${state.id}:${state.turn}`;
+const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 let commands = Promise.resolve();
@@ -283,7 +286,7 @@ async function advancePhase(user,payload) {
     const skill=driver?.system.health.value>=2 ? skillOf(driver,"driving") : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.durability.value>0);
-    const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.system.explosive&&item.system.ammunition?.value>0),explosionRoll:(await roll("1d6")).total});
+    const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -315,6 +318,10 @@ export async function execute({action,actorUuid,payload={}},user) {
   const state=encounter();
   if(action==="build") return buildVehicle(actor,state);
   if(action==="service")return performService(actor,payload,state,user,roll);
+  if(action==="magazine") {
+    if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
+    return configureMagazines(actor,payload,state);
+  }
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
@@ -386,7 +393,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     for(const weapon of linked) {
       const data=weapon.system,first=selected.system;
       if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit)throw new Error("This link requires identical weapons on the same mount.");
-      spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):data.ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+      spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
     if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
@@ -471,7 +478,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):data.ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   if(["mine","spikes","oil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -504,7 +511,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((source.rotation-target.rotation+360)%360)>90});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:skillOf(gunner,"gunnery"),computer:automatic?0:gunner.system.computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)});
   const attack=attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange});
-  await weapon.update({"system.ammunition.value":energy?data.ammunition.value:data.ammunition.value-1,"system.lastFired":turnKey(state),"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  await weapon.update({...(energy?{}:ammoUpdate(data)),"system.lastFired":turnKey(state),"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy)await actor.update({"system.power.value":actor.system.power.value-data.energyCost});
   if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   let damage=0;
@@ -524,7 +531,7 @@ async function automaticFire(state) {
       const dropped=["mine","spikes","oil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;
-        if(weapon.system.ammunition.value>0&&weapon.system.lastFired!==phaseKey(state))await dropWeapon(actor,weapon,null,{tokenUuid:token.uuid},state,game.user);
+        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state))await dropWeapon(actor,weapon,null,{tokenUuid:token.uuid},state,game.user);
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
@@ -540,7 +547,7 @@ async function automaticFire(state) {
         if(weapon.system.kind==="laser") {
           if(actor.system.power.value<weapon.system.energyCost)continue;
           await actor.update({"system.power.value":actor.system.power.value-weapon.system.energyCost});
-        } else {if(!weapon.system.ammunition.value)continue;await weapon.update({"system.ammunition.value":weapon.system.ammunition.value-1});}
+        } else {if(!ammunitionSupply(weapon.system).ammunition.value)continue;await weapon.update(ammoUpdate(weapon.system));}
         await weapon.update({"system.lastFired":turnKey(state),"system.sustained":0});
       }
     }
@@ -580,7 +587,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user) {
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   const ttl={smoke:60,paint:1,oil:0,mine:0,spikes:0}[kind];
   await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",mine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind,created:state.turn,expires:ttl?state.turn+ttl:0,checked:[]}}}}]);
-  await weapon.update({"system.ammunition.value":weapon.system.ammunition.value-1,"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
+  await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${kind} marker; ammunition ${weapon.system.ammunition.value}.`;
 }

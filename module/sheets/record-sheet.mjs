@@ -5,6 +5,7 @@ import { requestAction, encounter, phaseKey, designFor, previewMove, clearPrevie
 import { BODIES, PLANTS, TIRES, FACINGS } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment } from "../data/equipment.mjs";
+import {magazineFeeds} from "../rules/ammunition.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -38,7 +39,8 @@ const groupsByType = {
         [`armor.${side}.metal`, "Metal current", "number", 0, 1],
         [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]]
     })),
-    {label:"Power units",rows:resourceRows("power")}
+    {label:"Power units",rows:resourceRows("power")},
+    {label:"Campaign service funds",rows:[["service.funds","Available dollars","number",0,"any"]]}
   ],
   driver: [
     { label: "BA.Skills", rows: [
@@ -91,13 +93,14 @@ function recordSheet(Base) {
         preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid()});}catch(error){ui.notifications.error(error.message);}},
         clearPreview: function() {clearPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
+        magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
         fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,modifier:this._input("modifier",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer")});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB")});},
-        removeItem: async function(event,target) {if(!this.isEditable||encounter().active)return ui.notifications.warn("Remove equipment between encounters.");await this.document.deleteEmbeddedDocuments("Item",[target.dataset.itemId]);}
+        removeItem: async function(event,target) {if(!this.isEditable||encounter().active)return ui.notifications.warn("Remove equipment between encounters.");if(this.document.system.service?.replacements?.some(replacement=>replacement.itemId===target.dataset.itemId))return ui.notifications.warn("Finish the pending replacement installation first.");await this.document.deleteEmbeddedDocuments("Item",[target.dataset.itemId]);}
       }
     };
 
@@ -161,7 +164,11 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
-        equipment: document.items?.contents.map(item => ({ id: item.id, name: item.name,weapon:item.type==="weapon",mount:item.system.mount,ammo:item.system.kind==="laser"?"power":item.system.ammunition?.value,durability:item.system.durability.value,automatic:item.system.automatic })) ?? [],
+        equipment: document.items?.contents.map(item => {
+          const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
+          return {id:item.id,name:item.name,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
+            feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
+        }) ?? [],
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active&&document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0,
@@ -185,7 +192,7 @@ function recordSheet(Base) {
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon", resourcesLocked:state.active&&!game.user.isGM,
-        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst"].map(name=>({name,checked:document.system[name]})):[]
+        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable"].map(name=>({name,checked:document.system[name]})):[]
       };
     }
   };

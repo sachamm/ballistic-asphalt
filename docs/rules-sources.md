@@ -60,6 +60,18 @@ names and bare numerical mechanics, with no publisher catalogue prose.
 
 ## Expanded data coverage
 
+Magazine mechanics use Classic (2014), p. 57: each extra feed adds $50, 15 lb,
+one interior space and one weapon DP. Its ammunition has the original weapon's
+capacity and adds its own loaded cost/weight. Extra magazines occupy interior
+space even when their weapon is turret-mounted. The $250 selector changes feeds
+without a firing action; exhausted feeds advance automatically. Reloads use the
+p. 41 trivial service procedure and debit missing-round costs. Single-use
+launchers use pp. 55-56 and two p. 41 service stages: remove the spent unit, then
+install its replacement at the weapon's repair difficulty. A purchased
+replacement remains recorded across failed installation attempts. Mixed grenade
+loads remain a separate, explicit TODO until their individual effects are ready.
+`tests/ammunition.test.mjs` and saved gameplay tests cover these relationships.
+
 The campaign maintenance procedure uses Classic (2014), p. 41, in
 `module/rules/maintenance.mjs`: dedicated repair thresholds, tools, time,
 three-point armor work, one-point component work, one-time jury-rigging and

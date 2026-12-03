@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {finite} from "./validation.mjs";
+
+export function magazineFeeds(data) {
+  const feeds=[{id:"",ammunition:data.ammunition},...(data.magazines??[])];
+  const ids=new Set();
+  for(const feed of feeds) {
+    if(typeof feed.id!=="string"||ids.has(feed.id))throw new Error("Magazine identifiers must be unique.");
+    ids.add(feed.id);
+    finite(feed.ammunition.max,"Magazine capacity",{min:0,integer:true});
+    finite(feed.ammunition.value,"Loaded rounds",{min:0,max:feed.ammunition.max,integer:true});
+  }
+  return feeds;
+}
+
+export function ammunitionSupply(data) {
+  const feeds=magazineFeeds(data),selected=feeds.find(feed=>feed.id===(data.selectedMagazine??""));
+  if(!selected)throw new Error("The selected magazine is missing.");
+  const order=data.magazineOrder??[];
+  if(new Set(order).size!==order.length||order.some(id=>!feeds.some(feed=>feed.id===id)))throw new Error("The programmed magazine order is invalid.");
+  const priority=[...order.map(id=>feeds.find(feed=>feed.id===id)),...feeds.filter(feed=>!order.includes(feed.id))];
+  return selected.ammunition.value?selected:priority.find(feed=>feed.ammunition.value)||selected;
+}
+
+export function consumeAmmunition(data) {
+  const selected=ammunitionSupply(data);
+  if(!selected.ammunition.value)throw new Error(data.disposable?"Replace the spent launcher before firing again.":"All magazines are empty.");
+  return {
+    ammunition:{...data.ammunition,value:data.ammunition.value-(selected.id===""?1:0)},
+    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?1:0)}})),
+    selectedMagazine:selected.id
+  };
+}
+
+export function selectMagazine(data,id) {
+  const feeds=magazineFeeds(data),selected=feeds.find(feed=>feed.id===id);
+  if(!selected)throw new Error("Choose an installed magazine.");
+  const current=feeds.find(feed=>feed.id===(data.selectedMagazine??""));
+  if(!current)throw new Error("The selected magazine is missing.");
+  if(id!==current.id&&current.ammunition.value&&!data.magazineSwitch)throw new Error("Install a magazine selector to change a nonempty feed.");
+  return id;
+}
+
+export function extraMagazine(data,id) {
+  if(data.kind==="laser"||data.disposable)throw new Error("This weapon cannot use an extra ammunition magazine.");
+  finite(data.ammunition.max,"Magazine capacity",{min:1,integer:true});
+  if(!id||magazineFeeds(data).some(feed=>feed.id===id))throw new Error("Choose a new magazine identifier.");
+  return {id,ammunition:{value:0,max:data.ammunition.max}};
+}

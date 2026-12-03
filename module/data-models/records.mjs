@@ -23,7 +23,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      service: new SchemaField({minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField())}),
+      service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
       design: new SchemaField({
         body: new StringField({initial: "midsize"}),
@@ -82,6 +82,9 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
       ...equipmentFields(), damage: new StringField({initial: "1d6"}), ammunition: resource(),
+      magazines:new ArrayField(new SchemaField({id:text(),ammunition:resource()})),
+      selectedMagazine:text(),magazineSwitch:flag(),disposable:flag(),
+      magazineOrder:new ArrayField(new StringField({blank:true})),
       toHit: number({min: 2,integer: true,initial: 7}),
       ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),

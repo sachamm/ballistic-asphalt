@@ -93,6 +93,54 @@ test("salvage transfers a component to saved inventory and enforces campaign aut
   await command("start");await assert.rejects(command("service",car,payload),/between encounters/);
 });
 
+test("magazine selection is free but shots still obey weapon and crew limits",async()=>{
+  const p=driver("Pilot"),q=driver("Target pilot"),a=vehicle("Car",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a);token(a,0,400,0);const target=token(b,0,0,180);
+  await command("magazine",a,{itemId:weapon.id,operation:"add"});
+  assert.equal(weapon.system.durability.max,4);assert.equal(weapon.system.magazines[0].ammunition.value,0);
+  weapon.system.magazines[0].ammunition.value=3;
+  await assert.rejects(command("magazine",a,{itemId:weapon.id,operation:"select",magazineId:"duel"}),/selector/);
+  await command("magazine",a,{itemId:weapon.id,operation:"selector"});
+  await command("start");
+  await command("magazine",a,{itemId:weapon.id,operation:"select",magazineId:"duel"});assert.equal(p.system.lastFired,"");
+  await command("attack",a,{itemId:weapon.id,targetUuid:target.uuid,side:"front",person:p.id,modifier:10});
+  assert.equal(weapon.system.ammunition.value,20);assert.equal(weapon.system.magazines[0].ammunition.value,2);
+  await assert.rejects(command("attack",a,{itemId:weapon.id,targetUuid:target.uuid,side:"front",person:p.id}),/already fired/);
+  await assert.rejects(command("magazine",a,{itemId:weapon.id,operation:"add"}),/between encounters/);
+});
+
+test("reloading bills only missing rounds in the selected magazine and records time",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  const weapon=await gun(car);weapon.system.ammunition.value=1;
+  weapon.system.magazines=[{id:"reserve",ammunition:{value:0,max:20}}];weapon.system.selectedMagazine="reserve";
+  car.system.service={funds:500,minutes:0,log:[],salvaged:[]};
+  const payload={operation:"reload",target:weapon.id,person:person.id,tools:"basic"};
+  await command("service",car,payload);
+  assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.magazines[0].ammunition.value,20);
+  assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,30);
+  assert.equal(car.system.service.log[0].cost,500);
+  await assert.rejects(command("service",car,payload),/full/);
+  weapon.system.selectedMagazine="";await assert.rejects(command("service",car,payload),/requires/);
+  assert.equal(car.system.service.minutes,30);assert.equal(weapon.system.ammunition.value,1);
+});
+
+test("disposable launcher replacement preserves a paid spare across failed installation",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  await command("preset",car,{preset:"rocket"});const weapon=car.items[0];weapon.system.ammunition.value=0;
+  car.system.service={funds:200,minutes:0,log:[],salvaged:[]};
+  const payload={target:weapon.id,person:person.id,tools:"basic"};
+  await assert.rejects(command("service",car,{...payload,operation:"reload"}),/replacement/);
+  await command("service",car,{...payload,operation:"replaceDisposable"});
+  assert.equal(car.system.service.funds,0);assert.equal(weapon.system.durability.value,0);
+  assert.equal(car.system.service.replacements[0].item.system.ammunition.value,1);
+  await command("service",car,{...payload,operation:"replaceDisposable"});
+  assert.equal(car.system.service.log.at(-1).success,false);assert.equal(car.system.service.replacements.length,1);
+  await command("service",car,{...payload,operation:"replaceDisposable",tools:"portable"});
+  assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,90);
+  assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.durability.value,2);
+  assert.equal(car.system.service.replacements.length,0);assert.equal(car.system.service.salvaged.length,1);
+});
+
 test("both vehicles may declare fire before phase-end damage is applied",async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);

@@ -54,6 +54,20 @@ components retain their saved state in the vehicle's service inventory. Destroye
 components require replacement or a permitted jury rig; tires and computers cannot
 be repaired. Mechanic level -1 represents an untrained character.
 
+Each reload uses the selected magazine and pays for its missing rounds from
+**Campaign service funds**. Set those funds on the vehicle before servicing it.
+Use each weapon row to add empty magazines or a selector. Magazine selection
+does not consume a firing action; a selector is required to leave a nonempty
+feed. Program the next feed before combat to choose the automatic continuation
+order. Empty feeds continue into another loaded magazine. Magazine space is
+always charged inside the vehicle, including turret installations.
+
+For a spent disposable launcher, choose **Replace spent launcher**. The first
+successful attempt removes it and pays for a replacement. The next attempt
+installs the paid unit; failures retain that unit in the pending-installation
+record. Each stage uses its own service interval. This operation does not
+replenish the vehicle's other weapons or repair unrelated damage.
+
 Fixed weapon mounts are `front`, `rear`, `left`, or `right`. Use `turret` only
 with an installed rotating mount of sufficient capacity. Equipment normally uses
 location `equipment`; cargo uses `cargo`; a power unit may use `frontPlant` or

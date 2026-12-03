@@ -16,8 +16,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition, multi-rocket attacks, infrared
   beams, projected spikes, improved mines, burning oil and other accessories.
-- [ ] Implement magazines, ammunition selection, reloads and disposable launcher
-  replacement; distinguish those actions from the current rebuild/refill abstraction.
+- [x] Implement extra magazines, feed selection, paid reloads and staged disposable
+  launcher replacement; keep service actions separate from design recalculation.
+- [ ] Track mixed grenade ammunition in exact load order and resolve each round's
+  effect as part of the remaining equipment work.
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon

@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {choice} from "../rules/validation.mjs";
+import {extraMagazine,selectMagazine,magazineFeeds} from "../rules/ammunition.mjs";
+
+export async function configureMagazines(actor,payload,state) {
+  const weapon=actor.items.get(payload.itemId);
+  if(weapon?.type!=="weapon")throw new Error("Choose an installed weapon.");
+  const data=weapon.system;
+  if(data.durability.value<=0)throw new Error("The weapon is destroyed.");
+  if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
+  const operation=choice(payload.operation,["add","selector","select","queue"],"magazine operation");
+  if(operation==="select") {
+    const id=selectMagazine(data,payload.magazineId);
+    await weapon.update({"system.selectedMagazine":id});
+    return `${weapon.name}: magazine selected without a firing action.`;
+  }
+  if(state.active)throw new Error("Install magazine hardware between encounters.");
+  if(operation==="queue") {
+    if(!magazineFeeds(data).some(feed=>feed.id===payload.magazineId))throw new Error("Choose an installed magazine.");
+    await weapon.update({"system.magazineOrder":[payload.magazineId,...(data.magazineOrder??[]).filter(id=>id!==payload.magazineId)]});
+    return `${weapon.name}: next feed programmed for use after the current magazine empties.`;
+  }
+  if(data.juryRigged)throw new Error("Replace the jury-rigged weapon before adding hardware.");
+  if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records first.");
+  if(operation==="selector") {
+    if(data.magazineSwitch)throw new Error("A magazine selector is already installed.");
+    await weapon.update({"system.magazineSwitch":true});
+  } else {
+    const feed=extraMagazine(data,foundry.utils.randomID());
+    await weapon.update({"system.magazines":[...foundry.utils.deepClone(data.magazines??[]),feed],"system.durability.value":data.durability.value+1,"system.durability.max":data.durability.max+1});
+  }
+  return `${weapon.name}: ${operation==="add"?"empty magazine":"magazine selector"} installed; its cost is included in the design.`;
+}

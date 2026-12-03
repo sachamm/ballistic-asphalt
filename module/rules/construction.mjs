@@ -55,6 +55,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
+    const magazines=data.magazines??[];
+    for(const magazine of magazines) {
+      const rounds=finite(magazine.ammunition.max,"Extra magazine capacity",{min:0,integer:true});
+      weight+=(15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight"))*count;
+      cost+=(50+rounds*nonnegative(data.ammoCost??0,"Ammunition cost"))*count;
+      usedSpaces+=count;
+    }
+    if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
     const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
