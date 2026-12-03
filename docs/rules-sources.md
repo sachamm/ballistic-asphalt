@@ -998,6 +998,45 @@ those same dice, so kit absorption, subsequent suit/body-armor protection and
 overflow agree. Direct pedestrian hits retain their phase-end timing. Reports
 and injury history identify actual interception rolls and damage stopped.
 
+## Grenade blast and fire payloads
+
+Rendered Classic pp. 28 and 36 supply the implemented fragmentation, needle,
+thermal and smoke/fire grenade profiles. These use original names with bare
+numeric mechanics. Fragmentation costs $25, reaches people within two inches
+and vehicles within half an inch. Needles cost $20 and affect people within two
+inches without vehicle/tire damage. Thermal costs $100 and affects modeled targets
+within half an inch with fire 2/1. Smoke/fire costs $75, affects people and vehicles
+within half an inch, halves vehicle damage, applies fire 2/1 and produces a one-
+inch smoke square. All use one actual d6 per detonation, shared across affected
+targets with each profile's full/half scaling. Halves round down in this explicit
+vehicle-component profile; personal damage remains full.
+
+There is a source conflict: p. 28 generally halves grenade damage to vehicle
+components, while p. 36 specifically gives explosive and thermal grenades full
+d6 vehicle damage and explicitly halves the smoke/fire type. This implementation
+uses the type-specific p. 36 body result, with the p. 28 half-damage rule retained
+for nearby exposed tires on fragmentation devices. Thermal's all-target wording
+gives full tire damage, smoke/fire halves tires and needles never affect them.
+This is an identified Classic interpretation, not a silent edition substitution.
+
+Planar walls and intervening vehicle bodies protect people and other vehicles.
+GM-recorded complete/peeking solid cover also protects people from the burst.
+Damage reaches a modeled vehicle once on its facing toward the blast, plus each
+recorded nearby tire position. These hits retain ordinary wheelguard, armor and
+penetration handling; a vehicle receives one combined raw damage hazard rather
+than repeated tire/body hazards from that grenade. Actual body/tire/person
+damage is queued for phase end, with no extra projectile burst applied a second
+time. Fire effects use the existing vehicle ignition lifecycle. Thermal and
+smoke/fire are not flamethrowers and receive no direct-flamethrower suit reduction.
+An impact exactly on an obstacle keeps cover checks on the incoming side of its
+surface, avoiding a blast passing through a wall merely because its ray began
+on the wall's mathematical boundary.
+
+This unit covers on-foot people and supported vehicle bodies/tires. Rider
+exposure, buildings/destructible objects, concussion/flash/gas/foam and other
+delivery workflows remain open. It does not treat renaming a grenade as proof
+that those missing interactions have been implemented.
+
 ## Saved on-foot grenades and cloud payloads
 
 Rendered Classic pp. 34–36 supply one-GE smoke/paint ($20), burning-oil ($75)

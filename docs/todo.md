@@ -117,6 +117,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effects and encounter-end guards for unresolved projectiles.
 - [ ] Complete explosive/status grenade payloads, moving-vehicle throws,
   in-flight solid-object history, retrieval and launcher ammunition/load order.
+- [x] Add fragmentation, needle, thermal and smoke/fire grenade blast profiles,
+  shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
+- [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
+  interactions with buildings and other destructible scene objects.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
