@@ -93,5 +93,5 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const stats = performance(power, weight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
-  return { weight: Math.round(weight), cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(weight), cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
 }

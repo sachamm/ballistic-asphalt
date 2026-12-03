@@ -60,6 +60,19 @@ names and bare numerical mechanics, with no publisher catalogue prose.
 
 ## Expanded data coverage
 
+Tire blowouts use Classic (2014), p. 15: first tire loss in a pair is D2; losing
+the last tire at a position is D6, sets handling status to -6 and reduces handling
+class by two. This is distinct from whole-wheel destruction's three-point loss.
+Direct hits and area tire damage share `module/rules/tires.mjs`; existing loss is
+not charged again. Service uses p. 41 for tire removal, replacement and salvage,
+and construction's tire specification for purchased replacement cost/DP/weight.
+Removed tires remain absent after recalculation. Fitting saved components uses
+their supported repair difficulty, keeps existing damage/ammunition and checks
+the proposed construction. Unsupported repair categories remain rejected rather
+than receiving invented installation outcomes. Salvage transfers are recorded in
+both vehicle ledgers; the outbound record retains the part snapshot for recovery
+if a cross-document update fails.
+
 Character progression uses Classic (2014), pp. 38-43: free baseline skills,
 general/restricted point balances, stepped improvement costs, new-skill training,
 general skill rolls and natural-two failure, mechanic-only full-time advancement

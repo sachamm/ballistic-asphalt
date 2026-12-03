@@ -11,6 +11,7 @@ import {performService} from "./maintenance.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
+import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -22,14 +23,14 @@ const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 let commands = Promise.resolve();
 
-export function designFor(actor) {
+export function designFor(actor,items) {
   const crew = actor.system.crew;
   return construction({ ...actor.system.design, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => member.role === "gunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
     metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
-    items: actor.items.contents.filter(item => item.system.kind !== "plant").map(item => item.toObject())
+    items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
 }
 
@@ -185,9 +186,8 @@ async function damageVehicle(actor, hit, state) {
     const index=finite(hit.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
-    const was=tires[index].value;tires[index].value=Math.max(0,was-amount);
-    const lost=was>0&&tires[index].value===0;
-    await actor.update({"system.tires":tires,...(lost?{"system.handling":-6,"system.handlingClass":actor.system.handlingClass-3}:{})});
+    tires[index].value=Math.max(0,tires[index].value-amount);
+    await updateTires(actor,tires,state,hit.travelHeading);
     return `${actor.name}: tire ${index+1} took ${amount} damage.`;
   }
   const side = choice(hit.side,FACINGS,"damage facing");
@@ -246,7 +246,9 @@ async function buildVehicle(actor,state) {
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = stats.wheels === 2 ? ["front","rear"] : stats.wheels === 3 ? ["front","rear-left","rear-right"] : ["front-left","front-right","rear-left","rear-right",...(stats.wheels===6 ? ["rear-left","rear-right"] : [])];
-  await actor.update({"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":stats.handlingClass,"system.handling":fresh?stats.handlingClass:Math.min(actor.system.handling,stats.handlingClass),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP}))});
+  const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i])}));
+  const handlingClass=stats.handlingClass-tireCondition(tires).penalty;
+  await actor.update({"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
@@ -320,7 +322,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   owned(actor,user);
   const state=encounter();
   if(action==="build") return buildVehicle(actor,state);
-  if(action==="service")return performService(actor,payload,state,user,roll);
+  if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);
@@ -431,9 +433,13 @@ async function createPractice(user) {
 
 async function damageTires(actor,formula,{half=false}={}) {
   const tires=[];for(const tire of actor.system.tires){const damage=(await roll(formula)).total;tires.push({...tire.toObject?.()??tire,value:Math.max(0,tire.value-(half?Math.floor(damage/2):damage))});}
-  const corners=[...new Set(tires.map(tire=>tire.corner))];
-  const lost=corners.filter(corner=>actor.system.tires.some(tire=>tire.corner===corner&&tire.value>0)&&!tires.some(tire=>tire.corner===corner&&tire.value>0)).length;
-  await actor.update({"system.tires":tires,...(lost?{"system.handling":-6,"system.handlingClass":actor.system.handlingClass-2*lost}:{})});
+  await updateTires(actor,tires,encounter());
+}
+
+async function updateTires(actor,tires,state,heading) {
+  const result=tireLossEvents(actor.system.tires,tires);
+  await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
+  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)await applyControl(actor,hazard.difficulty,2,state,heading);
 }
 
 async function resolveCrash(actor,payload,state,user) {

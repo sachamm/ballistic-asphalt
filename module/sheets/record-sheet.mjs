@@ -85,7 +85,7 @@ function recordSheet(Base) {
         next: function() {return this._command("next");},
         end: function() {return this._command("end");},
         build: function() {return this._command("build");},
-        service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
@@ -187,7 +187,8 @@ function recordSheet(Base) {
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
-        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name}))]:[],
+        serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
+        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`Salvage: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

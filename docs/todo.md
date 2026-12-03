@@ -36,7 +36,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   component salvage, with recorded service time and inventory; remove free repair/refill from design recalculation.
 - [x] Add character skill checks and advancement, restricted/general points,
   training money/downtime, mechanic training earnings, prestige and campaign transactions.
-- [ ] Finish tire replacement/salvage and salvaged-part installation.
+- [x] Add tire salvage/replacement and matching-tire installation; preserve
+  removed-tire state and distinguish first/last tire loss in paired wheel positions.
+- [x] Install supported salvaged components without restoring their condition,
+  preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
 
 ## All classic sourcebooks

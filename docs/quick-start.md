@@ -68,6 +68,14 @@ installs the paid unit; failures retain that unit in the pending-installation
 record. Each stage uses its own service interval. This operation does not
 replenish the vehicle's other weapons or repair unrelated damage.
 
+Tires also require removal before replacement. Select a tire position and
+**Salvage tire**, then fit a paid matching new tire or select a compatible saved
+tire with **Install selected salvaged part** and its destination tire number.
+Removed tires stay removed when updating the design. Saved weapons and other
+supported components retain their condition and ammunition when installed;
+failed attempts leave them in inventory. Use **Transfer selected salvage** to
+move a saved part to another owned vehicle's service inventory before installing it.
+
 Fixed weapon mounts are `front`, `rear`, `left`, or `right`. Use `turret` only
 with an installed rotating mount of sufficient capacity. Equipment normally uses
 location `equipment`; cargo uses `cargo`; a power unit may use `frontPlant` or

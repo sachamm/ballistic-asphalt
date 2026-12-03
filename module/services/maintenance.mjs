@@ -3,13 +3,16 @@ import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability} from "../rules/maintenance.mjs";
 import {FACINGS} from "../rules/construction.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
+import {inventoryService,transferInventory} from "./inventory-service.mjs";
 
-export async function performService(actor,payload,state,user,roll) {
+export async function performService(actor,payload,state,user,roll,designFor) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
   if(state.active)throw new Error("Resolve service work between encounters.");
-  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable"],"service operation");
+  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"],"service operation");
+  if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
+  if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor);
   const armor=payload.target?.startsWith("armor:");
   const side=armor?choice(payload.target.slice(6),FACINGS,"armor facing"):null;
   const item=armor?null:actor.items.get(payload.target);
@@ -53,7 +56,7 @@ export async function performService(actor,payload,state,user,roll) {
         await item.update({name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}});
         service.replacements=service.replacements.filter(replacement=>replacement.itemId!==item.id);
       } else {
-        const spent=item.toObject();delete spent._id;delete spent.id;service.salvaged.push(spent);
+        const spent=item.toObject();delete spent._id;delete spent.id;spent.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;service.salvaged.push(spent);
         const replacement=foundry.utils.deepClone(spent);
         Object.assign(replacement.system,{ammunition:{value:1,max:1},durability:{value:item.system.durability.max,max:item.system.durability.max},juryRigged:false,lastFired:"",sustained:0});
         service.replacements.push({itemId:item.id,name:item.name,costPaid:cost,item:replacement});
@@ -63,7 +66,7 @@ export async function performService(actor,payload,state,user,roll) {
       if(feed.id==="")await item.update({"system.ammunition.value":feed.ammunition.max});
       else await item.update({"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))});
     } else if(action==="salvage") {
-      const saved=item.toObject();delete saved._id;delete saved.id;
+      const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);
       await actor.deleteEmbeddedDocuments("Item",[item.id]);
     } else {

@@ -175,6 +175,60 @@ test("character checks enforce consciousness and campaign improvement is encount
   await command("start");await assert.rejects(command("improveSkill",person,{skill:"gunnery"}),/between encounters/);
 });
 
+test("tire service removes before replacement, preserves missing tires and installs matching salvage",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  await command("build",car);car.system.service={funds:200,minutes:0,log:[],salvaged:[]};
+  const payload={person:person.id,tools:"basic",target:"tire:0"};
+  await assert.rejects(command("service",car,{...payload,operation:"replaceTire"}),/Salvage/);
+  await command("service",car,{...payload,operation:"salvageTire"});
+  assert.equal(car.system.tires[0].missing,true);assert.equal(car.system.handlingClass,1);
+  await command("build",car);assert.equal(car.system.tires[0].missing,true);assert.equal(car.system.handlingClass,1);
+  await command("service",car,{...payload,operation:"replaceTire"});
+  assert.equal(car.system.tires[0].value,9);assert.equal(car.system.tires[0].missing,false);
+  assert.equal(car.system.handlingClass,3);assert.equal(car.system.service.funds,0);
+  const id=car.system.service.salvaged[0].inventoryId;
+  await command("service",car,{...payload,target:"tire:1",operation:"salvageTire"});
+  await command("service",car,{...payload,target:`stock:${id}`,tire:1,operation:"installPart"});
+  assert.equal(car.system.tires[1].value,9);assert.equal(car.system.tires[1].missing,false);
+  assert.equal(car.system.service.salvaged.length,1);
+});
+
+test("failed salvage installation retains the part and success preserves its condition and ammunition",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  const weapon=await gun(car);weapon.system.ammunition.value=7;weapon.system.durability.value=1;
+  const payload={person:person.id,tools:"basic",target:weapon.id};
+  await command("service",car,{...payload,operation:"salvage"});const id=car.system.service.salvaged[0].inventoryId;
+  person.system.mechanic=0;
+  await command("service",car,{...payload,target:`stock:${id}`,operation:"installPart"});
+  assert.equal(car.items.length,0);assert.equal(car.system.service.salvaged.length,1);
+  person.system.mechanic=3;
+  await command("service",car,{...payload,target:`stock:${id}`,operation:"installPart"});
+  assert.equal(car.items.length,1);assert.equal(car.items[0].system.durability.value,1);
+  assert.equal(car.items[0].system.ammunition.value,7);assert.equal(car.system.service.salvaged.length,0);
+  assert.equal(car.system.service.minutes,120);
+});
+
+test("direct tire hits distinguish a pair's first loss from its last tire",async()=>{
+  const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
+  car.system.tires=[{corner:"rear-left",label:"Outer",value:9,max:9},{corner:"rear-left",label:"Inner",value:9,max:9}];
+  await command("damage",car,{tire:0,amount:9});assert.equal(car.system.handlingClass,3);
+  await command("damage",car,{tire:1,amount:9});assert.equal(car.system.handlingClass,1);assert.equal(car.system.handling,-6);
+  await command("damage",car,{tire:1,amount:9});assert.equal(car.system.handlingClass,1);
+});
+
+test("salvaged components transfer once to another owned vehicle before installation",async()=>{
+  const person=driver("Mechanic"),source=vehicle("Wreck",person),destination=vehicle("Replacement car",person);person.system.mechanic=3;game.actors.push(person,source,destination);
+  const weapon=await gun(source);weapon.system.ammunition.value=5;
+  await command("service",source,{operation:"salvage",target:weapon.id,person:person.id,tools:"basic"});
+  const id=source.system.service.salvaged[0].inventoryId;
+  const payload={operation:"transferStock",target:`stock:${id}`,destinationUuid:destination.uuid};
+  await command("service",source,payload);
+  assert.equal(source.system.service.salvaged.length,0);assert.equal(destination.system.service.salvaged.length,1);
+  await assert.rejects(command("service",source,payload),/changed/);
+  await command("service",destination,{operation:"installPart",target:`stock:${id}`,person:person.id,tools:"basic"});
+  assert.equal(destination.items[0].system.ammunition.value,5);assert.equal(destination.system.service.salvaged.length,0);
+});
+
 test("both vehicles may declare fire before phase-end damage is applied",async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);

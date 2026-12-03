@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {finite} from "../rules/validation.mjs";
+import {maintenanceAttempt,serviceDifficulty} from "../rules/maintenance.mjs";
+import {tireCondition} from "../rules/tires.mjs";
+
+export async function inventoryService(actor,payload,person,roll,designFor) {
+  const operation=payload.operation;
+  const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
+  service.funds??=0;
+  service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
+  const stats=designFor(),tires=foundry.utils.deepClone(actor.system.tires);
+  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
+  let stock,index,tire,cost=0,difficulty="trivial";
+  if(operation==="installPart") {
+    if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
+    index=service.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
+    if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
+    stock=service.salvaged[index];
+    if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+    if(stock.system.kind==="tire") {
+      const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
+      if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
+      if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))throw new Error("The salvaged tire must match the vehicle's tire specification.");
+    } else {
+      difficulty=serviceDifficulty({action:"repair",type:stock.type,kind:stock.system.kind,repairClass:stock.system.repairClass});
+      if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
+      if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
+      const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
+      if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+    }
+  } else {
+    if(!payload.target?.startsWith("tire:"))throw new Error("Choose a tire position.");
+    index=finite(Number(payload.target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true});tire=tires[index];
+    if(operation==="salvageTire"&&tire.missing)throw new Error("This tire was already removed.");
+    if(operation==="replaceTire") {
+      if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
+      cost=stats.tireCost;if(service.funds<cost)throw new Error(`A new matching tire requires $${cost}.`);
+    }
+  }
+  const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  service.minutes+=attempt.minutes;
+  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,cost:attempt.success?cost:0,...attempt});
+  if(attempt.success) {
+    service.funds-=cost;
+    if(operation==="salvageTire") {
+      service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${actor.system.design.tire})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
+      tire.value=0;tire.missing=true;
+    } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
+    else {
+      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
+      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;await actor.createEmbeddedDocuments("Item",[data]);}
+      service.salvaged.splice(index,1);
+    }
+    if(tire) {
+      const handlingClass=stats.handlingClass-tireCondition(tires).penalty;
+      await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass)});
+    }
+  }
+  await actor.update({"system.service":service});
+  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes.`;
+}
+
+export async function transferInventory(actor,payload,user) {
+  const destination=await fromUuid(payload.destinationUuid);
+  if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
+  if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
+  const source=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
+  source.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
+  const index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
+  if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
+  const target=foundry.utils.deepClone(destination.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
+  target.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
+  const [part]=source.salvaged.splice(index,1);
+  let key=part.inventoryId;
+  for(let suffix=0;target.salvaged.some(entry=>entry.inventoryId===key);suffix++)key=`${foundry.utils.randomID()}-${target.log.length}-${suffix}`;
+  part.inventoryId=key;
+  part.originActorUuid??=actor.uuid;
+  source.log.push({operation:"transferOut",target:part.name,destinationUuid:destination.uuid,part:foundry.utils.deepClone(part)});
+  target.log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid});target.salvaged.push(part);
+  await actor.update({"system.service":source});await destination.update({"system.service":target});
+  return `${part.name}: transferred from ${actor.name} to ${destination.name}.`;
+}
