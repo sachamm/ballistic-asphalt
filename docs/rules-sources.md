@@ -1014,9 +1014,24 @@ the next turn still receives the full specified interval. Irritant rolls retain
 separate five-minute unconscious, one-minute severe and current-plus-three-turn
 mild clocks. Severe/mild gas penalties use the worse active result, never −8.
 An actual protected exposure has no gas effect. The helpers use the p. 27 blinded
-accuracy penalty as an explicit general-blindness interpretation; action/movement
-integration and payload exposure are separate work and no status presets are
-exposed by this helper unit.
+accuracy penalty as an explicit general-blindness interpretation.
+
+Saved character clocks now advance on each encounter phase, including seated crew
+and represented scene actors. Unconsciousness prevents actions without changing
+health DP. Controls-disabled stun prevents weapon and vehicle controls, while
+conscious manual handling and medical checks remain available. Severe gas permits
+only remaining still or crawling three quarter-inch squares per turn (phases one,
+three and five); ordinary crawling retains its separate schedule. Blindness and
+gas affect human attack accuracy, not automatic guns or unrelated skill checks.
+Interrupted reloads preserve both ammunition records. Already-started ignition
+continues independently of the operator.
+
+GM-only exposure controls roll actual concussion/irritant dice, apply the selected
+cover or worn protection, and record history. Between encounters the GM can advance
+temporary-effect time in fifth-second steps; natural recovery days also advance
+these clocks. Expiry removes the temporary restriction but does not restore injury
+DP. Automatic status-grenade exposure and its inventory presets remain separate
+unimplemented work; these adjudication controls do not claim to implement them.
 
 ## Grenade blast and fire payloads
 

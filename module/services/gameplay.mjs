@@ -41,6 +41,8 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades} from "./grenades.mjs";
+import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
+import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -91,13 +93,13 @@ const outsideCrew=(person,state)=>representedOnFoot(person.system,state.particip
 const occupants=(actor,state)=>actor.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
-  return person&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
+  return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const person = member ? game.actors.get(member.actorId) : undefined;
   if (!person || person.type !== "driver") throw new Error("Assign an appropriate crew member first.");
-  if (person.system.health.value < 2) throw new Error("This crew member cannot act.");
+  if (!controlsAvailable(person.system)) throw new Error("This crew member cannot act.");
   if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==actor.uuid)throw new Error("This crew member occupies another vehicle.");
   if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
@@ -221,7 +223,7 @@ async function processPedestrianZones(actor,token,path,state) {
   }
   const oil=kinds.has("oil")||kinds.has("burningOil"),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
   await actor.update({"system.pedestrian.oilSteps":steps});
-  if(oil&&!actor.system.pedestrian.prone&&actor.system.health.value>=2) {
+  if(oil&&!actor.system.pedestrian.prone&&conscious(actor.system)) {
     const check=await roll("2d6"),target=Math.min(11,5+2*(steps-1)),fell=check.total<target;
     reports.push(`${actor.name}, oil footing: ${rollReport("2d6",check)}, target ${target}; ${fell?"fell prone":"remained standing"}`);
     if(fell)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"crawl","system.pedestrian.standingUntil":null});
@@ -530,6 +532,7 @@ async function advancePhase(user,payload) {
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   Object.assign(state,nextPhase(state),{movementStarted:false});
+  summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
@@ -573,6 +576,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
+  if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
@@ -954,7 +958,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
   const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   const attacks=[];
   for(let i=0;i<shotCount;i++) {

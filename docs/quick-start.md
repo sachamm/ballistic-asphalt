@@ -151,3 +151,12 @@ before retrying; cross-document updates are not an atomic database transaction.
 
 Original project material uses GPL-3.0-only; see LICENSE. This is a development build; live browser
 and multiplayer verification are recorded separately in development.md.
+
+## Temporary personal effects
+
+Driver sheets show remaining unconsciousness, controls-disabled stun, blindness
+and irritant exposure under injury and treatment. The GM can record an adjudicated
+exposure with actual dice and selected cover. Encounter phases advance the saved
+clocks automatically; between encounters use the elapsed-seconds control. Expiry
+does not heal injury DP. These controls affect movement, crew controls and human
+attacks; automatic concussion/flash/gas grenade payloads remain on the TODO list.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious,personalImpairment} from "../rules/personal-effects.mjs";
 import {choosePace,pedestrianAllowance,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian,resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
@@ -29,7 +30,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     if(!user.isGM)throw new Error("The GM records scene cover.");
     const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");await actor.update({"system.pedestrian.cover":cover});return `${actor.name}: ${cover} cover recorded.`;
   }
-  if(actor.system.health.value<2)throw new Error("This character cannot act.");
+  if(!conscious(actor.system))throw new Error("This character cannot act.");
   if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
   const data=foundry.utils.deepClone(actor.system.pedestrian??{});
@@ -44,6 +45,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     await actor.update({"system.pedestrian":replace({...data,prone:true,pace:"stationary",standingUntil:null})});return `${actor.name}: prone.`;
   }
   if(action==="standUp") {
+    if(personalImpairment(actor.system).crawlOnly)throw new Error("Irritant exposure permits only crawling or remaining prone.");
     if(!data.prone)throw new Error("This character is already standing.");
     if(resting(data))throw new Error("Finish resting before standing up.");
     if(data.standingUntil)throw new Error("This character is already standing up.");

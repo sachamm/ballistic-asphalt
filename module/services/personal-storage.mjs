@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious} from "../rules/personal-effects.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
@@ -20,7 +21,7 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const ped=actor.system.pedestrian??{},foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
-  if(actor.system.health.value<2||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.");
+  if(!conscious(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.");
   if(checkAction&&actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
   if(!foot&&allowSeated) {
     const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
@@ -82,7 +83,7 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
   let report;
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished backpack access cleared for a new encounter");
-    if(actor.system.health.value<2)throw new Error("the character is incapacitated");
+    if(!conscious(actor.system))throw new Error("the character is incapacitated");
     const parts=storageMove(actor.items.contents,operation.item,operation.pack);
     if((parts.item.system.storedIn??"")!==operation.previous)throw new Error("the item's storage position changed");
     const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===operation.pose.scene);

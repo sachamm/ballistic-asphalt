@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious as consciousSystem,controlsAvailable} from "../rules/personal-effects.mjs";
 import {besideDoor,boardingDuration} from "../rules/boarding.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
@@ -10,7 +11,7 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
 const seatFor=(vehicle,person)=>vehicle.items.find(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person.id&&item.system.durability.value>0);
-function conscious(person) {if(person.system.health.value<2)throw new Error("This character cannot act.");}
+function conscious(person) {if(!consciousSystem(person.system))throw new Error("This character cannot act.");}
 function crewMember(vehicle,person) {if(!vehicle.system.crew.some(member=>member.actorId===person.id))throw new Error("Reserve this person's crew position before the encounter.");}
 function available(person,state,{firingAction=true}={}) {
   conscious(person);
@@ -62,6 +63,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(foot&&!foot.testUserPermission(user,"OWNER"))throw new Error("Use this character's owned pedestrian token.");
   const base={encounter:state.id,vehicle:vehicle.uuid,token:token.uuid,side};
   if(action==="startVehicle"||action==="stopVehicle") {
+    if(!controlsAvailable(person.system))throw new Error("This character cannot operate vehicle controls.");
     if(outside||vehicle.system.crew.find(member=>member.actorId===person.id)?.role!=="driver")throw new Error("The seated driver operates ignition.");
     if(action==="stopVehicle") {
       await vehicle.update({"system.ignition.running":false,"system.ignition.operation":replace({})});return `${vehicle.name}: power unit switched off.`;
@@ -99,7 +101,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   const operation=clone(person.system.boarding);if(!operation.encounter)return "";
   if(reset||operation.encounter!==state.id){await person.update({"system.boarding":replace({})});return "";}
   const token=await fromUuid(operation.token),vehicle=token?.actor;
-  let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||person.system.health.value<2;
+  let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
   if(!invalid&&operation.outside)try{checkBeside(person,token,operation.side,helpers,state);}catch{invalid=true;}
   if(invalid){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
   if(operation.at>phaseStamp(state))return "";

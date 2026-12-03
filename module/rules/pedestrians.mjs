@@ -3,6 +3,7 @@ import {characterSkill} from "./characters.mjs";
 import {movementSchedule} from "./movement.mjs";
 import {finite,choice} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
@@ -17,20 +18,21 @@ export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequire
 export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
 export function pedestrianSpeed(system) {
   const data=system.pedestrian??{},base=normalRunningSpeed(system);
-  if(system.health.value<2||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||["stationary","rest"].includes(data.pace))return 0;
-  if(data.pace==="crawl")return data.prone?5:0;
+  if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||["stationary","rest"].includes(data.pace))return 0;
+  if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
+  if(personalImpairment(system).crawlOnly)return 0;
   if(data.prone)return 0;
   return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
 export function pedestrianAllowance(system,state) {
   const data=system.pedestrian??{};
-  if(system.health.value<2||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
-  if(data.pace==="crawl")return pedestrianSpeed(system)>0&&data.prone&&[2,4].includes(state.phase)?0.25:0;
+  if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
+  if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(30)[state.phase-1]/4:[2,4].includes(state.phase)?0.25:0;}
   return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
 export function choosePace(system,{pace,speed},state) {
-  choice(pace,PEDESTRIAN_PACES,"pace");const data=system.pedestrian??{};
+  choice(pace,PEDESTRIAN_PACES,"pace");if(!conscious(system))throw new Error("This character cannot act.");if(personalImpairment(system).crawlOnly&&["run","sprint"].includes(pace))throw new Error("Irritant exposure permits only crawling or remaining still.");const data=system.pedestrian??{};
   if(system.lastFired===`${state.id}:${state.turn}`&&["run","sprint","crawl"].includes(pace))throw new Error("Movement resumes next turn after firing.");
   if(data.standingUntil>phaseStamp(state))throw new Error("Finish standing up before choosing a pace.");
   if(pedestrianSpent(system,state)>0)throw new Error("Choose pace before moving in this phase.");

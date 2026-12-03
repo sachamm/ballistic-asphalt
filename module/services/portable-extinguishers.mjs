@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
@@ -19,7 +20,7 @@ export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to use carried equipment.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const ped=actor.system.pedestrian??{},key=`${state.id}:${state.turn}`;
-  if(actor.system.health.value<2||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("This character is incapacitated or busy with another action.");
+  if(!controlsAvailable(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("This character is incapacitated or busy with another action.");
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value<=0)throw new Error("This portable extinguisher is empty.");
   const target=await fromUuid(payload.targetUuid),vehicle=target?.actor,foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));

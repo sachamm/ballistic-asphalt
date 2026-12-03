@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {PERSONAL_EFFECTS,effectDurations,addPersonalEffects,tickPersonalEffects,concussionEffects,flashEffects,irritantEffects} from "../rules/personal-effects.mjs";
+import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
+import {finite,choice} from "../rules/validation.mjs";
+const names={unconscious:"Unconsciousness",stunned:"Controls disabled",blind:"Blindness",gasSevere:"Severe gas",gasMild:"Mild gas"};
+const log=(person,entry)=>[...(person.system.personalEffectLog??[]),entry].slice(-100);
+export async function afflictPerson(person,addition,{cause="exposure",phaseOffset=0}={}) {
+  const previous=effectDurations(person.system.personalEffects),next=addPersonalEffects(previous,addition,{phaseOffset}),onFoot=person.system.onFoot!==false;
+  const update={"system.personalEffects":next,"system.personalEffectLog":log(person,{kind:"exposure",cause,added:effectDurations(addition)})};
+  if(onFoot&&next.unconscious>0)Object.assign(update,{"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary","system.pedestrian.standingUntil":null});
+  else if(onFoot&&next.gasSevere>0)Object.assign(update,{"system.pedestrian.prone":true,"system.pedestrian.pace":"crawl","system.pedestrian.standingUntil":null});
+  await person.update(update);
+  const effects=PERSONAL_EFFECTS.filter(key=>addition[key]>0).map(key=>`${names[key]} ${addition[key]/5} seconds`);
+  return `${person.name}: ${cause}; ${effects.join(", ")||"no temporary effect"}; health DP unchanged.`;
+}
+export async function advancePersonalEffects(person,phases,{note=""}={}) {
+  const previous=effectDurations(person.system.personalEffects);if(!Object.values(previous).some(value=>value>0))return "";
+  const next=tickPersonalEffects(previous,phases),expired=PERSONAL_EFFECTS.filter(key=>previous[key]>0&&!next[key]);
+  await person.update({"system.personalEffects":next,...(expired.length||note?{"system.personalEffectLog":log(person,{kind:"elapsed",phases,expired,note})}:{})});
+  return expired.length?`${person.name}: ${expired.map(key=>`${names[key]} timer ended`).join("; ")}.`:"";
+}
+export async function advanceWorldEffects(phases=1) {
+  const actors=[...game.actors,...(game.scenes?.contents??[canvas.scene].filter(Boolean)).flatMap(scene=>scene.tokens.contents.map(token=>token.actor).filter(Boolean))],reports=[];
+  for(const person of new Map(actors.filter(actor=>actor.type==="driver").map(actor=>[actor.uuid,actor])).values()){const report=await advancePersonalEffects(person,phases);if(report)reports.push(report);}return reports;
+}
+export async function personalEffectAction(actor,action,payload,state,user,roll) {
+  if(actor?.type!=="driver"||!user.isGM||!actor.testUserPermission(user,"OWNER"))throw new Error("The GM records temporary personal effects.");
+  if(action==="elapsePersonalEffects") {
+    if(state.active)throw new Error("Advance temporary effect time between encounters; phase advancement handles combat time.");
+    const seconds=finite(payload.seconds,"Elapsed seconds",{min:0.2}),phases=Math.round(seconds*5);
+    if(Math.abs(seconds*5-phases)>1e-8)throw new Error("Elapsed time uses fifth-second steps.");
+    const report=await advancePersonalEffects(actor,phases,{note:`GM recorded ${seconds} seconds`});return report||`${actor.name}: ${seconds} seconds recorded; remaining temporary effect clocks updated, health DP unchanged.`;
+  }
+  if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  const kind=choice(payload.kind,["concussion","flash","irritant"],"temporary exposure");
+  const die=kind==="flash"?null:(await roll("1d6")).total;
+  const effects=kind==="concussion"?concussionEffects(die,payload.cover??"open"):kind==="flash"?flashEffects({night:state.nightCombat,goggles:wornVision(actor).some(item=>visionFeatures(item.system.personalVision).goggles)}):irritantEffects(die,{phase:state.phase,protectedFromGas:personalVision(actor).gasProtected});
+  return afflictPerson(actor,effects,{cause:`GM ${kind}${die===null?"":` 1d6 ${die}`}`});
+}

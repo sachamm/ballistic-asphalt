@@ -24,6 +24,12 @@ test("prone crawling is limited to phases two and four, and firing ends movement
   assert.equal(pedestrianAllowance({...person,pedestrian:{pace:"run",standingUntil:5}},state),0);
   assert.equal(pedestrianAllowance({...person,health:{value:1}},state),0);
 });
+test("severe irritant exposure uses the distinct three-square crawling limit and unconsciousness removes movement",()=>{
+  const exposed={...person,personalEffects:{gasSevere:10},pedestrian:{pace:"crawl",prone:true}};
+  assert.deepEqual([1,2,3,4,5].map(phase=>pedestrianAllowance(exposed,{...state,phase})),[0.25,0,0.25,0,0.25]);
+  assert.throws(()=>choosePace(exposed,{pace:"run",speed:10},state),/only crawling/);
+  assert.equal(pedestrianSpeed({...exposed,personalEffects:{unconscious:10}}),0);
+});
 test("sprinting lasts ten seconds, permits ten seconds running and requires proportional rest",()=>{
   const sprint=tickPedestrian({pace:"sprint"},50);assert.equal(sprint.pace,"run");assert.equal(sprint.sprintPhases,50);
   const debt=tickPedestrian(sprint,50);assert.equal(debt.pace,"rest");assert(resting(debt));

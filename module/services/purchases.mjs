@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice} from "../rules/validation.mjs";
 import {originalConstruction} from "../rules/construction.mjs";
@@ -13,7 +14,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
   const person=game.actors.get(payload.person);
-  if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
+  if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   const part=foundry.utils.deepClone(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")]);
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");

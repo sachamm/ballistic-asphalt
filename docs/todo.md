@@ -123,8 +123,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   interactions with buildings and other destructible scene objects.
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
-- [ ] Connect those effect clocks to saved character state, movement, crew,
-  attacks and payload exposure before exposing the remaining status grenades.
+- [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,
+  provide GM-adjudicated exposure and elapsed time, and interrupt unavailable reloads.
+- [ ] Connect automatic payload exposure before exposing the remaining status grenades;
+  live-test the new saved-effect controls and clocks.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,

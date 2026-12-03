@@ -55,6 +55,10 @@ const wheelState=new VehicleData({tires:[{label:"Front",corner:"front",value:0,m
 assert.equal(new VehicleData(wheelState.toObject()).tires[0].wheelLost,true);
 assert.equal(new VehicleData({tires:[{label:"Front",corner:"front",value:9,max:9}]}).tires[0].wheelLost,false);
 assert.equal(new DriverData({}).health.value,3);
+const temporaryEffects=new DriverData({personalEffects:{unconscious:300,stunned:900,blind:10,gasSevere:300,gasMild:17},personalEffectLog:[{kind:"exposure",cause:"GM concussion",added:{unconscious:300}}]});
+assert.deepEqual(new DriverData(temporaryEffects.toObject()).toObject(),temporaryEffects.toObject());
+assert.deepEqual(new DriverData({}).toObject().personalEffects,{unconscious:0,stunned:0,blind:0,gasSevere:0,gasMild:0});
+
 const wornArmor=new DriverData({wornArmor:"armor",bodyArmorType:"impact",bodyArmor:{value:4,max:6}});
 assert.deepEqual(new DriverData(wornArmor.toObject()).toObject(),wornArmor.toObject());assert.equal(new DriverData({}).bodyArmorType,"legacy");
 const exposedSuit=new ComponentData({...PERSONAL_PRESETS.fireSuit.system,thermalExposure:{turns:39,last:"duel:12"}});

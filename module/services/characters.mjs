@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
@@ -13,8 +14,9 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a skill check.");
     if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
     if(state.active&&state.participants.includes(actor.uuid)&&(resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
-    if(actor.system.health.value<2)throw new Error("An unconscious character cannot attempt this check.");
+    if(!conscious(actor.system))throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
+    if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(actor.system))throw new Error("This character cannot operate vehicle or weapon controls.");
     const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0;
     const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")+equipmentBonus-(actor.system.health.value===2?2:0)});
     return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;

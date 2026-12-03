@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
 import {FACINGS,PLANTS} from "../rules/construction.mjs";
@@ -14,7 +15,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
-  if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious mechanic.");
+  if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious} from "../rules/personal-effects.mjs";
+import {advancePersonalEffects} from "./personal-effects.mjs";
 import {injury,medicalStatus,firstAidEligibility,firstAid,recovery} from "../rules/medical.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -77,7 +79,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
   }
   if(action==="firstAid") {
     const helper=game.actors.get(payload.person);
-    if(helper?.type!=="driver"||helper.id===patient.id||helper.system.health.value<2)throw new Error("Choose a conscious helper other than the casualty.");
+    if(helper?.type!=="driver"||helper.id===patient.id||!conscious(helper.system))throw new Error("Choose a conscious helper other than the casualty.");
     if(helper.system.boarding?.encounter)throw new Error("The helper must finish the pending door or boarding action.");
     if(helper.system.personalOperation?.encounter)throw new Error("The helper must finish the pending personal equipment action before treatment.");
     if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
@@ -101,6 +103,7 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
     Object.assign(medical,{carriedDays:result.carriedDays,responsive:false});
     medical.log=[...(medical.log??[]),{action,days:payload.days,health:result.health}];
     await patient.update({"system.health.value":result.health,"system.medical":replace(medical)});
+    await advancePersonalEffects(patient,payload.days*86400*5,{note:"Natural recovery days"});
     return `${patient.name}: ${result.health} DP after ${payload.days} recovery days; ${result.carriedDays} days toward the next point.`;
   }
   if(action==="adjudicateMedical") {

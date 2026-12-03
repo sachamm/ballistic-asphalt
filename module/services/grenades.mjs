@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeSchedule,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -28,6 +29,7 @@ function obstacles(scene,tokenPose) {
 export async function throwGrenade(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Throw grenades from an on-foot participant in the current encounter.");
+  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
   const item=ready(actor,payload.itemId),origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,range=Math.hypot(target.x-origin.x,target.y-origin.y);
   if(range>5+1e-8)throw new Error("Thrown grenades reach at most five inches.");
@@ -35,7 +37,7 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const placed=grenadePlacement(origin,target),schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose)))throw new Error("A solid object blocks placement into that adjacent square.");
   const clouds=(deps.roadZones?.(scene,pose.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const vision=personalVision(actor,{night:state.nightCombat}),modifiers={range:range<1?4:-Math.floor(range/4),skill:grenadeSkill(actor.system),visibility:vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const vision=personalVision(actor,{night:state.nightCombat}),modifiers={range:range<1?4:-Math.floor(range/4),skill:grenadeSkill(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
   await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
@@ -43,7 +45,7 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps),item=ready(actor,payload.itemId),delay=finite(payload.delay,"Grenade delay",{min:1,max:5,integer:true});
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),delay=finite(payload.delay,"Grenade delay",{min:1,max:5,integer:true});
   if(item.system.grenadeFuse==="impact")throw new Error("An impact fuse replaces the timer.");
   if(!state.active){await item.update({"system.grenadeDelay":delay});return `${actor.name}: grenade timer set to ${delay} seconds; one-second setting action recorded between encounters.`;}
   await actor.update({"system.personalOperation":replace({kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay,previous:item.system.grenadeDelay,at:phaseStamp(state)+5}),"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
@@ -54,7 +56,7 @@ export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   let report;
   try {
-    if(reset||operation.encounter!==state.id||actor.system.health.value<2)throw new Error("unfinished timer setting interrupted");
+    if(reset||operation.encounter!==state.id||!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
     await item.update({"system.grenadeDelay":operation.delay});report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}

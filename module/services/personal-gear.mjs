@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {conscious} from "../rules/personal-effects.mjs";
 import {finishGrenadeSetting} from "./grenades.mjs";
 import {finishPersonalStorage} from "./personal-storage.mjs";
 import {portableKitBulk} from "../rules/personal-gear.mjs";
@@ -24,7 +25,7 @@ export async function changePortableKit(actor,payload,state,user,{assertMovement
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   const vehicles=foot?[]:game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
   if(foot?!state.participants.includes(actor.uuid):vehicles.length!==1)throw new Error("Include this pedestrian or occupied vehicle in the encounter.");
-  if(actor.system.health.value<2||actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before changing equipment.");
+  if(!conscious(actor.system)||actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before changing equipment.");
   if(actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
   await assertMovementComplete(state);
   await actor.update({"system.personalOperation":replace({kind:"portableKit",owner:actor.uuid,encounter:state.id,item:kit.id,mode:payload.mode,previous:kit.system.wearMode,at:phaseStamp(state)+10}),"system.lastFired":`${state.id}:${state.turn}`,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
@@ -36,7 +37,7 @@ export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={})
   let report;
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished equipment change cleared for a new encounter");
-    if(actor.system.health.value<2)throw new Error("the character is incapacitated");
+    if(!conscious(actor.system))throw new Error("the character is incapacitated");
     const {kit,ge}=kitChange(actor,operation.item,operation.mode);if(kit.system.wearMode!==operation.previous)throw new Error("the kit's recorded position changed");
     await kit.update({"system.wearMode":operation.mode,"system.ge":ge});report=`${actor.name}: ${kit.name} now ${operation.mode}, ${ge} GE; condition unchanged.`;
   }catch(error){report=`${actor.name}: equipment change cancelled; ${error.message}.`;}

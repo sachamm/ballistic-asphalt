@@ -637,3 +637,12 @@ Native form validation exposed a coordinate-field step mismatch for valid
 quarter-square centers ending in .125. The following template correction permits
 decimal target coordinates. Blast/fire, wall bounce and other payload interactions
 remain behavioral/core coverage in this batch; they are not claimed as live hits.
+
+## Temporary personal effects: automated and core checks only
+
+Saved exposure workflows cover actual concussion rolls, later control stun,
+night-optic flash duration, gas protection and severe-gas movement, seated weapon/
+speed/ignition restrictions, and interrupted reloads with unchanged ammunition.
+Installed-core checks verify additive defaults and effect/history round trips.
+These controls have not received a live browser check in this batch; automatic
+status-grenade payload exposure remains unimplemented.

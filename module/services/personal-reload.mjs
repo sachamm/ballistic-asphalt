@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function available(person,state) {
-  if(person?.type!=="driver"||person.system.health.value<2)throw new Error("Choose a conscious character.");
+  if(person?.type!=="driver"||!controlsAvailable(person.system))throw new Error("Choose a conscious character.");
   const ped=person.system.pedestrian??{};
   if(person.system.personalOperation?.encounter||person.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before reloading.");
   if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
@@ -55,7 +56,7 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
   let report;
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
-    if(person.system.health.value<2||helper&&helper.system.health.value<2)throw new Error("a reloader is incapacitated");
+    if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
     if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
