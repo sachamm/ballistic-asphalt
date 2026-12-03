@@ -24,8 +24,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Add projected-spike automatic firing solutions and pedestrian targets;
   automatic mode is rejected until its ground-target workflow is supported.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
-  actions before exposing grenade ammunition,
-  and other accessories.
+  actions before exposing grenade ammunition and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [ ] Track mixed grenade ammunition in exact load order and resolve each round's
@@ -108,7 +107,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Verify supported saved-data upgrades using disposable worlds.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
+- [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
+  separate channel metadata, matching-source archive audits and verification records.
 
 Behavioral tests run alongside source, external Classic prose comparison
 and installed Foundry model/template checks. Focused GM browser checks are recorded
-in live-verification.md; multiplayer and sourcebook completeness remain open.
+in live-verification.md; broader gameplay and sourcebook completeness remain open.
