@@ -21,6 +21,6 @@ export function storageMove(items,itemId,packId) {
   if(!item||!packable(item)||packId&&(!pack||!backpackItem(pack)))throw new Error("Choose a hand weapon or ammunition and an owned backpack.");
   if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
   for(const container of [old,pack].filter(Boolean))if(container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");
-  const proposed=items.map(entry=>entry.id===itemId?{...entry,system:{...entry.system,storedIn:packId??""}}:entry);
+  const proposed=items.map(entry=>entry.id===itemId?{id:entry.id,type:entry.type,system:{...entry.system,storedIn:packId??""}}:entry);
   validatePersonalStorage(proposed);return {item,pack,old,proposed};
 }

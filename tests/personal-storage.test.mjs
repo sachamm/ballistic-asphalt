@@ -17,3 +17,10 @@ test("backpack access needs a laid-down container and does not permit nested sto
   const nested={...pack(),id:"other",system:{...pack().system,storedIn:"pack"}};
   assert.throws(()=>personalLoad([pack(),nested]),/invalid backpack/);
 });
+test("load proposals preserve document getter IDs for a rifle with an attached bayonet",()=>{
+  const rifle={get id(){return "rifle";},type:"weapon",system:{personal:true,personalProfile:"rifle",ge:2}};
+  const blade={id:"blade",type:"weapon",system:{personal:true,personalMelee:true,attachedTo:"rifle",ge:1}};
+  Object.defineProperty(rifle,"id",{...Object.getOwnPropertyDescriptor(rifle,"id"),enumerable:false});
+  const proposed=storageMove([pack("laidDown"),rifle,blade],"rifle","pack").proposed;
+  assert.equal(proposed.find(item=>item.system.personalProfile==="rifle").id,"rifle");assert.equal(personalLoad(proposed),0);
+});
