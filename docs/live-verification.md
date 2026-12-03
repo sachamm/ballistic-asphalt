@@ -548,3 +548,40 @@ Logs include viewport warnings, movement/action/target validation and the fixed
 bayonet-storage rejection. No additional script/model error appeared. Following
 sheet cleanup labels blades as melee-only, uses readable pack positions and
 limits the loaded-price suffix to equipment that contains ammunition.
+
+## Vest and night-optics regression — December 3, 2026
+
+Staged `ec9ad24` into the same isolated disposable world. Equipment test added
+an armored vest initially worn: its existing two-GE rifle/bayonet load became
+five GE, with 3/3 vest DP. Combined optics added the remaining one GE. Wearing
+them and enabling encounter night displayed −1; GM-recorded paint changed that
+to night −3 plus coating −2. Removing the optics ended the coating penalty while
+retaining paint on the Item. Named between-encounter cleaning restored the
+unpainted worn benefit. The rifle/bayonet was placed in its backpack, reducing
+carried bulk to four GE.
+
+An older responding GM browser client duplicated one pistol setup addition.
+Closed that client, removed the extra disposable pistol and repeated subsequent
+checks with one responding GM session. Older stale verification tabs could not
+be closed through their browser controls. This is why the documented single-GM
+resolver requirement matters; these observations do not establish multi-GM
+command serialization. No production world was involved.
+
+Stored the remaining pistol in the worn vest; bulk returned to four GE without
+an access timer. Two one-point adjudicated weapon injuries each actually rolled
+six for vest interception, so vest DP stayed three and ordinary body armor
+changed three→one. This batch verifies failed interception with actual dice;
+successful rolls and combined kit/vest/suit overflow have behavioral tests.
+
+Started an encounter, retrieved the pistol from the vest without consuming its
+firing action, then fired at adjacent Footwork test. Actual roll four, explicit
++20 test modifier and visibility −1 produced total twenty-four versus seven.
+Two damage resolved at phase end. On the next turn, GM paint exposure removed
+night enhancement; actual attack roll five with visibility −5 and sustained +1
+produced twenty-two, again for two damage. Pistol ammunition changed eight→six;
+Footwork armor changed six→four→two, with health unchanged.
+
+Reconnecting retained enabled night, coated optics, 3/3 vest DP, the stored rifle's
+twenty rounds and pistol six/eight. Reset encounter night and recorded named
+optics cleaning between encounters, then closed the completed GM client. The
+final client log contained only the viewport warning, with no script/model error.
