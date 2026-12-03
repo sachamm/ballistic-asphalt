@@ -4,7 +4,7 @@ export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicl
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
 export const AERO_KINDS=["spoiler","airdam"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
 export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}

@@ -83,6 +83,22 @@ const groupsByType = {
   component: equipmentGroups
 };
 
+function personalItemGroups(document) {
+  const data=document.system,armor=data.kind==="personalArmor",suit=data.kind==="personalFireSuit",pack=data.kind==="personalPowerPack";
+  const resourceLabel=armor?"Body armor":suit?"Fire suit exposure":data.personalBeam?"Internal beam shots":pack?"Shared pack charge (300 = full)":"BA.Ammunition";
+  const resourcePath=armor?"durability":data.personalBeam?"personalPower":pack?"power":"ammunition";
+  return [{label:"Personal equipment",rows:[["cost",document.type==="weapon"?"Unloaded price":"Equipment price","number",0,"any"],["ge","Bulk (GE)","number",0,0.5],...(document.type==="weapon"?[["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]:[])]},
+    {label:resourceLabel,rows:suit?[["thermalExposure.turns","Cumulative environmental fire turns","number",0,1]]:resourceRows(resourcePath)}];
+}
+function personalEquipmentRows(document) {
+  return document.items.filter(item=>item.system.personal).map(item=>{
+    const data=item.system,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id;
+    const resource=armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
+    return {id:item.id,name:item.name,ge:data.ge,armor,fireSuit,worn,resource,weapon:item.type==="weapon",rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!data.disposable&&!data.personalBeam,ready:data.durability.value>0,doubleBarrel:data.doubleBarrel,
+      spares:document.items.filter(clip=>["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===data.personalProfile&&clip.system.ammunition.value>0).map(clip=>({value:clip.id,label:`${clip.name} · ${clip.system.ammunition.value} rounds`}))};
+  });
+}
+
 function recordSheet(Base) {
   return class extends HandlebarsApplicationMixin(Base) {
     static DEFAULT_OPTIONS = {
@@ -103,7 +119,7 @@ function recordSheet(Base) {
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
-        injurePerson: function() {return this._command("injurePerson",{amount:this._input("injuryAmount",true),bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,physicalImpact:this.element.querySelector('[data-input="personalPhysicalImpact"]').checked});},
+        injurePerson: function() {return this._command("injurePerson",{amount:this._input("injuryAmount",true),bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
@@ -120,6 +136,8 @@ function recordSheet(Base) {
         removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},
         wearPersonalArmor: function(event,target) {return this._command("wearPersonalArmor",{itemId:target.dataset.itemId});},
         removeWornArmor: function() {return this._command("wearPersonalArmor");},
+        wearFireSuit: function(event,target) {return this._command("wearFireSuit",{itemId:target.dataset.itemId});},
+        removeFireSuit: function() {return this._command("wearFireSuit");},
         setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
         buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
@@ -271,7 +289,7 @@ function recordSheet(Base) {
         personalItem,
         bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
         wornArmorItem,
-        groups: (personalItem?[{label:"Personal equipment",rows:[["cost",document.type==="weapon"?"Unloaded price":"Equipment price","number",0,"any"],["ge","Bulk (GE)","number",0,0.5],...(document.type==="weapon"?[["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]:[])]},{label:personalArmorItem?"Body armor":document.system.personalBeam?"Internal beam shots":document.system.kind==="personalPowerPack"?"Shared pack charge (300 = full)":"BA.Ammunition",rows:resourceRows(personalArmorItem?"durability":document.system.personalBeam?"personalPower":document.system.kind==="personalPowerPack"?"power":"ammunition")}]:groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
+        groups: (personalItem?personalItemGroups(document):groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
@@ -308,7 +326,7 @@ function recordSheet(Base) {
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
         personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.ge} GE · $${personalLoadedPrice(item)} loaded`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
-        personalEquipment:document.type==="driver"?document.items.filter(item=>item.system.personal).map(item=>({id:item.id,name:item.name,ge:item.system.ge,armor:item.system.kind==="personalArmor",worn:document.system.wornArmor===item.id,resource:item.system.kind==="personalArmor"?`${document.system.wornArmor===item.id?document.system.bodyArmor.value:item.system.durability.value} / ${item.system.durability.max} armor DP`:item.system.personalBeam?`${item.system.personalPower.value} internal shots`:item.system.kind==="personalPowerPack"?`${Math.round(item.system.power.value/3)}% shared charge`:`${item.system.ammunition?.value} / ${item.system.ammunition?.max} rounds`,weapon:item.type==="weapon",rechargeable:item.system.personalBeam||item.system.kind==="personalPowerPack",refillable:!item.system.disposable&&!item.system.personalBeam&&item.system.ammunition?.max>0,reloadable:item.type==="weapon"&&!item.system.disposable&&!item.system.personalBeam,ready:item.system.durability.value>0,doubleBarrel:item.system.doubleBarrel,spares:document.items.filter(clip=>["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===item.system.personalProfile&&clip.system.ammunition.value>0).map(clip=>({value:clip.id,label:`${clip.name} · ${clip.system.ammunition.value} rounds`}))})):[],
+        personalEquipment:document.type==="driver"?personalEquipmentRows(document):[],
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of reloading remain; other actions are unavailable.`:null,
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],

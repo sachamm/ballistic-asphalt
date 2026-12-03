@@ -34,8 +34,9 @@ import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
 import {meleeAttack} from "./melee.mjs";
-import {wearPersonalArmor} from "./personal-armor.mjs";
+import {wearPersonalArmor,wearFireSuit} from "./personal-armor.mjs";
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
+import {wornFireSuit} from "../rules/fire-suits.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -340,7 +341,7 @@ async function damageVehicle(actor, hit, state) {
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system)}));
+  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -371,7 +372,7 @@ async function damageVehicle(actor, hit, state) {
     }
     if (kind === "crew") {
       const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
-      injuryReports.push(await injurePerson(person,received,state,{physicalImpact:Boolean(hit.collision),cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
+      injuryReports.push(await injurePerson(person,received,state,{physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
   }
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
@@ -471,14 +472,14 @@ async function advancePhase(user,payload) {
   const summaries=await automaticFire(state);
   while(state.pending.length) {
     const hit = state.pending[0], target = await fromUuid(hit.actorUuid);
-    if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{cause:"weapon hit"}):await damageVehicle(target,hit,state));
+    if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{flamethrower:hit.flamethrower===true,cause:"weapon hit"}):await damageVehicle(target,hit,state));
     state.pending.shift(); await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
     if(actor.type==="driver") {
       const token=actor.getActiveTokens(false,true)[0];
-      if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{cause:"burning oil"}));
+      if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{environmentalFire:true,cause:"burning oil"}));
       continue;
     }
     await settleDependents(actor);
@@ -546,6 +547,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
+  if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
@@ -927,7 +929,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const result=await roll(data.damage);
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
-    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {

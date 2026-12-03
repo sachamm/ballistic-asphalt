@@ -150,6 +150,32 @@ test("worn body armor preserves damage through removal and re-equipping without 
   await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{}},observer),/Own/);
 });
 
+test("fire suit exposure persists through removal and allows the sourced injury on the fortieth exposed turn",async()=>{
+  const p=driver("Suit wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"fireSuit"});const suit=p.items[0];await command("wearFireSuit",p,{itemId:suit.id});
+  for(let i=0;i<30;i++)await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(p.system.health.value,3);assert.equal(suit.system.thermalExposure.turns,30);
+  await assert.rejects(command("removePersonal",p,{itemId:suit.id}),/Take off/);await command("wearFireSuit",p);await command("wearFireSuit",p,{itemId:suit.id});
+  for(let i=0;i<9;i++)await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(p.system.health.value,3);const report=await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(p.system.health.value,2);assert.equal(suit.system.thermalExposure.turns,40);assert.match(report,/exposure 40 turns, 1 injury/);
+});
+
+test("fire suit exposure counts at most once per encounter turn and survives a new encounter",async()=>{
+  const p=driver("Exposed suit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,100,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"fireSuit"});const suit=p.items[0];suit.system.thermalExposure.turns=38;await command("wearFireSuit",p,{itemId:suit.id});await command("start");
+  await command("injurePerson",p,{amount:1,kind:"environmentalFire"});await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(suit.system.thermalExposure.turns,39);assert.equal(p.system.health.value,3);
+  await command("end");foundry.utils.randomID=()=>"fresh-fire-suit-encounter";await command("start");await command("injurePerson",p,{amount:1,kind:"environmentalFire"});assert.equal(suit.system.thermalExposure.turns,40);assert.equal(p.system.health.value,2);
+});
+
+test("direct flame weapon hits are halved by a worn suit at phase end without counting environmental turns",async()=>{
+  const p=driver("Driver"),q=driver("Suit wearer"),a=vehicle("Flame vehicle",p);q.system.pedestrian={pace:"stationary"};game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",q,{preset:"fireSuit"});const suit=q.items[0];await command("wearFireSuit",q,{itemId:suit.id});await command("preset",a,{preset:"flame"});const weapon=a.items[0];await command("start");await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,modifier:20});assert.equal(saved.pending[0].flamethrower,true);assert.equal(q.system.health.value,3);
+  const report=await command("next");assert.equal(q.system.health.value,2);assert.equal(suit.system.thermalExposure.turns,0);assert.match(report,/halves flame injury to 1/);
+});
+
+test("flame penetration and interior overflow halve a suited crew member's share exactly once",async()=>{
+  const p=driver("Suited occupant"),a=vehicle("Car",p);game.actors.push(p,a);await command("setupPersonal",p,{preset:"fireSuit"});await command("wearFireSuit",p,{itemId:p.items[0].id});a.system.armor.front.value=0;await command("start");await command("damage",a,{side:"front",amount:12,flamethrower:true});assert.equal(p.system.health.value,-3);assert.equal(a.system.armor.rear.value,17);
+});
+
+test("a worn suit does not reduce ordinary weapon injuries",async()=>{
+  const p=driver("Suit wearer");game.actors.push(p);await command("setupPersonal",p,{preset:"fireSuit"});const suit=p.items[0];await command("wearFireSuit",p,{itemId:suit.id});await command("injurePerson",p,{amount:2});assert.equal(p.system.health.value,1);assert.equal(suit.system.thermalExposure.turns,0);
+});
+
 test("replacing legacy recorded armor preserves its condition as a stored record",async()=>{
   const p=driver("Legacy armor wearer");p.system.bodyArmor={value:2,max:3};game.actors.push(p);await command("setupPersonal",p,{preset:"impactArmor"});const armor=p.items[0];await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.items.length,2);const legacy=p.items[1];assert.equal(legacy.name,"Previously recorded body armor");assert.deepEqual(legacy.system.durability,{value:2,max:3});
   await command("wearPersonalArmor",p,{itemId:legacy.id});assert.equal(p.items.length,2);assert.equal(p.system.bodyArmor.value,2);assert.equal(p.system.bodyArmorType,"legacy");

@@ -807,8 +807,9 @@ stored none/half/full profile; half damage rounds down as this implementation's
 stated interpretation of the otherwise unspecified fraction. A stationary
 vehicle within one inch is hit automatically, for at least one point. The
 dual-barrel shotgun chooses one or two shells, dealing two or four points.
-Power packs, grenades, melee and protective gear remain separate work;
-unsupported effects are not exposed as functional presets.
+Power packs, melee and body protection are implemented in the separate workflows
+below. Grenades and further carried gear still require their own effects before
+being exposed as functional presets.
 
 Classic pp. 45 and 47 now also supply timed personal reloads and carried spares.
 Ordinary clips take five phases to exchange. Standard and eligible extended
@@ -916,3 +917,28 @@ An impact-seat/harness reduction remains separate and precedes body impact
 armor. GM injury controls now identify physical-impact damage explicitly.
 Spiked armor, armored vests, fireproof suits and the gas/vision interactions
 remain separate workflows and are not implied by these five armor presets.
+
+## Fireproof suits and exposure
+
+Rendered Classic p. 46 supplies the $500 suit, worn under body armor, with no
+added bulk. Its one-point availability marker is not an invented DP rating.
+Wearing/removing it is a between-encounter setup operation because that paragraph
+does not specify a combat donning duration. Only an explicitly worn available
+suit supplies protection; it combines with body armor without adding armor DP.
+
+Vehicular fire, burning oil and GM-recorded building/oil exposure add one saved
+environmental turn per encounter turn. The suit prevents the first thirty,
+then allows one point per ten further exposed turns (40, 50, etc.). This profile
+tracks cumulative exposure on the individual suit; removal, reconnect and a new
+encounter do not reset it. The paragraph provides no cooling/reconditioning
+schedule, so no automatic reset is invented. A GM can adjudicate and edit the
+saved cumulative exposure between encounters. Separate GM exposures outside an
+encounter each represent an explicitly elapsed turn.
+
+Direct flamethrower hits instead halve damage, rounded down, without spending
+environmental exposure turns. An explicit queued flame-weapon flag distinguishes
+them from unrelated weapons with ignition ratings. Interior crew layers apply
+this reduction exactly once and preserve overflow. The suit does not reduce
+ordinary weapon hits, collisions or falls. Explicit GM injury kinds distinguish
+these cases, with an override to bypass protective equipment. Character sheets
+show the suit's saved exposure rather than an ammunition or durability count.

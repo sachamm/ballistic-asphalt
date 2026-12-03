@@ -105,7 +105,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ammunition, shared pack capacity, paid clips and recorded GM recharge rulings.
 - [x] Add worn standard/heavy/impact/concealed body armor, preserved condition,
   carrying/running/reflex penalties, impact protection and actual heavy-armor fire rolls.
-- [ ] Complete suits, carried/medical gear, blades and grenade flight/fuses;
+- [x] Add worn fireproof suits, cumulative environmental exposure, timed damage,
+  direct-flame reduction and single-application crew penetration/overflow.
+- [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
 - [x] Add adjacent unarmed/improvised melee, repeating Martial Arts bonuses,
   turn-wide half-movement limits and firearm destruction when clubbing vehicle armor.

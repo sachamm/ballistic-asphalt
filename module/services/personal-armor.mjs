@@ -16,3 +16,10 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   await actor.update({"system.wornArmor":armor?.id??"","system.bodyArmorType":type,"system.bodyArmor":{value:armor?.system.durability.value??0,max:armor?.system.durability.max??0}});
   return `${actor.name}: ${armor?`${armor.name} worn with ${armor.system.durability.value}/${armor.system.durability.max} armor DP`:"body armor removed"}; previous armor condition preserved.`;
 }
+export async function wearFireSuit(actor,payload,state,user) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the worn fire suit.");
+  if(state.active)throw new Error("Change fire suits between encounters.");
+  const item=payload.itemId?actor.items.get(payload.itemId):null;
+  if(payload.itemId&&(item?.system.kind!=="personalFireSuit"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1))throw new Error("Choose an available individual fire suit.");
+  await actor.update({"system.wornFireSuit":item?.id??""});return `${actor.name}: ${item?`${item.name} worn; ${item.system.thermalExposure?.turns??0} exposure turns retained`:"fire suit removed; saved exposure retained"}.`;
+}
