@@ -154,6 +154,32 @@ function roadZones(scene,scale,state=encounter()) {
 }
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
+function pedestrianRoadKinds(token,state) {
+  const shape=tokenPose(token);
+  return new Set(roadZones(token.parent,shape.scale,state).filter(zone=>zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
+}
+async function processPedestrianZones(actor,token,path,state) {
+  const kinds=pedestrianRoadKinds(token,state),reports=[];
+  if(kinds.has("spikes")) {
+    const trigger=await roll("2d6");reports.push(`${actor.name}, spikes: ${rollReport("2d6",trigger)}`);
+    if(trigger.total<=3) {const damage=await roll("1d6-4");reports.push(rollReport("1d6-4",damage),await injurePerson(actor,damage.total,state,{cause:"road spikes"}));}
+  }
+  const oil=kinds.has("oil")||kinds.has("burningOil"),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
+  await actor.update({"system.pedestrian.oilSteps":steps});
+  if(oil&&!actor.system.pedestrian.prone&&actor.system.health.value>=2) {
+    const check=await roll("2d6"),target=Math.min(11,5+2*(steps-1)),fell=check.total<target;
+    reports.push(`${actor.name}, oil footing: ${rollReport("2d6",check)}, target ${target}; ${fell?"fell prone":"remained standing"}`);
+    if(fell)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"crawl","system.pedestrian.standingUntil":null});
+  }
+  return reports;
+}
+async function standOnOil(actor,state) {
+  const token=actor.getActiveTokens(false,true)[0];if(!token)return "";
+  const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing.`;
+  const check=await roll("2d6"),success=check.total>=7;
+  if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
+  return `${actor.name}, standing on oil: ${rollReport("2d6",check)}, target 7; ${success?"standing":"still prone"}.`;
+}
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
   const summaries=[];
@@ -403,7 +429,12 @@ async function advancePhase(user,payload) {
     state.pending.shift(); await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
-    const actor = await fromUuid(uuid); if(!actor||actor.type!=="vehicle")continue;
+    const actor = await fromUuid(uuid);if(!actor)continue;
+    if(actor.type==="driver") {
+      const token=actor.getActiveTokens(false,true)[0];
+      if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{cause:"burning oil"}));
+      continue;
+    }
     await settleDependents(actor);
     const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember && game.actors.get(driverMember.actorId);
     const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
@@ -431,7 +462,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await expireMedical(state));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){await advancePedestrian(actor,state);continue;}
+    if(actor?.type==="driver"){if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));continue;}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
     if(scheduled&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
@@ -464,7 +495,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);

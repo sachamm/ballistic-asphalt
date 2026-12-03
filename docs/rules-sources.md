@@ -684,3 +684,14 @@ Standing takes five elapsed phases, saves its deadline and retains the prone
 position until completion. Pace changes are allowed before the person's movement
 in a phase; they cannot add a second movement allowance after stepping. New
 encounters clear unfinished standing without changing the saved prone position.
+
+Rendered Classic p. 44 gives separate pedestrian road effects. Entering a spike
+square checks 2d6, with 2–3 causing `1d6-4` injury, clamped at zero. Vehicle mines
+do not trigger from pedestrian weight. Oil checks standing pedestrians against
+5, then 7, 9 and 11 on successive oil squares. Consecutive steps are counted until
+leaving oil, including across phase boundaries; waiting does not erase that count.
+A fall leaves the person prone with the crawl pace. Finishing a one-second stand
+on oil checks 2d6 against seven, retaining prone position on failure. Burning oil
+causes one personal injury at turn end, including stationary/prone pedestrians,
+and body armor absorbs it normally. Overlapping fields of the same road effect
+check once per entered square or turn, rather than multiplying the same exposure.

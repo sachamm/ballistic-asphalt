@@ -173,6 +173,44 @@ test("a new encounter keeps unpaid sprint rest and an on-foot crew member cannot
   for(let i=0;i<3;i++)await command("next");await command("pedestrianPace",p,{pace:"run",speed:12.5});assert.equal(p.system.pedestrian.sprintPhases,0);
 });
 
+test("pedestrians check successive oil squares, fall prone and need a seven to stand on oil",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  roadDrawing({x:t.x+25,y:t.y,rotation:0,shape:{width:75,height:25},flags:{"ballistic-asphalt":{hazard:{kind:"oil"}}}});
+  let result=await command("movePedestrian",p,{dx:1,dy:0});assert.match(result,/target 5; remained/);assert.equal(p.system.pedestrian.oilSteps,1);
+  await command("next");result=await command("movePedestrian",p,{dx:1,dy:0});assert.match(result,/target 7; fell/);assert.equal(p.system.pedestrian.prone,true);assert.equal(p.system.pedestrian.pace,"crawl");
+  await command("standUp",p);for(let i=0;i<5;i++)result=await command("next");assert.match(result,/standing on oil.*target 7; still prone/);assert.equal(p.system.pedestrian.prone,true);
+  await command("pedestrianPace",p,{pace:"crawl"});await command("movePedestrian",p,{dx:0,dy:-1});assert.equal(p.system.pedestrian.oilSteps,0);
+  await command("standUp",p);for(let i=0;i<5;i++)await command("next");assert.equal(p.system.pedestrian.prone,false);
+});
+
+for(const trigger of [2,4])test(`spike square contact with a two-die ${trigger} ${trigger===2?"injures":"spares"} a pedestrian`,async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");p.system.bodyArmor.value=1;
+  roadDrawing({x:t.x+25,y:t.y,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"spikes"}}}});
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=trigger;this.dice=[{results:[{result:trigger/2,active:true},{result:trigger/2,active:true}]}];}if(this.formula==="1d6-4"){this.total=2;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
+  const report=await command("movePedestrian",p,{dx:1,dy:0});assert.match(report,/spikes: 2d6/);assert.equal(p.system.health.value,trigger===2?2:3);assert.equal(p.system.bodyArmor.value,trigger===2?0:1);assert.equal(scene.drawings.length,1);
+});
+
+test("pedestrian weight does not roll for or consume a vehicle mine field",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  roadDrawing({x:t.x+25,y:t.y,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine"}}}});
+  const rolls=[],BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);rolls.push(formula);}};
+  await command("movePedestrian",p,{dx:1,dy:0});assert.deepEqual(rolls,[]);assert.equal(p.system.health.value,3);assert.equal(scene.drawings.length,1);
+});
+
+test("burning oil injures stationary pedestrians only at turn end and body armor absorbs it",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");p.system.bodyArmor.value=2;
+  roadDrawing({x:t.x,y:t.y,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil"}}}});
+  for(let i=0;i<4;i++)await command("next");assert.equal(p.system.bodyArmor.value,2);
+  await command("next");assert.equal(p.system.bodyArmor.value,1);assert.equal(p.system.health.value,3);
+  for(let i=0;i<10;i++)await command("next");assert.equal(p.system.bodyArmor.value,0);assert.equal(p.system.health.value,2);
+});
+
+test("incapacitation cancels a pedestrian's pending stand instead of later raising an unconscious character",async()=>{
+  const p=driver("Walker");game.actors.push(p);token(p,100,400,0);canvas.scene=scene;await command("start");await command("dropProne",p);await command("standUp",p);
+  await command("injurePerson",p,{amount:2});assert.equal(p.system.health.value,1);assert.equal(p.system.pedestrian.standingUntil,null);assert.equal(p.system.pedestrian.pace,"rest");
+  for(let i=0;i<5;i++)await command("next");assert.equal(p.system.pedestrian.prone,true);
+});
+
 test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);
   assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build"});

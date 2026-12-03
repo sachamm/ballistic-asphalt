@@ -97,7 +97,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Implement pedestrians, personal equipment, grenades and associated skills.
 - [x] Enroll on-foot scene tokens in encounters; add scaled occupied squares,
   quarter-inch/diagonal movement, speed order, prone/crawling/standing and saved
-  sprint/rest accounting. Road hazards, stairs, boarding and attacks remain separate.
+  sprint/rest accounting. Stairs, boarding and attacks remain separate.
+- [x] Add on-foot spike checks, consecutive oil-slip thresholds, timed standing
+  checks on oil and turn-end burning-oil injuries; exclude pedestrian mine triggers.
 - [x] Preserve negative character DP, distinguish fatal/rescued/dead casualties,
   record the twenty-turn first-aid window and one rescue chance, award Paramedic
   use points and track natural recovery without healing during first aid.

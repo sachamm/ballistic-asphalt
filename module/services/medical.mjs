@@ -16,7 +16,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(result.health<0||fatal)medical.dead=true;
     medical.log=[...(medical.log??[]),{action:"injury",cause,amount,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   }
-  await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical)});
+  await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
   return `${person.name}: ${result.absorbed} body armor absorbed; ${result.health} DP, ${medicalStatus(result.health,medical).toLowerCase()}.`;
 }
 

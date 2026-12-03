@@ -15,8 +15,10 @@ export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
   if(data.encounter!==state.id)return;
   const next=tickPedestrian(data,Math.max(0,phaseStamp(state)-(data.stamp??phaseStamp(state))));
-  if(next.standingUntil&&next.standingUntil<=phaseStamp(state))Object.assign(next,{standingUntil:null,prone:false,pace:"stationary"});
+  const stood=Boolean(next.standingUntil&&next.standingUntil<=phaseStamp(state));
+  if(stood)Object.assign(next,{standingUntil:null,prone:false,pace:"stationary"});
   await actor.update({"system.pedestrian":replace({...next,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0})});
+  return stood;
 }
 export async function pedestrianAction(actor,action,payload,state,user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove=async()=>[]}={}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to perform the action.");
