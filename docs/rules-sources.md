@@ -162,3 +162,12 @@ rolled damage die, with damage floored at zero. The ordinary visibility penalty
 still applies. Burning oil uses its smoke-cloud behavior on p. 56. Ordinary beams
 remain blocked, with rejection before resource expenditure. Infrared configuration
 persists on Items and distinguishes otherwise matching linked weapons.
+
+Disposable rocket pods use Classic (2014), pp. 55-56: six one-die rockets,
+two active rockets destroyed per lost structural point, separate hit and damage
+rolls, and combined damage for the handling hazard. Damage entries remain separate
+through phase resolution, with only the last hit carrying the combined hazard.
+Saved live-rocket counts decrease under impact and fire; structural repairs do
+not recreate destroyed rockets. The spent pod uses the existing paid replacement
+workflow and cannot take extra magazines or reloads. Building breaches and debris
+remain part of the outstanding obstacle workflows.

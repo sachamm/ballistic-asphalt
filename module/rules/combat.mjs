@@ -9,6 +9,12 @@ export function beamThroughCloud({distance = 0, infrared = false, damage = 0, di
   return {blocked: !infrared && distance > 1e-9, reduction, damage: Math.max(0, damage - reduction)};
 }
 
+export function rocketPodSize(durability, rockets = 6) {
+  finite(durability, "Pod durability", {min: 0, max: 3, integer: true});
+  finite(rockets, "Live rockets", {min: 0, max: 6, integer: true});
+  return Math.min(rockets, durability * 2);
+}
+
 export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false }) {
   nonnegative(firerSpeed, "Firer speed"); nonnegative(targetSpeed, "Target speed");
   for (const arc of [firerInTargetArc, targetInFirerArc]) choice(arc, ["front", "rear", "side"], "relative arc");

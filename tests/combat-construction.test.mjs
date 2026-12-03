@@ -62,7 +62,13 @@ test("construction includes armor, crew, loaded ammunition and powered performan
   assert.equal(construction({body: "subcompact",items: [{type: "weapon",system: {spaces: 3,mount: "front"}}]}).valid, false);
   assert.equal(construction({radial: true,offroad: true}).valid, false);
 });
-import {beamThroughCloud} from "../module/rules/combat.mjs";
+import {beamThroughCloud,rocketPodSize} from "../module/rules/combat.mjs";
+
+test("each remaining point of rocket-pod durability preserves two live rockets",()=>{
+  assert.deepEqual([0,1,2,3].map(dp=>rocketPodSize(dp)),[0,2,4,6]);
+  assert.equal(rocketPodSize(3,4),4);assert.equal(rocketPodSize(3,0),0);
+  assert.throws(()=>rocketPodSize(4),/Pod/);assert.throws(()=>rocketPodSize(1.5),/Pod/);
+});
 
 test("infrared attenuation counts cloud half inches per damage die and cannot heal targets",()=>{
   assert.equal(beamThroughCloud({distance:0.1}).blocked,true);

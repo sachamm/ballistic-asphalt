@@ -16,6 +16,7 @@ export const PRESETS = {
   lightRocket: weapon(55,"Single light rocket",9,"1d6",75,25,0.5,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
   mediumRocket: weapon(55,"Single medium rocket",9,"2d6",140,50,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
   miniRocket: weapon(55,"Single compact rocket",9,"1d6-1",50,20,1/3,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
+  rocketPod: weapon(55,"Six-rocket disposable pod",9,"1d6",450,150,2,3,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,rocketPod: true,rockets: 6}),
   microLauncher: weapon(55,"One-die rocket launcher",8,"1d6",750,100,1,2,10,20,2.5,{burst: true,explosive: true,repairClass: "rocket"}),
   launcher: weapon(56,"Twin-die rocket launcher",8,"2d6",1000,200,2,2,10,35,5,{burst: true,explosive: true,repairClass: "rocket"}),
   laser: weapon(56,"Three-die beam",6,"3d6",8000,500,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1}),

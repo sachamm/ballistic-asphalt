@@ -15,8 +15,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   references on Item sheets. Existing Items keep their current data.
 - [x] Add all four infrared beam sizes with doubled purchase cost, cloud
   attenuation, saved configuration and power/phase-end damage checks.
+- [x] Add disposable six-rocket pods, separate hit/damage rolls, permanent
+  destruction of live rockets and one combined damage hazard.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
-  actions before exposing grenade ammunition, multi-rocket attacks,
+  actions before exposing grenade ammunition,
   projected spikes, improved mines, burning oil and other accessories.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
@@ -88,6 +90,6 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 
-The task has 74 behavioral tests plus source, external Classic prose comparison
+The task has 81 behavioral tests plus source, external Classic prose comparison
 and installed Foundry model/template checks. Focused GM browser checks are recorded
 in live-verification.md; multiplayer and sourcebook completeness remain open.

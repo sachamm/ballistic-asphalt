@@ -29,7 +29,7 @@ test("infrared beams double only purchase cost and retain their source and power
 
 test("Classic direct-fire additions include loaded ammunition in construction",()=>{
   const empty=construction({body:"luxury"});
-  for(const [key,cost,weight] of [["antiArmor",2500,700],["lightRocket",75,25],["mediumRocket",140,50],["miniRocket",50,20],["microLauncher",950,125],["mediumLaser",5500,350],["heavyLaser",12000,1000]]) {
+  for(const [key,cost,weight] of [["antiArmor",2500,700],["lightRocket",75,25],["mediumRocket",140,50],["miniRocket",50,20],["microLauncher",950,125],["mediumLaser",5500,350],["heavyLaser",12000,1000],["rocketPod",450,150]]) {
     const loaded=construction({body:"luxury",items:[PRESETS[key]]});
     assert.equal(loaded.cost-empty.cost,cost,key);
     assert.equal(loaded.weight-empty.weight,weight,key);

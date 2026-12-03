@@ -271,6 +271,59 @@ test("an inaccessible target facing is rejected before spending ammunition",asyn
   assert.equal(weapon.system.ammunition.value,20);
 });
 
+for(const dp of [1,2,3]) {
+  test(`a ${dp}-DP rocket pod resolves ${dp*2} separate attacks and a combined hazard`,async()=>{
+    const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+    await command("preset",a,{preset:"rocketPod"});
+    const weapon=a.items[0];weapon.system.durability.value=dp;
+    const ta=token(a,0,400,0),tb=token(b,0,0,180);
+    await command("start");const handling=b.system.handling;
+    await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"front",person:p.id,modifier:10});
+    assert.equal(saved.pending.length,dp*2);
+    assert(saved.pending.every(hit=>hit.amount===3&&hit.dice.length===1));
+    assert(saved.pending.slice(0,-1).every(hit=>hit.controlAmount===0));
+    assert.equal(saved.pending.at(-1).controlAmount,dp*6);
+    assert.equal(weapon.system.ammunition.value,0);
+    assert.equal(p.system.lastFired,`${saved.id}:1`);
+    assert.equal(b.system.armor.front.value,20);
+    await command("next");assert.equal(b.system.armor.front.value,20-dp*6);
+    // Six points cause D2; twelve/eighteen cause D3, once for the entire pod.
+    assert.equal(b.system.handling,handling-(dp===1?2:3));
+    await command("end");
+    await assert.rejects(command("service",a,{operation:"reload",target:weapon.id,person:p.id,tools:"basic"}),/replace|disposable/i);
+  });
+}
+
+test("a pod rolls each rocket separately, with misses contributing no damage",async()=>{
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  const BaseRoll=Roll,attacks=[2,12,2,12,2,12];let attackIndex=0;
+  globalThis.Roll=class extends BaseRoll {async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=attacks[attackIndex++];return this;}};
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"front",person:p.id,modifier:10});
+  assert.equal(attackIndex,6);assert.equal(saved.pending.length,3);
+  assert.equal(saved.pending.at(-1).controlAmount,9);
+  assert.equal(weapon.system.ammunition.value,0);
+});
+
+test("pod damage destroys live rockets permanently even after repairing its structure",async()=>{
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=3;game.actors.push(p,a);
+  await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];a.system.armor.front.value=0;
+  await command("damage",a,{side:"front",amount:1});
+  assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
+  await command("service",a,{operation:"repair",target:weapon.id,person:p.id,tools:"garage"});
+  assert.equal(weapon.system.durability.value,3);assert.equal(weapon.system.rockets,4);
+  await command("damage",a,{side:"front",amount:1});
+  assert.equal(weapon.system.rockets,2);
+});
+
+test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"rocketPod"});const weapon=a.items[0];
+  await command("start");saved.phase=5;a.system.burning=true;
+  await command("next");assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
+});
+
 for(const kind of ["smoke","paint","burningOil"]) {
   test(`infrared fire crosses ${kind}, spends power and queues attenuated damage`,async()=>{
     const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);

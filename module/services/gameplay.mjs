@@ -1,7 +1,7 @@
 import { movementSchedule, nextPhase, changeSpeed, maneuverDifficulty, consumeMovement } from "../rules/movement.mjs";
 import { controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -218,7 +218,11 @@ async function damageVehicle(actor, hit, state) {
   const itemUpdates = [];
   for (const change of result.changes) {
     const [kind,id] = change.id.split(":");
-    if (kind === "item") itemUpdates.push({_id:id,"system.durability.value":change.value});
+    if (kind === "item") {
+      const item=actor.items.get(id),update={_id:id,"system.durability.value":change.value};
+      if(item.system.rocketPod)update["system.rockets"]=Math.max(0,item.system.rockets-2*(item.system.durability.value-change.value));
+      itemUpdates.push(update);
+    }
     if (kind === "crew") {
       const person = game.actors.get(id), loss = person.system.health.value + person.system.bodyArmor.value - change.value;
       const armorLoss = Math.min(person.system.bodyArmor.value,loss);
@@ -231,7 +235,7 @@ async function damageVehicle(actor, hit, state) {
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
-  const hazard = hit.collision ? 0 : damageHazard(amount);
+  const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = data.crew.find(member => member.role === "driver");
     if (hazard && driver && game.actors.get(driver.actorId)?.system.health.value >= 2) await applyControl(actor,hazard,2,state,hit.travelHeading);
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated`;
@@ -295,7 +299,7 @@ async function advancePhase(user,payload) {
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       update["system.tires"]=actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)}));
-      await actor.updateEmbeddedDocuments("Item",actor.items.map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1)})));
+      await actor.updateEmbeddedDocuments("Item",actor.items.map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
       for(const member of actor.system.crew) {const person=game.actors.get(member.actorId);if(person) await person.update({"system.health.value":fire.exploded?0:Math.max(0,person.system.health.value-(person.system.bodyArmor.value?0:1)),"system.bodyArmor.value":Math.max(0,person.system.bodyArmor.value-1)});}
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
@@ -397,7 +401,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     const gunner=crewActor(actor,payload.person,"driver");
     for(const weapon of linked) {
       const data=weapon.system,first=selected.system;
-      if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared))throw new Error("This link requires identical weapons on the same mount.");
+      if(data.mount!==first.mount||data.kind!==first.kind||data.damage!==first.damage||data.toHit!==first.toHit||Boolean(data.infrared)!==Boolean(first.infrared)||Boolean(data.rocketPod)!==Boolean(first.rocketPod))throw new Error("This link requires identical weapons on the same mount.");
       spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
     }
     const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
@@ -487,6 +491,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
+  const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
+  if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   if(["mine","spikes","oil","smoke","paint"].includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user);
@@ -519,18 +525,26 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((source.rotation-target.rotation+360)%360)>90});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:Math.abs(target.actor.system.speed),effectiveSpeed:relative,skill:automatic?0:skillOf(gunner,"gunnery"),computer:automatic?0:gunner.system.computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:payload.targetType??"body",visibility:-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)});
-  const attack=attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange});
-  await weapon.update({...(energy?{}:ammoUpdate(data)),"system.lastFired":turnKey(state),"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  const attacks=[];
+  for(let i=0;i<shotCount;i++) {
+    attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  }
+  await weapon.update({...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy)await actor.update({"system.power.value":actor.system.power.value-data.energyCost});
   if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  let damage=0;
-  if(attack.hit) {
+  let damage=0;const hits=[];
+  for(const attack of attacks)if(attack.hit) {
     const result=await roll(data.damage);
-    damage=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
-    state.pending.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,turret:payload.targetType==="turret",amount:damage,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+    const amount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total;
+    damage+=amount;
+    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+  }
+  if(hits.length) {
+    if(data.rocketPod)hits.forEach((hit,index)=>{hit.controlAmount=index===hits.length-1?damage:0;});
+    state.pending.push(...hits);
     await saveEncounter(state);
   }
-  return `${actor.name}, ${weapon.name} → ${target.name}: 2d6 ${attack.dice}, modifiers ${JSON.stringify(modifiers)}, total ${attack.total} vs ${attack.required}; ${attack.hit?`${damage} damage queued for phase end`:"miss"}.`;
+  return `${actor.name}, ${weapon.name} → ${target.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${damage} damage queued for phase end.`;
 }
 
 async function automaticFire(state) {

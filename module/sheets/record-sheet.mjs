@@ -61,6 +61,7 @@ const groupsByType = {
       ["ammoCost","Cost per round","number",0,"any"],
       ["ammoWeight","Weight per round (lb)","number",0,"any"],
       ["energyCost","Power units per shot","number",0,1],
+      ["rockets","Live rockets in disposable pod","number",0,1],
       ["fireModifier","Ignition modifier","number",0,1],
       ["burnDuration","Ignition duration (turns)","number",0,1],
       ["link","Linked fire group","text"]
@@ -227,7 +228,7 @@ function recordSheet(Base) {
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon", resourcesLocked:state.active&&!game.user.isGM,
-        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared"].map(name=>({name,checked:document.system[name]})):[]
+        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
       };
     }
   };
