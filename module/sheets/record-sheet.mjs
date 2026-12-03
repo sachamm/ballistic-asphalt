@@ -9,6 +9,7 @@ import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition} from "../rules/equipment.mjs";
+import {wheelPositions} from "../rules/vehicles.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -105,6 +106,7 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
+        configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
@@ -190,7 +192,7 @@ function recordSheet(Base) {
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
-      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","ramplate"].includes(document.system.kind);
+      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","ramplate","wheelguard"].includes(document.system.kind);
       const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
       const fullPrice=pricedParent?designFor(pricedParent):null;
       const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
@@ -205,7 +207,7 @@ function recordSheet(Base) {
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
-        bodyPriced,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
+        bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
         groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
@@ -214,6 +216,7 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
+        wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         equipment: document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];

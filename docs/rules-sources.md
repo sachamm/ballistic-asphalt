@@ -454,3 +454,26 @@ updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
 Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
 is rejected. Reversed trikes may use either end or both.
+
+Fixed wheel armor shrouds implement wheelguards on rendered Classic pp. 53–54
+and 59. Car-style guards cost $10 and weigh 4 lb per plastic point, capped at
+40 lb; cycle-style guards weigh 2 lb per point with a 20 lb cap. The single
+wheel of a trike uses the cycle profile, the paired axle the car profile.
+Car guards intercept on 1–4, cycle guards on 1–5, rolled separately per hit.
+Raised front guards impose one HC penalty on cars/reversed trikes, without
+stacking for two front guards; ordinary trikes and cycles have no guard penalty.
+Destroyed guards stop intercepting and their HC penalty is removed.
+
+Each guard has its own plastic/metal armor and installed maxima. Its plastic
+material matches the vehicle; metal requires installed vehicle metal armor.
+Standard material multipliers and metal's 2.5 cost/five weight factors apply.
+First configuration sets a purchased guard's armor; subsequent changes cap its
+current points rather than restoring them. Rebuilding never repairs a guard.
+Interception applies to aimed tire hits, including direct projected spikes,
+and bypasses ordinary wear, mines and spikes crossed on the road. Intercepted
+damage uses ordinary metal/reflective penetration; excess reaches the tire.
+That overflow is an explicit Classic armor interpretation, also consistent with
+the Compendium's separate armored-hub description, not an imported hub profile.
+Enemy tire attacks now produce their normal damage hazard as well as any distinct
+tire-loss consequence. Burning erodes guard plastic armor rather than its status
+marker. Retractable actuators and guard repair remain separate follow-up work.

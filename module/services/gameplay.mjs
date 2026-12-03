@@ -17,7 +17,8 @@ import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS,aerodynamicDifficulty} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
+import {interceptWheelguard,burnWheelguards} from "./wheelguards.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -229,10 +230,12 @@ async function damageVehicle(actor, hit, state) {
     const index=finite(hit.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
-    tires[index].value=Math.max(0,tires[index].value-amount);
+    const intercepted=await interceptWheelguard(actor,index,{...hit,amount},roll);
+    tires[index].value=Math.max(0,tires[index].value-intercepted.amount);
     if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
     await updateTires(actor,tires,state,hit.travelHeading);
-    return `${actor.name}: tire ${index+1} took ${amount} damage.`;
+    if(hit.wheelDamage&&damageHazard(hit.controlAmount??amount))await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading);
+    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}.`;
   }
   const side = choice(hit.side,FACINGS,"damage facing");
   const amount = finite(hit.amount,"Damage",{min: 0,integer: true});
@@ -301,7 +304,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -379,6 +382,7 @@ async function advancePhase(user,payload) {
     await actor.update(update);
     await settleDependents(actor,{frontArmorLost:fire.damage&&actor.system.armor.front.value+actor.system.armor.front.metal===0});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
+    if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
@@ -429,6 +433,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
+  if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items));
   if(action==="magazine") {

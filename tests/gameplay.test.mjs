@@ -228,6 +228,47 @@ test("a penetrating hit also disables a stabilizer behind depleted opposite armo
   await command("damage",a,{side:"front",amount:3});assert.equal(a.system.armor.rear.value,0);assert.equal(rear.system.durability.value,0);assert.equal(rear.system.impactDamage,3);
 });
 
+test("wheelguard assignment persists construction without restoring damaged armor",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];
+  await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:10,metal:0});
+  assert.equal(guard.system.guardArmor.value,10);await command("build",a);assert.equal(a.system.handlingClass,2);
+  guard.system.guardArmor.value=2;
+  await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:8,metal:0});assert.equal(guard.system.guardArmor.value,2);
+  await command("build",a);assert.equal(guard.system.guardArmor.value,2);assert.equal(a.system.handlingClass,2);
+  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:11,metal:0}),/40 lb/);
+  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:0,metal:1}),/Metal wheelguards/);
+});
+
+test("intercepted tire shots erode guard armor and pass only penetration to the tire",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];
+  await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});await command("build",a);
+  const first=await command("damage",a,{tire:0,amount:3,wheelDamage:true});assert.match(first,/intercepted \(3\), absorbed 3/);
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(a.system.tires[0].value,9);
+  await command("damage",a,{tire:0,amount:4,wheelDamage:true});
+  assert.equal(guard.system.guardArmor.value,0);assert.equal(guard.system.durability.value,0);assert.equal(a.system.tires[0].value,7);assert.equal(a.system.handlingClass,3);
+});
+
+test("bypassed guards and adjudicated wear leave guard armor intact",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});await command("build",a);
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6")this.total=6;return this;}};
+  const result=await command("damage",a,{tire:0,amount:2,wheelDamage:true});assert.match(result,/bypassed \(6\)/);assert.equal(a.system.tires[0].value,7);
+  await command("damage",a,{tire:0,amount:1});assert.equal(a.system.tires[0].value,6);assert.equal(guard.system.guardArmor.value,5);
+});
+
+test("reflective metal guards use armor penetration while exposed mines bypass them",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:4,metal:1});await command("build",a);
+  await command("damage",a,{tire:0,amount:8,wheelDamage:true,laser:true,dice:[6,2]});
+  assert.equal(guard.system.guardMetal.value,0);assert.equal(guard.system.guardArmor.value,1);assert.equal(a.system.tires[0].value,9);
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",checked:[]}}}});
+  await command("start");a.system.speed=10;await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  assert.equal(guard.system.guardArmor.value,1);assert.equal(a.system.tires[0].value,6);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};

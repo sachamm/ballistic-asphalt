@@ -2,12 +2,29 @@
 import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,linkedWeapons,installedWorking,equipmentHandling,aerodynamicDamage} from "../rules/equipment.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
+import {wheelguardConstruction} from "../rules/wheelguards.mjs";
+import {ARMOR} from "../rules/construction.mjs";
+import {finite} from "../rules/validation.mjs";
 
 export async function refreshHandlingEquipment(actor) {
-  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed);
+  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
   if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+}
+
+export async function configureWheelguard(actor,payload,state) {
+  if(state.active)throw new Error("Configure wheelguard construction between encounters.");
+  const item=actor.items.get(payload.itemId);
+  if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel armor shroud.");
+  const plastic=finite(payload.plastic,"Wheelguard armor",{min:0,integer:true}),metal=finite(payload.metal,"Wheelguard metal",{min:0,integer:true});
+  const proposed={...item.system,guardCorner:payload.corner,armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
+  wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
+  if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
+  if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="wheelguard"&&other.system.location!=="cargo"&&other.system.guardCorner===payload.corner))throw new Error("This wheel position already has a shroud.");
+  await item.update({"system.guardCorner":payload.corner,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
+  await refreshHandlingEquipment(actor);
+  return `${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;
 }
 
 export async function settleAerodynamics(actor,side,amount) {

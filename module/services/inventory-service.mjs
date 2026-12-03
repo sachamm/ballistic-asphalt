@@ -59,7 +59,7 @@ export async function inventoryService(actor,payload,person,roll,designFor) {
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
       const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-      await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed),"system.activeSuspension":activeSuspension});
+      await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension});
       await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }

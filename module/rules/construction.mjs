@@ -1,5 +1,6 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
+import {wheelguardConstruction} from "./wheelguards.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -53,6 +54,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   let usedSpaces = plantSpaces + crew * 2 + passengers;
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
+  const guardErrors=[],guardCorners=[];
   for (const item of items) {
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
@@ -68,19 +70,26 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
     const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
+    let guard={weight:0,cost:0};
+    if(data.kind==="wheelguard") {
+      try{guard=wheelguardConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);}catch(error){guardErrors.push(error.message);}
+      if((data.guardMetal?.max??0)>0&&metalPoints===0&&data.location!=="cargo")guardErrors.push("Metal wheelguards require metal armor on the vehicle.");
+      if(data.location!=="cargo"){guardCorners.push(data.guardCorner);if(count!==1)guardErrors.push("Record each wheelguard as a separate item.");}
+    }
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + guard.weight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + guard.cost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
   }
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
-  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed);
+  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
-  const errors = [];
+  const errors = [...guardErrors];
+  if(new Set(guardCorners).size!==guardCorners.length)errors.push("Install only one wheelguard at each wheel position.");
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");

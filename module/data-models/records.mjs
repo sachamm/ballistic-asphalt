@@ -101,6 +101,6 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return {...equipmentFields(),requiresPlant:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text()};
+    return {...equipmentFields(),requiresPlant:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text()};
   }
 }

@@ -51,6 +51,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   penalty and ordinary D6 checks in place of forced handling/crash loss.
 - [x] Add front/rear aerodynamic stabilizers, independent material pricing,
   speed-dependent HC/maneuvers and end-armor/cumulative-damage destruction.
+- [x] Add fixed wheelguards with family/location profiles, material/weight
+  limits, interception, penetration and HC restoration after destruction.
+- [ ] Add retractable wheelguard pairs and timed firing-action deployment;
+  extend armor service to wheelguards without resetting their damage.
 - [ ] Add timed impact-seat entry/exit to the pedestrian boarding workflow
   (five/three turns harnessed, one turn unharnessed).
 - [x] Resolve automatic fire against the crossed movement pose and preserve all
