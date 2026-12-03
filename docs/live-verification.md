@@ -448,3 +448,29 @@ only the initial viewport warning and the intended acceleration rejection.
 Open-door damage and cancellation cases are covered by behavioral tests rather
 than claimed as live firing checks. A following sheet cleanup hides on-foot
 movement controls while a participating character is seated.
+## Personal firearm and reload regression — December 3, 2026
+
+Staged committed source `ccaba22` in the isolated task world after cold backup
+`regression-world-before-personal-ccaba22`. All participants are disposable
+fixtures. Footwork test received a setup service pistol and an extended spare;
+the Item sheet displayed personal bulk, damage, vehicle effect and its p. 47
+reference without vehicle mount or fabricated DP controls.
+
+Actual pistol attack roll 7 with an explicitly entered +20 test modifier hit
+Slate runner's selected tire for two queued damage. The pistol changed 8→7;
+the wheelguard absorbed the phase-end hit, changing five→three plastic armor.
+A same-turn reload correctly rejected the already-used firing action. On the
+next turn, the five-phase reload retained 7/8 and 16/16 ammunition through the
+first four phases. Reconnecting preserved one remaining phase and both counts.
+Firing during that last phase rejected. The fifth phase completed the swap:
+pistol 16/16 at 1.5 GE, removed clip 7/8 at 0.5 GE, total carried bulk unchanged.
+
+The vehicle-to-pedestrian workflow from `0ce055e` was also exercised: the raised
+turret gun on Maneuver test vehicle fired at Footwork test using Slate pilot's
+saved occupied seat. Actual attack roll 7, explicit +20 modifier, personal target
+penalty −3 and damage two were reported. Footwork's GM test armor changed 20→18
+only after phase resolution; health remained three. Both encounters ended.
+Logs contained the initial viewport warning and the two intended action
+rejections, with no additional script/model errors. Automated tests separately
+cover burst cover, automatic pedestrian traces, assisted launcher reloads and
+interrupted operations; those are not claimed as live checks in this record.
