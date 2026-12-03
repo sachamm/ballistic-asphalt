@@ -695,3 +695,10 @@ on oil checks 2d6 against seven, retaining prone position on failure. Burning oi
 causes one personal injury at turn end, including stationary/prone pedestrians,
 and body armor absorbs it normally. Overlapping fields of the same road effect
 check once per entered square or turn, rather than multiplying the same exposure.
+
+Vehicle crew assignments reserve construction space; they do not place an
+on-foot character inside the armor. A separately represented pedestrian is
+excluded from assigned-vehicle interior damage, fire, vault occupant damage,
+driver bonuses and controls (Classic pp. 29, 43–45). Known on-foot state persists
+across encounters until boarding changes it. Legacy assignments without an
+on-foot representation retain their existing seated interpretation.

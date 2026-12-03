@@ -211,6 +211,14 @@ test("incapacitation cancels a pedestrian's pending stand instead of later raisi
   for(let i=0;i<5;i++)await command("next");assert.equal(p.system.pedestrian.prone,true);
 });
 
+test("crew represented outside a vehicle neither take its interior/fire damage nor remotely steer it",async()=>{
+  const p=driver("Outside driver"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);token(p,500,500,0);token(a,0,400,0);canvas.scene=scene;await command("start");
+  a.system.armor.front.value=0;await command("damage",a,{side:"front",amount:4});assert.equal(p.system.health.value,3);assert.equal(a.system.armor.rear.value,16);
+  a.system.speed=30;await assert.rejects(command("move",a,{kind:"bend",angle:15,distance:1}),/driverless/);
+  a.system.speed=0;a.system.burning=true;saved.phase=5;await command("next");assert.equal(p.system.health.value,3);
+  await command("end");await command("start");await assert.rejects(command("speed",a,{speed:5}),/on foot/);
+});
+
 test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);
   assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build"});

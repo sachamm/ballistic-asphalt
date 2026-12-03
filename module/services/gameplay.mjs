@@ -26,7 +26,7 @@ import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot} from "../rules/pedestrians.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -67,12 +67,18 @@ function requireEncounter(actor, state) {
   if (!state.active || !state.participants.includes(actor.uuid)) throw new Error("Start an encounter including this vehicle first.");
   if (actor.system.destroyed) throw new Error("This vehicle is destroyed.");
 }
+const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
+const occupants=(actor,state)=>actor.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person&&!outsideCrew(person,state));
+function vehicleDriver(actor,state) {
+  const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
+  return person&&!outsideCrew(person,state)?person:undefined;
+}
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const person = member ? game.actors.get(member.actorId) : undefined;
   if (!person || person.type !== "driver") throw new Error("Assign an appropriate crew member first.");
   if (person.system.health.value < 2) throw new Error("This crew member cannot act.");
-  if(encounter().active&&encounter().participants.includes(person.uuid)&&person.system.onFoot!==false)throw new Error("This crew member is on foot.");
+  if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
   return person;
 }
 const localState = (actor,state) => actor.system.turnState.phase === phaseKey(state) ? clone(actor.system.turnState) : {
@@ -258,7 +264,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
-    const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
+    const driver=vehicleDriver(actor,state);
     const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
     let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
     if (crash.followup === true) {
@@ -296,7 +302,7 @@ async function damageVehicle(actor, hit, state) {
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = data.crew.map(member => game.actors.get(member.actorId)).filter(Boolean).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+person.system.bodyArmor.value,mortal:true,impactProtection:protectedCrew(installed,person.id)}));
+  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+person.system.bodyArmor.value,mortal:true,impactProtection:protectedCrew(installed,person.id)}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -341,8 +347,8 @@ async function damageVehicle(actor, hit, state) {
   if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
   await refreshHandlingEquipment(actor);
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
-  const driver = data.crew.find(member => member.role === "driver");
-  const control=hazard&&driver&&game.actors.get(driver.actorId)?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
+  const driver=vehicleDriver(actor,state);
+  const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${control?`; ${control}`:""}`;
 }
 
@@ -390,7 +396,7 @@ async function startEncounter(user) {
     await finishGuardOperations(actor,state,{reset:true});
     await finishTurretOperations(actor,state,{reset:true});
     await refreshHandlingEquipment(actor);
-    const driverId=actor.system.crew.find(member=>member.role==="driver")?.actorId,driver=game.actors.get(driverId),awake=driver?.type==="driver"&&driver.system.health.value>=2&&!actors.some(person=>person.type==="driver"&&person.uuid===driver.uuid);
+    const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
     const ability=awake?driverAbility(actor,driver):{skill:0,penalty:0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
     const reflex = awake?reflexBonus((await roll("1d6")).total,ability.skill):0;
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty})});
@@ -436,7 +442,7 @@ async function advancePhase(user,payload) {
       continue;
     }
     await settleDependents(actor);
-    const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember && game.actors.get(driverMember.actorId);
+    const driver=vehicleDriver(actor,state);
     const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
@@ -446,7 +452,7 @@ async function advancePhase(user,payload) {
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
-      for(const member of actor.system.crew) {const person=game.actors.get(member.actorId);if(person)await injurePerson(person,1,state,{cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded});}
+      for(const person of occupants(actor,state))await injurePerson(person,1,state,{cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded});
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
@@ -583,7 +589,7 @@ export async function execute({action,actorUuid,payload={}},user) {
     if(wheelDisabled(actor)&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
     const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
     if(local.crash&&(!(local.crash.notBefore>phaseStamp(state))||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
-    const driverMember=actor.system.crew.find(member=>member.role==="driver"),driver=driverMember&&game.actors.get(driverMember.actorId);
+    const driver=vehicleDriver(actor,state);
     if((!driver||driver.system.health.value<2)&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
     for(const uuid of state.participants) {
       const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
@@ -691,7 +697,7 @@ async function updateTires(actor,tires,state,heading) {
   await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
-    const member=actor.system.crew.find(member=>member.role==="driver"),person=member&&game.actors.get(member.actorId);
+    const person=vehicleDriver(actor,state);
     const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
     if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
@@ -780,7 +786,7 @@ async function resolveCrash(actor,payload,state,user) {
     const dice=ramDice(Math.abs(actor.system.speed));
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
     await damageVehicle(actor,{side:"top",amount:Math.floor(damage*damageModifier(designFor(actor).weight)),collision:true},state);
-    for(const member of actor.system.crew){const person=game.actors.get(member.actorId);if(person)await injurePerson(person,1,state,{bypassArmor:true,cause:"vault landing"});}
+    for(const person of occupants(actor,state))await injurePerson(person,1,state,{bypassArmor:true,cause:"vault landing"});
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
   await actor.update({"system.turnState.special":null});
