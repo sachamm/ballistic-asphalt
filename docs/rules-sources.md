@@ -429,3 +429,9 @@ Tire-only losses retain their existing consequences. Off-road travel suppresses
 the HC bonus, not the separately stated wheel-loss benefit. Missing-wheel
 immobilization and thirty-mph coasting still apply. Multiple controllers do not
 stack, and cargo or disabled controllers provide neither benefit.
+
+The per-turn fire procedure reduces components that have damage-point ratings.
+An installed/disabled marker on unrated hardware is not a one-DP specification:
+ordinary fire does not erase that equipment after one turn. Explicit dependencies
+(plant loss, front armor loss) still operate, and an explosion disables all Items.
+This also corrects the earlier status markers on suppressants and turret mounts.

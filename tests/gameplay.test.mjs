@@ -190,6 +190,14 @@ test("adaptive suspension wheel loss uses normal D6 checks while still immobiliz
   await assert.rejects(command("speed",a,{speed:5}),/Missing wheels/);
 });
 
+test("ordinary fire erodes rated components without treating hardware status markers as one DP",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);
+  await command("preset",a,{preset:"rollCage"});await command("preset",a,{preset:"activeSuspension"});await command("build",a);await command("start");
+  const frame=a.items.find(item=>item.system.kind==="rollCage"),controller=a.items.find(item=>item.system.kind==="activeSuspension"),plant=a.items.find(item=>item.system.kind==="plant");
+  a.system.burning=true;saved.phase=5;await command("next");
+  assert.equal(plant.system.durability.value,9);assert.equal(frame.system.durability.value,1);assert.equal(controller.system.durability.value,1);assert.equal(a.system.handlingClass,4);
+});
+
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   car.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
