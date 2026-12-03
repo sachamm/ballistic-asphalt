@@ -97,6 +97,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors];
+  if(items.some(item=>(item.system??item).personal&&(item.system??item).location!=="cargo"))errors.push("Assign carried personal weapons to character loadouts, rather than vehicle mounts.");
   const actuatedGuards=[];
   for(const item of items.filter(item=>(item.system??item).kind==="guardActuator"&&(item.system??item).location!=="cargo")) {
     const data=item.system??item;

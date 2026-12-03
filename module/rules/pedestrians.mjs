@@ -29,6 +29,7 @@ export function pedestrianAllowance(system,state) {
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
 export function choosePace(system,{pace,speed},state) {
   choice(pace,PEDESTRIAN_PACES,"pace");const data=system.pedestrian??{};
+  if(system.lastFired===`${state.id}:${state.turn}`&&["run","sprint","crawl"].includes(pace))throw new Error("Movement resumes next turn after firing.");
   if(data.standingUntil>phaseStamp(state))throw new Error("Finish standing up before choosing a pace.");
   if(pedestrianSpent(system,state)>0)throw new Error("Choose pace before moving in this phase.");
   if(resting(data)&&pace!=="rest")throw new Error("Finish the required rest before acting again.");

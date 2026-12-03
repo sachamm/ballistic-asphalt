@@ -84,6 +84,7 @@ function equipmentFields() {
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
+    personal:flag(),ge:number({min:0}),
     capacity: count(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),
@@ -95,6 +96,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
       ...equipmentFields(), damage: new StringField({initial: "1d6"}), ammunition: resource(),
+      vehicleEffect:new StringField({initial:"none",choices:["none","half","full"]}),doubleBarrel:flag(),
       magazines:new ArrayField(new SchemaField({id:text(),ammunition:resource()})),
       selectedMagazine:text(),magazineSwitch:flag(),disposable:flag(),
       magazineOrder:new ArrayField(new StringField({blank:true})),

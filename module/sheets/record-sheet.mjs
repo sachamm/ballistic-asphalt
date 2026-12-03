@@ -15,6 +15,8 @@ import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {personalLoad} from "../rules/personal-equipment.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -111,6 +113,10 @@ function recordSheet(Base) {
         dropProne: function() {return this._command("dropProne");},
         standUp: function() {return this._command("standUp");},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
+        setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset")});},
+        buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset")});},
+        removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},
+        personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,targetType:this._input("personalTarget"),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,barrels:this._input("personalBarrels",true),modifier:this._input("personalModifier",true)});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
         board: function() {return this._command("board",this._boardingInput());},
@@ -233,6 +239,7 @@ function recordSheet(Base) {
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
+      const personalItem=document.documentName==="Item"&&document.system.personal;
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
       const burst=document.type==="weapon"?burstSpecification(document.system):null;
       const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","ramplate","wheelguard"].includes(document.system.kind);
@@ -250,9 +257,10 @@ function recordSheet(Base) {
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
-        hardwareStatus:configurationRecord?(document.system.durability.value>0?"Installed":"Disabled"):null,
+        hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,
+        personalItem,
         bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
-        groups: (groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
+        groups: (personalItem?[{label:"Personal equipment",rows:[["cost","Unloaded price","number",0,"any"],["ge","Bulk (GE)","number",0,0.5],["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]},{label:"BA.Ammunition",rows:resourceRows("ammunition")}]:groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
@@ -283,6 +291,9 @@ function recordSheet(Base) {
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
+        personalLoad:document.type==="driver"?personalLoad(document.items.contents):0,
+        personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.ge} GE · $${item.system.cost+item.system.ammunition.max*item.system.ammoCost} loaded`})),
+        personalEquipment:document.type==="driver"?document.items.filter(item=>item.system.personal).map(item=>({id:item.id,name:item.name,ge:item.system.ge,ammo:item.system.ammunition?.value,max:item.system.ammunition?.max,weapon:item.type==="weapon",ready:item.system.durability.value>0,doubleBarrel:item.system.doubleBarrel})):[],
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
@@ -322,7 +333,7 @@ function recordSheet(Base) {
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
         design:vehicle?document.system.design:null,
-        weapon:document.documentName==="Item"&&document.type==="weapon", resourcesLocked:state.active&&!game.user.isGM,
+        weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM,
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
       };
     }

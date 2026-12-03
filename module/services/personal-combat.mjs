@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed} from "../rules/combat.mjs";
+import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
+import {pedestrianSpeed,pedestrianTarget,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
+import {finite,choice} from "../rules/validation.mjs";
+import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
+import {vehicleFamily} from "../rules/vehicles.mjs";
+import {exposedTurret} from "../rules/turrets.mjs";
+const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
+export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
+  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  if(actor.system.health.value<2)throw new Error("This character cannot act.");
+  const ped=actor.system.pedestrian??{};
+  if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
+  if(personalLoad(actor.items.contents)>6)throw new Error("Reduce this loadout to six GE before firing.");
+  const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  let carrier,role;
+  if(foot) {
+    if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter first.");
+    if(["sprint","crawl"].includes(ped.pace))throw new Error("Sprinting or crawling characters cannot fire.");
+  } else {
+    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
+    if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before firing a hand weapon from it.");
+    carrier=vehicles[0];role=carrier.system.crew.find(member=>member.actorId===actor.id).role;
+    if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+  }
+  const weapon=actor.items.get(payload.itemId),data=weapon?.system;
+  if(weapon?.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")throw new Error("Choose a supported personal weapon.");
+  if((data.quantity??1)!==1)throw new Error("Use individual weapon records.");
+  if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))throw new Error("Use a whole number or Nd6 damage formula.");
+  const barrels=data.doubleBarrel?finite(payload.barrels??1,"Barrels",{min:1,max:2,integer:true}):1;
+  spendShot({ammunition:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
+  if(data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
+  await assertMovementComplete(state);
+  const source=await tokenFor(carrier??actor,carrier?undefined:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
+  const person=target.actor.type==="driver",posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
+  if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
+  const part=choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret"],"target part");
+  const first=tokenPose(source).pose,second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
+  if(range>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
+  if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(first,second,choice(payload.firingSide??"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
+  const origin={x:first.x*tokenPose(source).scale,y:first.y*tokenPose(source).scale},destination={x:second.x*tokenPose(source).scale,y:second.y*tokenPose(source).scale};
+  if(CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
+  const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
+  for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
+    const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
+    if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the firing line.`);
+  }
+  const side=person?"front":choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
+  if(!person&&part!=="turret"&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
+  const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
+  if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
+  const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
+  const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const local=carrier?localState(carrier,state):{};
+  if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
+  const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
+  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,visibility:-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&part!=="turret"&&!inArc(second,first,side)?-2:0)});
+  const automaticHit=!person&&range<1&&targetSpeed===0;
+  const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
+  let amount=0,damage;
+  if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);amount=personalDamage(damage.total,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit});}
+  await weapon.update({"system.ammunition.value":data.ammunition.value-barrels,"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
+  if(result.hit&&amount>0){state.pending.push({actorUuid:target.actor.uuid,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",amount,dice:damage.dice,travelHeading:target.rotation});await saveEncounter(state);}
+  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`;
+}

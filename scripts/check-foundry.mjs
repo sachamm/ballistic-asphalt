@@ -13,7 +13,8 @@ const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",
 assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
-for(const preset of Object.values(PRESETS)) {
+const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
+for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS)]) {
   const Model=preset.type==="weapon"?WeaponData:ComponentData;
   const record=new Model(preset.system);
   assert.equal(record.validate(),true,`${preset.name} must validate`);

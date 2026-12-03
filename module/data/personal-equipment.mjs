@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Numeric profiles: Classic (2014), p. 47. Names and presentation are original.
+const weapon=(name,ge,damage,toHit,cost,shots,ammoCost,vehicleEffect="none",extras={})=>({
+  name,type:"weapon",img:"systems/ballistic-asphalt/assets/weapon.svg",
+  flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},
+  system:{personal:true,kind:"personalWeapon",ge,damage,toHit,cost,ammunition:{value:shots,max:shots},ammoCost,vehicleEffect,maxRange:20,durability:{value:1,max:1},...extras}
+});
+export const PERSONAL_PRESETS={
+  smg:weapon("Compact automatic carbine",2,"1d6",6,250,10,12,"half"),
+  rifle:weapon("Three-point sporting rifle",2,"3",7,120,20,1),
+  antiVehicleRifle:weapon("One-die anti-armor rifle",3,"1d6",8,600,10,5,"full"),
+  heavyAntiVehicleRifle:weapon("Heavy anti-armor rifle",4,"1d6+3",8,800,10,10,"full"),
+  assaultRifle:weapon("Automatic infantry rifle",3,"1d6+1",7,400,10,15,"half"),
+  shotgun:weapon("Two-point shotgun",2,"2",6,120,10,1),
+  doubleShotgun:weapon("Dual-barrel shotgun",3,"2",6,200,10,1,"none",{doubleBarrel:true}),
+  heavyPistol:weapon("Two-point service pistol",1,"2",7,100,8,1),
+  lightPistol:weapon("One-point pocket pistol",1,"1",8,75,8,1),
+  machinePistol:weapon("Compact automatic pistol",1,"1d6-2",7,250,6,12,"half"),
+  lightAntiTank:weapon("Disposable two-die anti-armor tube",2,"2d6",8,500,1,0,"full",{disposable:true}),
+  compactAntiTank:weapon("Disposable one-die anti-armor tube",1,"1d6",8,200,1,0,"full",{disposable:true}),
+  bazooka:weapon("Reusable three-die anti-armor tube",4,"3d6",8,1500,1,50,"full")
+};

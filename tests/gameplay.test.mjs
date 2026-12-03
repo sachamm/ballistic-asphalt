@@ -132,6 +132,54 @@ test("ownership and GM authority apply before mutation",async()=>{
   game.user=owner;await assert.rejects(execute({action:"build",actorUuid:car.uuid},owner),/active GM/);
 });
 
+test("personal loadout setup and paid purchases enforce bulk, money and ownership",async()=>{
+  const p=driver("Personal kit");game.actors.push(p);p.system.campaign={funds:500,log:[]};
+  await command("setupPersonal",p,{preset:"smg"});assert.equal(p.items[0].system.ammunition.value,10);assert.equal(p.system.campaign.funds,500);
+  await command("buyPersonal",p,{preset:"rifle"});assert.equal(p.system.campaign.funds,360);assert.equal(p.system.campaign.log[0].amount,-140);
+  await assert.rejects(command("buyPersonal",p,{preset:"heavyAntiVehicleRifle"}),/six-GE/);assert.equal(p.system.campaign.funds,360);
+  await command("removePersonal",p,{itemId:p.items[0].id});assert.equal(p.items.length,1);assert.equal(p.system.campaign.funds,360);
+  await assert.rejects(command("buyPersonal",p,{preset:"bazooka"}),/Insufficient/);
+  await assert.rejects(execute({action:"setupPersonal",actorUuid:p.uuid,payload:{preset:"rifle"}},observer),/Own/);
+  token(p,0,400,0);canvas.scene=scene;await command("start");await assert.rejects(command("removePersonal",p,{itemId:p.items[0].id}),/between encounters/);
+});
+
+test("personal gunfire uses personal skill, queues injury and prevents further movement or firing",async()=>{
+  const p=driver("Personal firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=2;game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"rifle"});const weapon=p.items[0];await command("start");
+  const report=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});assert.match(report,/"skill":-2/);assert.match(report,/"computer":0/);assert.equal(q.system.health.value,3);assert.equal(weapon.system.ammunition.value,19);
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid}),/already fired/);
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:10}),/next turn/);
+  await command("next");assert.equal(q.system.bodyArmor.value,0);assert.equal(q.system.health.value,2);
+});
+
+test("dual-barrel personal fire spends two shells and records four points of damage",async()=>{
+  const p=driver("Shotgun user"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=10;game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"doubleShotgun"});const weapon=p.items[0];await command("start");
+  weapon.system.ammunition.value=1;await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,barrels:2}),/enough shells/);assert.equal(p.system.lastFired,"");
+  weapon.system.ammunition.value=10;await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,barrels:2,modifier:10});assert.equal(weapon.system.ammunition.value,8);assert.equal(saved.pending[0].amount,4);await command("next");assert.equal(q.system.bodyArmor.value,6);
+});
+
+for(const condition of ["sprint","crawl","standing","boarding","range","wall","cover"])test(`personal fire rejects ${condition} without spending ammunition`,async()=>{
+  const p=driver("Firer"),q=driver("Target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);const source=token(p,0,400,0),target=token(q,0,0,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"lightPistol"});const weapon=p.items[0];await command("start");
+  if(condition==="sprint")p.system.pedestrian.pace="sprint";
+  if(condition==="crawl")Object.assign(p.system.pedestrian,{pace:"crawl",prone:true});
+  if(condition==="standing")p.system.pedestrian.standingUntil=10;
+  if(condition==="boarding")p.system.boarding={encounter:saved.id};
+  if(condition==="range")source.y=3000;
+  if(condition==="wall")CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  if(condition==="cover")q.system.pedestrian.cover="safe";
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid}),/cannot fire|Finish|maximum range|wall|protected/);assert.equal(weapon.system.ammunition.value,8);assert.equal(p.system.lastFired,"");
+});
+
+for(const [part,close,expected] of [["body",false,0],["body",true,1],["tire",false,3]])test(`personal rifle versus ${part}, point blank ${close} applies ${expected} damage`,async()=>{
+  const p=driver("Firer"),q=driver("Driver"),b=vehicle("Target car",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);const source=token(p,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("setupPersonal",p,{preset:"rifle"});const weapon=p.items[0];await command("start");if(close)source.y=100;
+  await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:part,modifier:10});assert.equal(saved.pending[0]?.amount??0,expected);await command("next");assert.equal(part==="tire"?b.system.tires[0].value:b.system.armor.front.value,(part==="tire"?9:20)-expected);
+});
+
+test("seated personal fire uses side arcs and shares the vehicle crew firing action",async()=>{
+  const p=driver("Seated firer"),q=driver("Foot target"),a=vehicle("Occupied car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=10;game.actors.push(p,q,a);token(a,400,400,0);const target=token(q,0,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"rifle"});const weapon=p.items[0],mounted=await gun(a);await command("start");
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,firingSide:"right"}),/side arc/);assert.equal(weapon.system.ammunition.value,20);
+  await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,firingSide:"left",modifier:10});await assert.rejects(command("attack",a,{itemId:mounted.id,person:p.id,targetUuid:target.uuid}),/already fired/);await command("next");assert.equal(q.system.bodyArmor.value,7);
+});
+
 test("personal injury records the zero-DP clock and distinguishes overkill death",async()=>{
   const p=driver("Casualty");game.actors.push(p);saved={...saved,active:true,id:"medical",turn:2,phase:3};p.system.bodyArmor.value=2;
   await command("injurePerson",p,{amount:5});assert.equal(p.system.health.value,0);assert.equal(p.system.bodyArmor.value,0);assert.deepEqual(p.system.medical.injury,{encounter:"medical",at:7});

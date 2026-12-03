@@ -784,3 +784,29 @@ Each pod rocket retains its own burst, while vehicle handling still receives one
 combined direct-damage hazard. Reports include actual burst dice. Multi-person
 area sweeps and their defender-selected victims, grenade effects and mine burst
 interactions remain separate TODO work; these are not inferred from this profile.
+## Personal firearms and carried loadouts
+
+Classic (2014), rendered pp. 25, 34, 41, 44–45 and 47 supply hand-weapon arcs,
+twenty-inch range, personal skill, firing restrictions and the numeric firearm
+profiles. Thirteen ordinary firearms now have independently named presets in
+character loadouts. Prices distinguish the unloaded weapon from its initial
+ammunition. Setup does not debit funds; an explicit campaign purchase does.
+Six GE limits additions and firing; records remain individual weapons. The
+one-point availability marker is not an invented weapon DP rating. Vehicle
+mounts reject personal weapons; reserved crew can fire their own carried weapons.
+
+Untrained personal fire uses −2 (p. 41), with the existing −2 wound adjustment.
+It uses no aiming-computer bonus. Moving drivers suffer −3 and other moving
+occupants −1. Occupants fire through left/right arcs; cycle drivers and on-foot
+characters have full arcs. Firing shares the character's vehicle-weapon action,
+stops on-foot movement for the turn and is unavailable during sprinting,
+crawling, standing, mandatory rest or boarding. Phase-end injury retains body
+armor and the minimum one-point personal hit.
+
+Tires take full hand-weapon damage. Other vehicle components use the explicitly
+stored none/half/full profile; half damage rounds down as this implementation's
+stated interpretation of the otherwise unspecified fraction. A stationary
+vehicle within one inch is hit automatically, for at least one point. The
+dual-barrel shotgun chooses one or two shells, dealing two or four points.
+Personal reloads, power packs, grenades, melee and protective gear remain separate
+work; unsupported effects are not exposed as functional presets.
