@@ -341,3 +341,22 @@ Comparing raw versus adjusted reflexes, exact ties, duplicate driving assignment
 driver replacement, personal/family modifiers, fractional/interrupt scheduling
 and their authority/UI contracts remain open. Neither the stored bonus nor the
 new recorded total is silently used to impose an unapproved tie order.
+
+All 592 tests, source/originality and installed-core checks passed. Engineering
+review approved the unchanged roll mechanics and corrected a presenter validation
+edge: inconsistent totals, bonuses or modifier components now use the unreadable
+fallback. Actual Foundry 14.370 tested the exact `6d57131` archive with ordinary
+dice. A fresh attributed run produced 2 + 0 = 2 / bonus zero and 5 + 2 = 7 / bonus
+two; an unavailable driver had no die field. The check survived phase advancement
+and a separately identified non-GM reconnect, including matching public chat.
+Legacy bonus one retained absent dice, and an opaque version-two payload remained
+unchanged. Original Actors were unchanged; post-cleanup readbacks verified the
+exact original encounter and active/viewed scene on both clients, with no probe
+Actors, Scenes or global state left.
+
+An earlier fresh fixture produced 3 + 0 and 6 + 2 with the expected bonuses; its
+result file lacked explicit client-identity attribution and post-cleanup readback.
+It remains separate as `reflex-live-results-initial.json`. The stronger complete
+record is `reflex-live-results.json`; no historical command was retried or rerolled.
+The source fixture and new presentation retain their narrow approval; sourcewide
+movement scheduling and ordinary play remain open.

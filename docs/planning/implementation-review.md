@@ -214,3 +214,22 @@ coverage and untested encounter branches remain qualified. The separate general
 matrix passed again with no page errors; further GM/owner consecutive Space
 checks retained visible focus through saves. See
 [the verification record](../sheet-verification.md#native-checkbox-targets).
+
+## Reflex evidence review
+
+The source reviewer approved eighteen selected die/skill/handling-bonus examples
+and preserving the distinction between a rolled total and its handling bonus.
+It explicitly withheld raw-versus-adjusted timing comparison, exact ties and
+complete movement ordering; alternating increments remain discretionary.
+Engineering review approved preservation, no-roll/legacy handling and the same
+conditional die usage, after correcting presenter arithmetic/component validation.
+All 592 tests plus source, installed-core and originality checks passed.
+
+The exact archive's ordinary-dice checks matched the selected numeric cases,
+preserved phase state and future/legacy payloads, and delivered matching saved
+evidence/chat after an identified non-GM reconnect. Final review confirmed the
+post-cleanup readbacks. The initial less-attributed probe remains separate.
+Accessibility review approved 72 variant cells and 480 render observations with
+explicit viewport/visibility and no recorded regressions. English-only copy,
+screen-reader announcements, full movement-order authority and P2 guarantees
+remain outside this approval. See [the audit](../rule-audit.md#selected-reflex-evidence).

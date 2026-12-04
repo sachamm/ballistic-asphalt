@@ -18,10 +18,12 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `d3c58df2db3b2c61b46f2762b92c9e390291db96` | `db4ddbb96d536b2c3fef4484f7ed5fb7a95860f887c39491f0d1e5c4129740ce` | `08a816bda48636abd3c6a5c7a2f6d1e63867a3cf827e2145f57235e0831b69a1` |
 | `d1e71f968a939c2fc1d29127b0334b898f6433cd` | `a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734` | `0d043510e2d9c8904591af5e527560dda75d53ecaec7a5c894d00937a448d2ab` |
 | `be0088701c4dcf183f11a238a44e2f002ee028f5` | `c1777dbe63f8ed877aa4839c70214314219c630b762fea492fa886628338a164` | `71e987a06fc325edb8e9529e0f65053de4e2c8a9a4052d6d9f12656e904b7036` |
+| `6d5713150f870e76cb1c58dc52b4846c2f0d912e` | `10697fa7cc880e63dffede7e148191ca7dce9c88218598569ca8e9429135b43f` | `ef2f4bceaf5412205fddf4058cd22c73fe297f9453bda0fa55f5787388e47f45` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
-matched all 87 ZIP entries with no additional files. No public release, update
+matched its ZIP entries with no additional files: 87 in the earlier archives,
+88 after adding the reflex-evidence presenter. No public release, update
 channel or version change was made. These are bounded archive smoke tests, not
 full release, upgrade or ordinary-duel acceptance.
 
@@ -33,7 +35,7 @@ removed and the same archive server started. No campaign runtime was used.
 
 Four ordinary subtypes (vehicle, driver, weapon, component) × three audiences
 (GM, owner permission 3, observer permission 2) × two local themes × two text
-sizes = 48 distinct cells per archive. Editable fixtures run between encounters.
+sizes = 48 distinct baseline cells. Editable fixtures run between encounters.
 Each has a long name, multiline notes and an unbroken word. Text-size overrides
 are 14/28px, with 1.5 line height, 0.12em letter and 0.16em word spacing, and
 paragraph spacing. They are not browser zoom. Computed attached-body and notes
@@ -76,6 +78,21 @@ The fourth archive enlarges native checkbox labels. The same 48-cell general
 matrix and 320 local renders passed again at explicitly recorded 1280 × 900
 viewports, with zero page errors, layout failures or close updates. Earlier third-
 archive data is retained as `sheet-matrix-d1e71f9-results.json`.
+
+The reflex-evidence archive adds two vehicle variants to the baseline: absent
+historical evidence, a fixed valid version-one record, and an opaque future
+version-two record now have separate vehicle fixtures. Together with driver,
+weapon and component, these form 72 cells. All explicitly record visible
+1280 × 900 viewports. Across 48 editable cells, 240 partial plus 240 full renders
+preserve notes, focus/selection, disclosures, action values and scroll. There are
+no recorded errors, horizontal overflow, close updates or small buttons. The
+presenter distinguishes recorded, missing, no-roll and unsupported states without
+reconstructing dice. Actual available/no-roll driver states and identified player
+reconnect are separately covered in [the reflex audit](rule-audit.md#selected-reflex-evidence).
+Independent accessibility review approved this bounded presentation matrix.
+Earlier checkbox-archive data is retained as `sheet-matrix-be00887-results.json`.
+The latest raw `sheet-matrix-results.json` identifies `6d57131`; new copy remains
+English-only and has not undergone screen-reader announcement testing.
 
 Sixteen representative images from the first archive and two corrected component
 images were captured. Selected light/dark top/bottom images were inspected;
