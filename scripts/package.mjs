@@ -11,7 +11,7 @@ if(execFileSync("git",["status","--porcelain"],{cwd:root,encoding:"utf8"}).trim(
 const commit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim();
 const entries=[];
 async function collect(path){for(const entry of await readdir(resolve(root,path),{withFileTypes:true})){const name=`${path}/${entry.name}`;if(entry.isSymbolicLink())throw new Error(`Package input is a link: ${name}`);if(entry.isDirectory())await collect(name);else entries.push(name);}}
-entries.push("system.json","ballistic-asphalt.mjs","LICENSE","README.md","CHANGELOG.md","docs/quick-start.md","docs/licensing.md");
+entries.push("system.json","ballistic-asphalt.mjs","LICENSE","README.md","CHANGELOG.md","docs/quick-start.md","docs/licensing.md","docs/trip-mass.md");
 for(const directory of ["module","templates","styles","lang","assets"])await collect(directory);
 entries.sort();
 const local=[],central=[];let offset=0;

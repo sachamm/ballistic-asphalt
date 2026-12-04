@@ -17,6 +17,7 @@ for(const [name,data]of runtime) {
 }
 for(const name of source.keys())if(prohibitedReleasePath(name))throw new Error(`Prohibited source entry: ${name}`);
 for(const name of ["system.json","LICENSE","docs/licensing.md"])if(!runtime.has(name))throw new Error(`Missing required release file: ${name}`);
+if(runtime.has("module/rules/trip-mass.mjs")&&!runtime.has("docs/trip-mass.md"))throw new Error("Missing packaged departure-mass guide linked from the quick start.");
 for(const name of ["scripts/package.mjs","scripts/archive.mjs","scripts/check.mjs"])if(!source.has(prefix+name))throw new Error(`Missing corresponding build/check source: ${name}`);
 if(!runtime.get("LICENSE").toString().includes("GNU GENERAL PUBLIC LICENSE"))throw new Error("Missing GPL license text.");
 const manifest=JSON.parse(runtime.get("system.json"));
