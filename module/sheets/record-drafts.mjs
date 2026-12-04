@@ -15,9 +15,10 @@ export class RecordDrafts {
     if(Object.is(draft.value,saved)&&!(this.pending.has(name)&&!Object.is(this.pending.get(name),draft.value))){this.entries.delete(name);return {value:saved,conflict:false};}
     return {value:draft.value,conflict:!Object.is(saved,draft.base)&&!(this.pending.has(name)&&Object.is(saved,this.pending.get(name)))};
   }
-  changes(read) {
+  changes(read,permitted=()=>true) {
     const changes={},conflicts=[];
     for(const [name]of this.entries) {
+      if(!permitted(name))continue;
       const projected=this.project(name,read(name));
       if(projected.conflict)conflicts.push(name);
       else if(this.entries.has(name))changes[name]=projected.value;

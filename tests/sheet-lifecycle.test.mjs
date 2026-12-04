@@ -11,7 +11,8 @@ class BaseSheet {
   async _preRender(){}
   async render(){this.events.push("rendered");return this._onRender({},{});}
   _processFormData(event,form,formData){return formData.object;}
-  async _processSubmitData(event,form,patch){this.savedPatches??=[];this.savedPatches.push(structuredClone(patch));const gate=this.waitForSave;this.waitForSave=undefined;await gate;if(this.cancelSave)return {};const apply=(target,data)=>{for(const [key,value]of Object.entries(data)){if(value&&typeof value==="object")apply(target[key]??={},value);else target[key]=value;}};apply(this.document,patch);return {updated:this.document};}
+  _prepareSubmitData(event,form,formData){const patch=this._processFormData(event,form,formData);this.document.validate?.({changes:patch});return patch;}
+  async _processSubmitData(event,form,patch){this.savedPatches??=[];this.savedPatches.push(structuredClone(patch));const gate=this.waitForSave;this.waitForSave=undefined;await gate;if(this.rejectSave)throw this.rejectSave;if(this.cancelSave)return {};const apply=(target,data)=>{for(const [key,value]of Object.entries(data)){if(value&&typeof value==="object")apply(target[key]??={},value);else target[key]=value;}};apply(this.document,patch);return {updated:this.document};}
 }
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object),expandObject:flat=>{const result={};for(const [path,value]of Object.entries(flat)){const parts=path.split(".");let target=result;for(const part of parts.slice(0,-1))target=target[part]??={};target[parts.at(-1)]=value;}return result;}}};
 globalThis.game={i18n:{localize:key=>key}};
@@ -65,8 +66,8 @@ test("disabled action selectors show rendered state rather than an older cached 
 
 test("named form fields submit only current permitted edits and block conflicting remote state",async()=>{
   const sheet=new BallisticActorSheet(),speed=new EventTarget(),name=new EventTarget();
-  Object.assign(speed,{name:"system.speed",type:"number",value:"10",closest:()=>null,setCustomValidity:()=>{}});
-  Object.assign(name,{name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});
+  Object.assign(speed,{dataset:{},name:"system.speed",type:"number",value:"10",closest:()=>null,setCustomValidity:()=>{}});
+  Object.assign(name,{dataset:{},name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});
   sheet.document={name:"Original",system:{speed:10}};sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[speed,name]:[],querySelector:()=>null};
   await sheet._onRender({},{});speed.value="15";speed.dispatchEvent(new Event("input"));
   const submit=()=>sheet._processFormData(null,sheet.element,{object:{name:"Original","system.speed":Number(speed.value)}});
@@ -84,7 +85,7 @@ test("a failed save keeps the sheet open and restores its control bindings",asyn
   assert.equal(sheet._controlListeners.signal.aborted,false);input.value="1";input.dispatchEvent(new Event("input"));assert.equal(sheet._controlValues.get("distance"),"1");
 });
 
-function namedFixture(){const sheet=new BallisticActorSheet(),input=new EventTarget();Object.assign(input,{name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});sheet.document={name:"Original",system:{}};sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[input]:[],querySelector:()=>null};return {sheet,input};}
+function namedFixture(){const sheet=new BallisticActorSheet(),input=new EventTarget();Object.assign(input,{dataset:{},name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});sheet.document={name:"Original",system:{}};sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[input]:[],querySelector:()=>null};return {sheet,input};}
 test("typing and then reverting a visible field removes the abandoned draft",async()=>{
   const {sheet,input}=namedFixture();await sheet._onRender({},{});
   input.value="First";input.dispatchEvent(new Event("input"));input.value="Original";input.dispatchEvent(new Event("input"));
@@ -113,4 +114,77 @@ test("a canonical no-op is acknowledged even when Foundry returns no updated doc
 test("an unsatisfied canceled save rejects and retains local intent",async()=>{
   const {sheet,input}=namedFixture();sheet.cancelSave=true;await sheet._onRender({},{});input.value="First";input.dispatchEvent(new Event("input"));
   await assert.rejects(sheet._processSubmitData(null,sheet.element,{name:"First"}),/BA.Drafts.NotSaved/);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"First");
+});
+
+test("failed record saves remain identified through renders and clear only when the edit is saved",async()=>{
+  const {sheet,input}=namedFixture();sheet.cancelSave=true;await sheet._onRender({},{});input.value="First";input.dispatchEvent(new Event("input"));
+  await assert.rejects(sheet._processSubmitData(null,sheet.element,{name:"First"}),/BA.Drafts.NotSaved/);
+  await sheet._preRender({},{});await sheet._onRender({},{});assert.equal(input.value,"First");assert.deepEqual([...sheet._recordSaveErrors],["name"]);
+  sheet.cancelSave=false;await sheet._processSubmitData(null,sheet.element,{name:"First"});assert.equal(sheet.document.name,"First");assert.equal(sheet._recordSaveErrors.size,0);
+});
+
+test("preparation validation failures retain field recovery before any update is attempted",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="First";input.dispatchEvent(new Event("input"));sheet.document.validate=()=>{throw Object.assign(new Error("invalid record"),{getAllFailures:()=>({name:{invalidValue:"First"}})});};
+  assert.throws(()=>sheet._prepareSubmitData(null,sheet.element,{object:{name:"First"}}),/invalid record/);
+  assert.deepEqual([...sheet._recordSaveErrors],["name"]);assert.deepEqual([...sheet._recordInvalidFields],["name"]);assert.equal(sheet.savedPatches,undefined);assert.equal(sheet.document.name,"Original");
+});
+
+test("using a saved value discards only that local edit and cannot submit another draft",async()=>{
+  const {sheet,input}=namedFixture(),other=new EventTarget();Object.assign(other,{dataset:{},name:"system.notes",type:"text",value:"Old note",closest:()=>null,setCustomValidity:()=>{}});sheet.document.system.notes="Old note";
+  sheet.element.querySelectorAll=selector=>selector==="input[name],select[name],textarea[name]"?[input,other]:[];await sheet._onRender({},{});
+  input.value="Draft";input.dispatchEvent(new Event("input"));other.value="New note";other.dispatchEvent(new Event("input"));sheet._recordSaveErrors=new Set(["name"]);
+  await sheet.constructor.DEFAULT_OPTIONS.actions.restoreRecordField.call(sheet,null,{dataset:{field:"name"}});
+  assert.equal(input.value,"Original");assert.equal(other.value,"New note");assert.equal(sheet._recordDrafts.entries.has("name"),false);assert.equal(sheet._recordDrafts.entries.get("system.notes").value,"New note");assert.equal(sheet.savedPatches,undefined);assert.equal(sheet._recordSaveErrors.size,0);
+});
+
+test("queued writes prevent restoring a value until every queued save has settled",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});input.value="First";input.dispatchEvent(new Event("input"));
+  const first=sheet._processSubmitData(null,sheet.element,{name:"First"});await new Promise(resolve=>setImmediate(resolve));input.value="Second";input.dispatchEvent(new Event("input"));const second=sheet._processSubmitData(null,sheet.element,{name:"Second"});
+  assert.equal(sheet._recordSavePending,2);await sheet.constructor.DEFAULT_OPTIONS.actions.restoreRecordField.call(sheet,null,{dataset:{field:"name"}});assert.equal(input.value,"Second");assert.equal(sheet._recordDrafts.entries.get("name").value,"Second");
+  release();await Promise.all([first,second]);assert.equal(sheet._recordSavePending,0);assert.equal(sheet.document.name,"Second");
+});
+
+test("an older acknowledgment does not clear a failed field while a newer edit remains",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});sheet._recordSaveErrors=new Set(["name"]);let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});input.value="First";input.dispatchEvent(new Event("input"));
+  const save=sheet._processSubmitData(null,sheet.element,{name:"First"});await new Promise(resolve=>setImmediate(resolve));input.value="Second";input.dispatchEvent(new Event("input"));release();await save;
+  assert.equal(sheet.document.name,"First");assert.equal(input.value,"Second");assert.deepEqual([...sheet._recordSaveErrors],["name"]);assert.equal(sheet._recordDrafts.entries.get("name").value,"Second");
+});
+
+for(const unavailable of ["ownership","rules"])test(`${unavailable} loss shows authoritative values and permits close without touching quarantined drafts`,async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="Private local edit";input.dispatchEvent(new Event("input"));sheet.document.name="Remote";sheet._recordSaveErrors=new Set(["name"]);
+  if(unavailable==="ownership")sheet.isEditable=false;else sheet._rulesSupported=false;input.disabled=true;
+  await sheet._onRender({},{});assert.equal(input.value,"Remote");assert.equal(sheet._recordDrafts.entries.get("name").value,"Private local edit");
+  await sheet.close();assert.equal(sheet.rendered,false);assert.deepEqual(sheet.events,["closed"]);assert.equal(sheet._recordDrafts.entries.get("name").value,"Private local edit");
+});
+
+test("permission loss before a queued save starts prevents that queued mutation",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet._recordSave=new Promise(resolve=>{release=resolve;});input.value="First";input.dispatchEvent(new Event("input"));
+  const save=sheet._processSubmitData(null,sheet.element,{name:"First"});sheet.isEditable=false;release();await save;
+  assert.equal(sheet.savedPatches,undefined);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"First");assert.equal(sheet._recordSavePending,0);
+});
+
+test("a locked conflicting field cannot trap closing or block saving another permitted edit",async()=>{
+  const {sheet,input}=namedFixture(),speed=new EventTarget();Object.assign(speed,{dataset:{},name:"system.speed",type:"number",value:"10",closest:()=>null,setCustomValidity:()=>{}});sheet.document.system.speed=10;sheet.element.querySelectorAll=selector=>selector==="input[name],select[name],textarea[name]"?[input,speed]:[];await sheet._onRender({},{});
+  speed.value="15";speed.dispatchEvent(new Event("input"));sheet.document.system.speed=20;speed.disabled=true;await sheet._onRender({},{});assert.equal(speed.value,20);
+  input.value="New name";input.dispatchEvent(new Event("input"));assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"New name","system.speed":20}}),{name:"New name"});await sheet._processSubmitData(null,sheet.element,{name:"New name"});assert.equal(sheet.document.name,"New name");assert.equal(sheet.document.system.speed,20);assert.deepEqual(sheet._recordDrafts.entries.get("system.speed"),{base:10,value:15});
+  await sheet.close();assert.equal(sheet.rendered,false);assert.deepEqual(sheet._recordDrafts.entries.get("system.speed"),{base:10,value:15});
+});
+
+test("a native-invalid edit receives persistent recovery when close is rejected",async()=>{
+  const {sheet,input}=namedFixture();let reports=0;Object.assign(input,{checkValidity:()=>false,reportValidity:()=>reports++});await sheet._onRender({},{});input.value="";input.dispatchEvent(new Event("input"));
+  await assert.rejects(sheet.close(),/BA.Drafts.Invalid/);assert.equal(sheet.rendered,true);assert.equal(reports,1);assert.deepEqual([...sheet._recordSaveErrors],["name"]);assert.deepEqual([...sheet._recordInvalidFields],["name"]);assert.equal(sheet.savedPatches,undefined);
+});
+
+test("late validation of an older attempted value cannot mark a newer edit invalid",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});sheet.rejectSave=Object.assign(new Error("older value invalid"),{getAllFailures:()=>({name:{invalidValue:"First"}})});input.value="First";input.dispatchEvent(new Event("input"));
+  const save=sheet._processSubmitData(null,sheet.element,{name:"First"});await new Promise(resolve=>setImmediate(resolve));input.value="Second";input.dispatchEvent(new Event("input"));release();await assert.rejects(save,/older value invalid/);
+  assert.deepEqual([...sheet._recordSaveErrors],["name"]);assert.equal(sheet._recordInvalidFields.has("name"),false);assert.equal(sheet._recordDrafts.entries.get("name").value,"Second");assert.equal(sheet.document.name,"Original");
+});
+
+test("a quarantined locked conflict cannot prevent a sheet command from reaching normal admission",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="Local";input.dispatchEvent(new Event("input"));sheet.document.name="Remote";input.disabled=true;
+  const messages=[],errors=[],previous={users:game.users,settings:game.settings,chat:globalThis.ChatMessage,ui:globalThis.ui,escape:foundry.utils.escapeHTML,clone:foundry.utils.deepClone};
+  try{game.users={activeGM:{id:"gm"}};game.settings={get:()=>({id:"test",turn:1,phase:2})};globalThis.ChatMessage={create:async value=>{messages.push(value);return value;}};globalThis.ui={notifications:{error:value=>errors.push(value)}};foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;
+    sheet.document.uuid="Actor.test";await sheet._command("skip",{note:"test"});assert.deepEqual(errors,[]);assert.equal(messages.length,1);assert.equal(messages[0].flags["ballistic-asphalt"].command.action,"skip");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");
+  }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;}
 });

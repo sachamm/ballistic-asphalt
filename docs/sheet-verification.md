@@ -272,6 +272,21 @@ with no durable command-journal, screen-reader or overall accessibility claim.
 
 ## Remaining acceptance boundaries
 
+The next prepared increment adds session-local persistent recovery for failed
+named-record saves. It catches preparation-time validation and queued update
+failures, retains current local edits, associates recovery text with each failed
+field, retries through the existing form queue and restores one field without
+submitting another. Retry/restore are guarded while writes are queued or running.
+Older acknowledgments or validation failures cannot clear or invalidate newer
+intent. Unavailable fields are quarantined before draft projection, conflict
+checks and command admission; they display saved values and do not trap closing.
+The full source passes 648 tests and source/core/prose checks. A cancelled-update
+baseline on `0be7234` reproduced preserved local text with no persistent recovery
+UI for GM and owner (`save-error-before-results.json`). Actual new-package DOM,
+native-keyboard, fault and layout verification remain required before integration.
+This is form recovery within an open sheet, not durable gameplay-command recovery
+or reconnect persistence.
+
 The matrix does not cover every personal-equipment variant, embedded Item branch,
 localization, dense equipment, invalid/pending/stale/recovery state, 1920 × 1080
 desktop, browser zoom, every keyboard path, screen reader, or human task success.

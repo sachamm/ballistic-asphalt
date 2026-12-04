@@ -12,7 +12,12 @@
       "NotSaved": "The record does not contain the submitted values. Your edits are preserved; inspect the saved state before retrying.",
       "Conflict": "{field}: saved value {saved}; your edit {draft}. Choose which value to keep.",
       "UseSaved": "Use saved value",
-      "KeepEdit": "Keep my edit"
+      "KeepEdit": "Keep my edit",
+      "SaveFailed": "Some edits could not be saved. Your edits are still on this sheet. Review the fields below before trying again.",
+      "SaveField": "{field}: saved value {saved}; your unsaved edit {draft}.",
+      "Retry": "Retry saving edits",
+      "Saving": "Saving edits. Wait for this save to finish before choosing a saved value.",
+      "Resolved": "The save problem is resolved."
     },
     "Sheet": "Ballistic Asphalt record",
     "Name": "Name",
