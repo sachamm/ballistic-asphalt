@@ -1,0 +1,36 @@
+# Reviewed plan execution
+
+Started December 3, 2026, from `b8db0d0`, with the reviewed plan at `b0b4dab`.
+The [reviewed plan](implementation-plan.md) and its frozen review snapshots remain
+the acceptance criteria. This record separates delivered work from remaining gates.
+Sacha authorized committing, pushing and integrating completed slices, and asked
+for an experience suitable for all ages and abilities. This does not supply human
+playtest observations or waive source, privacy, recovery or release requirements.
+
+| Package | State | Evidence / next gate |
+| --- | --- | --- |
+| P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md); reproducible legacy failure cases and receipt prototype; browser rendering, storage/privacy and performance gates remain. |
+| P1 Inventory and profiles | Pending | Existing external publication ledger retained; procedure enumeration and independently checked oracles required. |
+| P2 Command recovery | Pending | Prototype is not connected to runtime; private storage, read sets, receipts, reconciliation, handoff and migration remain. |
+| P3 Accessible cockpit | Pending | Repeated-render listener cleanup implemented; full action, draft/conflict, noncanvas and accessibility gates remain. |
+| P4 Complete Classic | Pending | Alpha workflows are not a complete source-conformance claim. See the [TODO list](todo.md). |
+| P5 Designer/catalogue | Pending | Existing alpha retained while profile and recovery contracts are established. |
+| P6 Compendium/catalogues | Pending | Depends on Classic conformance and checked printing reconciliation. |
+| P7 Families/bibliography | Pending | Acquisition gaps remain in the external ledger; no preview closes a full-book gap. |
+| P8 Verification/release | Pending | Existing 14.370 evidence is historical; new acceptance gates and human UX rounds remain. No publication requested by source integration. |
+
+The baseline passed 454 automated tests and `node scripts/check.mjs` before source
+changes. These are characterization, adapter, source and packaging checks; they do
+not establish that every expected rule agrees with the selected source.
+
+## Completion accounting
+
+Do not derive a percentage from checked TODO boxes or count the existing tests as
+independently checked procedures. Publication/section and procedure denominators
+are not frozen yet. The external library's known acquisition gaps remain separate
+unresolved-source buckets. New fixtures explicitly label alpha characterization.
+
+Human observations, NVDA outcomes, independent rule-referee signatures and
+ordinary-play results must record actual participants and environments. Simulated
+users and test doubles do not supply those results. Automated checks may improve
+the implementation while these evidence gates remain open.

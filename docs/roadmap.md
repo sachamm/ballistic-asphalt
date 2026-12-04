@@ -1,5 +1,7 @@
 # Roadmap status
 
+Execution of the reviewed plan is tracked in [implementation status](implementation-status.md).
+
 The [implementation plan](implementation-plan.md) describes the next rules,
 architecture and UX work, including criteria for retaining or refactoring the
 alpha. Its future completion gates do not change the delivered status below.

@@ -158,7 +158,7 @@ export function registerGameplay() {
         const result = await execute(message.getFlag(ID,"command"),requester);
         await message.update({content: `<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(result)}</p></article>`,[`flags.${ID}.status`]: "complete"});
       } catch (error) {
-        await message.update({content: `<p class="ba-error">${escape(error.message)}</p>`,[`flags.${ID}.status`]: "failed"});
+        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.message)}</p></div>`,[`flags.${ID}.status`]: "failed"});
         ui.notifications.error(error.message);
       }
     })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});

@@ -3,62 +3,7 @@ import assert from "node:assert/strict";
 import { execute, encounter, phaseKey, registerGameplay, designFor } from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 
-const documents=new Map();let saved,sequence=0,scene,hooks;
-const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
-class ForcedReplacement {constructor(value){this.value=value;}}
-function mergeValue(current,value){
-  if(value instanceof ForcedReplacement)return structuredClone(value.value);
-  if(value&&typeof value==="object"&&!Array.isArray(value)){
-    const result=current&&typeof current==="object"&&!Array.isArray(current)?structuredClone(current):{};
-    for(const [key,entry]of Object.entries(value))result[key]=mergeValue(result[key],entry);
-    return result;
-  }
-  return structuredClone(value);
-}
-function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
-function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
-class Collection extends Array {
-  get contents(){return [...this];} get(id){return this.find(item=>item.id===id);}
-}
-class Document {
-  constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
-  testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
-  toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
-  async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
-  async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
-  async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
-  getActiveTokens(){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this);}
-}
-function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
-function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}
-function token(actor,x,y,rotation){const data={id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x,y,rotation,width:0.5,height:1,testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
-async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
-function command(action,actor,payload={}){return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);}
-async function retractableGuards(actor,{raised=true}={}) {
-  const guards=[];
-  for(const corner of ["front-left","front-right"]) {
-    await command("preset",actor,{preset:"wheelguard"});const guard=actor.items.at(-1);guards.push(guard);
-    await command("configureWheelguard",actor,{itemId:guard.id,corner,plastic:5,metal:0});
-  }
-  await command("preset",actor,{preset:"guardActuator"});const actuator=actor.items.at(-1);
-  await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
-  return {guards,actuator};
-}
-async function boardingFixture({harness=true}={}) {
-  const p=driver("Boarding crew"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
-  const car=token(a,400,400,0),foot=token(p,375,425,0);canvas.scene=scene;
-  await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness});await command("build",a);await command("start");foot.x=375;foot.y=425;
-  return {p,a,car,foot,seat,payload:{targetUuid:car.uuid,side:"left"}};
-}
-async function phases(count){let report;for(let i=0;i<count;i++)report=await command("next");return report;}
-function roadDrawing(data) {
-  const drawing={id:`road${++sequence}`,...structuredClone(data),
-    getFlag(scope,key){return this.flags?.[scope]?.[key];},
-    async setFlag(scope,key,value){setPath(this,`flags.${scope}.${key}`,value);},
-    async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);}};
-  scene.drawings.push(drawing);return drawing;
-}
+import {documents,saved,scene,hooks,gm,owner,observer,Collection,Document,driver,vehicle,token,gun,command,retractableGuards,boardingFixture,phases,roadDrawing,resetGameplay,setSaved} from "./support/gameplay-fixture.mjs";
 
 test("backpack storage persists timed access and prevents firing or removing packed weapons",async()=>{
   const p=driver("Backpack wearer"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
@@ -225,19 +170,7 @@ test("backpack pickup checks the saved scene position and timed access cancels a
   await command("movePersonalStorage",p,{itemId:rifle.id,packId:pack.id});foot.x=200;const report=await phases(15);assert.match(report,/backpack access cancelled/);assert.equal(rifle.system.storedIn??"","");assert.deepEqual(p.system.personalOperation,{});
 });
 
-beforeEach(()=>{
-  documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
-  globalThis.foundry={data:{operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
-  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
-  scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
-  scene.deleteEmbeddedDocuments=async(type,ids)=>{for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);};
-  globalThis.canvas={scene:null};globalThis.CONFIG={Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
-  globalThis.fromUuid=async uuid=>documents.get(uuid);
-  hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
-  globalThis.ui={notifications:{error:()=>{}}};
-  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};
-});
+beforeEach(resetGameplay);
 
 test("vehicle gunfire against a prone pedestrian uses personal armor and resolves injury at phase end",async()=>{
   const p=driver("Driver"),q=driver("Pedestrian"),a=vehicle("Car",p);q.system.pedestrian={pace:"stationary",prone:true,cover:"rubble"};q.system.bodyArmor.value=2;game.actors.push(p,q,a);token(a,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;const weapon=await gun(a);await command("start");
@@ -577,7 +510,7 @@ test("seated personal fire uses side arcs and shares the vehicle crew firing act
 });
 
 test("personal injury records the zero-DP clock and distinguishes overkill death",async()=>{
-  const p=driver("Casualty");game.actors.push(p);saved={...saved,active:true,id:"medical",turn:2,phase:3};p.system.bodyArmor.value=2;
+  const p=driver("Casualty");game.actors.push(p);setSaved({...saved,active:true,id:"medical",turn:2,phase:3});p.system.bodyArmor.value=2;
   await command("injurePerson",p,{amount:5});assert.equal(p.system.health.value,0);assert.equal(p.system.bodyArmor.value,0);assert.deepEqual(p.system.medical.injury,{encounter:"medical",at:7});
   const onset=structuredClone(p.system.medical.injury);await command("injurePerson",p,{amount:0});assert.deepEqual(p.system.medical.injury,onset);
   await command("injurePerson",p,{amount:1});assert.equal(p.system.health.value,-1);assert.equal(p.system.medical.dead,true);
@@ -587,7 +520,7 @@ test("personal injury records the zero-DP clock and distinguishes overkill death
 
 test("fatal first aid preserves zero health, records one chance and awards actual successful use",async()=>{
   const p=driver("Casualty"),q=driver("Medic");q.system.campaign={skills:[{key:"paramedic",level:1}],skillPoints:[],log:[]};game.actors.push(p,q);
-  saved={...saved,active:true,id:"medical",turn:1,phase:1};await command("injurePerson",p,{amount:3});
+  setSaved({...saved,active:true,id:"medical",turn:1,phase:1});await command("injurePerson",p,{amount:3});
   await assert.rejects(command("firstAid",p,{person:q.id}),/reached/);
   await command("firstAid",p,{person:q.id,inContact:true});assert.equal(p.system.health.value,0);assert.equal(p.system.medical.stable,true);assert.equal(p.system.medical.attempted,true);assert.deepEqual(q.system.campaign.skillPoints,[{key:"paramedic",points:2}]);
   await assert.rejects(command("firstAid",p,{person:q.id,inContact:true}),/already stabilized/);assert.equal(q.system.campaign.skillPoints[0].points,2);
@@ -597,7 +530,7 @@ test("fatal first aid preserves zero health, records one chance and awards actua
 });
 
 test("a failed zero-DP rescue marks death and forbids another attempt or natural healing",async()=>{
-  const p=driver("Casualty"),q=driver("Medic");game.actors.push(p,q);saved={...saved,active:true,id:"medical"};
+  const p=driver("Casualty"),q=driver("Medic");game.actors.push(p,q);setSaved({...saved,active:true,id:"medical"});
   await command("injurePerson",p,{amount:3});await command("firstAid",p,{person:q.id,inContact:true});assert.equal(p.system.medical.dead,true);assert.equal(p.system.health.value,0);
   await assert.rejects(command("firstAid",p,{person:q.id,inContact:true}),/dead/);assert.equal(q.system.campaign,undefined);
   await command("end");await assert.rejects(command("recoverPerson",p,{days:14}),/dead/);
