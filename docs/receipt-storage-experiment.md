@@ -61,6 +61,12 @@ is saved. Its committed modules have isolated native rejection/control/reload
 evidence through transient imports; they remain outside runtime registration.
 This is selected serialization admission, not the complete P2 journal schema.
 
+The [shared envelope contract](experiment-journal-envelope.md) additionally admits
+exact journal/plan/effect metadata before generic replay and Foundry save/load,
+including terminal records. Unknown data is retained for inspection rather than
+silently ignored. Its native evidence does not establish complete payload schemas,
+target authority, monotonic statuses or a write barrier.
+
 The later [write-barrier audit](recovery-write-barriers.md) tests ordinary stale
 payloads and public batch cancellation on the same installed build. Stale values,
 receipt arrays and synthetic epochs can overwrite newer state. A false-return

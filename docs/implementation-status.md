@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 866 tests plus source, installed
+GM/player regressions. The current source passes 902 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -79,6 +79,12 @@ lossy or unreadable JSON shapes before saving. Sixteen native malformed-admissio
 checks and a healthy save/reload control pass through transient experiment imports.
 The experiment remains outside runtime; full journal schemas and write barriers
 still gate P2.
+
+A shared [experimental envelope guard](experiment-journal-envelope.md) now rejects
+unknown/missing metadata and broken identity/continuity before target access or
+terminal returns. Its 96 native rejection calls preserve raw text; a healthy
+save/reload control still passes. This remains an experiment outside runtime,
+with complete payload schemas, status protocols and fencing unresolved.
 
 ## Completion accounting
 

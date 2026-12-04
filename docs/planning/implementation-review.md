@@ -1093,3 +1093,30 @@ read sets, fencing, migration, private storage and P2 acceptance remain open.
 Final independent engineering review verified the committed/loaded module hashes,
 unchanged runtime bytes, native rejection/control/reconnect evidence and cleanup,
 then approved the bounded documentation without further correction.
+
+## Shared experimental envelope admission
+
+The proposal was independently reviewed before implementation. Review clarified
+nonempty-string input effect IDs during constructor reindexing and the distinction
+between generic structural target checks and store-specific authorization/receipts.
+The exact-field guard now runs before generic terminal returns or effect access,
+and the Foundry adapter retains its additional configured scalar restrictions.
+Thirty generic plus six adapter checks add supported controls and malformed
+save/load/replay preservation; the full suite passes 902 tests. The initial 23
+failed checks are retained separately.
+
+Pinned modules from `2179c88` have transient native evidence without changing the
+95-file runtime. Thirty-two cases produce 96 save/load/replay rejections with zero
+configured effect-target resolves, measured updates or dice, full probe state
+unchanged and unsupported text retained. The healthy control has three updates
+and one scalar/receipt, followed by exact-text owner reconnect. Both original
+client baselines and cleanup pass with no page errors. See the
+[recorded contract evidence](../experiment-journal-envelope.md#recorded-verification).
+Generic custom-store status checks remain unit-attributed. Random/command payload
+schemas, monotonic status, authority/fencing, private delivery, handoff and P2
+acceptance remain open; inventory identities, counts and statuses do not change.
+
+Final independent engineering review verified pinned module hashes and the single
+import rewrite, native results and cleanup. Documentation distinguishes automated
+admission rejection from preserved raw inspection/export; bounded wording approval
+does not promote the experiment into P2 or runtime.
