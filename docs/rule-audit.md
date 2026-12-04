@@ -627,3 +627,43 @@ This run is retained separately as `extinguisher-live-1b6ce8e-results.json`, wit
 `internal-1b6ce8e-install.json`; the earlier successful ordinary-fire two remains
 attributed to the `142f1d3` run. DOM association and native keyboard observations
 do not supply screen-reader or human-play evidence.
+
+## Paired-wheel loss
+
+Classic PDF pages 9, 15 and 59, selected SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`,
+were reread and independently checked. The old helper gave no HC penalty while
+one whole wheel of a pair was lost and its mate retained a tire. The corrected
+per-corner coefficient is three for ordinary whole-wheel loss, two with working
+active suspension, otherwise two for complete tire depletion or zero. This does
+not stack tire and wheel penalties at one corner. A new whole-wheel loss with
+active suspension uses D6 even while its mate survives; a first tire-only loss
+remains D2. Active suspension's separate on-road bonus is outside the coefficient.
+
+`tests/fixtures/classic-2014-tire-loss.mjs` records fourteen static expectations
+and ten single-loss transitions, signed before production changes. Paired active
+states and corner sums are explicit cross-page derivations. The original helper
+failed ten of those 24 expectations; its raw failure record remains external as
+`paired-wheel-before-tests.txt`. Seven adapter regressions also failed before the
+fix (`paired-wheel-before-gameplay-tests.txt`) and now pass. They exercise first,
+second and repeated losses, wheel restoration without restoring tires, repeated
+recalculation, active-system changes and a final enemy hit at phase end. The
+current full source passes 745 tests, source/core and external-prose checks.
+
+Existing `bare`, all-wheels-lost, immobilization and direct-handling-loss expressions
+are preserved, without new source approval for their complete semantics. Batch
+hazard multiplicity, a wheel lost after earlier complete tire depletion, full
+family eligibility and HC next-turn versus current-status timing remain open.
+The active-system toggle example is an on-road car with base HC three and no
+other modifiers/caps: ordinary paired loss leaves HC zero; the working controller
+leaves HC two, a two-point difference including its separate bonus. It is not a
+universal off-road or capped-family result.
+
+No load-time HC subtraction or historical replay is introduced. Unchanged saved
+HC may contain the old undercharge or a GM correction; there is no stored
+applied-penalty version to distinguish them. Existing unchanged-state delta
+refresh leaves that value alone. Explicit build/recalculation and initialized
+encounter startup recompute absolute present HC; repeated recalculation does not
+subtract again. Uninitialized legacy records remain outside startup normalization.
+This boundary requires GM review, and is not a complete migration or timing claim.
+Actual-archive workflow verification remains pending for this code increment.

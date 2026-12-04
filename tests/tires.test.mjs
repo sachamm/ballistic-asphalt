@@ -25,7 +25,7 @@ test("wheel-loss crash thresholds depend on the vehicle family and paired wheels
   assert.equal(tireCondition(car.slice(0,1),{family:"cycle"}).immobilized,true);
   assert.equal(tireCondition(car.slice(0,1),{family:"trike"}).immobilized,true);
   const pair=[{corner:"rear-left",value:0,wheelLost:true},{corner:"rear-left",value:9}];
-  assert.equal(tireCondition(pair).penalty,0);assert.deepEqual(tireCondition(pair).lostWheels,[]);
+  assert.equal(tireCondition(pair).penalty,3);assert.deepEqual(tireCondition(pair).lostWheels,[]);
 });
 test("tire-only losses are counted by position and do not repeat on already bare rims",()=>{
   const before=[{corner:"front-left",value:0},{corner:"front-right",value:9}],after=before.map(tire=>({...tire,value:0}));

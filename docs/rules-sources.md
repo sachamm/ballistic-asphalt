@@ -1545,3 +1545,26 @@ An on-foot responder can put out an adjacent wreck. Refills occur between
 encounters and cost the flat $20 even when only one use was missing, with a
 campaign receipt and no change to the item's availability state. Reports retain
 the chosen fire type, actual die, outcome and remaining uses.
+
+## Paired-wheel handling penalty
+
+Original Classic PDF pages 9, 15 and 59 distinguish losing a tire from losing its
+wheel assembly. At a paired corner, the first lost whole wheel already imposes
+the three-point HC penalty; waiting for its mate to disappear is incorrect.
+Working active suspension changes the whole-wheel penalty to two and substitutes
+a D6 hazard, including that first paired-wheel loss. Its separate on-road HC
+bonus is not included in the loss coefficient. Tires lost while both wheels
+remain intact retain their separate first/last-tire treatment. A corner receives
+one loss penalty, without stacking tire and wheel penalties.
+
+Fourteen static states and ten single-loss transitions were independently checked
+before production changes in `tests/fixtures/classic-2014-tire-loss.mjs`.
+Paired active cases and sums across corners are cross-page derivations, not copied
+examples. The correction retains existing batch/immobilization counting and
+immediate service timing without certifying them. The page-nine next-turn HC
+wording versus page-fifteen status consequences remains a separate contract gate.
+Stored HC has no applied-penalty version, so unchanged saved records are not
+silently charged again. Explicit recalculation and existing initialized-vehicle
+encounter startup recompute present HC; uninitialized legacy/GM-adjusted records
+need review. Historical effects and rolls are not replayed. See
+[the bounded audit](rule-audit.md#paired-wheel-loss).
