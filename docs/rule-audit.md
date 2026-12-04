@@ -74,9 +74,18 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The character/campaign pass adds 35 independently reviewed source-fact candidates
+from pages 38–43. The worksheet now has 236 unfrozen candidates, thirteen partial
+mappings and 36 exact related-ID gaps. All additions remain pending/unmapped
+with empty behavioral/workflow evidence. Review clarified milestone participation,
+the both-move-and-fire departure condition and the listed rescue-award scope,
+and reused the existing handling-recovery ID. Numeric repair thresholds and
+selected skill/medical/campaign amounts were independently checked; complete
+contracts, interpretation gates and runtime verification remain open.
+
 The weapons/effects pass adds 45 independently reviewed source-fact candidates
 from pages 31–37 and extends the earlier building-breach record. The worksheet
-now has 201 unfrozen candidates, thirteen partial mappings and 35 exact known
+then had 201 unfrozen candidates, thirteen partial mappings and 35 exact known
 related-ID gaps. The 45 additions and amendment retain pending contracts,
 unmapped implementation and empty behavioral/workflow evidence. Review corrected
 adjacent spike/mine vehicle-trigger wording and cover-modified concussion lookup.

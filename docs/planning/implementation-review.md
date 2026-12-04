@@ -618,3 +618,28 @@ timing, affected tire identity, physical geometry, family eligibility and comple
 chapter/book enumeration remain open. Required source and external-prose checks
 pass. No runtime, schema, behavioral oracle, Classic profile availability or
 denominator was promoted by this source-fact inventory increment.
+
+## Selected character/campaign inventory review
+
+The author draft `d57d86d` adds 35 candidates from original pages 38–43.
+Independent structural review deep-compared all 201 earlier records, finding
+them unchanged. It verified 31 procedure, three umbrella and one representation
+candidates, thirteen unchanged partial mappings and preserved unfrozen/full-false/
+null-count safeguards. Review replaced a recovery alias with the existing stable
+ID, leaving 236 unique candidates and 36 exact related-ID gaps: six prior gaps
+were enumerated and seven new dependencies exposed.
+
+The independent source reviewer recomputed the PDF checksum and checked every
+selected locator, value, choice and constraint, including all 25 repair-chart
+cells, tools/cadence/concurrency, Mechanic training, medical aid and campaign
+amounts. Three corrections retained participation in confirmed defeats for ace
+milestones, the requirement that a departing vehicle can both move and fire,
+and the teammate/friend scope of the listed rescue-award suggestion. The final
+read approved those corrected selected statements only.
+
+All 35 additions retain pending contracts, unmapped implementation and empty
+behavioral/workflow evidence. Repair versus generic skill-check exceptions,
+untrained modifier interpretation, trike/vehicle skills, medical completion time,
+campaign authority and transactions, complete enumeration and the denominator
+remain open. Required source and external-prose checks pass. No runtime, schema,
+behavioral fixture or Classic profile availability changed.

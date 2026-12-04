@@ -1,5 +1,19 @@
 # Rule sources and provenance
 
+## Selected character/campaign enumeration, December 4, 2026
+
+The selected Classic PDF's original pages 38–43 support 35 character/skill,
+repair, medical and campaign candidates. Independent source review checked their
+selected locators, numeric values, choices and constraints, including all 25 repair
+threshold cells. Corrections retained milestone participation, both-move-and-fire
+departure conditions and the teammate/friend rescue suggestion. An alias now uses
+the existing handling-recovery ID. The worksheet remains unfrozen at 236 candidates,
+thirteen partial mappings and 36 known related-ID gaps. All additions are unmapped
+with pending contracts and empty behavioral/workflow evidence. Full chapter/book
+enumeration, generic versus special skill-check rules, role/family eligibility,
+medical timing and campaign transactions remain open. No runtime, schema, numeric
+fixture or profile availability changed. See [the inventory](classic-inventory.md).
+
 ## Selected weapons/effects enumeration, December 4, 2026
 
 The selected Classic PDF's original pages 31–37, with retained page 22, support

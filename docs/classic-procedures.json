@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -59,7 +59,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added as author candidates; pedestrian/equipment and full chapter/book enumeration remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -11233,8 +11233,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.campaign-records",
@@ -11287,8 +11288,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-advancement",
@@ -11341,8 +11343,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.defeat-credit",
@@ -11394,8 +11397,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.vehicle-skill-awards",
@@ -11448,8 +11452,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.defeat-credit",
@@ -11493,7 +11498,7 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "General points may improve any skill or be saved for a new base skill. Suggested arena outcomes award three for a win or one for survival; noteworthy bravery or risking life for another suggests two; an unusual tactic, escaping an ambush, salvage-preserving defeat or ordinary highway duel win suggests one. Winning outnumbered suggests two; mission completion suggests five to fifteen according to scope.",
+        "General points may improve any skill or be saved for a new base skill. Suggested arena outcomes award three for a win or one for survival; noteworthy bravery or risking life to save a teammate or friend suggests two; an unusual tactic, escaping an ambush, salvage-preserving defeat or ordinary highway duel win suggests one. Winning outnumbered suggests two; mission completion suggests five to fifteen according to scope.",
         "These suggestions are nonexhaustive and discretionary. Where a skill has no explicit award rule, successful use under combat/stress suggests one point toward that skill."
       ],
       "unresolved": [
@@ -11505,8 +11510,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-advancement",
@@ -11557,8 +11563,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.starting-skills",
@@ -11613,8 +11620,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.vehicle-skill-check",
@@ -11671,8 +11679,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -11725,8 +11734,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -11782,8 +11792,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -11838,8 +11849,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.starting-skills",
@@ -11893,8 +11905,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.starting-skills",
@@ -11949,8 +11962,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -12005,8 +12019,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -12055,8 +12070,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.vehicle-skill-benefits",
@@ -12107,12 +12123,13 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.reflex-result",
-        "handling.recovery",
+        "handling.status-and-recovery",
         "handling.crash-classification",
         "family.cycle-workflow",
         "family.trike-workflow"
@@ -12158,8 +12175,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.aiming-equipment-skill-accuracy",
@@ -12209,8 +12227,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-weapon-accuracy",
@@ -12258,8 +12277,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-to-hand",
@@ -12308,8 +12328,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-attempt",
@@ -12359,8 +12380,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-chart",
@@ -12414,8 +12436,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-chart",
@@ -12466,8 +12489,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-attempt",
@@ -12522,8 +12546,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair",
@@ -12574,8 +12599,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-attempt",
@@ -12626,8 +12652,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.salvage",
@@ -12682,8 +12709,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.starting-skills",
@@ -12734,8 +12762,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.skill-check",
@@ -12784,8 +12813,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.movement",
@@ -12837,8 +12867,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.starting-skills",
@@ -12883,7 +12914,7 @@
         "Ordinary road combat has a two-in-six chance of being witnessed for prestige."
       ],
       "knownEffects": [
-        "Arena combat always counts for prestige; road combat normally requires a witnessing/filming TV crew. Five confirmed witnessed arena/road defeats make an ace; ten make a double ace."
+        "Arena combat always counts for prestige; road combat normally requires a witnessing/filming TV crew. Participation in five confirmed witnessed arena/road defeats makes the character an ace; participation in ten makes a double ace."
       ],
       "unresolved": [
         "Witness selection timing, defeat attribution, repeated milestones, player knowledge and private outcomes need contracts."
@@ -12894,8 +12925,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.defeat-credit",
@@ -12942,7 +12974,7 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "Entering combat gives one; an event win two; each vehicle defeat two. Surviving loss of your vehicle costs one if unhurt or two if injured. Leaving a vehicle still able to move/fire costs one; leaving the arena in such a vehicle also costs one. Attacking with hand weapons while outside a vehicle gives one.",
+        "Entering combat gives one; an event win two; each vehicle defeat two. Surviving loss of your vehicle costs one if unhurt or two if injured. Leaving a vehicle still able to both move and fire costs one; leaving the arena in such a vehicle also costs one. Attacking with hand weapons while outside a vehicle gives one.",
         "A vehicle defeat involving an occupant with prestige fifteen through twenty adds one, above twenty adds two. Becoming an ace adds five, double ace ten. Death loses one if heroic, two if ordinary combat, three if mundane or five if cowardly."
       ],
       "unresolved": [
@@ -12954,8 +12986,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.prestige-qualification",
@@ -13003,8 +13036,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.prestige-scoring",
@@ -13062,8 +13096,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page character/campaign pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete skill/repair/medical/campaign contracts, runtime, family/role eligibility, unresolved interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.campaign-records",
@@ -13194,7 +13229,6 @@
     "equipment.vision-aids",
     "family.cycle-workflow",
     "family.trike-workflow",
-    "handling.recovery",
     "movement.falling-damage",
     "pedestrian.sprinting",
     "pedestrian.stairs",
