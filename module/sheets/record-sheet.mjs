@@ -7,6 +7,7 @@ import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberKeys,attackNumberError} from "./attack-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
+import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -216,8 +217,7 @@ function recordSheet(Base) {
         continueSpecial: function() {return this._command("continueSpecial");},
         skip: function() {return this._command("skipMovement");},
         preview: async function() {
-          const tokenUuid=this._tokenUuid();
-          try{await previewMove(this.document,{...this._moveInput(),tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
+          try{const tokenUuid=this.document.type==="vehicle"?this._requireSourceCounter():this._tokenUuid();await previewMove(this.document,{...this._moveInput(),tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
           catch{/* The shared preview feedback supplies the current inline reason. */}
         },
         clearPreview: function() {clearPreview("Preview cleared. No movement committed.",{status:"cleared"});},
@@ -262,12 +262,15 @@ function recordSheet(Base) {
       if(this.document?.uuid&&movementPreviewFeedback(this.document.uuid,{origin:this.id}))clearPreview("Preview closed. Preview again before committing.",{origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
+      for(const [event,id]of this._sceneSourceHooks??[])Hooks.off(event,id);
+      this._sceneSourceHooks=undefined;
       for(const [event,id]of this._actionFeedbackHooks??[])Hooks.off(event,id);
       this._actionFeedbackHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
         this._lastActionRequest=undefined;this._actionFeedbackAnnounced=undefined;this._actionReportOpenError=false;
+        this._sourceChoice=undefined;this._sourceError=undefined;this._sourceErrorKind=undefined;this._sourceKnown=false;this._lastSourceUuid=undefined;
         return result;
       } catch(error) {
         this._closing=false;
@@ -416,6 +419,7 @@ function recordSheet(Base) {
     }
 
     _onChangeForm(formConfig,event) {
+      if(event.target?.matches?.("[data-scene-source]"))return;
       this._rememberControls();
       if(event.target?.matches?.("[data-input], [data-magazine-select], [data-scene-target]"))return;
       return super._onChangeForm(formConfig,event);
@@ -428,10 +432,28 @@ function recordSheet(Base) {
         displayModes:globalThis.CONST?.TOKEN_DISPLAY_MODES??{}};
     }
 
+    _sceneSourceState() {
+      let supported=this._rulesSupported!==false;try{validateRulesContext(this.document?.system?.rules);}catch{supported=false;}
+      return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
+        permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
+    }
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","crash","continueSpecial"].includes(action);}
+    _sourcePresentation() {
+      const view=sceneSourceView(this._sceneSourceState());
+      if(view.uuid&&this._sourceErrorKind==="source-unavailable"){this._sourceError=undefined;this._sourceErrorKind=undefined;}
+      return {...view,invalid:Boolean(this._sourceError),status:this._sourceError&&this._sourceError!==view.status?`${this._sourceError} ${view.status}`:view.status};
+    }
+    _requireSourceCounter(expectedUuid) {
+      this._sourceError=undefined;this._sourceErrorKind=undefined;
+      try{const uuid=requireSceneSource(this._sceneSourceState(),expectedUuid);this._refreshSceneSources();return uuid;}
+      catch(error){this._sourceError=error.message;this._sourceErrorKind=error.code;this._refreshSceneSources();if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter unavailable. Choose a counter and preview again.",{origin:this.id});this._refreshMovementPreview();const select=this.element?.querySelector("[data-scene-source]");(select&&!select.disabled?select:this.element?.querySelector("[data-scene-source-status]"))?.focus();throw error;}
+    }
+
     _movementPreviewText() {
       const permitted=this.isEditable&&this._rulesSupported!==false&&this.document?.testUserPermission?.(game.user,"OWNER")!==false;
       if(!permitted)return "Movement preview is unavailable for this record.";
       try{validateRulesContext(this.document?.system?.rules);}catch{return "Movement preview is unavailable for this record.";}
+      if(this.document?.type==="vehicle"&&!this._tokenUuid())return `${sceneSourceView(this._sceneSourceState()).status} No movement preview available.`;
       const feedback=this.document?.uuid?movementPreviewFeedback(this.document.uuid,{tokenUuid:this._tokenUuid(),origin:this.id}):null;
       if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
       return movementPreviewText(feedback);
@@ -496,6 +518,32 @@ function recordSheet(Base) {
       };
       this._sceneTargetHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken"].map(event=>[event,Hooks.on(event,schedule)]);
       this._sceneTargetHooks.push(["targetToken",Hooks.on("targetToken",user=>{if(user.id===game.user.id)schedule();})]);
+    }
+
+    _refreshSceneSources() {
+      const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
+      const view=this._sourcePresentation(),signature=JSON.stringify(view.options),focused=select.ownerDocument.activeElement===select;
+      if(select._baSourceSignature!==signature){const dom=select.ownerDocument;select.replaceChildren(...view.options.map(row=>{const option=dom.createElement("option");option.value=row.value;option.textContent=row.label;option.disabled=Boolean(row.disabled);return option;}));select._baSourceSignature=signature;}
+      select.disabled=view.disabled;select.value=view.value;
+      if(view.invalid)select.setAttribute("aria-invalid","true");else select.removeAttribute("aria-invalid");
+      const status=this.element.querySelector("[data-scene-source-status]");
+      if(status&&status.textContent!==view.status)status.textContent=view.status;
+      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid&&movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});
+      this._sourceKnown=true;this._lastSourceUuid=view.uuid;
+      if(focused&&select.disabled)status?.focus();
+    }
+    _bindSceneSources(options) {
+      const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
+      this._refreshSceneSources();
+      select.addEventListener("change",()=>{
+        try{this._sourceChoice=chooseSceneSource(select.value,this._sceneSourceState());this._sourceError=undefined;this._sourceErrorKind=undefined;}
+        catch(error){this._sourceError=error.message;this._sourceErrorKind="source-choice";}
+        if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});
+        this._refreshSceneSources();this._refreshMovementPreview();
+      },options);
+      if(this._sceneSourceHooks)return;
+      const schedule=()=>{if(this._sceneSourceRefreshQueued)return;this._sceneSourceRefreshQueued=true;queueMicrotask(()=>{this._sceneSourceRefreshQueued=false;if(!this._closing&&this.rendered){this._refreshSceneSources();this._refreshMovementPreview();}});};
+      this._sceneSourceHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken","updateActor","updateUser","updateScene"].map(event=>[event,Hooks.on(event,schedule)]);
     }
 
     _actionFeedbackView() {
@@ -584,6 +632,7 @@ function recordSheet(Base) {
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
+      this._bindSceneSources({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
@@ -596,6 +645,7 @@ function recordSheet(Base) {
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
       this._bindSceneTargets(listenerOptions);
+      this._bindSceneSources(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
@@ -668,7 +718,7 @@ function recordSheet(Base) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
     }
-    _tokenUuid() {return this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
+    _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
     _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
     _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
     _usesSceneTarget(action,payload) {
@@ -686,14 +736,16 @@ function recordSheet(Base) {
       let creating=false;
       try {
         this._validateAttackInputs(action,payload);
+        const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter():undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         request.stage="saving";if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         await this.submit();
+        if(needsSource)this._requireSourceCounter(source);
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
-        const commandPayload={...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())};
+        const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
@@ -736,6 +788,7 @@ function recordSheet(Base) {
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
+        sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
         tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",

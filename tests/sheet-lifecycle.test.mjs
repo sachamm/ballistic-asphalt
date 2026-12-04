@@ -449,3 +449,85 @@ test("incomplete numeric edits remain distinct from optional blank across render
   numbers.personalModifier.value="0";edit("personalModifier");assert.equal(sheet._attackBadInputs.has("personalModifier"),false);assert.doesNotThrow(()=>sheet._validateAttackInputs("personalAttack",{targetType:"body"}));
   numbers.personalModifier.value="";edit("personalModifier");assert.doesNotThrow(()=>sheet._validateAttackInputs("personalAttack",{targetType:"body"}));
 }));
+
+function sourceFixture() {
+  const {sheet,input}=namedFixture();Object.assign(sheet,{id:"source-sheet"});Object.assign(sheet.document,{type:"vehicle",uuid:"Actor.source",testUserPermission:()=>true});
+  const t=id=>({isOwner:true,isVisible:true,controlled:false,actor:{type:"vehicle",uuid:sheet.document.uuid},document:{id,uuid:`Scene.s.Token.${id}`,parent:{id:"s"},displayName:50,name:"Original source",toObject:()=>({x:id==="a"?0:300,y:400,width:.5,height:1,rotation:0})}}),a=t("a"),b=t("b"),state={ready:true,sceneId:"s",tokens:[a,b],grid:{size:100,distance:15},displayModes:{ALWAYS:50}};
+  for(const t of [a,b])t.document.parent.tokens={get:id=>state.tokens.find(t=>t.document.id===id)?.document};
+  sheet._sceneSourceState=()=>({...state,actorUuid:sheet.document.uuid,choice:sheet._sourceChoice,permitted:sheet.isEditable&&sheet._rulesSupported!==false});
+  const select=new EventTarget(),status={dataset:{focusKey:"scene-source-status"},textContent:"",focus(){dom.activeElement=this;}},dom={activeElement:null,createElement:()=>({})},attrs=new Map();
+  Object.assign(select,{dataset:{sceneSource:"",focusKey:"scene-source"},ownerDocument:dom,value:"",disabled:false,replaceChildren(...options){this.options=options;},setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key),focus(){dom.activeElement=this;},matches:()=>false});
+  const query=sheet.element.querySelector;sheet.element.ownerDocument=dom;sheet.element.querySelector=selector=>selector==="[data-scene-source]"?select:selector==="[data-scene-source-status]"?status:query(selector);
+  return {sheet,input,a,b,state,select,status,dom,attrs};
+}
+async function withSourceEnvironment(run) {
+  const prior={game:globalThis.game,ui:globalThis.ui,Hooks:globalThis.Hooks,ChatMessage:globalThis.ChatMessage},priorEscape=foundry.utils.escapeHTML,priorClone=foundry.utils.deepClone,hooks=new Map(),requests=[],errors=[];let sequence=0;
+  foundry.utils.escapeHTML=value=>String(value);
+  foundry.utils.deepClone=structuredClone;
+  globalThis.game={i18n:{localize:key=>key},user:{id:"owner"},users:{activeGM:{id:"gm"}},settings:{get:()=>({id:"source-case",turn:1,phase:1})}};
+  globalThis.ui={notifications:{error:message=>errors.push(message)}};globalThis.Hooks={on:(event,callback)=>{const id=++sequence;hooks.set(id,{event,callback});return id;},off:(_,id)=>hooks.delete(id)};
+  globalThis.ChatMessage={create:async value=>{requests.push(value);return {id:`request${requests.length}`};}};
+  try{return await run({hooks,requests,errors});}finally{Object.assign(globalThis,prior);foundry.utils.escapeHTML=priorEscape;foundry.utils.deepClone=priorClone;}
+}
+test("ambiguous source rejects map commands before named drafts are saved",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,input,select,dom}=sourceFixture();await sheet._onRender({},{});input.value="Local source draft";input.dispatchEvent(new Event("input"));
+  for(const action of ["move","attack","collision","crash","continueSpecial"])await sheet._command(action);
+  assert.equal(errors.length,5);assert(errors.every(error=>error.includes("Several counters")));assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local source draft");assert.equal(dom.activeElement,select);
+}));
+for(const change of ["choice","controlled","hidden","unowned","multiple","scene"])test(`a ${change} source change during save preserves the saved record but sends no action`,()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,a,b,state,select}=sourceFixture();a.controlled=true;await sheet._onRender({},{});let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{sheet.events.push("submit");await gate;sheet.document.name="Saved before rejection";sheet.events.push("saved");};
+  const command=sheet._command("move");await Promise.resolve();assert.deepEqual(sheet.events,["submit"]);
+  if(change==="choice"){select.value=b.document.uuid;select.dispatchEvent(new Event("change"));}
+  if(change==="controlled"){a.controlled=false;b.controlled=true;}
+  if(change==="hidden")a.document.hidden=true;if(change==="unowned")a.isOwner=false;if(change==="multiple")b.controlled=true;if(change==="scene")state.ready=false;
+  release();await command;assert.equal(requests.length,0);assert.equal(errors.length,1);assert.equal(sheet.document.name,"Saved before rejection");assert.deepEqual(sheet.events,["submit","saved"]);
+}));
+test("a chosen source UUID is captured before save and sent unchanged when it remains eligible",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));await sheet._command("move");assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);assert.notEqual(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,a.document.uuid);
+}));
+test("source changes are local, bypass autosave and preserve the pending named draft",()=>withSourceEnvironment(async({requests})=>{
+  const {sheet,input,b,select}=sourceFixture();await sheet._onRender({},{});input.value="Keep this draft";input.dispatchEvent(new Event("input"));let remembered=0;sheet._rememberControls=()=>{remembered++;};select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet._onChangeForm({}, {target:{matches:()=>true}});
+  assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(remembered,0);assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Keep this draft");
+}));
+test("a source choice entered during delayed base rendering survives the normal binding",()=>withSourceEnvironment(async()=>{
+  const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
+}));
+test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,11);
+  let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
+  sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
+}));
+test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,11);sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+}));
+for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
+  const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
+  for(const t of [a,b]){Object.defineProperty(t.document,"name",{get(){throw Error("Unavailable source name read");}});t.document.toObject=()=>{throw Error("Unavailable source geometry read");};}
+  sheet.waitForRender=Promise.resolve().then(()=>{select.disabled=false;});await sheet._onRender({},{});assert.equal(select.disabled,true);assert.match(status.textContent,/read-only or unsupported/);assert.equal(select.options.length,1);
+}));
+test("offcanvas and driver commands retain their existing source admission",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet}=sourceFixture();await sheet._command("speed",{speed:5});assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,undefined);sheet.document.type="driver";assert.equal(sheet._usesSceneSource("move"),false);assert.equal(sheet._usesSceneSource("attack"),false);
+}));
+test("current unsupported rules disable source details before a cached supported render is replaced",()=>withSourceEnvironment(async()=>{
+  const {sheet,state,a,b,select,status}=sourceFixture();delete sheet._sceneSourceState;sheet._sceneTargetState=()=>state;sheet._rulesSupported=true;sheet.document.system.rules=null;
+  for(const t of [a,b]){Object.defineProperty(t.document,"name",{get(){throw Error("Unsupported source label read");}});t.document.toObject=()=>{throw Error("Unsupported source geometry read");};}
+  sheet._refreshSceneSources();assert.equal(select.disabled,true);assert.match(status.textContent,/read-only or unsupported/);assert.equal(select.options.length,1);
+}));
+test("an unavailable source error clears when the same explicit counter becomes eligible again",()=>withSourceEnvironment(async()=>{
+  const {sheet,a,select,status,attrs}=sourceFixture();sheet._sourceChoice=a.document.uuid;await sheet._onRender({},{});a.isVisible=false;assert.throws(()=>sheet._requireSourceCounter(),/not available/);assert.equal(attrs.get("aria-invalid"),"true");const history=sheet._lastActionRequest={stage:"not-sent",error:sheet._sourceError};
+  a.isVisible=true;sheet._refreshSceneSources();assert.equal(select.value,a.document.uuid);assert.equal(attrs.has("aria-invalid"),false);assert.equal(sheet._sourceError,undefined);assert(!status.textContent.includes("not available"));assert.equal(sheet._lastActionRequest,history);
+}));
+test("a distinct source-changed error is retained in the shared initial-markup presentation",()=>withSourceEnvironment(async()=>{
+  const {sheet,a,b,status,attrs}=sourceFixture();sheet._sourceChoice=b.document.uuid;assert.throws(()=>sheet._requireSourceCounter(a.document.uuid),/changed while saving/);const view=sheet._sourcePresentation();assert.match(view.status,/changed while saving.*Source counter:/);assert.equal(view.invalid,true);assert.equal(status.textContent,view.status);assert.equal(attrs.get("aria-invalid"),"true");await sheet._onRender({},{});assert.equal(status.textContent,view.status);assert.equal(sheet._sourcePresentation().status,view.status);
+}));
+test("changing the sheet source during actual preview preparation prevents a late graphic",()=>withSourceEnvironment(async()=>{
+  const {sheet,select}=sourceFixture(),keys=["foundry","game","canvas","CONFIG","fromUuid","Roll","Hooks","ui","PIXI"],prior=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));let release;
+  try{
+    const support=await import("./support/gameplay-fixture.mjs"),service=await import("../module/services/gameplay.mjs");support.resetGameplay();const pilot=support.driver("Original preview source pilot"),car=support.vehicle("Original preview source car",pilot);game.actors.push(pilot,car);car.system.speed=10;const a=support.token(car,0,400,0),b=support.token(car,600,400,0);canvas.scene=support.scene;await support.command("start");sheet.document=car;
+    const tokens=[a,b].map((document,i)=>({document,actor:car,isVisible:true,isOwner:true,controlled:i===0}));sheet._sceneSourceState=()=>({ready:true,permitted:true,sceneId:support.scene.id,actorUuid:car.uuid,tokens,choice:sheet._sourceChoice,grid:support.scene.grid,displayModes:{}});sheet._moveInput=()=>({kind:"straight",distance:1});const listeners=new AbortController();sheet._bindSceneSources({signal:listeners.signal});
+    let started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolve=fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===a.uuid){started();await gate;}return resolve(uuid);};let graphics=0;globalThis.PIXI={Graphics:class{constructor(){graphics++;}}};
+    const before=JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved});
+    const preview=BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);await ready;select.value=b.uuid;select.dispatchEvent(new Event("change"));release();await preview;
+    assert.equal(graphics,0);assert.notEqual(service.movementPreviewFeedback(car.uuid,{origin:sheet.id})?.status,"ready");assert.equal(sheet._tokenUuid(),b.uuid);assert.equal(JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved}),before);listeners.abort();service.clearPreview("Original test finished",{origin:sheet.id});
+  }finally{release?.();Object.assign(globalThis,prior);}
+}));

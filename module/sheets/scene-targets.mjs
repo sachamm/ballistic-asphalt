@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Presentation/admission for the local Foundry target selection, not attack rules.
-function candidates({ready,sceneId,tokens=[],isGM=false,displayModes={}}) {
+export function sceneTokenCandidates({ready,sceneId,tokens=[],isGM=false,displayModes={}},{positions}={}) {
   if(!ready||!sceneId)return [];
   const rows=[];
   for(const token of tokens) {
@@ -13,8 +13,9 @@ function candidates({ready,sceneId,tokens=[],isGM=false,displayModes={}}) {
       ||token.isOwner&&matches(["OWNER","OWNER_HOVER"])
       ||token.controlled&&matches(["CONTROL"]));
     const name=named?String(doc.name??"").trim():"";
+    const position=positions?.get(doc.uuid);
     rows.push({value:doc.uuid,id:doc.id,label:doc.isSecret?"Unidentified token":name?`${name} · ${kind}`:kind,
-      hidden:Boolean(doc.hidden),x:doc.x??0,y:doc.y??0});
+      hidden:Boolean(doc.hidden),x:position?position.x:doc.x??0,y:position?position.y:doc.y??0});
   }
   rows.sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id));
   const totals=new Map(),seen=new Map();
@@ -28,7 +29,7 @@ function candidates({ready,sceneId,tokens=[],isGM=false,displayModes={}}) {
 }
 
 export function sceneTargetView(snapshot) {
-  const rows=candidates(snapshot),targets=[...(snapshot.targeted??[])];
+  const rows=sceneTokenCandidates(snapshot),targets=[...(snapshot.targeted??[])];
   let value="",status=snapshot.ready?"No target selected.":"Open a scene to choose a target.";
   const options=[{value:"",label:"No target"}];
   if(targets.length>1){value="multiple";options.push({value,label:"Multiple targets — choose one",disabled:true});status="Multiple map targets are selected. Choose one here to replace them.";}
@@ -45,7 +46,7 @@ export function sceneTargetView(snapshot) {
 export function chooseSceneTarget(value,snapshot,replaceTargets) {
   if(!snapshot.ready)throw new Error("Open a scene before choosing a target.");
   if(value===""){replaceTargets([]);return;}
-  const row=candidates(snapshot).find(row=>row.value===value);
+  const row=sceneTokenCandidates(snapshot).find(row=>row.value===value);
   if(!row)throw new Error("That target is no longer visible in this scene. Choose another target.");
   replaceTargets([row.id]);
 }
@@ -54,7 +55,7 @@ export function requireSceneTarget(snapshot,expectedUuid) {
   const targets=[...(snapshot.targeted??[])];
   if(!snapshot.ready||targets.length!==1)throw new Error("Choose one visible scene target first.");
   const uuid=targets[0].document?.uuid;
-  if(!candidates(snapshot).some(row=>row.value===uuid))throw new Error("Choose one visible scene target first.");
+  if(!sceneTokenCandidates(snapshot).some(row=>row.value===uuid))throw new Error("Choose one visible scene target first.");
   if(expectedUuid!==undefined&&uuid!==expectedUuid)throw new Error("The target changed while saving. Choose the intended target and try again.");
   return uuid;
 }
