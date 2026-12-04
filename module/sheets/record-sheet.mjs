@@ -3,6 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
+import {sceneTargetView,chooseSceneTarget} from "./scene-targets.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -246,6 +247,8 @@ function recordSheet(Base) {
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
+      for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
+      this._sceneTargetHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         return await super.close(options);
@@ -397,8 +400,45 @@ function recordSheet(Base) {
 
     _onChangeForm(formConfig,event) {
       this._rememberControls();
-      if(event.target?.matches?.("[data-input], [data-magazine-select]"))return;
+      if(event.target?.matches?.("[data-input], [data-magazine-select], [data-scene-target]"))return;
       return super._onChangeForm(formConfig,event);
+    }
+
+    _sceneTargetState() {
+      const view=globalThis.canvas,user=globalThis.game?.user;
+      return {ready:Boolean(view?.ready&&view.scene&&view.tokens),sceneId:view?.scene?.id,
+        tokens:view?.tokens?.placeables??[],targeted:[...(user?.targets??[])],isGM:Boolean(user?.isGM),
+        displayModes:globalThis.CONST?.TOKEN_DISPLAY_MODES??{}};
+    }
+
+    _refreshSceneTargets() {
+      const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
+      const view=sceneTargetView(this._sceneTargetState()),signature=JSON.stringify(view.options.map(({value,label,disabled})=>({value,label,disabled})));
+      if(select._baTargetSignature!==signature) {
+        const dom=select.ownerDocument;
+        select.replaceChildren(...view.options.map(row=>{const option=dom.createElement("option");option.value=row.value;option.textContent=row.label;option.disabled=Boolean(row.disabled);return option;}));
+        select._baTargetSignature=signature;
+      }
+      select.disabled=view.disabled;select.value=view.value;
+      const status=this.element.querySelector("[data-scene-target-status]");
+      if(status&&status.textContent!==view.status)status.textContent=view.status;
+    }
+
+    _bindSceneTargets(options) {
+      const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
+      this._refreshSceneTargets();
+      select.addEventListener("change",()=>{
+        try{chooseSceneTarget(select.value,this._sceneTargetState(),ids=>canvas.tokens.setTargets(ids,{mode:"replace"}));}
+        catch(error){ui.notifications.warn(error.message);}
+        this._refreshSceneTargets();
+      },options);
+      if(this._sceneTargetHooks)return;
+      const schedule=()=>{
+        if(this._sceneTargetRefreshQueued)return;this._sceneTargetRefreshQueued=true;
+        queueMicrotask(()=>{this._sceneTargetRefreshQueued=false;if(!this._closing&&this.rendered)this._refreshSceneTargets();});
+      };
+      this._sceneTargetHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken"].map(event=>[event,Hooks.on(event,schedule)]);
+      this._sceneTargetHooks.push(["targetToken",Hooks.on("targetToken",user=>{if(user.id===game.user.id)schedule();})]);
     }
 
     async _onRender(context, options) {
@@ -410,6 +450,7 @@ function recordSheet(Base) {
       this._recordEarlyListeners?.abort();const early=this._recordEarlyListeners=new AbortController();
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
+      this._bindSceneTargets({signal:early.signal});
       this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
@@ -417,6 +458,7 @@ function recordSheet(Base) {
       this._controlListeners?.abort();
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
+      this._bindSceneTargets(listenerOptions);
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
@@ -514,6 +556,8 @@ function recordSheet(Base) {
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
+        sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
+        sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         editable: this.isEditable&&this._rulesSupported,
         name: document.name,
         notes: document.system.notes,

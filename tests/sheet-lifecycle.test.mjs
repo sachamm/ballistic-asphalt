@@ -33,6 +33,32 @@ test("action selectors do not trigger document autosave while named record field
   sheet._onChangeForm({}, {target:{matches:()=>false}});assert.deepEqual(sheet.events,["autosave"]);
 });
 
+test("a local scene-target change never submits the record's pending fields",()=>{
+  const sheet=new BallisticActorSheet();
+  sheet._onChangeForm({}, {target:{matches:selector=>selector.includes("[data-scene-target]")}});
+  assert.deepEqual(sheet.events,[]);assert.equal(sheet.savedPatches,undefined);
+});
+
+test("scene-target hooks bind once across renders and stop with the sheet",async()=>{
+  const previous={Hooks:globalThis.Hooks,canvas:globalThis.canvas,CONST:globalThis.CONST,user:game.user};
+  const registered=new Map(),removed=[],calls=[];let sequence=0;
+  const t={isVisible:true,actor:{type:"vehicle"},document:{id:"target",uuid:"Scene.s.Token.target",parent:{id:"s"},name:"Target",displayName:50}};
+  globalThis.Hooks={on:(event,callback)=>{const id=++sequence;registered.set(id,{event,callback});return id;},off:(event,id)=>{removed.push({event,id});registered.delete(id);}};
+  globalThis.CONST={TOKEN_DISPLAY_MODES:{ALWAYS:50}};game.user={id:"local",targets:new Set(),isGM:false};
+  globalThis.canvas={ready:true,scene:{id:"s"},tokens:{placeables:[t],setTargets:(ids,options)=>{calls.push({ids,options});game.user.targets=new Set(ids.length?[t]:[]);}}};
+  const select=new EventTarget();Object.assign(select,{ownerDocument:{createElement:()=>({})},replaceChildren(...options){this.options=options;}});
+  const status={textContent:""},sheet=new BallisticActorSheet();sheet.element={querySelector:selector=>selector==="[data-scene-target]"?select:selector==="[data-scene-target-status]"?status:null};
+  try{
+    for(let i=0;i<10;i++){sheet._controlListeners?.abort();sheet._controlListeners=new AbortController();sheet._bindSceneTargets({signal:sheet._controlListeners.signal});}
+    assert.equal(sequence,8);assert.equal(registered.size,8);
+    select.value=t.document.uuid;select.dispatchEvent(new Event("change"));assert.deepEqual(calls,[{ids:["target"],options:{mode:"replace"}}]);assert.equal(status.textContent,"Target: Target · Vehicle.");
+    let refreshes=0;const refresh=sheet._refreshSceneTargets.bind(sheet);sheet._refreshSceneTargets=()=>{refreshes++;refresh();};
+    for(const row of registered.values())if(row.event==="targetToken")row.callback({id:"other"});await Promise.resolve();assert.equal(refreshes,0);
+    for(const row of registered.values())if(["sightRefresh","visibilityRefresh"].includes(row.event))row.callback();await Promise.resolve();assert.equal(refreshes,1);
+    sheet.isEditable=false;await sheet.close();assert.equal(registered.size,0);assert.equal(removed.length,8);select.dispatchEvent(new Event("change"));assert.equal(calls.length,1);
+  }finally{globalThis.Hooks=previous.Hooks;globalThis.canvas=previous.canvas;globalThis.CONST=previous.CONST;game.user=previous.user;}
+});
+
 function renderFixture() {
   const input=new EventTarget();Object.assign(input,{dataset:{input:"distance"},type:"number",tagName:"INPUT",value:"0.25",matches:()=>false});
   const details=new EventTarget();Object.assign(details,{open:false,querySelector:()=>({textContent:"Movement"})});
