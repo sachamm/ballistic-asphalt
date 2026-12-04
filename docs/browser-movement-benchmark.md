@@ -82,7 +82,7 @@ samples do not mean no work occurred. GM/owner normalized snapshot hashes match
 within each fixture. Observer admission rejects for both fixture sizes. Both
 clients returned to the active/viewed Practice arena with the original encounter,
 no benchmark Actors/Scenes/global state and no preview graphic remaining.
-Raw task cleanup evidence: `browser-movement-cleanup.json`.
+Raw task cleanup evidence: `browser-movement-d1e71f9-cleanup.json`.
 
 All 87 installed files matched the actual package; matching source, GPL notices
 and archive checks passed. Internal system ZIP SHA-256:
