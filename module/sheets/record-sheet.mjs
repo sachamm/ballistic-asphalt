@@ -282,8 +282,31 @@ function recordSheet(Base) {
 
     _rememberControls() {
       if(!this.element)return;
-      this._controlValues=new Map([...this.element.querySelectorAll("[data-input]")].map(input=>[input.dataset.input,input.type==="checkbox"?input.checked:input.value]));
+      if(this._actionControlsWritable()){
+        const values=new Map(this._controlValues??[]);
+        for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
+        this._controlValues=values;
+      }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
+    }
+    _actionControlsWritable() {
+      if(!this.isEditable||this._rulesSupported===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return false;
+      try{validateRulesContext(this.document?.system?.rules);return true;}catch{return false;}
+    }
+    _projectActionControls(rendered) {
+      const writable=this._actionControlsWritable();
+      for(const input of this.element.querySelectorAll("[data-input]")){
+        if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
+        if(!rendered.has(input))rendered.set(input,input.type==="checkbox"?input.checked:input.value);
+        const available=writable&&!input.matches(":disabled"),value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
+        if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
+      }
+      this._detailsState??=new Map();
+      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+    }
+    _bindActionControlDrafts(options) {
+      for(const input of this.element.querySelectorAll("[data-input]"))input.addEventListener("input",()=>{this._recordSelection=null;this._rememberControls();},options);
+      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
     }
 
     _rememberRecordDrafts() {
@@ -338,12 +361,20 @@ function recordSheet(Base) {
       this._recordFocus=state.focus?{selector:state.focus,field:state.recordFocusField,expected:newElement.ownerDocument.activeElement}:null;
     }
 
-    _restoreRecordFocus() {const pending=this._recordFocus;this._recordFocus=null;restoreRecordFocus(this.element,pending);}
+    _restoreRecordFocus() {
+      const pending=this._recordFocus;this._recordFocus=null;
+      const dom=this.element.ownerDocument,active=dom?.activeElement;
+      // When focus recovery yields to a newer connected control, its current
+      // text selection wins too, including when it is the replacement target.
+      if(pending?.selector&&active&&active!==dom.body&&active!==pending.expected&&active.isConnected)this._recordSelection=null;
+      restoreRecordFocus(this.element,pending);
+    }
 
-    _restoreRecordSelection({namedOnly=false}={}) {
+    _restoreRecordSelection({namedOnly=false,deferIfInactive=false}={}) {
       const selection=this._recordSelection;if(!selection?.selector)return;
       const input=this.element.querySelector(selection.selector);
       if(namedOnly&&!input?.name)return;
+      if(deferIfInactive&&input&&this.element.ownerDocument.activeElement!==input)return;
       this._recordSelection=null;
       if(input&&this.element.ownerDocument.activeElement===input)try{input.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls do not expose text selection. */}
     }
@@ -661,6 +692,8 @@ function recordSheet(Base) {
       // first asynchronous base-render boundary, then replace this early binding
       // with the normal lifecycle listeners after the base render completes.
       this._recordEarlyListeners?.abort();const early=this._recordEarlyListeners=new AbortController();
+      const renderedActions=new WeakMap();this._projectActionControls(renderedActions);
+      this._bindActionControlDrafts({signal:early.signal});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
@@ -669,28 +702,21 @@ function recordSheet(Base) {
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindAttackInputs({signal:early.signal});
-      this._restoreRecordSelection({namedOnly:true});
+      this._restoreRecordSelection({deferIfInactive:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
       early.abort();
       this._controlListeners?.abort();
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
+      this._projectActionControls(renderedActions);
       this._bindSceneTargets(listenerOptions);
       this._bindSceneSources(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
       this._bindAttackInputs(listenerOptions);
-      for(const input of this.element.querySelectorAll("[data-input]")) {
-        if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
-        const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
-        if(value!==undefined) {
-          if(input.type==="checkbox")input.checked=value;
-          else if(input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))input.value=value;
-        }
-        input.addEventListener("input",()=>this._rememberControls(),listenerOptions);
-      }
+      this._bindActionControlDrafts(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -712,17 +738,12 @@ function recordSheet(Base) {
       }
       this._refreshRecordSaveRecovery();
       assignRecordFocusIds(this.element,this.id);
-      this._detailsState??=new Map();
-      for(const details of this.element.querySelectorAll("details")) {
-        const key=details.querySelector("summary")?.textContent;
-        if(this._detailsState.has(key))details.open=this._detailsState.get(key);
-        details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),listenerOptions);
-      }
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
       const type=this.element.querySelector('[data-input="equipmentType"]');
       const select=this.element.querySelector('[data-input="preset"]');
       if(!search||!type||!select){this._restoreRecordFocus();this._restoreRecordSelection();return;}
-      search.value=this._equipmentQuery??"";type.value=this._equipmentType??"";
+      if(!this._controlValues?.has("equipmentSearch"))search.value=this._equipmentQuery??"";
+      if(!this._controlValues?.has("equipmentType"))type.value=this._equipmentType??"";
       const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
       const quote=()=>{
         if(!purchase)return;

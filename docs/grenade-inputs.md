@@ -20,6 +20,17 @@ messages and invalid markers survive rendering, with complete initial markup.
 Validation reveals a closed timer-setup disclosure and focuses/reveals the current
 field after request feedback updates. It adds no whole-form validity trap.
 
+Before asynchronous base rendering, the sheet projects cached unnamed controls
+and disclosures, then captures genuine input/toggle events. Early actions cannot
+read fresh markup defaults in place of the current draft. Projection runs again
+afterward. Initial replacement values are retained per control: if permissions,
+rules or disabled state change during the wait, the late pass restores that
+rendered value while keeping the unavailable local draft out of the display.
+Cached SELECT values must still exist in the replacement options.
+Text ranges restore before that wait when already focused, or after late focus
+recovery. A newer connected focus or genuine input discards the older range;
+selection-only changes in that same replacement control also win.
+
 Only a successfully presented current local field error can avoid a duplicate
 notification. Closed, disconnected, disabled, missing or no-longer-current controls
 and unrelated save/create failures retain notification fallback. Older requests
