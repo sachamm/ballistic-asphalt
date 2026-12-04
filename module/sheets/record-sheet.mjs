@@ -267,7 +267,7 @@ function recordSheet(Base) {
       if(!state.focus)return;
       const focus=newElement.querySelector(state.focus);
       if(focus&&state.recordSelection)try{const selection=state.recordSelection;focus.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls have no text selection API. */}
-      if(!focus){const fallback=newElement.querySelector("[data-record-conflicts],.ba-banner");if(fallback){fallback.tabIndex=-1;fallback.focus({preventScroll:true});}}
+      if(!focus){const fallback=newElement.querySelector("[data-record-conflicts] button")??newElement.querySelector(".ba-banner");if(fallback){fallback.tabIndex=-1;fallback.focus({preventScroll:true});}}
     }
 
     _processFormData(event,form,formData) {

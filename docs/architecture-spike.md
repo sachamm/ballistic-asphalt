@@ -98,6 +98,21 @@ without edits. No page errors occurred during the measured render sequence.
 Original before-fix results lost action focus, reset scrolling and replaced the
 unfinished named edit. These failures were retained separately in the runtime.
 
+Ten actual partial `record` renders also retained focus, the 0.5-inch draft and
+a 300-pixel scroll offset. A render held at asynchronous context preparation
+was closed, then released after 100 ms: the application finished closed and
+detached, with its listeners aborted. This is a controlled delay, not a broad
+network/multiplayer fault matrix.
+
+The system grids now collapse to one column as the sheet narrows. In the tested
+GM vehicle sheet, both themes had `scrollWidth === clientWidth === 320` with
+14-pixel and 28-pixel text and imposed line/letter/word/paragraph spacing. Visible
+buttons measured at least 44 pixels tall. A light-sheet/dark-UI test exposed
+incorrect inherited text color; the sheet now consumes Foundry's local form-label
+token (tested light text color `rgb(34,34,34)`). Screenshots were inspected. These
+are specific layout checks, not WCAG certification, screen-reader testing or
+human task success. Long localization and every distinct sheet/state remain open.
+
 ## Shared movement planning
 
 `module/rules/move-plan.mjs` now extracts the alpha's movement budget, geometry,
@@ -125,6 +140,11 @@ the same frozen snapshot. This is a Node component baseline. It does not claim
 the full browser legality/permission-projection target, rendering latency or
 network latency. Initial measurements were on an i7-14700KF, 28 logical CPUs,
 approximately 32 GiB RAM, Windows 10.0.26300 and Node 24.22.3.
+
+A clean-commit run at `8d143a6` recorded p95 1.600 ms cold / 1.400 ms warm for
+12/100, and 6.930 / 5.925 ms for the 48/400 stress case. Fixture SHA-256 identities
+are `ed754e9ab1e61b23331aefa67b1f7d31dc7b963859fe407c9fd3892beb3576fa`
+and `4aaeaf3fda7ffe6257d7c247637e5aab187e2ee5e97f26ff1a24418bc5a21498`.
 
 The initial tested browser is Chromium 159.0.8154.6, with Foundry 14.370. The
 broader browser/AT matrix, complete partial-render/delayed-preparation matrix,
