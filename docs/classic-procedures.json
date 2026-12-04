@@ -10,18 +10,32 @@
   "verifiedProcedureCount": null,
   "totalProcedureCount": null,
   "coveragePercentage": null,
-  "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested workflows or the Classic denominator. Catalogue values/examples need separate entry accounting. ImplementationStatus not-mapped is not a claim that a feature is absent. Family targets are review obligations, not a verified eligibility list. Candidate grouping remains open.",
+  "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open.",
   "enumerationPass": {
-    "id": "foundation-general-variants-1",
+    "id": "foundation-and-selected-motion-2",
     "pdfPages": [
       5,
       6,
+      7,
+      8,
+      9,
+      10,
+      14,
+      15,
+      17,
+      18,
+      19,
+      20,
+      21,
       60,
       61,
       62
     ],
-    "scope": "Selected general procedures on these pages, without claiming complete example/catalogue data enumeration.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration.",
     "supportingReferencePdfPages": [
+      11,
+      27,
+      59,
       63
     ],
     "conflictReferencePdfPages": [
@@ -1625,6 +1639,1055 @@
         "collision.debris-and-obstacles"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.phase-distance",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          7,
+          8,
+          14
+        ],
+        "printedPages": [
+          7,
+          8,
+          14
+        ]
+      },
+      "summary": "Determine each phase’s travel allowance from speed magnitude.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Use the printed five-phase schedule in tabletop inches; reverse direction does not create a different magnitude clock."
+      ],
+      "unresolved": [
+        "Thirty intermediate speeds with an explicit half-entry replacement are separately supported; thirty other interpolation cases remain source-clarification domains.",
+        "Phase changes, reverse eligibility, fractional placement, maneuvers and crashes require their own contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/movement.mjs",
+          "scope": "movementSchedule magnitude clock",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-motion-oracle.test.mjs",
+          "scope": "All 61 printed schedules and 30 explicit half-entry replacement cases.",
+          "limits": "The other 30 intermediate cases in this same file characterize unresolved interpolation; signed schedules do not establish reverse eligibility."
+        },
+        {
+          "kind": "alpha-characterization",
+          "path": "tests/move-plan.test.mjs",
+          "scope": "Existing shared-plan movement behavior.",
+          "limits": "Alpha behavior, not a source-derived whole-procedure oracle."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-order",
+        "movement.reverse-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.phase-order",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8
+        ],
+        "printedPages": [
+          8
+        ]
+      },
+      "summary": "Allocate movement timing and preserve the entitled controller’s choices.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "Driver entitled by the reflex comparison at equal speeds",
+          "choice": "Choose when to move at that equal speed."
+        },
+        {
+          "owner": "Controllers using the permitted alternating mode",
+          "choice": "Alternate one-inch increments rather than treating a whole allowance as indivisible."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Faster vehicles ordinarily act before slower vehicles.",
+        "Alternating increments are an available mode, not a mandatory automatic interleaving rule."
+      ],
+      "unresolved": [
+        "Raw versus adjusted reflex comparisons, exact ties, fractional increments, interrupts and the authority/UI contract remain open.",
+        "Current higher-speed blocking and equal-speed permissiveness do not implement the entire source procedure."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "handling.reflex-result",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.reverse-eligibility",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          14
+        ],
+        "printedPages": [
+          14
+        ]
+      },
+      "summary": "Admit powered reverse travel and distinguish cycle pushing.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Declare direction and speed when eligible."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Powered reverse is unavailable to cycles and limited to one fifth of top speed for eligible vehicles.",
+        "Changing between forward and reverse requires a complete stopped turn; cycle backward pushing is a distinct 2.5 mph mode."
+      ],
+      "unresolved": [
+        "Precise stopped-turn boundaries, family/equipment exceptions, declaration timing and interrupted movement need complete contracts.",
+        "A signed movement schedule alone grants no powered-reverse eligibility."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-distance",
+        "movement.phase-order"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.control-threshold",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          10
+        ],
+        "printedPages": [
+          10
+        ]
+      },
+      "summary": "Classify a control check before requesting any die.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One actual d6 only for a numeric printed threshold; safe and automatic-loss cells require no control die."
+      ],
+      "knownEffects": [
+        "Subtract the effective difficulty from handling and floor the resulting handling at minus six.",
+        "Use the printed speed/handling cell to classify safety, a numeric target, or unavoidable loss."
+      ],
+      "unresolved": [
+        "Difficulty entitlement, hazard aggregation, below-five speeds and between-band extensions remain separate domains.",
+        "Any ensuing crash, follow-up or direction has its own randomness and timing contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/handling.mjs",
+          "scope": "controlRequirement and controlCheck",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-control-oracle.test.mjs",
+          "scope": "All 420 printed cells, band-edge samples and die/no-die classification.",
+          "limits": "Does not establish eligibility, difficulty aggregation or out-of-band speed policy."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/control-workflow.test.mjs",
+          "scope": "Conditional control dice and saved service outcomes.",
+          "limits": "Mocked Foundry boundaries; not actual multiplayer or full crash conformance."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "conditional-control-dice-correction",
+          "scope": "Observed safe, numeric and unavoidable-loss random transcripts.",
+          "limits": "Controlled Foundry 14.370 observations, not ordinary play or complete procedure acceptance.",
+          "externalArtifacts": [
+            "control-dice-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-speed-modifier"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-speed-modifier",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          10
+        ],
+        "printedPages": [
+          10
+        ]
+      },
+      "summary": "Select the signed speed contribution to a crash total.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Use the printed speed band’s modifier in the separately rolled crash procedure."
+      ],
+      "unresolved": [
+        "Out-of-band speed quantization and the complete crash workflow are not certified by table lookup tests."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/handling.mjs",
+          "scope": "crashModifier",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-control-oracle.test.mjs",
+          "scope": "All 30 printed modifiers at both band edges.",
+          "limits": "No complete crash outcome or out-of-band quantization approval."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-classification",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17,
+          18
+        ],
+        "printedPages": [
+          17,
+          18
+        ]
+      },
+      "summary": "Classify loss of control using the appropriate crash table.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Actual 2d6 for the crash classification; required follow-up rolls are distinct."
+      ],
+      "knownEffects": [
+        "Add effective difficulty minus three and the speed modifier, then subtract the applicable driver skill.",
+        "Maneuver losses use table one; hazard losses use table two."
+      ],
+      "unresolved": [
+        "Only selected mechanical fields/bands have source fixtures; table-two totals below one, modifier entitlement and full geometric outcomes remain open.",
+        "Worst-result selection, interrupts, physical effect timing and family exceptions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/handling.mjs",
+          "scope": "crashResult",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-crash-oracle.test.mjs",
+          "scope": "Selected table-one fields, table-two bands and nine modifier arithmetic samples.",
+          "limits": "Table-two below-one totals, modifier entitlement, geometry and timing remain open."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/crash-workflow.test.mjs",
+          "scope": "Selected saved crash outcomes and retained historical fields.",
+          "limits": "Mocked adapter behavior; fixed queues are not ordinary dice evidence."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "selected-crash-outcomes",
+          "scope": "Observed minor-fishtail boundary and separately seeded severe continuation.",
+          "limits": "Seeded queue explicitly distinguishes fixed continuation from actual ordinary hazard rolls; not full timing acceptance.",
+          "externalArtifacts": [
+            "crash-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-speed-modifier",
+        "handling.crash-followup"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-followup",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15,
+          17,
+          18
+        ],
+        "printedPages": [
+          15,
+          17,
+          18
+        ]
+      },
+      "summary": "Retain crash continuations and their independent restrictions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "A source-required table-one follow-up has its own actual 2d6."
+      ],
+      "knownEffects": [
+        "Table-two totals nine through ten select the minor fishtail before a table-one follow-up.",
+        "A table-two remaining-turn aimed-fire prohibition survives a mild follow-up.",
+        "The severe-skid continuation includes a later minor skid with five mph deceleration, without repeating initial tire wear."
+      ],
+      "unresolved": [
+        "Counter pivots, grid geometry, half-move caps, timing, recovery, roll/vault continuation and legacy queued outcomes need separate contracts.",
+        "The retained angle convention has turning-key support but does not certify complete pose geometry."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Selected crash queue and continuation bookkeeping",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-crash-oracle.test.mjs",
+          "scope": "Selected minor-fishtail and table-two aimed-fire restriction fields.",
+          "limits": "No complete follow-up geometry or timing approval."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/crash-workflow.test.mjs",
+          "scope": "Table-two aimed-fire prohibition retained across table-one follow-up composition, severe-to-minor five mph continuation, no repeated initial wear and legacy queue preservation.",
+          "limits": "Selected mocked saved queues; historical preservation is not source certification."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "selected-crash-outcomes",
+          "scope": "Seeded severe queue and observed fishtail/follow-up boundary.",
+          "limits": "Fixed-input continuation is not an ordinary-play workflow; timing and geometry remain open.",
+          "externalArtifacts": [
+            "crash-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.reflex-result",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8,
+          9
+        ],
+        "printedPages": [
+          8,
+          9
+        ]
+      },
+      "summary": "Resolve a driver’s encounter-start reflex check while retaining the actual result.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Actual encounter-start d6 plus the entitled modifiers."
+      ],
+      "knownEffects": [
+        "An adjusted total below five gives no handling-class bonus; five gives one; six or more gives two.",
+        "Keep the adjusted result distinct from its handling-class bonus."
+      ],
+      "unresolved": [
+        "Full driver eligibility, unavailable/duplicate/replaced drivers, personal/family modifiers, raw-versus-adjusted ordering and exact ties remain separate contracts.",
+        "The numeric fixture covers only dice one through six with skill modifiers zero, one and two."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/handling.mjs",
+          "scope": "reflexResult and reflexBonus",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Encounter-start reflex roll/evidence adapter and phase preservation.",
+          "limits": "Sequential alpha writes, not a P2 journal, transaction or complete setup/eligibility contract."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-reflex-oracle.test.mjs",
+          "scope": "Eighteen d6/skill-zero-through-two cases.",
+          "limits": "Not full personal/family modifiers, eligibility or ordering."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/reflex-record.test.mjs",
+          "scope": "Encounter evidence, phase retention and unavailable-driver markers.",
+          "limits": "Mocked Foundry documents; no P2 transaction guarantee."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "selected-reflex-evidence",
+          "scope": "Attributed actual dice, retained evidence and identified player reconnect on archive 6d57131.",
+          "limits": "Controlled fixtures, not ordinary play; legacy/future payload probes are explicit fixed records.",
+          "externalArtifacts": [
+            "reflex-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-order",
+        "setup.encounter-initialization"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.braking-difficulty",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8,
+          9
+        ],
+        "printedPages": [
+          8,
+          9
+        ]
+      },
+      "summary": "Determine ordinary braking difficulty and tire effects from declared deceleration.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Tire damage uses the expression required by the selected braking amount."
+      ],
+      "knownEffects": [
+        "Selected printed decelerations from fifteen through forty-five mph and ordinary zero/five/ten cases have independently checked difficulty and tire expressions."
+      ],
+      "unresolved": [
+        "Fractional unprinted decelerations, equipment eligibility, tire allocation and exceptions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/movement.mjs",
+          "scope": "braking and changeSpeed",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-braking-oracle.test.mjs",
+          "scope": "Printed 15–45 mph and selected normal 0/5/10 difficulty/tire expressions.",
+          "limits": "Unprinted fractional amounts and special device eligibility remain open."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.braking-declaration",
+        "handling.control-threshold"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.braking-declaration",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8,
+          9,
+          14,
+          17
+        ],
+        "printedPages": [
+          8,
+          9,
+          14,
+          17
+        ]
+      },
+      "summary": "Apply a phase-start speed declaration and rapid-braking bookkeeping.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Declare the eligible speed change at the beginning of the phase."
+        }
+      ],
+      "knownRandomness": [
+        "When required, control uses the original speed. Ensuing crash rolls remain distinct; their complete speed/modifier basis needs a separate contract."
+      ],
+      "knownEffects": [
+        "A speed change is declared once per turn before movement at phase start.",
+        "Rapid braking consumes that phase’s maneuver allowance; control uses the original speed while the new speed takes effect immediately."
+      ],
+      "unresolved": [
+        "Page eight’s declaration-phase crash handling and page seventeen’s next-moving-phase physical effects need reconciliation, especially braking to zero.",
+        "Per-phase accounting, interrupted writes and all special braking devices require complete contracts.",
+        "The explicit original-speed instruction governs the control check; no crash-speed-basis approval is inferred from it."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Speed declaration, original-speed check and maneuver bookkeeping",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/braking-workflow.test.mjs",
+          "scope": "Selected phase reset, original-speed control and rapid-braking maneuver use.",
+          "limits": "Physical crash timing probe remains legacy characterization, not source conformance."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "braking-and-declaration-bookkeeping",
+          "scope": "Observed selected maneuver accounting, extra-bend rejection and prior-phase reset.",
+          "limits": "Prepared firing lane and GM movement waiver; not ordinary play or complete braking acceptance.",
+          "externalArtifacts": [
+            "braking-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.braking-difficulty",
+        "combat.single-braking-maneuver-modifier",
+        "movement.phase-order"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.single-braking-maneuver-modifier",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8,
+          11,
+          14,
+          15,
+          27,
+          59
+        ],
+        "printedPages": [
+          8,
+          11,
+          14,
+          15,
+          27,
+          59
+        ]
+      },
+      "summary": "Calculate the driver’s firing contribution from one rapid-braking event.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The effective single-event maneuver difficulty contributes a negative firing modifier for the driver in that phase."
+      ],
+      "unresolved": [
+        "Page eleven’s vehicle-weapon language and page twenty-seven’s driver language leave gunner treatment unresolved.",
+        "Multiple-event aggregation, visibility and equipment entitlement are separate; selected dry/rain/working-ABS samples certify only this component."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Selected effective maneuver firing contribution",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/braking-workflow.test.mjs",
+          "scope": "Single-event driver components dry minus one, rain minus three and working ABS/rain minus two.",
+          "limits": "No gunner or multiple-event aggregation approval."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "braking-and-declaration-bookkeeping",
+          "scope": "Three selected driver firing components from prepared probes.",
+          "limits": "Visibility separate; source conflict on gunners remains unresolved.",
+          "externalArtifacts": [
+            "braking-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "movement.braking-declaration",
+        "combat.maneuver-firing-penalty"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.ram-dice",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          7,
+          19
+        ],
+        "printedPages": [
+          7,
+          19
+        ]
+      },
+      "summary": "Select the ram-damage expression from relative collision speed.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The selected expression is rolled later as actual impact randomness, shared where the collision procedure requires."
+      ],
+      "knownEffects": [
+        "The printed zero-through-three-hundred mph rows provide the selected damage dice count and integer modifier."
+      ],
+      "unresolved": [
+        "Above-three-hundred and exact in-between relative-speed selection, collision type and damage routing need their own contracts.",
+        "The table fixture does not certify the full collision workflow."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/collision.mjs",
+          "scope": "ramDice",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-motion-oracle.test.mjs",
+          "scope": "All 61 printed ram expressions.",
+          "limits": "No above-300 or exact between-speed selection approval; other tests in the same file concern movement."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "collision.mass-modifier",
+        "collision.temporary-speed"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.mass-modifier",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          19
+        ],
+        "printedPages": [
+          19
+        ]
+      },
+      "summary": "Choose a vehicle damage modifier from trip-start weight.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Use the seven printed vehicle weight bands and add one for each further four thousand pounds as specified."
+      ],
+      "unresolved": [
+        "Trip-start mass freezing, loaded-versus-current weight, family eligibility and the pedestrian one-fifth modifier need separate contracts.",
+        "Extension samples derive from the instruction; they are not printed examples."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/collision.mjs",
+          "scope": "damageModifier",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-collision-oracle.test.mjs",
+          "scope": "Seven printed mass bands and seven derived extension samples.",
+          "limits": "No pedestrian workflow or persisted trip-start mass contract."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "collision.temporary-speed",
+        "collision.ram-dice"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.temporary-speed",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          19,
+          20,
+          21
+        ],
+        "printedPages": [
+          19,
+          20,
+          21
+        ]
+      },
+      "summary": "Look up the temporary-speed factor used by collision-specific final-speed procedures.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Own damage modifier selects the row and opposing modifier selects the column.",
+        "Multiply the original speed by the printed factor, then round upward to a five mph multiple."
+      ],
+      "unresolved": [
+        "Only the printed vehicle modifier matrix is supported by this lookup; pedestrian and out-of-matrix modifiers require adjudication.",
+        "Collision type, final direction, conforming movement, concussion, control hazards and damage remain separate procedures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/collision.mjs",
+          "scope": "temporarySpeed",
+          "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-collision-oracle.test.mjs",
+          "scope": "All 484 printed factors sampled at eight speeds; the same file also checks implementation admission for unsupported domains.",
+          "limits": "Unsupported-domain rejection is a fail-closed implementation policy for a source gap, not a publisher-mandated outcome. Selected final-speed composition samples do not certify all post-impact procedures."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/collision-workflow.test.mjs",
+          "scope": "Unsupported modifier rejects before dice or participant/setting writes.",
+          "limits": "Selected mock preflight, not P2 atomicity or complete collision geometry."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "collision-numeric-correction",
+          "scope": "Six corrected factors and unsupported-heavy-modifier zero-write probe.",
+          "limits": "Controlled Foundry 14.370 observation; not full collision procedure acceptance.",
+          "externalArtifacts": [
+            "collision-live-results.json"
+          ]
+        }
+      ],
+      "enumerationReview": {
+        "author": "Codex original-page/audit pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "collision.mass-modifier",
+        "collision.ram-dice"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -1648,6 +2711,29 @@
       "pdfPages": [
         62
       ]
+    },
+    {
+      "id": "classic.motion-and-contact",
+      "pdfPages": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ]
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
@@ -1657,6 +2743,7 @@
     "collision.debris-and-obstacles",
     "collision.fixed-object",
     "combat.cover",
+    "combat.maneuver-firing-penalty",
     "construction.armor-values",
     "construction.loaded-design",
     "construction.weapon-facing-space",
@@ -1667,10 +2754,7 @@
     "equipment.ramplate",
     "family.cycle-workflow",
     "geometry.tabletop-units",
-    "handling.control-threshold",
-    "handling.reflex-result",
     "movement.maneuver-difficulty",
-    "movement.phase-order",
     "pedestrian.movement",
     "pedestrian.stairs",
     "scenario.event-exit",

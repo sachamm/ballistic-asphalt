@@ -2,12 +2,34 @@
 // Structural checks for the partial original specification, not source signoff.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../",import.meta.url));
 const inventory=JSON.parse(await readFile(new URL("../docs/classic-procedures.json",import.meta.url),"utf8"));
 const manifest=JSON.parse(await readFile(new URL("../docs/classic-source-manifest.json",import.meta.url),"utf8"));
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const id=value=>text(value)&&/^[a-z][a-z0-9]*(?:\.[a-z0-9-]+)+$/.test(value);
 const unique=values=>new Set(values).size===values.length;
 const pages=values=>Array.isArray(values)&&values.length>0&&unique(values)&&values.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=manifest.source.pdfPages);
+// References are inert repository metadata. Never import or execute a linked file.
+const referencePath=value=>text(value)&&!path.isAbsolute(value)&&!value.includes("\\")&&!value.includes(":")
+  &&/^(?:module|tests|docs)\//.test(value)&&value.split("/").every(segment=>segment!=="."&&segment!==".."&&segment!=="");
+const headings=source=>source.split(/\r?\n/).filter(line=>/^#{1,6} /.test(line)).map(line=>line.replace(/^#{1,6} /,"").toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,"").trim().replace(/\s/g,"-"));
+async function checkReference(reference,record,{kinds,summary=false}={}) {
+  assert(reference&&referencePath(reference.path),`Invalid reference path: ${record.id}`);
+  assert(text(reference.scope)&&text(reference.limits),`Missing reference bounds: ${record.id}`);
+  if(kinds)assert(kinds.includes(reference.kind),`Invalid evidence kind: ${record.id}`);
+  const source=await readFile(path.join(root,reference.path),"utf8");
+  if(reference.anchor!==undefined) {
+    assert(reference.path.endsWith(".md")&&text(reference.anchor),`Invalid anchor: ${record.id}`);
+    assert(headings(source).includes(reference.anchor),`Missing reference heading: ${record.id} / ${reference.anchor}`);
+  }
+  if(summary) {
+    assert(reference.path.startsWith("docs/")&&reference.path.endsWith(".md")&&text(reference.anchor),`Live observations must link an anchored summary: ${record.id}`);
+    assert(Array.isArray(reference.externalArtifacts)&&reference.externalArtifacts.length>0&&unique(reference.externalArtifacts)
+      &&reference.externalArtifacts.every(value=>text(value)&&/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value)),`Use external artifact basenames only: ${record.id}`);
+  } else if(kinds)assert(reference.path.startsWith("tests/")&&reference.path.endsWith(".test.mjs"),`Behavioral reference must identify a test file: ${record.id}`);
+}
 assert.equal(inventory.schemaVersion,1);
 assert.equal(inventory.license,"GPL-3.0-only");
 assert.equal(inventory.profileId,manifest.source.id);
@@ -43,8 +65,16 @@ for(const record of inventory.procedures) {
   for(const field of ["knownRandomness","knownEffects","unresolved"])assert(Array.isArray(record[field])&&record[field].every(text));
   assert(Array.isArray(record.relatedProcedureIds)&&unique(record.relatedProcedureIds)&&record.relatedProcedureIds.every(id));
   assert.equal(record.contractStatus,"pending-complete-contract");
-  assert.equal(record.implementationStatus,"not-mapped");
-  for(const field of ["behavioralEvidence","workflowEvidence"])assert.deepEqual(record[field],[],`Unmapped candidate cannot claim ${field}: ${record.id}`);
+  assert(["not-mapped","partially-mapped"].includes(record.implementationStatus));
+  for(const field of ["behavioralEvidence","workflowEvidence"])assert(Array.isArray(record[field]));
+  if(record.implementationStatus==="not-mapped") {
+    for(const field of ["implementationRefs","behavioralEvidence","workflowEvidence"])assert.deepEqual(record[field]??[],[],`Unmapped candidate cannot claim ${field}: ${record.id}`);
+  } else {
+    assert(Array.isArray(record.implementationRefs)&&record.implementationRefs.length>0,`Mapped candidate needs implementation bounds: ${record.id}`);
+    for(const reference of record.implementationRefs)await checkReference(reference,record);
+    for(const reference of record.behavioralEvidence)await checkReference(reference,record,{kinds:["bounded-source-oracle","alpha-characterization","mocked-workflow"]});
+    for(const reference of record.workflowEvidence)await checkReference(reference,record,{kinds:["recorded-live-observation-summary"],summary:true});
+  }
   assert(["procedure-candidate","umbrella-candidate","representation-candidate","governance-candidate"].includes(record.enumerationKind));
   assert(["author-candidate","bounded-locator-and-content-review"].includes(record.enumerationReview.status));
   assert(text(record.enumerationReview.author));
@@ -63,4 +93,4 @@ for(const conflict of inventory.sourceConflicts) {
   }
   assert(Array.isArray(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.length>0&&unique(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.every(id=>ids.has(id)));
 }
-console.log(`Checked ${ids.size} unfrozen inventory candidates; ${unresolved.length} related IDs await enumeration. No coverage percentage or runtime approval inferred.`);
+console.log(`Checked ${ids.size} unfrozen inventory candidates and scoped reference paths; ${unresolved.length} related IDs await enumeration. Links establish neither execution nor signoff. No coverage percentage or runtime approval inferred.`);

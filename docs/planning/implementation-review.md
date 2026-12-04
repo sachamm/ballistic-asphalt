@@ -268,3 +268,25 @@ Engineering review approved the structural inventory/checker and its required-ch
 integration: 30 unfrozen candidates, 23 explicit related-ID gaps, null coverage
 counts, pending contracts and empty evidence. This approval supplies no runtime,
 release or whole-source admission. See [the inventory](../classic-inventory.md).
+
+## Selected movement and evidence mapping
+
+On December 4, source review approved fourteen further candidate records within
+their selected locators and stated limits. It required supporting weather/ABS
+locators, aimed-fire wording, original-speed control separated from the unresolved
+crash-speed basis, and unsupported-domain rejection labeled as an implementation
+admission policy. Pure crash-table fields are separate from workflow composition.
+These corrections were applied and independently rechecked.
+
+Engineering review approved the twelve scoped implementation/evidence mappings
+and inert reference validation after separating the reflex adapter's module from
+its pure helper and attributing restriction retention to workflow tests. The
+worksheet has 44 candidates and 21 explicit related-ID gaps. All contracts remain
+pending, denominator/full-source flags remain false and coverage counts null.
+Existing-file and Markdown-heading checks imply no source or execution approval.
+
+All 592 existing tests, required source checks and external-prose checks passed.
+Six isolated in-memory checker probes rejected traversal, absolute paths, missing
+headings, missing bounds, unknown evidence kinds and a coverage claim without
+changing the worksheet. No gameplay behavior,
+live evidence, profile admission or release was changed by this slice.

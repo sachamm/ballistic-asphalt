@@ -61,19 +61,25 @@ validation remains separate from index consistency and visual completeness.
 
 ## Next enumeration gates
 
-The first [original procedure worksheet](classic-procedures.json) records 30
-unfrozen candidate IDs from selected general rules on PDF pages 5–6 and 60–62,
-with supporting page 63 and a conflict locator on page 15. Source review checked
+The first batch of the [original procedure worksheet](classic-procedures.json)
+recorded 30 unfrozen candidate IDs from selected general rules on PDF pages 5–6
+and 60–62, with supporting page 63 and a conflict locator on page 15. Source review
+checked
 the selected locators, numbers, decisions and constraints; it did not approve full
 contracts or complete chapter/book enumeration. It corrected independent wall
 configuration choices, forward debris scatter, player shoulder authority,
 simultaneous/free novice entry, loaded stock-record conventions and other details.
 
-All entries retain `pending-complete-contract`, unmapped implementation and empty
-behavioral/workflow evidence. Family targets are review obligations, not a proven
+The worksheet now contains 44 candidates after adding fourteen selected movement,
+handling, braking and collision records. This is a selective pass through earlier
+audit scopes, not complete enumeration of pages 7–24. Twelve new records have
+scoped implementation and evidence links; phase ordering and reverse eligibility
+remain unmapped. All thirty first-batch records retain their unmapped status.
+All entries retain `pending-complete-contract`. Family targets are review
+obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Twenty-three related IDs
+references rather than a verified prerequisite graph. Twenty-one related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
@@ -84,11 +90,25 @@ or distinct-curb interpretation is selected. Source conflict, exact-90-degree
 fork handling, physical-scatter translation and blueprint-versus-campaign-refit
 scope remain contract gates, rather than silent runtime choices.
 
+Evidence links distinguish bounded source oracles, alpha characterization, mocked
+workflows and summaries of recorded live observations. Each reference states its
+scope and limits. Movement's 61 printed schedules and thirty explicit half-entry
+cases remain separate from thirty unresolved interpolation cases, even though
+they share a test file. A complete control-table fixture does not establish the
+control procedure's eligibility, timing or all interactions. Audit documents are
+summaries; their external artifact names locate historical task records rather
+than embedding those records or rerunning their probes.
+
 `node scripts/check-procedure-inventory.mjs` checks metadata identity, unique IDs,
 bounded locators, primary source references, explicit related-ID gaps, source
 conflict structure and the partial/unfrozen claim limits. The required source
-check runs it too. It does not read source PDFs, sign contracts, map implementation
-or certify fidelity. The publication manifest and external source ledger remain
+check runs it too. Scoped references must use existing repository-relative paths;
+supplied Markdown headings must exist. Live summaries must link an anchored
+document and use external artifact basenames. The checker reads files as inert
+text; it neither imports linked modules nor executes tests or live probes.
+Existence and valid structure establish neither execution nor source signoff.
+It does not read source PDFs, sign contracts or certify fidelity. The publication
+manifest and external source ledger remain
 separate from this original procedure worksheet.
 
 Enumerate each applicable procedure with profile/options/family, authoritative
