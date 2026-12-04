@@ -1821,7 +1821,7 @@ test("control feedback identifies a worse retained crash rather than the discard
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);await command("start");
   a.system.speed=100;a.system.handling=-6;a.system.turnState.crash={kind:"vault",total:99};
   const report=await command("hazard",a,{difficulty:1});
-  assert.match(report,/1d6 3, control target/);assert.match(report,/vault retained over/);assert.equal(a.system.turnState.crash.total,99);
+  assert.match(report,/unavoidable control loss; no control die/);assert.match(report,/vault retained over/);assert.equal(a.system.turnState.crash.total,99);
 });
 
 test("mines damage nearby tires on other vehicles, with underbody damage only to the trigger",async()=>{

@@ -2,7 +2,7 @@ import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs"
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
-import { controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
+import { controlRequirement,controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
@@ -331,10 +331,11 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
-  const controlRoll=(await roll("1d6")).total;
+  const requirement=controlRequirement({speed:actor.system.speed,handling:actor.system.handling,difficulty});
+  const controlRoll=requirement.target>0&&requirement.target<7?(await roll("1d6")).total:undefined;
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
-  let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : `1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
+  let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
     const driver=vehicleDriver(actor,state);

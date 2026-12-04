@@ -35,6 +35,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
 | Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Attack modifiers, natural-two failure, ammunition | 25-27, 33 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Armor, internal penetration, fire | 28-31, 48-49 | module/rules/combat.mjs | tests/combat-construction.test.mjs |

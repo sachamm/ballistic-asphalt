@@ -26,14 +26,17 @@ export function crashModifier(speed) {
   return value <= 40 ? Math.max(-3, Math.ceil(value / 10) - 4) : Math.ceil((value - 30) / 30);
 }
 
-export function controlCheck({ speed, handling, difficulty, roll }) {
-  nonnegative(difficulty, "Difficulty");
+export function controlRequirement({speed,handling,difficulty}) {
   finite(handling, "Handling", { min: -6, integer: true });
   finite(difficulty, "Difficulty", { min: 0, integer: true });
   const status = Math.max(-6, handling - difficulty);
   const target = difficulty === 0 ? 0 : controlTarget(speed, status);
+  return {handling:status,target,crashModifier:crashModifier(speed)};
+}
+export function controlCheck({ speed, handling, difficulty, roll }) {
+  const requirement=controlRequirement({speed,handling,difficulty}),{target}=requirement;
   if (target > 0 && target < 7) die(roll);
-  return { handling: status, target, success: target === 0 || (target < 7 && roll >= target), crashModifier: crashModifier(speed) };
+  return {...requirement,success:target===0||target<7&&roll>=target};
 }
 
 export function reflexBonus(roll, skill = 0) {

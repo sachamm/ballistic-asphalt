@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Correct control-die handling: safe and unavoidable-loss cells no longer request
+  an unused control roll; actual crash/follow-up/direction rolls remain distinct.
+
 - Preserve local sheet edits through synchronized updates, offer explicit conflict
   choices and retain focus, scrolling and disclosure state across renders.
 - Share movement planning between legal previews and committed moves; clear stale

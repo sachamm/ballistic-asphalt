@@ -646,3 +646,23 @@ speed/ignition restrictions, and interrupted reloads with unchanged ammunition.
 Installed-core checks verify additive defaults and effect/history round trips.
 These controls have not received a live browser check in this batch; automatic
 status-grenade payload exposure remains unimplemented.
+
+## Identified internal package: complete-plan
+
+On December 3, 2026, commit `355b14f37271c185b56e59afa8ac52fbe0017a3e`
+was packaged as the internal test archive `internal-355b14f.zip` with SHA-256
+`fa6f9d1b46e4678b0d4a3cf8c7fdc712e1b80bd94eec4b5fcdc2de1cc352e5d5`.
+The archive audit verified all 87 runtime/notice files against corresponding
+source, both checksums and the source-commit marker. The exact ZIP was installed
+in the task's isolated port-30146 runtime and every installed byte compared to it.
+
+On Foundry 14.370 with Chromium 159.0.8154.6, a new driver, embedded component,
+focused name save and close, health 2, component condition 0 and legacy metadata
+survived client reload. The second non-GM client reconnected and retained the
+5,241-character observer note fixture. Raw results remain in the disposable task
+runtime as `internal-355b14f-smoke.json`. GitHub's push checks for that commit
+completed successfully (Source and rules checks, run 8).
+
+This is an identified internal package smoke check, not a public release or full
+P8 acceptance. The later conditional-control-dice correction is a separate source
+increment; this archive's identity must not be relabeled as that later code.

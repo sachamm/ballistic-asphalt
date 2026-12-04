@@ -62,3 +62,13 @@ gates include complete Classic enumeration/interpretations, full command recover
 full performance and permission projections, broader browser/state/localization
 coverage, NVDA, human UX rounds and ordinary legal play. Approval of these
 increments does not close P0/P1 wholesale, P2–P8, or release acceptance.
+
+## Subsequent control-oracle increment
+
+The source reviewer separately approved all 420 printed p. 10 cells, all 30 band
+bounds and all 30 speed modifiers. It confirmed the service's unconditional control
+die was a source discrepancy. After correction, the engineering reviewer approved
+the requirement/check extraction and conditional dice, independently running
+311 rules/oracle/workflow tests. Safe, numeric and automatic-loss branches also
+passed actual-roll checks in the disposable world. The source qualifications for
+below-five and between-band speeds remain explicit in [the audit](../rule-audit.md).
