@@ -10,9 +10,9 @@
   "verifiedProcedureCount": null,
   "totalProcedureCount": null,
   "coveragePercentage": null,
-  "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open.",
+  "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "foundation-and-selected-motion-2",
+    "id": "selected-timing-maneuvers-3",
     "pdfPages": [
       5,
       6,
@@ -20,6 +20,9 @@
       8,
       9,
       10,
+      11,
+      12,
+      13,
       14,
       15,
       17,
@@ -33,7 +36,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -2799,6 +2802,1280 @@
         "damage.armor-penetration"
       ],
       "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "geometry.tabletop-units",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          7
+        ],
+        "printedPages": [
+          7
+        ]
+      },
+      "summary": "Translate tabletop distance and counter dimensions into scene units.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "One game inch represents fifteen feet; a quarter inch represents three and three-quarter feet."
+      ],
+      "unresolved": [
+        "Scene unit labels, pixel/grid conversion, physical footprint versus drawn counter and precision need a representation contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.straight-counter-placement"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "timing.turn-and-phase",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          7
+        ],
+        "printedPages": [
+          7
+        ]
+      },
+      "summary": "Track the one-second turn and its five movement phases.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each turn has five phases; phase distance follows the vehicle’s current speed schedule."
+      ],
+      "unresolved": [
+        "Declare all boundary effects, interrupts and per-turn resets before treating this as a complete clock contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-distance",
+        "movement.phase-order",
+        "movement.speed-change-declaration"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "movement.straight-counter-placement",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          7,
+          8
+        ],
+        "printedPages": [
+          7,
+          8
+        ]
+      },
+      "summary": "Advance a counter through its allotted straight travel.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Place permitted increments and the maneuver within the phase allowance."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Movement is measured in game inches using the counter’s position and orientation."
+      ],
+      "unresolved": [
+        "Complete counter-edge/pivot placement, fractional increments, swept contact and interrupts require geometric contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "geometry.tabletop-units",
+        "movement.phase-distance",
+        "movement.one-maneuver-allowance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.one-maneuver-allowance",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8,
+          14
+        ],
+        "printedPages": [
+          8,
+          14
+        ]
+      },
+      "summary": "Enforce the phase’s voluntary maneuver allowance.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose which permitted increment contains the phase’s maneuver."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A vehicle ordinarily has one voluntary maneuver per phase; rapid braking consumes that slot."
+      ],
+      "unresolved": [
+        "Controlled-skid composition, D0 evening-out, mandatory crashes and interruptions need explicit exceptions and ordering contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.maneuver-difficulty",
+        "movement.braking-declaration",
+        "movement.controlled-skid",
+        "movement.evening-out"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.speed-change-declaration",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8
+        ],
+        "printedPages": [
+          8
+        ]
+      },
+      "summary": "Declare acceleration or braking at a phase boundary.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose the eligible phase and new speed once during the turn."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The speed declaration occurs at phase start before movement; the changed speed applies immediately."
+      ],
+      "unresolved": [
+        "Stopped-turn direction changes, physical crash timing, multiple declarations from exceptional equipment and simultaneous declarations remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.acceleration-eligibility",
+        "movement.braking-declaration",
+        "movement.reverse-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.acceleration-eligibility",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          8
+        ],
+        "printedPages": [
+          8
+        ]
+      },
+      "summary": "Admit a declared powered speed increase.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose a permitted increase within the vehicle’s acceleration capacity."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Ordinary acceleration is bounded by the vehicle’s acceleration rating and uses the speed-change declaration."
+      ],
+      "unresolved": [
+        "Propulsion, power availability, top speed, reverse, special devices and terrain exceptions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.speed-change-declaration",
+        "construction.electric-performance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.vehicle-class-modifiers",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          9
+        ],
+        "printedPages": [
+          9
+        ]
+      },
+      "summary": "Determine handling class independently from current handling status.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Suspension supplies the base handling class; equipment, tires, reflexes, skill eligibility and losses can modify it.",
+        "The reflex-derived encounter bonus is distinct from the underlying reflex result."
+      ],
+      "unresolved": [
+        "Construction/family tables, timing of each modifier, missing skill and stacking require source-linked complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.reflex-result",
+        "handling.tire-wheel-loss",
+        "construction.chassis-suspension"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "handling.status-and-recovery",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          9,
+          10
+        ],
+        "printedPages": [
+          9,
+          10
+        ]
+      },
+      "summary": "Reduce current handling for events and recover it at turn end.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Start at the appropriate modified handling class; each maneuver or hazard reduces current status by its difficulty.",
+        "At turn end recover modified handling class plus appropriate driver skill, with at least one point restored and the source’s starting-status cap."
+      ],
+      "unresolved": [
+        "Whether reflex contributes to the recovery increment versus its cap, skill/penalty caps, loss timing and every modifier need reconciliation.",
+        "The minus-six control-table floor is not a substitute for a complete persisted status contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.vehicle-class-modifiers",
+        "handling.control-threshold",
+        "handling.tire-wheel-loss"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "movement.maneuver-difficulty",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "printedPages": [
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "summary": "Combine a maneuver’s base difficulty with entitled circumstances.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose an eligible maneuver and its declared magnitude/direction."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Base difficulty belongs to the selected maneuver; road and bank conditions can adjust it."
+      ],
+      "unresolved": [
+        "Difficulty floors, weather/oil stacking, reverse, equipment, controlled-skid composition and one-maneuver accounting require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.bend",
+        "movement.drift",
+        "movement.swerve",
+        "movement.controlled-skid",
+        "terrain.road-condition-modifiers",
+        "terrain.banked-corner-modifiers"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "combat.maneuver-firing-penalty",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          11,
+          27
+        ],
+        "printedPages": [
+          11,
+          27
+        ]
+      },
+      "summary": "Apply firing consequences associated with a maneuver.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Maneuver difficulty supplies a firing penalty in its applicable phase; special maneuvers can impose their own aimed-fire restrictions."
+      ],
+      "unresolved": [
+        "Page eleven speaks of vehicle weapons while page twenty-seven singles out the driver; gunner treatment remains unresolved.",
+        "Multiple-event aggregation, controlled-skid substitutions, automatic fire and restriction duration require separate contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "combat.single-braking-maneuver-modifier",
+        "movement.controlled-skid",
+        "movement.bootlegger",
+        "movement.tstop"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.bend",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          11,
+          12
+        ],
+        "printedPages": [
+          11,
+          12
+        ]
+      },
+      "summary": "Turn the vehicle by a declared bend angle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose bend direction and angle within eligibility."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Selected angle bands are up to fifteen degrees D1, sixteen through thirty D2, thirty-one through forty-five D3, forty-six through sixty D4, sixty-one through seventy-five D5 and seventy-six through ninety D6."
+      ],
+      "unresolved": [
+        "Continuous noninteger angle boundaries, counter pivot/advance, interruptions and modified eligibility need complete geometry contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.maneuver-difficulty",
+        "movement.one-maneuver-allowance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.drift",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          12
+        ],
+        "printedPages": [
+          12
+        ]
+      },
+      "summary": "Move laterally while retaining the vehicle’s orientation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose lateral direction and eligible displacement."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A drift advances one inch with lateral displacement up to a quarter inch at D1; the steep form reaches a half inch at D3."
+      ],
+      "unresolved": [
+        "The shared quarter-inch boundary, fractional allowances, collision sweep and reverse/bank interactions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.maneuver-difficulty",
+        "terrain.banked-corner-modifiers"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.swerve",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          12
+        ],
+        "printedPages": [
+          12
+        ]
+      },
+      "summary": "Perform an ordered drift and opposite bend as one maneuver.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose drift direction and the opposite bend angle."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "First drift a quarter inch, then bend in the opposite direction without another forward advance.",
+        "Difficulty is the equivalent bend’s difficulty plus one."
+      ],
+      "unresolved": [
+        "Counter pivot, fractional phases, collision interrupts and all modified eligibility need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.drift",
+        "movement.bend",
+        "movement.one-maneuver-allowance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.controlled-skid",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          12,
+          13
+        ],
+        "printedPages": [
+          12,
+          13
+        ]
+      },
+      "summary": "Declare a controlled skid following a bend or swerve.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Immediately after the initiating maneuver, choose a quarter, half, three-quarter or one-inch skid."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Those lengths add D1/D2/D3/D4; aimed-fire effects are minus one/minus three/minus six/remaining-turn prohibition.",
+        "Associated deceleration is zero/five/five/ten mph; per-tire damage is zero/zero/one/two.",
+        "Check control after the initiating maneuver and before the later skid; apply tire damage after the skid."
+      ],
+      "unresolved": [
+        "If control is retained, perform the declared skid on the next move along the original travel direction while keeping the changed orientation; complete pose and unused-inch continuation need fixtures.",
+        "Resolve the exact next-phase reference for deceleration, half-move allowances, interrupted control and firing duration before completing the timing contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.bend",
+        "movement.swerve",
+        "handling.control-threshold",
+        "combat.maneuver-firing-penalty"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.bootlegger",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          13,
+          18
+        ],
+        "printedPages": [
+          13,
+          18
+        ]
+      },
+      "summary": "Resolve the special reversing skid maneuver.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Attempt the maneuver within its turn-start speed and family restrictions."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Turn-start speed must be twenty through thirty-five mph; cycles and oversized vehicles are excluded.",
+        "It is D7 and inflicts one point on each tire; successful continuation stops the vehicle on its next movement phase facing back along its prior route.",
+        "Aimed fire is blocked until the vehicle stops; automatic weapons can still fire. It cannot be combined with other maneuvers."
+      ],
+      "unresolved": [
+        "Turn-start versus changed current speed, exact counter geometry, tire-loss failure, collision-role effective front and family definitions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.control-threshold",
+        "handling.crash-classification",
+        "collision.contact-classification"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.tstop",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          13,
+          14
+        ],
+        "printedPages": [
+          13,
+          14
+        ]
+      },
+      "summary": "Resolve the turning emergency stop and its continuation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "Choose which side receives the initial ninety-degree rotation."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Turn-start speed must be twenty through thirty-five mph.",
+        "The sequence begins with ninety-degree rotation and one inch of travel, then sideways continuation; deceleration is twenty mph per inch.",
+        "Each tire loses one point per full twenty mph lost, applied after each movement phase. Difficulty is D1 per ten mph deceleration.",
+        "Failure adds one per twenty mph or fraction of deceleration to the crash roll in addition to the original-speed modifier. Aimed fire is blocked after initiation."
+      ],
+      "unresolved": [
+        "Full family eligibility, exact failed-roll deceleration basis, partial travel, stopping orientation and fire restriction endpoint require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.control-threshold",
+        "handling.crash-classification",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.pivot",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          14
+        ],
+        "printedPages": [
+          14
+        ]
+      },
+      "summary": "Substitute a low-speed pivot for the normal half move.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller",
+          "choice": "At five mph choose pivot versus ordinary straight half-inch travel; choose rear corner and turning angle."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Move a quarter inch straight, hold one rear corner fixed and rotate around it; this is D0."
+      ],
+      "unresolved": [
+        "Family-specific corners, reverse, partial allowance, swept contact and one-maneuver accounting need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.one-maneuver-allowance",
+        "geometry.tabletop-units"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "movement.evening-out",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          14
+        ],
+        "printedPages": [
+          14
+        ]
+      },
+      "summary": "Optionally align a counter with the grid after a maneuver.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle owner",
+          "choice": "Choose a fractional-square adjustment in any direction when emerging parallel to the grid."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The optional alignment is D0 and changes neither speed nor handling."
+      ],
+      "unresolved": [
+        "Digital tolerance, permitted displacement, collision/obstacle constraints and interaction with the phase’s one maneuver require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.one-maneuver-allowance",
+        "geometry.tabletop-units"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.fishtail-placement",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          14,
+          15
+        ],
+        "printedPages": [
+          14,
+          15
+        ]
+      },
+      "summary": "Place the counter after a required fishtail outcome.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A fishtail is not a voluntary maneuver.",
+        "The square-grid method holds a front corner while displacing the opposite rear corner a quarter or half inch.",
+        "The turning-key method uses fifteen or thirty degrees for the corresponding fishtail, preserving the selected front corner."
+      ],
+      "unresolved": [
+        "Direction ownership/randomness comes from the requesting result. Exact pose, corner selection, grid/key equivalence and contact interrupts need fixtures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-followup"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.hazard-classification",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15,
+          62
+        ],
+        "printedPages": [
+          15,
+          62
+        ]
+      },
+      "summary": "Classify an external event’s base handling difficulty.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The selected list gives D3 for curb/obstacle/pedestrian contact, D1 for loose debris, D1/D2/D3 for enemy damage bands one-to-five/six-to-nine/ten-or-more, and D2 for driver injury or death."
+      ],
+      "unresolved": [
+        "PDF62 instead assigns D1 to its described high curb; no precedence or distinct-curb interpretation is selected.",
+        "Which damage stage, component/occupant scope, zero damage, repetition and concurrent events need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "terrain.high-curb-contact",
+        "handling.enemy-attack-hazard-separation",
+        "collision.debris-and-obstacles"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.enemy-attack-hazard-separation",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15
+        ],
+        "printedPages": [
+          15
+        ]
+      },
+      "summary": "Treat each enemy attack as its own handling event.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Separate qualifying enemy hits/impacts cause separate handling reductions/checks; mines count as enemy fire but spikes, debris and obstacles do not."
+      ],
+      "unresolved": [
+        "Grouped/linked attacks, phase-end simultaneity, armor absorption, zero damage and hazard aggregation require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.hazard-classification",
+        "handling.control-threshold"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.tire-wheel-loss",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          9,
+          15
+        ],
+        "printedPages": [
+          9,
+          15
+        ]
+      },
+      "summary": "Distinguish tire, whole-wheel and paired-position losses.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A first tire or wheel loss in a pair is D2; losing the last tire/wheel at a corner immediately sets status to minus six and uses D6 for the crash-table roll.",
+        "When a corner loses its last tire or wheel, handling class is reduced by two for tires only, or three for a whole-wheel loss.",
+        "Two lost wheel corners, or one lost wheel for a cycle/trike, causes table-one loss and removes steering, acceleration and braking, with thirty mph per-turn slowdown."
+      ],
+      "unresolved": [
+        "Page nine explicitly places the handling-class penalty at the next turn. Page fifteen explicitly makes the current-status drop immediate, without explicitly dating its class penalty; preserve this distinction in the complete timing contract.",
+        "Source of final damage can make a tire destruction a whole-wheel loss; exact triggers, paired wheels, active suspension, family corners and no-repeat events need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "handling.vehicle-class-modifiers",
+        "handling.status-and-recovery",
+        "handling.crash-classification"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.road-condition-modifiers",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15
+        ],
+        "printedPages": [
+          15
+        ]
+      },
+      "summary": "Modify maneuver/hazard difficulty for road and weather conditions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Off-road adds D1 to maneuvers only.",
+        "Light/heavy rain add D1/D2; gravel adds D1; oil adds D2; light/heavy snow add D2/D3; ice or packed snow adds D4 to hazards and maneuvers.",
+        "The road condition itself is not an independent hazard event."
+      ],
+      "unresolved": [
+        "Overlapping surface/weather/oil, equipment, entry/exit timing, family exceptions and effective difficulty floors require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.maneuver-difficulty",
+        "handling.hazard-classification",
+        "terrain.offroad-driving"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.banked-corner-modifiers",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15
+        ],
+        "printedPages": [
+          15
+        ]
+      },
+      "summary": "Apply directional difficulty adjustments on a banked curve.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
+        "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Vehicle controller within terrain geometry",
+          "choice": "Choose the eligible maneuver direction relative to the bank."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Ordinary banking reduces inward bends/swerves by one and increases outward bends/swerves by one; outward drift is reduced by one and inward drift increased by one.",
+        "The steep-bank paragraph uses two-point adjustments."
+      ],
+      "unresolved": [
+        "Steep-bank drift-direction wording, slope membership, changing orientation, modifier floors and combinations require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+      },
+      "relatedProcedureIds": [
+        "movement.bend",
+        "movement.drift",
+        "movement.swerve",
+        "terrain.road-condition-modifiers"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -2859,11 +4136,13 @@
   "unenumeratedRelatedIds": [
     "campaign.salvage",
     "character.campaign-records",
+    "collision.contact-classification",
     "collision.debris-and-obstacles",
     "collision.fixed-object",
     "combat.cover",
-    "combat.maneuver-firing-penalty",
     "construction.armor-values",
+    "construction.chassis-suspension",
+    "construction.electric-performance",
     "construction.loaded-design",
     "construction.weapon-facing-space",
     "damage.armor-penetration",
@@ -2871,8 +4150,6 @@
     "damage.record-resources",
     "equipment.electronics-eligibility",
     "family.cycle-workflow",
-    "geometry.tabletop-units",
-    "movement.maneuver-difficulty",
     "pedestrian.movement",
     "pedestrian.stairs",
     "scenario.event-exit",
@@ -2895,7 +4172,8 @@
         }
       ],
       "affectedCandidateIds": [
-        "terrain.high-curb-contact"
+        "terrain.high-curb-contact",
+        "handling.hazard-classification"
       ],
       "limits": "No precedence or distinct-curb interpretation selected; the procedure contract remains pending."
     }

@@ -75,10 +75,15 @@ handling, braking and collision records. This is a selective pass through earlie
 audit scopes, not complete enumeration of pages 7–24. Twelve new records have
 scoped implementation and evidence links; phase ordering and reverse eligibility
 remain unmapped. All thirty first-batch records retain their unmapped status.
-One further ramplate umbrella brings the current worksheet to 45 candidates,
+One further ramplate umbrella brought the worksheet to 45 candidates,
 thirteen partially mapped. It covers selected physical-front contact, cargo and
 working-marker facts on pages 18, 51 and 57–58; construction, family eligibility,
 destruction timing, special poses and rounding remain open.
+Another 24 timing, maneuver, handling and road-condition candidates bring the
+current worksheet to 69 entries. All 24 remain unmapped; thirteen earlier records
+have partial mappings. This batch retains wheel-loss timing, controlled-skid
+phase references, banked drift and driver/gunner interpretation gates. Empty
+known-fact or evidence lists do not establish absence of a rule, choice or die.
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and

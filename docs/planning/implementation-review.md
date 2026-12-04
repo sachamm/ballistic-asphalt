@@ -315,3 +315,21 @@ active-plate mocked test, and retains the initial rejected build separately.
 Archive identity and all 88 installed file bytes matched; matching source,
 checksums and notices passed the release checker. No complete collision,
 ordinary-play, accessibility or public-release approval is inferred.
+
+## Timing and maneuver candidate batch
+
+Independent source review approved twenty-four further selected timing, maneuver,
+handling and road-condition candidates after tightening four details: perform a
+declared skid only if control is retained; distinguish current status from the
+next-turn handling-class loss; use D6 specifically for the cited crash-table roll;
+and distinguish obstacle contact and qualifying enemy impacts from generic objects
+or missed attacks. Numeric bands, angles and choices agreed within their pending
+contract scope. Recovery/reflex, banked drift, fire treatment and precise timing
+remain open.
+
+Engineering review checked 69 unique candidates, thirteen partial mappings and
+twenty explicit related-ID gaps. All twenty-four new records remain unmapped with
+empty evidence and pending contracts; earlier evidence mappings stayed unchanged.
+Required source and external-prose checks passed. This increment changes the
+original specification only; it does not promote a profile, a runtime workflow,
+a complete chapter or the unfrozen denominator.
