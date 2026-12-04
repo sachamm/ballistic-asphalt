@@ -224,6 +224,21 @@ Raw task records: `focus-before-results.json`, `focus-live-7975ae8-results.json`
 Persistent associated save-error recovery, noncanvas target selection and retaining
 an unsubmitted magazine feed choice remain separate known UI work.
 
+## Unsubmitted magazine choices
+
+The exact `7975ae8` archive reproduced a separate value-retention defect: two
+weapon rows chose different extra magazines, retained selector focus, then reset
+both choices to the saved primary feed on partial and full rendering. Actor/Item
+state stayed unchanged and no update events occurred. Raw task record:
+`magazine-before-results.json`.
+
+The selector now joins the existing local action-control cache with a distinct
+`magazine_<item ID>` key for each weapon. It remains unnamed and uses the existing
+explicit Select feed command; choosing an option alone does not persist it. A
+missing option follows the cache's existing validity check rather than inserting
+a nonexistent feed. Exact-archive owner/GM, multiple-row, removed-option and
+explicit-selection verification remain required before integration.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
