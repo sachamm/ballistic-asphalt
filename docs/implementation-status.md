@@ -37,6 +37,9 @@ pass adds 45 candidates and extends one earlier breach record. These are
 enumeration obligations, not an implemented-procedure count or a Classic coverage
 percentage.
 
+The next author-only character/campaign draft contains 236 candidates and 37
+known related-ID gaps; independent review of its 35 additions is pending.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as

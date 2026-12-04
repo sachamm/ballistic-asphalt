@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-weapons-effects-6",
+    "id": "selected-character-campaign-7",
     "pdfPages": [
       5,
       6,
@@ -47,13 +47,19 @@
       35,
       36,
       37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added as author candidates; pedestrian/equipment and full chapter/book enumeration remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -11188,6 +11194,1884 @@
         "combat.grenade-flight-and-detonation"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.baseline-values",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38
+        ],
+        "printedPages": [
+          38
+        ]
+      },
+      "summary": "Record the standard character’s initial durability, crew space and mass.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A character has three damage points, occupies two crew spaces and weighs 150 pounds."
+      ],
+      "unresolved": [
+        "Armor, wounds, passenger cargo treatment, family exceptions and persisted identity require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.campaign-records",
+        "damage.crew-compartments",
+        "character.injury-driving-effects",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.starting-skills",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38
+        ],
+        "printedPages": [
+          38
+        ]
+      },
+      "summary": "Choose and account for starting skills without charging for the automatic basics.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character creator",
+          "choice": "Allocate thirty initial skill points among eligible base skills and improvements."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Running, Climbing and hometown Area Knowledge begin at base level automatically. A new base skill costs ten initial points; each extra level costs ten, with starting advancement capped at plus three. Initial points may improve Running."
+      ],
+      "unresolved": [
+        "Creation authority, duplicate/free skill bookkeeping, Mechanic entry choices and later paid learning require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-advancement",
+        "character.mechanic-skill",
+        "character.running-skill",
+        "character.area-knowledge"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.vehicle-skill-awards",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38
+        ],
+        "printedPages": [
+          38
+        ]
+      },
+      "summary": "Award vehicle-skill experience for qualifying combat and credited vehicle defeats.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Determine whether an encounter and vehicle defeat qualify and who receives credit."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Driving a vehicle in combat and surviving earns one point for that vehicle skill. The driver of a vehicle scoring a qualifying defeat receives an additional vehicle-skill point. Combat here requires exchanging fire with an enemy."
+      ],
+      "unresolved": [
+        "Survival timing, shared drivers, credit for multiple participants, encounter boundaries and pending awards require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.defeat-credit",
+        "character.skill-advancement",
+        "character.vehicle-skill-benefits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.defeat-credit",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38
+        ],
+        "printedPages": [
+          38
+        ]
+      },
+      "summary": "Distinguish credited vehicle defeat from temporary immobility or safe escape.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Adjudicate surrender, abandonment and other qualifying defeat circumstances."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "An enemy no longer able to move or fire, or a surrendered/abandoned vehicle, may count as defeated without occupants dying. A vehicle unable to move but still able to fire is not defeated until forced to surrender. A damaged vehicle escaping to safety does not qualify; defeating a pedestrian is not a vehicle defeat."
+      ],
+      "unresolved": [
+        "The no-move/no-fire wording and its explicit still-firing exception, mutual destruction, credit sharing and surrender authority need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.vehicle-skill-awards",
+        "character.gunner-skill",
+        "campaign.prestige-scoring",
+        "campaign.salvage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.pedestrian-skill-awards",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38
+        ],
+        "printedPages": [
+          38
+        ]
+      },
+      "summary": "Record distinct on-foot participation and defeat skill awards.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Determine qualifying participation, defeat credit and exceptional hand-weapon awards from vehicles."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Entering combat on foot earns one general skill point. An on-foot character who kills or knocks out another pedestrian earns one point in the skill used; defeating a vehicle earns five. Firing hand weapons from a vehicle normally grants no skill points, with exceptional shots left to referee awards."
+      ],
+      "unresolved": [
+        "Multiple skills, simultaneous results, survival requirements, vehicle-defeat credit and award timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.defeat-credit",
+        "character.general-skill-awards",
+        "character.skill-advancement",
+        "character.handgunner-skill"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.general-skill-awards",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38,
+          39
+        ],
+        "printedPages": [
+          38,
+          39
+        ]
+      },
+      "summary": "Allow referee-awarded general or skill-specific experience after actual use.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Set general awards at adventure end; players and spectators may suggest amounts but the referee decides."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "General points may improve any skill or be saved for a new base skill. Suggested arena outcomes award three for a win or one for survival; noteworthy bravery or risking life for another suggests two; an unusual tactic, escaping an ambush, salvage-preserving defeat or ordinary highway duel win suggests one. Winning outnumbered suggests two; mission completion suggests five to fifteen according to scope.",
+        "These suggestions are nonexhaustive and discretionary. Where a skill has no explicit award rule, successful use under combat/stress suggests one point toward that skill."
+      ],
+      "unresolved": [
+        "Suggested versus mandatory awards, overlapping accomplishments, restricted point pools and campaign approval/receipts need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-advancement",
+        "character.campaign-records"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.skill-advancement",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          39
+        ],
+        "printedPages": [
+          39
+        ]
+      },
+      "summary": "Spend the correct point pool and account for new-skill training costs and time.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose a legal skill improvement or new base skill, using eligible points."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each level through plus three costs ten points; levels through plus six cost twenty each; through plus nine cost thirty each, continuing in three-level bands. Acquiring a new base skill requires ten points, $1,000 and three game months of training. Mechanic has a separate learning procedure."
+      ],
+      "unresolved": [
+        "Level-band boundaries, restricted/general pools, partial training, transaction recovery and maximums beyond the stated pattern need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.starting-skills",
+        "character.general-skill-awards",
+        "character.mechanic-skill",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.skill-check",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          39
+        ],
+        "printedPages": [
+          39
+        ]
+      },
+      "summary": "Resolve ordinary trained/untrained skill checks with explicit task modifiers.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Call the check, set task modifiers and determine the situation-dependent effect of success/failure."
+        }
+      ],
+      "knownRandomness": [
+        "Actual two-dice skill roll plus the skill bonus and applicable modifiers."
+      ],
+      "knownEffects": [
+        "A trained base skill succeeds at seven or more; add the skill bonus. A natural two always fails. Without base training, apply minus four; the text states success only on eleven or twelve. Vehicle skills usually modify control instead and have a separate occasional skill-check adjustment."
+      ],
+      "unresolved": [
+        "Interaction of untrained eleven/twelve with discretionary task modifiers, natural-two exceptions, optional checks and skill-specific procedures needs contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.vehicle-skill-check",
+        "character.skill-contests",
+        "character.combat-skills",
+        "character.mechanic-skill"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.catchall-luck",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38,
+          41
+        ],
+        "printedPages": [
+          38,
+          41
+        ]
+      },
+      "summary": "Use the referee’s fallback check only when no applicable skill covers the attempt.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Judge an uncovered attempt from its two-dice result; higher results are better."
+        }
+      ],
+      "knownRandomness": [
+        "Two actual dice, with the character’s Luck level added where eligible."
+      ],
+      "knownEffects": [
+        "Luck adds one per level to the fallback result. It does not apply when another skill can handle the task."
+      ],
+      "unresolved": [
+        "No numeric universal success threshold or automatic fallback entitlement is established by these passages; consequences and authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "character.campaign-records"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.vehicle-skill-check",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          39
+        ],
+        "printedPages": [
+          39
+        ]
+      },
+      "summary": "Apply vehicle handling class to an occasional vehicle-skill check.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Choose when a vehicle-skill roll is more appropriate than a control check."
+        }
+      ],
+      "knownRandomness": [
+        "The ordinary skill dice with applicable modifiers."
+      ],
+      "knownEffects": [
+        "Handling class two is neutral; add HC minus two to the skill for the described occasional check. Ordinary vehicle skills usually affect control rolls instead."
+      ],
+      "unresolved": [
+        "Base versus current HC, damaged equipment, family applicability, untrained penalties and control-check distinction need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "handling.control-threshold",
+        "character.vehicle-skill-benefits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.skill-contests",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          39,
+          40
+        ],
+        "printedPages": [
+          39,
+          40
+        ]
+      },
+      "summary": "Preserve referee choice between extended and quick opposed skill checks.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Call the contest and situational modifiers, and decide whether an inconclusive contest continues."
+        }
+      ],
+      "knownRandomness": [
+        "Each contestant’s actual skill roll."
+      ],
+      "knownEffects": [
+        "In the ordinary contest, one success defeats one failure. Both failures are inconclusive; if both succeed, a difference of five or more wins, otherwise it is inconclusive. A quick contest uses one modified roll each and the higher score wins; a tie is inconclusive."
+      ],
+      "unresolved": [
+        "Difference measured in modified totals versus margins, natural-two handling in quick contests, asymmetric skills and timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "character.social-security-skills"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.area-knowledge",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38,
+          40
+        ],
+        "printedPages": [
+          38,
+          40
+        ]
+      },
+      "summary": "Use the scoped Area Knowledge skill without inventing a universal detail list.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Allow a new area or added local detail and determine information available on a successful check."
+        }
+      ],
+      "knownRandomness": [
+        "An eligible ordinary skill check."
+      ],
+      "knownEffects": [
+        "Everyone starts with hometown knowledge at base level. Broader areas provide less detail; better rolls provide better information. Improvements may add areas or detail at referee discretion."
+      ],
+      "unresolved": [
+        "Area identity, scope, information disclosure, progression and precision need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.starting-skills",
+        "character.skill-check",
+        "character.skill-advancement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.climbing",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40
+        ],
+        "printedPages": [
+          40
+        ]
+      },
+      "summary": "Apply the stated climbing task modifiers to the free base skill.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Select the applicable obstacle difficulty."
+        }
+      ],
+      "knownRandomness": [
+        "An eligible ordinary skill check."
+      ],
+      "knownEffects": [
+        "Everyone starts at base Climbing. Tree climbing is minus one, fences minus two and some buildings minus three to minus five."
+      ],
+      "unresolved": [
+        "Distance/time, equipment, falls, obstacle classification and other modifiers remain unspecified here and require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.starting-skills",
+        "character.skill-check",
+        "pedestrian.stairs",
+        "movement.falling-damage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.computer-tech",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40
+        ],
+        "printedPages": [
+          40
+        ]
+      },
+      "summary": "Separate routine computer use from specialized programming and intrusion.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Classify specialized tasks and opposing defensive programming."
+        }
+      ],
+      "knownRandomness": [
+        "An applicable skill check or contest for specialized computer work."
+      ],
+      "knownEffects": [
+        "Most routine systems need no roll. Computer Tech covers programming and intrusion, with intrusion opposed by defensive programming in a skill contest."
+      ],
+      "unresolved": [
+        "Programs, tools, time, defensive identity, permissions and failure consequences need contracts; no invented hacking subsystem is implied."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "character.skill-contests"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.social-security-skills",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40,
+          42
+        ],
+        "printedPages": [
+          40,
+          42
+        ]
+      },
+      "summary": "Retain distinct social, security and contact skill scopes for campaign adjudication.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Set appropriate resistance/modifiers and the information or assistance a success yields."
+        }
+      ],
+      "knownRandomness": [
+        "Fast-Talk checks or quick opposed Fast-Talk contests where resistance is attempted; other skill checks as called."
+      ],
+      "knownEffects": [
+        "Fast-Talk concerns immediate persuasion and may resist another such attempt. Security concerns security methods and defeating them. Streetwise concerns underworld navigation and contacts."
+      ],
+      "unresolved": [
+        "These grouped scope notes are not complete separate procedures; splitting, task costs/time and outcome contracts remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "character.skill-contests",
+        "character.campaign-records"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "character.combat-skills",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40,
+          41
+        ],
+        "printedPages": [
+          40,
+          41
+        ]
+      },
+      "summary": "Coordinate the distinct vehicle, gunner, hand-weapon and melee skill procedures.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Vehicle skills, Gunner, Handgunner and Martial Arts have distinct untrained penalties and benefits; they cannot be replaced by one generic skill modifier."
+      ],
+      "unresolved": [
+        "Umbrella grouping, eligibility, stacked bonuses, family/role authority and all action timing require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.vehicle-skill-benefits",
+        "character.gunner-skill",
+        "character.handgunner-skill",
+        "character.martial-arts"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "character.vehicle-skill-benefits",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40
+        ],
+        "printedPages": [
+          40
+        ]
+      },
+      "summary": "Distinguish Driver and Cyclist eligibility, untrained handling and trained benefits.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The encounter-start reflex die where applicable."
+      ],
+      "knownEffects": [
+        "Cyclist covers cycles and trikes; without it, the described cycle receives minus three HC. Driver covers ordinary four/six-wheel vehicles and reversed trikes; no training gives minus two HC. Cyclist otherwise follows Driver.",
+        "Each Driver level adds to the encounter reflex die, adds to HC for per-turn recovery and subtracts from crash-table rolls. Reflex five grants one HC and six grants two for the encounter."
+      ],
+      "unresolved": [
+        "Raw versus adjusted reflex wording, trike overlap, skill-specific versus generic untrained rules and HC/recovery limits need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.reflex-result",
+        "handling.recovery",
+        "handling.crash-classification",
+        "family.cycle-workflow",
+        "family.trike-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.gunner-skill",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40
+        ],
+        "printedPages": [
+          40
+        ]
+      },
+      "summary": "Apply Gunner’s accuracy and earned points to its actual weapon role.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each level adds one to vehicular or tripod weapon to-hit rolls. Untrained penalties are minus three for vehicle weapons and minus two for tripods.",
+        "Entering combat controlling a weapon earns one Gunner point; each credited defeat earns one. A driver firing the defeating weapon can earn both Gunner and Driver defeat points."
+      ],
+      "unresolved": [
+        "Weapon assignment/participation, mixed controllers, credit timing and stacking need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.aiming-equipment-skill-accuracy",
+        "campaign.defeat-credit",
+        "equipment.tripod-weapons",
+        "character.skill-advancement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.handgunner-skill",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          40,
+          41
+        ],
+        "printedPages": [
+          40,
+          41
+        ]
+      },
+      "summary": "Apply Handgunner’s distinct aimed and thrown-weapon training rules.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each level adds one to hand-weapon and grenade to-hit rolls. Without training, aimed hand weapons receive minus two, while thrown grenades do not receive that penalty."
+      ],
+      "unresolved": [
+        "Melee blades, launchers versus thrown grenades, skill award credit and modifier stacking require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-weapon-accuracy",
+        "combat.grenade-throw-accuracy",
+        "character.martial-arts",
+        "character.pedestrian-skill-awards"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.martial-arts",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Apply the repeating melee strike, accuracy and damage skill progression.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Base training permits two hand-to-hand attacks per turn. Plus one adds one to hit; plus two adds one damage. At plus three another attack is added, plus four another to-hit point, plus five another damage point, continuing that cycle."
+      ],
+      "unresolved": [
+        "Untrained baseline, per-target distribution, weapon/Handgunner overlap, damage minima and action/phase timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-to-hand",
+        "character.combat-skills",
+        "character.skill-advancement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.repair-chart",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Represent the selected repair thresholds without imposing ordinary skill-check thresholds.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Two actual dice compared with the applicable threshold after tool adjustments."
+      ],
+      "knownEffects": [
+        "Difficulty columns are trivial/easy/medium/hard/very-hard. No training: 2/11/unavailable/unavailable/unavailable; base Mechanic: 1/9/11/12/unavailable; plus one: 1/7/9/11/14; plus two: 1/5/7/9/11; plus three: 1/3/5/7/11. Unavailable jobs cannot be attempted at that skill."
+      ],
+      "unresolved": [
+        "Thresholds above twelve, interaction with ordinary natural-two failure, modifier ordering and exact job matching require contracts and independent numeric fixtures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-attempt",
+        "campaign.repair-job-difficulty",
+        "character.mechanic-skill"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "campaign.repair-attempt",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Account for repair time, tool modifiers and concurrent mechanics.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Each mechanic rolls independently using two dice for an eligible attempt."
+      ],
+      "knownEffects": [
+        "Attempts occur once per hour, or once per thirty minutes for Mechanic plus three. Up to three mechanics can work on the same item simultaneously; any number can work on different items of a vehicle.",
+        "The chart assumes a basic tool kit. Improvised tools give minus two, a compact mechanic kit minus one, a portable shop plus one and a regular garage plus two."
+      ],
+      "unresolved": [
+        "Tool stacking, shift/interruption timing, shared successful results, payment and authority/transaction barriers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-chart",
+        "campaign.repair",
+        "campaign.salvage",
+        "campaign.component-installation",
+        "equipment.mechanic-tools"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.repair-job-difficulty",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Classify the stated repair, salvage, replacement and temporary-fix jobs.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Determine the applicable job category and whether the physical part permits it."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Damaged tires and computers cannot be repaired. Temporary rocket/laser fixes are very hard; other temporary component fixes and laser/rocket/radio/power-unit repair are hard. Other weapon repairs, armor patching and radio/power-unit/computer salvage are medium. Link replacement and salvage of other items are easy. Ammunition reload, tire replacement/salvage and recovery of spare magazines/unused ammunition are trivial, even without training."
+      ],
+      "unresolved": [
+        "Exact component taxonomy, irreparable exceptions, ammunition/repair distinctions and job-specific tools/time require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-chart",
+        "campaign.repair",
+        "campaign.jury-rig",
+        "campaign.salvage",
+        "campaign.component-installation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.repair",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Restore eligible damaged components without restoring destroyed ones as ordinary repairs.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The applicable repair attempt dice."
+      ],
+      "knownEffects": [
+        "Each successful repair restores one DP to a component, or three DP to armor. A fully destroyed component cannot receive ordinary repairs; only the distinct temporary-fix procedure may apply."
+      ],
+      "unresolved": [
+        "Costs, original maximum DP, component destruction, vehicle recovery and repair-state persistence require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-attempt",
+        "campaign.repair-job-difficulty",
+        "campaign.jury-rig",
+        "campaign.vehicle-recovery"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.jury-rig",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Track the one-time temporary restoration separately from a proper repair.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Determine whether the destroyed remains can support a temporary fix."
+        }
+      ],
+      "knownRandomness": [
+        "The applicable repair attempt dice."
+      ],
+      "knownEffects": [
+        "A successful temporary fix restores one DP and returns the part to service. It can never later receive proper repair, and if damaged again cannot be temporarily fixed a second time. Some destroyed remains cannot support even this procedure."
+      ],
+      "unresolved": [
+        "Meaning of damaged-again versus destroyed-again, lifecycle markers, costs and eligibility require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair",
+        "campaign.repair-attempt",
+        "campaign.repair-job-difficulty"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.salvage",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41,
+          43
+        ],
+        "printedPages": [
+          41,
+          43
+        ]
+      },
+      "summary": "Separate removing a wreck component from defeat credit and selling recovered property.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The appropriate repair roll to remove a part from a wreck."
+      ],
+      "knownEffects": [
+        "Salvage removes a part from a wreck using the appropriate difficulty. A used car may be sold for salvage; arena rights and successful road recovery can provide salvage opportunities."
+      ],
+      "unresolved": [
+        "Ownership rights, prices, recovery transport, part condition, ammunition accounting and removal timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-attempt",
+        "campaign.repair-job-difficulty",
+        "campaign.component-installation",
+        "campaign.vehicle-recovery",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.component-installation",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41
+        ],
+        "printedPages": [
+          41
+        ]
+      },
+      "summary": "Require old-part removal and a successful installation attempt.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "An installation roll using the same difficulty as repair of that part."
+      ],
+      "knownEffects": [
+        "Before replacing a component, remove the old one through salvage even when destroyed. A successful installation roll installs the replacement."
+      ],
+      "unresolved": [
+        "New-part availability, design legality, costs, space/weight changes, interrupted work and atomic bookkeeping need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.salvage",
+        "campaign.repair-attempt",
+        "campaign.repair-job-difficulty",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.mechanic-skill",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          41,
+          42
+        ],
+        "printedPages": [
+          41,
+          42
+        ]
+      },
+      "summary": "Use the special time-based Mechanic learning progression and cap.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose full-time mechanic training/work instead of ordinary skill-point advancement."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Outside initial character creation, Mechanic is learned/improved only through full-time game-world work. Base training takes one year and earns $6,000 above living expenses; plus one requires two more years at $8,000 per year; plus two three more at $10,000 per year; plus three five more at $15,000 per year. At plus three, annual earnings are $20,000 above expenses. The skill cannot exceed plus three."
+      ],
+      "unresolved": [
+        "Creation permission beyond the cited plus-one/plus-two examples, downtime continuity, income receipts and campaign authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.starting-skills",
+        "character.skill-advancement",
+        "campaign.repair-chart",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.medical-recovery",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          42
+        ],
+        "printedPages": [
+          42
+        ]
+      },
+      "summary": "Resolve emergency aid, temporary revival and ordinary healing distinctly.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The eligible Paramedic skill roll, with only one emergency chance."
+      ],
+      "knownEffects": [
+        "At zero DP but not below, successful aid reached within twenty turns saves the victim at zero DP. Below zero, late arrival or a failed sole roll means death. A successful use earns two Paramedic points.",
+        "At one DP (unconscious), successful aid revives the person briefly. Natural healing restores one DP per two game weeks."
+      ],
+      "unresolved": [
+        "Whether twenty-turn arrival also bounds treatment completion, revival duration, modifiers, armor/DP state and death/advancement accounting need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.skill-check",
+        "character.injury-driving-effects",
+        "character.temporary-effects",
+        "equipment.medical-kits",
+        "character.skill-advancement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.running-skill",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          42
+        ],
+        "printedPages": [
+          42
+        ]
+      },
+      "summary": "Increase normal running speed while preserving the stated absolute cap.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each level adds 2.5 mph to base movement. Running plus three yields twenty mph normal and twenty-five mph sprinting. No character moves faster than twenty-five mph, including sprinting. Running improves only through general skill points, not skill-specific awards."
+      ],
+      "unresolved": [
+        "Negative or fractional levels, injury/equipment order, phase allocation and sprint/rest timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.movement",
+        "pedestrian.sprinting",
+        "pedestrian.stairs",
+        "character.skill-advancement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.campaign-records",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          38,
+          42,
+          43
+        ],
+        "printedPages": [
+          38,
+          42,
+          43
+        ]
+      },
+      "summary": "Coordinate skill, prestige and wealth records without treating this umbrella as a complete campaign.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Characters are distinguished mechanically by skills, prestige and wealth; prestige and wealth each start at zero."
+      ],
+      "unresolved": [
+        "Record ownership, award authority, durable transactions, death/retirement and denominator grouping require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.starting-skills",
+        "campaign.prestige-qualification",
+        "campaign.prestige-scoring",
+        "campaign.prestige-benefits",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "campaign.prestige-qualification",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          42
+        ],
+        "printedPages": [
+          42
+        ]
+      },
+      "summary": "Distinguish witnessed prestige events and confirmed-defeat milestones.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Set a higher road-combat witness chance where circumstances warrant."
+        }
+      ],
+      "knownRandomness": [
+        "Ordinary road combat has a two-in-six chance of being witnessed for prestige."
+      ],
+      "knownEffects": [
+        "Arena combat always counts for prestige; road combat normally requires a witnessing/filming TV crew. Five confirmed witnessed arena/road defeats make an ace; ten make a double ace."
+      ],
+      "unresolved": [
+        "Witness selection timing, defeat attribution, repeated milestones, player knowledge and private outcomes need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.defeat-credit",
+        "campaign.prestige-scoring",
+        "campaign.prestige-benefits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.prestige-scoring",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          42,
+          43
+        ],
+        "printedPages": [
+          42,
+          43
+        ]
+      },
+      "summary": "Record the stated prestige awards, losses and voted discretionary bonus.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "players and spectators",
+          "choice": "Vote on up to three extra prestige for a game; the referee breaks ties."
+        },
+        {
+          "owner": "referee",
+          "choice": "Classify death circumstances and qualifying prestige events."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Entering combat gives one; an event win two; each vehicle defeat two. Surviving loss of your vehicle costs one if unhurt or two if injured. Leaving a vehicle still able to move/fire costs one; leaving the arena in such a vehicle also costs one. Attacking with hand weapons while outside a vehicle gives one.",
+        "A vehicle defeat involving an occupant with prestige fifteen through twenty adds one, above twenty adds two. Becoming an ace adds five, double ace ten. Death loses one if heroic, two if ordinary combat, three if mundane or five if cowardly."
+      ],
+      "unresolved": [
+        "Overlap/stacking, per-event versus per-action awards, negative prestige, milestone repeats, death classification and transaction authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.prestige-qualification",
+        "campaign.defeat-credit",
+        "campaign.prestige-benefits",
+        "scenario.event-exit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.prestige-benefits",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          43
+        ],
+        "printedPages": [
+          43
+        ]
+      },
+      "summary": "Apply prestige-based prize bonuses and personal new-vehicle/repair discounts.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "In an arena offering cash prizes, prestige at least ten adds a percentage equal to prestige to the prize. Prestige at least fifteen gives a twenty-five percent discount on new cars and repairs for personal use; at least twenty-five gives fifty percent."
+      ],
+      "unresolved": [
+        "Threshold timing, discount scope for parts, resale abuse, eligibility for other families and money rounding require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.prestige-scoring",
+        "campaign.wealth",
+        "campaign.repair",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.wealth",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          43
+        ],
+        "printedPages": [
+          43
+        ]
+      },
+      "summary": "Track starting money, referee-set income and ordinary campaign expenses.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, campaign or referee-selected procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Set arena cash prizes and campaign mission rewards."
+        },
+        {
+          "owner": "character controller",
+          "choice": "Choose legal sales, purchases or paid work."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Wealth starts at zero. Sale/salvage, arena awards, missions and player transactions are possible income. A typical referee-set arena purse is one-half to one-and-a-half of competing vehicles’ total value.",
+        "Ordinary living and power recharge costs are $150 per week, apart from repairs and ammunition. A character lacking money must sell property; having neither money nor a car drops prestige to zero and removes the character from play."
+      ],
+      "unresolved": [
+        "Exact insolvency timing, loans, food consequences, ongoing employment, valuation, prestige bonuses and durable payments need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page character/campaign pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.campaign-records",
+        "campaign.salvage",
+        "campaign.prestige-benefits",
+        "character.mechanic-skill"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -11260,20 +13144,30 @@
         36,
         37
       ]
+    },
+    {
+      "id": "classic.characters-and-footplay",
+      "pdfPages": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ]
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
   "unenumeratedRelatedIds": [
-    "campaign.repair",
-    "campaign.salvage",
     "campaign.vehicle-recovery",
-    "character.campaign-records",
-    "character.combat-skills",
-    "character.mechanic-skill",
-    "character.medical-recovery",
     "character.personal-load",
     "character.temporary-effects",
     "combat.airborne-fire-modifier",
+    "combat.hand-to-hand",
     "construction.armor-values",
     "construction.chassis-suspension",
     "construction.electric-performance",
@@ -11281,6 +13175,7 @@
     "construction.offroad-suspension",
     "construction.tire-values",
     "construction.weapon-facing-space",
+    "damage.crew-compartments",
     "equipment.area-effect-weapons",
     "equipment.electronics-eligibility",
     "equipment.explosion-eligibility",
@@ -11288,14 +13183,20 @@
     "equipment.gas-protection",
     "equipment.hand-weapon-values",
     "equipment.impact-armor",
+    "equipment.mechanic-tools",
+    "equipment.medical-kits",
     "equipment.personal-armor",
     "equipment.roll-cage",
     "equipment.safety-seat",
     "equipment.searchlight",
+    "equipment.tripod-weapons",
     "equipment.universal-turret",
     "equipment.vision-aids",
     "family.cycle-workflow",
     "family.trike-workflow",
+    "handling.recovery",
+    "movement.falling-damage",
+    "pedestrian.sprinting",
     "pedestrian.stairs",
     "pedestrian.vehicle-exit",
     "scenario.event-exit"

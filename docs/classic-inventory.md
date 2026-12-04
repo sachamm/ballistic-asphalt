@@ -127,11 +127,18 @@ evidence. Affected spike-tire identity, grenade damage precedence/rounding, fuse
 timing and physical geometry remain unresolved. Full chapter/book enumeration,
 grouping and runtime approval remain open.
 
+The next author draft adds 35 selected character/skill, repair, medical and
+campaign candidates from pages 38–43, bringing the worksheet to 236 entries and
+37 known related-ID gaps. These additions remain author-only, unmapped and without
+behavioral/workflow evidence while independent source review is pending. The
+character source-scope reference identifies the existing pages 38–47 bucket;
+pedestrian/personal-equipment enumeration is still incomplete.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Thirty-five related IDs
+references rather than a verified prerequisite graph. Thirty-seven related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
