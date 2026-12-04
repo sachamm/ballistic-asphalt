@@ -280,12 +280,25 @@ submitting another. Retry/restore are guarded while writes are queued or running
 Older acknowledgments or validation failures cannot clear or invalidate newer
 intent. Unavailable fields are quarantined before draft projection, conflict
 checks and command admission; they display saved values and do not trap closing.
-The full source passes 648 tests and source/core/prose checks. A cancelled-update
+The full source passes 651 tests and source/core/prose checks. A cancelled-update
 baseline on `0be7234` reproduced preserved local text with no persistent recovery
 UI for GM and owner (`save-error-before-results.json`). Actual new-package DOM,
 native-keyboard, fault and layout verification remain required before integration.
 This is form recovery within an open sheet, not durable gameplay-command recovery
 or reconnect persistence.
+
+The first recovery archive (`02942db`) passed four role/theme cancelled-save and
+native retry/restore cases, but the ordinary 72-cell matrix found scroll changes
+in all 48 editable cells. Reveal is now conditional on recovery rows and retains
+their prior presence across part replacement. The next archive (`a02d748`) exposed
+a separate delayed-save race: after a newer edit queued, core's raw replacement
+markup could overwrite it before draft projection. The failed attempt is retained
+as `save-error-edges-a02d748-lost-newer-edit.json`; it is not successful recovery
+evidence. A focused regression first reproduced the missing second patch. A
+separate held-base-render test reproduced typing into the replacement itself.
+Control-instance readiness now protects the raw gap, and named drafts/input capture
+are established before awaiting base rendering. Both focused regressions pass;
+fresh exact-archive verification remains the integration gate.
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
 localization, dense equipment, invalid/pending/stale/recovery state, 1920 × 1080

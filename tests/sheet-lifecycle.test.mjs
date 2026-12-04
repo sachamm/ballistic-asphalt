@@ -12,7 +12,7 @@ class BaseSheet {
   async render(){this.events.push("rendered");return this._onRender({},{});}
   _processFormData(event,form,formData){return formData.object;}
   _prepareSubmitData(event,form,formData){const patch=this._processFormData(event,form,formData);this.document.validate?.({changes:patch});return patch;}
-  async _processSubmitData(event,form,patch){this.savedPatches??=[];this.savedPatches.push(structuredClone(patch));const gate=this.waitForSave;this.waitForSave=undefined;await gate;if(this.rejectSave)throw this.rejectSave;if(this.cancelSave)return {};const apply=(target,data)=>{for(const [key,value]of Object.entries(data)){if(value&&typeof value==="object")apply(target[key]??={},value);else target[key]=value;}};apply(this.document,patch);return {updated:this.document};}
+  async _processSubmitData(event,form,patch){this.savedPatches??=[];this.savedPatches.push(structuredClone(patch));const gate=this.waitForSave;this.waitForSave=undefined;await gate;if(this.rejectSave)throw this.rejectSave;if(this.cancelSave)return {};const apply=(target,data)=>{for(const [key,value]of Object.entries(data)){if(value&&typeof value==="object")apply(target[key]??={},value);else target[key]=value;}};apply(this.document,patch);this.afterSave?.(patch);return {updated:this.document};}
 }
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object),expandObject:flat=>{const result={};for(const [path,value]of Object.entries(flat)){const parts=path.split(".");let target=result;for(const part of parts.slice(0,-1))target=target[part]??={};target[parts.at(-1)]=value;}return result;}}};
 globalThis.game={i18n:{localize:key=>key}};
@@ -187,4 +187,22 @@ test("a quarantined locked conflict cannot prevent a sheet command from reaching
   try{game.users={activeGM:{id:"gm"}};game.settings={get:()=>({id:"test",turn:1,phase:2})};globalThis.ChatMessage={create:async value=>{messages.push(value);return value;}};globalThis.ui={notifications:{error:value=>errors.push(value)}};foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;
     sheet.document.uuid="Actor.test";await sheet._command("skip",{note:"test"});assert.deepEqual(errors,[]);assert.equal(messages.length,1);assert.equal(messages[0].flags["ballistic-asphalt"].command.action,"skip");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");
   }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;}
+});
+
+test("a queued save cannot read unprojected replacement markup over a newer local edit",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});input.value="First";input.dispatchEvent(new Event("input"));const first=sheet._processSubmitData(null,sheet.element,{name:"First"});await new Promise(resolve=>setImmediate(resolve));
+  input.value="Second";input.dispatchEvent(new Event("input"));const second=sheet._processSubmitData(null,sheet.element,{name:"Second"});
+  let replacement;sheet.afterSave=patch=>{if(patch.name!=="First")return;replacement=new EventTarget();Object.assign(replacement,{dataset:{},name:"name",type:"text",value:"First",closest:()=>null,setCustomValidity:()=>{}});sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[replacement]:[],querySelector:()=>null};};
+  release();await Promise.all([first,second]);assert.deepEqual(sheet.savedPatches,[{name:"First"},{name:"Second"}]);assert.equal(sheet.document.name,"Second");await sheet._onRender({},{});assert.equal(replacement.value,"Second");assert.equal(sheet._recordDrafts.entries.size,0);
+});
+
+test("typing into a replacement control during delayed base rendering preserves that genuine input",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="First";input.dispatchEvent(new Event("input"));const replacement=new EventTarget();Object.assign(replacement,{dataset:{},name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[replacement]:[],querySelector:()=>null};
+  let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});sheet._recordInvalidFields=new Set(["name"]);sheet._recordSelection={selector:"#old",start:1,end:2};const rendering=sheet._onRender({},{});replacement.value="Second";replacement.dispatchEvent(new Event("input"));assert.equal(sheet._recordSelection,null);assert.equal(sheet._recordInvalidFields.has("name"),false);release();await rendering;
+  assert.equal(replacement.value,"Second");assert.equal(sheet._recordDrafts.entries.get("name").value,"Second");assert.equal(sheet.document.name,"Original");
+});
+
+test("unnamed action text selection waits until its cached value has been restored",async()=>{
+  const {sheet,input}=renderFixture(),dom={};let value="";Object.assign(input,{type:"text",id:"action-search",selectionStart:0,selectionEnd:0,setSelectionRange(start,end,direction){this.selectionStart=Math.min(start,value.length);this.selectionEnd=Math.min(end,value.length);this.selectionDirection=direction;}});Object.defineProperty(input,"value",{get:()=>value,set:next=>{value=String(next);input.selectionStart=input.selectionEnd=value.length;}});sheet.element.ownerDocument=dom;dom.activeElement=input;sheet.element.querySelector=selector=>selector==="#action-search"?input:null;sheet._controlValues=new Map([["distance","Cached query"]]);sheet._recordSelection={selector:"#action-search",start:2,end:6,direction:"backward"};
+  await sheet._onRender({},{});assert.equal(input.value,"Cached query");assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);
 });

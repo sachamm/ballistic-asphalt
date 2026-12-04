@@ -245,7 +245,7 @@ function recordSheet(Base) {
       this._closing=true;
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
-      this._controlListeners?.abort();
+      this._controlListeners?.abort();this._recordEarlyListeners?.abort();
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         return await super.close(options);
@@ -266,7 +266,9 @@ function recordSheet(Base) {
       if(!this.element||!this.isEditable||this._rulesSupported===false)return;
       this._recordDrafts??=new RecordDrafts();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
-        if(input.disabled||input.closest("fieldset[disabled]"))continue;
+        // A queued write can resume after core replaces the part but before
+        // _onRender projects local drafts. Raw saved markup is not user intent.
+        if(!this._recordRenderedControls?.has(input)||input.disabled||input.closest("fieldset[disabled]"))continue;
         const value=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;
         if(this._renderedRecordValues?.has(input.name)&&(this._recordDrafts.entries.has(input.name)||this._recordDrafts.pending.has(input.name)||!Object.is(value,this._renderedRecordValues.get(input.name))))this._recordDrafts.remember(input.name,value,this._recordBaselines.get(input.name));
       }
@@ -274,6 +276,21 @@ function recordSheet(Base) {
 
     _permittedRecordNames(root=this.element) {
       return new Set(this.isEditable&&this._rulesSupported!==false?[...root?.querySelectorAll("input[name],select[name],textarea[name]")??[]].filter(input=>!input.disabled&&!input.closest("fieldset[disabled]")).map(input=>input.name):[]);
+    }
+
+    _projectRecordInput(input) {
+      const saved=foundry.utils.getProperty(this.document,input.name),draft=this.isEditable&&this._rulesSupported!==false&&!input.disabled&&!input.closest("fieldset[disabled]")?this._recordDrafts.project(input.name,saved):{value:saved,conflict:false};
+      this._recordBaselines.set(input.name,saved);
+      if(input.type==="checkbox")input.checked=Boolean(draft.value);
+      else if(draft.value!==undefined)input.value=draft.value??"";
+      this._renderedRecordValues.set(input.name,input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value);
+      this._recordRenderedControls.add(input);return {saved,draft};
+    }
+
+    _onRecordInput(input) {
+      this._rememberRecordDrafts();this._recordSelection=null;this._recordInvalidFields?.delete(input.name);
+      if(input.dataset.recordSaveInvalid){input.removeAttribute("aria-invalid");delete input.dataset.recordSaveInvalid;}
+      if(this._recordSaveErrors?.has(input.name))this._refreshRecordSaveRecovery();
     }
 
     async _preRender(context,options) {
@@ -299,9 +316,11 @@ function recordSheet(Base) {
 
     _restoreRecordFocus() {const pending=this._recordFocus;this._recordFocus=null;restoreRecordFocus(this.element,pending);}
 
-    _restoreRecordSelection() {
-      const selection=this._recordSelection;this._recordSelection=null;if(!selection?.selector)return;
+    _restoreRecordSelection({namedOnly=false}={}) {
+      const selection=this._recordSelection;if(!selection?.selector)return;
       const input=this.element.querySelector(selection.selector);
+      if(namedOnly&&!input?.name)return;
+      this._recordSelection=null;
       if(input&&this.element.ownerDocument.activeElement===input)try{input.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls do not expose text selection. */}
     }
 
@@ -384,8 +403,17 @@ function recordSheet(Base) {
 
     async _onRender(context, options) {
       const generation=this._renderGeneration=(this._renderGeneration??0)+1;
+      if(this._closing||!this.rendered)return;
+      // Core has inserted the part. Project and capture real input before the
+      // first asynchronous base-render boundary, then replace this early binding
+      // with the normal lifecycle listeners after the base render completes.
+      this._recordEarlyListeners?.abort();const early=this._recordEarlyListeners=new AbortController();
+      this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
+      for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
+      this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
+      early.abort();
       this._controlListeners?.abort();
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
@@ -398,16 +426,12 @@ function recordSheet(Base) {
         }
         input.addEventListener("input",()=>this._rememberControls(),listenerOptions);
       }
-      this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();
+      this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
-        const saved=foundry.utils.getProperty(this.document,input.name),draft=this.isEditable&&this._rulesSupported!==false&&!input.disabled&&!input.closest("fieldset[disabled]")?this._recordDrafts.project(input.name,saved):{value:saved,conflict:false};
-        this._recordBaselines.set(input.name,saved);
-        if(input.type==="checkbox")input.checked=Boolean(draft.value);
-        else if(draft.value!==undefined)input.value=draft.value??"";
-        this._renderedRecordValues.set(input.name,input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value);
+        const {saved,draft}=this._projectRecordInput(input);
         if(draft.conflict){input.setCustomValidity(game.i18n.localize("BA.Drafts.Resolve"));conflicts.push({input,saved});}
-        input.addEventListener("input",()=>{this._rememberRecordDrafts();this._recordInvalidFields?.delete(input.name);if(input.dataset.recordSaveInvalid){input.removeAttribute("aria-invalid");delete input.dataset.recordSaveInvalid;}if(this._recordSaveErrors?.has(input.name))this._refreshRecordSaveRecovery();},listenerOptions);
+        input.addEventListener("input",()=>this._onRecordInput(input),listenerOptions);
       }
       const notice=this.element.querySelector("[data-record-conflicts]");
       if(notice) {
