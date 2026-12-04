@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 .ballistic-asphalt .record-body { container-type: inline-size; overflow-y: auto; min-width: 0; overflow-wrap: anywhere; padding: 1rem; color: var(--color-form-label, var(--color-text-primary)); }
-.ballistic-asphalt .ba-banner { display: grid; gap: 0.35rem; background: #202936; color: #faf2de; padding: 1rem; border-left: 5px solid #d67c28; margin-bottom: 1rem; }
+.ballistic-asphalt .ba-banner { display: grid; gap: 0.35rem; background: #202936; color: #faf2de; padding: 1rem; border-left: 5px solid #d67c28; margin-bottom: 1rem; scroll-margin-block: 4px; }
 .ballistic-asphalt .ba-kicker { color: #f0ac52; letter-spacing: 0.18em; font-size: 0.8rem; margin: 0; }
 .ballistic-asphalt .ba-panel { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin: 0 0 1rem; border-radius: 5px; }
 .ballistic-asphalt .ba-panel h2 { font-size: 1.1rem; margin: 0 0 0.7rem; }

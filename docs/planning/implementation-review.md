@@ -368,3 +368,9 @@ its own disclosure state; hidden outer disclosures can still reveal it. Both
 reviewers approved the correction and independently passed thirty-one focused
 tests. Fresh archive checks remain required. Probe timing now follows native
 events and the original action handler's completion rather than fixed delays.
+
+Engineering review approved the `76872df` raw keyboard/matrix observations and
+cleanup. Accessibility review confirmed the recorded behavior but required a
+presentation correction: both banner screenshots clipped the top focus outline.
+The recommended four-pixel block scroll margin is applied; new exact-archive
+screenshots and clipping-bound checks remain required before integration.

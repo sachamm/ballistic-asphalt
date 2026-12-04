@@ -201,6 +201,12 @@ test covers that distinction. Keyboard probes now wait for native toggle events,
 the original conflict handler's completion, saved state and expected focus rather
 than a fixed settle delay. Fresh exact-archive checks remain pending.
 
+The `76872df` keyboard and matrix observations passed bounded behavior review,
+but both fallback screenshots clipped the banner's top outline at the scrollport.
+The banner now reserves four pixels of block scroll margin for its two-pixel
+outline and two-pixel offset. New screenshots must verify the full outline bounds
+against clipping ancestors; `checkVisibility()` alone does not establish this.
+
 Persistent associated save-error recovery, noncanvas target selection and retaining
 an unsubmitted magazine feed choice remain separate known UI work. This increment
 does not establish screen-reader announcements or overall AAA/WCAG conformance.
