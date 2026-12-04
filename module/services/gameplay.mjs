@@ -773,6 +773,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // bonus can cause even a derived handling update. Re-prepare after refresh:
   // its asynchronous document update can change movement inputs through hooks.
   if(action==="move")await prepareVehicleMove(actor,payload,user,state);
+  // Discard the early volley plan; its links, crew, aiming and fixed-line
+  // solutions are all rebuilt after the asynchronous handling refresh below.
+  if(action==="attack")await prepareAttackVolley(actor,payload,state,user);
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
@@ -824,41 +827,48 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
-    const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
-    if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
-    if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
-    const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
-    const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
-    const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined)}):null;
-    const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
-    const gunner=crewActor(actor,payload.person,"driver");
-    let frontLinked=false;
-    if(group?.trikeFront) {
-      const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
-      const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
-      frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
-    }
-    if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
-    for(const weapon of linked) {
-      const data=weapon.system;
-      requireWeaponPower(actor,data);
-      requireWeaponMount(actor.items.contents,data);
-      spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
-    }
-    const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
-    if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
-    const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
-    const automaticPlans=new Map();
-    for(const weapon of linked) {
-      if(unaimedIds.has(weapon.id))automaticPlans.set(weapon.id,await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid));
-      else await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,validateOnly:true,computerOverride:computer});
-    }
+    const {linked,unaimedIds,gunner,computer,automaticPlans}=await prepareAttackVolley(actor,payload,state,user);
     const results=[];
     for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer}));
     await gunner.update({"system.lastFired":turnKey(state)});
     return results.join(" ");
   }
   throw new Error(`Unknown action: ${action}`);
+}
+
+// Read-only admission of the complete existing alpha volley. Results prepared
+// before handling refresh are discarded; effects use a new post-refresh plan.
+async function prepareAttackVolley(actor,payload,state,user) {
+  const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
+  if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
+  if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
+  const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
+  const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
+  const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined)}):null;
+  const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
+  const gunner=crewActor(actor,payload.person,"driver");
+  let frontLinked=false;
+  if(group?.trikeFront) {
+    const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+    const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
+    frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
+  }
+  if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
+  for(const weapon of linked) {
+    const data=weapon.system;
+    requireWeaponPower(actor,data);
+    requireWeaponMount(actor.items.contents,data);
+    spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+  }
+  const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
+  if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
+  const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
+  const automaticPlans=new Map();
+  for(const weapon of linked) {
+    if(unaimedIds.has(weapon.id))automaticPlans.set(weapon.id,await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid));
+    else await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,validateOnly:true,computerOverride:computer});
+  }
+  return {linked,unaimedIds,gunner,computer,automaticPlans};
 }
 
 async function createPractice(user) {
