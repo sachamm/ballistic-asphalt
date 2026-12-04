@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stack record labels above their inputs in narrow sheets, keeping enlarged text
+  readable without splitting short field names beside fixed-width controls.
 - Resolve plain outer metal before reflective nonmetal armor, and apply roll-cage
   protection after exposed near weapons. Preserve collision impact dice while
   blocking unresolved exterior excess before either participant changes.
