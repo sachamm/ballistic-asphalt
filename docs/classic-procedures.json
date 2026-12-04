@@ -16731,7 +16731,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Stated salvage value is original cost minus repair cost. Damaged parts may be bought at that value or sold for half of it. Roadside recovery can easily take tires, extra magazines, unused ammunition, hand weapons and cargo; other parts require Mechanic work."
+        "Calculate S = originalCost minus repairCharge. Buying a damaged component costs S; selling it returns S/2. Roadside recovery readily collects tires, spare magazines, unused ammunition, personal weapons and freight. Removing other components requires Mechanic work."
       ],
       "unresolved": [
         "Negative values for heavily damaged parts, destroyed/jury-rigged items, whole-vehicle valuation, ownership/recovery and easy-removal time need contracts."
