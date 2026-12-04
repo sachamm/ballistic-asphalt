@@ -1,5 +1,9 @@
 # P0 browser movement measurement
 
+The [saved-geometry increment](movement-admission-verification.md#browser-performance)
+records the later `7facba6` archive's 5,600-sample rerun. Earlier tables below remain
+historical measurements of their identified commits, rather than current timings.
+
 `scripts/benchmark-foundry-movement.mjs` uses the original versioned fixture from
 `experiments/architecture/movement-fixture.mjs`. It creates its own synthetic
 scene, driver, vehicles and known hazard Drawings in an explicitly named

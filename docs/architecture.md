@@ -43,7 +43,14 @@ make incomplete actions visible rather than silently replaying them.
 
 Movement uses counter centers in tabletop inches, north at rotation zero and
 clockwise-positive angles. Scene coordinates are converted using 15 feet per
-inch. Configure scene grid distance in feet. Pure rules return outcomes; the
+inch. Configure scene grid distance in feet. The shared Token geometry reader uses
+saved `toObject(true)` coordinates, rotation and dimensions, independently of
+Foundry's interpolated display properties. Move conversion uses saved dimensions
+too; selected queued/control/drop headings use the same admitted geometry.
+Initially illegal vehicle moves reject before handling refresh, then accepted
+requests prepare again after that asynchronous refresh. These are bounded
+[admission/geometry checks](movement-admission-verification.md), not complete
+dependency snapshots or concurrency fencing. Pure rules return outcomes; the
 service persists them through Foundry document APIs.
 
 Attack results are queued until phase end. All declared attacks can resolve even

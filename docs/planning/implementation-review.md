@@ -1020,3 +1020,33 @@ Final independent source review approved the source/evidence scope wording.
 Independent engineering review approved archive/native evidence and corrected
 reconnect wording to the measured Token Y position, without implying full pose
 comparison. No inventory fields or procedure statuses changed.
+
+## Movement admission and saved geometry
+
+Eleven initial illegal-move cases exposed handling writes before planner rejection.
+Independent engineering review then rejected an early cached-plan draft: spending
+the budget during refresh could still move the counter. The final implementation
+retains early read-only rejection and the original fresh post-refresh preparation.
+Two preparations per admitted commit are intentional; this is not full fencing.
+
+The first native archive `bce2c62` exposed display animation entering geometry:
+the saved target was in contact while interpolated properties remained elsewhere.
+New source `7facba6` reads saved Token geometry and dimensions and aligns selected
+impact/control/drop headings. Independent core/API and source review approved
+the bounds, including narrower saved-rotation reading in the wheel fallback.
+Two failed divergence regressions and three adapter heading characterizations
+support the correction; all 854 tests and required source/core/prose checks pass.
+
+The exact final 95-file archive passes four owner transport rejections, a persisted
+refresh callback race, native owner preview/commit equality, owner reload and
+both-client cleanup. Earlier failed diagnostics remain separate. The same archive
+completes a fresh 5,600-sample browser measurement with recomputed percentiles and
+both-client baseline cleanup. See [the scoped evidence](../movement-admission-verification.md).
+Default animation is enabled but instantaneous final-sample divergence is not
+separately measured. UI matrix/human/AT, complete read sets, all geometry consumers,
+network/renderer performance, P2 and source conformance remain open; inventory
+counts and complete-contract statuses are unchanged.
+
+Final independent engineering review recomputed native/archive and all benchmark
+percentiles, checked both cleanup records and approved the bounded documentation.
+No remaining concrete correction was found within this increment's scope.
