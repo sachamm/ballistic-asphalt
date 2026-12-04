@@ -1,5 +1,9 @@
 # P0 browser movement measurement
 
+The [movement-order checkpoint rerun](movement-participant-verification.md#fresh-regressions-and-browser-benchmark)
+records archive `1cc172a`, including its additional participant checks and
+detached conditions, with four retained-input groups and 5,600 samples.
+
 The [source geometry checkpoint rerun](movement-geometry-verification.md#projection-regression-and-current-performance)
 records archive `dcd9fe6` after adding saved-geometry reads, with the same four
 groups, complete retained inputs and 5,600 samples.

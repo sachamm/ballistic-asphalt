@@ -110,6 +110,14 @@ Move/Preview consumption boundaries. The old acknowledged-position overwrite is
 reproduced and blocked at those checkpoints, without claiming a complete read set
 or atomic execution.
 
+[Movement-order checkpoints](movement-participant-verification.md) now recheck
+ordered membership, canonical participant references and derived movement
+contributions before ordinary Move/Preview use. The later-participant await race
+is reproduced and blocked, with preserved skipped/duplicate semantics, detached
+conditions, healthy fresh-capture controls and current archive measurements.
+This leaves own-input/condition freshness, wider read sets and during-write
+changes open.
+
 The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
 clarifies at-most-one optional declaration and required Table 1 classification
 after control loss even when declared speed is zero. Two mocked branch checks

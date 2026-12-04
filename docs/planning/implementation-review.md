@@ -1545,3 +1545,40 @@ unchanged; cross-archive raw input bytes differ in IDs/order as expected.
 No complete read set, change/revert detection, geometry fencing during
 Actor writes, native constraint handling, atomicity, recovery, source conformance
 or full P0/P3 gate is inferred.
+
+## Ordered participant contribution checkpoints
+
+Independent engineering and motion source review approved the participant
+checkpoint increment, with 93 new cases and 1,536 passing tests. Ordered records
+retain every UUID occurrence, including missing/destroyed/self skips and
+duplicates. Phase/list/canonical-reference and exact derived-entry comparisons
+run after gathering and at ordinary consumers, with included metadata graphs
+revalidated. Names conservatively participate; notes do not. Conditions are
+detached copies, with no freshness guarantee. Pure formulas and normalized
+snapshot fields remain unchanged.
+
+The [identified archive record](../movement-participant-verification.md) reproduces
+an actual owner stale-order commit on `dcd9fe6`: earlier B was sampled at zero,
+became speed 20 while later C was awaited, and the speed-10 source still moved.
+The new archive has 13 rejections with zero observed post-release traced update
+attempts or dice; Chat receipts are outside that trace. A harmless-note completion,
+two healthy GM/owner requests and a fresh handling-refresh control also pass.
+Prior HC writes and acknowledged injections are distinguished from the measured
+window. Both native cleanups pass. A late chat-cleanup error invalidates the first
+run's otherwise-complete JSON as clean evidence; its console/raw diagnostic is
+retained. Accepted reruns drain matching fixture chat presentation before deletion
+and observe cleanup afterwards, with no runtime chat-fencing claim.
+
+Independent native review matched 101 runtime files, 309 source entries (288
+files), raw/archive hashes, actual owner/settled direct promises, the 13 rejections,
+controls and cleanup. Native coverage is gathering-boundary vehicle cases;
+consumer-return, reference/presence, pedestrian, duplicate and metadata coverage
+remain focused-adapter evidence. Earlier global invalidation already vetoed
+native Previews. Fresh geometry/projection regressions and all four retained-input
+benchmark groups complete with 5,600 samples. Independent engineering and motion
+review replayed native contact/oil and all four version 2 benchmark outputs,
+recomputed every sample rank and 404 served observations, matched the p95 table,
+and verified controls/render counts/cleanups. No uniform speedup is inferred.
+No complete
+read set, condition freshness, ABA detection, during-write fence, native constraint,
+atomicity, recovery, privacy, source-conformance or full P0/P3 claim follows.
