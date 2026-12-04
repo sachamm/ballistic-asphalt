@@ -65,6 +65,11 @@ short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.
 
+The [implementation plan](docs/implementation-plan.md) sets the rules-fidelity,
+architecture, UX and verification work for completing Classic and expanding
+sourcebook support. Its [team review record](docs/planning/team-review.md) tracks
+independent specialist reviews and revisions.
+
 Copyright (C) 2026 Sacha.
 
 Unless separately identified, the project's original code, documentation, and

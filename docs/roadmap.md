@@ -1,5 +1,9 @@
 # Roadmap status
 
+The [implementation plan](implementation-plan.md) describes the next rules,
+architecture and UX work, including criteria for retaining or refactoring the
+alpha. Its future completion gates do not change the delivered status below.
+
 Remaining work is tracked in the [active TODO list](todo.md), including
 [all-classic-sourcebook coverage and the collection checklist](sourcebooks.md).
 
