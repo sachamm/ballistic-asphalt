@@ -41,3 +41,6 @@ workflow evidence. Cover relevant/unused controls, fractional/blank/bad input,
 body/tire/ground/drop/link paths, saved drafts, rerender/focus/close, repeated names
 and actual GM/owner archive behavior. Human/AT, full legal-action explanations,
 complete combat contracts and durable recovery remain open.
+
+See [the recorded verification](attack-inputs-verification.md) for exact archive
+identity, native cases, failed probes and remaining limits.

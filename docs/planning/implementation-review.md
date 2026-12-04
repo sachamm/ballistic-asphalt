@@ -1198,3 +1198,33 @@ and normal-sheet matrices, matched archive/source/install hashes and confirmed
 both original client cleanup records. Engineering review tightened the held-create
 wording: it delays the creation call, rather than losing a response after saved
 creation. The corrected documentation and bounded UI increment are approved.
+
+## Relevant attack validation and firing names
+
+Independent review scoped validation to existing consumed fields: direct/mixed
+aimed attacks use modifiers and selected tire/ground inputs; all-dropped paths
+skip them; personal attacks retain their corresponding numeric controls. Review
+explicitly preserved fractional modifiers, intentional blank-as-zero and service
+authority over geometry, resources and target-dependent limits.
+
+Engineering review reproduced and corrected early typed-value loss, then required
+incomplete native entries to remain distinct from intentional blank zero after
+replacement. Field-local incomplete flags and changed-key cache updates address
+those cases without a whole-form validity gate. Both engineering and accessibility
+review approved the bounded source; nineteen new checks bring the full suite to
+977 passing tests.
+
+The exact `6511619` archive has eleven native rejection windows, six completed
+admission controls, actual incomplete typing, named-draft isolation/close,
+contextual names, populated-error narrow rendering and held-base typing evidence.
+The [verification record](../attack-inputs-verification.md) separates those from
+the normal-sheet matrix, prior failed probe assumptions and pending human/AT,
+source-contract and recovery gates. No conformance or complete-accessibility
+credit is inferred.
+
+Final independent accessibility and engineering review matched the system/source
+archives and 97 installed files, recomputed native guard/positive/layout results
+and the full normal-sheet matrix, and confirmed both client cleanup records.
+The four retained failed probes match their documented causes. Both reviewers
+approved the bounded evidence without further correction; human/AT, recovery
+and conformance gates remain open.
