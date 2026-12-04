@@ -20,6 +20,7 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `be0088701c4dcf183f11a238a44e2f002ee028f5` | `c1777dbe63f8ed877aa4839c70214314219c630b762fea492fa886628338a164` | `71e987a06fc325edb8e9529e0f65053de4e2c8a9a4052d6d9f12656e904b7036` |
 | `6d5713150f870e76cb1c58dc52b4846c2f0d912e` | `10697fa7cc880e63dffede7e148191ca7dce9c88218598569ca8e9429135b43f` | `ef2f4bceaf5412205fddf4058cd22c73fe297f9453bda0fa55f5787388e47f45` |
 | `7975ae88a50ed4c1b07a875607fbd3c642b83a96` | `2b171babf705da03aec3d5f266705552eb05bc642c708b1c908b23afcd69d2c4` | `b8180d96deb3db5f5382c2256b443a87fee36a77006e965b4104002e9690264f` |
+| `4adab958132ab3d3e906ccbccf28205af34105bf` | `e06bc921709183c5dcf129a32c08f47d5a98a74070b93ef2f7fd6c630731c5c1` | `337d8e78bae033a6c5886ed3f17821cba3b21457eebd721e9de8691995f808c6` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
@@ -221,30 +222,53 @@ Raw task records: `focus-before-results.json`, `focus-live-7975ae8-results.json`
 `sheet-matrix-7975ae8-results.json`, `matrix-verification-7975ae8.json`,
 `matrix-cleanup-7975ae8.json` and `internal-7975ae8-install.json`.
 
-Persistent associated save-error recovery, noncanvas target selection and retaining
-an unsubmitted magazine feed choice remain separate known UI work.
+Persistent associated save-error recovery and noncanvas target selection remain
+separate known UI work. Magazine choice retention is recorded below.
 
 ## Unsubmitted magazine choices
 
-The exact `7975ae8` archive reproduced a separate value-retention defect: two
-weapon rows chose different extra magazines, retained selector focus, then reset
-both choices to the saved primary feed on partial and full rendering. Actor/Item
-state stayed unchanged and no update events occurred. Raw task record:
-`magazine-before-results.json`.
+The exact `4adab958132ab3d3e906ccbccf28205af34105bf` archive passed the bounded
+magazine-choice workflow and 72-cell regression, with independent engineering and
+accessibility approval. The selector uses a distinct `magazine_<item ID>` local
+cache key per weapon. It stays unnamed and requires the explicit Select feed
+command; choosing an option alone does not save it. The existing valid-option
+guard handles removed feeds. Cached action values do not override native disabled
+controls, so observers see newly rendered authoritative selections.
 
-The selector now joins the existing local action-control cache with a distinct
-`magazine_<item ID>` key for each weapon. It remains unnamed and uses the existing
-explicit Select feed command; choosing an option alone does not persist it. A
-missing option follows the cache's existing validity check rather than inserting
-a nonexistent feed. Exact-archive owner/GM, multiple-row, removed-option and
-explicit-selection verification remain required before integration.
+GM and owner each retained two independent choices and selector focus across five
+partial and five full renders. The draft phases left complete Actor/Item records
+unchanged, with no update events. A remote removal of the first row’s unsubmitted
+option fell back to its saved primary feed while preserving the second row’s
+independent choice. Two native Enter Select feed commands completed, changing only
+the intended Item selection: no ammunition, other Item systems or Actor system
+changed. Closing made no additional writes. An identified non-GM reconnect after
+each role’s command showed saved choices, without reviving the other local draft.
 
-The first cache archive (`e315fa6`) exposed a disabled-observer regression: the
-saved feed changed to an extra magazine, but the observer’s cached primary choice
-overrode the newly rendered option. The action-control restoration loop now skips
-native `:disabled` controls, so their rendered values remain authoritative. A
-focused lifecycle regression covers a valid cached choice versus a newer disabled
-selector value. Raw task record: `magazine-observer-before-results.json`.
+The observer’s physical click on a disabled selector left saved data unchanged.
+A remote authoritative feed change then appeared correctly on partial/full
+rendering. The fixture is explicitly between encounters with working weapons and
+installed selectors; it does not certify active-combat timing, complete ammunition
+rules or ordinary play. Initial fixtures were rejected for active-encounter
+membership and omitted durability; those attempts are retained separately from
+the completed fresh fixture.
+
+The same archive passes all 72 matrix cells, 240 partial and 240 full renders,
+with recorded draft/action/focus/selection/disclosure/scroll state preserved.
+Viewports are visible at 1280 × 900; no errors, overflow, small buttons or close
+updates were recorded. All observer named controls remained disabled. Original
+Actors stayed unchanged; both clients’ bounded cleanup readbacks restore the exact
+initial encounter, viewed/active scene and pause state, with no probe data.
+
+The `7975ae8` baseline had preserved focus but reset two different magazine choices
+on both render modes. The first cache archive, `e315fa6`, then exposed a disabled
+observer display retaining the old feed. These reproductions are separate from
+the accepted correction. Raw task records: `magazine-before-results.json`,
+`magazine-observer-before-results.json`, `magazine-live-4adab95-results.json`,
+`magazine-live-results-admission-rejected.json`,
+`magazine-live-results-destroyed-fixture.json`, `sheet-matrix-4adab95-results.json`,
+`matrix-verification-4adab95.json`, `matrix-cleanup-4adab95.json` and
+`internal-4adab95-install.json`. This remains local render-state preservation,
+with no durable command-journal, screen-reader or overall accessibility claim.
 
 ## Remaining acceptance boundaries
 

@@ -410,3 +410,23 @@ native `:disabled` includes inherited fieldset state. Local editable choices and
 the existing valid-option check remain unchanged. Thirty-five focused ammunition,
 draft, focus and lifecycle cases pass. Exact-archive owner/GM/observer, independent
 row choices, removed options, explicit selection and reconnect remain the gate.
+
+## Final packaged magazine approval
+
+Both reviewers approved the exact `4adab95` workflow and final matrix evidence.
+GM/owner retained independent choices and focus across twenty renders without
+draft writes. Removed options fell back safely. Two completed native Enter commands
+changed only the intended selected magazine; closing added no writes and identified
+player reconnects showed authoritative saved feeds. Disabled observer controls did
+not write and correctly reflected a remote saved-feed update. Working weapons and
+the inactive encounter are explicit prepared inputs; two earlier inadmissible
+fixture attempts are retained separately.
+
+Independent recomputation confirmed 72 unique matrix cells, 240 partial and 240
+full renders, preserved recorded lifecycle state, visible 1280 × 900 viewports and
+zero errors, overflow, small buttons or close updates. Both clients restored the
+original encounter, viewed/active scene and pause with no probes; original Actors
+stayed unchanged. All 89 archive files matched the identified package and source.
+This closes the magazine increment's integration gate, without closing broader
+P0/P3, recovery, ordinary-play or accessibility requirements. See
+[the record](../sheet-verification.md#unsubmitted-magazine-choices).
