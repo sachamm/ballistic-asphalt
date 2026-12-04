@@ -886,3 +886,30 @@ in `inventory-obligation-check-results.json`. Independent review confirmed that
 the checker neither imports linked modules nor executes source material, tests
 or live probes. Source and external-prose checks pass. No runtime, schema,
 behavioral oracle or Classic profile availability changed in this reconciliation.
+
+## Text movement preview increment
+
+Code `3264493` exposes the shared movement result and invalidation/rejection
+feedback beside the existing controls. Source review required name-free planner
+rejections, token/origin identity, dynamic admission, generation guards and
+controlled-token invalidation. Explicit Clear remains global; automatic close
+and input invalidation remain origin-scoped. Final code `eec107d` moves the result
+before static help. Both source reviewers approved the bounded implementation.
+
+The exact final 92-file archive, corresponding-source hashes and installed bytes
+were independently checked. Native GM/owner tests retain sixteen renders,
+name-free rejections, source switching, observer suppression, zero preview dice/
+writes/messages and one matching owner commit/reconnect. Four narrow theme/text
+cases pass through actual Tab/Space and PageDown reading. Earlier resize-while-
+focused setup failures remain explicit; they are not a dynamic-resize success.
+Engineering review corrected a held-preview harness wait to observe the original
+native handler completing before asserting no late graphic. Earlier unsettled
+raw records remain separate. Live outline presence was observed; independent
+polygon geometry was not measured. The 72-cell matrix independently recomputed
+240 partial plus 240 full renders with no errors/failures and exact recorded
+cleanup. See [the scoped evidence](../sheet-verification.md#text-movement-previews).
+
+The source passes 714 automated tests, required source checks, installed-core
+validation and the external-prose check. No new rules outcomes, complete movement
+contract, full cockpit, P2 recovery, private delivery, human/AT result or release
+approval is inferred from this increment.

@@ -532,6 +532,79 @@ performance, localization, browser zoom, forced colors, human/AT evidence and fu
 cockpit/P2 acceptance remain open. Name-safe UI projection does not establish
 private delivery of underlying Foundry document data.
 
+## Text movement previews
+
+The movement controls now present the shared planner's result as text: counter
+center X/Y in tabletop inches, heading, difficulty and total resulting phase
+expenditure. Display rounding does not change the plan. The status distinguishes
+checking, available, rejected, cleared and invalidated states, and says that a
+preview commits no movement. Static help defines the coordinate origin, heading,
+rounding, sheet ownership and commit-time rechecks. Only the dynamic result is a
+polite atomic status. Preview/Commit have unique matching description IDs; their
+description order remains help then status, even though the visible result now
+precedes the help. No screen-reader announcement behavior is claimed.
+
+The originating sheet/token owns the displayed result. Another sheet can replace
+the shared map preview or explicitly clear it globally. Automatic input/close
+cancellation is scoped to its origin. Generation guards discard late preparation;
+scene, phase, record and controlled-token changes invalidate feedback and graphics.
+Actor/rules/phase/Token permission admission is checked again after asynchronous
+preparation. Observer and unsupported-record projections withhold cached details.
+Order/contact rejections use name-free messages, rather than exposing the private
+Actor/Token names embedded in the alpha planner's errors. This presentation change
+does not establish private delivery of underlying Foundry data or change rules.
+
+Code `3264493`, followed only by feedback order `eec107d`, has independent source
+review. The latter exact commit was packaged and byte-checked as 92 runtime/notice
+files, with matching corresponding source:
+
+- System SHA-256: `b66ea9b2ffb51a203af767aa91f8d53fb407c824d465d6178bfef423778e3194`.
+- Source SHA-256: `74b794546c2630dab6a386d44cd0aac10f1054d8e2379b9abe3b22255ffc72eb`.
+
+Actual Foundry 14.370, Chromium 159.0.8154.6, at 1280 × 900 verified GM and owner
+native Space activation and sixteen combined partial/full preview retentions with
+focus. Previewing, clearing and two rejected cases recorded zero gameplay writes,
+dice or chat requests. The text matched the shared result; the live outline was
+recorded as present/absent, without independently measuring polygon coordinates.
+Ready and held-preparation source-token changes removed the outline and ready
+feedback. The final held case explicitly awaited the original native handler's
+completion before checking for a late result. Closing an older origin preserved
+the newer preview; Clear in the other sheet removed it. Observer controls and
+cached-detail suppression passed.
+
+Four focused light/dark, 14/28-pixel spaced-text checks at 320 CSS pixels
+(310 client pixels) had no horizontal overflow, unique descriptions, visible
+focus rings and buttons at least 44 pixels tall. Native Tab entered Preview from
+Road before Space. Native PageDown reached the wrapped result and its final line;
+both doubled-text themes' focus and result screenshots were inspected. Earlier
+`3264493` failures resized an already focused control and called focus again;
+they are retained as failed setup observations. Dynamic resizing while focus
+remains is a separate unverified boundary.
+
+An owner then committed one straight move through the ordinary button: one
+completed request, no dice, Token `(150, 500, 0 degrees)` and one inch spent,
+matching the preview's center `(1.75, 5.5)` at this scene scale. Player reconnect
+retained the pose, expenditure and completed report; the local preview was absent.
+Both-client cleanup restored original Actors, encounter, scene and pause state
+and removed probe Actors/scenes. The broader final-archive matrix independently
+recorded 72 unique cells, 240 partial and 240 full renders, zero errors/failures
+and exact recorded cleanup on both clients.
+
+External runtime artifacts: `movement-preview-live.cjs`,
+`movement-preview-live-eec107d-results.json`, `internal-eec107d-install.json`,
+`sheet-matrix-eec107d-results.json`, `matrix-verification-eec107d.json` and
+`matrix-cleanup-eec107d.json`; focus/result screenshots use the
+`movement-preview-eec107d-` prefix. Earlier native/basic and reading runs remain
+separate; their immediate-invalidation observation alone does not prove the held
+handler completed. Focused automated checks cover exact shared pose/feedback,
+no mutation/dice, redaction, identity, supersession, post-await admission,
+controlled-token invalidation, deduplicated projection and listener teardown.
+
+This is one straight-move workflow and bounded UI behavior. All maneuver/geometry
+parity, higher-order effects, dense-scene performance, localization, browser zoom,
+forced colors, human/AT evidence, full cockpit and durable P2 acceptance remain
+open. The rules profile and existing conformance limitations remain unchanged.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
