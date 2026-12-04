@@ -1568,3 +1568,21 @@ silently charged again. Explicit recalculation and existing initialized-vehicle
 encounter startup recompute present HC; uninitialized legacy/GM-adjusted records
 need review. Historical effects and rolls are not replayed. See
 [the bounded audit](rule-audit.md#paired-wheel-loss).
+
+## Ordinary collision departure mass
+
+Original Classic PDF page 19 bases collision DM on weight at trip start and keeps
+it as ammunition is expended. The checked mass bands remain in the existing
+collision oracle. The [departure-mass contract](trip-mass.md) separates that source
+fact from explicit GM recording, positive whole-pound input and trip-boundary
+policies. Construction's full-magazine estimate is not an automatic assessment
+of a partially loaded vehicle's departure mass.
+
+The optional versioned Actor record supplies ordinary collision mass until the
+GM explicitly records a new departure between encounters. A new encounter does
+not create a trip. Both participants are admitted before impact dice or gameplay
+writes. Only absent or exact-empty metadata uses the qualified legacy estimate;
+malformed/unknown data is preserved and rejects. Native AnyField storage retains
+unsupported JSON values for export; ObjectField would coerce nonobjects to empty
+legacy data. No construction/performance rewrite or historical replay is implied.
+Existing vault queues and their page-18 mass association remain separate.

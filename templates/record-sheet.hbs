@@ -7,6 +7,17 @@
   {{#unless editable}}<section class="ba-panel" tabindex="0" data-focus-key="read-only-details" aria-label="{{localize 'BA.ReadOnly.Label'}}"><h2>{{name}}</h2>{{#each groups}}<h3>{{label}}</h3><dl class="ba-readonly-values">{{#each fields}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/each}}</dl>{{/each}}<h3>{{localize 'BA.Notes'}}</h3><div class="ba-readonly-notes">{{notes}}</div></section>{{/unless}}
   <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span><span>{{reflexEvidence}}</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
   {{#if combatActor}}<section class="ba-panel"><h2>Scene target</h2><label>Visible vehicle or person<select data-scene-target data-focus-key="scene-target" aria-describedby="{{sceneTargetHelpId}} {{sceneTargetStatusId}}" {{#if sceneTargets.disabled}}disabled{{/if}}>{{#each sceneTargets.options}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</select></label><p id="{{sceneTargetHelpId}}">Choose a target without clicking the map. This does not attack. Your target is shared across your open sheets. Matching names are numbered in map order, top to bottom and left to right.</p><p id="{{sceneTargetStatusId}}" data-scene-target-status role="status" aria-live="polite">{{sceneTargets.status}}</p></section>{{/if}}
+  {{#if vehicle}}<section class="ba-panel">
+    <h2>Ordinary collision mass</h2>
+    <p id="{{tripStatusId}}" data-trip-status role="status" aria-live="polite" aria-atomic="true">{{tripStatus}}</p>
+    <p id="{{tripHelpId}}">The GM records the confirmed mass at departure, in whole pounds. That mass continues across encounters until the GM records a new departure. Review major load changes when deciding whether a new trip begins. The design estimate assumes full magazines. Vault landing uses the separate, unverified legacy calculation.</p>
+    {{#if gm}}
+    <label>Confirmed departure mass (lb)<input type="number" min="1" max="9007199254740991" step="1" value="" data-input="tripMass" aria-describedby="{{tripHelpId}} {{tripStatusId}} {{tripErrorId}}" {{#unless tripWritable}}disabled{{/unless}}></label>
+    <p id="{{tripErrorId}}" data-trip-input-error role="status" aria-live="polite">{{tripInputError}}</p>
+    <button type="button" data-action="recordTripMass" aria-describedby="{{tripHelpId}} {{tripStatusId}}" {{#unless tripWritable}}disabled{{/unless}}>Record new departure mass</button>
+    {{#if tripBlocked}}<p>{{tripBlocked}}</p>{{/if}}
+    {{else}}<p>A GM records each new departure mass.</p>{{/if}}
+  </section>{{/if}}
   {{#if hardwareStatus}}<p>Equipment state: {{hardwareStatus}}. Configure it on the vehicle sheet between encounters.</p>{{/if}}
   {{#if wornArmorItem}}<p>This armor is worn. Its current protection is tracked on the character sheet; removing it preserves that condition.</p>{{/if}}
   {{#if personalFullLoad}}<p>This kit occupies the character's full carrying allowance, including a reduced allowance from worn armor.</p>{{/if}}

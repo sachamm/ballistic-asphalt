@@ -33,6 +33,13 @@ no public content and sent no user information to a third-party service.
 
 ## Selected first recovery mode
 
+The optional departure-mass record has a public audience in this mode:
+`Actor.system.tripMass` contains its version, reference ID, mass and rules context;
+ordinary-collision reports state the mass and its source. The authenticated GM is
+the intended writer through the record command. GM-only entry controls express
+authority and do not supply confidentiality. This is a field/audience decision,
+not a new private-delivery result or an action journal.
+
 Use explicit **public-information play** for the first recovery adapter. Its
 plans, resources, dice and effects must all be suitable for delivery to every
 participant. This is an implementation boundary, not authorization to reveal

@@ -272,3 +272,26 @@ test("movement feedback projection denies observers, lost ownership and unsuppor
   sheet.document.testUserPermission=()=>false;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");sheet.document.testUserPermission=()=>true;
   sheet.document.system.rules={profileId:"unknown",profileVersion:999};assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");
 });
+
+function tripEntryFixture(sheet=new BallisticActorSheet()) {
+  const input=new EventTarget(),attributes=new Map(),error={textContent:""},root=new EventTarget();
+  Object.assign(input,{dataset:{input:"tripMass"},type:"number",tagName:"INPUT",value:"",disabled:false,matches:()=>input.disabled,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k),focus:()=>{input.focused=true;}});
+  Object.assign(root,{querySelector:s=>s==='[data-input="tripMass"]'?input:s==='[data-trip-input-error]'?error:null,querySelectorAll:s=>s==='[data-input]'?[input]:[]});sheet.element=root;sheet.id="trip-entry";return{sheet,input,error,attributes};
+}
+test("blank or invalid departure entry does not submit pending fields and has a persistent associated error",async()=>{
+  const {sheet,input,error,attributes}=tripEntryFixture();await sheet._onRender({},{});sheet._command=()=>{throw new Error("Invalid local mass must not submit");};
+  for(const value of ["","0","-1","3.5","9007199254740992"]){input.value=value;input.dispatchEvent(new Event("input"));sheet.constructor.DEFAULT_OPTIONS.actions.recordTripMass.call(sheet);assert.equal(attributes.get("aria-invalid"),"true");assert.equal(input.focused,true);assert.equal(error.textContent,"Enter a whole number of pounds greater than zero.");await sheet._onRender({},{});assert.equal(input.value,value);assert.equal(error.textContent,sheet._tripMassError);}
+  input.value="4001";input.dispatchEvent(new Event("input"));assert.equal(error.textContent,"");assert.equal(attributes.has("aria-invalid"),false);const calls=[];sheet._command=(...args)=>calls.push(args);sheet.constructor.DEFAULT_OPTIONS.actions.recordTripMass.call(sheet);assert.deepEqual(calls,[["recordTripMass",{mass:4001}]]);
+});
+test("a disabled departure input cannot dispatch or retain an old input error",async()=>{
+  const {sheet,input,error,attributes}=tripEntryFixture();sheet._tripMassError="Old error";input.disabled=true;await sheet._onRender({},{});assert.equal(error.textContent,"");assert.equal(attributes.has("aria-invalid"),false);sheet._command=()=>{throw new Error("Disabled departure input must not dispatch");};input.value="4001";assert.equal(sheet.constructor.DEFAULT_OPTIONS.actions.recordTripMass.call(sheet),undefined);
+});
+test("departure typing during delayed base rendering survives replacement and clears the old error",async()=>{
+  const first=tripEntryFixture();await first.sheet._onRender({},{});first.input.value="1234";first.input.dispatchEvent(new Event("input"));first.sheet._tripMassError="Old error";
+  first.sheet._controlValues.set("maneuver","drift");first.sheet._detailsState=new Map([["Movement",true]]);
+  const replacement=tripEntryFixture(first.sheet),maneuver=new EventTarget(),details=new EventTarget();Object.assign(maneuver,{dataset:{input:"maneuver"},tagName:"SELECT",type:"select-one",value:"straight",options:[{value:"straight"},{value:"drift"}],matches:()=>false});Object.assign(details,{open:false,querySelector:()=>({textContent:"Movement"})});replacement.sheet.element.querySelectorAll=selector=>selector==='[data-input]'?[replacement.input,maneuver]:selector==='details'?[details]:[];
+  let release;first.sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=first.sheet._onRender({},{});replacement.input.value="5432";replacement.input.dispatchEvent(new Event("input"));release();await rendering;assert.equal(replacement.input.value,"5432");assert.equal(replacement.error.textContent,"");assert.equal(first.sheet._controlValues.get("tripMass"),"5432");assert.equal(maneuver.value,"drift");assert.equal(details.open,true);
+});
+test("an unnamed blank departure entry and its local error do not become saved record fields",async()=>{
+  const {sheet}=tripEntryFixture();sheet.document={name:"Original",system:{}};await sheet._onRender({},{});sheet._tripMassInput();assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"Original"}}),{});await sheet.close();assert.deepEqual(sheet.events,["submit","saved","closed"]);
+});

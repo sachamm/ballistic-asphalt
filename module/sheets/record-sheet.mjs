@@ -27,6 +27,8 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
+import {readTripMass} from "../rules/trip-mass.mjs";
+import {damageModifier} from "../rules/collision.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -148,6 +150,7 @@ function recordSheet(Base) {
         next: function() {return this._command("next");},
         end: function() {return this._command("end");},
         build: function() {return this._command("build");},
+        recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
         service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
@@ -426,6 +429,24 @@ function recordSheet(Base) {
       if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
       return movementPreviewText(feedback);
     }
+    _tripMassInput() {
+      const input=this.element?.querySelector('[data-input="tripMass"]');if(!input||input.matches(":disabled"))return;
+      const mass=Number(input.value);
+      this._tripMassError=input.value.trim()&&Number.isSafeInteger(mass)&&mass>0?"":"Enter a whole number of pounds greater than zero.";
+      this._refreshTripMassError();
+      if(this._tripMassError){input.focus();return;}
+      return mass;
+    }
+    _refreshTripMassError() {
+      const input=this.element?.querySelector('[data-input="tripMass"]'),error=this.element?.querySelector("[data-trip-input-error]");if(!input)return;
+      if(input.matches(":disabled"))this._tripMassError="";
+      if(this._tripMassError)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
+      if(error&&error.textContent!==(this._tripMassError??""))error.textContent=this._tripMassError??"";
+    }
+    _bindTripMass(options) {
+      const input=this.element?.querySelector('[data-input="tripMass"]');if(!input)return;
+      this._refreshTripMassError();input.addEventListener("input",()=>{this._tripMassError="";this._refreshTripMassError();this._controlValues??=new Map();this._controlValues.set("tripMass",input.value);},options);
+    }
     _refreshMovementPreview() {
       const status=this.element?.querySelector("[data-movement-preview]");if(!status)return;
       const text=this._movementPreviewText();if(status.textContent!==text)status.textContent=text;
@@ -481,6 +502,7 @@ function recordSheet(Base) {
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
+      this._bindTripMass({signal:early.signal});
       this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
@@ -490,6 +512,7 @@ function recordSheet(Base) {
       const listenerOptions={signal:this._controlListeners.signal};
       this._bindSceneTargets(listenerOptions);
       this._bindMovementPreview(listenerOptions);
+      this._bindTripMass(listenerOptions);
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
@@ -600,11 +623,20 @@ function recordSheet(Base) {
       const fullPrice=pricedParent?designFor(pricedParent):null;
       const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
+      let trip=null,tripError="";
+      if(vehicle&&this._rulesSupported)try{trip=readTripMass(document.system.tripMass,document.system.rules);}catch{tripError="Departure-mass data requires GM review. Preserve/export this record before conversion.";}
+      if(vehicle&&!this._rulesSupported)tripError="Departure mass is unavailable for this unsupported record. Preserve/export it for GM review.";
+      const tripPending=Boolean(document.system.turnState?.crash||document.system.turnState?.special);
+      const tripDm=trip?damageModifier(trip.mass):null,tripDmLabel=tripDm===1/3?"1/3":tripDm===2/3?"2/3":String(tripDm);
+      const tripStatus=tripError||(trip?`GM-recorded departure mass: ${trip.mass} lb; ordinary collision damage modifier ${tripDmLabel}.`:'No departure mass recorded. Ordinary collisions use the legacy design estimate with full magazines.');
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
+        tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
+        tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
+        tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",
         editable: this.isEditable&&this._rulesSupported,
         movementPreviewStatusId:`${this.id}-movement-preview`,movementPreviewHelpId:`${this.id}-movement-preview-help`,movementPreviewText:this._movementPreviewText(),
         name: document.name,

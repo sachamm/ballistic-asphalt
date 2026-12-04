@@ -15,6 +15,7 @@ import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
+import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -702,6 +703,17 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
   const state=encounter();
+  if(action==="recordTripMass") {
+    requireGM(user);
+    if(state.active)throw new Error("Record a new departure between encounters.");
+    if(actor.system.turnState?.crash||actor.system.turnState?.special)throw new Error("Resolve or review the pending maneuver/crash before recording a new departure.");
+    readTripMass(actor.system.tripMass,actor.system.rules);
+    const trip=createTripMass({id:foundry.utils.randomID(),mass:payload.mass},actor.system.rules);
+    const updated=await actor.update({"system.tripMass":replace(trip)}),saved=readTripMass(actor.system.tripMass,actor.system.rules);
+    if(!updated||!saved||JSON.stringify(saved)!==JSON.stringify(trip))throw new Error("Departure mass was not confirmed saved. Review the vehicle's recorded mass before trying again.");
+    const dm=damageModifier(trip.mass),label=dm===1/3?"1/3":dm===2/3?"2/3":String(dm);
+    return `${actor.name}: GM recorded departure mass ${trip.mass} lb; ordinary collision DM ${label}. This record continues until a new departure is explicitly recorded.`;
+  }
   if(action==="conditions") {
     requireGM(user);
     const conditions=roadConditions(payload);
@@ -1171,7 +1183,8 @@ async function collide(actor,payload,state,user) {
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
   const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
-  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
+  const massA=collisionMass(actor.system,()=>designFor(actor).weight),massB=collisionMass(target.actor.system,()=>designFor(target.actor).weight);
+  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const result=collisionResult({...input,damageRoll:damage.total});
@@ -1193,7 +1206,8 @@ async function collide(actor,payload,state,user) {
   await applyControl(actor,result.hazardA,2,state,source.rotation);await applyControl(target.actor,result.hazardB,2,state,target.rotation);
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
-  return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Position counters at contact and conform them to the collision result.`;
+  const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
+  return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
 }
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false}={}) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {legacyRules} from "../rules/profiles.mjs";
-const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField } = foundry.data.fields;
+const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
   required: true, nullable: false, initial: 0, ...options
@@ -29,6 +29,9 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       initialized: flag(),
       originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text()}),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
+      // Preserve unsupported JSON values for export and fail-closed admission.
+      // ObjectField casts malformed nonobjects to {}, which would imply legacy.
+      tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
       service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
       doors:state(),

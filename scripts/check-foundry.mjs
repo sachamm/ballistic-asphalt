@@ -13,6 +13,7 @@ const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",
 assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
 const {legacyRules}=await import("../module/rules/profiles.mjs");
+const {readTripMass}=await import("../module/rules/trip-mass.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {personalClip}=await import("../module/rules/personal-equipment.mjs");
@@ -36,6 +37,20 @@ assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(lega
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
 assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:""});
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
+assert.deepEqual(new VehicleData({}).toObject().tripMass,{});
+const tripRecord={version:1,id:"departure-one",mass:4001,rules:legacyRules()};
+const tripVehicle=new VehicleData({tripMass:tripRecord,speed:30});
+assert.deepEqual(new VehicleData(tripVehicle.toObject()).toObject().tripMass,tripRecord);
+const futureTrip={version:2,id:"future-departure",mass:4001,rules:legacyRules(),futureMeaning:{retain:true}};
+assert.deepEqual(new VehicleData({tripMass:futureTrip}).toObject().tripMass,futureTrip,"Unknown departure metadata must survive for export/review");
+for(const value of [null,[],["future"],0,"unsupported","  unsupported  ",true]) {
+  const record=new VehicleData({tripMass:value}),saved=record.toObject();
+  assert.deepEqual(saved.tripMass,value,"Malformed departure data must not become the absent legacy default");
+  const roundtrip=new VehicleData(saved);assert.deepEqual(roundtrip.toObject().tripMass,value);
+  assert.throws(()=>readTripMass(roundtrip.tripMass,roundtrip.rules));
+}
+tripVehicle.updateSource({tripMass:new foundry.data.operators.ForcedReplacement({...tripRecord,id:"departure-two",mass:4000})});
+assert.equal(tripVehicle.tripMass.mass,4000);assert.equal(tripVehicle.tripMass.id,"departure-two");
 assert.deepEqual(new VehicleData(originalFrame.toObject()).toObject().originalConstruction,originalFrame.toObject().originalConstruction);
 assert.equal(legacy.originalWeapons.recorded,false);
 const weaponBaseline=new VehicleData({originalWeapons:{recorded:true,origin:"first-build",slots:[{key:'["front","original type"]',count:2}]}});

@@ -5,6 +5,12 @@ Foundry v14. The first implementation supports a car duel and construction
 calculations for cars, cycles and trikes. Keep your rules reference available for
 adjudication and options beyond the implemented controls.
 
+For ordinary collisions, a GM can use **Ordinary collision mass → Record new
+departure mass** between encounters to save a confirmed mass in whole pounds.
+It carries across encounters until explicitly replaced. The legacy estimate
+assumes full magazines; see [the departure-mass contract](trip-mass.md) for load,
+saved-data and vault boundaries.
+
 ## Start a practice encounter
 
 1. Create a disposable Foundry world using Ballistic Asphalt.
