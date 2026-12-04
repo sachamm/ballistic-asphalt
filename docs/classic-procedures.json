@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -73,7 +73,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added as author candidates; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added after bounded independent source-fact review; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -2861,8 +2861,9 @@
       ],
       "enumerationReview": {
         "author": "Codex original-page ramplate construction/lifecycle extension, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Earlier contact statements and their bounded partial mapping retained; added installation/cost/fake/lifecycle source facts require independent review and do not promote implementation coverage."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
@@ -9563,8 +9564,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page link generalization, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Earlier selected weapon-link facts retained; additional equipment-activation and smart-link source facts require independent review, not a complete command/electronics contract."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.linked-fire",
@@ -18428,8 +18430,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.cycle-blades",
@@ -18481,8 +18484,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.bumper-spikes",
@@ -18536,8 +18540,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.ramplate",
@@ -18592,8 +18597,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.electronics-eligibility",
@@ -18644,8 +18650,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicle-weapon-values",
@@ -18699,8 +18706,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.extra-magazines",
@@ -18750,8 +18758,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.targeting-computers",
@@ -18804,8 +18813,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.electronics-eligibility",
@@ -18857,8 +18867,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.targeting-computers",
@@ -18910,8 +18921,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.electronics-eligibility",
@@ -18967,8 +18979,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.weapon-facing-space",
@@ -19021,8 +19034,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.turrets",
@@ -19070,8 +19084,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "effects.fire-extinguisher-check",
@@ -19123,8 +19138,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.wheelguards",
@@ -19177,8 +19193,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -19232,8 +19249,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -19288,8 +19306,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.cycle-wheelguards",
@@ -19337,8 +19356,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.tire-wheel-loss",
@@ -19385,8 +19405,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.braking-difficulty",
@@ -19435,8 +19456,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-attempt",
@@ -19491,8 +19513,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.visibility-accuracy",
@@ -19546,8 +19569,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.trike-equipment",

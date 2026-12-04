@@ -1,5 +1,18 @@
 # Rule sources and provenance
 
+## Selected vehicle-accessory enumeration, December 4, 2026
+
+The selected Classic PDF’s original pages 57–59, with retained supporting pages
+18/33/34/51/54, support 22 accessory candidates and ramplate/link extensions.
+Independent source review checked selected locators, values, choices and constraints
+without further correction. The worksheet remains unfrozen at 356 candidates,
+fourteen partial mappings and eight related gaps. All additions and the link
+amendment remain unmapped; prior ramplate contact evidence is unchanged and does
+not verify the added construction/lifecycle facts. Complete contracts, equipment
+eligibility, allocation/rounding, timing, numeric fixtures, chapter/book enumeration
+and the denominator remain open. No runtime, schema, behavioral fixture or profile
+availability changed. See [the inventory](classic-inventory.md).
+
 ## Selected vehicle-weapon enumeration, December 4, 2026
 
 The selected Classic PDF’s original pages 55–56 support eleven vehicle-weapon

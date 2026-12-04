@@ -178,13 +178,13 @@ representations identify twenty-six base entries and an infrared option with onl
 selected values; full fixtures/catalogue assessment, tag inheritance, geometry,
 timing, eligibility and complete chapter/book enumeration remain open.
 
-The next author draft adds 22 vehicle-accessory candidates from pages 57–59 and
-extends existing ramplate/link facts, for 356 entries and eight known related-ID
-gaps. Its 24 added/amended source-fact sets await independent review. The new
-records and link amendment remain unmapped; the ramplate keeps only its earlier
-bounded partial contact mapping/evidence. No new construction/lifecycle coverage
-is inferred. Complete contracts, catalogue/fixture assessment, grouping and full
-chapter/book enumeration remain open.
+A further pass adds 22 vehicle-accessory candidates from pages 57–59 and extends
+existing ramplate/link facts, for 356 unfrozen entries and eight known related-ID
+gaps. Independent source review approved all 24 selected fact sets without further
+correction. The additions and link amendment remain unmapped; the ramplate retains
+only its prior partial contact mapping/evidence, without new construction/lifecycle
+coverage. Complete contracts, catalogue/fixture assessment, role/family eligibility,
+geometry/timing, grouping and full chapter/book enumeration remain open.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven

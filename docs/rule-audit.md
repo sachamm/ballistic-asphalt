@@ -74,6 +74,15 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The vehicle-accessory pass adds 22 independently reviewed source-fact candidates
+from pages 57–59 and extends ramplate/link records, for 356 unfrozen entries,
+fourteen partial mappings and eight exact related-ID gaps. All 24 added/amended
+selected fact sets were approved without further correction. New entries and the
+link amendment remain pending/unmapped with empty evidence; the ramplate retains
+only its earlier bounded contact mapping/evidence. No new equipment, construction,
+lifecycle or command coverage is inferred. Complete contracts, role/family eligibility,
+geometry/timing, full fixtures/enumeration, grouping and the denominator remain open.
+
 The vehicle-weapon pass adds eleven independently reviewed source-fact candidates
 from pages 55–56, for 334 unfrozen entries, fourteen partial mappings and seventeen
 exact related-ID gaps. All additions remain pending/unmapped with empty evidence.

@@ -594,6 +594,32 @@ Source-fact approval is not whole-combat enumeration, complete contracts, family
 eligibility, runtime, physical timing or denominator approval. No rule, schema,
 behavioral fixture or Classic profile availability changed.
 
+## Selected vehicle-accessory inventory review
+
+The author draft `a0570c6` adds 22 candidates from original pages 57–59 and extends
+existing ramplate/link records. Independent structural review deep-compared the
+other 332 prior records, finding them unchanged. It verified ramplate implementation
+references, behavioral/workflow evidence and partial status remained identical.
+Its changes are source facts/locators, unresolved points, related IDs and review
+metadata only. All new entries and the link amendment remain unmapped. Counts
+recompute to 356 unique candidates, fourteen partial mappings and eight exact
+related-ID gaps: nine earlier IDs enumerated and no new gaps. Only page 59 is added
+to the enumeration pass; source scopes are unchanged.
+
+The independent source reviewer recomputed the selected PDF checksum and checked
+all 22 additions plus two amendments against original pages 57–59 and retained
+supporting statements. Selected prices/masses/spaces, six turret rows, assignments,
+nonstacking, ammo/feed rules, protection domains/check bands, timing, aero boundaries
+and ramplate/link extensions match within the explicit unresolved limits. Bounded
+approval required no additional correction.
+
+All contracts remain pending. Earlier ramplate contact evidence was not promoted
+to new construction/lifecycle implementation or workflow coverage. Full equipment
+contracts, role/family eligibility, geometry/damage allocation, rounding/timing,
+numeric fixtures, chapter/book enumeration, grouping and the denominator remain
+open. Required source and external-prose checks pass. No runtime, schema,
+behavioral fixture or Classic profile availability changed.
+
 ## Selected pedestrian/equipment inventory review
 
 The author draft `5bd457b` adds 43 selected candidates from original pages 43–47
