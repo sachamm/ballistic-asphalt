@@ -1312,3 +1312,35 @@ the retained fixture failure. The bounded documentation is approved without
 additional source-conformance or durable-recovery credit. Engineering separately
 confirmed the old pending entry was replaced, rather than relying only on the
 probe's weaker pending-count assertion.
+
+## Explicit vehicle source counter selection
+
+Independent accessibility review identified the silent first-linked-counter
+fallback as the next noncanvas barrier. Engineering and accessibility review
+approved a local owned/visible chooser, explicit ambiguity, bound synthetic
+identity, same-UUID restoration and before/after-save identity validation for the
+listed vehicle map actions. Driver and automatic defaults remain separate.
+
+Source review corrected stale availability errors and required shared complete
+initial error/status markup. Direct held-preview tests prevent late graphics
+after a new choice. Native visual inspection then found duplicate error toasts
+covering the selector; both reviewers approved suppressing only already-presented
+typed source errors before creation. Other failures still notify. Forty-three
+new checks bring the full suite to 1,175 tests.
+
+The corrected `6c79bf6` archive passes six native local state-preservation windows,
+exact second-counter preview/move/fire, held saves/rendering, restored source and
+scene access, synthetic binding, read-only state, 24 populated-error renders and
+the 72-cell normal-sheet matrix. The [verification record](../scene-source-verification.md)
+pins source/archive/raw identities, records zero duplicate notification calls,
+separates saved edits from rejected gameplay, retains failed probe assumptions
+and states both original client cleanup boundaries. No complete accessibility,
+recovery or Classic source-contract credit is inferred.
+
+Final independent engineering and accessibility review matched 98 runtime files,
+265 corresponding source files and all archive/raw hashes. Both required replacing
+the native preview's UUID/frame wait with an exact original-handler completion
+barrier. The rerun records completion before checking no late graphic/ready result;
+both reviewers recomputed six local windows, 24 populated-error renders and both
+cleanup baselines, and approved the unchanged 72-cell matrix. The earlier weaker
+probe remains separately attributed. No further bounded correction remains.

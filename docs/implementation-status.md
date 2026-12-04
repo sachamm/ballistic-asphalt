@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,132 tests plus source, installed
+GM/player regressions. The current source passes 1,175 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,14 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Explicit vehicle source selection](scene-source-verification.md) now replaces
+silent first-counter fallback in the listed sheet map actions. Exact-archive
+keyboard choice, second-counter preview/move/fire, source-loss guards, interrupted
+saves, held rendering, synthetic binding, restored availability and read-only
+states have bounded evidence, including 24 populated-error renders and the normal
+72-cell matrix. Duplicate local source notifications no longer obscure the field.
+Driver/API defaults, complete cockpit/keyboard/AT and human acceptance remain open.
 
 [Live movement/attack checkpoints](live-action-admission-verification.md) now
 recheck current authority, canonical source identity and the full encounter before
