@@ -166,3 +166,17 @@ identity/facing admission, preservation of actual dice and the limited caller
 scope; 342 tests passed independently. All 583 automated tests and controlled
 Foundry GM/player probes passed. These checks do not provide P2 durability or
 certify full damage routing. See [the audit](../rule-audit.md#selected-armor-and-internal-damage).
+
+## Packaged sheet matrix and narrow labels
+
+The accessibility reviewer independently inspected both corrected 48-cell data
+sets and the final container-query CSS. It confirmed the 320px CSS/310px client
+width distinction, notes-specific focus/selection evidence, 160 partial plus 160
+full renders per matrix, applicable action values, observer output and absence of
+recorded layout errors. It approved the narrow-label correction after its fresh
+archive matrix, eight cross-client conflicts, four delayed closes and supplemental
+native select/Tab check passed. The inspected corrected screenshot showed readable
+stacked labels. Broader variants/states, simultaneous conflicts, browser zoom,
+localization, NVDA and human outcomes remain open. See
+[packaged sheet verification](../sheet-verification.md) for exact archive identities,
+raw evidence, superseded probe setups and claim boundaries.

@@ -152,6 +152,11 @@ full operation performance measurements and independent conformance fixtures
 remain open. Record results before closing P0 or promoting the persistence
 candidate into runtime.
 
+The [packaged sheet verification](sheet-verification.md) extends this evidence
+to 48 ordinary-subtype/theme/text-size/audience cases, all four sheet conflict
+paths and delayed closes. It also records the narrow-label correction and exact
+archive identities. Its explicit exclusions remain P0/P3 acceptance gaps.
+
 The subsequent [persisted receipt experiment](receipt-storage-experiment.md)
 exercises real Actor, embedded-Item and Token updates, a public JSON-text journal,
 uncertain acknowledgments, restart/reconnect and actual canceled-update hooks.
