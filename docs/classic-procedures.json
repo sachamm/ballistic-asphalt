@@ -15043,6 +15043,17 @@
             "internal-142f1d3-install.json",
             "extinguisher-before-tests.txt"
           ]
+        },
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "portable-extinguisher-fire-source",
+          "scope": "Final1b6ce8e archive: four fresh GM/player keyboard commands with actual dice, retained source choices and eight unique help-association checks; repeated invalid-input/reconnect/cleanup checks.",
+          "limits": "All four final-run dice failed. Earlier ordinary-fire success belongs to142f1d3. DOM association is not screen-reader/human evidence; prepared seated actors and seeded target are not complete workflow, reach, timing or recovery proof.",
+          "externalArtifacts": [
+            "extinguisher-live-1b6ce8e-results.json",
+            "internal-1b6ce8e-install.json"
+          ]
         }
       ],
       "enumerationReview": {

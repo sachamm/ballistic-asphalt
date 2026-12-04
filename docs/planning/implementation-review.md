@@ -669,3 +669,42 @@ untrained modifier interpretation, trike/vehicle skills, medical completion time
 campaign authority and transactions, complete enumeration and the denominator
 remain open. Required source and external-prose checks pass. No runtime, schema,
 behavioral fixture or Classic profile availability changed.
+
+## Portable extinguisher source-category correction
+
+The equipment enumeration exposed a real runtime/prompt error: the harder
+portable-extinguisher check was offered for gasoline fire generally, while page 46
+names the gas-burner category. Independent source review approved all twelve
+die/category expectations before implementation, then approved the literal fixture
+and pure helper's bounded domain. Explicit source admission and rejection of
+missing/old electric/gasoline labels are implementation policy, not new source
+rules. Historical outcomes and persisted fire data are not migrated.
+
+Engineering independently passed 332 pure/gameplay tests, source and installed-core
+checks and approved unchanged ownership/queue preflight plus validation before
+dice or gameplay writes. The full suite passes 677 tests. Eighteen selected policy
+regressions failed against the old command; the failure artifact is retained.
+
+The exact `142f1d3` archive produced four native GM/player seated-occupant commands
+with actual dice five/two/four/four, one use and action spent per attempt, and the
+correct single ordinary-fire success. Unsupported/missing categories produced no
+dice or Actor/Item writes. Recorded player reconnect matched the deliberately
+reset state and all seven reports; both-client cleanup preserved original Actors,
+encounter, scene and pause state. Independent engineering recomputed package/source
+hashes and checked those raw traces and scoped partial mapping.
+
+Accessibility review approved the label/help/native evidence and suggested linking
+the help paragraph with `aria-describedby`. Final archive `1b6ce8e` adds only that
+runtime association, with a sheet-specific ID. Four fresh native cases produced
+five/six/five/three, all correctly unsuccessful. Eight partial/full render checks
+retained unique matching help targets; rejection, reconnect and cleanup passed
+again. Both engineering and accessibility reviewers approved the final artifact
+and evidence wording. The earlier success remains attributed to its original run.
+
+The worksheet has 279 unfrozen candidates, fourteen partial mappings and 23 known
+related gaps. Only the extinguisher record gained bounded paths/oracle/mock/live
+links; its complete contract remains pending. Prepared seated inputs and target
+state do not certify on-foot reach, noncanvas targeting, ordinary play, human/AT,
+historical migration or durable P2 recovery. No public release is implied. See
+[the audit](../rule-audit.md#portable-extinguisher-fire-source) for exact hashes,
+artifacts and limits.

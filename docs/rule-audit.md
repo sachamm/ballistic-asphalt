@@ -90,7 +90,8 @@ remaining contracts and denominator are still open; see the bounded
 The pedestrian/personal-equipment pass adds 43 independently reviewed source-fact
 candidates from pages 43–47 and extends the earlier movement entry. The worksheet
 then had 279 unfrozen candidates, thirteen partial mappings and 23 exact related-ID
-gaps. The 43 additions and amendment remain pending/unmapped with empty evidence.
+gaps. At that enumeration signoff, the 43 additions and amendment were
+pending/unmapped with empty evidence.
 Review retained the specific gas-burner extinguisher category and removed a
 spurious oil-threshold uncertainty. Nineteen weapon entries are identified with
 only selected ordinary values; full numeric/catalogue treatment, physical timing,
@@ -575,3 +576,19 @@ on-foot reach certification or noncanvas target-selection evidence. Source
 identification remains a GM/user choice; complete action/range/timing, durable
 multi-document writes, interruption/recovery, family eligibility and human/AT
 evidence remain open. Existing ordered-write failure limits are unchanged.
+
+The final UI follow-up, `1b6ce8e`, associates the source help with its select using
+a sheet-specific `aria-describedby` target. Its 90-file archive SHA-256 is
+`ffa7a2d1623cec34c1553735628daa89e403e40ba13993aa3ab11b8355ceb580`;
+matching corresponding-source SHA-256 is
+`86cd95915aa53a3e547d4eff0f3427f9ca53ef8ee5e8740d4bfc0f5574232c86`.
+The unchanged command mechanics received four fresh GM/player keyboard probes:
+ordinary-fire dice five/six and gas-burner five/three, all correctly unsuccessful.
+No successful outcome is claimed from this final run. Each source choice survived
+partial/full renders, with eight checks confirming a unique help target in the
+same sheet. The three invalid-input probes, identified reconnect to the reset
+state with all seven reports, and both-client cleanup checks passed again.
+This run is retained separately as `extinguisher-live-1b6ce8e-results.json`, with
+`internal-1b6ce8e-install.json`; the earlier successful ordinary-fire two remains
+attributed to the `142f1d3` run. DOM association and native keyboard observations
+do not supply screen-reader or human-play evidence.
