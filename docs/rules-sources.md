@@ -1604,3 +1604,14 @@ malformed/unknown data is preserved and rejects. Native AnyField storage retains
 unsupported JSON values for export; ObjectField would coerce nonobjects to empty
 legacy data. No construction/performance rewrite or historical replay is implied.
 Existing vault queues and their page-18 mass association remain separate.
+
+## Ordinary braking: classification at zero and unresolved timing
+
+A bounded reread of Classic pp. 8–9, 13–15 and 17–18 and the authenticated cached
+2015-04-02 errata preserves the ordinary-braking physical-timing conflict. At most
+one voluntary acceleration/braking change may be declared per turn. A zero target
+speed still requires Table 1 classification after control loss and retains the
+selected further-aimed-fire restriction. The adapter fixtures check those branches
+without certifying an ordinary crash speed basis, physical start, wear sequence or
+full procedure. T-stop and controlled-skid instructions remain separate. This
+source-review increment changes no runtime mechanic or profile certification.

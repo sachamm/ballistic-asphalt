@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,292 tests plus source, installed
+GM/player regressions. The current source passes 1,294 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,14 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
+clarifies at-most-one optional declaration and required Table 1 classification
+after control loss even when declared speed is zero. Two mocked branch checks
+record classification/firing metadata without certifying a numeric crash result,
+ordinary crash-speed basis, wear sequence or physical start. The source timing
+conflict remains open; no runtime mechanic, mapping count, complete contract or
+denominator changes. The provisional unit pilot only refreshes its inventory hash.
 
 [Explicit speed input and visible errors](speed-input-verification.md) now keep
 blank/incomplete entries from becoming unintended zero requests. The old archive

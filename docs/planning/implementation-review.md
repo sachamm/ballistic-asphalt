@@ -1428,3 +1428,31 @@ tall text, service-notification attribution, source/grenade replays and clean ma
 baselines. Their documentation correction records that error text is seeded in
 markup while invalid markers are applied during early rendering. No further product
 blocker or general accessibility/recovery claim follows.
+
+## Braking classification source boundary
+
+Independent motion/source review reread the canonical Classic originals on
+pp. 8–9, 13–15 and 17–18 and the authenticated cached 2015-04-02 errata. It confirmed
+optional at-most-one voluntary declaration, required Table 1 classification after
+control loss at declared zero speed, and the distinction between further aimed-fire
+restrictions and physical crash application. It could not settle the ordinary
+braking crash-speed basis, zero-speed physical execution or declaration-phase versus
+next-moving-phase timing; T-stop and controlled-skid instructions remain separate.
+
+The existing candidate retains pending complete-contract and partial-mapping
+status, with clarified facts and explicit unresolved wear sequencing. Two adapter
+cases force failed control during 15/35→0 braking, then assert Table 1 classification
+and selected firing metadata without an expected numeric crash total, speed basis,
+wear order, physical start or actual firing workflow. The unit pilot refreshes only
+its inventory hash. All 356 identities/order and sixteen partial mappings remain;
+no enumeration, denominator, runtime or new native credit follows. Full suite:
+1,294 tests; required source and prose checks pass.
+
+Final independent source and structural review approved the bounded facts and
+mocked-workflow label, recomputed inventory hash
+`312def154b4f2d4e7e8816687377938f28e0d6a69edfc7270146ae7dc4dc5034`,
+and confirmed only the intended candidate changed, with identities/order/statuses
+and prior implementation/live evidence retained. Engineering strengthened the
+fixture to require the selected classification itself to own its firing field,
+preventing an absent value from passing as propagated undefined. The focused
+rerun and required metadata checks pass. No native re-attestation is inferred.

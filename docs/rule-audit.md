@@ -413,6 +413,17 @@ classification now versus physical application later is plausible. The physical
 exception, especially braking to zero, remains unresolved. No `notBefore` behavior
 was changed. Its retained test is labeled legacy characterization.
 
+A further bounded original-page review of pp. 8–9, 13–15 and 17–18, plus the
+authenticated cached 2015-04-02 errata, leaves that conflict unresolved. The
+voluntary declaration is optional and allowed at most once per turn. Declaring
+zero does not remove required Table 1 classification after control loss, or the
+selected result's restriction on further aimed fire. Two in-memory workflow
+cases, 15/35→0 with a forced failed control die, check those branch obligations.
+They assert no crash total, crash-speed input, wear/crash ordering or physical
+start time. The T-stop's explicit original-speed crash modifiers remain separate;
+they cannot supply the missing ordinary-braking crash-speed contract. No runtime
+mechanic or complete-contract status changes in this review.
+
 Another adjacent-source conflict remains: p. 27 singles out the driver for the
 firing penalty, while p. 11 broadly addresses vehicle weapons. The existing
 all-crew projection is retained without a gunner-conformance claim. Multiple

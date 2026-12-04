@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "completeness-reconciliation-13",
+    "id": "braking-classification-boundary-14",
     "pdfPages": [
       5,
       6,
@@ -73,7 +73,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added after bounded independent source-fact review; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete. Three bounded independent discovery passes across original pages 1–14, 15–37 and 38–64 identify extensions to existing candidates and classify placeholder references. The author reconciliation does not freeze grouping, complete contracts, full procedure enumeration or a denominator.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added after bounded independent source-fact review; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete. Three bounded independent discovery passes across original pages 1–14, 15–37 and 38–64 identify extensions to existing candidates and classify placeholder references. The author reconciliation does not freeze grouping, complete contracts, full procedure enumeration or a denominator. A bounded original-page braking recheck clarifies optional at-most-one declaration and zero-speed classification/firing obligations without resolving physical timing, ordinary crash-speed input or wear sequencing. No identities, implementation statuses, complete contracts or denominator claims change.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -2389,14 +2389,18 @@
         "pdfPages": [
           8,
           9,
+          13,
           14,
-          17
+          17,
+          18
         ],
         "printedPages": [
           8,
           9,
+          13,
           14,
-          17
+          17,
+          18
         ]
       },
       "summary": "Apply a phase-start speed declaration and rapid-braking bookkeeping.",
@@ -2421,13 +2425,15 @@
         "When required, control uses the original speed. Ensuing crash rolls remain distinct; their complete speed/modifier basis needs a separate contract."
       ],
       "knownEffects": [
-        "A speed change is declared once per turn before movement at phase start.",
-        "Rapid braking consumes that phase’s maneuver allowance; control uses the original speed while the new speed takes effect immediately."
+        "A vehicle may declare at most one voluntary acceleration or braking change per turn, at phase start before movement.",
+        "Rapid braking consumes that phase’s maneuver allowance; control uses the original speed while the new speed takes effect immediately.",
+        "Control loss from rapid braking still requires Table 1 classification when the declared speed is zero. The selected result governs further aimed fire that turn independently of when physical crash movement begins."
       ],
       "unresolved": [
         "Page eight’s declaration-phase crash handling and page seventeen’s next-moving-phase physical effects need reconciliation, especially braking to zero.",
         "Per-phase accounting, interrupted writes and all special braking devices require complete contracts.",
-        "The explicit original-speed instruction governs the control check; no crash-speed-basis approval is inferred from it."
+        "The explicit original-speed instruction governs the control check; no crash-speed-basis approval is inferred from it.",
+        "Ordinary-braking crash-roll speed input and the sequencing of braking tire wear versus crash effects remain unresolved. The separate T-stop and controlled-skid instructions do not settle those ordinary-braking questions."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "partially-mapped",
@@ -2444,6 +2450,12 @@
           "path": "tests/braking-workflow.test.mjs",
           "scope": "Selected phase reset, original-speed control and rapid-braking maneuver use.",
           "limits": "Physical crash timing probe remains legacy characterization, not source conformance."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/braking-zero-classification.test.mjs",
+          "scope": "Failed control during 15/35-to-zero braking still classifies Table 1 and records the selected firing restriction.",
+          "limits": "No numeric crash total, ordinary crash-speed input, wear sequence, physical start, real firing workflow or new native observation is certified."
         }
       ],
       "workflowEvidence": [
@@ -2459,10 +2471,10 @@
         }
       ],
       "enumerationReview": {
-        "author": "Codex original-page/audit pass, 2026-12-04",
+        "author": "Codex bounded braking-classification source pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+        "scope": "Optional declaration wording and zero-speed classification/firing obligations after original-page review of pp. 8–9, 13–15 and 17–18 plus the authenticated cached 2015-04-02 errata. Physical timing, ordinary crash-speed basis, wear sequencing, complete contracts, grouping, enumeration and denominator remain open. Earlier evidence scopes are retained."
       },
       "relatedProcedureIds": [
         "movement.braking-difficulty",
