@@ -2,6 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
+import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -222,6 +223,7 @@ function recordSheet(Base) {
       if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
       for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
       this._closing=true;
+      this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();
       try {
@@ -258,19 +260,20 @@ function recordSheet(Base) {
     _preSyncPartState(partId,newElement,priorElement,state) {
       // Foundry restores focus during part replacement, before _onRender. IDs
       // must already exist in the replacement markup at that boundary.
-      for(const input of newElement.querySelectorAll("[data-input]"))if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
+      assignRecordFocusIds(priorElement,this.id);assignRecordFocusIds(newElement,this.id);
       super._preSyncPartState(partId,newElement,priorElement,state);
       const focus=priorElement.ownerDocument.activeElement;
+      if(priorElement.contains(focus)&&focus.dataset.action==="resolveRecordDraft")state.recordFocusField=focus.dataset.field;
       if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection};
     }
 
     _syncPartState(partId,newElement,priorElement,state) {
       super._syncPartState(partId,newElement,priorElement,state);
       this._recordSelection=state.recordSelection?{selector:state.focus,...state.recordSelection}:null;
-      if(!state.focus)return;
-      const focus=newElement.querySelector(state.focus);
-      if(!focus){const fallback=newElement.querySelector("[data-record-conflicts] button")??newElement.querySelector(".ba-banner");if(fallback){fallback.tabIndex=-1;fallback.focus({preventScroll:true});}}
+      this._recordFocus=state.focus?{selector:state.focus,field:state.recordFocusField,expected:newElement.ownerDocument.activeElement}:null;
     }
+
+    _restoreRecordFocus() {const pending=this._recordFocus;this._recordFocus=null;restoreRecordFocus(this.element,pending);}
 
     _restoreRecordSelection() {
       const selection=this._recordSelection;this._recordSelection=null;if(!selection?.selector)return;
@@ -350,6 +353,7 @@ function recordSheet(Base) {
           notice.append(row);
         }
       }
+      assignRecordFocusIds(this.element,this.id);
       this._detailsState??=new Map();
       for(const details of this.element.querySelectorAll("details")) {
         const key=details.querySelector("summary")?.textContent;
@@ -359,7 +363,7 @@ function recordSheet(Base) {
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
       const type=this.element.querySelector('[data-input="equipmentType"]');
       const select=this.element.querySelector('[data-input="preset"]');
-      if(!search||!type||!select){this._restoreRecordSelection();return;}
+      if(!search||!type||!select){this._restoreRecordFocus();this._restoreRecordSelection();return;}
       search.value=this._equipmentQuery??"";type.value=this._equipmentType??"";
       const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
       const quote=()=>{
@@ -381,7 +385,7 @@ function recordSheet(Base) {
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
-      this._restoreRecordSelection();
+      this._restoreRecordFocus();this._restoreRecordSelection();
     }
 
     _input(key,numeric=false) {

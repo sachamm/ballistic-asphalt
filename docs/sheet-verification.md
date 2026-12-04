@@ -160,6 +160,34 @@ WCAG conformance are not established. Raw task evidence: `checkbox-before.json`,
 `checkbox-target-results.json`, `checkbox-keyboard-focus-results.json`,
 `checkbox-keyboard-focus-light.png` and `internal-be00887-install.json`.
 
+## Action, disclosure and conflict focus
+
+A controlled Foundry 14.370 probe on the exact `05f2c99` archive focused an item
+action, a disclosure summary and a generated conflict choice, then rendered the
+sheet. Each lost focus to the page body. Raw task record:
+`focus-before-results.json`. These controls were outside the earlier input-focused
+matrix; its notes/caret observations did not establish their behavior.
+
+The correction assigns stable application-scoped identities to action datasets,
+explicit disclosure/read-only-region keys and the fallback banner. Action identity
+includes every discriminator, such as item, operation, mode and firing variant;
+it does not depend on row order or displayed labels. Restoration waits for dynamic
+conflict rows and disclosure state. A disappearing choice moves to the next
+conflict, its resolved input, or a visible banner. Fallback reveals hidden
+disclosures and scrolls into view; a newer connected user focus choice wins.
+Native disabled semantics preserve observer summaries. Existing text-selection
+restoration remains separate.
+
+Nine focused helper tests and the earlier lifecycle/draft suite pass. Independent
+accessibility and engineering review approved the source after correcting native
+fieldset handling and adding identity to the read-only region. Actual identified
+archive keyboard/observer/delayed-render and layout regressions remain required;
+source checks do not supply those observations.
+
+Persistent associated save-error recovery, noncanvas target selection and retaining
+an unsubmitted magazine feed choice remain separate known UI work. This increment
+does not establish screen-reader announcements or overall AAA/WCAG conformance.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

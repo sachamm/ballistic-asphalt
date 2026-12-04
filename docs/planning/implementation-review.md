@@ -333,3 +333,21 @@ empty evidence and pending contracts; earlier evidence mappings stayed unchanged
 Required source and external-prose checks passed. This increment changes the
 original specification only; it does not promote a profile, a runtime workflow,
 a complete chapter or the unfrozen denominator.
+
+## Action and conflict focus source review
+
+Independent accessibility review established that Foundry's focus capture used
+IDs/names absent from action buttons, summaries and generated conflict choices.
+The actual prior-archive probe reproduced focus loss on all three. The correction
+adds stable action/region identities and defers fallback until conflict rows and
+disclosures exist. Review required native `:disabled` semantics for observer
+summaries and a key for the read-only region; both were applied and rechecked.
+Banner fallback has focus styles in both themes, pending actual visibility checks.
+
+Engineering review checked installed 14.370 lifecycle ordering, complete action
+discriminators, dynamic fallback, newer-focus protection and close/render guards.
+Both reviewers independently passed thirty focused helper/draft/lifecycle tests.
+All 628 tests, source, installed-core and originality checks passed. Exact-archive
+keyboard, observer, asynchronous-render and layout probes remain the integration
+gate. Persistent save-error recovery, noncanvas targets and magazine feed drafts
+remain separate work; no overall accessibility certification is claimed.
