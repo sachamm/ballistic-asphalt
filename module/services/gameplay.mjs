@@ -142,6 +142,17 @@ function crewActor(actor, id, role) {
 const localState = (actor,state) => actor.system.turnState.phase === phaseKey(state) ? clone(actor.system.turnState) : {
   ...clone(actor.system.turnState),phase: phaseKey(state),spent: 0,maneuvered: false,maneuver: 0
 };
+function prepareSpeedChange(actor,payload,state) {
+  const local=localState(actor,state);
+  if(local.special)throw new Error("Complete the special maneuver before changing speed.");
+  if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
+  if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
+  if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
+  crewActor(actor,null,"driver");
+  if(Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
+  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+  return {local,speed};
+}
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
 function validateRollFormula(formula) {
@@ -798,6 +809,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Discard the early volley plan; its links, crew, aiming and fixed-line
   // solutions are all rebuilt after the asynchronous handling refresh below.
   if(action==="attack")await prepareAttackVolley(actor,payload,state,user);
+  // Existing speed admission is synchronous/read-only. Reject before derived
+  // handling writes, then discard and rebuild after their asynchronous refresh.
+  if(action==="speed")prepareSpeedChange(actor,payload,state);
   readmit?.();
   await refreshHandlingEquipment(actor);
   readmit?.();
@@ -808,13 +822,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
-    if(local.special)throw new Error("Complete the special maneuver before changing speed.");
-    if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
-    if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
-    if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
-    crewActor(actor,null,"driver");
-    if(Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
-    const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+    const {local,speed}=prepareSpeedChange(actor,payload,state);
     let summary="";
     if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading,{braking:true});
     await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
