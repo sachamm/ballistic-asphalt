@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The subsequent [write-barrier investigation](recovery-write-barriers.md) traces
+the installed public update path and tests stale payloads plus batch preflight.
+Database serialization is not an expected-state comparison; tested cancellation
+can omit one operation while other batch effects commit. Keep the receipt
+experiment outside runtime until the complete recovery/barrier contract is met.
+
 Current Actor/embedded-Item resources, crew state, finance and personal logs are
 stored in their document system fields. Synthetic Actors can also carry them.
 Document recipients may inspect all received fields; a collapsed sheet is not a

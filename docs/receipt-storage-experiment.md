@@ -55,6 +55,13 @@ runtime configuration or generated evidence is committed.
 
 ## Limits before runtime integration
 
+The later [write-barrier audit](recovery-write-barriers.md) tests ordinary stale
+payloads and public batch cancellation on the same installed build. Stale values,
+receipt arrays and synthetic epochs can overwrite newer state. A false-return
+client pre-update omits only that batch operation while others commit; a thrown
+client-preflight exception stops the tested batch before changes. Neither result
+adds a general expected-state predicate, crash transaction or handoff barrier.
+
 Post-update inspection detects canceled or cleaned updates; it does not provide
 server compare-and-swap. The observations do not prove crash atomicity at every
 internal database write boundary. Receipts and intended fields were sent in one

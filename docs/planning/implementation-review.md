@@ -1050,3 +1050,23 @@ counts and complete-contract statuses are unchanged.
 Final independent engineering review recomputed native/archive and all benchmark
 percentiles, checked both cleanup records and approved the bounded documentation.
 No remaining concrete correction was found within this increment's scope.
+
+## Native recovery write-barrier audit
+
+Independent installed-core review traced ordinary document updates and identified
+operation timing/database serialization as distinct from expected-state admission.
+It also selected public modifyBatch for actual cancellation/exception testing and
+flagged its client filtering path before execution. No core source was modified
+or copied into the repository.
+
+Two isolated public-data probes retain actual ordinary stale-payload overwrite,
+four partial-cancellation batches, four unchanged client-exception cases and a
+batch overwriting a target changed after client preflight. Owner reload and both
+clients' baseline cleanup pass with no captured page errors. The
+[bounded audit](../recovery-write-barriers.md) distinguishes client preparation,
+server/crash atomicity, stale intent, update authority and fencing. Neither
+ordinary flags/modifiedTime nor the tested batch behavior closes P2. No new
+runtime adapter, source rule, mapping, privacy or complete-handoff claim is added.
+
+Final independent engineering review verified the seven installed API hashes,
+both native traces and cleanup records, then approved the bounded documentation.
