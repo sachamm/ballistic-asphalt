@@ -254,3 +254,21 @@ test("unnamed action text selection waits until its cached value has been restor
   const {sheet,input}=renderFixture(),dom={};let value="";Object.assign(input,{type:"text",id:"action-search",selectionStart:0,selectionEnd:0,setSelectionRange(start,end,direction){this.selectionStart=Math.min(start,value.length);this.selectionEnd=Math.min(end,value.length);this.selectionDirection=direction;}});Object.defineProperty(input,"value",{get:()=>value,set:next=>{value=String(next);input.selectionStart=input.selectionEnd=value.length;}});sheet.element.ownerDocument=dom;dom.activeElement=input;sheet.element.querySelector=selector=>selector==="#action-search"?input:null;sheet._controlValues=new Map([["distance","Cached query"]]);sheet._recordSelection={selector:"#action-search",start:2,end:6,direction:"backward"};
   await sheet._onRender({},{});assert.equal(input.value,"Cached query");assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);
 });
+
+test("movement feedback binds once, deduplicates status text and removes its hook on close",async()=>{
+  const previous=globalThis.Hooks,registered=new Map(),removed=[];let sequence=0,writes=0,value="";
+  globalThis.Hooks={on:(event,callback)=>{const id=++sequence;registered.set(id,{event,callback});return id;},off:(event,id)=>{removed.push({event,id});registered.delete(id);}};
+  const sheet=new BallisticActorSheet(),root=new EventTarget(),status={};Object.defineProperty(status,"textContent",{get:()=>value,set:next=>{writes++;value=next;}});Object.assign(root,{querySelector:selector=>selector==="[data-movement-preview]"?status:null,querySelectorAll:()=>[]});sheet.element=root;let text="Preview available.";sheet._movementPreviewText=()=>text;
+  try{
+    for(let i=0;i<10;i++)await sheet._onRender({},{});
+    assert.equal(sequence,1);assert.equal(writes,1);text="Scene changed. Preview again.";registered.get(1).callback();assert.equal(value,text);assert.equal(writes,2);registered.get(1).callback();assert.equal(writes,2);
+    sheet.isEditable=false;await sheet.close();assert.equal(registered.size,0);assert.deepEqual(removed,[{event:"ballisticAsphaltMovementPreview",id:1}]);
+  }finally{globalThis.Hooks=previous;}
+});
+test("movement feedback projection denies observers, lost ownership and unsupported rules",()=>{
+  const sheet=new BallisticActorSheet();sheet.document={uuid:"Actor.preview",system:{},getActiveTokens:()=>[]};
+  assert.match(sheet._movementPreviewText(),/Choose movement/);
+  sheet.isEditable=false;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");sheet.isEditable=true;
+  sheet.document.testUserPermission=()=>false;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");sheet.document.testUserPermission=()=>true;
+  sheet.document.system.rules={profileId:"unknown",profileVersion:999};assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");
+});

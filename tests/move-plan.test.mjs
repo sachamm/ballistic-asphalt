@@ -3,7 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
-import {prepareVehicleMove,previewMove,clearPreview,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
+import {prepareVehicleMove,previewMove,clearPreview,movementPreviewFeedback,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
@@ -51,9 +51,57 @@ test("concurrent preview calls leave only the latest graphic and no unreachable 
   const outcomes=await Promise.allSettled([previewMove(car,payload),previewMove(car,payload)]);
   assert.equal(outcomes.filter(value=>value.status==="fulfilled").length,1);assert.equal(graphics.length,1);clearPreview();assert(graphics.every(value=>value.destroyed));
 });
-test("an invalidation while preview preparation is waiting prevents a late stale drawing",async()=>{
+for(const event of ["updateToken","controlToken"])test(`a ${event} invalidation during preparation prevents a late stale drawing`,async()=>{
   const {car,counter,payload}=await fixture();registerGameplay();let release,started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolveUuid=fromUuid;
   globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid){started();await gate;}return resolveUuid(uuid);};
-  let drawn=0;globalThis.PIXI={Graphics:class{constructor(){drawn++;}}};const pending=previewMove(car,payload);await ready;hooks.updateToken();release();
-  await assert.rejects(pending,/superseded|scene changed/);assert.equal(drawn,0);
+  let drawn=0;globalThis.PIXI={Graphics:class{constructor(){drawn++;}}};const pending=previewMove(car,payload);await ready;hooks[event]();release();
+  await assert.rejects(pending,/superseded|scene changed/);assert.equal(drawn,0);assert.equal(movementPreviewFeedback(car.uuid).status,"invalidated");
+});
+
+function previewGraphics() {
+  const graphics=[];
+  globalThis.PIXI={Graphics:class{constructor(){this.destroyed=false;graphics.push(this);}lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){this.destroyed=true;}}};canvas.controls={addChild:()=>{}};return graphics;
+}
+test("text feedback shares the exact graphic result, uses no dice or writes, and is scoped to token and origin",async()=>{
+  const {car,counter,payload}=await fixture(),before=worldSnapshot();previewGraphics();
+  const previousRoll=Roll;globalThis.Roll=class{constructor(){throw new Error("A preview must not roll dice");}};
+  try{
+    const pose=await previewMove(car,payload,gm,{origin:"sheet-a"}),feedback=movementPreviewFeedback(car.uuid,{tokenUuid:counter.uuid,origin:"sheet-a"});
+    assert.deepEqual(feedback.pose,pose);assert.equal(feedback.spent,1);assert.equal(feedback.allowance,1);assert.equal(feedback.difficulty,0);assert.equal(feedback.sceneId,scene.id);assert(Object.isFrozen(feedback));assert(Object.isFrozen(feedback.pose));
+    assert.equal(movementPreviewFeedback(car.uuid,{tokenUuid:"other",origin:"sheet-a"}),null);assert.equal(movementPreviewFeedback(car.uuid,{tokenUuid:counter.uuid,origin:"other-sheet"}),null);assert.deepEqual(worldSnapshot(),before);
+  }finally{globalThis.Roll=previousRoll;}
+});
+for(const kind of ["order","contact"])test(`preview ${kind} rejection omits private participant/token names`,async()=>{
+  const {car,payload}=await fixture(),p=driver("Secret pilot"),other=vehicle("Private actor name",p);game.actors.push(p,other);token(other,kind==="contact"?0:800,kind==="contact"?300:800,0);saved.participants.push(other.uuid);other.system.speed=kind==="order"?20:0;
+  const before=worldSnapshot();previewGraphics();
+  await assert.rejects(previewMove(car,payload,gm,{origin:"privacy"}));
+  const feedback=movementPreviewFeedback(car.uuid);assert.equal(feedback.status,"rejected");assert.equal(feedback.message,kind==="order"?"Another participant must finish moving first.":"Movement contacts another vehicle. Resolve the collision first.");assert.deepEqual(worldSnapshot(),before);
+});
+test("clearing or closing an unrelated origin cannot destroy the newest preview",async()=>{
+  const {car,payload}=await fixture(),graphics=previewGraphics();await previewMove(car,payload,gm,{origin:"newer-sheet"});
+  clearPreview("Closed older sheet",{origin:"older-sheet"});assert.equal(graphics[0].destroyed,false);assert.equal(movementPreviewFeedback(car.uuid).status,"ready");
+  clearPreview("Preview cleared.",{origin:"newer-sheet",status:"cleared"});assert.equal(graphics[0].destroyed,true);assert.equal(movementPreviewFeedback(car.uuid).status,"cleared");
+});
+test("explicit global clear removes a preview regardless of its origin",async()=>{
+  const {car,payload}=await fixture(),graphics=previewGraphics();await previewMove(car,payload,gm,{origin:"another-sheet"});
+  clearPreview("Preview cleared. No movement committed.",{status:"cleared"});assert.equal(graphics[0].destroyed,true);assert.equal(movementPreviewFeedback(car.uuid).status,"cleared");
+});
+test("changing the controlled source token invalidates the graphic and ready feedback",async()=>{
+  const {car,payload}=await fixture(),graphics=previewGraphics();registerGameplay();await previewMove(car,payload,gm,{origin:"source-sheet"});
+  hooks.controlToken();assert.equal(graphics[0].destroyed,true);assert.equal(movementPreviewFeedback(car.uuid).status,"invalidated");assert.equal(movementPreviewFeedback(car.uuid).pose,undefined);
+});
+test("a late superseded preparation cannot overwrite the newer preview feedback",async()=>{
+  const {car,counter,payload}=await fixture(),graphics=previewGraphics();let release,started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolveUuid=fromUuid;let first=true;
+  globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid&&first){first=false;started();await gate;}return resolveUuid(uuid);};
+  const old=previewMove(car,payload,gm,{origin:"old"});await ready;await previewMove(car,payload,gm,{origin:"new"});release();await assert.rejects(old,/superseded/);
+  assert.equal(graphics.length,1);assert.equal(movementPreviewFeedback(car.uuid).origin,"new");assert.equal(movementPreviewFeedback(car.uuid).status,"ready");
+});
+for(const change of ["permission","phase","sheet"])test(`a ${change} change during preview preparation rejects before drawing`,async()=>{
+  const {car,counter,payload}=await fixture(),graphics=previewGraphics();let release,started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolveUuid=fromUuid;
+  globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid){started();await gate;}return resolveUuid(uuid);};let current=true;
+  const pending=previewMove(car,payload,gm,{origin:"pending",isCurrent:()=>current});await ready;
+  if(change==="permission")car.testUserPermission=()=>false;
+  if(change==="phase")saved.phase=2;
+  if(change==="sheet")current=false;
+  release();await assert.rejects(pending);assert.equal(graphics.length,0);assert.equal(movementPreviewFeedback(car.uuid).status,"rejected");
 });

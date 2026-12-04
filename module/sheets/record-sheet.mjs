@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
+import {movementPreviewText} from "./movement-preview.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
@@ -208,8 +209,12 @@ function recordSheet(Base) {
         crash: function() {return this._command("crash");},
         continueSpecial: function() {return this._command("continueSpecial");},
         skip: function() {return this._command("skipMovement");},
-        preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}catch(error){ui.notifications.error(error.message);}},
-        clearPreview: function() {clearPreview();},
+        preview: async function() {
+          const tokenUuid=this._tokenUuid();
+          try{await previewMove(this.document,{...this._moveInput(),tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
+          catch{/* The shared preview feedback supplies the current inline reason. */}
+        },
+        clearPreview: function() {clearPreview("Preview cleared. No movement committed.",{status:"cleared"});},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
@@ -247,6 +252,8 @@ function recordSheet(Base) {
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
+      if(this._movementPreviewHook!==undefined){Hooks.off("ballisticAsphaltMovementPreview",this._movementPreviewHook);this._movementPreviewHook=undefined;}
+      if(this.document?.uuid&&movementPreviewFeedback(this.document.uuid,{origin:this.id}))clearPreview("Preview closed. Preview again before committing.",{origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
       try {
@@ -411,6 +418,28 @@ function recordSheet(Base) {
         displayModes:globalThis.CONST?.TOKEN_DISPLAY_MODES??{}};
     }
 
+    _movementPreviewText() {
+      const permitted=this.isEditable&&this._rulesSupported!==false&&this.document?.testUserPermission?.(game.user,"OWNER")!==false;
+      if(!permitted)return "Movement preview is unavailable for this record.";
+      try{if(this.document?.system?.rules)validateRulesContext(this.document.system.rules);}catch{return "Movement preview is unavailable for this record.";}
+      const feedback=this.document?.uuid?movementPreviewFeedback(this.document.uuid,{tokenUuid:this._tokenUuid(),origin:this.id}):null;
+      if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
+      return movementPreviewText(feedback);
+    }
+    _refreshMovementPreview() {
+      const status=this.element?.querySelector("[data-movement-preview]");if(!status)return;
+      const text=this._movementPreviewText();if(status.textContent!==text)status.textContent=text;
+    }
+    _bindMovementPreview(options) {
+      if(!this.element?.querySelector("[data-movement-preview]"))return;
+      this._refreshMovementPreview();
+      this.element.addEventListener("input",event=>{
+        const key=event.target?.dataset?.input;
+        if((event.target?.name||["maneuver","distance","angle","drift","skid","road"].includes(key))&&movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Movement choices changed. Preview again.",{origin:this.id});
+      },options);
+      if(this._movementPreviewHook===undefined)this._movementPreviewHook=Hooks.on("ballisticAsphaltMovementPreview",()=>{if(!this._closing&&this.rendered)this._refreshMovementPreview();});
+    }
+
     _refreshSceneTargets() {
       const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
       const view=sceneTargetView(this._sceneTargetState()),signature=JSON.stringify(view.options.map(({value,label,disabled})=>({value,label,disabled})));
@@ -451,6 +480,7 @@ function recordSheet(Base) {
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
+      this._bindMovementPreview({signal:early.signal});
       this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
@@ -459,6 +489,7 @@ function recordSheet(Base) {
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
       this._bindSceneTargets(listenerOptions);
+      this._bindMovementPreview(listenerOptions);
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
@@ -575,6 +606,7 @@ function recordSheet(Base) {
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         editable: this.isEditable&&this._rulesSupported,
+        movementPreviewStatusId:`${this.id}-movement-preview`,movementPreviewHelpId:`${this.id}-movement-preview-help`,movementPreviewText:this._movementPreviewText(),
         name: document.name,
         notes: document.system.notes,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,

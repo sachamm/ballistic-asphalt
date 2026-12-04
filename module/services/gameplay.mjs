@@ -73,6 +73,14 @@ const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>[actor,...(actor.items?.contents??[]),...(actor.system.crew??[]).flatMap(member=>{const person=game.actors.get(member.actorId);return person?[person,...person.items.contents]:[];})];
 let commands = Promise.resolve();
 let previewGeneration=0;
+let previewFeedback=null;
+export function movementPreviewFeedback(actorUuid,{tokenUuid,origin}={}) {
+  return previewFeedback?.actorUuid===actorUuid&&(tokenUuid===undefined||previewFeedback.tokenUuid===tokenUuid)&&(origin===undefined||previewFeedback.origin===origin)?previewFeedback:null;
+}
+function setPreviewFeedback(value) {
+  previewFeedback=Object.freeze(value);
+  Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
+}
 
 export function designFor(actor,items) {
   const crew = actor.system.crew;
@@ -154,7 +162,8 @@ export function registerGameplay() {
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
-  for(const type of ["Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
+  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
+  for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
     commands = commands.then(()=>commandGate(message.id,async () => {
@@ -311,12 +320,27 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   const {token,geometry,local,snapshot}=await gatherVehicleMove(actor,payload,user,state);
   return {token,geometry,local,...planVehicleMove(snapshot,payload)};
 }
-export async function previewMove(actor, payload, user = game.user) {
+export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
   clearPreview();
   const generation=previewGeneration;
-  const prepared=await prepareVehicleMove(actor,payload,user);
-  if(generation!==previewGeneration)throw new Error("Movement preview was superseded or the scene changed; preview again.");
-  return drawVehicleMovePreview(prepared);
+  const identity={actorUuid:actor.uuid,tokenUuid:payload.tokenUuid,sceneId:canvas.scene?.id,origin};
+  setPreviewFeedback({...identity,status:"pending"});
+  try {
+    const prepared=await prepareVehicleMove(actor,payload,user);
+    if(generation!==previewGeneration||!isCurrent())throw new Error("Movement preview was superseded or the scene changed; preview again.");
+    // Admission can have changed during asynchronous UUID resolution.
+    owned(actor,user);const state=encounter();requireEncounter(actor,state);validateEncounterRules(state.rules);
+    for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
+    if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+    if(!prepared.token.testUserPermission(user,"OWNER"))throw new Error("Select this vehicle's owned scene token first.");
+    const result=drawVehicleMovePreview(prepared);
+    setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
+    return result;
+  } catch(error) {
+    const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
+    if(generation===previewGeneration)setPreviewFeedback({...identity,status:"rejected",message});
+    throw error;
+  }
 }
 // Synchronous canvas command submission, separate from snapshot/rule timing.
 // This does not wait for GPU work or the next displayed browser frame.
@@ -332,7 +356,11 @@ export function drawVehicleMovePreview({token,geometry,preview:result}) {
   game.ballisticAsphalt.preview = graphic;
   return result;
 }
-export function clearPreview() { previewGeneration++;game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
+export function clearPreview(reason="Scene, phase or record changed. Preview again.",{origin,status="invalidated"}={}) {
+  if(origin!==undefined&&previewFeedback?.origin!==origin)return;
+  previewGeneration++;game.ballisticAsphalt?.preview?.destroy();if(game.ballisticAsphalt)game.ballisticAsphalt.preview=null;
+  if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
+}
 
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false}={}) {
   await refreshHandlingEquipment(actor);
