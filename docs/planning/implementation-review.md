@@ -1400,3 +1400,31 @@ recomputed archive/raw hashes and independently verified 22 rejection windows,
 four controls, preceding and post-release race traces, exact tire rolls/outcomes,
 owner reload and both cleanup baselines. Both approved the bounded documentation
 without new source-rule, live-fencing or recovery credit.
+
+## Explicit speed input and visible associated errors
+
+Independent engineering and accessibility review approved an isolated required
+speed group, retained incomplete-entry intent, pre-save admission and current
+associated error focus/notification behavior. Native inspection then showed the
+focused field with its explanation below fold. Both reviewers approved revealing
+the notice then the field, with scoped four-pixel scroll margins for the existing
+outline/offset and notification fallback on scroll failure. Twenty-three new
+checks bring the full suite to 1,292; required source/core/prose checks pass.
+
+The [final identified-archive record](../speed-input-verification.md) distinguishes
+the old incomplete entry's stop/tire effects, six unchanged rejection windows,
+literal UI requests versus service legality, movement independence, held rendering,
+owner loss and controlled foreign faults. Native Space validates the short-error
+field/notice pair and expanded focus ring across 24 narrow renders; controlled tall
+text retains the field and notice beginning. Source/grenade replays and the normal
+72-cell matrix pass with both cleanups. A retained failed probe had misclassified
+expected GM service notices as duplicate local errors; the final measurement
+attributes them separately. No actual zoom/AT/human or complete cockpit claim follows.
+
+Final independent engineering and accessibility artifact review matched 98 runtime
+files, 293 source ZIP entries (272 files), all five raw/matrix hashes and recorded
+case counts. Both confirmed full short-notice/ring visibility, qualified controlled
+tall text, service-notification attribution, source/grenade replays and clean matrix
+baselines. Their documentation correction records that error text is seeded in
+markup while invalid markers are applied during early rendering. No further product
+blocker or general accessibility/recovery claim follows.

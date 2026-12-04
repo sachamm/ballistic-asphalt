@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,269 tests plus source, installed
+GM/player regressions. The current source passes 1,292 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,15 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Explicit speed input and visible errors](speed-input-verification.md) now keep
+blank/incomplete entries from becoming unintended zero requests. The old archive
+reproduces stopping and tire wear; the corrected archive has unchanged local
+guards, literal requests, independent movement, held rendering and owner/fault
+checks. Shared error scrolling shows the focused field and full short explanation
+with measured ring clearance across 24 narrow renders. Source/grenade replay and
+the normal 72-cell matrix pass. Long text, human/AT acceptance and the remaining
+cockpit, service admission and recovery gates retain their stated boundaries.
 
 [Speed admission ordering](speed-admission-verification.md) now checks existing
 speed constraints before derived handling updates and rebuilds fresh Actor/local
