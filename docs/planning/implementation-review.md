@@ -850,3 +850,39 @@ numeric values. Full catalogue fixtures, tag inheritance, family eligibility,
 geometry/damage/timing, complete contracts, chapter/book enumeration and denominator
 remain open. Required source and external-prose checks pass. No runtime, schema,
 behavioral fixture or Classic profile availability changed.
+
+## Whole-book discovery reconciliation
+
+Three independent discovery passes visually inspected original PDF pages 1–14,
+15–37 and 38–64 with the selected source checksum. Their external record is
+`completeness-discovery-2026-12-04.json`. These passes found omitted facts within
+existing candidates and identified grouping questions; they did not approve a
+full procedure denominator. Setup/timing umbrellas, crash follow-ups, shared
+effects, modifier granularity, skills and catalogue representations still need
+consistent unit and interaction contracts. No new stable identity was justified
+by these selected findings.
+
+Author draft `0f1a07c` extends 26 existing fact sets. Final independent source
+review approved the corrected selected facts and locators: fourteen from the
+early-page reviewer, seven from the middle-page reviewer and five from the
+late-page reviewer. Corrections add the page-seven half-move locator, preserve
+bootlegger failure as next-phase timing without certifying crash timing, and
+distinguish weapon-metal excess/abrasion from collision absorption/loss.
+
+The former eight dangling references separate into four aliases to existing
+records and four typed open source/shared-lifecycle obligations. Recovery,
+temporary effects, vehicle-radio operation and personal falls remain open within
+their bounded source claims. Alias links neither certify equivalent complete
+procedures nor create a universal exit or explosion rule. Independent structural
+review confirmed all 356 identities/order and prior implementation/evidence/status
+fields unchanged, including fourteen partial mappings. All complete contracts
+remain pending; grouping, complete enumeration and the denominator remain open.
+
+The inert metadata checker now validates typed obligations, source/review bounds,
+declared references and exact sorted reverse links. It rejects procedure-ID
+overlap and procedure self-links. An external isolated fixture check accepted the
+current inventory and rejected fourteen deliberately invalid variants, recorded
+in `inventory-obligation-check-results.json`. Independent review confirmed that
+the checker neither imports linked modules nor executes source material, tests
+or live probes. Source and external-prose checks pass. No runtime, schema,
+behavioral oracle or Classic profile availability changed in this reconciliation.

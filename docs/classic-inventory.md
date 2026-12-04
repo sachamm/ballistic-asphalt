@@ -191,8 +191,9 @@ facts in 26 existing records without adding candidate identities or promoting
 their implementation/evidence. Reviewers inspected original pages 1–14, 15–37
 and 38–64, including diagrams and the source checksum. This discovers omitted
 constraints within existing candidates; it does not approve complete contracts
-or freeze enumeration. The extensions currently await final independent wording
-review.
+or freeze enumeration. Final independent wording review approved these selected
+facts after correcting a page-seven locator, preserving bootlegger failure as
+next-phase timing, and explicitly passing only weapon-damage excess through metal.
 
 The former eight dangling identifiers have been classified: four are aliases
 to existing candidate records, and four remain separately typed open source or

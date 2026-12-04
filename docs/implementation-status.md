@@ -30,8 +30,8 @@ core and external prose checks. Neither those results nor agent review substitut
 for the plan's remaining human/AT/gameplay evidence.
 
 The worksheet contains 356 unfrozen candidates and fourteen partial mappings.
-The current author reconciliation extends selected source facts in 26 existing
-records, awaiting final independent wording review. Four former dangling IDs are
+The independently reviewed reconciliation extends selected source facts in 26
+existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.
 Zero undeclared procedure references does not establish complete enumeration.
 Recent source-fact inventory passes

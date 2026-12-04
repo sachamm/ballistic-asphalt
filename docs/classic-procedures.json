@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -661,8 +661,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
@@ -1749,8 +1750,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.phase-order",
@@ -1863,8 +1865,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.phase-distance",
@@ -1950,8 +1953,9 @@
       ],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -2672,8 +2676,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.temporary-speed",
@@ -2925,8 +2930,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.straight-counter-placement"
@@ -3029,8 +3035,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",
@@ -3086,8 +3093,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
@@ -3466,8 +3474,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
@@ -3629,8 +3638,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "movement.bend",
@@ -3687,8 +3697,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -3745,8 +3756,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -4052,8 +4064,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.vehicle-class-modifiers",
@@ -4832,8 +4845,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4999,8 +5013,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent accessibility/source reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.head-on-resolution",
@@ -5056,8 +5071,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent engine/sheets reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
@@ -5262,8 +5278,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5314,8 +5331,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -7068,8 +7086,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.target-size-accuracy",
@@ -7124,8 +7143,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.range-accuracy",
@@ -7382,8 +7402,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.cover",
@@ -8147,8 +8168,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent engine/sheets reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.collision-distribution",
@@ -10418,8 +10440,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -16628,8 +16651,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent engine/sheets reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.baseline-values",
@@ -16798,8 +16822,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent engine/sheets reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair",
@@ -16848,8 +16873,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent engine/sheets reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.salvage",
@@ -19810,8 +19836,9 @@
       ],
       "review": {
         "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Bounded source-question/shared-lifecycle classification, selected locators and exact reciprocal links in author draft 0f1a07c. No universal source absence, new procedure count, resolved workflow or runtime coverage is inferred.",
+        "independentChecker": "Independent motion/oracle source reviewer and independent engine/sheets structural reviewer, 2026-12-04"
       }
     },
     {
@@ -19844,8 +19871,9 @@
       ],
       "review": {
         "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Bounded source-question/shared-lifecycle classification, selected locators and exact reciprocal links in author draft 0f1a07c. No universal source absence, new procedure count, resolved workflow or runtime coverage is inferred.",
+        "independentChecker": "Independent motion/oracle source reviewer and independent engine/sheets structural reviewer, 2026-12-04"
       }
     },
     {
@@ -19868,8 +19896,9 @@
       ],
       "review": {
         "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Bounded source-question/shared-lifecycle classification, selected locators and exact reciprocal links in author draft 0f1a07c. No universal source absence, new procedure count, resolved workflow or runtime coverage is inferred.",
+        "independentChecker": "Independent motion/oracle source reviewer and independent engine/sheets structural reviewer, 2026-12-04"
       }
     },
     {
@@ -19896,8 +19925,9 @@
       ],
       "review": {
         "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Bounded source-question/shared-lifecycle classification, selected locators and exact reciprocal links in author draft 0f1a07c. No universal source absence, new procedure count, resolved workflow or runtime coverage is inferred.",
+        "independentChecker": "Independent motion/oracle source reviewer and independent engine/sheets structural reviewer, 2026-12-04"
       }
     }
   ]
