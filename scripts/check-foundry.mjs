@@ -12,6 +12,7 @@ globalThis.release=new foundry.config.ReleaseData(JSON.parse(await readFile(reso
 const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",import.meta.url)),"utf8"));
 assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
+const {legacyRules}=await import("../module/rules/profiles.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {personalClip}=await import("../module/rules/personal-equipment.mjs");
@@ -25,6 +26,9 @@ for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS
 }
 for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
   const record=new Model({});assert.equal(record.validate(),true);
+  assert.deepEqual(record.toObject().rules,legacyRules());
+  const future={...legacyRules(),schemaVersion:2,futureMeaning:{preserve:true}};
+  const preserved=new Model({rules:future});assert.deepEqual(preserved.toObject().rules,future,"Unsupported rules metadata must survive model normalization for export/review");
   const roundtrip=new Model(record.toObject());assert.deepEqual(roundtrip.toObject(),record.toObject());
 }
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});

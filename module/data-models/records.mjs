@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {legacyRules} from "../rules/profiles.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -13,6 +14,7 @@ const state = () => new ObjectField({initial: () => ({})});
 export class VehicleData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
+      rules:new ObjectField({initial:legacyRules}),
       speed: number(),
       handling: number({ integer: true }),
       handlingClass: number({integer: true}),
@@ -56,6 +58,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
 export class DriverData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
+      rules:new ObjectField({initial:legacyRules}),
       driving: number({ integer: true }),
       gunnery: number({ integer: true }),
       health: new SchemaField({value:number({integer:true,initial:3}),max:number({min:0,integer:true,initial:3})}),
@@ -80,6 +83,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
 
 function equipmentFields() {
   return {
+    rules:new ObjectField({initial:legacyRules}),
     weight: number({ min: 0 }),
     cost: number({ min: 0 }),
     spaces: number({ min: 0 }),

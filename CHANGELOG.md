@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Preserve local sheet edits through synchronized updates, offer explicit conflict
+  choices and retain focus, scrolling and disclosure state across renders.
+- Share movement planning between legal previews and committed moves; clear stale
+  previews after relevant document/phase changes.
+- Improve narrow-sheet reflow, control target sizes and local light-theme text.
+- Label preserved records as unverified legacy rules, freeze new encounter context
+  and reject unsupported metadata or command versions before gameplay writes.
+
 - Add seven Classic direct-fire presets, enhanced fire suppressant, and a
   three-space rotating mount with neutral names and verified mechanical values.
 - Retain publication/page references on newly installed preset Items and show

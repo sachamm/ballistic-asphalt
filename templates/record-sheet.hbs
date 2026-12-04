@@ -1,6 +1,7 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 <section class="record-body">
   <div class="ba-danger" data-record-conflicts role="status" aria-live="polite"></div>
+  <p class="ba-profile">{{localize profileLabel}}</p>
   <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
   {{#if hardwareStatus}}<p>Equipment state: {{hardwareStatus}}. Configure it on the vehicle sheet between encounters.</p>{{/if}}
   {{#if wornArmorItem}}<p>This armor is worn. Its current protection is tracked on the character sheet; removing it preserves that condition.</p>{{/if}}

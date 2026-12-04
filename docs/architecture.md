@@ -20,6 +20,12 @@ The designer counts the selected power unit; its generated component is excluded
 from duplicate construction totals. Saved schemas are additive from 0.0.1;
 check-foundry.mjs verifies that scaffold state survives normalization.
 
+The additive [rules admission contract](rules-profiles.md) labels retained records
+as `legacy-alpha`, unverified. New encounters freeze its supported context and
+options; unsupported metadata/command versions stop mutation and retain the source
+record for export/review. No certified Classic profile or general migration is
+claimed by that preservation step.
+
 Shared actions are submitted as chat commands. The active GM serializes them and
 checks the authenticated hook initiator's permissions. A claimed message author
 is not trusted for authorization. Same-origin GM tabs in the same browser share

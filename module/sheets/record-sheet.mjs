@@ -22,6 +22,7 @@ import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mj
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
+import {validateRulesContext} from "../rules/profiles.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -223,7 +224,7 @@ function recordSheet(Base) {
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();
       try {
-        if(this.rendered&&this.isEditable&&this.form)await this.submit();
+        if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         return await super.close(options);
       } catch(error) {
         this._closing=false;
@@ -239,7 +240,7 @@ function recordSheet(Base) {
     }
 
     _rememberRecordDrafts() {
-      if(!this.element||!this.isEditable)return;
+      if(!this.element||!this.isEditable||this._rulesSupported===false)return;
       this._recordDrafts??=new RecordDrafts();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
         if(input.disabled||input.closest("fieldset[disabled]"))continue;
@@ -271,6 +272,7 @@ function recordSheet(Base) {
     }
 
     _processFormData(event,form,formData) {
+      validateRulesContext(this.document.system.rules);
       this._rememberRecordDrafts();
       const {changes,conflicts}=(this._recordDrafts??=new RecordDrafts()).changes(path=>foundry.utils.getProperty(this.document,path));
       if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
@@ -283,6 +285,7 @@ function recordSheet(Base) {
     async _processSubmitData(event,form,submitData,options={}) {
       const submitted=foundry.utils.flattenObject(submitData);
       if(!Object.keys(submitted).length)return {};
+      validateRulesContext(this.document.system.rules);
       const result=await super._processSubmitData(event,form,submitData,options);
       if(result.updated||result.created)this._recordDrafts?.acknowledge(submitted);
       return result;
@@ -380,10 +383,11 @@ function recordSheet(Base) {
     async _prepareContext(options) {
       const context = await super._prepareContext(options);
       const document = this.document;
+      this._rulesSupported=true;try{validateRulesContext(document.system.rules);}catch{this._rulesSupported=false;}
       const vehicle=document.documentName==="Actor"&&document.type==="vehicle";
       const state=encounter();
       const active=state.active&&state.participants.includes(document.uuid);
-      const stat=vehicle?designFor(document):null;
+      const stat=vehicle&&this._rulesSupported?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
       const personalItem=document.documentName==="Item"&&document.system.personal;
       const personalArmorItem=personalItem&&document.system.kind==="personalArmor",wornArmorItem=personalArmorItem&&document.parent?.system.wornArmor===document.id;
@@ -396,7 +400,7 @@ function recordSheet(Base) {
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
-        editable: this.isEditable,
+        editable: this.isEditable&&this._rulesSupported,
         name: document.name,
         notes: document.system.notes,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
@@ -439,6 +443,7 @@ function recordSheet(Base) {
         }) ?? [],
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,initialized:vehicle&&document.system.initialized,
+        profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",

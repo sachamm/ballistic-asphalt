@@ -1,0 +1,50 @@
+# Legacy rules admission contract
+
+The existing alpha preserves a mix of partially implemented mechanics and explicit
+numeric-completion rulings. It is not a certified Classic profile. Additive
+`system.rules` metadata on the four document models now distinguishes that state:
+
+| Field | Supported alpha value | Meaning |
+| --- | --- | --- |
+| `schemaVersion` | `1` | First explicit metadata contract. |
+| `profileId` | `legacy-alpha` | Preserved alpha semantics, separate from the future checked Classic profile. |
+| `profileVersion` | `1` | Supported legacy semantic version. |
+| `conformance` | `unverified` | Preservation does not establish source conformance. |
+| `equipmentVersion` | `0` | Existing installed values; no preset-version upgrade is inferred. |
+
+Missing historical metadata is admitted only as this unverified legacy state.
+Native model initialization adds the metadata without recalculating armor, health,
+ammunition, prices or installed equipment. Metadata uses an ObjectField so newer
+keys survive normalization and can be exported/reviewed. Unknown schema, profile,
+equipment or metadata fields reject before gameplay writes. A claimed certified
+status also rejects. No conversion into `classic-2014` is exposed yet.
+
+New encounters persist this context with empty optional-rule selections and
+`informationMode: public`. The context is saved independently of future preset
+changes. Unsupported/private encounter contexts reject. Older active alpha
+encounters without metadata retain their implicit legacy interpretation; restarting
+creates the explicit context. There is no automatic replay or conversion of pending
+work under newer semantics.
+
+New chat requests carry command version 1; unsupported versions reject before
+gameplay. Historical versionless alpha requests retain their legacy admission.
+Encounter start checks participants, embedded equipment, assigned crew and their
+personal equipment before starting document updates. Active commands and previews
+check supported context before proceeding. This is compatibility admission, not
+a complete asynchronous read-set fingerprint, revision protocol or recovery journal.
+
+Sheets label legacy records as unverified public-information play. An unsupported
+record's controls are disabled, and its metadata remains available in Foundry's
+document export for GM review. The sheet can close without submitting that record.
+This is a conservative stop/export boundary, not a migration or rollback tool.
+
+## Actual verification
+
+Installed Foundry 14.370 validates and round-trips all four models. A future
+schema/version object with an unknown nested field survives normalization unchanged.
+In the disposable live world, an existing car retained front armor 20, power 250
+and ammunition 20 across loading the additive schema. Ending/restarting the test
+encounter saved the explicit context and a version-1 request completed normally.
+An injury request against a schema-2 probe failed without changing its health of 2;
+its unknown nested metadata survived, its sheet was disabled and it closed safely.
+These observations cover these records and paths, not the full P2 migration matrix.
