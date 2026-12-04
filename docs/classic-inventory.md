@@ -161,11 +161,13 @@ enumeration remain incomplete. Existing construction fixtures were not remapped
 or promoted; rounding stages, travel-energy interpretation and refit/repair
 contracts remain open.
 
-The next author draft adds 17 cycle/sidecar/trike candidates from pages 52–54,
-bringing the worksheet to 323 entries and 16 known related-ID gaps. These additions
-remain author-only, unmapped and pending independent source review. They include
-family umbrellas and numeric representations, with complete family workflows,
-geometry, interaction contracts and chapter/book enumeration still open.
+A further pass adds 17 cycle/sidecar/trike candidates from pages 52–54, bringing
+the worksheet to 323 unfrozen entries and 16 known related-ID gaps. Independent
+source review approved selected statements after removing an unsupported maximum
+wheelguard count; the source says one guard is needed per tire. All additions
+remain unmapped with pending contracts and empty evidence. Family umbrellas and
+numeric representations do not establish complete family workflows, geometry,
+interaction contracts, full fixtures or chapter/book enumeration.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven

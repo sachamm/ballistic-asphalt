@@ -74,8 +74,16 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The cycle/sidecar/trike pass adds 17 independently reviewed source-fact candidates
+from pages 52–54, for 323 unfrozen entries, fourteen partial mappings and 16 exact
+related-ID gaps. All additions remain pending/unmapped with empty evidence. Review
+removed an unsupported maximum wheelguard count, preserving the source’s statement
+that one guard is needed per tire and leaving redundant-guard legality unresolved.
+Complete family workflows, material/no-top interpretation, jettison timing, geometry,
+numeric-fixture mapping, complete enumeration and the denominator remain open.
+
 The car construction/energy/service pass adds 27 independently source-reviewed
-candidates from pages 48–52, for 306 unfrozen entries, fourteen partial mappings
+candidates from pages 48–52, then totaling 306 unfrozen entries, fourteen partial mappings
 and 19 exact related-ID gaps. All additions remain unmapped with pending contracts
 and empty behavioral/workflow evidence. Review clarified the unconditional van
 versus strict pickup-weight handling reduction and fireproof armor’s internal-damage

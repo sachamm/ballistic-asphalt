@@ -1,5 +1,19 @@
 # Rule sources and provenance
 
+## Selected cycle/sidecar/trike enumeration, December 4, 2026
+
+The selected Classic PDF’s original pages 52–54 support 17 cycle/sidecar/trike
+candidates. Independent source review checked selected locators, values, choices
+and constraints, including frame/power/body rows, attachment/load rules, tire mass,
+weapon links, guards, jettison, blades, reversed construction and widened trike
+arcs. Review removed an unsupported maximum guard count: the text establishes
+that one guard is needed per tire. The worksheet remains unfrozen at 323 candidates,
+fourteen partial mappings and 16 known related-ID gaps. All additions are unmapped
+with pending contracts and empty evidence. Full family workflows, geometry, numeric
+fixtures, material/top/rounding interpretations, detachment timing and chapter/book
+enumeration remain open. No runtime, schema, fixture or Classic profile availability
+changed. See [the inventory](classic-inventory.md).
+
 ## Selected car construction/service enumeration, December 4, 2026
 
 The selected Classic PDF’s original pages 48–52 support 27 car construction,

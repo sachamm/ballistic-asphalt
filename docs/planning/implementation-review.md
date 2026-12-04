@@ -736,3 +736,26 @@ fire-mechanism/layer interaction, role/family eligibility, service/refit workflo
 full chapter/book enumeration and the denominator remain open. Required source
 and external-prose checks pass. No engine, schema, behavioral oracle or Classic
 profile availability changed in this inventory increment.
+
+## Selected cycle/sidecar/trike inventory review
+
+The author draft `432a77d` adds 17 candidates from original pages 52–54.
+Independent structural review deep-compared all 306 earlier records, finding them
+unchanged. It recomputed 323 unique candidates, fourteen unchanged partial mappings
+and 16 exact related-ID gaps: five earlier gaps enumerated and two new equipment
+dependencies exposed. Existing scope definitions remain unchanged; the pass adds
+pages 53–54 only, with new locators bounded to 52–54.
+
+The independent source reviewer recomputed the selected PDF checksum and checked
+all 17 selected records, including cycle/sidecar frames, five power-unit rows,
+four trike bodies and selected construction/equipment/arc rules. One correction
+removed an unsupported maximum wheelguard count. One guard is needed per tire;
+redundant-guard legality remains unresolved without granting it. The final read
+approved the corrected selected statements only.
+
+All additions retain pending contracts, unmapped implementation and empty
+behavioral/workflow evidence. Family umbrellas and numeric representations do not
+certify full family eligibility/workflows, material/no-top interpretation, jettison
+timing, physical geometry, complete numeric fixtures, chapter/book enumeration or
+the denominator. Required source and external-prose checks pass. No runtime,
+schema, behavioral fixture or Classic profile availability changed.

@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -70,7 +70,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added as author candidates; full chapter/book enumeration, grouping and family workflow contracts remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -16922,8 +16922,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.cycle-frame-values",
@@ -16974,8 +16975,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.sidecar-load",
@@ -17025,8 +17027,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.cycle-frame-values",
@@ -17077,8 +17080,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.armor-values",
@@ -17129,8 +17133,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.sidecar-load",
@@ -17178,8 +17183,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.electric-performance",
@@ -17225,8 +17231,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.tire-values",
@@ -17277,8 +17284,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.weapon-facing-space",
@@ -17313,7 +17321,7 @@
       "knownDecisions": [
         {
           "owner": "vehicle designer",
-          "choice": "Choose at most one guard for each tire within its weight limit."
+          "choice": "Choose eligible wheelguard protection within the stated per-guard weight limit."
         }
       ],
       "knownRandomness": [
@@ -17323,7 +17331,7 @@
         "Plastic guard armor costs $10 and weighs two pounds per point, limited to twenty pounds per guard. Only one guard is needed per tire. Cycle guards do not reduce HC."
       ],
       "unresolved": [
-        "Interception excess/order, armor materials, destroyed guards, non-targeted tire damage and trike fit need contracts."
+        "Interception excess/order, redundant-guard legality, armor materials, destroyed guards, non-targeted tire damage and trike fit need contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -17331,8 +17339,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -17386,8 +17395,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.sidecar-load",
@@ -17443,8 +17453,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.footprint",
@@ -17492,8 +17503,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.trike-body-values",
@@ -17542,8 +17554,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.trike-chassis-suspension",
@@ -17595,8 +17608,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.chassis",
@@ -17643,8 +17657,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.reversed-trike",
@@ -17696,8 +17711,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.trike-body-values",
@@ -17751,8 +17767,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page cycle/trike pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric-fixture/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.firing-arcs",
