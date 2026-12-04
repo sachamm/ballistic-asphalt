@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-cycle-trike-10",
+    "id": "selected-vehicle-weapons-11",
     "pdfPages": [
       5,
       6,
@@ -64,13 +64,15 @@
       52,
       53,
       54,
+      55,
+      56,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added as author candidates; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -17779,6 +17781,593 @@
         "equipment.link-configuration"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.weapon-declaration",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Reveal the firing-port category and location while retaining the unfired weapon’s exact identity.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Declare each required weapon category and mount location."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The declaration reveals category and location rather than exact weapon until it fires. The categories distinguish small/large-bore projectile, rocket, laser, flamethrower and dropped solid/liquid/gas. The six-rocket pod is declared as one rocket."
+      ],
+      "unresolved": [
+        "Information authority, inspected/damaged or imitation equipment, automated projection without private client delivery and timing of reveal need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.rocket-pod",
+        "combat.firing-arcs",
+        "construction.vehicle-diagram"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vehicle-weapon-values",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Represent functional vehicle-weapon values and their separate operational note dependencies.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The selected list contains twenty-six base weapon entries plus an infrared-laser modification. Values include hit threshold, damage, DP, unloaded price/mass/space, ammunition count and per-shot price/mass, with loaded weapon/magazine totals where applicable.",
+        "Selected laser fields are hit threshold/damage/DP/price/pounds/spaces: light6/1d/2/3000/200/1; medium6/2d/2/5500/350/2; ordinary6/3d/2/8000/500/2; heavy6/4d/2/12000/1000/3. Power use follows the separate laser-energy procedure.",
+        "Selected mine/spike fields are DP/unloaded price/pounds/spaces/ammo capacity/per-shot price and pounds: ordinary mine2/500/150/2/10/50/5; improved mine2/750/150/2/5/100/10; dropped spikes4/100/25/1/10/20/5."
+      ],
+      "unresolved": [
+        "Full twenty-six-entry numeric fixtures, infrared variants, loaded totals, ammo/magazine construction, catalogue treatment and complete note/eligibility mapping remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "resources.laser-power",
+        "equipment.infrared-lasers",
+        "equipment.rocket-pod",
+        "equipment.grenade-launcher-load",
+        "equipment.projected-spikes",
+        "equipment.area-effect-weapons",
+        "terrain.mines",
+        "terrain.spikes",
+        "equipment.extra-magazines"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.area-effect-weapons",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Retain listed area/burst tags as distinct mechanical metadata rather than deriving them from weapon names.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The weapon entries distinguish area effect from burst effect. The autocannon, recoilless rifle, anti-tank gun and listed rockets use burst tagging; machine gun, two-die machine gun, projected spikes, lasers and flamethrower use area tagging. The ordinary mine entry is burst-tagged."
+      ],
+      "unresolved": [
+        "All listed and inherited tags, dropped/improved mine wording, pedestrian modifiers, explosion eligibility and any table/note conflicts need complete mechanical catalogue contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.area-effect-pedestrian-fire",
+        "damage.burst-effect",
+        "equipment.vehicle-weapon-values",
+        "equipment.explosion-eligibility"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.grenade-launcher-load",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Preserve a vehicle grenade launcher’s mixed-load firing sequence and per-grenade mass.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon loader/controller",
+          "choice": "Choose grenade types and their explicit order in the magazine."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The vehicle launcher hits on seven before modifiers, has two DP, costs $1,000, weighs two hundred pounds and takes two spaces. It holds ten grenades, each four pounds with price/effect set by type. Mixed grenade types are allowed but their loading/firing order must be recorded.",
+        "Loaded launcher mass is 240 pounds; a loaded spare magazine weighs fifty-five pounds and costs $50 plus its grenades."
+      ],
+      "unresolved": [
+        "Launched versus thrown accuracy/scatter/fuse rules, partial magazines, reload time, capacity upgrades and ownership of sequence choices require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.grenade-catalogue-values",
+        "equipment.extra-magazines",
+        "equipment.magazine-switch",
+        "combat.grenade-flight-and-detonation",
+        "combat.grenade-scatter"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.projected-spikes",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Distinguish aimed ground spike placement from the penalized direct tire/pedestrian shot.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "Aim at a ground square or an eligible direct target."
+        }
+      ],
+      "knownRandomness": [
+        "The eligible to-hit roll and one damage die for a direct hit."
+      ],
+      "knownEffects": [
+        "The weapon hits on seven before modifiers, has two DP, costs $750, weighs 150 pounds, uses two spaces and holds ten shots. Each shot costs $40 and weighs ten pounds.",
+        "A ground shot leaves a half-inch-square field acting as an ordinary spike counter. Direct fire receives minus four and deals one die only to tires or pedestrians. The weapon carries the area-effect tag."
+      ],
+      "unresolved": [
+        "Ground miss/scatter, action/phase placement, occupied tire geometry, direct damage minimum, range and noneligible components need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.spikes",
+        "combat.to-hit-roll",
+        "combat.pedestrian-target-accuracy",
+        "damage.personal-weapon-minimum",
+        "equipment.vehicle-weapon-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.disposable-rockets",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Distinguish replacement of a fired single-use rocket from reloading a magazine launcher.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Heavy/light/medium/mini rockets have one shot. The six-rocket pod is also replaced after firing rather than ordinarily reloaded. The ordinary rocket launcher and micromissile launcher instead have magazines."
+      ],
+      "unresolved": [
+        "Fired versus damaged hardware condition, replacement timing/pricing, unfired ammunition salvage and family/space eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.rocket-pod",
+        "equipment.extra-magazines",
+        "campaign.component-installation",
+        "campaign.salvage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.rocket-pod",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Resolve a disposable six-rocket salvo with separate hits and specified combined/separate consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "Fire the eligible pod as its simultaneous salvo."
+        }
+      ],
+      "knownRandomness": [
+        "Six separate to-hit rolls, with damage for each successful one-die rocket."
+      ],
+      "knownEffects": [
+        "The pod has threshold nine, costs $450, weighs 150 pounds and uses two spaces. It has three DP; each damage point destroys two still-active rockets. An intact pod releases six rockets simultaneously and must then be replaced.",
+        "Treat individual shots separately for breaches and debris but combine the attack for the vehicle control check."
+      ],
+      "unresolved": [
+        "Damaged-pod surviving salvo count, partially destroyed rocket bookkeeping, shot ordering, aim/target identity, damage aggregation and crash timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.disposable-rockets",
+        "equipment.weapon-declaration",
+        "damage.building-breach",
+        "terrain.debris-generation",
+        "handling.enemy-attack-hazard-separation",
+        "combat.to-hit-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.infrared-lasers",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Apply infrared laser cost and smoke/paint damage attenuation without granting unrelated visibility.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose the infrared modification for an eligible normal laser size."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Infrared conversion doubles the price of a normal laser size. It can fire through smoke/paint, losing one damage per damage die for each half inch of intervening smoke or paint."
+      ],
+      "unresolved": [
+        "Partial half-inch bands, overlapping clouds, measurement geometry, damage floor/order, reflected layers, visual targeting and power/space inheritance need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "terrain.smoke-paint-clouds",
+        "combat.line-of-fire",
+        "damage.weapon-roll",
+        "damage.metal-armor"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.flamethrower-smoke",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Create the stated smoke footprint when a vehicle flamethrower fires and retain its maximum range.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The vehicle flamethrower’s maximum range is ten inches. Firing creates a standard one-inch by half-inch smoke cloud aligned along the firing line."
+      ],
+      "unresolved": [
+        "Cloud origin/direction, when it obstructs the current attack, duration inheritance, blocked misses, ammo and linked/automatic emissions require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "terrain.smoke-paint-clouds",
+        "combat.range-accuracy",
+        "combat.linked-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.field-generator-geometry",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Represent the listed ordinary cloud/slick footprints and base generator capacities.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Paint spray, smoke screen and ordinary oil jet each generate a one-inch by half-inch field. All hold twenty-five shots; paint/oil shots each cost $10 and weigh two pounds, while smoke shots cost $10 and weigh five pounds.",
+        "Unloaded price/pounds/spaces/DP are paint400/25/1/2, smoke250/25/1/4 and oil250/25/2/3."
+      ],
+      "unresolved": [
+        "Counter origin/rotation, moving versus stationary and reverse placement, duration, automatic cadence, loaded totals and family compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.dropped-field-placement",
+        "terrain.smoke-paint-clouds",
+        "terrain.oil-fields",
+        "equipment.automatic-dropped-emission",
+        "equipment.extra-magazines"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.flaming-oil-operation",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Track the flame-oil field’s delayed ignition, exposure damage and smoke replacement.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The stated one-die-minus-two damage to eligible tires and underbody."
+      ],
+      "knownEffects": [
+        "The generator has three DP, costs $300, weighs thirty pounds and takes two spaces. It holds twenty-five shots at $35/two pounds each. Its initial ordinary slick ignites one phase later.",
+        "While burning it retains ordinary oil effects and acts as smoke, deals one-die-minus-two to tires and underbody of passing vehicles and lasts five turns. When consumed, replace it with an ordinary smoke cloud of the same size."
+      ],
+      "unresolved": [
+        "Vehicle/tire target sets, damage minima, shared/per-target rolls, five-turn expiry inclusivity, smoke lifetime origin, simultaneous exposure and grenade equivalence need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.burning-oil-fields",
+        "terrain.dropped-contact-and-exposure",
+        "terrain.smoke-paint-clouds",
+        "effects.flaming-oil-grenade",
+        "equipment.field-generator-geometry"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -17878,6 +18467,13 @@
         53,
         54
       ]
+    },
+    {
+      "id": "classic.vehicle-armament",
+      "pdfPages": [
+        55,
+        56
+      ]
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
@@ -17887,9 +18483,10 @@
     "combat.airborne-fire-modifier",
     "damage.crew-compartments",
     "equipment.aerodynamic-aids",
-    "equipment.area-effect-weapons",
     "equipment.electronics-eligibility",
     "equipment.explosion-eligibility",
+    "equipment.extra-magazines",
+    "equipment.magazine-switch",
     "equipment.roll-cage",
     "equipment.safety-seat",
     "equipment.searchlight",

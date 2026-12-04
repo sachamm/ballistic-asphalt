@@ -37,6 +37,9 @@ latest pass adds 17 cycle/sidecar/trike candidates, all unmapped. These are
 enumeration obligations, not an implemented-procedure count or a Classic coverage
 percentage.
 
+The next author-only vehicle-weapon draft contains 334 candidates and seventeen
+known related-ID gaps; independent source review of its eleven additions is pending.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as

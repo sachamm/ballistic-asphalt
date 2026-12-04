@@ -169,11 +169,17 @@ remain unmapped with pending contracts and empty evidence. Family umbrellas and
 numeric representations do not establish complete family workflows, geometry,
 interaction contracts, full fixtures or chapter/book enumeration.
 
+The next author draft adds eleven selected vehicle-weapon candidates from pages
+55–56, for 334 entries and seventeen known related-ID gaps. These additions remain
+author-only, unmapped and pending independent source review. The representations
+identify twenty-six base entries and an infrared option, with only selected
+numeric values; full catalogue fixtures and mechanical eligibility remain open.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Sixteen related IDs
+references rather than a verified prerequisite graph. Seventeen related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
