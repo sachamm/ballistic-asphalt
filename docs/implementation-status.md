@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 902 tests plus source, installed
+GM/player regressions. The current source passes 910 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -85,6 +85,11 @@ unknown/missing metadata and broken identity/continuity before target access or
 terminal returns. Its 96 native rejection calls preserve raw text; a healthy
 save/reload control still passes. This remains an experiment outside runtime,
 with complete payload schemas, status protocols and fencing unresolved.
+
+The store's [receipt/path-array guards](experiment-journal-envelope.md#store-receipt-and-path-array-validation)
+also reject malformed shapes before copying or writing. Native evidence separates
+four persisted JSON cases from six working-flag cases, with a healthy append/reload
+control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
 

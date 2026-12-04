@@ -1120,3 +1120,27 @@ Final independent engineering review verified pinned module hashes and the singl
 import rewrite, native results and cleanup. Documentation distinguishes automated
 admission rejection from preserved raw inspection/export; bounded wording approval
 does not promote the experiment into P2 or runtime.
+
+## Store-local receipt and path admission
+
+Seven initial failures exposed unsupported array/configuration shapes being copied,
+ignored or reaching a write before rejection. The experiment now checks plain
+configuration and ordinary JSON shapes before enumeration/methods/copying; receipt
+shape validation also precedes string/uniqueness checks. Independent engineering
+review approved the bounds with 79 focused checks; all 910 tests pass alongside
+required source/prose checks.
+
+Pinned `1870156` modules have seven native malformed-configuration rejections and
+twenty receipt read/write rejections. Four receipt representations are persisted
+JSON; six are local working flags and are not promoted to persistence evidence.
+Receipt checks resolve the target once per call, then reject with zero measured
+updates/dice/getter calls and unchanged probe data. A healthy append retains both
+receipt IDs, three normal updates and exact-text owner reconnect. Both client
+baselines and cleanup pass. See the
+[scoped record](../experiment-journal-envelope.md#store-receipt-and-path-array-validation).
+This remains outside the runtime with authenticity, status, fencing, private-store,
+handoff and complete P2 contracts open; inventory and conformance claims do not change.
+
+Final independent engineering review checked pinned/loaded hashes, unchanged
+runtime bytes, native representation and resolver-count distinctions, healthy
+control/reconnect and both cleanup records, then approved the bounded wording.

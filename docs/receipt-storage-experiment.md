@@ -67,6 +67,11 @@ including terminal records. Unknown data is retained for inspection rather than
 silently ignored. Its native evidence does not establish complete payload schemas,
 target authority, monotonic statuses or a write barrier.
 
+Its [store-local receipt/path checks](experiment-journal-envelope.md#store-receipt-and-path-array-validation)
+now reject lossy array/configuration shapes before methods, copies and writes.
+The native record separates persisted malformed JSON from local working flags;
+it does not claim that JavaScript-only properties survive persistence.
+
 The later [write-barrier audit](recovery-write-barriers.md) tests ordinary stale
 payloads and public batch cancellation on the same installed build. Stale values,
 receipt arrays and synthetic epochs can overwrite newer state. A false-return

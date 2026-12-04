@@ -125,3 +125,54 @@ command schemas, target authorization, receipt authenticity, monotonic/durable
 status rules, writer barriers, recovery handoff, migration/archive, private
 storage and full-plan acceptance remain open. No runtime promotion, procedure
 mapping, release or compatibility claim follows.
+
+## Store receipt and path-array validation
+
+The later experiment-only commit `187015633c2255bcc57e7ae90c498eccf5e4f8cb`
+validates the plain configured target/path dictionary before enumerating keys,
+calling array methods or copying path lists. Receipt arrays pass the same ordinary
+JSON shape check before their ID/uniqueness checks, copying or extension. Absent
+receipts still mean an empty list. Nonempty unique strings remain the admitted
+receipt representation; this is structural checking, not receipt authenticity.
+
+Seven earlier regression tests failed in `receipt-arrays-before-tests.txt`:
+sparse/extra-property/symbol receipt arrays could pass inspection, lose metadata
+or reach a write before later rejection, and malformed path lists could pass
+construction. An additional inherited receipt-method case checks zero getter
+calls. All eight new tests pass; the full suite reaches 910 passing tests with
+required source and external-prose checks. Independent review approved the scope.
+
+`receipt-arrays-live-1870156-results.json` records transient imports of the pinned
+modules on the same Foundry 14.370 task runtime and GM/owner environment. No runtime
+file, schema version or automatic registration changes. The replay-module hash
+remains `412b5c95b64ecd64fab718c23f6b77fe9b4785dc75206f336d12da14bd5a56a2`.
+The committed store hash is
+`a9610136ec193a5f7f4136fbc9dd06c478eac9d6b8d7dd180d0ef4753a5af1c8`;
+the single redirected import produces a separately recorded loaded hash.
+
+Seven malformed native configuration cases reject before getter calls, target
+resolution, any measured update attempt or die. Ten receipt shapes each test
+inspection and direct write: twenty rejecting calls, with one effect-target
+resolution per call and zero getter calls, Actor/Item/Token/Setting/Journal update
+attempts or dice. Full persisted probe Actor/Journal sources stay unchanged;
+receipt references and own-key counts remain intact within the measured windows.
+
+The receipt cases deliberately distinguish representation boundaries:
+
+- Four are persisted JSON: null, an empty ID, duplicate IDs and a nonstring ID.
+- Six are raw working flags: a sparse array, extra/symbol/nonenumerable properties,
+  an inherited array method and an accessor entry. They are assigned only to the
+  probe's working data, since JSON cannot faithfully persist all those shapes.
+
+Fixture injection/restoration occurs outside the rejection windows. These cases
+do not establish that sparse/symbol/accessor shapes survived disk storage or owner
+delivery. The preexisting malformed-JSON checks remain preserved; no automatic
+normalization or guessed repair is introduced by the adapter.
+
+The healthy control still uses three updates and no dice. It preserves an earlier
+receipt, appends the new effect receipt, applies health three to two and completes
+the journal. Owner reload retains both receipts, measured state and exact journal
+text. Both clients' original Actor JSON, encounter, viewed/active scene and pause
+state match after probe cleanup, with no captured page errors or probe global.
+The installed 95-file runtime remains unchanged. These guards do not close
+authorization, monotonic status, stale-writer, handoff or P2 acceptance gates.
