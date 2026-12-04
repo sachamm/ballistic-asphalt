@@ -29,11 +29,15 @@ GM/player regressions. The current source passes 698 tests plus source, installe
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
-The source-reviewed worksheet contains 356 unfrozen candidates, fourteen partial
-mappings and eight known related-ID gaps. Recent source-fact inventory passes
+The worksheet contains 356 unfrozen candidates and fourteen partial mappings.
+The current author reconciliation extends selected source facts in 26 existing
+records, awaiting final independent wording review. Four former dangling IDs are
+aliases to existing records; four are now typed open source/workflow obligations.
+Zero undeclared procedure references does not establish complete enumeration.
+Recent source-fact inventory passes
 retain pending complete contracts. The selected extinguisher fire-source correction
 has a bounded partial implementation, oracle and actual-archive workflow mapping.
-The latest pass adds 22 accessory candidates and extends two records; earlier
+The preceding pass added 22 accessory candidates and extended two records; earlier
 ramplate contact evidence was not promoted to new construction/lifecycle coverage.
 These are enumeration obligations, not an implemented-procedure count or a Classic
 coverage percentage.

@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-vehicle-accessories-12",
+    "id": "completeness-reconciliation-13",
     "pdfPages": [
       5,
       6,
@@ -73,7 +73,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added after bounded independent source-fact review; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added after bounded independent source-fact review; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete. Three bounded independent discovery passes across original pages 1–14, 15–37 and 38–64 identify extensions to existing candidates and classify placeholder references. The author reconciliation does not freeze grouping, complete contracts, full procedure enumeration or a denominator.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -294,7 +294,8 @@
       },
       "relatedProcedureIds": [
         "pedestrian.movement",
-        "scenario.event-exit"
+        "scenario.novice-arena",
+        "campaign.prestige-scoring"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -648,7 +649,8 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "Leaving the road beyond the shoulder invokes the off-road procedures."
+        "Leaving the road beyond the shoulder invokes the off-road procedures.",
+        "The illustrated road map uses a half-inch shoulder. This is that map’s configuration, not a universal width for every road."
       ],
       "unresolved": [
         "Define the selected option, boundaries and interaction/stacking with weather and equipment."
@@ -658,10 +660,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-03",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
@@ -1302,7 +1303,8 @@
         "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
       },
       "relatedProcedureIds": [
-        "scenario.event-exit",
+        "terrain.pedestrian-shelter",
+        "campaign.prestige-scoring",
         "campaign.salvage",
         "character.campaign-records"
       ],
@@ -1714,7 +1716,8 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Use the printed five-phase schedule in tabletop inches; reverse direction does not create a different magnitude clock."
+        "Use the printed five-phase schedule in tabletop inches; reverse direction does not create a different magnitude clock.",
+        "Use the chart’s prescribed movement phases; movement outside those phases is not permitted. A half-move component is straight travel without a maneuver, except the separately allowed pivot. This restriction also applies to the half component accompanying whole inches in a phase."
       ],
       "unresolved": [
         "Thirty intermediate speeds with an explicit half-entry replacement are separately supported; thirty other interpolation cases remain source-clarification domains.",
@@ -1745,10 +1748,9 @@
       ],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page/audit pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.phase-order",
@@ -1848,7 +1850,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Powered reverse is unavailable to cycles and limited to one fifth of top speed for eligible vehicles.",
-        "Changing between forward and reverse requires a complete stopped turn; cycle backward pushing is a distinct 2.5 mph mode."
+        "Changing between forward and reverse requires a complete stopped turn; cycle backward pushing is a distinct 2.5 mph mode.",
+        "Reverse uses the forward acceleration rules, while a maneuver performed in reverse has one extra difficulty. The individual maneuver’s remaining eligibility restrictions still apply."
       ],
       "unresolved": [
         "Precise stopped-turn boundaries, family/equipment exceptions, declaration timing and interrupted movement need complete contracts.",
@@ -1859,14 +1862,15 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page/audit pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.phase-distance",
-        "movement.phase-order"
+        "movement.phase-order",
+        "movement.acceleration-eligibility",
+        "movement.maneuver-difficulty"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -1876,9 +1880,11 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
+          9,
           10
         ],
         "printedPages": [
+          9,
           10
         ]
       },
@@ -1900,7 +1906,8 @@
       ],
       "knownEffects": [
         "Subtract the effective difficulty from handling and floor the resulting handling at minus six.",
-        "Use the printed speed/handling cell to classify safety, a numeric target, or unavoidable loss."
+        "Use the printed speed/handling cell to classify safety, a numeric target, or unavoidable loss.",
+        "A later maneuver or hazard still requires control evaluation when status is already minus six. For a numeric cell, the actual die must meet or exceed its target; failure enters the applicable crash procedure. The status floor does not suppress later checks."
       ],
       "unresolved": [
         "Difficulty entitlement, hazard aggregation, below-five speeds and between-band extensions remain separate domains.",
@@ -1942,10 +1949,9 @@
         }
       ],
       "enumerationReview": {
-        "author": "Codex original-page/audit pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -2639,10 +2645,11 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Use the seven printed vehicle weight bands and add one for each further four thousand pounds as specified."
+        "Use the seven printed vehicle weight bands and add one for each further four thousand pounds as specified.",
+        "Determine the damage modifier at trip start and retain it as ammunition is expended, rather than recalculating after each shot."
       ],
       "unresolved": [
-        "Trip-start mass freezing, loaded-versus-current weight, family eligibility and the pedestrian one-fifth modifier need separate contracts.",
+        "Trip boundary selection, initial loaded-mass accounting, other load changes, family eligibility and the separately recorded pedestrian one-fifth modifier need complete lifecycle contracts.",
         "Extension samples derive from the instruction; they are not printed examples."
       ],
       "contractStatus": "pending-complete-contract",
@@ -2664,10 +2671,9 @@
       ],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page/audit pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected locator/numeric/choice facts and bounded prior-evidence labels only; complete contracts, chapter enumeration and live execution re-attestation remain open."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "collision.temporary-speed",
@@ -2881,10 +2887,14 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          7
+          7,
+          8,
+          11
         ],
         "printedPages": [
-          7
+          7,
+          8,
+          11
         ]
       },
       "summary": "Translate tabletop distance and counter dimensions into scene units.",
@@ -2902,7 +2912,9 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "One game inch represents fifteen feet; a quarter inch represents three and three-quarter feet."
+        "One game inch represents fifteen feet; a quarter inch represents three and three-quarter feet.",
+        "The standard car counter is one inch long; the cycle counter is half an inch long and is described as square in the maneuver-diagram instructions.",
+        "A properly scaled turning key is an optional geometric aid for maneuvers/crash placement and permits gridless or rescaled play. Its repeated diagram appearances are not separate procedures."
       ],
       "unresolved": [
         "Scene unit labels, pixel/grid conversion, physical footprint versus drawn counter and precision need a representation contract."
@@ -2912,10 +2924,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.straight-counter-placement"
@@ -2978,11 +2989,13 @@
         "publication": "classic-2014",
         "pdfPages": [
           7,
-          8
+          8,
+          11
         ],
         "printedPages": [
           7,
-          8
+          8,
+          11
         ]
       },
       "summary": "Advance a counter through its allotted straight travel.",
@@ -3004,7 +3017,8 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "Movement is measured in game inches using the counter’s position and orientation."
+        "Movement is measured in game inches using the counter’s position and orientation.",
+        "Successive counter placements can measure a straight route at any heading. Where a dedicated cycle maneuver diagram is absent, the source substitutes the square cycle counter for the front half of the car diagram."
       ],
       "unresolved": [
         "Complete counter-edge/pivot placement, fractional increments, swept contact and interrupts require geometric contracts."
@@ -3014,10 +3028,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",
@@ -3032,10 +3045,12 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
+          7,
           8,
           14
         ],
         "printedPages": [
+          7,
           8,
           14
         ]
@@ -3059,7 +3074,8 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "A vehicle ordinarily has one voluntary maneuver per phase; rapid braking consumes that slot."
+        "A vehicle ordinarily has one voluntary maneuver per phase; rapid braking consumes that slot.",
+        "When a phase includes both whole-inch travel and a half-move component, the ordinary maneuver belongs in a permitted whole-inch increment; the half component retains its straight-only restriction except for the pivot exception."
       ],
       "unresolved": [
         "Controlled-skid composition, D0 evening-out, mandatory crashes and interruptions need explicit exceptions and ordering contracts."
@@ -3069,16 +3085,17 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
         "movement.braking-declaration",
         "movement.controlled-skid",
-        "movement.evening-out"
+        "movement.evening-out",
+        "movement.phase-distance",
+        "movement.pivot"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -3437,20 +3454,20 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "Selected angle bands are up to fifteen degrees D1, sixteen through thirty D2, thirty-one through forty-five D3, forty-six through sixty D4, sixty-one through seventy-five D5 and seventy-six through ninety D6."
+        "Selected angle bands are up to fifteen degrees D1, sixteen through thirty D2, thirty-one through forty-five D3, forty-six through sixty D4, sixty-one through seventy-five D5 and seventy-six through ninety D6.",
+        "Advance one game inch, then rotate to the chosen side while holding one rear corner fixed."
       ],
       "unresolved": [
-        "Continuous noninteger angle boundaries, counter pivot/advance, interruptions and modified eligibility need complete geometry contracts."
+        "Continuous noninteger angle boundaries, swept contact, interrupted advance/rotation and modified eligibility need complete geometry contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.maneuver-difficulty",
@@ -3599,10 +3616,11 @@
       "knownEffects": [
         "Those lengths add D1/D2/D3/D4; aimed-fire effects are minus one/minus three/minus six/remaining-turn prohibition.",
         "Associated deceleration is zero/five/five/ten mph; per-tire damage is zero/zero/one/two.",
-        "Check control after the initiating maneuver and before the later skid; apply tire damage after the skid."
+        "Check control after the initiating maneuver and before the later skid; apply tire damage after the skid.",
+        "If the skid uses less than one inch, complete that inch with straight travel in the changed facing; the depicted three-quarter-inch skid is followed by a quarter inch ahead."
       ],
       "unresolved": [
-        "If control is retained, perform the declared skid on the next move along the original travel direction while keeping the changed orientation; complete pose and unused-inch continuation need fixtures.",
+        "If control is retained, the skid follows the original travel direction while orientation remains changed; complete pose and the explicitly stated remaining straight segment still need geometric fixtures.",
         "Resolve the exact next-phase reference for deceleration, half-move allowances, interrupted control and firing duration before completing the timing contract."
       ],
       "contractStatus": "pending-complete-contract",
@@ -3610,10 +3628,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "movement.bend",
@@ -3658,20 +3675,20 @@
       "knownEffects": [
         "Turn-start speed must be twenty through thirty-five mph; cycles and oversized vehicles are excluded.",
         "It is D7 and inflicts one point on each tire; successful continuation stops the vehicle on its next movement phase facing back along its prior route.",
-        "Aimed fire is blocked until the vehicle stops; automatic weapons can still fire. It cannot be combined with other maneuvers."
+        "Aimed fire is blocked until the vehicle stops; automatic weapons can still fire. It cannot be combined with other maneuvers.",
+        "Failed control or tire loss leads to sideways rolling/skidding on the next phase; exact crash movement timing remains pending. Speed then falls according to that crash result, rather than the successful maneuver’s automatic stop."
       ],
       "unresolved": [
-        "Turn-start versus changed current speed, exact counter geometry, tire-loss failure, collision-role effective front and family definitions require complete contracts."
+        "Turn-start versus changed current speed, exact counter geometry, tire-loss/failure bookkeeping, collision-role application and family definitions require complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -3716,7 +3733,8 @@
         "Turn-start speed must be twenty through thirty-five mph.",
         "The sequence begins with ninety-degree rotation and one inch of travel, then sideways continuation; deceleration is twenty mph per inch.",
         "Each tire loses one point per full twenty mph lost, applied after each movement phase. Difficulty is D1 per ten mph deceleration.",
-        "Failure adds one per twenty mph or fraction of deceleration to the crash roll in addition to the original-speed modifier. Aimed fire is blocked after initiation."
+        "Failure adds one per twenty mph or fraction of deceleration to the crash roll in addition to the original-speed modifier. Aimed fire is blocked after initiation.",
+        "Evaluate control at maneuver initiation, using the existing conditional control-check procedure."
       ],
       "unresolved": [
         "Full family eligibility, exact failed-roll deceleration basis, partial travel, stopping orientation and fire restriction endpoint require complete contracts."
@@ -3726,10 +3744,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -4021,21 +4038,22 @@
       "knownEffects": [
         "A first tire or wheel loss in a pair is D2; losing the last tire/wheel at a corner immediately sets status to minus six and uses D6 for the crash-table roll.",
         "When a corner loses its last tire or wheel, handling class is reduced by two for tires only, or three for a whole-wheel loss.",
-        "Two lost wheel corners, or one lost wheel for a cycle/trike, causes table-one loss and removes steering, acceleration and braking, with thirty mph per-turn slowdown."
+        "Two lost wheel corners, or one lost wheel for a cycle/trike, causes table-one loss and removes steering, acceleration and braking, with thirty mph per-turn slowdown.",
+        "When mines, grenades or enemy gunfire supply the final tire-destroying damage, treat the entire wheel as lost.",
+        "At a corner with multiple wheels, all wheels must remain intact or HC is reduced by three, even though tires may be damaged or lost. This is distinct from the last-tire/corner condition."
       ],
       "unresolved": [
         "Page nine explicitly places the handling-class penalty at the next turn. Page fifteen explicitly makes the current-status drop immediate, without explicitly dating its class penalty; preserve this distinction in the complete timing contract.",
-        "Source of final damage can make a tire destruction a whole-wheel loss; exact triggers, paired wheels, active suspension, family corners and no-repeat events need complete contracts."
+        "Final-hit classification, paired-wheel representation, active suspension, family corners and no-repeat/stacking of class penalties need complete contracts; the listed final-damage causes themselves are explicit."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected numeric/choice/locator statements only; no complete contracts, chapter completeness, randomness completeness or runtime signoff."
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "handling.vehicle-class-modifiers",
@@ -4302,8 +4320,7 @@
       "relatedProcedureIds": [
         "terrain.jump-launch",
         "collision.damage-exchange",
-        "movement.phase-distance",
-        "combat.airborne-fire-modifier"
+        "movement.phase-distance"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -4453,10 +4470,12 @@
         "geometry.family-support-corners",
         "handling.control-threshold",
         "handling.rollover-continuation",
-        "damage.vehicle-fire",
-        "campaign.vehicle-recovery"
+        "damage.vehicle-fire"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     },
     {
       "id": "terrain.end-over-edge",
@@ -4792,7 +4811,7 @@
       "knownDecisions": [
         {
           "owner": "occupant",
-          "choice": "Leave the vehicle during the roll under the applicable exit rules."
+          "choice": "At any point during the roll, choose to jump out or remain inside."
         }
       ],
       "knownRandomness": [
@@ -4804,23 +4823,24 @@
         "A stopped upright car or trike can be driven if tires survive at three or more corners. A rolled cycle cannot resume driving."
       ],
       "unresolved": [
-        "Family eligibility, exact tire-survival transitions, occupants remaining inside, movement budgets and damage dependencies need contracts."
+        "Family eligibility, exact tire-survival transitions, occupants remaining inside, movement budgets and damage dependencies need contracts.",
+        "The moving-jump dependency is a review obligation, not certification of rolling-exit damage, placement or interrupt timing."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
         "handling.offroad-roll-damage",
         "pedestrian.vehicle-exit",
-        "damage.armor-penetration"
+        "damage.armor-penetration",
+        "pedestrian.moving-vehicle-jump"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -4967,20 +4987,20 @@
       "knownRandomness": [],
       "knownEffects": [
         "Counter contact with a fixed object or another counter starts collision resolution, subject to the source’s actual-clearance adjudication.",
-        "The four types use head-on, rear-end, T-bone and sideswipe geometry. Reverse/rolling/special movement can change a collision role without relocating equipment to a different physical facing."
+        "The four types use head-on, rear-end, T-bone and sideswipe geometry. Reverse/rolling/special movement can change a collision role without relocating equipment to a different physical facing.",
+        "For the stated bootlegger collision convention, use the leading body side as effective front and fifteen mph for collision resolution. This neither relocates equipment to that side nor resets actual travel speed."
       ],
       "unresolved": [
-        "Full diagram-derived angle/contact boundaries, cycle/truck clearances, special-pose effective fronts and exact geometry remain unapproved."
+        "Full diagram-derived angle/contact boundaries, cycle/truck clearances, other special-pose effective fronts and exact geometry remain unapproved."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "collision.head-on-resolution",
@@ -4998,10 +5018,12 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          19
+          19,
+          45
         ],
         "printedPages": [
-          19
+          19,
+          45
         ]
       },
       "summary": "Convert one base collision damage roll into the two participants’ damage.",
@@ -5022,7 +5044,8 @@
       ],
       "knownEffects": [
         "Multiply base damage by a vehicle’s own mass modifier to find damage it inflicts; use the other participant’s modifier for damage it receives.",
-        "The printed example explicitly rounds fractional inflicted damage down. Pedestrians use a one-fifth damage modifier."
+        "The printed example explicitly rounds fractional inflicted damage down. Pedestrians use a one-fifth damage modifier.",
+        "The source also permits using this collision system for pedestrians running into one another; this eligibility note does not make ordinary adjacency an automatic collision."
       ],
       "unresolved": [
         "Procedure-wide rounding, modifiers, fixed-object caps, armor effects and unsupported collision-speed domains need full contracts."
@@ -5032,10 +5055,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
@@ -5228,7 +5250,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Apply front/rear damage using striking speed minus struck speed. Add the two temporary speeds to obtain both vehicles’ new speed.",
-        "The striking vehicle completes movement only when its mass modifier is strictly greater than the struck vehicle’s; then resolve concussion and control consequences."
+        "The striking vehicle completes movement only when its mass modifier is strictly greater than the struck vehicle’s; then resolve concussion and control consequences.",
+        "After assigning the new speeds, update the movement-chart control markers to those speeds as required bookkeeping."
       ],
       "unresolved": [
         "Eligibility for nonpositive relative speeds, special facings, tie handling and remaining movement need complete contracts."
@@ -5238,10 +5261,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5280,7 +5302,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Apply striker-front and target-side damage using striker speed. The striker’s temporary speed becomes its new speed; the target keeps its speed but may be redirected by conforming movement.",
-        "A still-moving phasing striker finishes its phase. A phasing target finishes only if its mass modifier is strictly greater than the striker’s."
+        "A still-moving phasing striker finishes its phase. A phasing target finishes only if its mass modifier is strictly greater than the striker’s.",
+        "Update the striker’s movement-chart control marker to its resulting speed; the target retains its own speed under the described procedure."
       ],
       "unresolved": [
         "Boundary ownership, remaining movement and special physical poses need complete contracts; the two participants’ speeds are not symmetrically reassigned."
@@ -5290,10 +5313,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -6210,10 +6232,12 @@
         "terrain.offroad-driving",
         "construction.offroad-suspension",
         "movement.acceleration-eligibility",
-        "movement.maneuver-difficulty",
-        "campaign.vehicle-recovery"
+        "movement.maneuver-difficulty"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     },
     {
       "id": "equipment.dropped-weapon-water-use",
@@ -7032,7 +7056,8 @@
       "knownEffects": [
         "A trike roof is visible from its front or either side, not from behind; roof targeting adds minus two. A successful roof hit on a turret-equipped trike strikes that turret without another turret penalty.",
         "Front hits use two–ten for front armor and eleven/twelve for its single front wheel; tire excess is lost. Armor penetration otherwise follows car internals.",
-        "Reverse front/back for reversed trikes, except their roof still cannot be attacked from behind. The roof modifier table entry is the same stated roof penalty, not an instruction to count it twice."
+        "Reverse front/back for reversed trikes, except their roof still cannot be attacked from behind. The roof modifier table entry is the same stated roof penalty, not an instruction to count it twice.",
+        "Within the described trike-targeting rule, a rear attacker may still target the turret even though the roof cannot be selected from behind."
       ],
       "unresolved": [
         "Explicit wheel targets, full family arcs, exact roof geometry and size/facing modifier composition require contracts."
@@ -7042,10 +7067,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page combat-resolution pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "combat.target-size-accuracy",
@@ -7088,7 +7112,8 @@
       ],
       "knownEffects": [
         "The roll must meet or exceed the weapon’s accuracy requirement after applicable modifiers. A natural two always misses; twelve is not an automatic hit.",
-        "If modifiers require thirteen or more, the attack cannot hit but firing for sustained-fire benefit remains possible."
+        "If modifiers require thirteen or more, the attack cannot hit but firing for sustained-fire benefit remains possible.",
+        "Applicable to-hit modifiers accumulate, subject to explicit exceptions such as nonstacking aiming electronics."
       ],
       "unresolved": [
         "Automatic/dropped/gas/grenade exceptions, modifier ordering, expenditure and hidden information need contracts."
@@ -7098,10 +7123,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page combat-resolution pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "combat.range-accuracy",
@@ -7322,10 +7346,12 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          27
+          27,
+          36
         ],
         "printedPages": [
-          27
+          27,
+          36
         ]
       },
       "summary": "Apply posture/cover and specified small-target accuracy contributions.",
@@ -7344,7 +7370,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Pedestrians are minus three, or minus four while prone. A fully protected prone pedestrian cannot be hit; a covered pedestrian exposing a head to fire is minus six.",
-        "A cycle rider can be specifically targeted from the side at minus three. The table also lists lamppost minus six, building plus ten, searchlight minus three and ground plus four."
+        "A cycle rider can be specifically targeted from the side at minus three. The table also lists lamppost minus six, building plus ten, searchlight minus three and ground plus four.",
+        "The building’s plus-ten modifier already includes its stationary-target contribution; do not add that contribution again."
       ],
       "unresolved": [
         "Cover geometry, door/window procedures, exact exposure, target ownership and interaction with body/facing modifiers need contracts."
@@ -7354,10 +7381,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page combat-resolution pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "combat.cover",
@@ -8083,13 +8109,15 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          30
+          30,
+          49
         ],
         "printedPages": [
-          30
+          30,
+          49
         ]
       },
-      "summary": "Apply the selected collision-specific metal armor absorption and loss rule.",
+      "summary": "Distinguish weapon penetration and abrasion from collision absorption and loss for metal armor.",
       "applicability": {
         "profileId": "classic-2014",
         "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
@@ -8102,23 +8130,25 @@
         ]
       },
       "knownDecisions": [],
-      "knownRandomness": [],
+      "knownRandomness": [
+        "Retain actual weapon damage die faces to count metal abrasion; total damage alone cannot determine the count of sixes or burst fives/sixes."
+      ],
       "knownEffects": [
         "Against collision damage, metal absorbs three points per installed point. Armor loss is one point per three absorbed damage, rounded upward, capped at half the face’s current total rounded upward.",
-        "The printed eight-point face and twenty-nine damage example absorbs twenty-four, passes five inward, and retains four metal points."
+        "The printed eight-point face and twenty-nine damage example absorbs twenty-four, passes five inward, and retains four metal points.",
+        "For weapon damage, only the excess above the current metal value passes through that metal layer. Damage-die sixes each remove one metal point; for burst effects count fives as well. Apply that metal loss after resolving penetration, distinct from the collision absorption/loss procedure."
       ],
       "unresolved": [
-        "General weapon/metal behavior, layered ordering, per-event caps and full construction eligibility require the later armor source and complete contracts."
+        "Layered ordering/material combinations, modified-dice and burst-tag eligibility, per-event caps, targeted accessories and full construction eligibility require complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page combat-resolution pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "damage.collision-distribution",
@@ -8663,8 +8693,7 @@
         "damage.vehicle-fire",
         "effects.ongoing-vehicle-fire",
         "terrain.debris-generation",
-        "damage.occupant-protection",
-        "equipment.explosion-eligibility"
+        "damage.occupant-protection"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -10377,7 +10406,8 @@
       "knownEffects": [
         "The one-inch burst deals one point to pedestrians/exposed cyclists; people within two inches also use the effect table.",
         "After applying the applicable cover modifier, effect totals one/two cause ten minutes unconsciousness; three causes one minute unconscious plus two further minutes stunned; four causes ten seconds unconscious plus two further minutes stunned; five stuns thirty seconds; six stuns ten seconds; seven-or-more has no effect.",
-        "Intact intervening vehicle armor protects its occupants. A solid barrier adds five; a doorway/window or breached intervening vehicle armor adds three."
+        "Intact intervening vehicle armor protects its occupants. A solid barrier adds five; a doorway/window or breached intervening vehicle armor adds three.",
+        "A stunned victim cannot operate vehicle controls or weapon controls during the stun."
       ],
       "unresolved": [
         "Damage versus stun target sets, overlapping cover, exact ranges, per-target rolls and duration/driver consequence timing need contracts."
@@ -10387,18 +10417,19 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
         "combat.cover",
-        "character.injury-driving-effects",
-        "character.temporary-effects"
+        "character.injury-driving-effects"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "character.temporary-effects"
+      ]
     },
     {
       "id": "effects.explosive-grenade",
@@ -10543,10 +10574,12 @@
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
-        "equipment.vision-aids",
-        "character.temporary-effects"
+        "equipment.vision-aids"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "character.temporary-effects"
+      ]
     },
     {
       "id": "effects.flechette-grenade",
@@ -10755,11 +10788,13 @@
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
-        "character.temporary-effects",
         "equipment.gas-protection",
         "pedestrian.movement"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "character.temporary-effects"
+      ]
     },
     {
       "id": "effects.thermite-grenade",
@@ -11281,7 +11316,7 @@
       },
       "relatedProcedureIds": [
         "character.campaign-records",
-        "damage.crew-compartments",
+        "damage.internal-layout",
         "character.injury-driving-effects",
         "character.personal-load"
       ],
@@ -11954,10 +11989,12 @@
       "relatedProcedureIds": [
         "character.starting-skills",
         "character.skill-check",
-        "pedestrian.stairs",
-        "movement.falling-damage"
+        "pedestrian.stairs"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "movement.falling-damage"
+      ]
     },
     {
       "id": "character.computer-tech",
@@ -12538,10 +12575,12 @@
       "relatedProcedureIds": [
         "campaign.repair-attempt",
         "campaign.repair-job-difficulty",
-        "campaign.jury-rig",
-        "campaign.vehicle-recovery"
+        "campaign.jury-rig"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     },
     {
       "id": "campaign.jury-rig",
@@ -12649,10 +12688,12 @@
         "campaign.repair-attempt",
         "campaign.repair-job-difficulty",
         "campaign.component-installation",
-        "campaign.vehicle-recovery",
         "campaign.wealth"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     },
     {
       "id": "campaign.component-installation",
@@ -12811,11 +12852,13 @@
       "relatedProcedureIds": [
         "character.skill-check",
         "character.injury-driving-effects",
-        "character.temporary-effects",
         "equipment.medical-kits",
         "character.skill-advancement"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "character.temporary-effects"
+      ]
     },
     {
       "id": "character.running-skill",
@@ -13036,7 +13079,8 @@
         "campaign.prestige-qualification",
         "campaign.defeat-credit",
         "campaign.prestige-benefits",
-        "scenario.event-exit"
+        "scenario.novice-arena",
+        "terrain.pedestrian-shelter"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -15276,10 +15320,12 @@
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
-        "character.personal-load",
-        "equipment.vehicle-communications"
+        "character.personal-load"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "equipment.vehicle-communications"
+      ]
     },
     {
       "id": "equipment.hand-weapon-values",
@@ -16570,7 +16616,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Each human weighs 150 pounds and occupies one space; driver/gunner controls require one more. There is only one driver, but multiple gunners are allowed. Driver and gunner cannot share an aiming computer bonus.",
-        "A passenger seat adds no separate mass/space; the passenger adds 150 pounds and one space, in regular or cargo space, and uses only hand weapons. Unless specified otherwise, passengers occupy cargo. A cycle may carry one passenger behind its driver with no extra space but added mass."
+        "A passenger seat adds no separate mass/space; the passenger adds 150 pounds and one space, in regular or cargo space, and uses only hand weapons. Unless specified otherwise, passengers occupy cargo. A cycle may carry one passenger behind its driver with no extra space but added mass.",
+        "Either driver or gunner may operate any weapon belonging to that vehicle, or use hand weapons, subject to the separate firing-action and hand-versus-vehicle restrictions. Passengers retain their distinct hand-weapon-only rule."
       ],
       "unresolved": [
         "Reconcile general character two-space crew wording, internal-layout passenger descriptions, control assignments, access and family seat limits before full certification."
@@ -16580,10 +16627,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page car design/service pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "character.baseline-values",
@@ -16712,9 +16758,11 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
+          48,
           52
         ],
         "printedPages": [
+          48,
           52
         ]
       },
@@ -16738,20 +16786,20 @@
       "knownRandomness": [],
       "knownEffects": [
         "Armor repair costs $50 per damage point times its material repair-cost multiplier; entire vehicle armor replacement costs original armor price plus ten percent. Component repair costs ten percent of original price for one damage point, thirty for two, fifty for three, continuing twenty-percentage-point increments.",
-        "Body armor cannot be repaired; ordinary medical care is free under the stated campaign assumption. Listed repair prices include parts/labor; doing the work yourself removes one-third of the repair charge. Shops may rent a work bay for $50 per hour."
+        "Body armor cannot be repaired; ordinary medical care is free under the stated campaign assumption. Listed repair prices include parts/labor; doing the work yourself removes one-third of the repair charge. Shops may rent a work bay for $50 per hour.",
+        "The explicit armor repair-cost multipliers are two for fireproof, two for laser-reflective and four for their combined form. These differ from construction-price multipliers."
       ],
       "unresolved": [
-        "Repair eligibility/caps, material multipliers, original versus modified price, fractional money, destroyed parts and training/time charges need contracts."
+        "Repair eligibility/caps, other material/layer repair bases, original versus modified price, fractional money, destroyed parts and training/time charges need contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page car design/service pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "campaign.repair",
@@ -16788,7 +16836,8 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Calculate S = originalCost minus repairCharge. Buying a damaged component costs S; selling it returns S/2. Roadside recovery readily collects tires, spare magazines, unused ammunition, personal weapons and freight. Removing other components requires Mechanic work."
+        "Calculate S = originalCost minus repairCharge. Buying a damaged component costs S; selling it returns S/2. Roadside recovery readily collects tires, spare magazines, unused ammunition, personal weapons and freight. Removing other components requires Mechanic work.",
+        "A burned wreck has no salvage value. The qualification of a wreck as burned still needs an explicit adjudication/state contract."
       ],
       "unresolved": [
         "Negative values for heavily damaged parts, destroyed/jury-rigged items, whole-vehicle valuation, ownership/recovery and easy-removal time need contracts."
@@ -16798,18 +16847,19 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page car design/service pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "New selected source facts require final independent wording review. Earlier implementation/evidence scopes are retained unchanged; no complete contract or new runtime coverage is inferred."
       },
       "relatedProcedureIds": [
         "campaign.salvage",
         "campaign.repair-prices",
-        "campaign.vehicle-recovery",
         "campaign.wealth"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     },
     {
       "id": "campaign.vehicle-refit",
@@ -17965,7 +18015,7 @@
         "combat.area-effect-pedestrian-fire",
         "damage.burst-effect",
         "equipment.vehicle-weapon-values",
-        "equipment.explosion-eligibility"
+        "damage.vehicle-explosion"
       ],
       "enumerationKind": "representation-candidate"
     },
@@ -19537,10 +19587,12 @@
         "combat.visibility-accuracy",
         "combat.to-hit-roll",
         "combat.target-size-accuracy",
-        "terrain.smoke-paint-clouds",
-        "character.temporary-effects"
+        "terrain.smoke-paint-clouds"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "character.temporary-effects"
+      ]
     },
     {
       "id": "equipment.aerodynamic-aids",
@@ -19600,7 +19652,7 @@
       "enumerationKind": "procedure-candidate"
     }
   ],
-  "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
+  "relationGraphStatus": "Procedure links are untyped candidate references, not a verified prerequisite DAG. Four separately typed open source/shared-lifecycle obligations are not procedure nodes or completed work.",
   "sourceScopeRefs": [
     {
       "id": "classic.tabletop-foundation",
@@ -19707,16 +19759,7 @@
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
-  "unenumeratedRelatedIds": [
-    "campaign.vehicle-recovery",
-    "character.temporary-effects",
-    "combat.airborne-fire-modifier",
-    "damage.crew-compartments",
-    "equipment.explosion-eligibility",
-    "equipment.vehicle-communications",
-    "movement.falling-damage",
-    "scenario.event-exit"
-  ],
+  "unenumeratedRelatedIds": [],
   "sourceConflicts": [
     {
       "id": "classic.curb-hazard",
@@ -19738,6 +19781,124 @@
         "handling.hazard-classification"
       ],
       "limits": "No precedence or distinct-curb interpretation selected; the procedure contract remains pending."
+    }
+  ],
+  "openObligations": [
+    {
+      "id": "campaign.vehicle-recovery",
+      "kind": "unresolved-source",
+      "summary": "Recovery is mentioned, but a generic recovery algorithm, cost, elapsed time or die was not identified in the bounded source review.",
+      "limits": "Keep the workflow/source question visible. Do not invent a universal recovery procedure or infer that the entire bibliography lacks one.",
+      "status": "open",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16,
+          24
+        ],
+        "printedPages": [
+          16,
+          24
+        ]
+      },
+      "affectedCandidateIds": [
+        "campaign.repair",
+        "campaign.salvage",
+        "campaign.salvage-prices",
+        "terrain.side-over-edge",
+        "terrain.water-travel"
+      ],
+      "review": {
+        "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+      }
+    },
+    {
+      "id": "character.temporary-effects",
+      "kind": "shared-lifecycle",
+      "summary": "Individual temporary-effect procedures exist; their shared lifecycle, persistence and interaction contract remains open.",
+      "limits": "This is a cross-cutting workflow obligation, not a separate universal source rule for stacking/expiry or a new procedure-denominator unit.",
+      "status": "open",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35,
+          36,
+          42,
+          59
+        ],
+        "printedPages": [
+          35,
+          36,
+          42,
+          59
+        ]
+      },
+      "affectedCandidateIds": [
+        "character.medical-recovery",
+        "effects.concussion-grenade",
+        "effects.flash-grenade",
+        "effects.tear-gas",
+        "equipment.searchlight"
+      ],
+      "review": {
+        "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+      }
+    },
+    {
+      "id": "equipment.vehicle-communications",
+      "kind": "unresolved-source",
+      "summary": "The personal-radio entry uses vehicle CB as an analogy without establishing a separate vehicle-radio operating subsystem here.",
+      "limits": "Other sources and profile scope still need assessment; the analogy does not supply invented prices, procedures or permission rules.",
+      "status": "open",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "affectedCandidateIds": [
+        "equipment.personal-radio"
+      ],
+      "review": {
+        "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+      }
+    },
+    {
+      "id": "movement.falling-damage",
+      "kind": "unresolved-source",
+      "summary": "The inspected sources reference personal falls but do not establish that the vehicle fall table applies to people.",
+      "limits": "A generic personal-fall formula was not identified in this bounded review. Do not reuse the vehicle formula as a certified personal rule.",
+      "status": "open",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16,
+          40,
+          46
+        ],
+        "printedPages": [
+          16,
+          40,
+          46
+        ]
+      },
+      "affectedCandidateIds": [
+        "character.climbing"
+      ],
+      "review": {
+        "author": "Codex reconciliation of three independent discovery reports, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Classification and source-question wording await final independent review; no source absence beyond the bounded review or completed workflow is claimed."
+      }
     }
   ]
 }

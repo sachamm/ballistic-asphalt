@@ -186,13 +186,29 @@ only its prior partial contact mapping/evidence, without new construction/lifecy
 coverage. Complete contracts, catalogue/fixture assessment, role/family eligibility,
 geometry/timing, grouping and full chapter/book enumeration remain open.
 
+A reconciliation of three independent whole-book discovery passes extends selected
+facts in 26 existing records without adding candidate identities or promoting
+their implementation/evidence. Reviewers inspected original pages 1–14, 15–37
+and 38–64, including diagrams and the source checksum. This discovers omitted
+constraints within existing candidates; it does not approve complete contracts
+or freeze enumeration. The extensions currently await final independent wording
+review.
+
+The former eight dangling identifiers have been classified: four are aliases
+to existing candidate records, and four remain separately typed open source or
+shared-lifecycle obligations. Vehicle recovery, temporary effects, vehicle radio
+operation and personal falling damage remain open questions within stated source
+bounds. Zero undeclared procedure references does not close those questions or
+prove a complete inventory. Alias relations are untyped references, without
+asserting equivalent complete procedures or a universal exit/explosion rule.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Eight related IDs
-await enumeration. These are known gaps within this partial pass, not the total
-missing procedures. Do not sum all candidate entries into an independent-rule
+references rather than a verified prerequisite graph. Four typed obligations
+remain open, alongside grouping and completeness review. These are known questions
+within this partial pass, not the total missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
 
 The worksheet explicitly retains the unresolved curb discrepancy: PDF 15 lists
@@ -211,7 +227,8 @@ summaries; their external artifact names locate historical task records rather
 than embedding those records or rerunning their probes.
 
 `node scripts/check-procedure-inventory.mjs` checks metadata identity, unique IDs,
-bounded locators, primary source references, explicit related-ID gaps, source
+bounded locators, primary source references, explicit related-ID gaps, typed open
+obligations with exact reverse references, source
 conflict structure and the partial/unfrozen claim limits. The required source
 check runs it too. Scoped references must use existing repository-relative paths;
 supplied Markdown headings must exist. Live summaries must link an anchored

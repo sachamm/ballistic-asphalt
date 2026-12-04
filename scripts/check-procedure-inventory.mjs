@@ -64,6 +64,8 @@ for(const record of inventory.procedures) {
   assert(Array.isArray(record.knownDecisions)&&record.knownDecisions.every(d=>text(d.owner)&&text(d.choice)));
   for(const field of ["knownRandomness","knownEffects","unresolved"])assert(Array.isArray(record[field])&&record[field].every(text));
   assert(Array.isArray(record.relatedProcedureIds)&&unique(record.relatedProcedureIds)&&record.relatedProcedureIds.every(id));
+  assert(!record.relatedProcedureIds.includes(record.id),`Self-related candidate: ${record.id}`);
+  if(record.relatedObligationIds!==undefined)assert(Array.isArray(record.relatedObligationIds)&&unique(record.relatedObligationIds)&&record.relatedObligationIds.every(id),`Invalid obligation references: ${record.id}`);
   assert.equal(record.contractStatus,"pending-complete-contract");
   assert(["not-mapped","partially-mapped"].includes(record.implementationStatus));
   for(const field of ["behavioralEvidence","workflowEvidence"])assert(Array.isArray(record[field]));
@@ -82,6 +84,24 @@ for(const record of inventory.procedures) {
 }
 const unresolved=[...new Set(inventory.procedures.flatMap(r=>r.relatedProcedureIds))].filter(id=>!ids.has(id)).sort();
 assert.deepEqual(inventory.unenumeratedRelatedIds,unresolved,"Keep known related-ID gaps explicit.");
+// Open source/workflow questions are not procedures or completed denominator units.
+assert(Array.isArray(inventory.openObligations)&&unique(inventory.openObligations.map(o=>o.id)));
+const obligationIds=new Set(inventory.openObligations.map(o=>o.id));
+for(const record of inventory.procedures)for(const related of record.relatedObligationIds??[])assert(obligationIds.has(related),`Unknown obligation: ${record.id} / ${related}`);
+for(const obligation of inventory.openObligations) {
+  assert(id(obligation.id)&&!ids.has(obligation.id),`Invalid/procedure-overlapping obligation: ${obligation.id}`);
+  assert(["unresolved-source","shared-lifecycle"].includes(obligation.kind)&&obligation.status==="open",`Invalid open obligation kind/state: ${obligation.id}`);
+  assert(text(obligation.summary)&&text(obligation.limits),`Missing obligation bounds: ${obligation.id}`);
+  assert.equal(obligation.source.publication,manifest.source.id);
+  assert(pages(obligation.source.pdfPages)&&obligation.source.pdfPages.every(n=>allowedPages.has(n)),`Invalid obligation locator: ${obligation.id}`);
+  if(obligation.source.printedPages!==null)assert(pages(obligation.source.printedPages),`Invalid obligation printed locator: ${obligation.id}`);
+  assert(text(obligation.review.author)&&text(obligation.review.scope),`Missing obligation review bounds: ${obligation.id}`);
+  assert(["author-candidate","bounded-locator-and-content-review"].includes(obligation.review.status));
+  if(obligation.review.status!=="author-candidate")assert(text(obligation.review.independentChecker));
+  const affected=inventory.procedures.filter(r=>r.relatedObligationIds?.includes(obligation.id)).map(r=>r.id).sort();
+  assert(affected.length>0,`Unreferenced obligation: ${obligation.id}`);
+  assert.deepEqual(obligation.affectedCandidateIds,affected,`Keep obligation backreferences exact and sorted: ${obligation.id}`);
+}
 assert(Array.isArray(inventory.sourceConflicts)&&unique(inventory.sourceConflicts.map(c=>c.id)));
 for(const conflict of inventory.sourceConflicts) {
   assert(id(conflict.id)&&conflict.status==="unresolved"&&text(conflict.limits));
@@ -93,4 +113,4 @@ for(const conflict of inventory.sourceConflicts) {
   }
   assert(Array.isArray(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.length>0&&unique(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.every(id=>ids.has(id)));
 }
-console.log(`Checked ${ids.size} unfrozen inventory candidates and scoped reference paths; ${unresolved.length} related IDs await enumeration. Links establish neither execution nor signoff. No coverage percentage or runtime approval inferred.`);
+console.log(`Checked ${ids.size} unfrozen inventory candidates and scoped reference paths; ${unresolved.length} undeclared related procedure IDs and ${obligationIds.size} open source/workflow obligations. Links establish neither execution nor signoff. No coverage percentage or runtime approval inferred.`);
