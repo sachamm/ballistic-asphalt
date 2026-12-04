@@ -12,8 +12,10 @@ original encounter/scene and removes the created documents. Never use a campaign
 world. Run from a clean task worktree with its source installed in the isolated
 runtime and GM/player clients already joined through separate loopback hostnames.
 
-Provide `BA_PLAYWRIGHT_MODULE` as the local Playwright module path and
-`BA_BENCHMARK_CDP_URL` as that task browser's loopback CDP address, then run:
+Provide `BA_PLAYWRIGHT_MODULE` as the local Playwright module path,
+`BA_BENCHMARK_CDP_URL` as that task browser's loopback CDP address and
+`BA_BENCHMARK_PACKAGE` as an identified ZIP built from the same clean commit as
+the benchmark harness, then run:
 
 ```powershell
 node scripts/benchmark-foundry-movement.mjs ba-p0-lab
@@ -58,6 +60,55 @@ checked by reducing the source permission to observer after timing; fixtures are
 then removed. Owner/GM timings and observer rejection do not certify secrecy:
 this is the explicit public-information alpha. The future permission-filtered
 shared result contract and private modes remain separate P0/P2 obligations.
+
+## Format 2 evidence protocol
+
+The format-2 harness verifies the package and matching source through the existing
+archive checker. Its harness, source-fixture and inert-checker bytes must match
+that pinned source archive. Both loopback clients must use the same server port
+and protocol. Each reload disables browser HTTP caching and rejects a controlling
+service worker, then restores normal caching before warm-ups. Every system asset
+is fetched with redirects disallowed and compared to the archive on both origins
+before fixtures and after cleanup. These are observed byte-check windows; they
+do not fence mid-run changes or prove arbitrary future cache behavior.
+
+Each audience/fixture group retains the exact JSON string hashed for the full
+normalized snapshot and complete payload, including Token/phase identity, in
+production collection order. It also retains source-fixture JSON and the observed
+plan JSON/hash. The producer parses and reruns that input before timing, comparing
+the observed result, then checks that measured inputs remain unchanged. This is
+characterization agreement, not an independently derived rule oracle. The meaning
+of the normalized hash is expanded from older projected-payload records; do not
+compare hashes across formats as if their inputs were identical.
+For each size the public GM and owner fixture, normalized input and observed plan
+must agree exactly. Created scene/Actor/Token identities are retained with typed
+links to their measurement groups; they are not inferred from display names.
+
+An explicit incomplete attempt is written before package preflight so an early
+failure cannot leave an earlier success labeled as the new result. Completion
+requires both client baselines and cleanup, zero recorded page errors, served-byte
+postchecks and a final clean-HEAD/source-hash check. Original Actor JSON, encounter,
+viewed/active scene and pause state are compared; created IDs and preview/global
+cleanup are checked separately. This does not certify recovery from killing the
+benchmark process or restoring arbitrary open-sheet/browser state.
+Cleanup observations are attempted for both established baselines even after a
+timing, setup or served-byte failure. Partial created IDs and separate cleanup
+errors are retained; a cleanup error cannot replace the original measured failure.
+
+Validate a retained format-2 result with:
+
+```powershell
+node scripts/check-movement-benchmark.mjs dist/benchmarks/browser-movement.json
+```
+
+The checker reads only the explicitly supplied JSON file. It independently checks
+hashes, file/role/mode identities, raw sample counts, nearest-rank statistics and
+recorded completion/cleanup limits. It never follows result-linked paths/URLs,
+imports recorded code, runs the planner or evaluates recorded content. Passing
+it proves internal evidence consistency; replay agreement and cleanup remain
+producer observations to review against the identified harness and artifacts.
+The protocol adds no cold-cache, requester-projection, renderer/network or full
+P0 acceptance claim. Historical runs below keep their original evidence limits.
 
 `gatherVehicleMove` and `drawVehicleMovePreview` expose existing adapter stages for
 measurement. Their composition preserves the existing prepared result and preview
