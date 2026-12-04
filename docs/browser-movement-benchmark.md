@@ -43,6 +43,8 @@ production replacement/destruction path. A browser frame is awaited outside the
 CPU measurement, preventing graphics accumulation without claiming display time.
 The measured page is brought to the foreground and its visible state recorded;
 hidden pages or frame waits exceeding two seconds fail the run.
+The reference viewport is explicitly set to 1280 × 900 for both clients and
+checked after each measurement group.
 
 Raw ignored output `dist/benchmarks/browser-movement.json` pins source commit,
 completion/failure status, hardware/OS/Node/browser/Foundry, sample counts,
@@ -58,3 +60,32 @@ measurement. Their composition preserves the existing prepared result and previe
 gates. Gathered contexts retain document references, not P2 immutable plans or
 durable receipts. Source conformance, asynchronously conflicting reads and full
 renderer/network budgets remain outside these measurements.
+
+## Initial measured run
+
+Clean commit `d1e71f968a939c2fc1d29127b0334b898f6433cd` completed all four
+GM/owner fixture groups: seven operation/input modes each, with 200 samples and
+twenty warm-ups. Foundry 14.370, Chromium 159.0.8154.6, Node 24.22.3,
+Windows 10.0.26300, i7-14700KF (28 logical CPUs), 34,117,865,472 bytes of RAM.
+Its measured viewport was 764 × 429. This first run records that actual size;
+the harness subsequently sets the reference viewport explicitly. The initial
+complete raw file is retained as
+`dist/benchmarks/browser-movement-d1e71f9-764x429.json`.
+
+| Fixture | Worst GM/owner pure plan/preview-result p95 | Worst full-preview CPU p95 | Gather p95 | Graphic submission p95 |
+| --- | --- | --- | --- | --- |
+| 12 vehicles / 100 hazards | 2.5ms | 2.4ms | 0.1ms | 0.1ms |
+| 48 vehicles / 400 hazards | 9.0ms | 9.1ms | 0.2ms | 0.1ms |
+
+Sub-0.1ms observations are limited by browser timer precision; zero-valued
+samples do not mean no work occurred. GM/owner normalized snapshot hashes match
+within each fixture. Observer admission rejects for both fixture sizes. Both
+clients returned to the active/viewed Practice arena with the original encounter,
+no benchmark Actors/Scenes/global state and no preview graphic remaining.
+Raw task cleanup evidence: `browser-movement-cleanup.json`.
+
+All 87 installed files matched the actual package; matching source, GPL notices
+and archive checks passed. Internal system ZIP SHA-256:
+`a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734`.
+These CPU observations do not establish full P0 timing, permission-projection,
+frame presentation, network or source-conformance acceptance.

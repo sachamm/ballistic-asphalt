@@ -15,11 +15,13 @@ const commit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"})
 if(execFileSync("git",["status","--porcelain"],{cwd:root,encoding:"utf8"}).trim())throw new Error("Commit the measured source first.");
 const {chromium}=createRequire(import.meta.url)(playwright),browser=await chromium.connectOverCDP(cdp);
 const pages=browser.contexts()[0].pages(),gm=pages.find(p=>new URL(p.url()).hostname==="127.0.0.1"),player=pages.find(p=>new URL(p.url()).hostname==="localhost");
-const result={commit,completed:false,browser:browser.version(),node:process.version,os:release(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,memoryBytes:totalmem(),warmups:20,samples:200,percentiles:"nearest rank",runs:[],scope:"Public legacy-alpha browser characterization. No private projection, full renderer/GPU timing, network latency or rules-conformance claim."};
+const referenceViewport={width:1280,height:900};
+const result={commit,completed:false,browser:browser.version(),node:process.version,os:release(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,memoryBytes:totalmem(),referenceViewport,warmups:20,samples:200,percentiles:"nearest rank",runs:[],scope:"Public legacy-alpha browser characterization. No private projection, full renderer/GPU timing, network latency or rules-conformance claim."};
 const output=new URL("../dist/benchmarks/browser-movement.json",import.meta.url);await mkdir(new URL("./",output),{recursive:true});
 try {
   if(!gm||!player)throw new Error("Join separate loopback GM and player clients first.");
   for(const [page,isGM]of [[gm,true],[player,false]]) {
+    await page.setViewportSize(referenceViewport);
     await page.reload();await page.waitForFunction(()=>globalThis.game?.ready,null,{timeout:30000});
     const identity=await page.evaluate(()=>({world:game.world.id,system:game.system.id,gm:game.user.isGM,userId:game.user.id,version:game.version,sceneId:canvas.scene?.id,activeSceneId:game.scenes.active?.id}));
     if(identity.world!==world||identity.system!=="ballistic-asphalt"||identity.gm!==isGM)throw new Error("Unexpected benchmark client identity.");
@@ -66,6 +68,7 @@ try {
           clearPreview();return {runs,snapshotSha256,counts:{vehicles:1+snapshot.obstacles.length,hazards:snapshot.zones.length},viewport:[innerWidth,innerHeight],visibility:document.visibilityState,cache:"No movement application cache. Fresh/reused applies only to normalized-plan/preview inputs; other operations always read current documents or reuse the same prepared graphic input. Foundry document/browser caches remain warm."};
         },{fixture,payload:spec.payload,audience});
         if(measured.counts.vehicles!==counts.vehicles||measured.counts.hazards!==counts.hazards)throw new Error("Fixture count mismatch");
+        if(measured.viewport[0]!==referenceViewport.width||measured.viewport[1]!==referenceViewport.height)throw new Error("Reference viewport changed");
         result.runs.push({...counts,specSha256,...measured});await writeFile(output,JSON.stringify(result,null,2)+"\n");console.log(JSON.stringify({counts,audience,snapshotSha256:measured.snapshotSha256,timings:measured.runs.map(({samplesMilliseconds,...r})=>r)}));
       }
       const denial=await gm.evaluate(async({actorUuid,playerId})=>{const a=await fromUuid(actorUuid);await a.update({[`ownership.${playerId}`]:2});return a.uuid;},{...fixture,playerId:result.playerId});
