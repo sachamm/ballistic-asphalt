@@ -2,7 +2,7 @@ import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs"
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
-import { controlRequirement,controlCheck, crashResult, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
+import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
@@ -367,7 +367,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     }
     const old = actor.system.turnState.crash;
     if (!old || crash.total >= old.total) {
-      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: travelHeading ?? 0,direction: (await roll("1d6")).total <= 3 ? -1 : 1,remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
+      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: travelHeading ?? 0,...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
     }
@@ -850,7 +850,7 @@ async function updateTires(actor,tires,state,heading) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const person=vehicleDriver(actor,state);
     const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,direction:(await roll("1d6")).total<=3?-1:1,remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
+    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }

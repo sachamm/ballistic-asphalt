@@ -1983,10 +1983,14 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
+          10,
+          12,
           17,
           18
         ],
         "printedPages": [
+          10,
+          12,
           17,
           18
         ]
@@ -2005,11 +2009,13 @@
       },
       "knownDecisions": [],
       "knownRandomness": [
-        "Actual 2d6 for the crash classification; required follow-up rolls are distinct."
+        "Actual 2d6 for the crash classification; required follow-up rolls are distinct.",
+        "A new plain table-one skid without a fishtail component uses no random direction selector; the actual crash classification still uses two d6."
       ],
       "knownEffects": [
         "Add effective difficulty minus three and the speed modifier, then subtract the applicable driver skill.",
-        "Maneuver losses use table one; hazard losses use table two."
+        "Maneuver losses use table one; hazard losses use table two.",
+        "The implementation omits an unused direction field on newly selected plain skid queues; retained historical queues keep their stored fields."
       ],
       "unresolved": [
         "Only selected mechanical fields/bands have source fixtures; table-two totals below one, modifier entitlement and full geometric outcomes remain open.",
@@ -2020,22 +2026,33 @@
       "implementationRefs": [
         {
           "path": "module/rules/handling.mjs",
-          "scope": "crashResult",
+          "scope": "crashResult and isPlainSkid classification for the selected no-direction case.",
           "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Control-loss and retained wheel-loss queue producers omit only the unused plain-skid direction draw.",
+          "limits": "No new direction entitlement, wheel-loss trigger, geometry, timing, journal or historical replay certification."
         }
       ],
       "behavioralEvidence": [
         {
           "kind": "bounded-source-oracle",
           "path": "tests/classic-crash-oracle.test.mjs",
-          "scope": "Selected table-one fields, table-two bands and nine modifier arithmetic samples.",
-          "limits": "Table-two below-one totals, modifier entitlement, geometry and timing remain open."
+          "scope": "Selected table-one fields, table-two bands and nine modifier arithmetic samples. Four additional source-reviewed plain-skid cases isolate the no-direction-selector domain.",
+          "limits": "Table-two below-one totals, modifier entitlement, geometry and timing remain open. Other crash-direction entitlement remains open."
         },
         {
           "kind": "mocked-workflow",
           "path": "tests/crash-workflow.test.mjs",
           "scope": "Selected saved crash outcomes and retained historical fields.",
           "limits": "Mocked adapter behavior; fixed queues are not ordinary dice evidence."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/skid-direction-workflow.test.mjs",
+          "scope": "Four source-reviewed fixed maneuver outcomes consume only their queue-classification dice; a retained wheel-loss adapter case checks the same omission and replacement of an old direction field.",
+          "limits": "Fixed dice are test vectors. The wheel-loss trigger is characterization, not certification of timing, family eligibility or D6 entitlement. No physical continuation or ordinary-play claim."
         }
       ],
       "workflowEvidence": [

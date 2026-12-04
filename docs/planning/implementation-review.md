@@ -430,3 +430,20 @@ stayed unchanged. All 89 archive files matched the identified package and source
 This closes the magazine increment's integration gate, without closing broader
 P0/P3, recovery, ordinary-play or accessibility requirements. See
 [the record](../sheet-verification.md#unsubmitted-magazine-choices).
+
+## Plain-skid source and queue review
+
+Independent source review approved the four fixed vectors before runtime changes:
+90 mph, handling minus six, D1 and skill zero require no control die; modifier
+arithmetic gives the selected table-one plain skids with only their 2d6
+classification. Field omission is an implementation choice. The wheel-loss case
+remains adapter characterization; no broader trigger, geometry, timing, physical
+continuation or other direction entitlement was promoted.
+
+Engineering review approved the shared plain-skid predicate and both queue sites.
+It checked fishtail composition occurs before the predicate, other selector/vault
+draw order is unchanged, ForcedReplacement removes obsolete fields on a newly
+selected replacement, and retained historical follow-ups keep their direction.
+Five new workflow cases failed the old extra-die behavior and now pass. Source
+facts/mappings remain partial at 69 candidates and twenty known related-ID gaps.
+Identified archive/ordinary-dice/persistence checks remain the integration gate.

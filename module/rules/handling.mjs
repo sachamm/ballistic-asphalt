@@ -59,6 +59,10 @@ export function damageHazard(damage) {
   return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
 }
 
+// A plain skid follows its prior travel path. Other kinds keep their existing
+// direction handling; this predicate does not establish their full entitlement.
+export function isPlainSkid(crash) {return crash.kind==="skid"&&!crash.fishtail;}
+
 export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modifier = 0 }) {
   finite(table, "Crash table", { min: 1, max: 2, integer: true });
   finite(dice, "Crash roll", { min: 2, max: 12, integer: true });

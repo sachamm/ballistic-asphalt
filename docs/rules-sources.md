@@ -1,5 +1,23 @@
 # Rule sources and provenance
 
+## Plain-skid direction selector, December 4, 2026
+
+The selected `classic-2014` PDF hash recorded below, printed/PDF pp. 10, 12 and 17,
+supports four queue-only vectors in
+`tests/fixtures/classic-2014-skid-direction.mjs`. Independent review checked them
+before production changes. At 90 mph, handling minus six and a D1 bend, control
+loss is automatic. Speed plus two cancels difficulty minus three, giving crash
+totals two/four/six/eight for the selected dice pairs. Each is a plain skid along
+the prior path, with no random direction selector.
+
+Both queue producers now skip that unused die only for a skid without a fishtail
+component. Other directions keep their existing alpha behavior without new source
+approval. Omitting the unused field is an implementation representation; retained
+historical queues keep their stored fields, while newly selected replacements
+use the new shape. Wheel-loss triggers, geometry, timing, physical continuation
+dice and deterministic replay remain separate. See
+[the audit](rule-audit.md#plain-skid-direction-selector).
+
 ## Selected ramplate contact audit, December 4, 2026
 
 The selected `classic-2014` PDF hash recorded below, printed/PDF pp. 18, 51 and

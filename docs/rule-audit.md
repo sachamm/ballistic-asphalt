@@ -236,6 +236,34 @@ explicit fixed-input continuation probe, not ordinary-play evidence. Original
 records, pose and encounter state were restored. Raw task evidence:
 `crash-live-results.json`.
 
+## Plain-skid direction selector
+
+P. 17's selected plain skid outcomes follow the prior travel path. The current
+resolver never reads their direction property, yet both control-loss and wheel-loss
+queue producers previously allocated a random side with one d6. Independent source
+review approved four vectors before correction: at 90 mph/handling minus six/D1,
+the printed control cell requires no die and the crash modifiers cancel. Fixed
+2d6 pairs give totals two/four/six/eight and distances quarter/half/three-quarter/
+one inch. These are queue-only expectations, not physical-continuation transcripts.
+
+The shared pure `isPlainSkid` predicate excludes skids with a fishtail component.
+Both producers now omit only the plain skid's unused direction draw. Fishtail
+composition, other kinds, vault-distance draws and their ordering retain the
+existing alpha policy; their complete direction entitlement is not newly approved.
+The new queue omits an unused field as an implementation choice. Existing
+ForcedReplacement clears an obsolete direction when selecting a new replacement;
+retained historical queues and their spread follow-ups preserve their fields.
+New random transcripts change intentionally; old outcomes are not rerolled and
+no deterministic replay or P2 journal guarantee is introduced.
+
+All five new mocked queue cases reproduced the old extra d6 before correction.
+Four use independently checked fixed source vectors; the wheel-loss case is
+explicit adapter characterization, without certifying its trigger, timing, family
+or D6 entitlement. A separate pure oracle checks the selected domain, the existing
+table-two composition retains its direction draw, and the historical queue probe
+retains its recorded direction. Exact-archive ordinary-dice and persisted-queue
+checks remain required before integration.
+
 ## Braking and declaration bookkeeping
 
 The source reviewer approved all printed 15–45 mph difficulty/tire expressions

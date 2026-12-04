@@ -27,5 +27,5 @@ test("a newly generated severe skid retains the source-defined minor followup sl
 test("a historical queued skid without explicit followup slowdown retains its serialized alpha behavior",async()=>{
   const pilot=driver("Pilot"),car=vehicle("Legacy pending skid",pilot);game.actors.push(pilot,car);const counter=token(car,0,400,0);canvas.scene=scene;await command("start");car.system.speed=60;
   car.system.turnState.crash={kind:"skid",total:7,distance:1,deceleration:20,tireDamage:"2",firePenalty:null,followup:0.5,travelHeading:0,direction:1};
-  await command("crash",car,{tokenUuid:counter.uuid});assert.equal(car.system.turnState.crash.deceleration,0);
+  await command("crash",car,{tokenUuid:counter.uuid});assert.equal(car.system.turnState.crash.deceleration,0);assert.equal(car.system.turnState.crash.direction,1);
 });
