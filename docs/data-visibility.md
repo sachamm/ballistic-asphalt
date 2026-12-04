@@ -65,3 +65,8 @@ displayed by a particular sheet. Owners retain broader document editing rights;
 this remains trusted-owner play. Per-field write admission, synthetic Actor and
 import delivery, tombstones, archive retention and migration checkpoints still
 need executable verification before P2 acceptance.
+
+The [persisted receipt experiment](receipt-storage-experiment.md) confirms that
+the new public probe journal and target receipts also reach a player after
+reconnect. They contain public synthetic data only. This closes a specific
+delivery observation without adding a private-store claim.

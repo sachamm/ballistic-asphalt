@@ -86,3 +86,16 @@ handling through the generic equipment refresh. Collision preflight now precedes
 that refresh. The regression includes a stale equipment bonus and verifies zero
 dice, zero writes and identical participant/setting state. The reviewer approved
 the corrected increment and independently reran 321 focused tests successfully.
+
+## Persisted receipt experiment review
+
+The engineering reviewer found and approved corrections for canceled target and
+journal updates being treated as successful, unknown journal statuses/structures,
+malformed existing receipts, inherited path traversal and replacement of intent
+under the same journal identity. Its independent run passed 22 experiment tests;
+a subsequent repeated-target case also passes. The retry-counter defect was
+explicitly invalidated and the actual six-case measurement rerun with zero
+ordinary-retry writes. Real Foundry canceled-update hooks and a final six-case
+adapter run passed. See [storage evidence](../receipt-storage-experiment.md).
+Approval is limited to P0; it supplies no runtime recovery, CAS, private storage,
+cross-document atomicity or cross-reload fencing guarantee.

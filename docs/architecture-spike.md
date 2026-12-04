@@ -151,3 +151,9 @@ broader browser/AT matrix, complete partial-render/delayed-preparation matrix,
 full operation performance measurements and independent conformance fixtures
 remain open. Record results before closing P0 or promoting the persistence
 candidate into runtime.
+
+The subsequent [persisted receipt experiment](receipt-storage-experiment.md)
+exercises real Actor, embedded-Item and Token updates, a public JSON-text journal,
+uncertain acknowledgments, restart/reconnect and actual canceled-update hooks.
+It closes specific storage observations and exposes the dotted-key encoding
+issue; it does not connect the candidate to gameplay or close the remaining gates.
