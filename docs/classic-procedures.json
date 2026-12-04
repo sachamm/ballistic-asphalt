@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-timing-maneuvers-3",
+    "id": "selected-contact-terrain-4",
     "pdfPages": [
       5,
       6,
@@ -25,18 +25,22 @@
       13,
       14,
       15,
+      16,
       17,
       18,
       19,
       20,
       21,
+      22,
+      23,
+      24,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added as author candidates; full movement-chapter and book enumeration remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -4104,6 +4108,2268 @@
         "terrain.road-condition-modifiers"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.jump-launch",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          15,
+          16
+        ],
+        "printedPages": [
+          15,
+          16
+        ]
+      },
+      "summary": "Determine whether a slope launches a vehicle and its nominal airborne distance.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Approach and takeoff speed within the movement rules."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "For a 20–40 degree takeoff, nominal flight is fifteen feet for each ten mph above twenty; a 30 mph takeoff therefore gives fifteen feet.",
+        "Angles 15–19 or 41–45 degrees halve that distance. Slopes outside 15–45 degrees do not launch a jump."
+      ],
+      "unresolved": [
+        "Intermediate speed/angle domains, minimum useful launch speed, exact geometry and forward-distance quantization need the complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.jump-landing",
+        "terrain.fall-flight-and-impact",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.jump-landing",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Apply the landing hazard and tire checks after a jump.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One d6 per tire other than a solid tire."
+      ],
+      "knownEffects": [
+        "Landing difficulty starts at D1 and increases by one for each complete thirty feet of flight. A downward landing slope reduces it by one; an upward slope increases it by one.",
+        "Each eligible tire loses one point on its own result one, two or three."
+      ],
+      "unresolved": [
+        "Landing order, qualifying slope geometry, modified-difficulty floor and interactions with damaged/paired tires need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.jump-launch",
+        "handling.control-threshold",
+        "handling.tire-wheel-loss"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.fall-flight-and-impact",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Track a falling vehicle from complete ground departure through impact.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "An upward launch uses the jump rules first; lack of ground at the end of flight leads to falling.",
+        "Airborne vehicles cannot accelerate, brake, maneuver or launch another jump. Firing remains possible with a minus-two modifier.",
+        "The printed height/time/damage table spans quarter-inch through four-inch falls. Count elapsed time beginning with the phase in which the last part leaves support; assess impact at the beginning of its first movement phase after landing."
+      ],
+      "unresolved": [
+        "The full sixteen-row numeric oracle, nonlisted heights, impact damage application and movement/landing phase ordering remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.jump-launch",
+        "collision.damage-exchange",
+        "movement.phase-distance",
+        "combat.airborne-fire-modifier"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "geometry.family-support-corners",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Represent the support points used by edge-loss procedures.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A cycle uses front and rear midpoint support corners. A trike uses one centered corner at its single-wheel end and two at the other end; reversed trikes swap those ends."
+      ],
+      "unresolved": [
+        "These support points are not an approved full counter/footprint or contact model. Map their family-specific triggers before sharing car edge logic."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.unsupported-corner",
+        "terrain.side-over-edge",
+        "terrain.end-over-edge"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "terrain.unsupported-corner",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Apply temporary consequences while one support corner hangs over an edge.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "One unsupported corner invokes the effects of losing all tires at that corner. The associated penalties are removed when that corner regains ground support."
+      ],
+      "unresolved": [
+        "Which already-generated crash consequences survive restored support, and the exact restoration timing, need source interpretation."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "geometry.family-support-corners",
+        "handling.tire-wheel-loss"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.side-over-edge",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Resolve two unsupported corners on one lateral side.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "A control check; a later ignition d6 on the failed-control branch."
+      ],
+      "knownEffects": [
+        "On successful control, assess underbody collision damage without tipping; the vehicle slows by thirty mph each turn and generally needs external recovery.",
+        "On failed control, retain original speed and turn over one body face per movement phase. Landing damages the face that strikes, or each tire if upright. Set handling to minus six and check control at original speed: regained control stops the vehicle, otherwise normal rolling continues.",
+        "The failed-control landing branch ignites on a d6 result four through six."
+      ],
+      "unresolved": [
+        "Impact arithmetic, exact supported-edge geometry, recovery authority and interactions with existing forced motion remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "geometry.family-support-corners",
+        "handling.control-threshold",
+        "handling.rollover-continuation",
+        "damage.vehicle-fire",
+        "campaign.vehicle-recovery"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.end-over-edge",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          16
+        ],
+        "printedPages": [
+          16
+        ]
+      },
+      "summary": "Resolve unsupported front or rear ends and subsequent landing orientation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Continue at original speed while flipping one face per movement phase through underbody, front, roof and rear.",
+        "After front-first landing, the next phase tips onto the roof for one die damage; rear-first landing tips onto the tires for one die per tire. Thereafter upright travel is normal, while roof-down travel loses thirty mph per turn."
+      ],
+      "unresolved": [
+        "General landing damage, family support-point applicability, remaining movement and exact face timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "geometry.family-support-corners",
+        "terrain.fall-flight-and-impact",
+        "handling.rollover-continuation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-effect-timing",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17
+        ],
+        "printedPages": [
+          17
+        ]
+      },
+      "summary": "Place a selected crash outcome into the appropriate future movement interval.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Apply the selected physical result at the beginning of the next phase in which that vehicle moves. A fishtail can be followed by normal movement.",
+        "A skid uses part of the phase travel and is followed by straight travel in the current facing; a half move limits skid displacement to half an inch.",
+        "Another hazard during a skid or fishtail can cause another control loss for the next moving phase. A vehicle cannot skid twice within one phase."
+      ],
+      "unresolved": [
+        "Zero-speed cases, speed declarations, multiple allowances and interrupts remain full-contract obligations; the existing braking timing question is not resolved here."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-followup",
+        "handling.crash-worst-result",
+        "handling.skid-placement-and-continuation",
+        "movement.braking-declaration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-worst-result",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17
+        ],
+        "printedPages": [
+          17
+        ]
+      },
+      "summary": "Retain only the worse applicable result during ongoing crash resolution.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A new crash-table obligation arising while a result is being resolved does not replace it with a milder outcome."
+      ],
+      "unresolved": [
+        "An approved cross-table severity relation, ties, composed outcomes, timing and history retention are still needed; raw numeric totals alone are not certified ordering."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-followup",
+        "handling.crash-effect-timing"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.crash-aimed-fire-limits",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17
+        ],
+        "printedPages": [
+          17
+        ]
+      },
+      "summary": "Retain a crash outcome’s aimed-fire restriction for the rest of the turn.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The crash result markings impose minus three, minus six or no further aimed fire from that vehicle for the remaining turn."
+      ],
+      "unresolved": [
+        "Stacking, crew scope, automatic/unaimed categories and turn-boundary expiration require the complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-followup",
+        "combat.aimed-fire-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.skid-placement-and-continuation",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17
+        ],
+        "printedPages": [
+          17
+        ]
+      },
+      "summary": "Execute the selected plain skid along its prior travel direction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The four plain skid bands displace quarter, half, three-quarter or one inch without changing facing. Mild/severe outcomes carry their distinct speed, tire and later-skid effects.",
+        "Use the pre-loss travel direction rather than inventing a random side. Complete the permitted remaining straight travel after the skid."
+      ],
+      "unresolved": [
+        "The existing selected numeric oracle does not approve this full geometry/budget/timing procedure; follow-up tire and speed effects must be distinguished from the initial move."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.crash-followup",
+        "handling.crash-effect-timing",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.spinout-and-recovery",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          17,
+          18
+        ],
+        "printedPages": [
+          17,
+          18
+        ]
+      },
+      "summary": "Continue a spin and admit a driver’s recovery attempt.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "driver",
+          "choice": "Attempt a control recovery while spinning."
+        }
+      ],
+      "knownRandomness": [
+        "Initial per-tire d6 damage; random rotation direction only when it is not inherited from an entering fishtail; the attempted recovery control check."
+      ],
+      "knownEffects": [
+        "Spin movement rotates ninety degrees and travels one inch along the pre-loss travel direction per required movement phase. Rotation direction stays consistent.",
+        "Each tire takes one die at spin onset; speed decreases twenty mph each turn and a stopped vehicle stops spinning. A recovery attempt uses handling minus six.",
+        "Recovered forward-facing travel resumes normally. Sideways recovery requires an immediate T-stop, with its stated opportunity to turn into the skid; backward travel above reverse top speed must lose at least five mph each turn until legal."
+      ],
+      "unresolved": [
+        "Attempt timing, high-speed phase budget, side/back orientation tolerances, direction entitlement and interactions with T-stop restrictions need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.fishtail-placement",
+        "handling.control-threshold",
+        "movement.tstop",
+        "movement.reverse-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.rollover-continuation",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          18
+        ],
+        "printedPages": [
+          18
+        ]
+      },
+      "summary": "Advance a rolling vehicle through face impacts and its stopping condition.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "occupant",
+          "choice": "Leave the vehicle during the roll under the applicable exit rules."
+        }
+      ],
+      "knownRandomness": [
+        "One d6 for each stated face/tire impact."
+      ],
+      "knownEffects": [
+        "A rolling car travels sideways at one inch and a quarter revolution per phase in which it moves, while slowing twenty mph each turn. The driver is not in control.",
+        "Each newly struck body face takes one die. At an underbody impact each tire takes one die; once tires are gone the underbody takes the impact instead.",
+        "A stopped upright car or trike can be driven if tires survive at three or more corners. A rolled cycle cannot resume driving."
+      ],
+      "unresolved": [
+        "Family eligibility, exact tire-survival transitions, occupants remaining inside, movement budgets and damage dependencies need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.offroad-roll-damage",
+        "pedestrian.vehicle-exit",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.rollover-ignition",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          18
+        ],
+        "printedPages": [
+          18
+        ]
+      },
+      "summary": "Check the extra ignition condition for the burning-roll crash outcome.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One d6; results four through six ignite."
+      ],
+      "knownEffects": [
+        "The relevant higher crash band uses the ordinary rolling result plus its separate ignition check."
+      ],
+      "unresolved": [
+        "Timing, existing fire, equipment protections and the complete fire procedure remain separate."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.rollover-continuation",
+        "damage.vehicle-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.vault-and-landing",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          18
+        ],
+        "printedPages": [
+          18
+        ]
+      },
+      "summary": "Resolve the vault’s launch, airborne orientation and landing consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Three-die damage to the vaulting tires; one d6 for one-to-six inches of flight; stated landing/rolling damage."
+      ],
+      "knownEffects": [
+        "The vehicle vaults from side or front tires, travels in its prior direction and turns two body faces per inch of flight. A tight bend or hard swerve produces an end-over-end flip.",
+        "Landing applies collision damage at initial speed to the striking face, then continues as the ordinary rolling outcome. Each occupant automatically takes one point; body armor does not protect against that point."
+      ],
+      "unresolved": [
+        "Vaulting tire selection, phase interrupts, exact orientation, landing damage exchange and occupant protection exceptions need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.crash-classification",
+        "handling.rollover-continuation",
+        "terrain.fall-flight-and-impact",
+        "collision.damage-exchange",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.contact-classification",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          18,
+          19,
+          20
+        ],
+        "printedPages": [
+          18,
+          19,
+          20
+        ]
+      },
+      "summary": "Determine collision contact, type and physical versus effective facings.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee or agreed adjudicator",
+          "choice": "Interpret physical clearance where the standardized counters exaggerate actual width."
+        },
+        {
+          "owner": "defending vehicle controller",
+          "choice": "Choose between the two types when contact lies exactly on their boundary."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Counter contact with a fixed object or another counter starts collision resolution, subject to the source’s actual-clearance adjudication.",
+        "The four types use head-on, rear-end, T-bone and sideswipe geometry. Reverse/rolling/special movement can change a collision role without relocating equipment to a different physical facing."
+      ],
+      "unresolved": [
+        "Full diagram-derived angle/contact boundaries, cycle/truck clearances, special-pose effective fronts and exact geometry remain unapproved."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.head-on-resolution",
+        "collision.rear-end-resolution",
+        "collision.tbone-resolution",
+        "collision.sideswipe-resolution",
+        "equipment.ramplate",
+        "collision.contact-episode"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.damage-exchange",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          19
+        ],
+        "printedPages": [
+          19
+        ]
+      },
+      "summary": "Convert one base collision damage roll into the two participants’ damage.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One shared ram-damage roll for the selected collision speed."
+      ],
+      "knownEffects": [
+        "Multiply base damage by a vehicle’s own mass modifier to find damage it inflicts; use the other participant’s modifier for damage it receives.",
+        "The printed example explicitly rounds fractional inflicted damage down. Pedestrians use a one-fifth damage modifier."
+      ],
+      "unresolved": [
+        "Procedure-wide rounding, modifiers, fixed-object caps, armor effects and unsupported collision-speed domains need full contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.ram-dice",
+        "collision.mass-modifier",
+        "collision.fixed-object",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.conforming-placement",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          19,
+          20
+        ],
+        "printedPages": [
+          19,
+          20
+        ]
+      },
+      "summary": "Resolve forced contact-following placement while preserving the driver’s pivot choice.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "controller of the conforming vehicle",
+          "choice": "Select an appropriate pivot corner among the illustrated choices."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The pushed counter pivots about its selected corner as required to end contact during the other vehicle’s movement. On its own movement it uses normal or required crash travel rather than an automatic conforming pivot."
+      ],
+      "unresolved": [
+        "All diagram-derived allowed pivots, contact tolerances, interruptions and chained contacts need original geometric fixtures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.contact-classification",
+        "collision.head-on-resolution",
+        "collision.rear-end-resolution",
+        "collision.tbone-resolution",
+        "collision.sideswipe-resolution"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.contact-episode",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          20
+        ],
+        "printedPages": [
+          20
+        ]
+      },
+      "summary": "Distinguish continuing contact from a new collision event.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Later phases of unbroken contact do not repeat damage or speed adjustment. Hitting another object, including a newly encountered projection, can begin a new collision."
+      ],
+      "unresolved": [
+        "Contact identity is not certified as a simple actor-pair or phase cooldown. Separation/reentry, building features and durable recovery need an explicit event contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.contact-classification",
+        "collision.conforming-placement",
+        "collision.fixed-object"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.head-on-resolution",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          20
+        ],
+        "printedPages": [
+          20
+        ]
+      },
+      "summary": "Resolve the head-on collision’s speed and remaining movement.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Apply damage to both fronts using the sum of speeds. Compute each temporary speed, subtract the smaller from the larger, and leave the slower participant at zero.",
+        "Update movement markers; a still-moving phasing vehicle completes its phase, and the stopped slower participant conforms. Then resolve the optional concussion and required control consequences."
+      ],
+      "unresolved": [
+        "Equal temporary speeds, special physical fronts, movement remaining, rounding order and chained contacts need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.damage-exchange",
+        "collision.temporary-speed",
+        "collision.conforming-placement",
+        "collision.occupant-concussion",
+        "collision.post-impact-control"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.rear-end-resolution",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          20
+        ],
+        "printedPages": [
+          20
+        ]
+      },
+      "summary": "Resolve the rear-end collision’s final speed and phase completion.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Apply front/rear damage using striking speed minus struck speed. Add the two temporary speeds to obtain both vehicles’ new speed.",
+        "The striking vehicle completes movement only when its mass modifier is strictly greater than the struck vehicle’s; then resolve concussion and control consequences."
+      ],
+      "unresolved": [
+        "Eligibility for nonpositive relative speeds, special facings, tie handling and remaining movement need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.damage-exchange",
+        "collision.temporary-speed",
+        "collision.occupant-concussion",
+        "collision.post-impact-control"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.tbone-resolution",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          20,
+          21
+        ],
+        "printedPages": [
+          20,
+          21
+        ]
+      },
+      "summary": "Resolve a crossing impact’s asymmetric speed and movement outcomes.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Apply striker-front and target-side damage using striker speed. The striker’s temporary speed becomes its new speed; the target keeps its speed but may be redirected by conforming movement.",
+        "A still-moving phasing striker finishes its phase. A phasing target finishes only if its mass modifier is strictly greater than the striker’s."
+      ],
+      "unresolved": [
+        "Boundary ownership, remaining movement and special physical poses need complete contracts; the two participants’ speeds are not symmetrically reassigned."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.damage-exchange",
+        "collision.temporary-speed",
+        "collision.conforming-placement",
+        "collision.occupant-concussion",
+        "collision.post-impact-control"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.sideswipe-resolution",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          21
+        ],
+        "printedPages": [
+          21
+        ]
+      },
+      "summary": "Resolve same- or opposite-direction side contact without changing either actual speed.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Use speed difference for same-direction travel or speed sum for opposite-direction travel, divide by four and round upward to five mph to obtain swipe speed.",
+        "Apply side damage using swipe speed. A lighter phasing vehicle completes movement by sliding along the other participant; equal/heavier cases are not granted that completion by this clause.",
+        "Actual vehicle speeds stay unchanged. Required control loss that produces a fishtail sends it away from the impact."
+      ],
+      "unresolved": [
+        "Full contact-angle diagrams, collision-specific hazard rounding/minimum and optional concussion applicability remain contract obligations."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.damage-exchange",
+        "collision.mass-modifier",
+        "collision.post-impact-control",
+        "handling.fishtail-placement",
+        "collision.occupant-concussion"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.post-impact-control",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          20,
+          21
+        ],
+        "printedPages": [
+          20,
+          21
+        ]
+      },
+      "summary": "Apply the collision-specific handling hazard and original-speed control check.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Required control check for each participant."
+      ],
+      "knownEffects": [
+        "Head-on resolution reduces handling by one per ten mph of speed change, rounding up, with at least D1 even when speed is unchanged; check control at original speed. Rear-end and T-bone procedures reference that handling step.",
+        "Sideswipe handling uses its swipe speed and has its own text; actual participant speeds are unchanged."
+      ],
+      "unresolved": [
+        "Do not silently copy the head-on minimum/rounding into every sideswipe domain. Combined concussion-driver hazards and modifier order require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.control-threshold",
+        "handling.crash-classification",
+        "collision.occupant-concussion",
+        "collision.sideswipe-resolution"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.occupant-concussion",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          21,
+          22
+        ],
+        "printedPages": [
+          21,
+          22
+        ]
+      },
+      "summary": "Resolve the optional occupant concussion procedure after a ram.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Explicit optional concussion rule; option contract remains pending.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "group or profile configuration",
+          "choice": "Adopt or omit this explicitly optional rule."
+        }
+      ],
+      "knownRandomness": [
+        "A separate 2d6 check for every occupant."
+      ],
+      "knownEffects": [
+        "The target derives from collision speed change divided by ten, with the printed thirty-five mph example producing four. A T-bone uses the striker’s speed change for both participants.",
+        "A successful total leaves the occupant unaffected. Failure prevents firing and vehicle-control actions for the shortfall in phases, at least through the current turn’s end.",
+        "Safety seats, impact armor and roll cages each provide their stated plus-one contribution. A stunned driver adds D2 to the collision hazard."
+      ],
+      "unresolved": [
+        "Eligibility/stacking dependencies, exact expiration, occupant discovery and treatment of collision types with unchanged speed need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.head-on-resolution",
+        "collision.rear-end-resolution",
+        "collision.tbone-resolution",
+        "collision.sideswipe-resolution",
+        "collision.post-impact-control",
+        "equipment.safety-seat",
+        "equipment.impact-armor",
+        "equipment.roll-cage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.fixed-object",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          22
+        ],
+        "printedPages": [
+          22
+        ]
+      },
+      "summary": "Resolve collision with a damage-point-rated fixed object.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The object inflicts as much damage as it takes, capped when it breaks. Classify the collision as head-on or sideswipe and apply the corresponding speed/control/concussion procedure.",
+        "An unbroken/unbreached head-on obstacle stops the vehicle; after destruction its temporary speed becomes its new speed. An unbroken sideswiped object permits the vehicle to finish by sliding along it."
+      ],
+      "unresolved": [
+        "Remaining versus original DP, special damage modifiers, object mass for temporary speed, geometry and partial-wall destruction need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.contact-classification",
+        "collision.damage-exchange",
+        "collision.temporary-speed",
+        "collision.occupant-concussion",
+        "collision.post-impact-control",
+        "damage.building-breach"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.building-breach",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          22
+        ],
+        "printedPages": [
+          22
+        ]
+      },
+      "summary": "Distinguish a narrow wall breach from sufficient vehicle passage.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A typical breach spans a quarter inch. A vehicle must make two breaches to pass through; each quarter-inch wall section inflicts damage up to its own DP."
+      ],
+      "unresolved": [
+        "The full building procedure referenced on page thirty-six, exact opening geometry, allocation/order and reused gaps still require review."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.fixed-object",
+        "terrain.building-map-records",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "collision.debris-and-obstacles",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          22,
+          23
+        ],
+        "printedPages": [
+          22,
+          23
+        ]
+      },
+      "summary": "Coordinate loose road fields, contact consequences and generation triggers.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Debris and larger obstacles share a placement/contact vocabulary but have distinct hazard and repeat-contact rules."
+      ],
+      "unresolved": [
+        "Umbrella grouping is not a frozen denominator unit or a complete source contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.debris-contact",
+        "terrain.debris-generation",
+        "terrain.obstacle-contact",
+        "terrain.obstacle-generation",
+        "pedestrian.obstacle-handling"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "terrain.debris-contact",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          22
+        ],
+        "printedPages": [
+          22
+        ]
+      },
+      "summary": "Apply the once-per-phase loose-debris contact event.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One d6 minus three per tire; printed results one through three cause no tire loss."
+      ],
+      "knownEffects": [
+        "Any counter part first touching an occupied debris square triggers the event. Multiple debris squares do not add more debris hits in that phase; beginning the phase on debris does not trigger another event.",
+        "The field affects every tire and creates a D1 hazard. A half-inch by quarter-inch counter can mark one or two occupied road squares."
+      ],
+      "unresolved": [
+        "Exact occupied-square geometry, family tire sets, reentry and phase/event persistence require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.control-threshold",
+        "handling.tire-wheel-loss",
+        "terrain.debris-generation",
+        "geometry.tabletop-units"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.debris-generation",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          22
+        ],
+        "printedPages": [
+          22
+        ]
+      },
+      "summary": "Place debris produced by damage or explosion.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "controller or agreed adjudicator",
+          "choice": "Place the selected counter next to the vehicle at the hit location, aligned to the road grid."
+        }
+      ],
+      "knownRandomness": [
+        "Random debris-counter selection; explosion uses five random counters and a physical one-foot drop."
+      ],
+      "knownEffects": [
+        "Ten or more damage in one phase produces debris. Top/underbody damage places it behind; the producing car is not affected until it later drives through.",
+        "Explosion scatter repeats a drop that misses the board or strikes another counter. Debris/obstacles stay until the encounter ends."
+      ],
+      "unresolved": [
+        "Damage aggregation, simultaneous triggers, family applicability and physical-drop digital translation require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.debris-contact",
+        "terrain.obstacle-generation",
+        "scenario.pursuit-debris-scatter",
+        "damage.vehicle-explosion"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.obstacle-contact",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23
+        ],
+        "printedPages": [
+          23
+        ]
+      },
+      "summary": "Resolve contact with each larger loose obstacle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Per-tire debris-equivalent damage dice and a control check as required."
+      ],
+      "knownEffects": [
+        "Use debris-style contact detection and tire damage, but a D3 hazard. More than one obstacle may be hit in the same phase, with a check for each."
+      ],
+      "unresolved": [
+        "Repeated entry to the same obstacle and identity of overlapping fields need explicit interpretation; do not inherit debris’s blanket once-per-phase limit."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.debris-contact",
+        "handling.control-threshold",
+        "terrain.obstacle-generation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.obstacle-generation",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23
+        ],
+        "printedPages": [
+          23
+        ]
+      },
+      "summary": "Generate a larger obstacle from wheel, damage or metal-loss events.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Losing a whole wheel, taking at least twenty damage in one phase or losing one or more metal-armor points produces an obstacle, placed using the debris convention. Tire loss alone is not the whole-wheel trigger.",
+        "A loose obstacle occupies roughly one equipment space; scenario placement/throwing is also possible."
+      ],
+      "unresolved": [
+        "Concurrent trigger deduplication, per-hit versus per-phase aggregation and family applicability need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.obstacle-contact",
+        "terrain.debris-generation",
+        "handling.tire-wheel-loss",
+        "damage.metal-armor"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.obstacle-handling",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23
+        ],
+        "printedPages": [
+          23
+        ]
+      },
+      "summary": "Pick up, carry and put down a movable obstacle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Choose a movable obstacle and its legal pickup/drop positions."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Pickup takes one turn. Carrying limits movement to one square per turn and prevents weapon use. Putting it down takes one turn.",
+        "A typical loose obstacle weighs fifty to one hundred pounds. Fixed terrain such as a pothole cannot be carried."
+      ],
+      "unresolved": [
+        "Turn action timing, occupied-hand/carrying eligibility, interrupted actions and multi-character handling need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.obstacle-contact",
+        "pedestrian.movement",
+        "pedestrian.weapon-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.offroad-driving",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23,
+          24
+        ],
+        "printedPages": [
+          23,
+          24
+        ]
+      },
+      "summary": "Coordinate off-road modifiers, environment contacts and family exceptions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Off-road maneuvers add D1; this additional difficulty does not apply to hazards. Crash-table totals receive minus three."
+      ],
+      "unresolved": [
+        "This umbrella does not certify full family support or combine every named terrain modifier without a contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-handling-class",
+        "terrain.offroad-turn-damage",
+        "terrain.offroad-feature-contact",
+        "terrain.ditch-crossing",
+        "terrain.water-travel",
+        "handling.offroad-roll-damage",
+        "terrain.road-condition-modifiers"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "terrain.offroad-handling-class",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23
+        ],
+        "printedPages": [
+          23
+        ]
+      },
+      "summary": "Apply off-road handling-class and tire/suspension eligibility.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Without the relevant modification, cycles lose two HC, trikes lose one, and four-/six-wheel cars lose three. Radial tires do not provide their handling bonus off-road.",
+        "The referenced off-road suspension is available to four-/six-wheel vehicles; cycles/trikes have separate clearance exceptions in the damage procedure."
+      ],
+      "unresolved": [
+        "Suspension/tire eligibility, present versus designed components and restoration on leaving terrain need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "terrain.offroad-turn-damage",
+        "construction.offroad-suspension",
+        "construction.tire-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.offroad-turn-damage",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23
+        ],
+        "printedPages": [
+          23
+        ]
+      },
+      "summary": "Resolve periodic tire/underbody shocks during qualifying off-road travel.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "A 2d6 shock check per required trial; random tire selection when the sum is four or five."
+      ],
+      "knownEffects": [
+        "At turn start, a standard car/pickup/van off-road above ten mph checks once; above thirty mph checks twice, above fifty three times, continuing that progression.",
+        "Totals two/three inflict one underbody point; four/five inflict one point on a randomly chosen tire. After underbody armor is gone, this procedure does not damage internal components.",
+        "Solid/off-road tires avoid this tire damage. Off-road suspension and all cycles/trikes avoid this underbody damage."
+      ],
+      "unresolved": [
+        "The standard-vehicle domain, exact trial progression, random tire population, phase ordering and damaged suspension need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "terrain.offroad-handling-class",
+        "handling.tire-wheel-loss",
+        "construction.offroad-suspension",
+        "construction.tire-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.offroad-feature-contact",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23,
+          24
+        ],
+        "printedPages": [
+          23,
+          24
+        ]
+      },
+      "summary": "Classify natural off-road features and their collision properties.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee or scenario designer",
+          "choice": "Specify feature size, hazard/DP and appropriate fixed-versus-loose treatment."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Grass/open fields add no terrain penalty beyond ordinary off-road travel. Small trees can be D2/D3 hazards; larger ones are fixed barriers with eight to twenty DP or more.",
+        "Foot-wide boulders are obstacles. Two-foot boulders can be fixed barriers up to twenty-five DP; a four-foot boulder has at least fifty DP. Sufficient collision damage usually displaces a boulder rather than destroying it."
+      ],
+      "unresolved": [
+        "Unprinted dimensions/DP, the strict displacement threshold, exact positions and scenario authority need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "terrain.obstacle-contact",
+        "collision.fixed-object",
+        "terrain.ditch-crossing"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.ditch-crossing",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Resolve ditch/gully traversal by width, speed and available route.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Use an available ramp or a drivable route down and up a wide gully."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A ditch under two feet wide is D3 at twenty mph or below and D1 above that speed.",
+        "For two-to-four-foot widths, below twenty mph the vehicle falls in and hits the far wall at full speed. Twenty-five through forty mph gives D3; forty-five or above gives D1.",
+        "The text cautions against wider jumps without a ramp; a very wide gully may be traversed down/up its sides unless water prevents it."
+      ],
+      "unresolved": [
+        "The printed two-to-four-foot procedure leaves exact twenty mph unstated. Nonprinted speed/width domains, ramp geometry and the force of the wider-jump caution need explicit interpretation."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.jump-launch",
+        "terrain.fall-flight-and-impact",
+        "collision.fixed-object",
+        "terrain.water-travel"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.water-travel",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Apply water depth, temporary flooding and travel restrictions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One d6 for drying time in hours after recovery from flooding."
+      ],
+      "knownEffects": [
+        "Without off-road suspension the crossing limit is one and a half feet; with it the limit is three feet. Deeper water stops operation as if the plant were destroyed, without actual plant damage.",
+        "Standing water over half a foot creates D2. Ordinary water travel loses five mph per turn per half-foot depth; off-road suspension counts only depth above one and a half feet. Acceleration is needed to offset that loss.",
+        "Maneuvers with original unmodified difficulty above D3 are unavailable in water; permitted maneuvers have no additional water difficulty."
+      ],
+      "unresolved": [
+        "Non-half-foot depths, deceleration timing, interaction with ordinary off-road modifiers, drying eligibility and recovery authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "construction.offroad-suspension",
+        "movement.acceleration-eligibility",
+        "movement.maneuver-difficulty",
+        "campaign.vehicle-recovery"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.dropped-weapon-water-use",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Resolve dropped-weapon effects and backwash while submerged.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One d6 for backwash; on one/two apply a separate one-die-minus-three weapon-damage expression."
+      ],
+      "knownEffects": [
+        "Ordinary oil is ineffective. Burning oil ignites but disperses without useful effect. Spikes and mines are hidden below the water."
+      ],
+      "unresolved": [
+        "Damage floor, weapon availability/ports, per-use aggregation, hidden-data delivery and interaction with depth require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.water-travel",
+        "equipment.dropped-weapons",
+        "damage.record-resources"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.submerged-tire-targeting",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Apply the depth-specific tire targeting restriction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Tires deeper than one foot cannot be selected as targets. Above six inches of water, tire shots take an additional minus two."
+      ],
+      "unresolved": [
+        "Depth measurement, exact boundary eligibility, visibility and modifier stacking need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.water-travel",
+        "combat.aimed-fire-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.offroad-bailout",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Determine the effective impact speed for an off-road vehicle exit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "occupant controller",
+          "choice": "Leave a vehicle or cycle under the applicable exit procedure."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Use a sideswipe comparison whose vehicle speed is thirty mph below the occupant’s actual speed when hitting the ground."
+      ],
+      "unresolved": [
+        "Below-thirty outcomes, airborne exits, protective equipment, geometry and the full exit timing procedure need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.vehicle-exit",
+        "collision.sideswipe-resolution",
+        "terrain.fall-flight-and-impact",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "handling.offroad-roll-damage",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Substitute the off-road face/tire roll damage expression.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die minus two replaces each stated one-die body-face/tire roll impact."
+      ],
+      "knownEffects": [
+        "Off-road rolling reduces both face and tire impacts. This is distinct from the separate off-road travel shock exceptions."
+      ],
+      "unresolved": [
+        "Damage floor, tire/armor protections, exact terrain transition and full rolling eligibility remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.rollover-continuation",
+        "terrain.offroad-driving",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.movement",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Locate the general per-phase pedestrian travel rule and its character-chapter dependency.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The movement chapter permits pedestrian movement in every phase and states one map square per phase."
+      ],
+      "unresolved": [
+        "Full movement/pace, scale reconciliation, injuries, prone/standing, encumbrance and the referenced character-chapter procedure on page forty-three still need enumeration and a complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "geometry.tabletop-units",
+        "timing.turn-and-phase",
+        "pedestrian.obstacle-handling",
+        "pedestrian.stairs"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -4163,25 +6429,34 @@
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
   "unenumeratedRelatedIds": [
     "campaign.salvage",
+    "campaign.vehicle-recovery",
     "character.campaign-records",
-    "collision.contact-classification",
-    "collision.debris-and-obstacles",
-    "collision.fixed-object",
+    "combat.aimed-fire-eligibility",
+    "combat.airborne-fire-modifier",
     "combat.cover",
     "construction.armor-values",
     "construction.chassis-suspension",
     "construction.electric-performance",
     "construction.loaded-design",
+    "construction.offroad-suspension",
+    "construction.tire-values",
     "construction.weapon-facing-space",
     "damage.armor-penetration",
-    "damage.building-breach",
+    "damage.metal-armor",
+    "damage.occupant-protection",
     "damage.record-resources",
+    "damage.vehicle-explosion",
+    "damage.vehicle-fire",
+    "equipment.dropped-weapons",
     "equipment.electronics-eligibility",
+    "equipment.impact-armor",
+    "equipment.roll-cage",
+    "equipment.safety-seat",
     "family.cycle-workflow",
-    "pedestrian.movement",
     "pedestrian.stairs",
-    "scenario.event-exit",
-    "terrain.offroad-driving"
+    "pedestrian.vehicle-exit",
+    "pedestrian.weapon-eligibility",
+    "scenario.event-exit"
   ],
   "sourceConflicts": [
     {

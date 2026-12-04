@@ -79,16 +79,26 @@ One further ramplate umbrella brought the worksheet to 45 candidates,
 thirteen partially mapped. It covers selected physical-front contact, cargo and
 working-marker facts on pages 18, 51 and 57–58; construction, family eligibility,
 destruction timing, special poses and rounding remain open.
-Another 24 timing, maneuver, handling and road-condition candidates bring the
-current worksheet to 69 entries. All 24 remain unmapped; thirteen earlier records
+Another 24 timing, maneuver, handling and road-condition candidates brought the
+reviewed worksheet to 69 entries. All 24 remain unmapped; thirteen earlier records
 have partial mappings. This batch retains wheel-loss timing, controlled-skid
 phase references, banked drift and driver/gunner interpretation gates. Empty
 known-fact or evidence lists do not establish absence of a rule, choice or die.
+
+A further author pass adds 44 selected jump/fall, crash-continuation, collision,
+debris/obstacle and off-road candidates from pages 15–24, bringing the prepared
+worksheet to 113 entries. All 44 are explicitly `author-candidate`, unmapped and
+without behavioral/workflow evidence; independent original-page review is pending.
+This records new obligations, not 44 new implemented procedures. The pass retains
+the unstated exact-twenty-mph case for a two-to-four-foot ditch and unresolved
+water/off-road modifier interactions rather than inventing a result. Full
+movement-chapter and book enumeration remain incomplete.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Twenty related IDs
+references rather than a verified prerequisite graph. Twenty-nine related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
