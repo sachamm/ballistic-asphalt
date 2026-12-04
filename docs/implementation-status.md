@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,040 tests plus source, installed
+GM/player regressions. The current source passes 1,132 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,14 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Live movement/attack checkpoints](live-action-admission-verification.md) now
+recheck current authority, canonical source identity and the full encounter before
+the measured first effects. The old archive reproduces phase rollback and lost
+same-phase pending damage; twelve held native requests reject without further
+writes/dice, with unlinked synthetic Actor and healthy volley/reload controls.
+This remains local application admission, with mid-volley, general input/read-set,
+persistence races and durable recovery gates open.
 
 [Complete attack admission before handling refresh](attack-admission-verification.md)
 now rejects initially invalid volleys before the derived handling write. The exact

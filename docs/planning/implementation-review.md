@@ -1280,3 +1280,35 @@ They recomputed the guard, control and race observations and both original clien
 cleanup records. Their wording corrections distinguish the reloaded message
 status from report-text readback and asserted probe absence from awaited cleanup
 actions. The corrected evidence retains those boundaries.
+
+## Live authority and encounter checkpoints
+
+Independent engineering and motion/oracle review required full captured encounter
+comparison rather than phase-only checks, fresh requester/current canonical source
+admission and a once-only callback in actual first-effect paths. They identified
+the additional asynchronous firing gap after preparation and preserved later
+volley effects against the command's own pending-damage updates.
+
+Motion/oracle review reproduced omitted-source fallback drift. A private payload
+now pins the captured UUID without changing caller input; both reviewers approved
+the correction and its two behavioral regressions. Ninety-two new checks bring
+the full suite to 1,132 tests; required source and installed-core checks pass.
+
+The exact `c77c3e5` archive has twelve held owner-request windows with no further
+gameplay writes/dice after external changes, four healthy linked controls and an
+unlinked synthetic Actor refresh/reload control. The old archive reproduces phase
+rollback and lost pending damage. The [verification record](../live-action-admission-verification.md)
+distinguishes preceding handling/injected writes from unchanged post-release state,
+retains the failed Token-association fixture and separates adapter authority cases
+from native observations. General read sets, mid-volley effects, handoff, atomicity
+and recovery remain open.
+
+Final independent engineering and motion/oracle evidence review matched both
+archive hashes, all 97 installed runtime files and 261 corresponding source files.
+Both recomputed
+all twelve post-release windows, preceding handling/injected writes, four healthy
+controls, synthetic/base separation, both reload observations, old failures and
+the retained fixture failure. The bounded documentation is approved without
+additional source-conformance or durable-recovery credit. Engineering separately
+confirmed the old pending entry was replaced, rather than relying only on the
+probe's weaker pending-count assertion.
