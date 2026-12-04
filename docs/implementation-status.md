@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 832 tests plus source, installed
+GM/player regressions. The current source passes 836 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -60,6 +60,12 @@ raw values across all four models and stops partial patches against unsupported
 contexts. Exact-archive rejection, unsupported-sheet closing and owner reconnect
 checks pass. Previously coerced/saved values still need historical review; this
 does not complete P2 conversion, recovery or writer admission.
+
+[Legacy vault preflight](vault-preflight-verification.md) now rejects unsupported
+design input before its resolver refreshes handling, moves or rolls. Exact-archive
+owner/GM rejection and native landing/reconnect checks preserve the alpha behavior.
+Source review leaves the landing multiplier and initial-speed capture unresolved;
+no new vault formula, snapshot, mapping or complete contract is inferred.
 
 ## Completion accounting
 

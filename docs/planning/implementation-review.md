@@ -995,3 +995,28 @@ durable recovery, human/AT and complete-plan gates remain open.
 Final independent engineering review recomputed the archive, native/matrix and
 clean schema-audit results and approved the bounded documentation. No inventory
 identity, source-fact, mapping or completion-status promotion occurs here.
+
+## Legacy vault admission and unresolved source contract
+
+Independent original-page review confirmed initial-speed/striking-face instructions
+but did not approve an unqualified own-DM ground formula or queue-creation speed as
+vault-start speed. The proposed new snapshot calculation was therefore not added.
+The original source locator/checksum and remaining obligations are recorded in
+[rules sources](../rules-sources.md#vault-audit-boundary); no inventory promotion
+follows from these bounded findings.
+
+Instead, code `bc89da3` fixes the confirmed engineering ordering defect. Both
+unsupported-design regressions failed before preflight; valid landing/flight
+characterizations preserve existing calculation, queue fields and recorded-mass
+scope. Independent engineering review approved internal input stability and
+nonvault isolation, while retaining the concurrent-edit limitation. The source
+passes 836 tests plus required source/core/prose checks. Its exact archive passes
+two real owner/GM failed requests with no gameplay attempts/dice, one native
+legacy landing, owner reconnect and both-client cleanup. See the
+[scoped evidence](../vault-preflight-verification.md). Full vault rules, earlier
+caller admission, P2, private delivery and human/AT gates remain open.
+
+Final independent source review approved the source/evidence scope wording.
+Independent engineering review approved archive/native evidence and corrected
+reconnect wording to the measured Token Y position, without implying full pose
+comparison. No inventory fields or procedure statuses changed.
