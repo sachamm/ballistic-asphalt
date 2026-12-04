@@ -939,3 +939,34 @@ mapping/evidence, bringing the worksheet to sixteen partial mappings among 356
 unfrozen candidates. Four typed obligations and all complete contracts remain
 open. No source percentage, full timing/batching/immobilization, general migration,
 human/AT result, Classic profile availability or release approval is inferred.
+
+## Recorded ordinary-collision departure mass
+
+Independent source review approved page-19 trip-start retention and the original
+4,001-pound / new 4,000-pound workflow fixture before production changed. The
+explicit GM boundary, positive whole pounds, public metadata and versioned record
+are declared application policies. Vault/fall locators are distinguished and the
+vault consumer remains outside this increment.
+
+Engineering review exposed native ObjectField coercion of malformed values and
+a held-render listener overwriting sibling draft controls; both were corrected
+before code `207adba`. Later review found valid recorded masses bypassed implicit
+design admission through the legacy callback. Two regressions failed before
+`832b3a5` restored eager read-only admission for both participants before dice.
+The final source passes 791 tests, required source/core and external-prose checks.
+
+The final identified 94-file archive includes the guide omitted by the first
+archive. Actual GM entry, canceled persistence, ordinary collision, owner denial,
+both-participant rejection, native error/draft/keyboard checks and owner reconnect
+have separate recorded bounds. The final matrix has 72 unique cells, 240 partial
+and 240 full renders with no errors/failures. Earlier harness failures, synthetic
+notifications and their corrections remain explicit in the
+[scoped evidence](../trip-mass-verification.md). Both clients restore their own
+original Actor/state/scene/pause baselines. Only the existing mass-modifier partial
+mapping gains evidence; complete contracts, coverage denominator, vault lifecycle,
+private delivery, P2, human/AT and full-plan acceptance remain open.
+
+Final independent engineering and accessibility review approved these bounded
+archive/evidence statements. Structural comparison confirmed that only the
+existing mass-modifier record's implementation and evidence fields changed;
+the other 355 records, source facts, identities, statuses and counts are unchanged.

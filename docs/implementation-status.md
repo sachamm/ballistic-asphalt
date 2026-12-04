@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 745 tests plus source, installed
+GM/player regressions. The current source passes 791 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -47,6 +47,13 @@ partial mappings for wheel loss and active suspension. Source-derived expectatio
 adapter regressions and exact-archive native/reconnect checks cover the corrected
 coefficient and active hazard. Timing, batching, immobilization and historical
 migration remain separate; the complete contracts and Classic profile stay open.
+
+Explicit GM [departure-mass recording](trip-mass-verification.md) now preserves
+ordinary-collision modifiers across encounters and later ammunition changes.
+Strict raw-metadata preservation, both-participant preflight, native commands,
+owner reconnect and the final 72-cell archive matrix have bounded evidence.
+Vault association, complete load/trip lifecycle, durable recovery and the
+complete collision contract remain open; the partial-mapping count stays sixteen.
 
 ## Completion accounting
 

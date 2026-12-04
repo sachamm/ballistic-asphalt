@@ -2663,6 +2663,26 @@
           "path": "module/rules/collision.mjs",
           "scope": "damageModifier",
           "limits": "Selected implementation only; no complete-contract, current fidelity or workflow approval is inferred from this path."
+        },
+        {
+          "path": "module/rules/trip-mass.mjs",
+          "scope": "Strict version-one departure record and legacy-or-recorded ordinary-collision mass selection, without recalculating a saved modifier from current ammunition.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
+        },
+        {
+          "path": "module/data-models/records.mjs",
+          "scope": "Raw AnyField preservation of supported and malformed departure metadata across native model export/reconstruction.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "GM between-encounter recording with confirmed readback; eager design and mass admission for both ordinary-collision participants before impact dice.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
+        },
+        {
+          "path": "module/sheets/record-sheet.mjs",
+          "scope": "GM entry with persistent associated validation, session-local draft capture and public recorded/legacy status.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
         }
       ],
       "behavioralEvidence": [
@@ -2670,10 +2690,37 @@
           "kind": "bounded-source-oracle",
           "path": "tests/classic-collision-oracle.test.mjs",
           "scope": "Seven printed mass bands and seven derived extension samples.",
-          "limits": "No pedestrian workflow or persisted trip-start mass contract."
+          "limits": "This scalar-oracle file does not cover pedestrian workflows or persisted trip-start mass; the separate departure-mass evidence below is bounded independently."
+        },
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/trip-mass.test.mjs",
+          "scope": "Independent original 4001-pound frozen / explicit 4000-pound replacement fixture, strict snapshot validation, unsupported preservation and recorded-versus-legacy selection.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/trip-mass-gameplay.test.mjs",
+          "scope": "Recording authority/state/pending guards, confirmed persistence, both-participant preflight including unsupported design, no-dice/no-gameplay-write rejection and ordinary-collision consumers.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified."
         }
       ],
-      "workflowEvidence": [],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/trip-mass-verification.md",
+          "anchor": "ordinary-collision-departure-mass",
+          "scope": "Exact832b3a5 archive: native GM entry/collision/replacement, owner/observer/reconnect and rejected/canceled request bounds, four narrow theme/text cases and final 72-cell rendering matrix.",
+          "limits": "Ordinary collisions only; explicit GM positive-whole-pound boundary is application policy. Complete load/trip lifecycle, family/pedestrian eligibility, vault queues, historical migration, private delivery and durable recovery remain unverified.",
+          "externalArtifacts": [
+            "trip-mass-live-832b3a5-results.json",
+            "internal-832b3a5-install.json",
+            "sheet-matrix-832b3a5-results.json",
+            "matrix-verification-832b3a5.json",
+            "matrix-cleanup-832b3a5.json"
+          ]
+        }
+      ],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
         "status": "bounded-locator-and-content-review",
