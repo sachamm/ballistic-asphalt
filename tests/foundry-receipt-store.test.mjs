@@ -94,3 +94,12 @@ test("P0 repeated target effects advance their own expected state and retain sep
   assert.equal((await replayEffects(store,plan.id)).status,"complete");
   assert.equal(actor.value.system.turnState.spent,2);assert.deepEqual((await store.read("actor")).receipts,["receipt-probe:0","receipt-probe:1"]);
 });
+
+for(const [label,random]of [["one random hole",Array(1)],["two random holes",Array(2)],["unknown array property",Object.assign([],{futureMeaning:true})]])test(`P0 ${label} cannot be saved as a changed or unreadable journal`,async()=>{
+  const {store,plan,journalDocument,actor,token}=fixture(),malformed={...plan,random};
+  await assert.rejects(store.save(plan.id,{status:"prepared",plan:malformed}),TypeError);
+  assert.equal(journalDocument.writes.length,0);assert.equal(actor.writes.length,0);assert.equal(token.writes.length,0);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),undefined);
+  await store.save(plan.id,{status:"prepared",plan});const before=journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal");
+  await assert.rejects(store.save(plan.id,{status:"prepared",plan:malformed}),TypeError);
+  assert.equal(journalDocument.writes.length,1);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),before);assert.deepEqual((await store.load(plan.id)).plan,plan);
+});

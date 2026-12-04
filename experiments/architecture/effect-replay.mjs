@@ -3,13 +3,31 @@
 // A real adapter must prove its private storage and document/receipt semantics.
 const copy=value=>structuredClone(value);
 export function canonical(value) {
-  if(value===null||typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
-  if(typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);
-  if(Array.isArray(value))return `[${value.map(canonical).join(",")}]`;
-  if(value&&Object.getPrototypeOf(value)===Object.prototype)return `{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
-  throw new TypeError("The spike accepts finite JSON state only.");
+  const active=new Set(),invalid=()=>{throw new TypeError("The spike accepts finite JSON state with dense arrays and enumerable data properties only.");};
+  const encode=value=>{
+    if(value===null||typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
+    if(typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);
+    if(!value||typeof value!=="object"||Object.getPrototypeOf(value)!==(Array.isArray(value)?Array.prototype:Object.prototype))invalid();
+    if(active.has(value))invalid();active.add(value);
+    const keys=Reflect.ownKeys(value),entries=[];
+    const data=key=>{const descriptor=Object.getOwnPropertyDescriptor(value,key);if(!descriptor?.enumerable||!Object.hasOwn(descriptor,"value"))invalid();return encode(descriptor.value);};
+    if(Array.isArray(value)) {
+      const length=Object.getOwnPropertyDescriptor(value,"length").value;
+      if(keys.length!==length+1)invalid();
+      for(let i=0;i<length;i++)entries.push(data(String(i)));
+      active.delete(value);return `[${entries.join(",")}]`;
+    }
+    if(keys.some(key=>typeof key!=="string"))invalid();
+    for(const key of keys.sort())entries.push(`${JSON.stringify(key)}:${data(key)}`);
+    active.delete(value);return `{${entries.join(",")}}`;
+  };
+  return encode(value);
 }
-export function prepareReplay({id,effects,random,initial,result}) {
+export function prepareReplay(input) {
+  // Validate before copying/spreading: structuredClone evaluates accessors and
+  // can drop unsupported array properties before a later validation sees them.
+  canonical(input);
+  const {id,effects,random,initial,result}=input;
   if(!id||!Array.isArray(effects)||!Array.isArray(random))throw new Error("An identified plan, effects and random transcript are required.");
   const plan=copy({version:1,id,profile:"legacy-alpha-unverified",effects:effects.map((effect,index)=>({...effect,id:`${id}:${index}`})),random,initial,result});
   canonical(plan);return plan;
