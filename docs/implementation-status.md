@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,294 tests plus source, installed
+GM/player regressions. The current source passes 1,354 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,15 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Consumed movement inputs](movement-input-verification.md) now share Preview/Commit
+field admission, preserve inactive drafts and provide local attempt-bound Preview
+errors without replacing another sheet's graphic or gameplay history. Exact-archive
+guards, healthy controls, held handlers, seeded long-help/note rendering, unavailable
+presentation fallbacks and shared regressions have bounded evidence. Native controls
+also expose the existing integer-pixel saved-position gap: three fractional cases
+match native serialization but not exact continuous preview poses. This remains a
+P0 geometry/contact/hazard issue; no exact parity or P3 completion is inferred.
 
 The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
 clarifies at-most-one optional declaration and required Table 1 classification

@@ -1456,3 +1456,30 @@ and prior implementation/live evidence retained. Engineering strengthened the
 fixture to require the selected classification itself to own its firing field,
 preventing an absent value from passing as propagated undefined. The focused
 rerun and required metadata checks pass. No native re-attestation is inferred.
+
+## Consumed movement inputs and local Preview errors
+
+Independent engineering/accessibility review approved the per-kind field map,
+retained fractional domains, unused-value normalization and inactive cache/latch
+preservation. They required exact initial hint/label/options/limits before core
+synchronization, plus fresh local Preview status and fallback when no matching
+shared preview exists. Both corrections have focused behavioral cases, including
+actual service Preview promises for own/other ready results, held invalid/kind/
+newer/close and unchanged game state. Sixty new checks bring the suite to 1,354.
+
+The [identified-archive record](../movement-input-verification.md) retains 23
+unchanged GM/owner guard windows, eight actual controls, five completed held
+handlers, early rendering actions, 24 error/ring renders and 48 focused-note
+renders below seeded long help. Source/grenade/speed replay and the 72-cell normal
+matrix pass, with both original cleanups and bounded fault/presentation fallbacks.
+Native controls expose three continuous-preview versus integer-pixel saved-pose
+differences. They match core serialization and preserve declared expenditure, but
+do not pass exact geometry parity; P0 path/contact/hazard normalization remains.
+
+Final independent engineering and accessibility evidence review matched 99 runtime
+files, 298 source ZIP entries (277 files), all archive/raw hashes and the recorded
+counts. Both recomputed the five exact and three quantized controls, confirmed
+original handler completion, seeded text/ring/scroll behavior, notification stages,
+shared replays and cleanups, and approved only the stated UI increment. The native
+road-latch preparation failure and exact-parity failure remain separately retained.
+No complete cockpit, AT/human, source fidelity, fencing or recovery claim follows.
