@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use the exact printed vehicle collision speed factors, correcting six cells
+  where the former ratio approximation disagreed. Unprinted mass factors require
+  adjudication before collision dice or writes; sideswipe speeds remain unchanged.
 - Correct control-die handling: safe and unavoidable-loss cells no longer request
   an unused control roll; actual crash/follow-up/direction rolls remain distinct.
 

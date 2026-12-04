@@ -40,6 +40,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Attack modifiers, natural-two failure, ammunition | 25-27, 33 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Armor, internal penetration, fire | 28-31, 48-49 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Collision speeds and opposing mass | 19-21 | module/rules/collision.mjs | tests/combat-construction.test.mjs |
+| Printed collision mass bands and temporary-speed factors | 19, 21 | module/rules/collision.mjs | tests/classic-collision-oracle.test.mjs, tests/collision-workflow.test.mjs |
 | Body, chassis, suspension, plant, tires, armor and load limits | 48-54 | module/rules/construction.mjs | tests/combat-construction.test.mjs |
 | Automatic and linked fire; road weapons and clouds | 31-33, 55-58 | module/services/gameplay.mjs, module/rules/hazards.mjs | tests/gameplay.test.mjs, tests/hazards.test.mjs |
 
@@ -53,6 +54,13 @@ numeric fixture. An independent review agent approved all 61 printed numeric row
 30 intermediate cases remain a qualified interpolation interpretation. The selected
 source hash and printed/PDF mappings are recorded there and in the fixture. This does
 not close the chapter, phase-order discretion or collision-procedure audit.
+
+The [collision numeric audit](rule-audit.md#collision-numeric-correction) separately
+checks all 484 temporary-speed factors, seven printed vehicle mass bands and
+seven derived weight-extension cases. A rounded mass ratio differed in six cells;
+the exact factors now govern new resolutions. Modifiers outside the printed
+matrix require adjudication before collision dice or handling/damage writes.
+This preserves saved outcomes and does not establish complete collision fidelity.
 
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
 for both preview and commit, including the same allowance, order, surface,

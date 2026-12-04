@@ -72,3 +72,17 @@ the requirement/check extraction and conditional dice, independently running
 311 rules/oracle/workflow tests. Safe, numeric and automatic-loss branches also
 passed actual-roll checks in the disposable world. The source qualifications for
 below-five and between-band speeds remain explicit in [the audit](../rule-audit.md).
+
+## Subsequent collision-oracle increment
+
+The source reviewer approved all 484 printed p. 21 factors, all seven p. 19 mass
+bands and seven correctly derived mass-extension samples before the production
+correction. Six approximate factors differed. Pedestrian modifier ⅕ and vehicle
+modifiers above 20 are outside the printed temporary-speed matrix and explicitly
+require adjudication. Full collision procedures remain separate audit work.
+
+Engineering review found that an unsupported-factor rejection could still change
+handling through the generic equipment refresh. Collision preflight now precedes
+that refresh. The regression includes a stale equipment bonus and verifies zero
+dice, zero writes and identical participant/setting state. The reviewer approved
+the corrected increment and independently reran 321 focused tests successfully.

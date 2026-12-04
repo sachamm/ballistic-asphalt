@@ -25,6 +25,8 @@ Physical printing reconciliation remains open.
 | `movement.phase-order` | Participating vehicles/pedestrians, current speed, reflex information, unspent increments and the entitled player's timing choice. | p. 8 grants a timing choice on equal vehicle speeds to the higher-reflex driver and permits alternating one-inch increments. Current equal-speed permissiveness and faster-car completion need explicit source-derived choice/interrupt fixtures. Do not replace discretion with an unconditional higher-reflex-first rule. |
 | `handling.control-threshold` | Speed band, post-difficulty handling floored at −6; no die for safe/automatic loss, one actual d6 for a numeric threshold. | All 420 printed p. 10 cells independently approved. Service previously consumed an unnecessary control die for safe and automatic loss; corrected after the oracle was agreed. Below-five and between-band speed extensions remain interpretation domains. |
 | `handling.crash-speed-modifier` | Current speed; signed additive modifier supplied to a separately rolled crash procedure. | All 30 printed p. 10 modifiers independently approved at both band edges. This does not certify crash outcome mapping or speed quantization outside the bands. |
+| `collision.mass-modifier` | Vehicle trip-start weight; deterministic mass band, then +1 per additional 4,000 lb. | Seven printed p. 19 bands and seven derived extension samples independently checked. Pedestrian mass modifier is separate from the vehicle helper. |
+| `collision.temporary-speed` | Original speed and own/opposing vehicle mass modifiers; table factor followed by rounding upward to five mph. | All 484 p. 21 factors independently approved. Six approximation errors corrected; modifiers outside the printed matrix require adjudication. Full post-impact procedures remain open. |
 
 The original numeric fixture is `tests/fixtures/classic-2014-motion.mjs`.
 `tests/classic-motion-oracle.test.mjs` is separate from the alpha-characterization
@@ -50,7 +52,7 @@ not tests already run for every interaction.
 
 The candidate set above is not the denominator for Classic or any chapter.
 Certified procedures: none claimed by this pass. The finite printed outcomes for
-two procedures have independent agent signoff; procedure-wide domains, eligibility,
+the motion, control and collision numeric fixtures have independent agent signoff; procedure-wide domains, eligibility,
 timing interactions and applicable interpretations remain separate open gates.
 Publication-section review and playable procedure coverage remain separate.
 Unacquired publications remain unresolved-source buckets without invented counts.
@@ -78,3 +80,38 @@ Actual Foundry 14.370 rolls in the disposable world produced: safe `[]`; numeric
 `[1d6=5]`; unavoidable loss `[2d6=10, 2d6=7, 1d6=6]` for crash, follow-up and
 direction, with no preceding control die. These were observed dice, not prescribed
 successes. Raw transcript: task runtime `control-dice-live-results.json`.
+
+## Collision numeric correction
+
+The separately prepared p. 19/p. 21 fixture was approved before changing the
+production approximation. The source reviewer checked all 484 factors, seven
+printed mass bands and seven extension outcomes derived from the mass increment
+instruction. The derived outcomes are not printed examples. Own modifier selects
+the row; the opposing modifier selects the column. Multiply first, then round
+upward to a multiple of five mph.
+
+| Own modifier | Opposing modifier | Printed factor | Previous factor |
+| ---: | ---: | ---: | ---: |
+| 2 | 14 | 0 | ¼ |
+| 3 | 5 | ¼ | ½ |
+| 6 | 10 | ¼ | ½ |
+| 7 | 1 | ¾ | 1 |
+| 9 | 15 | ¼ | ½ |
+| 12 | 20 | ¼ | ½ |
+
+Production uses compressed exact rows, checked against the independent complete
+matrix at eight speeds per cell. Pedestrian modifier ⅕ and vehicle modifiers
+above 20 have no printed row/column in this matrix; temporary-speed resolution
+rejects those inputs. The command preflight test verifies zero dice and zero
+participant/setting writes for an unsupported modifier, including a stale
+equipment-handling bonus that would otherwise cause an early derived write.
+Sideswipes retain actual speeds and do not consult this table. This does not
+certify collision geometry, final direction, conforming motion, concussion, damage
+or hazards. Existing saved records/outcomes are preserved; newly resolved
+collisions use corrected factors.
+
+Actual Foundry 14.370 served the six corrected factors at 100 mph as
+`0, 25, 25, 75, 25, 25`. A GM command against an external heavy probe failed with
+the domain explanation, no dice, identical source/target records and identical
+encounter state, including the stale handling bonus. The disposable probe was
+removed and the original bonus restored. Task evidence: `collision-live-results.json`.

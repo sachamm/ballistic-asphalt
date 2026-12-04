@@ -685,6 +685,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  // Collision eligibility (including the printed mass domain) must precede
+  // even derived handling writes. The resolver refreshes after its preflight.
+  if(action==="collision") return collide(actor,payload,state,user);
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
@@ -770,7 +773,6 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     await gunner.update({"system.lastFired":turnKey(state)});
     return results.join(" ");
   }
-  if(action==="collision") return collide(actor,payload,state,user);
   throw new Error(`Unknown action: ${action}`);
 }
 
@@ -1103,7 +1105,9 @@ async function collide(actor,payload,state,user) {
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0),ramplateB:target.actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0)};
-  const initial=collisionResult(input),damage=await roll(initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0");
+  const initial=collisionResult(input);
+  await refreshHandlingEquipment(actor);
+  const damage=await roll(initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0");
   const result=collisionResult({...input,damageRoll:damage.total});
   await damageVehicle(actor,{side:payload.sideA??"front",amount:result.damageA,collision:true,cause:"ram"},state);
   await damageVehicle(target.actor,{side:payload.sideB??"front",amount:result.damageB,collision:true,cause:"ram"},state);

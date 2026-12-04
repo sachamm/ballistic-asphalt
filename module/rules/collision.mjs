@@ -13,11 +13,31 @@ export function ramDice(speed) {
   return { count: Math.max(1, Math.ceil(speed / 5) - 5), modifier: 0 };
 }
 
-// Classic p. 21: nearest-quarter approximation of the opposing damage-modifier ratio.
+// Classic p. 21, exact printed vehicle factors. Columns/rows are 1/3, 2/3,
+// then 1..20. Each row stores counts of 1, 3/4, 1/2, 1/4; remaining cells are 0.
+// A rounded mass ratio disagrees with six printed cells, including (7, 1).
+const TEMPORARY_SPEED_SEGMENTS=[
+  [0,0,1,3],[0,1,2,3],[0,1,2,6],[0,3,2,10],
+  [1,2,3,16],[1,3,4,14],[2,3,5,12],[2,3,6,11],
+  [2,4,7,9],[3,3,9,7],[3,4,9,6],[3,5,10,4],
+  [3,5,12,2],[3,6,12,1],[3,6,13,0],[4,6,12,0],
+  [4,7,11,0],[4,7,11,0],[4,8,10,0],[4,8,10,0],
+  [4,9,9,0],[4,10,8,0]
+];
+function temporarySpeedIndex(modifier) {
+  if(modifier===1/3)return 0;
+  if(modifier===2/3)return 1;
+  if(Number.isInteger(modifier)&&modifier>=1&&modifier<=20)return modifier+1;
+  throw new Error("Temporary speed requires a printed vehicle damage modifier (1/3, 2/3, or 1–20). Resolve this collision by adjudication.");
+}
 export function temporarySpeed(speed, ownDM, otherDM) {
   [speed, ownDM, otherDM].forEach(value => nonnegative(value, "Collision input"));
-  if (!ownDM || !otherDM) throw new Error("Damage modifiers must be positive.");
-  const multiplier = Math.round(4 * ownDM / (ownDM + otherDM)) / 4;
+  const row=TEMPORARY_SPEED_SEGMENTS[temporarySpeedIndex(ownDM)],column=temporarySpeedIndex(otherDM);
+  let end=0,multiplier=0;
+  for(const [segment,count]of row.entries()) {
+    end+=count;
+    if(column<end){multiplier=1-segment/4;break;}
+  }
   return Math.ceil(speed * multiplier / 5) * 5;
 }
 
@@ -27,7 +47,8 @@ export function collisionResult({ type, speedA, speedB, weightA, weightB, damage
   const dmA = damageModifier(weightA), dmB = damageModifier(weightB);
   const speed = type === "head-on" ? speedA + speedB : type === "rear-end" ? Math.max(0, speedA - speedB) : type === "t-bone" ? speedA : Math.ceil((opposite ? speedA + speedB : Math.abs(speedA - speedB)) / 20) * 5;
   let finalA = speedA, finalB = speedB;
-  const a = temporarySpeed(speedA, dmA, dmB), b = temporarySpeed(speedB, dmB, dmA);
+  // Sideswipes retain actual speeds and do not consult the temporary-speed table.
+  const a = type==="sideswipe"?speedA:temporarySpeed(speedA, dmA, dmB), b = type==="sideswipe"?speedB:temporarySpeed(speedB, dmB, dmA);
   if (type === "head-on") { finalA = Math.max(0, a - b); finalB = Math.max(0, b - a); }
   if (type === "rear-end") finalA = finalB = a + b;
   if (type === "t-bone") finalA = a;
