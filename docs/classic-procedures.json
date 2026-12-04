@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -63,7 +63,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added as author candidates; full chapter/book enumeration remains incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -6442,8 +6442,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian extension, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Earlier page-twenty-four fact retained; added pages-forty-three/forty-four statements require independent selected-fact review, not a complete movement contract."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",
@@ -13165,8 +13166,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",
@@ -13220,8 +13222,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.movement",
@@ -13275,8 +13278,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.movement",
@@ -13328,8 +13332,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.rubble",
@@ -13383,8 +13388,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.prone-cover",
@@ -13437,8 +13443,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.crawling",
@@ -13487,8 +13494,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.spikes",
@@ -13534,7 +13542,7 @@
         "The first oiled square requires five or more to remain standing. Immediate movement to another oiled square requires seven, then nine, then eleven for each subsequent square. Rising takes a full second and seven or more on two dice; crawling remains limited to phases two/four."
       ],
       "unresolved": [
-        "Reset after a gap/pause, whether further thresholds stay at eleven, fall timing and standing retries need contracts."
+        "Reset after a gap/pause, fall timing and standing retries need contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -13542,8 +13550,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.oil-fields",
@@ -13591,8 +13600,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.oil-contact",
@@ -13640,8 +13650,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.mines",
@@ -13690,8 +13701,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.hand-equipment-load",
@@ -13740,8 +13752,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.weapon-eligibility",
@@ -13792,8 +13805,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.baseline-values",
@@ -13848,8 +13862,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.martial-arts",
@@ -13904,8 +13919,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-to-hand",
@@ -13952,8 +13968,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-weapon-vehicle-effects",
@@ -14007,8 +14024,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.hand-ammunition-clips",
@@ -14060,8 +14078,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.vehicle-start",
@@ -14113,8 +14132,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.vehicle-entry",
@@ -14168,8 +14188,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
@@ -14224,8 +14245,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.vehicle-start",
@@ -14273,8 +14295,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.cycle-mount",
@@ -14321,8 +14344,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.hand-weapon-reload",
@@ -14376,8 +14400,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.personal-load",
@@ -14431,8 +14456,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.personal-load",
@@ -14482,8 +14508,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.battle-vest",
@@ -14533,8 +14560,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -14583,8 +14611,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -14632,8 +14661,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.personal-armor",
@@ -14685,8 +14715,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-to-hand",
@@ -14733,8 +14764,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.burning-oil-contact",
@@ -14787,8 +14819,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "effects.tear-gas",
@@ -14836,8 +14869,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.visibility-accuracy",
@@ -14887,8 +14921,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.medical-recovery",
@@ -14935,8 +14970,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "campaign.repair-attempt",
@@ -14971,13 +15007,13 @@
       },
       "knownDecisions": [],
       "knownRandomness": [
-        "A die result one/two extinguishes vehicular fire, or one for gasoline fire."
+        "A die result one/two extinguishes vehicular fire, or one for a gas-burner fire."
       ],
       "knownEffects": [
         "The $150 unit is three GE carried or twenty pounds/half a cargo space. It has twenty uses and costs $20 to refill."
       ],
       "unresolved": [
-        "Reach, action cost, fire classification, partial refills, failure consumption and target/ownership need complete contracts."
+        "Reach, action cost, gas-burner category mapping and other fire classification, partial refills, failure consumption and target/ownership need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -14985,8 +15021,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "effects.ongoing-vehicle-fire",
@@ -15041,8 +15078,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.gunner-skill",
@@ -15097,8 +15135,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.tripod-weapons",
@@ -15145,8 +15184,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "character.personal-load",
@@ -15194,8 +15234,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.grenade-catalogue-values",
@@ -15245,8 +15286,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.hand-weapon-values",
@@ -15293,8 +15335,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-to-hand",
@@ -15347,8 +15390,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.hand-weapon-values",

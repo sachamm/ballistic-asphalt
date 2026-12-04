@@ -1,5 +1,19 @@
 # Rule sources and provenance
 
+## Selected pedestrian/equipment enumeration, December 4, 2026
+
+The selected Classic PDF's original pages 43–47, with retained page 24, support
+43 pedestrian/personal-equipment candidates and a movement extension. Independent
+source review checked the selected statements and corrected the extinguisher’s
+special category to gas-burner fire. Subsequent oil squares explicitly retain
+threshold eleven; reset/timing questions remain separate. The worksheet is unfrozen
+at 279 candidates, thirteen partial mappings and 23 known related-ID gaps. All
+additions and the amendment remain unmapped with pending contracts and empty
+behavioral/workflow evidence. Full hand-weapon fixtures/catalogue assessment,
+geometry/timing, role/family eligibility and chapter/book enumeration remain open.
+No runtime, schema, behavioral fixture or profile availability changed in this
+inventory pass. See [the inventory](classic-inventory.md).
+
 ## Selected character/campaign enumeration, December 4, 2026
 
 The selected Classic PDF's original pages 38–43 support 35 character/skill,

@@ -74,8 +74,17 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The pedestrian/personal-equipment pass adds 43 independently reviewed source-fact
+candidates from pages 43–47 and extends the earlier movement entry. The worksheet
+now has 279 unfrozen candidates, thirteen partial mappings and 23 exact related-ID
+gaps. The 43 additions and amendment remain pending/unmapped with empty evidence.
+Review retained the specific gas-burner extinguisher category and removed a
+spurious oil-threshold uncertainty. Nineteen weapon entries are identified with
+only selected ordinary values; full numeric/catalogue treatment, physical timing,
+family/role eligibility, complete enumeration and runtime verification remain open.
+
 The character/campaign pass adds 35 independently reviewed source-fact candidates
-from pages 38–43. The worksheet now has 236 unfrozen candidates, thirteen partial
+from pages 38–43. The worksheet then had 236 unfrozen candidates, thirteen partial
 mappings and 36 exact related-ID gaps. All additions remain pending/unmapped
 with empty behavioral/workflow evidence. Review clarified milestone participation,
 the both-move-and-fire departure condition and the listed rescue-award scope,

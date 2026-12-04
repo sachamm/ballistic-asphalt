@@ -594,6 +594,32 @@ Source-fact approval is not whole-combat enumeration, complete contracts, family
 eligibility, runtime, physical timing or denominator approval. No rule, schema,
 behavioral fixture or Classic profile availability changed.
 
+## Selected pedestrian/equipment inventory review
+
+The author draft `5bd457b` adds 43 selected candidates from original pages 43–47
+and extends the earlier pedestrian-movement record with pages 43–44. Independent
+structural review deep-compared all other 235 records, finding them unchanged,
+and verified the exact earlier page-24 fact was retained. New records comprise
+41 procedure, one umbrella and one representation candidates. Fourteen prior
+related gaps were enumerated and one new dependency exposed, leaving 279 unique
+candidates, thirteen unchanged partial mappings and 23 exact related-ID gaps.
+
+The source reviewer recomputed the PDF checksum and checked all selected facts
+against original pages 43–47 plus retained page 24. Review required the specific
+gas-burner extinguisher category rather than a gasoline-fuel classification, and
+removed a spurious oil-threshold uncertainty: eleven applies to subsequent squares.
+The final read approved the corrected selected statements only. The separate
+finding in existing extinguisher runtime/UI wording requires its own correction
+and verification; inventory approval does not validate that command.
+
+All 43 additions and the amendment retain pending contracts, unmapped implementation
+and empty behavioral/workflow evidence. The representation identifies nineteen
+hand-weapon/grenade entries but includes only selected ordinary values; full
+numeric fixtures/catalogue assessment remain open. Geometry/timing, role/family
+eligibility, complete chapter/book enumeration and the denominator remain open.
+Required source and external-prose checks pass. No runtime, schema, behavioral
+fixture or Classic profile availability changed in this inventory pass.
+
 ## Selected weapons/effects inventory review
 
 The author draft `6f36906` adds 45 candidates from original pages 31–37 and

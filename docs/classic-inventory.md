@@ -138,12 +138,16 @@ untrained-check modifiers, vehicle-skill and medical/campaign interpretations st
 open. The character scope identifies pages 38–47; pedestrian/personal-equipment
 and full chapter/book enumeration remain incomplete.
 
-The next author draft adds 43 selected pedestrian/personal-equipment candidates
-from pages 43–47 and extends the earlier pedestrian-movement record. It contains
-279 candidates and 23 known related-ID gaps. These 43 additions and one amendment
-remain author-only, unmapped and pending independent source review. The hand-weapon
-representation identifies nineteen listed entries but records only selected
-ordinary values; full numeric fixtures and catalogue assessment remain open.
+A further pass adds 43 selected pedestrian/personal-equipment candidates from
+pages 43–47 and extends the earlier pedestrian-movement record with pages 43–44.
+The worksheet now contains 279 unfrozen candidates and 23 known related-ID gaps.
+Independent source review approved selected statements after retaining the specific
+gas-burner extinguisher category; review also removed a spurious oil-threshold
+uncertainty. All additions and the amendment remain unmapped with pending contracts
+and empty behavioral/workflow evidence. The hand-weapon representation identifies
+nineteen entries but records only selected ordinary values; full numeric fixtures,
+catalogue assessment, complete chapter/book enumeration and runtime verification
+remain open.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
