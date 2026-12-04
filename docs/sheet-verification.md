@@ -17,6 +17,7 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `56c0df2de281a7377370268f052d7640c0d2f84a` | `83ff4d3c7ac96db46fded44db8fc6eaa455b46b5855cf1b89e34e0ede67c40d1` | `cdfe7ad55dcc0854633d820c3e3b2f704bf3c263e9b238d5dcad1c8a5682c0e3` |
 | `d3c58df2db3b2c61b46f2762b92c9e390291db96` | `db4ddbb96d536b2c3fef4484f7ed5fb7a95860f887c39491f0d1e5c4129740ce` | `08a816bda48636abd3c6a5c7a2f6d1e63867a3cf827e2145f57235e0831b69a1` |
 | `d1e71f968a939c2fc1d29127b0334b898f6433cd` | `a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734` | `0d043510e2d9c8904591af5e527560dda75d53ecaec7a5c894d00937a448d2ab` |
+| `be0088701c4dcf183f11a238a44e2f002ee028f5` | `c1777dbe63f8ed877aa4839c70214314219c630b762fea492fa886628338a164` | `71e987a06fc325edb8e9529e0f65053de4e2c8a9a4052d6d9f12656e904b7036` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
@@ -71,6 +72,11 @@ output and no-update closes passed again. Independent review confirmed this
 dataset. It supplies the measured viewport evidence absent from earlier player
 samples; those earlier results were not relabeled retroactively.
 
+The fourth archive enlarges native checkbox labels. The same 48-cell general
+matrix and 320 local renders passed again at explicitly recorded 1280 × 900
+viewports, with zero page errors, layout failures or close updates. Earlier third-
+archive data is retained as `sheet-matrix-d1e71f9-results.json`.
+
 Sixteen representative images from the first archive and two corrected component
 images were captured. Selected light/dark top/bottom images were inspected;
 the corrected component shows readable whole-word labels and contained fields.
@@ -100,6 +106,42 @@ and 228px wide. Early probe attempts left the encounter active, intentionally
 disabling this field; an Escape key also closed its application. The corrected
 between-encounter probe restored the original setting and removed its Item.
 Raw task evidence: `narrow-select-results.json`.
+
+## Native checkbox targets
+
+Actual pre-change labels measured 17–27.5px high for several controls. The control
+grid's full-width input rule also gave some checkbox input boxes widths over
+300px. All sixteen checkbox template sites directly nest their input in a native
+label. The fourth archive gives these labels a minimum 2.75rem width/height,
+flex alignment and spacing, and excludes checkboxes from the full-width input
+rule. Label height remains flexible for wrapping text. No checkbox semantics or
+document-update handler changed.
+
+A separate 48-cell layout matrix covered GM, owner and observer for vehicle,
+driver, ordinary weapon and aerodynamic component in both themes and both forced
+text sizes. The vehicle included an explicit equipment link with a long member
+name and a concealed mount. Across 224 observed labels, minimum target size was
+73.8125 × 44px; checkbox input widths stayed compact (maximum 20.875px). No
+horizontal overflow was recorded, and observer inputs were disabled. Source and
+result review independently confirmed these bounded outcomes.
+
+Under default styling, one GM and one owner interaction sequence clicked label
+padding below the small input, then pressed Space: each produced exactly the
+saved boolean sequence `[true, false]`, with one update per action. The browser
+left the observer value unchanged after a physical pointer click. An initial
+probe was stopped by Playwright's disabled-element actionability check before
+dispatch; the corrected observer probe bypassed that automation check to test
+the browser's unchanged native disabled behavior. These interaction checks were
+not repeated across all 48 styling cells, and this separate target harness did
+not collect page errors. The general matrix did collect them as described above.
+
+A further GM/owner check pressed Space twice without refocusing between saves.
+Both states persisted, and all four observations retained checkbox focus and a
+visible 2px solid outline after autosave rendering. A light-theme screenshot was
+inspected. Other keyboard sequences, encounter-only branches and overall AAA or
+WCAG conformance are not established. Raw task evidence: `checkbox-before.json`,
+`checkbox-target-results.json`, `checkbox-keyboard-focus-results.json`,
+`checkbox-keyboard-focus-light.png` and `internal-be00887-install.json`.
 
 ## Remaining acceptance boundaries
 

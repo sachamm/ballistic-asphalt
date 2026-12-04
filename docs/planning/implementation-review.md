@@ -201,3 +201,16 @@ The accessibility reviewer separately confirmed the new 48-cell sheet dataset's
 explicit viewport/visibility and the same bounded render outcomes. See
 [the measurement record](../browser-movement-benchmark.md) and
 [sheet verification](../sheet-verification.md).
+
+## Native checkbox target review
+
+The accessibility reviewer checked all sixteen direct-label template sites and
+approved flexible label targets while preserving native inputs and excluding
+checkboxes from the full-width rule. Independent inspection confirmed the exact
+archive's 48 target-layout cells, 224 observations, minimum 73.8125 × 44px label
+target and compact input widths. GM/owner padding-click and Space updates each
+occurred once; a disabled observer input stayed unchanged. Interaction styling
+coverage and untested encounter branches remain qualified. The separate general
+matrix passed again with no page errors; further GM/owner consecutive Space
+checks retained visible focus through saves. See
+[the verification record](../sheet-verification.md#native-checkbox-targets).
