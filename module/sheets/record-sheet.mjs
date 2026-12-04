@@ -4,6 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
+import {ATTACK_NUMBERS,attackNumberKeys,attackNumberError} from "./attack-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
@@ -502,6 +503,50 @@ function recordSheet(Base) {
       const report=request?.messageId?actionReportView(request.reportDeleted?null:game.messages?.get(request.messageId),request):{status:request?.stage,canOpen:false};
       return {...report,text:actionFeedbackText(request,report.status)+(this._actionReportOpenError?" The report could not be opened here. Use Chat to inspect it.":"")};
     }
+    _attackErrorView() {return this.isEditable&&this._rulesSupported!==false?Object.fromEntries(this._attackInputErrors??[]):{};}
+    _refreshAttackErrors() {
+      const errors=this._attackErrorView();
+      for(const [key]of Object.entries(ATTACK_NUMBERS)) {
+        const input=this.element?.querySelector(`[data-input="${key}"]`),notice=this.element?.querySelector(`[data-attack-error="${key}"]`);
+        if(!input||!notice)continue;
+        const message=input.matches(":disabled")?"":errors[key]??"";
+        if(notice.textContent!==message)notice.textContent=message;
+        if(message)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
+      }
+    }
+    _bindAttackInputs(options) {
+      if(!this.element?.querySelector("[data-attack-error]"))return;
+      this._refreshAttackErrors();
+      this.element.addEventListener("input",event=>{
+        const key=event.target?.dataset?.input;
+        if(Object.hasOwn(ATTACK_NUMBERS,key)) {
+          this._attackInputErrors?.delete(key);this._attackBadInputs??=new Set();
+          if(event.target.validity.badInput)this._attackBadInputs.add(key);else this._attackBadInputs.delete(key);
+        }
+        else if(["targetType","personalTarget"].includes(key)) {
+          for(const field of Object.keys(ATTACK_NUMBERS))if(field.startsWith("personal")===key.startsWith("personal"))this._attackInputErrors?.delete(field);
+        } else return;
+        this._controlValues??=new Map();this._controlValues.set(key,event.target.value);
+        this._recordSelection=null;
+        this._refreshAttackErrors();
+      },options);
+    }
+    _validateAttackInputs(action,payload) {
+      if(!["attack","personalAttack"].includes(action))return;
+      this._attackInputErrors??=new Map();
+      this._attackBadInputs??=new Set();
+      for(const key of Object.keys(ATTACK_NUMBERS))if(key.startsWith("personal")===(action==="personalAttack"))this._attackInputErrors.delete(key);
+      const hasAim=action==="personalAttack"||this._usesSceneTarget("attack",{...payload,targetType:"body"});
+      let first;
+      for(const key of attackNumberKeys(action,{targetType:payload.targetType,hasAim})) {
+        const input=this.element?.querySelector(`[data-input="${key}"]`);
+        if(input?.validity.badInput)this._attackBadInputs.add(key);
+        const message=attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)});
+        if(message){this._attackInputErrors.set(key,message);first??={input,message};}
+      }
+      this._refreshAttackErrors();
+      if(first){first.input.focus();throw new Error(first.message);}
+    }
     _refreshActionFeedback() {
       const status=this.element?.querySelector("[data-action-status]");if(!status)return;
       const view=this._actionFeedbackView(),button=this.element.querySelector('[data-action="viewActionReport"]');
@@ -542,6 +587,7 @@ function recordSheet(Base) {
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
+      this._bindAttackInputs({signal:early.signal});
       this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
@@ -553,6 +599,7 @@ function recordSheet(Base) {
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
+      this._bindAttackInputs(listenerOptions);
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
@@ -633,15 +680,17 @@ function recordSheet(Base) {
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }
     async _command(action,payload={}) {
-      const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"saving"};
+      const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"checking"};
       this._lastActionRequest=request;this._actionReportOpenError=false;
       this._refreshActionFeedback();
       let creating=false;
       try {
+        this._validateAttackInputs(action,payload);
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+        request.stage="saving";if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         await this.submit();
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
         const commandPayload={...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())};
@@ -684,6 +733,7 @@ function recordSheet(Base) {
         portableFireHelpId: `${this.id}-portable-fire-help`,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
+        attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),

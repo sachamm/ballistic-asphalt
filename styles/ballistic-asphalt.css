@@ -9,6 +9,9 @@
 .ballistic-asphalt .ba-panel summary { font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-bottom: 0.7rem; }
 .ballistic-asphalt .ba-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; align-items: end; margin-bottom: 0.7rem; }
 .ballistic-asphalt .ba-controls label { display: grid; gap: 0.3rem; }
+.ballistic-asphalt .ba-attack-field { min-width: 0; }
+.ballistic-asphalt .record-body .ba-attack-field [data-attack-error] { color: inherit; }
+.ballistic-asphalt [data-attack-error]:empty { display: none; }
 .ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
 .ballistic-asphalt .record-body label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; min-width: 2.75rem; min-height: 2.75rem; }
 .ballistic-asphalt .record-body label > input[type="checkbox"] { flex: 0 0 auto; }

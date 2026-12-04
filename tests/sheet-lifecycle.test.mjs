@@ -391,3 +391,61 @@ test("closing during creation does not cancel the request or repopulate local tr
   const request=sheet._command("skipMovement");await new Promise(resolve=>setImmediate(resolve));await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._lastActionRequest,undefined);
   finish();await request;assert.equal(messages.size,1);assert.equal(sheet._lastActionRequest,undefined);assert.equal(hooks.size,0);
 }));
+
+function attachAttackInputs({sheet,dom}) {
+  const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire"]) {
+    attributes[key]=new Map();notices[key]={textContent:""};const input=new EventTarget();
+    Object.assign(input,{dataset:{input:key},type:"number",tagName:"INPUT",value:["tire","personalTire"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:()=>false,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
+  }
+  root.querySelector=s=>s==='[data-attack-error]'?notices.modifier:s.startsWith('[data-input="')?numbers[s.slice(13,-2)]:s.startsWith('[data-attack-error="')?notices[s.slice(20,-2)]:query(s);
+  root.querySelectorAll=s=>s==='[data-input]'?Object.values(numbers):[];sheet.element=root;
+  const edit=key=>root.dispatchEvent(Object.defineProperty(new Event("input"),"target",{value:numbers[key]??{dataset:{input:key}}}));
+  return{numbers,notices,attributes,edit};
+}
+
+test("an invalid relevant attack number focuses its persistent associated error before saving or requesting",async()=>withActionFeedback(async f=>{
+  const {sheet,dom,messages,status}=f,{numbers,notices,attributes}=attachAttackInputs(f);await sheet._onRender({},{});
+  numbers.personalTire.value="0";numbers.personalTire.validity={valid:false,badInput:false};await sheet._command("personalAttack",{targetType:"tire"});
+  assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.equal(dom.activeElement,numbers.personalTire);assert.match(notices.personalTire.textContent,/at least one/);assert.equal(attributes.personalTire.get("aria-invalid"),"true");assert.match(status.textContent,/not sent/);
+  await sheet._onRender({},{});assert.match(notices.personalTire.textContent,/at least one/);assert.equal(attributes.personalTire.get("aria-invalid"),"true");
+  await sheet.close();assert.equal(sheet.rendered,false);assert.deepEqual(sheet.events,["submit","saved","closed"]);
+}));
+
+test("editing or changing attack path clears stale field errors without saving",async()=>withActionFeedback(async f=>{
+  const {sheet}=f,{numbers,notices,attributes,edit}=attachAttackInputs(f);await sheet._onRender({},{});
+  numbers.personalTire.validity={valid:false,badInput:false};assert.throws(()=>sheet._validateAttackInputs("personalAttack",{targetType:"tire"}));
+  edit("personalTire");assert.equal(notices.personalTire.textContent,"");assert.equal(attributes.personalTire.has("aria-invalid"),false);
+  assert.throws(()=>sheet._validateAttackInputs("personalAttack",{targetType:"tire"}));edit("personalTarget");assert.equal(notices.personalTire.textContent,"");
+  sheet._validateAttackInputs("personalAttack",{targetType:"body"});assert.equal(sheet._attackInputErrors.size,0);assert.deepEqual(sheet.events,[]);
+}));
+
+test("actual dropped and mixed-link resolution limits numeric admission to consumed fields",async()=>withActionFeedback(async f=>{
+  const {sheet}=f,{numbers}=attachAttackInputs(f);await sheet._onRender({},{});
+  const gun={id:"gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",damage:"1d6",durability:{value:3}}},mine={id:"mine",type:"weapon",system:{kind:"mine",mount:"rear",location:"equipment",durability:{value:3}}},oil={id:"oil",type:"weapon",system:{kind:"oil",mount:"rear",location:"equipment",durability:{value:3}}},drops={id:"drops",type:"component",system:{kind:"weaponLink",linkMembers:["mine","oil"],durability:{value:1}}},mixed={id:"mixed",type:"component",system:{kind:"smartLink",linkMembers:["gun","mine"],durability:{value:1}}};
+  const items=[gun,mine,oil,drops,mixed];sheet.document.items={contents:items,get:id=>items.find(i=>i.id===id),filter:callback=>items.filter(callback)};sheet.document.system.design={body:"compact"};
+  for(const input of Object.values(numbers))input.validity={valid:false,badInput:false};
+  for(const itemId of ["mine","oil","drops"])assert.doesNotThrow(()=>sheet._validateAttackInputs("attack",{itemId,targetType:"ground",single:true}));
+  assert.throws(()=>sheet._validateAttackInputs("attack",{itemId:"mixed",targetType:"body"}),/Additional attack modifier/);
+  numbers.modifier.validity={valid:true,badInput:false};assert.doesNotThrow(()=>sheet._validateAttackInputs("attack",{itemId:"mixed",targetType:"body"}));
+  assert.throws(()=>sheet._validateAttackInputs("attack",{itemId:"gun",targetType:"tire",single:true}),/Target tire number/);
+  assert.throws(()=>sheet._validateAttackInputs("attack",{itemId:"gun",targetType:"ground",single:true}),/Ground X/);
+}));
+
+test("attack typing during held base rendering preserves that value and sibling cached choices",async()=>withActionFeedback(async f=>{
+  const {sheet}=f,{numbers,edit}=attachAttackInputs(f);await sheet._onRender({},{});
+  sheet._controlValues=new Map([["modifier","0"],["maneuver","drift"]]);sheet._detailsState=new Map([["Movement",true]]);sheet._recordSelection={selector:"#old-field",start:1,end:2};
+  let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});
+  numbers.modifier.value="5";edit("modifier");assert.equal(sheet._recordSelection,null);release();await rendering;
+  assert.equal(numbers.modifier.value,"5");assert.equal(sheet._controlValues.get("modifier"),"5");assert.equal(sheet._controlValues.get("maneuver"),"drift");assert.deepEqual([...sheet._detailsState],[["Movement",true]]);
+}));
+
+test("incomplete numeric edits remain distinct from optional blank across render and target changes",async()=>withActionFeedback(async f=>{
+  const {sheet,messages}=f,{numbers,notices,edit}=attachAttackInputs(f);await sheet._onRender({},{});
+  numbers.personalModifier.value="";numbers.personalModifier.validity={valid:false,badInput:true};edit("personalModifier");
+  numbers.personalModifier.validity={valid:true,badInput:false};await sheet._onRender({},{});edit("personalTarget");await sheet._command("personalAttack",{targetType:"body"});
+  assert.match(notices.personalModifier.textContent,/previous entry was incomplete.*including 0/);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);
+  sheet._validateAttackInputs("automatic",{});assert(sheet._attackBadInputs.has("personalModifier"));
+  numbers.personalModifier.value="0";edit("personalModifier");assert.equal(sheet._attackBadInputs.has("personalModifier"),false);assert.doesNotThrow(()=>sheet._validateAttackInputs("personalAttack",{targetType:"body"}));
+  numbers.personalModifier.value="";edit("personalModifier");assert.doesNotThrow(()=>sheet._validateAttackInputs("personalAttack",{targetType:"body"}));
+}));

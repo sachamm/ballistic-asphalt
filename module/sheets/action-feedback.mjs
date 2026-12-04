@@ -16,6 +16,7 @@ export function actionFeedbackText(request,status=request?.stage) {
   const words=String(request.action).replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
   const action=labels[request.action]??words.charAt(0).toUpperCase()+words.slice(1);
   const prefix=`Last request: ${action}. `;
+  if(status==="checking")return prefix+"Checking the request before saving or sending.";
   if(status==="saving")return prefix+"Saving record changes before sending the gameplay request.";
   if(status==="submitting")return prefix+"Sending request. Submission is not yet confirmed.";
   if(status==="not-sent")return prefix+`Gameplay request not sent. ${request.error||"Review your inputs."} Record changes may already have been saved.`;
