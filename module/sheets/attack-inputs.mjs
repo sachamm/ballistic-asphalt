@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UI admission for existing consumed numeric controls, not combat eligibility.
+import {MOVEMENT_NUMBERS,movementNumberKeys} from "./movement-inputs.mjs";
 export const ATTACK_NUMBERS={
+  ...MOVEMENT_NUMBERS,
   modifier:{label:"Additional attack modifier",blankZero:true},
   tire:{label:"Target tire number"},
   groundX:{label:"Ground X (tabletop inches)"},
@@ -14,10 +16,11 @@ export const ATTACK_NUMBERS={
   speed:{label:"New speed (mph)"}
 };
 
-const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"]};
+const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],move:Object.keys(MOVEMENT_NUMBERS)};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
-export function attackNumberKeys(action,{targetType,hasAim=true}={}) {
+export function attackNumberKeys(action,{targetType,hasAim=true,kind}={}) {
+  if(action==="move")return movementNumberKeys(kind);
   if(["throwGrenade","setGrenadeTimer","speed"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];

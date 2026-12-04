@@ -13,7 +13,7 @@ for(const [action,options,expected]of [
   ["personalAttack",{targetType:"body"},["personalModifier"]],
   ["personalAttack",{targetType:"tire"},["personalModifier","personalTire"]],
   ["automatic",{targetType:"ground"},[]],
-  ["move",{targetType:"tire"},[]]
+  ["move",{targetType:"tire"},["distance"]]
 ])test(`numeric input scope for ${action} ${JSON.stringify(options)}`,()=>assert.deepEqual(attackNumberKeys(action,options),expected));
 
 const input=(value,validity={valid:true,badInput:false})=>({value,validity,validationMessage:"Value is outside the allowed range.",matches:()=>false});
@@ -40,7 +40,7 @@ test("disabled or absent controls and unrelated keys do not add action constrain
   const disabled=input("0",{valid:false,badInput:false});disabled.matches=()=>true;
   assert.equal(attackNumberError(disabled,"tire"),null);
   assert.equal(attackNumberError(null,"tire"),null);
-  assert.equal(attackNumberError(input("invalid",{valid:false,badInput:true}),"distance"),null);
+  assert.equal(attackNumberError(input("invalid",{valid:false,badInput:true}),"unrelatedNumber"),null);
 });
 
 test("replacement-sanitized incomplete modifiers cannot become intentional blank zero",()=>{

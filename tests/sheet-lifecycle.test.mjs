@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {movementInputView} from "../module/sheets/movement-inputs.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};this.events=[];}
@@ -394,7 +395,7 @@ test("closing during creation does not cancel the request or repopulate local tr
 
 function attachAttackInputs({sheet,dom}) {
   const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
-  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed"]) {
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","distance","angle","drift","skid","road"]) {
     notices[key]={id:`action-error-${key}`,isConnected:true,ownerDocument:dom,textContent:""};attributes[key]=new Map([["aria-describedby",notices[key].id]]);const input=new EventTarget();
     Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
   }
@@ -542,6 +543,77 @@ test("an older source-field error cannot suppress a different action's save fail
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
 async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+async function withMovementInputs(run) {return withActionFeedback(async f=>{
+  const {sheet,dom}=f;sheet.document.type="vehicle";sheet.document.testUserPermission=()=>true;sheet._usesSceneSource=()=>false;sheet._tokenUuid=()=>undefined;const inputs=attachAttackInputs(f),{numbers,attributes}=inputs;
+  for(const [key,value]of Object.entries({distance:"1",angle:"15",drift:"0.25",skid:"0.25",road:"0"})){
+    const n=numbers[key];n.value=value;n.nativeBadInput=false;Object.defineProperty(n,"validity",{get(){const v=Number(n.value),a=attributes[key],min=a.has("min")?Number(a.get("min")):-Infinity,max=a.has("max")?Number(a.get("max")):Infinity,step=a.get("step")??"any",base=Number.isFinite(min)?min:0;return{badInput:n.nativeBadInput,valid:!n.nativeBadInput&&(n.value===""||Number.isFinite(v)&&v>=min&&v<=max&&(step==="any"||Math.abs((v-base)/Number(step)-Math.round((v-base)/Number(step)))<1e-9))};}});
+  }
+  const select=numbers.maneuver=Object.assign(new EventTarget(),{dataset:{input:"maneuver"},value:"straight",type:"select-one",tagName:"SELECT",disabled:false,options:["straight","bend","swerve","pivot","drift","controlledSkid","controlledSwerve","bootlegger","tStop"].map(value=>({value})),ownerDocument:dom,focus(){dom.activeElement=select;},matches:s=>s===":disabled"?select.disabled:s.includes("[data-input]")});
+  const help={textContent:"",ownerDocument:dom,focus(){dom.activeElement=help;},matches:()=>false},label={textContent:""},previewStatus={textContent:"",isConnected:true,ownerDocument:dom,matches:()=>false,focus(){dom.activeElement=previewStatus;}},query=sheet.element.querySelector;sheet.element.querySelector=s=>s==="[data-movement-input-help]"?help:s==="[data-movement-angle-label]"?label:s==="[data-movement-preview]"?previewStatus:query(s);
+  const edit=key=>{numbers[key]?.dispatchEvent(new Event("input"));inputs.edit(key);},kind=value=>{select.value=value;edit("maneuver");};await sheet._onRender({},{});return run({...f,...inputs,select,help,label,previewStatus,edit,kind});
+});}
+for(const [maneuver,key,value,bad]of [["straight","distance","",false],["straight","distance","",true],["straight","distance","0.1",false],["bend","angle","",false],["bend","angle","0",false],["bend","angle","91",false],["pivot","distance","1",false],["drift","drift","",false],["drift","drift","0",false],["drift","drift","0.6",false],["controlledSkid","skid","0.6",false],["controlledSkid","skid","",false],["bend","road","",true],["bend","road","1.5",false]])test(`${maneuver} ${key} invalid movement entry rejects before save/request with associated focus`,()=>withMovementInputs(async({sheet,numbers,kind,edit,messages,errors,dom,notices,attributes})=>{
+  kind(maneuver);numbers[key].value=value;numbers[key].nativeBadInput=bad;edit(key);await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.equal(dom.activeElement,numbers[key]);assert.equal(attributes[key].get("aria-invalid"),"true");assert.equal(notices[key].textContent,sheet._lastActionRequest.error);
+}));
+for(const [maneuver,values]of [["straight",{distance:"0.3"}],["bend",{distance:"1",angle:"31.25",road:""}],["drift",{distance:"1",drift:"-0.1",road:"-2"}],["pivot",{distance:"0.25",angle:"0",road:"0"}],["bootlegger",{distance:"1",angle:"1000"}],["tStop",{distance:"1",angle:"-1000"}],["controlledSwerve",{distance:"1",angle:"15",skid:"0.75",road:"11"}]])test(`${maneuver} preserves its accepted consumed UI values literally`,()=>withMovementInputs(async({sheet,numbers,kind,edit,messages})=>{
+  kind(maneuver);for(const [key,value]of Object.entries(values)){numbers[key].value=value;edit(key);}await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,1);const payload=[...messages.values()][0].command.payload;for(const [key,value]of Object.entries(values))assert.equal(payload[key],Number(value));
+}));
+test("movement kind changes retain inactive text/latches and normalize only their payload values",()=>withMovementInputs(async({sheet,numbers,kind,edit,messages,notices})=>{
+  kind("bend");numbers.angle.value="";numbers.angle.nativeBadInput=true;edit("angle");await sheet._command("move",sheet._moveInput());assert(notices.angle.textContent);kind("straight");assert.equal(numbers.angle.disabled,true);assert.equal(notices.angle.textContent,"");assert(sheet._attackBadInputs.has("angle"));await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.payload.angle,0);assert.equal(sheet._controlValues.get("angle"),"");numbers.angle.nativeBadInput=false;await sheet._onRender({},{});kind("bend");assert.equal(numbers.angle.value,"");await sheet._command("move",sheet._moveInput());assert.match(notices.angle.textContent,/previous entry was incomplete/);assert.equal(messages.size,1);numbers.angle.value="31.25";edit("angle");assert(!sheet._attackBadInputs.has("angle"));
+}));
+test("inactive movement errors cannot block speed or be cleared by unrelated target edits",()=>withMovementInputs(async({sheet,numbers,edit,messages,notices})=>{
+  numbers.distance.value="";edit("distance");await sheet._command("move",sheet._moveInput());const error=notices.distance.textContent;edit("targetType");assert.equal(notices.distance.textContent,error);numbers.speed.value="0";edit("speed");await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,1);assert.equal(notices.distance.textContent,error);await sheet.close();assert.equal(sheet.rendered,false);
+}));
+test("invalid Preview is synchronous local feedback and preserves the last gameplay request",()=>withMovementInputs(async({sheet,numbers,edit,messages,dom})=>{
+  const previous=sheet._lastActionRequest={action:"speed",stage:"unconfirmed",messageId:"original-report"};numbers.distance.value="";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.equal(sheet._lastActionRequest,previous);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.equal(dom.activeElement,numbers.distance);
+}));
+test("fresh invalid Preview has a local status without shared preview identity and correction clears it",()=>withMovementInputs(async({sheet,numbers,edit,previewStatus,errors})=>{
+  numbers.distance.value="";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);assert(sheet._movementInputPreviewError);assert.deepEqual(errors,[]);numbers.distance.value="0.3";edit("distance");assert.equal(sheet._movementInputPreviewError,undefined);assert(!previewStatus.textContent.includes("enter a value"));
+}));
+for(const unavailable of [false,true])test(`invalid Preview uses ${unavailable?"notification fallback when field and status are unavailable":"visible status when its field notice is disconnected"}`,()=>withMovementInputs(async({sheet,numbers,edit,notices,previewStatus,errors,dom})=>{
+  numbers.distance.value="";edit("distance");notices.distance.isConnected=false;if(unavailable)previewStatus.hidden=true;const previous=sheet._lastActionRequest={stage:"unconfirmed",messageId:"original-history"};await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.equal(sheet._lastActionRequest,previous);if(unavailable)assert.equal(errors.length,1);else{assert.deepEqual(errors,[]);assert.equal(dom.activeElement,previewStatus);assert.match(previewStatus.textContent,/Movement unavailable/);}
+}));
+test("closed Preview makes no local status, error or focus updates",()=>withMovementInputs(async({sheet,numbers,edit,previewStatus,errors,dom,notices})=>{
+  numbers.distance.value="";edit("distance");sheet.rendered=false;const before={status:previewStatus.textContent,error:notices.distance.textContent,focus:dom.activeElement};await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.deepEqual({status:previewStatus.textContent,error:notices.distance.textContent,focus:dom.activeElement},before);assert.deepEqual(errors,[]);
+}));
+test("matching initial maneuver help and label are not rewritten during retained renders",()=>withMovementInputs(async({sheet,kind,help,label})=>{
+  kind("bootlegger");const view=movementInputView("bootlegger");assert.equal(help.textContent,view.hint);assert.equal(label.textContent,view.angleLabel);Object.defineProperty(help,"textContent",{get:()=>view.hint,set(){throw Error("Rewrote unchanged help");}});Object.defineProperty(label,"textContent",{get:()=>view.angleLabel,set(){throw Error("Rewrote unchanged label");}});await sheet._onRender({},{});
+}));
+for(const mode of ["own ready","other ready","held invalid","held kind","held newer","held close"])test(`actual Preview ${mode} respects local input feedback and latest attempt`,()=>withMovementInputs(async({sheet,numbers,edit,kind,previewStatus,messages,errors})=>{
+  const keys=["foundry","game","canvas","CONFIG","fromUuid","Roll","Hooks","ui","PIXI"],prior=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));let release,previewPromise,service;
+  try{
+    const support=await import("./support/gameplay-fixture.mjs");service=await import("../module/services/gameplay.mjs");support.resetGameplay();const pilot=support.driver("Original input-preview pilot"),car=support.vehicle("Original input-preview car",pilot);game.actors.push(pilot,car);car.system.speed=10;const source=support.token(car,0,400,0);canvas.scene=support.scene;await support.command("start");canvas.ready=true;canvas.controls={addChild(){}};Hooks.off=()=>{};let graphics=0,destroyed=0,rolls=0;globalThis.PIXI={Graphics:class{constructor(){graphics++;}lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){destroyed++;}}};const evaluate=Roll.prototype.evaluate;Roll.prototype.evaluate=async function(...args){rolls++;return evaluate.apply(this,args);};
+    sheet.document=car;sheet._requireSourceCounter=()=>source.uuid;sheet._tokenUuid=()=>source.uuid;const history=sheet._lastActionRequest={stage:"unconfirmed",messageId:"Original gameplay history"};service.clearPreview("Original test start");const snapshot=()=>JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved}),before=snapshot();
+    if(mode==="own ready"||mode==="other ready"){
+      if(mode==="own ready")await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);else await service.previewMove(car,{kind:"straight",distance:1,tokenUuid:source.uuid,phase:service.phaseKey(support.saved)},game.user,{origin:"original-other-sheet"});
+      const graphic=game.ballisticAsphalt.preview;assert(graphic);numbers.distance.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);
+      if(mode==="own ready"){assert.equal(game.ballisticAsphalt.preview,null);assert.equal(destroyed,1);}else{assert.equal(game.ballisticAsphalt.preview,graphic);assert.equal(destroyed,0);assert.equal(service.movementPreviewFeedback(car.uuid,{origin:"original-other-sheet"}).status,"ready");}
+    }else{
+      const resolve=fromUuid;let started,held=false;const ready=new Promise(r=>started=r),gate=new Promise(r=>release=r);globalThis.fromUuid=async uuid=>{if(uuid===source.uuid&&!held){held=true;started();await gate;}return resolve(uuid);};const old=previewPromise=BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);await ready;
+      if(mode==="held invalid"){numbers.distance.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);}
+      if(mode==="held kind")kind("bend");
+      if(mode==="held newer"){numbers.distance.value="0.3";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);}
+      if(mode==="held close")await sheet.close();
+      const text=previewStatus.textContent;release();await old;
+      if(mode==="held newer"){assert.equal(graphics,1);assert.equal(service.movementPreviewFeedback(car.uuid,{origin:sheet.id}).status,"ready");assert.equal(service.movementPreviewFeedback(car.uuid,{origin:sheet.id}).spent,.3);}else{assert.equal(graphics,0);assert.notEqual(service.movementPreviewFeedback(car.uuid,{origin:sheet.id})?.status,"ready");assert.equal(previewStatus.textContent,text);}
+      if(mode==="held invalid")assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);
+    }
+    assert.equal(sheet._lastActionRequest,mode==="held close"?undefined:history);assert.equal(messages.size,0);assert.deepEqual(errors,[]);assert.equal(rolls,0);assert.equal(snapshot(),before);
+    service.clearPreview("Original test finished");
+  }finally{release?.();await previewPromise?.catch(()=>{});service?.clearPreview("Original test cleanup");Object.assign(globalThis,prior);}
+}));
+test("movement input and kind edits during held rendering keep active values and sibling drafts",()=>withMovementInputs(async({sheet,numbers,kind,edit,messages})=>{
+  numbers.distance.value="0.3";edit("distance");numbers.speed.value="12.5";edit("speed");let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});kind("drift");numbers.distance.value="1";edit("distance");numbers.drift.value="0.1";edit("drift");await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);release();await rendering;const payload=[...messages.values()][0].command.payload;assert.equal(payload.kind,"drift");assert.equal(payload.drift,.1);assert.equal(numbers.drift.value,"0.1");assert.equal(numbers.angle.disabled,true);assert.equal(numbers.speed.value,"12.5");assert(!sheet.events.includes("autosave"));
+}));
+test("a newly inactive focused field moves focus to the maneuver selector",()=>withMovementInputs(async({numbers,kind,dom,select})=>{
+  kind("bend");dom.activeElement=numbers.angle;kind("straight");assert.equal(numbers.angle.disabled,true);assert.equal(dom.activeElement,select);
+}));
+test("movement owner loss quarantines action drafts and focuses readable help",()=>withMovementInputs(async({sheet,numbers,edit,dom,help})=>{
+  numbers.distance.value="0.3";edit("distance");numbers.distance.value="1";let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});assert.equal(numbers.distance.value,"0.3");dom.activeElement=numbers.distance;sheet.document.testUserPermission=()=>false;release();await rendering;assert.equal(numbers.distance.value,"1");assert.equal(numbers.distance.disabled,true);assert.equal(sheet._controlValues.get("distance"),"0.3");assert.equal(dom.activeElement,help);
+}));
+for(const stage of ["save","create"])test(`foreign ${stage} movement-like errors keep notification fallback`,()=>withMovementInputs(async({sheet,errors})=>{
+  const error=Object.assign(new Error(`Original movement ${stage} fault`),{code:"movement-input",field:"distance"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("move",sheet._moveInput());assert.deepEqual(errors,[error.message]);
+}));
 for(const failure of ["blank","incomplete","range","step"])test(`speed ${failure} rejects before saving or sending, with current associated focus`,()=>withSpeedInputs(async({sheet,numbers,dom,messages,errors,attributes,notices})=>{
   numbers.speed.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"302.5":"1";numbers.speed.validity={valid:failure==="blank",badInput:failure==="incomplete"};const stages=[];numbers.speed.focus=()=>{dom.activeElement=numbers.speed;stages.push(sheet._lastActionRequest.stage);};await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.deepEqual(stages,["not-sent"]);assert.equal(attributes.speed.get("aria-invalid"),"true");assert(numbers.speed.getAttribute("aria-describedby").includes(notices.speed.id));assert.equal(notices.speed.textContent,sheet._lastActionRequest.error);
 }));

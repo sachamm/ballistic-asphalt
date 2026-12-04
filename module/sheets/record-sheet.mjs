@@ -5,6 +5,7 @@ import { requestAction, encounter, phaseKey, designFor, previewMove, clearPrevie
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels} from "./attack-inputs.mjs";
+import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -218,10 +219,13 @@ function recordSheet(Base) {
         continueSpecial: function() {return this._command("continueSpecial");},
         skip: function() {return this._command("skipMovement");},
         preview: async function() {
-          try{const tokenUuid=this.document.type==="vehicle"?this._requireSourceCounter():this._tokenUuid();await previewMove(this.document,{...this._moveInput(),tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
-          catch{/* The shared preview feedback supplies the current inline reason. */}
+          if(this._closing||!this.rendered)return;
+          const attempt=this._movementPreviewAttempt={};this._movementInputPreviewError=undefined;
+          if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Preview choices replaced. Preview again.",{origin:this.id});
+          try{const payload=this._moveInput();this._validateAttackInputs("move",payload);const tokenUuid=this.document.type==="vehicle"?this._requireSourceCounter():this._tokenUuid();await previewMove(this.document,{...payload,tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this._movementPreviewAttempt===attempt&&this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
+          catch(error){if(error.code==="movement-input"&&this._movementPreviewAttempt===attempt&&this.rendered&&!this._closing){clearPreview(error.message,{origin:this.id,status:"rejected"});this._movementInputPreviewError={attempt,message:error.message};this._refreshMovementPreview();const status=this.element?.querySelector("[data-movement-preview]");if(!(error.fieldPresented&&this._actionControlsWritable())&&!(status?.textContent.includes(error.message)&&this._focusErrorControl(status)))ui.notifications.error(error.message);}/* Other rejections supply shared preview/source feedback. */}
         },
-        clearPreview: function() {clearPreview("Preview cleared. No movement committed.",{status:"cleared"});},
+        clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
@@ -256,6 +260,7 @@ function recordSheet(Base) {
         for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(permitted.has(input.name)&&this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
       }
       this._closing=true;
+      this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
@@ -486,6 +491,7 @@ function recordSheet(Base) {
       const permitted=this.isEditable&&this._rulesSupported!==false&&this.document?.testUserPermission?.(game.user,"OWNER")!==false;
       if(!permitted)return "Movement preview is unavailable for this record.";
       try{validateRulesContext(this.document?.system?.rules);}catch{return "Movement preview is unavailable for this record.";}
+      if(this._movementInputPreviewError?.attempt===this._movementPreviewAttempt&&this._movementInputPreviewError)return movementPreviewText({status:"rejected",message:this._movementInputPreviewError.message});
       if(this.document?.type==="vehicle"&&!this._tokenUuid())return `${sceneSourceView(this._sceneSourceState()).status} No movement preview available.`;
       const feedback=this.document?.uuid?movementPreviewFeedback(this.document.uuid,{tokenUuid:this._tokenUuid(),origin:this.id}):null;
       if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
@@ -518,7 +524,7 @@ function recordSheet(Base) {
       this._refreshMovementPreview();
       this.element.addEventListener("input",event=>{
         const key=event.target?.dataset?.input;
-        if((event.target?.name||["maneuver","distance","angle","drift","skid","road"].includes(key))&&movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Movement choices changed. Preview again.",{origin:this.id});
+        if(event.target?.name||["maneuver","distance","angle","drift","skid","road"].includes(key)){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Movement choices changed. Preview again.",{origin:this.id});this._refreshMovementPreview();}
       },options);
       if(this._movementPreviewHook===undefined)this._movementPreviewHook=Hooks.on("ballisticAsphaltMovementPreview",()=>{if(!this._closing&&this.rendered)this._refreshMovementPreview();});
     }
@@ -561,7 +567,7 @@ function recordSheet(Base) {
       if(view.invalid)select.setAttribute("aria-invalid","true");else select.removeAttribute("aria-invalid");
       const status=this.element.querySelector("[data-scene-source-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
-      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid&&movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});
+      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});}
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
     }
@@ -569,6 +575,7 @@ function recordSheet(Base) {
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
+        this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;
         try{this._sourceChoice=chooseSceneSource(select.value,this._sceneSourceState());this._sourceError=undefined;this._sourceErrorKind=undefined;}
         catch(error){this._sourceError=error.message;this._sourceErrorKind="source-choice";}
         if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});
@@ -604,8 +611,8 @@ function recordSheet(Base) {
           this._attackInputErrors?.delete(key);this._attackBadInputs??=new Set();
           if(event.target.validity.badInput)this._attackBadInputs.add(key);else this._attackBadInputs.delete(key);
         }
-        else if(["targetType","personalTarget"].includes(key)) {
-          for(const field of attackNumberGroup(key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
+        else if(["targetType","personalTarget","maneuver"].includes(key)) {
+          for(const field of attackNumberGroup(key==="maneuver"?"move":key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
         } else return;
         this._controlValues??=new Map();this._controlValues.set(key,event.target.value);
         this._recordSelection=null;
@@ -619,14 +626,14 @@ function recordSheet(Base) {
       for(const key of group)this._attackInputErrors.delete(key);
       const hasAim=action==="personalAttack"||action==="attack"&&this._usesSceneTarget("attack",{...payload,targetType:"body"});
       let first;
-      for(const key of attackNumberKeys(action,{targetType:payload.targetType,hasAim})) {
+      for(const key of attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind})) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
-        const message=attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)});
+        const message=attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)})||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
       this._refreshAttackErrors();
-      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer","speed"].includes(action)){Object.assign(error,{code:action==="speed"?"speed-input":"grenade-input",field:first.key});if(!request)this._focusErrorControl(first.input);}else first.input.focus();throw error;}
+      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer","speed","move"].includes(action)){Object.assign(error,{code:action==="move"?"movement-input":action==="speed"?"speed-input":"grenade-input",field:first.key});if(!request&&this.rendered&&!this._closing&&this._actionControlsWritable())error.fieldPresented=this._showAssociatedInputError(first.input,this.element.querySelector(`[data-attack-error="${first.key}"]`));}else first.input.focus();throw error;}
     }
     _focusErrorControl(target) {
       if(!target||target.isConnected===false||target.matches?.(":disabled"))return false;
@@ -645,10 +652,13 @@ function recordSheet(Base) {
       if(this._usesSceneSource(action)&&["source-unavailable","source-changed"].includes(error.code)&&this._sourceErrorKind===error.code&&this._sourceError===error.message){
         input=this.element.querySelector("[data-scene-source]");notice=this.element.querySelector("[data-scene-source-status]");target=input?.matches?.(":disabled")||input?.disabled?notice:input;
         if(!notice?.textContent.includes(error.message))return false;
-      }else if(["throwGrenade","setGrenadeTimer","speed"].includes(action)&&error.code===(action==="speed"?"speed-input":"grenade-input")&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
+      }else if(["throwGrenade","setGrenadeTimer","speed","move"].includes(action)&&error.code===(action==="move"?"movement-input":action==="speed"?"speed-input":"grenade-input")&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
         input=this.element.querySelector(`[data-input="${error.field}"]`);notice=this.element.querySelector(`[data-attack-error="${error.field}"]`);target=input;
         if(notice?.textContent!==error.message)return false;
       }else return false;
+      return this._showAssociatedInputError(input,notice,target);
+    }
+    _showAssociatedInputError(input,notice,target=input) {
       if(!input||!notice||input.isConnected===false||notice.isConnected===false||input.getAttribute?.("aria-invalid")!=="true"||!input.getAttribute?.("aria-describedby")?.split(/\s+/).includes(notice.id))return false;
       if(!this._focusErrorControl(target))return false;
       for(const node of [target,notice]){
@@ -659,6 +669,26 @@ function recordSheet(Base) {
       // notice remains scrollable, with the focused field taking priority.
       if(target!==notice)try{notice.scrollIntoView?.({block:"nearest"});target.scrollIntoView?.({block:"nearest"});}catch{return false;}
       return true;
+    }
+
+    _bindMovementInputs(options) {
+      const select=this.element?.querySelector('[data-input="maneuver"]');if(!select)return;
+      const refresh=()=>{
+        const writable=this._actionControlsWritable(),view=movementInputView(select.value,{writable}),active=this.element.ownerDocument?.activeElement;
+        let displaced=false;
+        for(const key of Object.keys(MOVEMENT_NUMBERS)){
+          const input=this.element.querySelector(`[data-input="${key}"]`);if(!input)continue;
+          for(const attribute of ["min","max","step"]){const value=view.fields[key][attribute];if(value===undefined)input.removeAttribute(attribute);else input.setAttribute(attribute,String(value));}
+          const reenabled=input.disabled&&!view.fields[key].disabled;input.disabled=view.fields[key].disabled;
+          if(input===active&&input.matches(":disabled"))displaced=true;
+          const cached=this._controlValues?.get(key);if(reenabled&&!input.matches(":disabled")&&cached!==undefined&&input.value!==String(cached))input.value=cached;
+        }
+        const hint=this.element.querySelector("[data-movement-input-help]");if(hint&&hint.textContent!==view.hint)hint.textContent=view.hint;
+        const label=this.element.querySelector("[data-movement-angle-label]");if(label&&label.textContent!==view.angleLabel)label.textContent=view.angleLabel;
+        this._refreshAttackErrors();
+        if(displaced)this._focusErrorControl(writable&&!select.matches(":disabled")?select:hint);
+      };
+      refresh();select.addEventListener("input",refresh,options);
     }
 
     _refreshActionFeedback() {
@@ -704,6 +734,7 @@ function recordSheet(Base) {
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
+      this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
       this._restoreRecordSelection({deferIfInactive:true});
       await super._onRender(context, options);
@@ -718,6 +749,7 @@ function recordSheet(Base) {
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
+      this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
@@ -775,7 +807,7 @@ function recordSheet(Base) {
       return numeric?Number(input?.value??0):input?.value??"";
     }
     _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
-    _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
+    _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
     _usesSceneTarget(action,payload) {
       if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"].includes(action))return true;
@@ -843,6 +875,7 @@ function recordSheet(Base) {
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
+        movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
