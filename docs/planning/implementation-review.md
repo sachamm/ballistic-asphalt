@@ -500,5 +500,43 @@ layout and stated evidence boundaries. No bounded integration blocker remains.
 
 This is controlled form behavior in an open sheet. Cancelled hooks, a delayed
 update wrapper and held rendering are explicit fault fixtures, not network-outage,
-AT, ordinary-play or durable command-recovery evidence. Broader light-theme
-heading/button contrast and noncanvas targeting remain known P3 work.
+AT, ordinary-play or durable command-recovery evidence. The broader light-theme
+heading/button contrast found here is addressed by the next increment below;
+noncanvas targeting remains known P3 work.
+
+## Heading and button theme contrast
+
+Independent CSS review approved shared record-body button colors and inherited
+heading/legend colors without changing native disabled state, dimensions or
+handlers. Review required excluding local dark sheets from light ancestor
+fallbacks and then caught the exclusion's increased specificity overriding bright
+banner warnings. The final exclusion uses zero specificity. Pressed/disabled
+text colors were adjusted so all selected button pairs exceed seven to one;
+disabled controls keep native behavior and add a dashed border. Color transitions
+and inherited focus glow are removed within this scope.
+
+The `3b68fa9` actual archive passes 48 audience/subtype/local/ancestor-theme style
+cells, 720 computed button measurements, 100 native state groups, 32 seeded pending
+presentations and all 24 fire/destroyed warning instances. Minimum measured text
+contrast is 7.70:1; the inner button-border comparison is 4.01:1, and bright banner
+warning text is 8.62:1. Enabled native Space gestures produce one intercepted
+click each; combined observer and pending disabled samples reject native clicks/focus
+and keep their disabled appearance under hover. Eight added GM vehicle/driver cases
+isolate ancestor-only disabling with the button's own flag cleared; native
+hover/click/focus rejection and disabled styling pass in all theme combinations.
+Saved fixture records and chat counts stay unchanged during style gestures. Recovery/conflict/pending
+presentations are explicit local fixtures, and the click guard prevents game
+command dispatch; these are not new authority or rules-outcome results.
+
+The 72-cell matrix, four real cancelled-save retry/restore cases and four
+long-error reflow/tall-panel-removal cases pass again on the same archive.
+Original Actor/encounter/Scene/pause state and both body class strings are restored,
+with synthetic records, styles and probe globals removed. The evidence record
+separates the initial incomplete conflict fixture from the final 32-conflict
+fixture and limits the claim to tested headings/buttons. Remaining controls,
+browser zoom, forced-colors mode and human/AT evidence stay open. See
+[the verification record](../sheet-verification.md#heading-and-button-contrast).
+Both independent reviewers approved the final archive, eight inherited-only
+fixtures and corrected evidence wording. Engineering independently recalculated
+the archive hashes, contrast/count totals and cleanup comparisons. No bounded
+integration blocker remains; no overall accessibility certification is inferred.

@@ -22,6 +22,7 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `7975ae88a50ed4c1b07a875607fbd3c642b83a96` | `2b171babf705da03aec3d5f266705552eb05bc642c708b1c908b23afcd69d2c4` | `b8180d96deb3db5f5382c2256b443a87fee36a77006e965b4104002e9690264f` |
 | `4adab958132ab3d3e906ccbccf28205af34105bf` | `e06bc921709183c5dcf129a32c08f47d5a98a74070b93ef2f7fd6c630731c5c1` | `337d8e78bae033a6c5886ed3f17821cba3b21457eebd721e9de8691995f808c6` |
 | `350d4068660123d7af28ca20767f4562b5efb300` | `499ead88cddb7136a5ac765423a2ae16fa6b36d47ca21aee990223e974a7d0e2` | `c8923744bfba1f8a29e43315effb1984969a59fcaead5bddb34525495a22ba49` |
+| `3b68fa9e9cb0079ee92f262d17044f1fd35dbaa2` | `472eba08fbf691db01b0f5a707126b2db5960292b791ad0f7b00bcbe1bae356e` | `872b5b53d4ab1647bae4f7b94199a4508a34956510fd8e0539df7c68adc3770e` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
@@ -352,8 +353,8 @@ outlines; the measured four-pixel outline extent stays within the scrollport
 with a half-pixel geometric tolerance. Task-generated core fault notifications
 were dismissed for these inspection screenshots. This selected color/bounds
 check does not certify all page text, disabled states or focus under every overlay.
-The light-theme screenshots still expose broader heading/button contrast work
-outside the new recovery area; that remains a P3 gate.
+The light-theme screenshots exposed heading/button contrast work outside the new
+recovery area. The subsequent bounded increment is recorded below.
 
 All three workflows and the matrix restore the initial encounter, viewed Scene
 and pause state on both identified clients; original Actor records stay unchanged,
@@ -367,9 +368,9 @@ The failed comparison records include `sheet-matrix-02942db-results.json`,
 `save-error-edges-a02d748-lost-newer-edit.json` and
 `save-error-edges-13b55b6-validation-focus-pending.json`.
 
-## Prepared heading and button contrast
+## Heading and button contrast
 
-The next scoped CSS increment makes headings/legends inherit their record's text
+The scoped CSS increment makes headings/legends inherit their record's text
 color and shares the recovery palette with ordinary, equipment-row and generated
 buttons. Normal, hover, pressed and disabled colors are opaque; disabled controls
 retain native eligibility and add a dashed border. Focus has a two-pixel outline
@@ -381,10 +382,67 @@ changes are intended.
 The `350d406` baseline records 24 role/theme/subtype cells in
 `contrast-before-results.json`: pale light-theme headings contrast with the
 record's dark body text, and ordinary buttons retain translucent core colors.
-Original records/encounter/Scene/pause state were preserved. Exact-archive native
-color-state, mixed-theme, disabled-control, clipping and matrix checks remain
-required before integration. This is a heading/button increment, not overall
-accessibility or a claim about every other control, core chrome or practice UI.
+Original Actor/encounter/Scene/pause state was preserved.
+
+The exact `3b68fa9` archive passes 48 controlled style cells: four ordinary record
+subtypes × three audiences × two local themes × two ancestor theme classes.
+The ancestor classes are changed in the test DOM and restored; this does not test
+the Foundry preference-setting UI. Editable fixtures explicitly seed local
+recovery/conflict presentation, with a fresh authoritative name in every cell.
+Those seeded presentation states are not update-failure or concurrency evidence.
+
+There are 720 computed button-color measurements across ordinary, equipment-row,
+generated conflict/recovery, pressed and disabled states. Every measured text
+pair is opaque and at least 7.70:1; the minimum border-to-button-background ratio
+is 4.01:1. The latter is an inner-edge comparison, not certification against every
+external adjacent surface. Computed ancestor opacity/filter checks and zero color
+transition checks pass. Headings/legends match their parent text color in every
+cell; this inheritance observation does not establish a whole-page contrast audit.
+All 24 fire/destroyed warning instances retain their brighter banner color, with
+8.62:1 against its opaque dark background, including both mixed-theme directions.
+Independent source review caught the specificity regression before packaging;
+the local-theme exclusion now has zero specificity.
+
+One hundred native state groups cover 24 ordinary, twelve equipment-row,
+32 recovery and 32 conflict samples. Eighty-eight enabled Space presses each
+produce one click; twelve observer samples with both explicit and ancestor-fieldset
+disabling reject native click/focus and keep their disabled appearance under hover. A further 32
+explicitly seeded pending presentations contain 64 disabled recovery buttons;
+their computed colors pass, and one native click per cell stays blocked under
+hover. Eight additional GM vehicle/driver fixtures explicitly clear the button's
+own disabled flag while disabling only its ancestor fieldset. In every local/
+ancestor theme combination, native hover/click/focus still respects that inherited
+disabled state, with the expected gray/dashed styling and text contrast. These
+style gestures are intercepted before system command dispatch.
+They prove native state/gesture behavior, not the resulting game rules or command
+authority. Complete saved fixture records and chat counts stay unchanged during
+these gestures. Measured focus outlines fit clipping ancestors with the existing
+half-pixel geometric tolerance, and final dark/light screenshots were inspected.
+
+The same archive passes the 72-cell regression matrix again: 240 partial and
+240 full renders with no recorded errors or failed layout/lifecycle/observer/
+close checks. The four actual cancelled-save/native retry/restore cases and four
+long-error reflow/tall-panel-removal cases also pass again, including identified
+player reconnect, local-only Restore, action-search selection and unchanged
+original Actors/encounter/Scene/pause after cleanup. The contrast workflow also
+restores both clients' exact body classes and removes all synthetic records and
+probe globals. Source/controller behavior remains at 651 passing tests; this
+CSS-only increment does not change handlers, schemas, eligibility or rule outcomes.
+
+Final task artifacts: `contrast-live-3b68fa9-results.json`, `contrast-live.cjs`,
+`contrast-final-driver-dark.png`, `contrast-final-driver-light.png`,
+`save-error-live-3b68fa9-results.json`, `save-error-layout-3b68fa9-results.json`,
+`sheet-matrix-3b68fa9-results.json`, `matrix-verification-3b68fa9.json`,
+`matrix-cleanup-3b68fa9.json` and `internal-3b68fa9-install.json`.
+The initial seeded fixture only generated four conflict samples; that narrower
+record is retained as `contrast-live-3b68fa9-initial-seeded-conflicts.json` and is
+separate from the completed final fixture's 32 conflict samples. No prior record
+is promoted to broader coverage.
+
+This is a heading/button increment. Other controls and states, complete pixel
+contrast, forced-colors mode, core chrome, practice setup, browser zoom, human/AT
+testing and overall accessibility remain separate gates. A selected text ratio
+above seven does not establish WCAG AAA conformance.
 
 ## Remaining acceptance boundaries
 
