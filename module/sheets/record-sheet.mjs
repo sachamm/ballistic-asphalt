@@ -753,7 +753,7 @@ function recordSheet(Base) {
         request.messageId=message?.id;request.stage="unconfirmed";
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
-      catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();ui.notifications.error(error.message);}
+      catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();if(creating||!this._usesSceneSource(action)||this._sourceErrorKind!==error.code||!["source-unavailable","source-changed"].includes(error.code))ui.notifications.error(error.message);}
     }
 
     async _prepareContext(options) {

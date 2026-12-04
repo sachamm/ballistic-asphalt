@@ -472,15 +472,15 @@ async function withSourceEnvironment(run) {
 test("ambiguous source rejects map commands before named drafts are saved",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,input,select,dom}=sourceFixture();await sheet._onRender({},{});input.value="Local source draft";input.dispatchEvent(new Event("input"));
   for(const action of ["move","attack","collision","crash","continueSpecial"])await sheet._command(action);
-  assert.equal(errors.length,5);assert(errors.every(error=>error.includes("Several counters")));assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local source draft");assert.equal(dom.activeElement,select);
+  assert.deepEqual(errors,[]);assert.match(sheet._sourceError,/Several counters/);assert.equal(sheet._lastActionRequest.error,sheet._sourceError);assert.equal(sheet._lastActionRequest.stage,"not-sent");assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local source draft");assert.equal(dom.activeElement,select);
 }));
 for(const change of ["choice","controlled","hidden","unowned","multiple","scene"])test(`a ${change} source change during save preserves the saved record but sends no action`,()=>withSourceEnvironment(async({requests,errors})=>{
-  const {sheet,a,b,state,select}=sourceFixture();a.controlled=true;await sheet._onRender({},{});let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{sheet.events.push("submit");await gate;sheet.document.name="Saved before rejection";sheet.events.push("saved");};
+  const {sheet,a,b,state,select,status,dom}=sourceFixture();a.controlled=true;await sheet._onRender({},{});let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{sheet.events.push("submit");await gate;sheet.document.name="Saved before rejection";sheet.events.push("saved");};
   const command=sheet._command("move");await Promise.resolve();assert.deepEqual(sheet.events,["submit"]);
   if(change==="choice"){select.value=b.document.uuid;select.dispatchEvent(new Event("change"));}
   if(change==="controlled"){a.controlled=false;b.controlled=true;}
   if(change==="hidden")a.document.hidden=true;if(change==="unowned")a.isOwner=false;if(change==="multiple")b.controlled=true;if(change==="scene")state.ready=false;
-  release();await command;assert.equal(requests.length,0);assert.equal(errors.length,1);assert.equal(sheet.document.name,"Saved before rejection");assert.deepEqual(sheet.events,["submit","saved"]);
+  release();await command;assert.equal(requests.length,0);assert.deepEqual(errors,[]);assert.equal(sheet._lastActionRequest.error,sheet._sourceError);assert.match(sheet._sourceError,/counter|scene/i);assert.equal(dom.activeElement,select.disabled?status:select);assert.equal(sheet.document.name,"Saved before rejection");assert.deepEqual(sheet.events,["submit","saved"]);
 }));
 test("a chosen source UUID is captured before save and sent unchanged when it remains eligible",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));await sheet._command("move");assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);assert.notEqual(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,a.document.uuid);
@@ -530,4 +530,12 @@ test("changing the sheet source during actual preview preparation prevents a lat
     const preview=BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);await ready;select.value=b.uuid;select.dispatchEvent(new Event("change"));release();await preview;
     assert.equal(graphics,0);assert.notEqual(service.movementPreviewFeedback(car.uuid,{origin:sheet.id})?.status,"ready");assert.equal(sheet._tokenUuid(),b.uuid);assert.equal(JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved}),before);listeners.abort();service.clearPreview("Original test finished",{origin:sheet.id});
   }finally{release?.();Object.assign(globalThis,prior);}
+}));
+for(const stage of ["save","create"])test(`a ${stage} failure retains its notification even if its code resembles source admission`,()=>withSourceEnvironment(async({errors})=>{
+  const {sheet,a}=sourceFixture();a.controlled=true;const error=Object.assign(new Error(`Original ${stage} failure`),{code:"source-unavailable"});
+  if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};
+  await sheet._command("move");assert.deepEqual(errors,[error.message]);assert.equal(sheet._lastActionRequest.stage,stage==="save"?"not-sent":"unconfirmed");assert.equal(sheet._sourceError,undefined);
+}));
+test("an older source-field error cannot suppress a different action's save failure",()=>withSourceEnvironment(async({errors})=>{
+  const {sheet}=sourceFixture();sheet._sourceErrorKind="source-unavailable";sheet._sourceError="Original earlier source error";sheet.submit=async()=>{throw Object.assign(new Error("Original speed save failure"),{code:"source-unavailable"});};await sheet._command("speed",{speed:5});assert.deepEqual(errors,["Original speed save failure"]);assert.equal(sheet._lastActionRequest.stage,"not-sent");
 }));

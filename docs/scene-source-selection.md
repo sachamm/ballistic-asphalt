@@ -24,6 +24,8 @@ clears local selection; a failed close preserves it.
 An availability error clears when the same choice is usable again. A distinct
 source-changed-during-save message remains until a new choice or action; the last
 request's rejection history remains separate.
+Typed source-selection failures use the associated status, focus and last-request
+feedback without adding a duplicate notification over the selector.
 
 Map actions validate and capture the selected UUID before saving named record
 drafts, then recheck the same current eligible selection afterward. A changed,
