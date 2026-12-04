@@ -55,6 +55,12 @@ runtime configuration or generated evidence is committed.
 
 ## Limits before runtime integration
 
+The [encoding correction](receipt-encoding-verification.md) rejects lossy sparse
+arrays, unsupported properties/prototypes, accessors and cycles before new intent
+is saved. Its committed modules have isolated native rejection/control/reload
+evidence through transient imports; they remain outside runtime registration.
+This is selected serialization admission, not the complete P2 journal schema.
+
 The later [write-barrier audit](recovery-write-barriers.md) tests ordinary stale
 payloads and public batch cancellation on the same installed build. Stale values,
 receipt arrays and synthetic epochs can overwrite newer state. A false-return

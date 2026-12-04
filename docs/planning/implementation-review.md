@@ -1070,3 +1070,26 @@ runtime adapter, source rule, mapping, privacy or complete-handoff claim is adde
 
 Final independent engineering review verified the seven installed API hashes,
 both native traces and cleanup records, then approved the bounded documentation.
+
+## Recovery experiment encoding admission
+
+Ten initial regressions showed sparse arrays becoming different or unreadable
+JSON and unsupported properties/getters/cycles passing or failing incorrectly.
+The correction validates finite ordinary data descriptors before copying intent.
+Independent engineering review then exposed an inherited custom-array map getter
+that could erase effects. Its separate failing regression led to an ordinary-array
+prototype guard; final source review approved the scoped encoder with 35 focused
+checks passing. The full source passes 866 tests and required source/prose checks.
+
+The committed experiment modules are loaded transiently without changing the
+95-file runtime install or registering lifecycle hooks. Sixteen native malformed
+save-admission cases reject with zero measured attempts/dice/getter reads and full
+probe sources unchanged; a healthy control saves, applies one scalar/receipt and
+completes, then survives owner reload. Both client baselines and probe cleanup
+pass with no page errors. The [scoped record](../receipt-encoding-verification.md)
+pins source hashes, loader transformation and limits. Complete journal schemas,
+read sets, fencing, migration, private storage and P2 acceptance remain open.
+
+Final independent engineering review verified the committed/loaded module hashes,
+unchanged runtime bytes, native rejection/control/reconnect evidence and cleanup,
+then approved the bounded documentation without further correction.

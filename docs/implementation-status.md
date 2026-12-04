@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 854 tests plus source, installed
+GM/player regressions. The current source passes 866 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -73,6 +73,12 @@ Token animation no longer supplies the shared reader's rule geometry. The exact
 archive has owner rejection/race/native movement/reconnect checks and refreshed
 GM/owner browser measurements. Full read-set fencing, renderer/network budgets,
 complete source contracts and P2 remain open.
+
+The experimental [journal encoder](receipt-encoding-verification.md) now rejects
+lossy or unreadable JSON shapes before saving. Sixteen native malformed-admission
+checks and a healthy save/reload control pass through transient experiment imports.
+The experiment remains outside runtime; full journal schemas and write barriers
+still gate P2.
 
 ## Completion accounting
 
