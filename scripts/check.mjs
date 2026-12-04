@@ -4,6 +4,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import {checkUnitPilot} from "./check-unit-pilot.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const files = [];
@@ -59,4 +60,5 @@ for (const path of modules) {
 }
 
 await import("./check-procedure-inventory.mjs");
+await checkUnitPilot();
 console.log(`Checked ${files.filter(path => path.endsWith(".json")).length} JSON files, ${modules.length} JavaScript modules, manifest assets, imports, and template paths.`);

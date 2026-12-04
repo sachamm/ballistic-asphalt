@@ -260,3 +260,19 @@ The source buckets deliberately retain mechanics beside examples and setup
 instructions. They do not authorize copying publisher prose, artwork, logos,
 setting fiction or whole expressive compilations into the system. Use original
 presentation and assess catalogue/example data individually.
+
+## Procedure unit policy and provisional pilot
+
+The reviewed [unit policy](classic-procedure-units.md) separates source-section,
+playable-procedure and catalogue accounting. Its [structured pilot](classic-unit-pilot.json)
+has eight review groups and seventeen facets, with all owners unresolved. These
+are grouping-review records rather than new procedure identities or a complete
+allocation of the referenced facts. Stable inventory records, sixteen partial
+mappings, four open obligations and pending complete contracts remain unchanged.
+
+Independent review corrected crash wording that could imply settled timing and
+two facet locator omissions: ramplate transforms include page 57, and portable
+tire-fire eligibility links the existing page-31 candidate. Source review covers
+the policy and bounded pilot only. Engineering checks enforce typed references,
+hash reconciliation and provisional/null claim limits; they cannot establish
+source truth, equivalence, complete grouping or denominators.

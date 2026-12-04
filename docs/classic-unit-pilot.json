@@ -1,0 +1,491 @@
+{
+  "schemaVersion": 1,
+  "license": "GPL-3.0-only",
+  "status": "provisional",
+  "policyRevision": 1,
+  "policyPath": "docs/classic-procedure-units.md",
+  "policySha256": "30759c0a6e6f41f941bda961292970b03a1b7be8374170397521807906bbf74f",
+  "profileId": "classic-2014",
+  "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+  "inventorySha256": "450a65456572b4aebd6a7d602fb0a37c28bfc1f7e4dfc141779f973f6771b361",
+  "denominatorFrozen": false,
+  "fullSourceEnumeration": false,
+  "totalProcedureCount": null,
+  "verifiedProcedureCount": null,
+  "coveragePercentage": null,
+  "limits": "Bounded grouping-review worksheet, not a complete fact allocation, unit register, duplicate approval, source contract or runtime claim. Group/facet IDs are review-only. All proposed owners remain unresolved.",
+  "review": {
+    "status": "bounded-policy-and-pilot-review",
+    "author": "Codex, 2026-12-04",
+    "independentRulesChecker": "Independent motion/oracle source reviewer, 2026-12-04",
+    "independentStructureChecker": "Independent engine/sheets reviewer, 2026-12-04",
+    "scope": "Policy and eight-group pilot boundaries only; no final classifications, complete contracts, equivalent procedures, frozen denominators or coverage credit."
+  },
+  "groups": [
+    {
+      "id": "pilot.trip-mass",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "collision.mass-modifier"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.trip-mass-lifecycle",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "collision.mass-modifier"
+            }
+          ],
+          "disposition": "unit-candidate",
+          "pdfPages": [
+            19
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Determine and retain the trip-start modifier; preserve later-use obligations."
+          ],
+          "ownerQuestion": "Is this a distinct lifecycle unit after trip boundaries, loaded mass and family applicability are contracted?",
+          "limits": "The application's GM recording command is implementation policy, not a source-defined operation."
+        },
+        {
+          "id": "pilot.trip-mass-values",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "collision.mass-modifier"
+            }
+          ],
+          "disposition": "supporting-obligation",
+          "pdfPages": [
+            19
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain all mass bands, extensions, units and boundaries."
+          ],
+          "ownerQuestion": "Which complete trip-mass contract owns these supporting values?",
+          "limits": "Existing numeric fixtures do not certify trip/load lifecycle or family eligibility."
+        }
+      ]
+    },
+    {
+      "id": "pilot.collision-calculations",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "collision.ram-dice"
+        },
+        {
+          "kind": "candidate",
+          "id": "collision.temporary-speed"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.ram-lookup",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "collision.ram-dice"
+            }
+          ],
+          "disposition": "supporting-obligation",
+          "pdfPages": [
+            7,
+            19
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain lookup domain, named impact randomness and shared-roll obligations."
+          ],
+          "ownerQuestion": "Which complete collision-type and damage-exchange contracts own each use?",
+          "limits": "A lookup or helper is not independent procedure credit; complete collision eligibility remains open."
+        },
+        {
+          "id": "pilot.temporary-speed-lookup",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "collision.temporary-speed"
+            }
+          ],
+          "disposition": "supporting-obligation",
+          "pdfPages": [
+            19,
+            20,
+            21
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain row/column association, applicable multiplier, original-speed input and rounding."
+          ],
+          "ownerQuestion": "Allocate the lookup to applicable collision-type contracts without extending it to sideswipe.",
+          "limits": "Matrix fixtures do not certify collision-type eligibility, complete exchange or conforming movement."
+        }
+      ]
+    },
+    {
+      "id": "pilot.crash-workflow",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "handling.crash-classification"
+        },
+        {
+          "kind": "candidate",
+          "id": "handling.crash-followup"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.crash-selection",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "handling.crash-classification"
+            },
+            {
+              "kind": "candidate",
+              "id": "handling.crash-followup"
+            }
+          ],
+          "disposition": "overlap-review",
+          "pdfPages": [
+            10,
+            12,
+            17,
+            18
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain crash classification, table selection and the conditional new table-one roll."
+          ],
+          "ownerQuestion": "Do classification and conditional follow-up form one complete selection operation?",
+          "limits": "Logical grouping does not settle roll timing or delayed physical effects."
+        },
+        {
+          "id": "pilot.crash-continuation",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "handling.crash-followup"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            15,
+            17,
+            18
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Allocate prescribed later skid movement and retained aimed-fire restrictions."
+          ],
+          "ownerQuestion": "Which complete crash/continuation contracts own each later facet?",
+          "limits": "Do not alias the entire follow-up candidate or treat a shared helper as proof of one procedure."
+        }
+      ]
+    },
+    {
+      "id": "pilot.installed-extinguishers",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "effects.fire-extinguisher-check"
+        },
+        {
+          "kind": "candidate",
+          "id": "equipment.vehicular-fire-extinguishers"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.installed-extinguisher-check",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "effects.fire-extinguisher-check"
+            },
+            {
+              "kind": "candidate",
+              "id": "equipment.vehicular-fire-extinguishers"
+            }
+          ],
+          "disposition": "overlap-review",
+          "pdfPages": [
+            30,
+            31,
+            58
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain end-turn check, ordinary/improved variants, applicability and fire-damage consequences."
+          ],
+          "ownerQuestion": "Do these overlapping descriptions belong to one check contract with explicit variants?",
+          "limits": "No complete lifecycle equivalence, duplicate approval or portable-device inclusion is established."
+        },
+        {
+          "id": "pilot.installed-extinguisher-equipment",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.vehicular-fire-extinguishers"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            58
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Allocate catalogue values and power-unit-destruction consequences."
+          ],
+          "ownerQuestion": "Which equipment/value and destruction contracts own these facets?",
+          "limits": "Shared check timing does not close installation, capacity, multiple-device or loss-state questions."
+        }
+      ]
+    },
+    {
+      "id": "pilot.portable-extinguishers",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "equipment.fire-extinguishers"
+        },
+        {
+          "kind": "candidate",
+          "id": "effects.tire-fire-and-fireproof-armor"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.portable-extinguisher-use",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.fire-extinguishers"
+            },
+            {
+              "kind": "candidate",
+              "id": "effects.tire-fire-and-fireproof-armor"
+            }
+          ],
+          "disposition": "unit-candidate",
+          "pdfPages": [
+            31,
+            46
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain fire-source success variants, use accounting and device restrictions."
+          ],
+          "ownerQuestion": "Define the complete portable-use contract, including unresolved reach/action timing.",
+          "limits": "Bounded success-band implementation does not supply omitted timing; installed normal tire-fire chance does not include the portable device."
+        },
+        {
+          "id": "pilot.portable-extinguisher-refill",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.fire-extinguishers"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            46
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain capacity, refill cost and equipment values as obligations."
+          ],
+          "ownerQuestion": "Separate catalogue values from a possible replenishment operation; assess any repair applicability independently.",
+          "limits": "No refill workflow, repair rule or separate unit is approved."
+        }
+      ]
+    },
+    {
+      "id": "pilot.ramplate",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "equipment.ramplate"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.ramplate-contact",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.ramplate"
+            }
+          ],
+          "disposition": "supporting-obligation",
+          "pdfPages": [
+            18,
+            57
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain physical-front eligibility and incoming/outgoing damage transforms."
+          ],
+          "ownerQuestion": "Which complete collision/damage contracts own the contact facets?",
+          "limits": "Partial contact proof does not certify construction, false plates, inspection or destruction."
+        },
+        {
+          "id": "pilot.ramplate-construction",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.ramplate"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            51,
+            54,
+            57,
+            58
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain real/fake equipment, family, installation and value restrictions."
+          ],
+          "ownerQuestion": "Allocate construction and catalogue facets without erasing family distinctions.",
+          "limits": "Distinct equipment values are not automatic procedure units."
+        },
+        {
+          "id": "pilot.ramplate-inspection-destruction",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "equipment.ramplate"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            58
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain fake identification/inspection and destruction facets where applicable."
+          ],
+          "ownerQuestion": "Which complete inspection and damage/loss contracts own the separate facets?",
+          "limits": "Do not invent inspection randomness or infer a complete destruction lifecycle."
+        }
+      ]
+    },
+    {
+      "id": "pilot.novice-arena",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "candidate",
+          "id": "scenario.novice-arena"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.novice-arena-setup-entry",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "scenario.novice-arena"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            62
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Allocate setup and concurrent-entry constraints."
+          ],
+          "ownerQuestion": "Identify scenario-specific setup and participation obligations before selecting units.",
+          "limits": "The scenario title is not a complete contract or proof of a universal entry operation."
+        },
+        {
+          "id": "pilot.novice-arena-retreat",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "scenario.novice-arena"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            62
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain retreat, no-reentry and remaining-targetability consequences."
+          ],
+          "ownerQuestion": "Which scenario-specific participation/retreat contract owns these constraints?",
+          "limits": "No universal event-exit rule is inferred."
+        },
+        {
+          "id": "pilot.novice-arena-reward",
+          "refs": [
+            {
+              "kind": "candidate",
+              "id": "scenario.novice-arena"
+            }
+          ],
+          "disposition": "mixed-scope",
+          "pdfPages": [
+            62
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain last-car outcome, rewards and three-win eligibility obligations."
+          ],
+          "ownerQuestion": "Allocate win/reward/eligibility facets to complete scenario and campaign contracts.",
+          "limits": "Neither the umbrella nor each listed constraint automatically earns procedure credit."
+        }
+      ]
+    },
+    {
+      "id": "pilot.temporary-effects",
+      "status": "provisional",
+      "refs": [
+        {
+          "kind": "open-obligation",
+          "id": "character.temporary-effects"
+        }
+      ],
+      "facets": [
+        {
+          "id": "pilot.temporary-effects-question",
+          "refs": [
+            {
+              "kind": "open-obligation",
+              "id": "character.temporary-effects"
+            }
+          ],
+          "disposition": "open-obligation",
+          "pdfPages": [
+            35,
+            36,
+            42,
+            59
+          ],
+          "proposedOwner": null,
+          "coverageObligations": [
+            "Retain local effect, persistence and interaction questions."
+          ],
+          "ownerQuestion": "Check each affected procedure before proposing any shared lifecycle contract.",
+          "limits": "Tear-gas worst-result, flash duration and searchlight while-hit conditions do not establish one universal expiry or stacking algorithm. This obligation is not a procedure node."
+        }
+      ]
+    }
+  ]
+}

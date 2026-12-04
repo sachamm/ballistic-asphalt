@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 910 tests plus source, installed
+GM/player regressions. The current source passes 938 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,14 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+The [procedure-unit policy and provisional pilot](classic-procedure-units.md)
+separate source sections, playable units and catalogue values. Eight review groups
+retain seventeen facets and unresolved ownership without modifying the 356
+candidate identities or existing evidence. Independent reviews approve this
+bounded approach; twenty-eight metadata checks enforce claim/reference/hash
+limits. Complete fact allocation, contracts, final grouping and denominator
+approval remain P1 gates.
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as
 independently checked procedures. Publication/section and procedure denominators

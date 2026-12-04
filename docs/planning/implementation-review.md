@@ -1144,3 +1144,32 @@ handoff and complete P2 contracts open; inventory and conformance claims do not 
 Final independent engineering review checked pinned/loaded hashes, unchanged
 runtime bytes, native representation and resolver-count distinctions, healthy
 control/reconnect and both cleanup records, then approved the bounded wording.
+
+## Procedure units and bounded grouping pilot
+
+Independent source review approved the proposed operation/lifecycle policy and
+eight-group pilot scope, with crash-follow-up wording corrected to avoid settling
+roll/physical-effect timing. Review of the structured record also restored the
+page-57 ramplate transform locator and a typed page-31 tire-fire eligibility link
+beside portable extinguisher use. Inspection/destruction remains separately
+allocated and does not invent inspection randomness.
+
+Engineering review supported separate accounting levels, stable candidate IDs,
+explicit facets, unresolved owners and provisional/null claim limits. The inert
+checker pins policy/inventory/source identities, checks typed references and rejects
+completion claims or ownership assignments under this schema. Twenty-eight
+focused metadata checks pass; the full suite passes 938 tests, required source
+checks pass for six JSON files and 184 modules, and the external prose check passes
+for 245 files. No runtime, schema, packaging or release behavior changes.
+
+The 356 original candidate records, sixteen partial mappings, four open obligations,
+all source facts, evidence and pending contracts remain byte-for-byte unchanged.
+The pilot's eight groups and seventeen facets are review records, not denominator
+units or a complete allocation. Final source grouping, duplicate/variant decisions,
+complete contracts and denominator signoff remain open.
+
+Final independent source review approved the corrected policy and provisional
+facet bounds/locators, and independently matched the policy/inventory hashes.
+Final engineering review passed the focused and required checks, matched those
+hashes, and confirmed unchanged inventory bytes and source manifest. Both approvals
+retain the limits above and grant no final unit or conformance credit.
