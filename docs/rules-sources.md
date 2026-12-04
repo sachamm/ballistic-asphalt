@@ -1,5 +1,20 @@
 # Rule sources and provenance
 
+## Selected vehicle-weapon enumeration, December 4, 2026
+
+The selected Classic PDF’s original pages 55–56 support eleven vehicle-weapon
+candidates. Independent source review checked selected locators, values, choices
+and constraints, including weapon disclosure, mixed ammunition order, projected
+spikes, disposable rockets/pod, infrared attenuation and field-generation effects.
+Corrections retain ten smoke shots, explicit rocket burst tags with pod inheritance
+open, and mandatory disclosure outside discretionary choices. The existing smoke
+preset already used ten. The worksheet remains unfrozen at 334 candidates, fourteen
+partial mappings and seventeen related gaps. All additions are unmapped with pending
+contracts and empty evidence. Full twenty-six-entry numeric fixtures/catalogue,
+family eligibility, tag inheritance, geometry/timing and complete chapter/book
+enumeration remain open. No runtime, schema, fixture or profile availability changed.
+See [the inventory](classic-inventory.md).
+
 ## Selected cycle/sidecar/trike enumeration, December 4, 2026
 
 The selected Classic PDF’s original pages 52–54 support 17 cycle/sidecar/trike

@@ -74,6 +74,15 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The vehicle-weapon pass adds eleven independently reviewed source-fact candidates
+from pages 55–56, for 334 unfrozen entries, fourteen partial mappings and seventeen
+exact related-ID gaps. All additions remain pending/unmapped with empty evidence.
+Review corrected smoke capacity to ten, qualified explicitly tagged burst rockets
+and moved mandatory weapon disclosure out of choices. The existing smoke preset
+already had ten shots. Twenty-six base entries and an infrared option are identified
+with only selected numeric values; full fixtures/catalogue assessment, tag inheritance,
+geometry/damage/timing, complete contracts/enumeration and the denominator remain open.
+
 The cycle/sidecar/trike pass adds 17 independently reviewed source-fact candidates
 from pages 52–54, for 323 unfrozen entries, fourteen partial mappings and 16 exact
 related-ID gaps. All additions remain pending/unmapped with empty evidence. Review

@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -72,7 +72,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added as author candidates; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -17805,15 +17805,10 @@
           "trike"
         ]
       },
-      "knownDecisions": [
-        {
-          "owner": "vehicle controller",
-          "choice": "Declare each required weapon category and mount location."
-        }
-      ],
+      "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "The declaration reveals category and location rather than exact weapon until it fires. The categories distinguish small/large-bore projectile, rocket, laser, flamethrower and dropped solid/liquid/gas. The six-rocket pod is declared as one rocket."
+        "Required disclosure identifies the firing-port category and location, rather than exact weapon until it fires. The categories distinguish small/large-bore projectile, rocket, laser, flamethrower and dropped solid/liquid/gas. The six-rocket pod is declared as one rocket."
       ],
       "unresolved": [
         "Information authority, inspected/damaged or imitation equipment, automated projection without private client delivery and timing of reveal need complete contracts."
@@ -17824,8 +17819,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicle-weapon-values",
@@ -17876,8 +17872,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "resources.laser-power",
@@ -17920,10 +17917,10 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "The weapon entries distinguish area effect from burst effect. The autocannon, recoilless rifle, anti-tank gun and listed rockets use burst tagging; machine gun, two-die machine gun, projected spikes, lasers and flamethrower use area tagging. The ordinary mine entry is burst-tagged."
+        "The weapon entries distinguish area effect from burst effect. The autocannon, recoilless rifle and anti-tank gun use burst tagging, as do the explicitly tagged heavy/light/medium/mini rockets, micromissile launcher and ordinary rocket launcher. Machine gun, two-die machine gun, projected spikes, lasers and flamethrower use area tagging. The ordinary mine entry is burst-tagged."
       ],
       "unresolved": [
-        "All listed and inherited tags, dropped/improved mine wording, pedestrian modifiers, explosion eligibility and any table/note conflicts need complete mechanical catalogue contracts."
+        "All listed and inherited tags, the rocket pod’s unstated burst tag, dropped/improved mine wording, pedestrian modifiers, explosion eligibility and any table/note conflicts need complete mechanical catalogue contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -17931,8 +17928,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.area-effect-pedestrian-fire",
@@ -17985,8 +17983,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.grenade-catalogue-values",
@@ -18042,8 +18041,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.spikes",
@@ -18093,8 +18093,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicle-weapon-values",
@@ -18152,8 +18153,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.disposable-rockets",
@@ -18207,8 +18209,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicle-weapon-values",
@@ -18256,8 +18259,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicle-weapon-values",
@@ -18293,7 +18297,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Paint spray, smoke screen and ordinary oil jet each generate a one-inch by half-inch field. All hold twenty-five shots; paint/oil shots each cost $10 and weigh two pounds, while smoke shots cost $10 and weigh five pounds.",
+        "Paint spray, smoke screen and ordinary oil jet each generate a one-inch by half-inch field. Paint and oil hold twenty-five shots; smoke holds ten. Paint/oil shots each cost $10 and weigh two pounds, while smoke shots cost $10 and weigh five pounds.",
         "Unloaded price/pounds/spaces/DP are paint400/25/1/2, smoke250/25/1/4 and oil250/25/2/3."
       ],
       "unresolved": [
@@ -18305,8 +18309,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.dropped-field-placement",
@@ -18357,8 +18362,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected source-fact enumeration only; independent review, complete contracts, full catalogue/numeric fixtures, runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.burning-oil-fields",

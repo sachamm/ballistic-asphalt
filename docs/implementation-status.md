@@ -29,16 +29,13 @@ GM/player regressions. The current source passes 677 tests plus source, installe
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
-The source-reviewed worksheet contains 323 unfrozen candidates, fourteen partial
-mappings and 16 known related-ID gaps. Recent source-fact inventory passes retain
-pending complete contracts. The selected extinguisher fire-source correction has
-a bounded partial implementation, oracle and actual-archive workflow mapping. The
-latest pass adds 17 cycle/sidecar/trike candidates, all unmapped. These are
+The source-reviewed worksheet contains 334 unfrozen candidates, fourteen partial
+mappings and seventeen known related-ID gaps. Recent source-fact inventory passes
+retain pending complete contracts. The selected extinguisher fire-source correction
+has a bounded partial implementation, oracle and actual-archive workflow mapping.
+The latest pass adds eleven vehicle-weapon candidates, all unmapped. These are
 enumeration obligations, not an implemented-procedure count or a Classic coverage
 percentage.
-
-The next author-only vehicle-weapon draft contains 334 candidates and seventeen
-known related-ID gaps; independent source review of its eleven additions is pending.
 
 ## Completion accounting
 

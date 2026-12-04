@@ -759,3 +759,25 @@ certify full family eligibility/workflows, material/no-top interpretation, jetti
 timing, physical geometry, complete numeric fixtures, chapter/book enumeration or
 the denominator. Required source and external-prose checks pass. No runtime,
 schema, behavioral fixture or Classic profile availability changed.
+
+## Selected vehicle-weapon inventory review
+
+The author draft `66b691f` adds eleven candidates from original pages 55–56.
+Independent structural review deep-compared all 323 earlier records, finding them
+unchanged, and recomputed 334 unique candidates, fourteen unchanged partial mappings
+and seventeen exact related-ID gaps: one previous gap enumerated and two magazine
+dependencies exposed. The new armament scope and pass additions cover only 55–56.
+
+Independent source review recomputed the PDF checksum and checked all eleven
+selected records. Three corrections retain smoke capacity ten versus paint/oil
+twenty-five, distinguish explicitly burst-tagged rockets from the pod’s unstated
+tag and classify required weapon disclosure as bookkeeping rather than choice.
+The final read approved the corrected statements only. Existing runtime smoke
+capacity was already ten; no implementation changed to match the draft correction.
+
+All additions retain pending contracts, unmapped implementation and empty evidence.
+Twenty-six base entries plus an infrared option are identified with only selected
+numeric values. Full catalogue fixtures, tag inheritance, family eligibility,
+geometry/damage/timing, complete contracts, chapter/book enumeration and denominator
+remain open. Required source and external-prose checks pass. No runtime, schema,
+behavioral fixture or Classic profile availability changed.

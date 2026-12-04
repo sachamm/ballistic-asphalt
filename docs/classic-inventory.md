@@ -169,11 +169,14 @@ remain unmapped with pending contracts and empty evidence. Family umbrellas and
 numeric representations do not establish complete family workflows, geometry,
 interaction contracts, full fixtures or chapter/book enumeration.
 
-The next author draft adds eleven selected vehicle-weapon candidates from pages
-55–56, for 334 entries and seventeen known related-ID gaps. These additions remain
-author-only, unmapped and pending independent source review. The representations
-identify twenty-six base entries and an infrared option, with only selected
-numeric values; full catalogue fixtures and mechanical eligibility remain open.
+A further pass adds eleven selected vehicle-weapon candidates from pages 55–56,
+for 334 unfrozen entries and seventeen known related-ID gaps. Independent source
+review approved selected facts after correcting smoke capacity to ten, qualifying
+explicit rocket burst tags and classifying mandatory disclosure as bookkeeping.
+All additions remain unmapped with pending contracts and empty evidence. The
+representations identify twenty-six base entries and an infrared option with only
+selected values; full fixtures/catalogue assessment, tag inheritance, geometry,
+timing, eligibility and complete chapter/book enumeration remain open.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
