@@ -459,3 +459,46 @@ installed-core and external prose checks pass. This closes the bounded increment
 integration gate without promoting full crash conformance or ordinary-play,
 recovery, timing, family or other direction entitlement. See
 [the audit](../rule-audit.md#plain-skid-direction-selector).
+
+## Persistent record-save recovery
+
+Independent engineering and accessibility review shaped the bounded controller
+increment: capture both preparation/update failures, guard local restore against
+queued writes, retain newer edits after older acknowledgments, suppress
+quarantined values without trapping close, and filter every local conflict check
+to currently permitted fields. Review found and corrected hidden resource
+conflicts blocking saves/commands, stale validation attribution, misleading
+resolved status and stale recovery text. No gameplay journal or durable draft
+storage was added.
+
+The archive gates then found actual regressions before integration. `02942db`
+changed ordinary scroll in 48 matrix cells; `a02d748` could lose a newer queued
+edit during core part replacement. New focused tests reproduced that raw-control
+gap and genuine input during delayed base rendering. Control readiness and early
+named projection/capture now protect both; named selection is restored before
+the async boundary, action selection after its cached value, and shared input
+handling clears old validation. Both independent reviewers approved the final
+controller after 47 focused tests, with full source at 651 passing tests plus
+source, installed-core and external prose checks.
+
+The `350d406` archive passes four role/theme native cancelled-save retry/restore
+cases, forty recovery renders, ordered pending-write/newer-input checks, held-base
+native insertion/selection-only checks, core/native validation, ownership loss,
+individual field locking and identified player reconnect. Four long-error layout
+cases at 320px CSS body width (310px measured client width) pass reflow/target
+checks and visible focus after tall-panel removal. Cached equipment-search
+selection survives both render modes. The ordinary matrix again passes all
+72 unique cells, 240 partial and 240 full renders, with no recorded errors or
+failed lifecycle/layout/close conditions. Every workflow and the matrix restores
+original Actor/encounter/Scene/pause state on both clients without probe data.
+The matching archives and exact installation have identified hashes in
+[the verification record](../sheet-verification.md#persistent-record-save-recovery).
+Both independent reviewers approved the final `350d406` artifacts and corrected
+documentation. Engineering independently recalculated both ZIP hashes and matrix
+counts; accessibility reviewed the final palette, focus outlines, tall-panel
+layout and stated evidence boundaries. No bounded integration blocker remains.
+
+This is controlled form behavior in an open sheet. Cancelled hooks, a delayed
+update wrapper and held rendering are explicit fault fixtures, not network-outage,
+AT, ordinary-play or durable command-recovery evidence. Broader light-theme
+heading/button contrast and noncanvas targeting remain known P3 work.

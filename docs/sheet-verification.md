@@ -21,6 +21,7 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `6d5713150f870e76cb1c58dc52b4846c2f0d912e` | `10697fa7cc880e63dffede7e148191ca7dce9c88218598569ca8e9429135b43f` | `ef2f4bceaf5412205fddf4058cd22c73fe297f9453bda0fa55f5787388e47f45` |
 | `7975ae88a50ed4c1b07a875607fbd3c642b83a96` | `2b171babf705da03aec3d5f266705552eb05bc642c708b1c908b23afcd69d2c4` | `b8180d96deb3db5f5382c2256b443a87fee36a77006e965b4104002e9690264f` |
 | `4adab958132ab3d3e906ccbccf28205af34105bf` | `e06bc921709183c5dcf129a32c08f47d5a98a74070b93ef2f7fd6c630731c5c1` | `337d8e78bae033a6c5886ed3f17821cba3b21457eebd721e9de8691995f808c6` |
+| `350d4068660123d7af28ca20767f4562b5efb300` | `499ead88cddb7136a5ac765423a2ae16fa6b36d47ca21aee990223e974a7d0e2` | `c8923744bfba1f8a29e43315effb1984969a59fcaead5bddb34525495a22ba49` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
@@ -222,8 +223,8 @@ Raw task records: `focus-before-results.json`, `focus-live-7975ae8-results.json`
 `sheet-matrix-7975ae8-results.json`, `matrix-verification-7975ae8.json`,
 `matrix-cleanup-7975ae8.json` and `internal-7975ae8-install.json`.
 
-Persistent associated save-error recovery and noncanvas target selection remain
-separate known UI work. Magazine choice retention is recorded below.
+Session-local associated save-error recovery and magazine choice retention are
+recorded below. Noncanvas target selection remains separate known UI work.
 
 ## Unsubmitted magazine choices
 
@@ -270,9 +271,9 @@ the accepted correction. Raw task records: `magazine-before-results.json`,
 `internal-4adab95-install.json`. This remains local render-state preservation,
 with no durable command-journal, screen-reader or overall accessibility claim.
 
-## Remaining acceptance boundaries
+## Persistent record-save recovery
 
-The next prepared increment adds session-local persistent recovery for failed
+The increment adds session-local persistent recovery for failed
 named-record saves. It catches preparation-time validation and queued update
 failures, retains current local edits, associates recovery text with each failed
 field, retries through the existing form queue and restores one field without
@@ -282,8 +283,7 @@ intent. Unavailable fields are quarantined before draft projection, conflict
 checks and command admission; they display saved values and do not trap closing.
 The full source passes 651 tests and source/core/prose checks. A cancelled-update
 baseline on `0be7234` reproduced preserved local text with no persistent recovery
-UI for GM and owner (`save-error-before-results.json`). Actual new-package DOM,
-native-keyboard, fault and layout verification remain required before integration.
+UI for GM and owner (`save-error-before-results.json`).
 This is form recovery within an open sheet, not durable gameplay-command recovery
 or reconnect persistence.
 
@@ -297,11 +297,80 @@ as `save-error-edges-a02d748-lost-newer-edit.json`; it is not successful recover
 evidence. A focused regression first reproduced the missing second patch. A
 separate held-base-render test reproduced typing into the replacement itself.
 Control-instance readiness now protects the raw gap, and named drafts/input capture
-are established before awaiting base rendering. Both focused regressions pass;
-fresh exact-archive verification remains the integration gate.
+are established before awaiting base rendering. Named selection is restored before
+that wait; action selection stays pending until cached action values are restored.
+Shared input capture clears obsolete validation attribution in both intervals.
+The focused regressions pass.
+
+The final `350d406` archive passes all four GM/owner × dark/light cancelled-save
+cases. The actual Foundry pre-update hook deliberately cancels the first update;
+it is a fault injection, not an observed network outage. Each case retains the
+edit, field description and focus/selection through five partial and five full
+renders. Generic cancellation does not mark a value invalid. Native Enter Retry
+saves once; native Enter Use saved value discards only that field's local edit,
+leaves another local draft intact and makes no update. Both return focus to the
+field. Closing adds no unintended write. An identified non-GM reconnect reads the
+saved result; it does not recover the discarded or unsubmitted local drafts.
+Untrusted markup remains text. Unchanged notices have live announcement disabled
+on synchronized renders, while full values/buttons stay outside the live summary;
+actual screen-reader announcements are not claimed.
+
+The delayed-write probe holds one Actor update before forwarding it to Foundry.
+Both recovery actions are disabled/guarded while writes are pending. A newer
+native edit queues behind the first and produces exactly two ordered patches,
+ending with the newer saved text. A separate held-base-render probe checks that
+the original mid-text selection is already available before native insertion;
+the typed replacement, newer selection, focus and saved document remain correct
+after release. Selection-only movement in a second held render also survives.
+Real core name validation and native-invalid close preserve the error and open
+sheet; a subsequent focused native Restore clears it without an update. The
+first invalid-report attempt did not establish focus before Enter and timed out;
+it is retained separately, not counted as a successful restore.
+
+Ownership loss displays authoritative notes, suppresses local detail/actions and
+allows close without saving quarantined text. A separately locked health-field
+conflict retains its local draft and failed marker without a false resolved
+announcement; a permitted notes edit still saves, and close does not overwrite
+health or trap the owner. Server command authority remains separate from these
+local permitted-field checks.
+
+All 72 ordinary matrix cells pass again, including 240 partial and 240 full renders,
+with no recorded errors, overflow, small buttons or unintended close updates.
+Four additional GM recovery-layout cases cover both themes and 14/28px forced
+text/spacing at 320px CSS body width (310px measured client width). An
+867-character draft makes the recovery
+panel taller than its scrollport in every case; there is no measured horizontal
+overflow, new buttons measure at least 44px in each dimension, and removing the
+panel returns focus to visible notes without a write. A vehicle equipment-search
+draft retains its middle backward selection on partial and full renders. These
+are controlled layout/keyboard observations, not browser-zoom or human task results.
+
+The new recovery-row labels exclude textarea/select content. Computed button
+text/background colors reverse the same two opaque colors between themes,
+giving 13.14:1 text contrast. The two final screenshots show continuous focus
+outlines; the measured four-pixel outline extent stays within the scrollport
+with a half-pixel geometric tolerance. Task-generated core fault notifications
+were dismissed for these inspection screenshots. This selected color/bounds
+check does not certify all page text, disabled states or focus under every overlay.
+The light-theme screenshots still expose broader heading/button contrast work
+outside the new recovery area; that remains a P3 gate.
+
+All three workflows and the matrix restore the initial encounter, viewed Scene
+and pause state on both identified clients; original Actor records stay unchanged,
+and no synthetic Actors, temporary styles or probe globals remain. Final raw task
+artifacts: `save-error-live-350d406-results.json`,
+`save-error-edges-350d406-results.json`, `save-error-layout-350d406-results.json`,
+`sheet-matrix-350d406-results.json`, `matrix-verification-350d406.json`,
+`matrix-cleanup-350d406.json`, `internal-350d406-install.json`, and the corresponding
+`save-error-live.cjs`, `save-error-edges.cjs`, `save-error-layout.cjs` harnesses.
+The failed comparison records include `sheet-matrix-02942db-results.json`,
+`save-error-edges-a02d748-lost-newer-edit.json` and
+`save-error-edges-13b55b6-validation-focus-pending.json`.
+
+## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
-localization, dense equipment, invalid/pending/stale/recovery state, 1920 × 1080
+localization, dense equipment, all invalid/pending/stale/recovery states, 1920 × 1080
 desktop, browser zoom, every keyboard path, screen reader, or human task success.
 Local render preservation and the separately tested cross-client notes conflicts
 are distinct observations. It does not establish command durability or private
