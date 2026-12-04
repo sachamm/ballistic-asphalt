@@ -45,9 +45,10 @@ The raw metadata field must retain unknown values through model round trips.
 Ordinary vehicle collisions resolve both participants' admitted masses before
 impact dice, damage or derived handling writes. Recorded and legacy participants
 may meet; each uses its own stated mass source. Unsupported temporary-speed
-domains still stop explicitly. Recorded mass does not change construction,
-performance, load limits, physical geometry or old damage/rolls, and encounter
-startup does not manufacture or replace a trip record.
+domains still stop explicitly. Read-only design validation still applies to both
+participants before dice. Recorded mass does not change construction, performance,
+load limits, physical geometry or old damage/rolls, and encounter startup does not
+manufacture or replace a trip record.
 
 This first increment covers ordinary collisions. The existing vault consumer is
 on page 18; page 16 instead covers height-based falls. Vault queue association,

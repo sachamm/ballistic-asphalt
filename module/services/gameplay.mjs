@@ -1183,7 +1183,10 @@ async function collide(actor,payload,state,user) {
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
   const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
-  const massA=collisionMass(actor.system,()=>designFor(actor).weight),massB=collisionMass(target.actor.system,()=>designFor(target.actor).weight);
+  // Retain the existing configuration admission even when its design weight
+  // is superseded by a recorded departure mass.
+  const designA=designFor(actor),designB=designFor(target.actor);
+  const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);

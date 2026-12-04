@@ -14,7 +14,7 @@ test("candidate preparation audits real archives, retains matching source and re
   for(const path of ["scripts","docs","module","templates","styles","lang","assets"])await mkdir(join(root,path));
   for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
   await copyFile(join(project,"LICENSE"),join(root,"LICENSE"));
-  for(const name of ["README.md","CHANGELOG.md","docs/licensing.md","docs/quick-start.md","ballistic-asphalt.mjs"])await writeFile(join(root,name),"Original release-workflow fixture.\n");
+  for(const name of ["README.md","CHANGELOG.md","docs/licensing.md","docs/quick-start.md","docs/trip-mass.md","ballistic-asphalt.mjs"])await writeFile(join(root,name),"Original release-workflow fixture.\n");
   await writeFile(join(root,"system.json"),JSON.stringify({id:"ballistic-asphalt",version:"0.1.0"}));
   await writeFile(join(root,"package.json"),JSON.stringify({version:"0.1.0"}));
   await writeFile(join(root,".gitignore"),"dist/\n");
@@ -27,6 +27,7 @@ test("candidate preparation audits real archives, retains matching source and re
   const output=join(root,"dist/candidate"),archive=join(output,"ballistic-asphalt-0.2.0-alpha.1.zip");
   const build=JSON.parse(await readFile(`${archive}.build.json`,"utf8"));assert.equal(build.commit,sha);
   const entries=archiveEntries(await readFile(archive));assert(entries.get("system.json").equals(await readFile(join(output,"system.json"))));
+  assert(entries.get("docs/trip-mass.md").equals(await readFile(join(root,"docs/trip-mass.md"))),"The quick-start guide's departure-mass target must be packaged intact");
   const evidence=JSON.parse(await readFile(join(output,"verification-required.json"),"utf8"));assert.equal(evidence.status,"awaiting archive verification");
   assert.match(await readFile(join(output,"SHA256SUMS"),"utf8"),new RegExp(build.package.sha256));
   await writeFile(join(output,"ballistic-asphalt-0.2.0-alpha.1-source.zip"),Buffer.from("corrupt"));

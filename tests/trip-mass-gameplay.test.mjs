@@ -49,3 +49,8 @@ test("a recorded modifier outside the temporary-speed domain rejects without cla
   const {a,payload}=await fixture();await command("recordTripMass",a,{mass:84001});await command("start");a.system.speed=20;a.system.equipmentHandling=-1;const before=worldSnapshot(),previousRoll=Roll;globalThis.Roll=class{constructor(){throw new Error("Unexpected dice outside the printed domain");}};
   try{await assert.rejects(command("collision",a,payload),/printed vehicle damage modifier/);assert.deepEqual(worldSnapshot(),before);}finally{globalThis.Roll=previousRoll;}
 });
+for(const which of ["source","target"])test(`recorded mass preserves admission of an unsupported ${which} design before impact dice`,async()=>{
+  const {a,b,payload}=await fixture();await command("recordTripMass",a,{mass:4001});await command("recordTripMass",b,{mass:4000});await command("start");a.system.speed=20;a.system.equipmentHandling=-1;(which==="source"?a:b).system.design.body="future-body";
+  const before=worldSnapshot(),previousRoll=Roll;globalThis.Roll=class{constructor(){throw new Error("Unexpected impact roll");}};
+  try{await assert.rejects(command("collision",a,payload),/body/i);assert.deepEqual(worldSnapshot(),before);}finally{globalThis.Roll=previousRoll;}
+});
