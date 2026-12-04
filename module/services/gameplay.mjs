@@ -868,11 +868,11 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,sourceGeometry,participantReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
     verifyTokenGeometry(token,sourceGeometry);
     verifyMoveParticipants(actor,participantReadSet);
-    await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
+    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
