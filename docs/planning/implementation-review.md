@@ -593,3 +593,28 @@ firing-arc geometry and the relative-speed oracle remain unresolved obligations.
 Source-fact approval is not whole-combat enumeration, complete contracts, family
 eligibility, runtime, physical timing or denominator approval. No rule, schema,
 behavioral fixture or Classic profile availability changed.
+
+## Selected weapons/effects inventory review
+
+The author draft `6f36906` adds 45 candidates from original pages 31–37 and
+extends the existing building-breach record with pages 36–37. Independent
+engineering review deep-compared the prior 156 records: the other 155 remain
+unchanged. It verified 201 unique candidates, thirteen unchanged partial mappings
+and 35 exact related-ID gaps; seventeen prior gaps were enumerated and five new
+ones exposed. The additions comprise 43 procedure, one umbrella and one
+representation candidates, with grouping still unfrozen.
+
+The independent source reviewer recomputed the selected PDF checksum and checked
+all 45 additions plus the amendment against originals 31–37 and retained page 22.
+Two corrections were required: preserve vehicle-based adjacent-square triggers
+for spikes/mines while leaving the affected spike tire unresolved, and interpret
+concussion effects after applying cover modifiers. The final read approved the
+corrected selected statements only. Structural review also corrected the batch
+range to include its page-31 automatic-fire carryover.
+
+All 46 added/amended entries retain pending contracts, unmapped implementation
+and empty behavioral/workflow evidence. Grenade damage precedence/rounding, fuse
+timing, affected tire identity, physical geometry, family eligibility and complete
+chapter/book enumeration remain open. Required source and external-prose checks
+pass. No runtime, schema, behavioral oracle, Classic profile availability or
+denominator was promoted by this source-fact inventory increment.

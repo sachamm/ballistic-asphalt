@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -53,7 +53,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 32–37 and the existing breach extension added as author candidates; full chapter/book enumeration remains incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -5541,8 +5541,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page building extension, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Earlier page-twenty-two facts retained; added pages thirty-six/thirty-seven require independent selected-fact review, not a complete building contract."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.fixed-object",
@@ -8822,8 +8823,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.firing-action-limits",
@@ -8876,8 +8878,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.automatic-fire-toggle",
@@ -8927,8 +8930,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.dropped-field-placement",
@@ -8985,8 +8989,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.dropped-weapons",
@@ -9036,8 +9041,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.automatic-fire-toggle",
@@ -9073,14 +9079,14 @@
       },
       "knownDecisions": [],
       "knownRandomness": [
-        "A core-contact trigger d6 or the stated adjacent-tire trigger d6, followed by eligible tire damage dice."
+        "A core-contact trigger d6 or the stated adjacent-square trigger d6, followed by eligible tire damage dice."
       ],
       "knownEffects": [
-        "A vehicle crossing the core triggers on one–four and each tire takes one die. A tire crossing an adjacent square triggers on one/two, damaging that tire.",
+        "A vehicle crossing the core triggers on one–four and each tire takes one die. A vehicle crossing an adjacent square triggers on one/two; the adjacent rule assigns damage to a tire without fully identifying the affected tire.",
         "The field remains indefinitely. Solid and plasticore tires take half spike damage."
       ],
       "unresolved": [
-        "Wheel/tire contact geometry, which tires participate in the vehicle’s one-counter check, dice ordering, half-damage rounding and reentry need complete contracts."
+        "Wheel/tire contact geometry, affected-tire identity for adjacent contact, which tires participate in the vehicle’s one-counter check, dice ordering, half-damage rounding and reentry need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -9088,8 +9094,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.dropped-contact-and-exposure",
@@ -9127,7 +9134,7 @@
         "Contact trigger d6 and the stated damage dice."
       ],
       "knownEffects": [
-        "A wheel crossing the counter triggers on one–four; crossing an adjacent square triggers on one/two. Each tire within one inch of a counter edge takes one die; the triggering vehicle takes two dice to its underbody.",
+        "A wheel crossing the counter triggers on one–four; a vehicle crossing an adjacent square triggers on one/two. Each tire within one inch of a counter edge takes one die; the triggering vehicle takes two dice to its underbody.",
         "The improved mine uses one-die-minus-three tire damage and two-dice-plus-three underbody damage. Remove the counter after that set of mines detonates."
       ],
       "unresolved": [
@@ -9139,8 +9146,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.dropped-contact-and-exposure",
@@ -9193,8 +9201,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.mines",
@@ -9241,8 +9250,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.road-condition-modifiers",
@@ -9291,8 +9301,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.oil-fields",
@@ -9345,8 +9356,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.spikes",
@@ -9396,8 +9408,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.automatic-dropped-emission",
@@ -9446,8 +9459,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
@@ -9502,8 +9516,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.linked-fire",
@@ -9559,8 +9574,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.link-configuration",
@@ -9614,8 +9630,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.link-configuration",
@@ -9668,8 +9685,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.firing-action-limits",
@@ -9722,8 +9740,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.weapon-eligibility",
@@ -9771,8 +9790,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.weapon-roll",
@@ -9823,8 +9843,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.aiming-equipment-skill-accuracy",
@@ -9878,8 +9899,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.grenade-flight-and-detonation",
@@ -9934,8 +9956,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.grenade-fuse-configuration",
@@ -9989,8 +10012,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.grenade-scatter",
@@ -10044,8 +10068,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.grenade-throw-accuracy",
@@ -10095,8 +10120,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.grenade-flight-and-detonation",
@@ -10149,8 +10175,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.vehicle-grenade-throw",
@@ -10205,8 +10232,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.hand-weapon-accuracy",
@@ -10257,8 +10285,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.grenade-fuse-configuration",
@@ -10299,7 +10328,7 @@
       ],
       "knownEffects": [
         "The one-inch burst deals one point to pedestrians/exposed cyclists; people within two inches also use the effect table.",
-        "Unmodified results one/two cause ten minutes unconsciousness; three causes one minute unconscious plus two further minutes stunned; four causes ten seconds unconscious plus two further minutes stunned; five stuns thirty seconds; six stuns ten seconds; seven-or-more has no effect.",
+        "After applying the applicable cover modifier, effect totals one/two cause ten minutes unconsciousness; three causes one minute unconscious plus two further minutes stunned; four causes ten seconds unconscious plus two further minutes stunned; five stuns thirty seconds; six stuns ten seconds; seven-or-more has no effect.",
         "Intact intervening vehicle armor protects its occupants. A solid barrier adds five; a doorway/window or breached intervening vehicle armor adds three."
       ],
       "unresolved": [
@@ -10311,8 +10340,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -10362,8 +10392,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.burst-effect",
@@ -10410,8 +10441,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.burning-oil-fields",
@@ -10457,8 +10489,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
@@ -10507,8 +10540,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.occupant-protection",
@@ -10563,8 +10597,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.vehicle-fire",
@@ -10611,8 +10646,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
@@ -10665,8 +10701,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.smoke-paint-clouds",
@@ -10716,8 +10753,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicular-fire-values",
@@ -10766,8 +10804,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "equipment.vehicular-fire-values",
@@ -10821,8 +10860,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.building-breach",
@@ -10871,8 +10911,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.building-collapse",
@@ -10923,8 +10964,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.building-collapse",
@@ -10977,8 +11019,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "damage.building-breach",
@@ -11028,8 +11071,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.line-of-fire",
@@ -11080,8 +11124,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.to-hit-roll",
@@ -11132,8 +11177,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "combat.height-modifiers",

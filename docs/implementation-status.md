@@ -29,13 +29,13 @@ GM/player regressions. The current source passes 651 tests plus source, installe
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
-The source-reviewed worksheet contains 156 unfrozen candidates, thirteen partial
-mappings and 47 known related-ID gaps. Recent movement/contact and combat-resolution
-records have bounded independent source-fact review, pending complete contracts
-and no implementation/behavior/workflow mapping. These are enumeration obligations,
-not an implemented-procedure count or a Classic coverage percentage.
-The next author-only effects draft contains 201 candidates and 35 known related-ID
-gaps; independent source review of its 45 additions and one amendment is pending.
+The source-reviewed worksheet contains 201 unfrozen candidates, thirteen partial
+mappings and 35 known related-ID gaps. Recent movement/contact, combat-resolution
+and weapons/effects records have bounded independent source-fact review, pending
+complete contracts and no implementation/behavior/workflow mapping. The latest
+pass adds 45 candidates and extends one earlier breach record. These are
+enumeration obligations, not an implemented-procedure count or a Classic coverage
+percentage.
 
 ## Completion accounting
 

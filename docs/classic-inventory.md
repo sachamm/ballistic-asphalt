@@ -117,12 +117,15 @@ Fire-mechanism overlap/expiration, passenger/crew/motor descriptions, grenade
 damage interpretation, diagram geometry and the movement-accuracy oracle remain
 open. No engine data was changed; its medium-laser rating was already one.
 
-The next author draft adds 45 automatic/dropped/link/hand/grenade/building
-candidates from pages 32–37 and extends the existing breach entry with selected
-pages 36–37 facts. It contains 201 candidates: 45 new records and one amended
-record are explicitly author-only, unmapped and pending independent source review.
-No gameplay/evidence promotion is inferred; the remaining chapter and book
-completeness checks and grouping work are still open.
+A further pass adds 45 automatic/dropped/link/hand/grenade/building candidates
+from pages 31–37 and extends the existing breach entry with selected pages 36–37
+facts. Independent source review approved the selected statements after correcting
+adjacent spike/mine vehicle-trigger wording and the cover-modified concussion
+lookup. The worksheet now contains 201 unfrozen candidates. All 45 new records and
+the amendment remain unmapped, with pending contracts and empty behavioral/workflow
+evidence. Affected spike-tire identity, grenade damage precedence/rounding, fuse
+timing and physical geometry remain unresolved. Full chapter/book enumeration,
+grouping and runtime approval remain open.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven

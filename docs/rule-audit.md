@@ -74,8 +74,18 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
-The subsequent combat-resolution pass adds 43 independently reviewed source-fact
-candidates from pages 25–31. The worksheet now has 156 unfrozen candidates,
+The weapons/effects pass adds 45 independently reviewed source-fact candidates
+from pages 31–37 and extends the earlier building-breach record. The worksheet
+now has 201 unfrozen candidates, thirteen partial mappings and 35 exact known
+related-ID gaps. The 45 additions and amendment retain pending contracts,
+unmapped implementation and empty behavioral/workflow evidence. Review corrected
+adjacent spike/mine vehicle-trigger wording and cover-modified concussion lookup.
+Spike-tire identity, grenade damage precedence/rounding, fuse timing, physical
+geometry and complete chapter/book enumeration remain open. This is source-fact
+review only; no runtime rule, fixture, profile or denominator was promoted.
+
+The earlier combat-resolution pass added 43 independently reviewed source-fact
+candidates from pages 25–31. That pass brought the worksheet to 156 unfrozen candidates,
 thirteen partial mappings and 47 known related-ID gaps. Every new record remains
 unmapped with pending contracts and empty behavioral/workflow evidence. Review
 corrected a draft medium-laser rating, the specific phosphorus subtype, the cycle

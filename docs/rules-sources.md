@@ -1,11 +1,26 @@
 # Rule sources and provenance
 
+## Selected weapons/effects enumeration, December 4, 2026
+
+The selected Classic PDF's original pages 31–37, with retained page 22, support
+45 additional automatic/dropped/link/hand/grenade/building candidates and an
+extension to the existing breach record. Independent source review approved their
+selected statements after correcting adjacent spike/mine vehicle-trigger wording
+and cover-modified concussion lookup. This leaves 201 unfrozen candidates, thirteen
+partial mappings and 35 known related-ID gaps. All additions and the amendment
+remain unmapped with pending contracts and empty behavioral/workflow evidence.
+Grenade damage precedence/rounding, fuse timing, spike-tire identity, geometry,
+family eligibility and full chapter/book enumeration remain open. No runtime
+behavior, schema, behavioral oracle or profile availability changed. Necessary
+equipment prices and numeric effects use original wording and presentation;
+reference material stays in the external library. See [the inventory](classic-inventory.md).
+
 ## Selected combat-resolution enumeration, December 4, 2026
 
 Original pages 25–31 support 43 additional selected combat/targeting/damage/crew/
 fire candidates, with bounded independent source-fact review after four author
 corrections. No runtime rule, preset, schema, behavioral fixture or profile
-availability changed. The worksheet is unfrozen at 156 candidates, thirteen
+availability changed. That pass left the worksheet unfrozen at 156 candidates, thirteen
 partial mappings and 47 known related-ID gaps. Full contracts, combat-chapter
 enumeration, source ambiguities, numeric oracles, family and workflow verification
 remain open. The draft medium-laser rating was corrected to one/zero; existing
