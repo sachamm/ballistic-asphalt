@@ -970,3 +970,28 @@ Final independent engineering and accessibility review approved these bounded
 archive/evidence statements. Structural comparison confirmed that only the
 existing mass-modifier record's implementation and evidence fields changed;
 the other 355 records, source facts, identities, statuses and counts are unchanged.
+
+## Raw rules metadata preservation
+
+Independent native-core review identified malformed ObjectField values becoming
+supported legacy contexts. The first raw-field implementation fixed that coercion
+but review found partial object patches could discard future fields. The final
+RawRulesField rejects object patches on unsupported contexts unchanged and delegates
+only supported legacy object merges to the native method. Literal dotted keys,
+combined resource/metadata failure and explicit replacement are separately tested.
+The version-sensitive native hook retains installed-core regression coverage.
+
+Source `c04bdab` passes 832 tests and required source/core/prose checks. Its actual
+95-file archive has 36 raw-shape cases/108 installed-service rejections, four
+selected owner reconnect shapes and eight unsupported GM/owner keyboard-close
+cases. The independent reviewer strengthened Token-attempt tracing and moved
+completion behind cleanup/page-error assertions; the final rerun passes both
+client baselines. The final normal-sheet matrix has 72 unique cells/480 renders
+with no errors/failures and direct cleanup checks. See the
+[scoped evidence](../rules-metadata-verification.md) for hashes and earlier harness
+failures. Historical coercions, full migrations, writer admission, privacy,
+durable recovery, human/AT and complete-plan gates remain open.
+
+Final independent engineering review recomputed the archive, native/matrix and
+clean schema-audit results and approved the bounded documentation. No inventory
+identity, source-fact, mapping or completion-status promotion occurs here.

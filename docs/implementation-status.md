@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 791 tests plus source, installed
+GM/player regressions. The current source passes 832 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -54,6 +54,12 @@ Strict raw-metadata preservation, both-participant preflight, native commands,
 owner reconnect and the final 72-cell archive matrix have bounded evidence.
 Vault association, complete load/trip lifecycle, durable recovery and the
 complete collision contract remain open; the partial-mapping count stays sixteen.
+
+The [rules-metadata correction](rules-metadata-verification.md) preserves malformed
+raw values across all four models and stops partial patches against unsupported
+contexts. Exact-archive rejection, unsupported-sheet closing and owner reconnect
+checks pass. Previously coerced/saved values still need historical review; this
+does not complete P2 conversion, recovery or writer admission.
 
 ## Completion accounting
 

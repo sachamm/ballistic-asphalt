@@ -74,3 +74,8 @@ encounter saved the explicit context and a version-1 request completed normally.
 An injury request against a schema-2 probe failed without changing its health of 2;
 its unknown nested metadata survived, its sheet was disabled and it closed safely.
 These observations cover these records and paths, not the full P2 migration matrix.
+
+The later [raw-metadata verification](rules-metadata-verification.md) covers the
+identified correction archive, malformed shapes, rejected opaque object patches,
+safe sheet closing and selected owner reconnect data. It retains the earlier
+future-object evidence as historical, without extending that original probe.
