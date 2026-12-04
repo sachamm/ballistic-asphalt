@@ -765,6 +765,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
   if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
+  // Preparation is read-only. Reject illegal movement before a stale equipment
+  // bonus can cause even a derived handling update. Re-prepare after refresh:
+  // its asynchronous document update can change movement inputs through hooks.
+  if(action==="move")await prepareVehicleMove(actor,payload,user,state);
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {

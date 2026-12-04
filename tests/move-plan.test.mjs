@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
 import {prepareVehicleMove,previewMove,clearPreview,movementPreviewFeedback,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm,owner,observer} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm,owner,observer,documents} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
 const freeze=value=>{if(value&&typeof value==="object"){for(const entry of Object.values(value))freeze(entry);Object.freeze(value);}return value;};
@@ -27,6 +27,38 @@ test("the live adapter's shared plan predicts exactly the committed pose and bud
   const {car,counter,payload}=await fixture(),before=worldSnapshot(),plan=await prepareVehicleMove(car,payload,gm);
   assert.deepEqual(worldSnapshot(),before);await command("move",car,payload);
   assert.equal(counter.x,plan.preview.x*100-counter.width*50);assert.equal(counter.y,plan.preview.y*100-counter.height*50);assert.equal(car.system.turnState.spent,plan.spent.spent);
+});
+
+const rejectedMoves=[
+  ["budget",f=>({...f.payload,distance:2}),/insufficient movement/],
+  ["unknown maneuver",f=>({...f.payload,kind:"future-move"}),/maneuver/],
+  ["zero bend",f=>({...f.payload,kind:"bend",angle:0}),/Bends require/],
+  ["unowned token",f=>{f.counter.testUserPermission=()=>false;return f.payload;},/owned scene token/],
+  ["movement order",f=>{const p=driver("Other pilot"),other=vehicle("Other car",p);game.actors.push(p,other);other.system.speed=20;saved.participants.push(other.uuid);token(other,800,800,0);return f.payload;},/movement to resolve first/],
+  ["contact",f=>{const p=driver("Other pilot"),other=vehicle("Other car",p);game.actors.push(p,other);token(other,0,300,0);return f.payload;},/contacts/],
+  ["unavailable driver",f=>{game.actors.find(a=>a.type==="driver").system.health.value=1;return {...f.payload,kind:"bend",angle:15};},/driverless/],
+  ["missing wheels",f=>{f.car.system.tires=["front-left","front-right"].map(corner=>({corner,value:0,max:9,wheelLost:true,missing:true}));return {...f.payload,kind:"bend",angle:15};},/Missing wheels/],
+  ["pending special",f=>{Object.assign(f.car.system.turnState,{phase:phaseKey(saved),spent:0,special:{kind:"t-stop"}});return f.payload;},/pending special maneuver/],
+  ["pending crash",f=>{Object.assign(f.car.system.turnState,{phase:phaseKey(saved),spent:0,crash:{kind:"roll"}});return f.payload;},/pending crash/],
+  ["maneuver slot",f=>{Object.assign(f.car.system.turnState,{phase:phaseKey(saved),spent:0,maneuvered:true});return {...f.payload,kind:"bend",angle:15};},/one maneuver/]
+];
+for(const [label,prepare,pattern]of rejectedMoves)test(`rejected ${label} move cannot refresh stale handling or spend dice/resources`,async()=>{
+  const f=await fixture(),payload=prepare(f);f.car.system.equipmentHandling=-1;
+  const before=worldSnapshot(),BaseRoll=Roll;let attempts=0,rolls=0;
+  for(const d of new Set(documents.values()))d.update=async()=>{attempts++;throw Error("Unexpected movement update");};
+  game.settings.set=async()=>{attempts++;throw Error("Unexpected setting update");};globalThis.Roll=class{constructor(){rolls++;throw Error("Unexpected movement die");}};
+  try{await assert.rejects(command("move",f.car,payload),pattern);assert.equal(attempts,0);assert.equal(rolls,0);assert.deepEqual(worldSnapshot(),before);}finally{globalThis.Roll=BaseRoll;}
+});
+
+test("an admitted move still refreshes stale handling and commits the shared plan",async()=>{
+  const {car,counter,payload}=await fixture();car.system.equipmentHandling=-1;const oldClass=car.system.handlingClass,plan=await prepareVehicleMove(car,payload,gm);
+  await command("move",car,payload);assert.equal(car.system.equipmentHandling,0);assert.equal(car.system.handlingClass,oldClass+1);assert.equal(counter.x,plan.preview.x*100-counter.width*50);assert.equal(counter.y,plan.preview.y*100-counter.height*50);assert.equal(car.system.turnState.spent,plan.spent.spent);
+});
+
+test("a budget change during derived refresh cannot commit the earlier admitted move",async()=>{
+  const {car,counter,payload}=await fixture();car.system.equipmentHandling=-1;const update=car.update.bind(car),before={x:counter.x,y:counter.y,rotation:counter.rotation};let refreshes=0;
+  car.update=async patch=>{const result=await update(patch);if(Object.hasOwn(patch,"system.equipmentHandling")){refreshes++;Object.assign(car.system.turnState,{phase:phaseKey(saved),spent:1});}return result;};
+  await assert.rejects(command("move",car,payload),/insufficient movement/);assert.equal(refreshes,1);assert.equal(car.system.turnState.spent,1);assert.deepEqual({x:counter.x,y:counter.y,rotation:counter.rotation},before);assert.equal(saved.movementStarted,false);
 });
 
 test("owner preparation admits the shared move while an observer rejects before Token lookup or writes",async()=>{
