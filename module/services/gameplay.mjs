@@ -19,7 +19,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
@@ -1143,7 +1143,7 @@ async function collide(actor,payload,state,user) {
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
   const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
-  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0),ramplateB:target.actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0)};
+  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const result=collisionResult({...input,damageRoll:damage.total});

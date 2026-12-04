@@ -27,14 +27,17 @@
       19,
       20,
       21,
+      57,
+      58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open.",
     "supportingReferencePdfPages": [
       11,
       27,
+      51,
       59,
       63
     ],
@@ -2688,6 +2691,101 @@
         "collision.ram-dice"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.ramplate",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          18,
+          51,
+          57,
+          58
+        ],
+        "printedPages": [
+          18,
+          51,
+          57,
+          58
+        ]
+      },
+      "summary": "Apply a real installed ramplate only when it participates at the physical front.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ],
+        "familyRestrictions": "Targets require review, not verified eligibility. This bounded contact fixture assumes ordinary upright cars; other source-authorized families are not prohibited by this increment.",
+        "options": "Real versus fake plate, construction and special-pose eligibility need complete contracts."
+      },
+      "knownDecisions": [
+        {
+          "owner": "Referee or agreed collision adjudicator",
+          "choice": "Supply the physical body facing participating in the impact; collision type alone does not choose it."
+        }
+      ],
+      "knownRandomness": [
+        "The plate transforms a separately resolved ordinary impact; it introduces no extra die."
+      ],
+      "knownEffects": [
+        "For an involved real front plate, the opposing vehicle receives double the normal damage and the plated vehicle receives half.",
+        "Cargo and a plate on a physically uninvolved facing grant no plate benefit.",
+        "Working/destroyed status is a supplied input; front-armor destruction is a separate lifecycle obligation."
+      ],
+      "unresolved": [
+        "Family installation, cost/weight, fake plates, destruction timing, both-plated/fractional rounding, special poses and contact geometry require complete contracts.",
+        "Malformed rear-mount data is not treated as an active plate by fail-closed implementation policy.",
+        "Adjudicated physical facing is not a geometrically verified contact result or the travel-leading effective front."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "partially-mapped",
+      "implementationRefs": [
+        {
+          "path": "module/rules/equipment.mjs",
+          "scope": "ramplateAtContact uses physical front, front mount, installed status and working marker.",
+          "limits": "No family eligibility or destruction lifecycle certification."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "collide supplies each participant’s own physical contact facing to the helper.",
+          "limits": "GM facing adjudication and alpha sequential writes; no P2 guarantee."
+        },
+        {
+          "path": "module/rules/collision.mjs",
+          "scope": "Existing collisionResult applies the supplied contact flags.",
+          "limits": "Arithmetic unchanged; source fixture only checks selected even one-plate results."
+        }
+      ],
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-ramplate-oracle.test.mjs",
+          "scope": "Twelve independently checked contact cases and three even-damage outcomes.",
+          "limits": "Rear-mount refusal is implementation policy; working status assumed; no full eligibility, geometry or rounding approval."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/ramplate-contact.test.mjs",
+          "scope": "Twenty-four mirrored participant cases inspect saved armor and impact dice; one no-contact case checks unchanged saved records.",
+          "limits": "Mocked Foundry adapters, fixed impact six, adjudicated body faces; no ordinary multiplayer or recovery certification."
+        }
+      ],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
+        "scope": "Selected upright-car contact/installation cases and even damage only; rear-mount refusal is implementation policy. Complete contracts and live execution re-attestation remain open."
+      },
+      "relatedProcedureIds": [
+        "collision.ram-dice",
+        "collision.mass-modifier",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "umbrella-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -2734,6 +2832,14 @@
         23,
         24
       ]
+    },
+    {
+      "id": "classic.vehicle-accessories",
+      "pdfPages": [
+        57,
+        58,
+        59
+      ]
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
@@ -2751,7 +2857,6 @@
     "damage.building-breach",
     "damage.record-resources",
     "equipment.electronics-eligibility",
-    "equipment.ramplate",
     "family.cycle-workflow",
     "geometry.tabletop-units",
     "movement.maneuver-difficulty",

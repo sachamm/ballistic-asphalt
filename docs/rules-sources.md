@@ -1,5 +1,24 @@
 # Rule sources and provenance
 
+## Selected ramplate contact audit, December 4, 2026
+
+The selected `classic-2014` PDF hash recorded below, printed/PDF pp. 18, 51 and
+57–58, supports the bounded contact/installation cases in
+`tests/fixtures/classic-2014-ramplate.mjs`. Independent review approved twelve
+contact cases and three even-damage outcomes before the command correction.
+The command now uses an installed working front-mounted plate only when the
+adjudicated physical contact facing is front. Cargo, another body facing or a
+destroyed marker grants no plate effect. Malformed rear mounting is rejected as
+an active plate by implementation policy; this does not relocate the equipment.
+
+Collision classification or travel-leading “effective front” does not establish
+physical front involvement. The fixture assumes upright cars and supplied working
+status. Other families, special poses, actual contact geometry, destruction timing,
+fake plates, both-plated rounding and complete collision eligibility remain
+separate. No new family prohibition is introduced. Existing collision arithmetic
+and recorded historical damage are unchanged. See
+[the audit](rule-audit.md#selected-ramplate-contact).
+
 ## Selected reflex evidence audit, December 3, 2026
 
 The same selected `classic-2014` PDF hash identified below, printed/PDF pp. 8–9,

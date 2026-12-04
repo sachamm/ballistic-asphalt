@@ -290,3 +290,20 @@ Six isolated in-memory checker probes rejected traversal, absolute paths, missin
 headings, missing bounds, unknown evidence kinds and a coverage claim without
 changing the worksheet. No gameplay behavior,
 live evidence, profile admission or release was changed by this slice.
+
+## Ramplate contact correction
+
+Source review approved twelve ordinary upright-car contact/installation cases and
+three even-damage outcomes before production changes. Working status is a supplied
+input and refusing malformed rear mounting is implementation policy. It separately
+approved the pending umbrella record and source notes: 45 candidates, thirteen
+partially mapped, twenty known related-ID gaps and no frozen denominator.
+
+Engineering review approved the pure contact predicate and both participant flags.
+Thirty-two focused collision tests passed, including twenty-four mirrored saved
+armor cases and no-contact rejection without dice or state changes. Sixteen of
+the contact cases reproduced the old flags' incorrect behavior before correction.
+All 619 tests, source, installed-core and external-prose checks passed. The new
+working predicate does not certify destruction timing, geometry, both-plated
+rounding, family eligibility or P2 recovery; arithmetic and historical damage
+remain unchanged. See [the audit](../rule-audit.md#selected-ramplate-contact).

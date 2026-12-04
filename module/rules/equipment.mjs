@@ -6,6 +6,8 @@ export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","s
 export const AERO_KINDS=["spoiler","airdam"];
 export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
+// The supplied side is the adjudicated physical body facing, not a collision role.
+export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
 export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
 export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
 

@@ -130,6 +130,10 @@ The GM damage tool applies a known amount to the chosen facing. Collision tools
 calculate impact damage, speed changes and control consequences; the GM positions
 the counters at contact and performs conforming movement. A pending crash is
 resolved with its dedicated control before normal maneuver selection resumes.
+For each impact facing, choose the vehicle's physical body face touching the
+other vehicle. A collision labeled head-on can still involve another body face.
+A ramplate helps only when its installed front face participates; a packed spare
+does not help.
 
 Road markers are native Foundry drawings. Mines and spikes test contact, oil
 increases maneuver difficulty, smoke/paint affect firing lines, and paint contact

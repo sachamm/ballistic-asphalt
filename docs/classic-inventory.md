@@ -70,16 +70,20 @@ contracts or complete chapter/book enumeration. It corrected independent wall
 configuration choices, forward debris scatter, player shoulder authority,
 simultaneous/free novice entry, loaded stock-record conventions and other details.
 
-The worksheet now contains 44 candidates after adding fourteen selected movement,
+The worksheet contains fourteen further selected movement,
 handling, braking and collision records. This is a selective pass through earlier
 audit scopes, not complete enumeration of pages 7–24. Twelve new records have
 scoped implementation and evidence links; phase ordering and reverse eligibility
 remain unmapped. All thirty first-batch records retain their unmapped status.
+One further ramplate umbrella brings the current worksheet to 45 candidates,
+thirteen partially mapped. It covers selected physical-front contact, cargo and
+working-marker facts on pages 18, 51 and 57–58; construction, family eligibility,
+destruction timing, special poses and rounding remain open.
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Twenty-one related IDs
+references rather than a verified prerequisite graph. Twenty related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.

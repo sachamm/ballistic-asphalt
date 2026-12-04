@@ -81,6 +81,35 @@ timing interactions and applicable interpretations remain separate open gates.
 Publication-section review and playable procedure coverage remain separate.
 Unacquired publications remain unresolved-source buckets without invented counts.
 
+## Selected ramplate contact
+
+The p. 57 rule conditions the plate's damage benefit on involvement in the impact,
+with mounting restricted to the physical front. P. 51 distinguishes cargo from
+installed equipment; p. 58 supplies the front-armor destruction dependency. P. 18's
+collision-role “effective front” during special movement does not move equipment
+to another body facing. The selected fixture supplies working/destroyed markers;
+it does not certify that dependency's complete lifecycle.
+
+Independent source review approved twelve contact/installation cases and three
+even-damage examples before changing production flags. For normal six/six damage
+at mass modifier one, a sole involved plate on A gives three/twelve; a sole plate
+on B gives twelve/three. Cargo, another physical facing, or a destroyed marker
+gives no plate effect. Invalid rear mounting is a fail-closed implementation policy
+for the front-only restriction, not a newly authorized rear-plate procedure.
+
+The command previously activated any surviving plate Item, including cargo or a
+physically uninvolved plate. The new pure `ramplateAtContact` helper requires front
+contact, front mounting, installed status and a positive working marker. Both
+participants use their independently adjudicated physical facing. Twenty-four
+mocked adapter cases cover both participant positions and saved armor; sixteen
+failed on the old flags. A separate no-contact probe rejects before impact dice
+and leaves saved records unchanged. The impact arithmetic itself is unchanged.
+
+The source fixture is `tests/fixtures/classic-2014-ramplate.mjs`; pure comparison
+and mocked workflow checks are separate test files. No complete family eligibility,
+special-pose or swept geometry, fake plate, both-plated rounding, continuous-contact
+episode, historical replay or P2 durability approval is implied.
+
 ## Conditional control-dice correction
 
 The second independent oracle covers p. 10's complete printed handling grid and
