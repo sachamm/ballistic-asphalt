@@ -37,6 +37,7 @@ test("a dynamic conflict choice can restore after its replacement is created",()
 test("read-only regions and disclosures receive stable identities independent of their displayed text",()=>{
   const {root,element}=fixture(),regions=[element({dataset:{focusKey:"read-only-details"}}),element({dataset:{focusKey:"records"}})];root.querySelectorAll=()=>regions;assignRecordFocusIds(root,"sheet-a");
   assert(regions.every(r=>r.id));assert.notEqual(regions[0].id,regions[1].id);
+  assert(regions.every(r=>r.dataset.keyboardFocus==="true"));
   const replacement=element({dataset:{focusKey:"read-only-details"},textContent:"Different translated details"});root.querySelectorAll=()=>[replacement];assignRecordFocusIds(root,"sheet-a");assert.equal(replacement.id,regions[0].id);
 });
 

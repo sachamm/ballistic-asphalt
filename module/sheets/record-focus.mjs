@@ -4,6 +4,9 @@
 // position or displayed text. Reordering inventory must not move keyboard focus.
 export function assignRecordFocusIds(root,applicationId) {
   for(const target of root.querySelectorAll("[data-input],[data-action],[data-focus-key],[data-magazine-select],.ba-banner")) {
+    // Foundry's keyboard manager otherwise treats summaries/regions as canvas
+    // focus, allowing Space to pause the world instead of opening a disclosure.
+    if(target.dataset.focusKey||target.matches(".ba-banner"))target.dataset.keyboardFocus="true";
     if(target.id)continue;
     if(target.dataset.input){target.id=`${applicationId}-action-${target.dataset.input}`;continue;}
     let key;

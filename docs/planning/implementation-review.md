@@ -351,3 +351,13 @@ All 628 tests, source, installed-core and originality checks passed. Exact-archi
 keyboard, observer, asynchronous-render and layout probes remain the integration
 gate. Persistent save-error recovery, noncanvas targets and magazine feed drafts
 remain separate work; no overall accessibility certification is claimed.
+
+The first focus archive (`9530f6c`) passed the original three reproductions and
+72-cell matrix but failed the GM native-Space integration gate: Foundry's canvas
+keybinding handled a focused summary and changed world pause. An owner diagnostic
+opened the disclosure normally. Source review of installed 14.370 confirmed the
+supported `data-keyboard-focus` guard; the helper now marks its keyed regions and
+banner without replacing native events or changing global bindings. Both reviewers
+approved this bounded follow-up and independently passed thirty focused tests.
+The earlier archive remains unaccepted as the completed keyboard slice; fresh
+archive/native-keyboard and asynchronous checks are required before integration.

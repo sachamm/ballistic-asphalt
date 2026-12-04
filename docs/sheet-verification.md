@@ -184,6 +184,16 @@ fieldset handling and adding identity to the read-only region. Actual identified
 archive keyboard/observer/delayed-render and layout regressions remain required;
 source checks do not supply those observations.
 
+The first exact focus archive fixed the three reproduced losses and passed the
+72-cell matrix, but native keyboard checks exposed an adjacent integration issue:
+Foundry 14.370 treats a focused summary as canvas focus unless its keyboard-focus
+marker is set. Space on the GM summary changed world pause. A paired owner probe
+opened the native disclosure. Both diagnostic probes restored their initial pause
+state. The source now sets Foundry's supported `data-keyboard-focus` marker on
+explicit disclosure/read-only regions and banner fallback. New exact-archive
+verification is required for that correction; the earlier archive is not accepted
+as the completed keyboard slice.
+
 Persistent associated save-error recovery, noncanvas target selection and retaining
 an unsubmitted magazine feed choice remain separate known UI work. This increment
 does not establish screen-reader announcements or overall AAA/WCAG conformance.
