@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,175 tests plus source, installed
+GM/player regressions. The current source passes 1,230 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,16 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Relevant grenade inputs and early action drafts](grenade-input-verification.md)
+now reject consumed invalid fields before saving or sending, preserve unused-field
+independence and show individual saved timer/fuse identity. The old archive
+reproduces incomplete-coordinate coercion and resource use. The corrected archive
+has nine unchanged local rejection windows, genuine placement/timer controls,
+held action/text-selection checks, 24 populated-error renders, the source-counter
+replay and 72-cell normal matrix. Shared early rendering now projects draft values
+before actions can read defaults and preserves newer text selections. Full cockpit,
+AT/human evidence, driver source defaults and durable recovery remain open.
 
 [Explicit vehicle source selection](scene-source-verification.md) now replaces
 silent first-counter fallback in the listed sheet map actions. Exact-archive

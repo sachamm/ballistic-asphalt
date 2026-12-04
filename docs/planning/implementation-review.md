@@ -1344,3 +1344,34 @@ barrier. The rerun records completion before checking no late graphic/ready resu
 both reviewers recomputed six local windows, 24 populated-error renders and both
 cleanup baselines, and approved the unchanged 72-cell matrix. The earlier weaker
 probe remains separately attributed. No further bounded correction remains.
+
+## Relevant grenade fields and early action drafts
+
+Independent engineering and accessibility review found an asynchronous gap where
+early actions consumed replacement defaults and generic input/change could erase
+sibling drafts. Review required early projection/listeners, fresh unavailable-control
+handling, SELECT option checks and preservation of text ranges. Follow-up reviews
+caught inactive BODY recovery and newer selection-only edits in the same replacement;
+all reported cases now have regression tests and bounded source approval.
+
+The unchanged grenade services retain their existing consumed inputs and timer/fuse
+behavior. Independent motion/source review approved that boundary. Fifty-five new
+checks bring the suite to 1,230; required source, core and prose checks pass.
+The [native verification record](../grenade-input-verification.md) identifies the
+98-file archive and matching source. It records the old incomplete-coordinate bug,
+nine unchanged rejection windows, four genuine controls, two held actions, four
+controlled shared lifecycle probes, two native foreign-fault fallbacks and 24
+populated-error renders. The source-counter replay and 72-cell normal matrix pass.
+
+Independent accessibility evidence review recomputed the raw hashes and case/matrix
+counts, inspected the screenshot and both cleanup baselines, and approved the
+bounded claims. Its outline wording correction distinguishes measured input bounds
+from unmeasured expanded outline geometry. Actual AT, browser zoom, complete keyboard
+flows, human rounds, general command admission and durable recovery remain open.
+
+Final engineering evidence review independently matched the installed 98 runtime
+files and all 288 source ZIP entries (267 files) against the identified commit,
+recomputed the archive/raw/matrix hashes and verified the old failure and new
+case counts. Both reviewers approved the bounded artifact claims and cleanups;
+engineering also reran 181 focused tests and the required source check. External
+harness failure-cleanup hardening adds no failure-path recovery evidence.
