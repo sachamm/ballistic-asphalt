@@ -37,6 +37,9 @@ latest pass adds 27 car construction, energy and service candidates, all unmappe
 These are enumeration obligations, not an implemented-procedure count or a Classic
 coverage percentage.
 
+The next author-only cycle/sidecar/trike draft contains 323 candidates and 16 known
+related-ID gaps; independent source review of its 17 additions is pending.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as

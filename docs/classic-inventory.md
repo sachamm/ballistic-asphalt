@@ -161,11 +161,17 @@ enumeration remain incomplete. Existing construction fixtures were not remapped
 or promoted; rounding stages, travel-energy interpretation and refit/repair
 contracts remain open.
 
+The next author draft adds 17 cycle/sidecar/trike candidates from pages 52–54,
+bringing the worksheet to 323 entries and 16 known related-ID gaps. These additions
+remain author-only, unmapped and pending independent source review. They include
+family umbrellas and numeric representations, with complete family workflows,
+geometry, interaction contracts and chapter/book enumeration still open.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Nineteen related IDs
+references rather than a verified prerequisite graph. Sixteen related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
