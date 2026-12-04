@@ -225,7 +225,8 @@ Raw task records: `focus-before-results.json`, `focus-live-7975ae8-results.json`
 `matrix-cleanup-7975ae8.json` and `internal-7975ae8-install.json`.
 
 Session-local associated save-error recovery and magazine choice retention are
-recorded below. Noncanvas target selection remains separate known UI work.
+recorded below. The selected [noncanvas target workflow](#noncanvas-scene-targets)
+is implemented; complete ground-position and geometry parity remain open.
 
 ## Unsubmitted magazine choices
 
@@ -443,6 +444,93 @@ This is a heading/button increment. Other controls and states, complete pixel
 contrast, forced-colors mode, core chrome, practice setup, browser zoom, human/AT
 testing and overall accessibility remain separate gates. A selected text ratio
 above seven does not establish WCAG AAA conformance.
+
+## Noncanvas scene targets
+
+Vehicle and character sheets provide a labeled native scene-target selector.
+It changes the user's ordinary Foundry target, shared across their open sheets;
+selection itself sends no gameplay command, rolls no dice and changes no Actor/Item
+data. Only visible current-scene vehicle/person tokens are offered. Public-hover
+names are keyboard accessible; owner/control-only and secret-name settings retain
+their restrictions. Withheld names use generic labels, with duplicates numbered
+in map order. Hidden tokens appear only for GMs and are labeled accordingly.
+Unknown or multiple current selections are displayed explicitly, without revealing
+unavailable names. Observers may change this local selection while persistent
+record fields remain disabled; command ownership checks remain authoritative.
+
+Token-dependent sheet actions require one visible target before field submission
+and revalidate the same UUID afterward. A target changed during saving is not
+silently substituted. Ground fire, individual drops and all-dropped link groups
+retain their separate targeting path and omit irrelevant token UUIDs. These are
+client admission checks, not durable P2 plans or replacements for server permission,
+range, source-profile or mechanical validation. The ordinary command API remains
+unchanged.
+
+All 698 automated tests, source, installed-core and external-prose checks pass.
+Independent focused reviews covered 61 chooser/lifecycle/focus tests and the
+installed Foundry 14.370 APIs. Actual archive `2bfa4d6` contains 91 runtime/notice
+files, with system SHA-256
+`28700aee371698754b6c7e520c8fa132f3b1bc3827366cbf7b1fe01daac20e76`
+and matching corresponding-source SHA-256
+`92d380ce14fe0ed64f2d0936b28da7c85bbf7db1d9e2120d21b34cc0957b885a`.
+
+In the isolated 14.370 instance, four GM/owner car/character cases used native
+Home/Arrow/Tab selection, two-sheet synchronization and partial/full render
+retention. Each selection had zero command messages, dice and Actor/Item writes.
+Two actual observer sheets retained enabled targeting while every named record
+field was disabled. A nonempty draft, established by native input followed by a
+partial render, stayed unchanged locally and unsaved during target selection.
+Multiple and unavailable target updates kept focus in the chooser. A native fire
+attempt with multiple targets stopped before submission, command messages or dice.
+
+Live name-policy changes retained focus and withheld the name. A markup-like name
+remained literal text without image nodes or script execution. An actual basic
+vision source with five-foot range excluded the distant target; a stale selection
+was refused without changing targets. Controlled latency probes held field submit
+and the superclass render boundary separately: changing target during submit
+produced no command/dice/writes, while an early-bound selection during the held
+`HandlebarsApplication` render survived normal binding. These deliberately delayed
+boundaries are fault fixtures, not observed network outages or ordinary play.
+
+A non-GM owner selected the occupied burning vehicle and operated the portable
+extinguisher entirely by keyboard. Its one ordinary d6 was five: the fire remained,
+uses fell to nineteen and the firing action was saved. Player reconnect matched
+the saved outcome and public report. Core local targets were then empty, and the
+chooser correctly showed no target; this does not claim durable target selection.
+The fixture used prepared seated actors and a controlled scene, not a full duel.
+
+Four local theme/text cases used 320 CSS-pixel content (310 client pixels) with a
+long unbroken name, fourteen/twenty-eight-pixel text and forced spacing. There was
+no horizontal overflow; the focused select remained visible at forty-four pixels
+high. Help paragraphs measured twenty-one/forty-two-pixel line height. The native
+select reported platform `normal` line height, which is recorded rather than
+treated as a numeric spacing result. Both help/status associations had unique
+targets. These are content-width/text-style probes, not browser zoom or AT tests.
+
+The existing 72-cell packaged sheet matrix also passed: six variants across four
+subtypes, three audiences, two themes and two text sizes, with 240 partial and 240
+full lifecycle renders. It found no failures or page errors. All original Actors,
+encounter state, active/viewed scene and pause state matched after cleanup on both
+clients, with probe documents/styles/globals removed. New target fixture messages
+were removed after their reports were captured and reconnected.
+
+Final task artifacts: `scene-targets-live-2bfa4d6-results.json`,
+`scene-targets-live.cjs`, `scene-targets-edges.cjs`,
+`scene-targets-2bfa4d6-dark-28.png`, `scene-targets-2bfa4d6-light-28.png`,
+`sheet-matrix-2bfa4d6-results.json`, `matrix-verification-2bfa4d6.json`,
+`matrix-cleanup-2bfa4d6.json` and `internal-2bfa4d6-install.json`.
+The initial empty-draft/unframed-layout record is retained as
+`scene-targets-live-2bfa4d6-initial-empty-draft-results.json`; it supplies no
+nonempty-draft or focused-layout proof. A narrower strong basic run and an
+extended visibility-restore wait failure remain separately recorded. The final
+expanded run waits for actual options after asynchronous visibility restoration;
+no runtime change was needed for that harness wait.
+
+This adds a selected noncanvas target workflow. Complete ground-position/geometry
+equivalence, legal-action explanations, all equipment/rule eligibility, dense-scene
+performance, localization, browser zoom, forced colors, human/AT evidence and full
+cockpit/P2 acceptance remain open. Name-safe UI projection does not establish
+private delivery of underlying Foundry document data.
 
 ## Remaining acceptance boundaries
 

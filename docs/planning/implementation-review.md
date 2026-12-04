@@ -594,6 +594,49 @@ Source-fact approval is not whole-combat enumeration, complete contracts, family
 eligibility, runtime, physical timing or denominator approval. No rule, schema,
 behavioral fixture or Classic profile availability changed.
 
+## Noncanvas target chooser and action boundary
+
+Source commits `863dd0a` and `2bfa4d6` add a native scene-target selector shared
+with ordinary Foundry targeting. It filters current visible tokens before reading
+labels, respects name/secret modes and leaves persistent fields disabled for
+observers. Independent source review checked installed 14.370 APIs and privacy,
+render/focus, hook cleanup and no-autosave behavior. Accessibility review identified
+an important action-boundary issue in the retained first-target handlers. The
+correction now requires one eligible target before field submission, freezes its
+UUID and revalidates it afterward; ground/dropped paths retain their own admission.
+Both reviewers approved the source correction, with 61 focused tests passing.
+The full suite passes 698 tests plus source, installed-core and prose checks.
+
+Actual 91-file archive `2bfa4d6` passed four native GM/owner car/character cases,
+two observer cases and cross-sheet/partial/full retention. The strengthened draft
+fixture establishes a nonempty native-input draft and proves it remains local
+during selection. Multiple/hidden/name-policy updates retain focus; literal markup
+names stay inert; actual limited vision excludes a distant target. Held submit
+and superclass render fixtures prove changed-target refusal and early selection
+retention separately. A native non-GM extinguisher action selected through the
+chooser rolled an ordinary five, saved nineteen uses and its consumed action,
+and survived an identified reconnect. Local targets were empty after reconnect,
+which the chooser reflected without claiming durable target persistence.
+
+Four narrow theme/text probes record finite font/help spacing, visible select
+focus, forty-four-pixel control height and no horizontal overflow. Native-select
+line height remains the recorded platform value, not a fabricated numeric result.
+The 72-cell archive regression matrix passed 240 partial plus 240 full lifecycle
+renders with no errors/failures and bounded original-state restoration. Initial
+empty-draft/unframed-layout and visibility-wait records remain separate from the
+final expanded artifact. No runtime fix was needed for those harness corrections.
+
+Engineering independently recalculated package/source hashes and byte-compared
+all 91 installed files, recomputed raw matrix totals and checked traces, reconnect,
+cleanup and evidence limits. Accessibility independently inspected both large-text
+screenshots, raw results and harnesses and confirmed the focused tests and matrix.
+Both gave final bounded approval. Only the extinguisher record gained an additional
+UI path/live summary link; source facts and 356/14/8 inventory counts remain
+unchanged. Complete keyboard/ground/geometry parity, gameplay conformance, dense
+performance, human/AT, private delivery and P2/full cockpit acceptance remain open.
+See [the verification record](../sheet-verification.md#noncanvas-scene-targets)
+for exact archive hashes, artifacts and failure-fixture qualifications.
+
 ## Selected vehicle-accessory inventory review
 
 The author draft `a0570c6` adds 22 candidates from original pages 57–59 and extends

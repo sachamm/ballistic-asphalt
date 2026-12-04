@@ -15076,6 +15076,17 @@
             "extinguisher-live-1b6ce8e-results.json",
             "internal-1b6ce8e-install.json"
           ]
+        },
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/sheet-verification.md",
+          "anchor": "noncanvas-scene-targets",
+          "scope": "Exact2bfa4d6 archive: non-GM owner selected the seated target by native keyboard, completed one ordinary-dice extinguisher attempt and reconnected to its saved outcome/report.",
+          "limits": "Prepared seated fixture, one actual ordinary-fire five/failure; not all source outcomes, on-foot reach, full command recovery, target persistence, private delivery or human/AT evidence.",
+          "externalArtifacts": [
+            "scene-targets-live-2bfa4d6-results.json",
+            "internal-2bfa4d6-install.json"
+          ]
         }
       ],
       "enumerationReview": {
@@ -15100,6 +15111,11 @@
           "path": "module/services/portable-extinguishers.mjs",
           "scope": "Reject unsupported/missing category before gameplay dice and writes; use the shared source-category result.",
           "limits": "Existing reach/action checks and sequential writes remain incompletely verified; no durable recovery certification."
+        },
+        {
+          "path": "module/sheets/scene-targets.mjs",
+          "scope": "Local visible-target chooser and one-current-target admission used by the portable-extinguisher sheet path.",
+          "limits": "Presentation/client admission only; no new source rule, backend ownership, full portable workflow or durable recovery claim."
         }
       ]
     },
