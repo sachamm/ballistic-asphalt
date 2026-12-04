@@ -99,3 +99,12 @@ ordinary-retry writes. Real Foundry canceled-update hooks and a final six-case
 adapter run passed. See [storage evidence](../receipt-storage-experiment.md).
 Approval is limited to P0; it supplies no runtime recovery, CAS, private storage,
 cross-document atomicity or cross-reload fencing guarantee.
+
+## Declared data-field audit review
+
+The engineering reviewer approved the read-only installed-schema enumerator and
+its explicit exclusions. Independent execution confirmed 249 declared paths and
+22 open roots; inspection of the recorded samples confirmed 21 records, 1,389
+observations, no missing schema patterns and matching player delivery at each
+permission level. Dynamic object semantics, supported write sites, retention,
+imports and DOM/AT behavior remain outside this limited approval.

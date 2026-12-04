@@ -70,3 +70,42 @@ The [persisted receipt experiment](receipt-storage-experiment.md) confirms that
 the new public probe journal and target receipts also reach a player after
 reconnect. They contain public synthetic data only. This closes a specific
 delivery observation without adding a private-store claim.
+
+## Declared model field enumeration
+
+Run `node scripts/audit-data-fields.mjs <installed-Foundry-app-directory>` to
+enumerate the actual installed-core model schemas. The original audit script
+has no lifecycle registration or build dependency. Its ignored output,
+`dist/audits/data-fields.json`, pins the source commit/dirty state and Foundry
+build, and assigns a row to every declared scalar/array leaf and open object root.
+It stops on a new unclassified field type. Counts on 14.370:
+
+| Model | Declared paths | Open object roots |
+| --- | ---: | ---: |
+| Vehicle | 79 | 7 |
+| Driver | 35 | 7 |
+| Weapon | 72 | 3 |
+| Component | 63 | 5 |
+| Total | 249 | 22 |
+
+These are schema paths, not a finished semantic or writer inventory. The output
+explicitly excludes Foundry base fields, object contents, encounter/chat/journal
+schemas and runtime extensions. Every row identifies the intended public
+audience, actual broad owner/GM update capability, future queue boundary,
+representations and unresolved writer/retention audit. It does not infer that
+every field has a form control or that the current alpha enforces a single writer.
+
+In the disposable world, three permission sets (NONE 0, OBSERVER 2, OWNER 3) each
+covered a vehicle, driver, world weapon/component, embedded weapon/component and
+hidden unlinked vehicle Actor: 21 records. Nonempty arrays and harmless object
+markers exercised all 249 schema patterns, producing 1,389 leaf/root observations.
+After a separate player's reconnect, all 21 records were present through raw
+document access and their entire `system` data matched the GM source. The probe
+used public synthetic data only. This includes hidden unlinked Actor data and
+does not establish a privacy boundary for hidden counters.
+
+Raw task evidence: `field-delivery-live-results.json` and
+`field-pattern-coverage.json`. Write authorization, exports/imports, all dynamic
+object keys, supported per-field writers, retention and DOM/AT projections remain
+separate acceptance work. The tested broad delivery reinforces the public-mode
+restriction; none of these results authorizes exposing existing private game data.
