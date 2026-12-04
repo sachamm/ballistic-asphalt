@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
 import {prepareVehicleMove,previewMove,clearPreview,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
 const freeze=value=>{if(value&&typeof value==="object"){for(const entry of Object.values(value))freeze(entry);Object.freeze(value);}return value;};
@@ -27,6 +27,14 @@ test("the live adapter's shared plan predicts exactly the committed pose and bud
   const {car,counter,payload}=await fixture(),before=worldSnapshot(),plan=await prepareVehicleMove(car,payload,gm);
   assert.deepEqual(worldSnapshot(),before);await command("move",car,payload);
   assert.equal(counter.x,plan.preview.x*100-counter.width*50);assert.equal(counter.y,plan.preview.y*100-counter.height*50);assert.equal(car.system.turnState.spent,plan.spent.spent);
+});
+
+test("owner preparation admits the shared move while an observer rejects before Token lookup or writes",async()=>{
+  const {car,payload}=await fixture(),before=worldSnapshot(),resolveUuid=fromUuid;
+  const accepted=await prepareVehicleMove(car,payload,owner);assert.equal(accepted.spent.spent,1);
+  let lookups=0;globalThis.fromUuid=async uuid=>{lookups++;return resolveUuid(uuid);};
+  await assert.rejects(prepareVehicleMove(car,payload,observer),/permission|own|control/i);
+  assert.equal(lookups,0);assert.deepEqual(worldSnapshot(),before);
 });
 test("an illegal or stale preview rejects without drawing or mutating documents",async()=>{
   const {car,payload}=await fixture(),before=worldSnapshot();let drawn=0;

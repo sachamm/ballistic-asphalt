@@ -290,7 +290,9 @@ async function processZones(actor,token,path,state) {
   return summaries;
 }
 
-export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
+// Separate live admission/snapshot gathering from pure calculation. The context
+// retains document references for the existing adapter; it is not a durable plan.
+export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   owned(actor,user);
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
@@ -303,13 +305,23 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   }
   const driver=vehicleDriver(actor,state),local=localState(actor,state);
   const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:actor.system.conditions,items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
+  return {token,geometry,local,snapshot};
+}
+export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
+  const {token,geometry,local,snapshot}=await gatherVehicleMove(actor,payload,user,state);
   return {token,geometry,local,...planVehicleMove(snapshot,payload)};
 }
 export async function previewMove(actor, payload, user = game.user) {
   clearPreview();
   const generation=previewGeneration;
-  const {token,geometry,preview:result}=await prepareVehicleMove(actor,payload,user),{scale,length,width}=geometry;
+  const prepared=await prepareVehicleMove(actor,payload,user);
   if(generation!==previewGeneration)throw new Error("Movement preview was superseded or the scene changed; preview again.");
+  return drawVehicleMovePreview(prepared);
+}
+// Synchronous canvas command submission, separate from snapshot/rule timing.
+// This does not wait for GPU work or the next displayed browser frame.
+export function drawVehicleMovePreview({token,geometry,preview:result}) {
+  const {scale,length,width}=geometry;
   if (canvas.scene?.id !== token.parent.id) throw new Error("View the token's scene to preview movement.");
   const graphic = new PIXI.Graphics();
   graphic.lineStyle(3,0xf0ac52,0.95);
