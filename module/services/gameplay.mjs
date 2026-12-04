@@ -332,6 +332,22 @@ async function processZones(actor,token,path,state) {
   return summaries;
 }
 
+function movementOrderEntry(other,actor,state) {
+  if(!other||other.uuid===actor.uuid||other.system.destroyed)return null;
+  for(const record of ruleDocuments(other))validateRulesContext(record.system.rules);
+  return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state)};
+}
+function verifyMoveParticipants(actor,readSet) {
+  const current=encounter();
+  if(phaseKey(current)!==phaseKey(readSet.state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  if(JSON.stringify(current.participants)!==JSON.stringify(readSet.state.participants))throw new Error("The encounter changed while checking movement order; preview again.");
+  for(const read of readSet.records) {
+    const other=foundry.utils.fromUuidSync(read.uuid)??null;
+    if(other!==read.document)throw new Error(read.uuid===actor.uuid?"The acting vehicle changed; refresh and try again.":"Another participant changed while preparing movement; preview again.");
+    const entry=movementOrderEntry(other,actor,current),same=entry===null?read.entry===null:read.entry!==null&&Object.keys(entry).length===Object.keys(read.entry).length&&Object.keys(entry).every(key=>Object.is(entry[key],read.entry[key]));
+    if(!same)throw new Error("Another participant changed while preparing movement; preview again.");
+  }
+}
 // Separate live admission/snapshot gathering from pure calculation. The context
 // retains document references for the existing adapter; it is not a durable plan.
 export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
@@ -339,23 +355,25 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants]},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
-  for(const uuid of state.participants) {
-    const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
-    for(const record of ruleDocuments(other))validateRulesContext(record.system.rules);
-    participants.push({name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state)});
+  for(const uuid of orderState.participants) {
+    const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState);
+    participantReadSet.records.push({uuid,document:other??null,entry:entry?{...entry}:null});
+    if(entry)participants.push(entry);
   }
   const driver=vehicleDriver(actor,state),local=localState(actor,state);
-  const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:actor.system.conditions,items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
+  const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:clone(actor.system.conditions),items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
   snapshot.positionProjection=positionProjection;
-  return {token,geometry,local,snapshot,sourceGeometry};
+  return {token,geometry,local,snapshot,sourceGeometry,participantReadSet};
 }
 export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
-  const {token,geometry,local,snapshot,sourceGeometry}=await gatherVehicleMove(actor,payload,user,state);
+  const {token,geometry,local,snapshot,sourceGeometry,participantReadSet}=await gatherVehicleMove(actor,payload,user,state);
   verifyTokenGeometry(token,sourceGeometry);
+  verifyMoveParticipants(actor,participantReadSet);
   const plan=planVehicleMove(snapshot,payload);
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
-  return {token,geometry,local,sourceGeometry,...plan};
+  return {token,geometry,local,sourceGeometry,participantReadSet,...plan};
 }
 export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
   clearPreview();
@@ -371,6 +389,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
     if(!prepared.token.testUserPermission(user,"OWNER"))throw new Error("Select this vehicle's owned scene token first.");
     verifyTokenGeometry(prepared.token,prepared.sourceGeometry);
+    verifyMoveParticipants(actor,prepared.participantReadSet);
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
     return result;
@@ -818,6 +837,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="speed")prepareSpeedChange(actor,payload,state);
   readmit?.();
   if(initialMove)verifyTokenGeometry(initialMove.token,initialMove.sourceGeometry);
+  if(initialMove)verifyMoveParticipants(actor,initialMove.participantReadSet);
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=localState(actor,state);
@@ -848,9 +868,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,sourceGeometry,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,sourceGeometry,participantReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
     verifyTokenGeometry(token,sourceGeometry);
+    verifyMoveParticipants(actor,participantReadSet);
     await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
