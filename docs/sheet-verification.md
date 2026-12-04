@@ -367,6 +367,25 @@ The failed comparison records include `sheet-matrix-02942db-results.json`,
 `save-error-edges-a02d748-lost-newer-edit.json` and
 `save-error-edges-13b55b6-validation-focus-pending.json`.
 
+## Prepared heading and button contrast
+
+The next scoped CSS increment makes headings/legends inherit their record's text
+color and shares the recovery palette with ordinary, equipment-row and generated
+buttons. Normal, hover, pressed and disabled colors are opaque; disabled controls
+retain native eligibility and add a dashed border. Focus has a two-pixel outline
+with two-pixel offset and four-pixel scroll clearance, without inherited glow.
+Color transitions are disabled. Explicit local dark sheets take precedence over
+a light ancestor theme. No command, ownership, persisted data or layout structure
+changes are intended.
+
+The `350d406` baseline records 24 role/theme/subtype cells in
+`contrast-before-results.json`: pale light-theme headings contrast with the
+record's dark body text, and ordinary buttons retain translucent core colors.
+Original records/encounter/Scene/pause state were preserved. Exact-archive native
+color-state, mixed-theme, disabled-control, clipping and matrix checks remain
+required before integration. This is a heading/button increment, not overall
+accessibility or a claim about every other control, core chrome or practice UI.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
