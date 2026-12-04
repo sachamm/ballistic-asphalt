@@ -1,6 +1,6 @@
 # P0 packaged sheet verification
 
-Controlled task-runtime checks on December 3, 2026. These extend the earlier
+Controlled task-runtime checks on December 3–4, 2026. These extend the earlier
 vehicle-only checks; they do not close P0/P3, certify accessibility, or replace
 human/assistive-technology evaluation.
 
@@ -19,12 +19,13 @@ The task's isolated `ba-p0-lab` world contains synthetic original records only.
 | `d1e71f968a939c2fc1d29127b0334b898f6433cd` | `a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734` | `0d043510e2d9c8904591af5e527560dda75d53ecaec7a5c894d00937a448d2ab` |
 | `be0088701c4dcf183f11a238a44e2f002ee028f5` | `c1777dbe63f8ed877aa4839c70214314219c630b762fea492fa886628338a164` | `71e987a06fc325edb8e9529e0f65053de4e2c8a9a4052d6d9f12656e904b7036` |
 | `6d5713150f870e76cb1c58dc52b4846c2f0d912e` | `10697fa7cc880e63dffede7e148191ca7dce9c88218598569ca8e9429135b43f` | `ef2f4bceaf5412205fddf4058cd22c73fe297f9453bda0fa55f5787388e47f45` |
+| `7975ae88a50ed4c1b07a875607fbd3c642b83a96` | `2b171babf705da03aec3d5f266705552eb05bc642c708b1c908b23afcd69d2c4` | `b8180d96deb3db5f5382c2256b443a87fee36a77006e965b4104002e9690264f` |
 
 These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
 matched its ZIP entries with no additional files: 87 in the earlier archives,
-88 after adding the reflex-evidence presenter. No public release, update
-channel or version change was made. These are bounded archive smoke tests, not
+88 after adding the reflex-evidence presenter and 89 after adding the focus helper.
+No public release, update channel or version change was made. These are bounded archive smoke tests, not
 full release, upgrade or ordinary-duel acceptance.
 
 The first archive-server restart encountered the stopped process's stale lock.
@@ -162,54 +163,66 @@ WCAG conformance are not established. Raw task evidence: `checkbox-before.json`,
 
 ## Action, disclosure and conflict focus
 
-A controlled Foundry 14.370 probe on the exact `05f2c99` archive focused an item
-action, a disclosure summary and a generated conflict choice, then rendered the
-sheet. Each lost focus to the page body. Raw task record:
-`focus-before-results.json`. These controls were outside the earlier input-focused
-matrix; its notes/caret observations did not establish their behavior.
+The exact `7975ae88a50ed4c1b07a875607fbd3c642b83a96` archive passed the bounded
+focus and native-keyboard checks in Foundry 14.370. Independent accessibility and
+engineering review approved the recorded increment. It does not establish overall
+AAA/WCAG conformance, screen-reader announcements or human task success.
 
-The correction assigns stable application-scoped identities to action datasets,
-explicit disclosure/read-only-region keys and the fallback banner. Action identity
-includes every discriminator, such as item, operation, mode and firing variant;
-it does not depend on row order or displayed labels. Restoration waits for dynamic
-conflict rows and disclosure state. A disappearing choice moves to the next
-conflict, its resolved input, or a visible banner. Fallback reveals hidden
-disclosures and scrolls into view; a newer connected user focus choice wins.
-Native disabled semantics preserve observer summaries. Existing text-selection
-restoration remains separate.
+Stable application-scoped identities distinguish complete action datasets,
+disclosure/read-only regions and banner fallback without using row order or
+displayed labels. Restoration waits for dynamic conflict rows and disclosure
+state. A disappearing choice moves to the next conflict, its resolved input, or
+a visible banner. Hidden ancestors can reveal a field while a focused summary
+keeps its own disclosure state. A newer connected user focus choice wins.
+Native disabled semantics preserve observer summaries; Foundry’s supported
+`data-keyboard-focus` marker keeps region keys away from canvas shortcuts.
+Text-selection restoration remains separate.
 
-Ten focused helper tests and the earlier lifecycle/draft suite pass. Independent
-accessibility and engineering review approved the source after correcting native
-fieldset handling and adding identity to the read-only region. Actual identified
-archive keyboard/observer/delayed-render and layout regressions remain required;
-source checks do not supply those observations.
+The completed native probe records:
 
-The first exact focus archive fixed the three reproduced losses and passed the
-72-cell matrix, but native keyboard checks exposed an adjacent integration issue:
-Foundry 14.370 treats a focused summary as canvas focus unless its keyboard-focus
-marker is set. Space on the GM summary changed world pause. A paired owner probe
-opened the native disclosure. Both diagnostic probes restored their initial pause
-state. The source now sets Foundry's supported `data-keyboard-focus` marker on
-explicit disclosure/read-only regions and banner fallback. New exact-archive
-verification is required for that correction; the earlier archive is not accepted
-as the completed keyboard slice.
+- Six GM/owner/observer and dark/light combinations, with 24 partial/full render
+  focus checks on actions, summaries or the read-only region.
+- Six native Space toggles preserving disclosure state and world pause.
+- Eight native Enter conflict stages across GM/owner and both resolution choices:
+  the next conflict receives focus, then the final resolved notes field is revealed.
+  Saved values agree with each choice. The probe observes the original handler’s
+  completion and saved/focus state; it uses no fixed settle delay.
+- Four distinct firing variants retain their focus without firing. A delayed base
+  render preserves a newer connected focus choice; its temporary wrapper is restored.
+- Removed-item fallback reaches the banner in both themes. Four pixels of block
+  scroll margin reserve its two-pixel outline and two-pixel offset. Both screenshots
+  show a continuous outline. Recorded clipping-bound checks allow 0.5 CSS px rounding
+  tolerance; the measured top was 92.5 against a clip top of 93, so this is visual
+  verification plus a tolerance check, not strict mathematical containment.
+  Selected outline/adjacent-pixel contrast is 9.08:1 dark and 5.77:1 light; these
+  local samples do not certify all contrast or focus appearance.
 
-The next native-toggle probe exposed the restore helper opening the focused
-summary's own closed disclosure. Restoration now preserves that owning disclosure
-and only opens hidden outer disclosures when necessary. An explicit regression
-test covers that distinction. Keyboard probes now wait for native toggle events,
-the original conflict handler's completion, saved state and expected focus rather
-than a fixed settle delay. Fresh exact-archive checks remain pending.
+The same archive’s 72-cell matrix passes: 240 partial and 240 full renders preserve
+the recorded drafts, action values, focus, backward selection, disclosures and
+scroll. Every recorded viewport is visible at 1280 × 900. No errors, horizontal
+overflow, small buttons or close updates were recorded. Ten helper tests and the
+earlier lifecycle/draft suite supply 31 focused automated cases; all 629 tests,
+source, installed-core and originality checks pass.
 
-The `76872df` keyboard and matrix observations passed bounded behavior review,
-but both fallback screenshots clipped the banner's top outline at the scrollport.
-The banner now reserves four pixels of block scroll margin for its two-pixel
-outline and two-pixel offset. New screenshots must verify the full outline bounds
-against clipping ancestors; `checkVisibility()` alone does not establish this.
+No gameplay commands were dispatched and original Actors stayed unchanged. Both
+clients’ bounded cleanup readbacks match the initial encounter, active/viewed
+scene and pause state, with no probe objects. An initial immediate readback ran
+before player synchronization; that incomplete record remains separate from the
+fresh completed run with bounded per-client convergence.
+
+The earlier `05f2c99` probe reproduced all three focus losses to the page body.
+Testing `9530f6c` then exposed GM Space changing pause; `eb39d6b` exposed unwanted
+disclosure reopening; `76872df` exposed the clipped banner outline. Their limited
+observations remain historical, rather than acceptance of the final increment.
+
+Raw task records: `focus-before-results.json`, `focus-live-7975ae8-results.json`,
+`focus-live-7975ae8-cleanup-pending.json`, `focus-banner-dark.png`,
+`focus-banner-light.png`, `focus-banner-contrast.json`,
+`sheet-matrix-7975ae8-results.json`, `matrix-verification-7975ae8.json`,
+`matrix-cleanup-7975ae8.json` and `internal-7975ae8-install.json`.
 
 Persistent associated save-error recovery, noncanvas target selection and retaining
-an unsubmitted magazine feed choice remain separate known UI work. This increment
-does not establish screen-reader announcements or overall AAA/WCAG conformance.
+an unsubmitted magazine feed choice remain separate known UI work.
 
 ## Remaining acceptance boundaries
 

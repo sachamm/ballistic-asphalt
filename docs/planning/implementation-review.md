@@ -374,3 +374,24 @@ cleanup. Accessibility review confirmed the recorded behavior but required a
 presentation correction: both banner screenshots clipped the top focus outline.
 The recommended four-pixel block scroll margin is applied; new exact-archive
 screenshots and clipping-bound checks remain required before integration.
+
+## Final packaged focus approval
+
+Both reviewers approved the exact `7975ae8` increment after the final probes.
+Native keyboard evidence includes 24 render-focus checks across six role/theme
+combinations, six Space toggles, eight completed Enter conflict stages, four
+firing variants without firing, and a delayed-render newer-focus check. Both
+fallback screenshots show continuous outlines. Their geometry uses a half-pixel
+rounding tolerance (top 92.5 versus clip top 93); this is not strict containment.
+Selected pixel contrast is locally 9.08:1 dark and 5.77:1 light.
+
+Independent recomputation confirmed all 72 unique matrix cells, 240 partial and
+240 full renders, recorded lifecycle preservation, visible 1280 × 900 viewports,
+and zero errors, overflow, small buttons or close updates. Both clients restored
+the exact encounter, viewed/active scene and pause state, with no probe data;
+original Actors and command count stayed unchanged. The first immediate cleanup
+readback is retained separately; the fresh completed run uses bounded client
+convergence. Matching source, archive checksums and all 89 installed file bytes
+were verified. This closes this focus slice's integration gate, with the broader
+P0/P3 and human/AT requirements still open. See
+[the verification record](../sheet-verification.md#action-disclosure-and-conflict-focus).
