@@ -362,7 +362,7 @@ function recordSheet(Base) {
       const failed=editable?inputs.filter(input=>!input.matches(":disabled")&&this._recordSaveErrors.has(input.name)):[];
       this._recordHadSaveErrors=failed.length>0;
       for(const input of failed) {
-        const row=dom.createElement("div"),text=dom.createElement("p"),button=dom.createElement("button"),group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),label=input.closest("label")?.textContent.trim()||input.name;
+        const row=dom.createElement("div"),text=dom.createElement("p"),button=dom.createElement("button"),group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),labelElement=input.closest("label"),label=labelElement?.querySelector(":scope > span")?.textContent.trim()||[...labelElement?.childNodes??[]].filter(node=>node.nodeType===3).map(node=>node.textContent).join(" ").trim()||input.name;
         text.id=`${this.id}-save-error-${input.name}`;text.textContent=game.i18n.format("BA.Drafts.SaveField",{field:group?`${group}: ${label}`:label,saved:String(foundry.utils.getProperty(this.document,input.name)??""),draft:String(input.type==="checkbox"?input.checked:input.value)});
         input.setAttribute("aria-describedby",[input.getAttribute("aria-describedby"),text.id].filter(Boolean).join(" "));
         if(this._recordInvalidFields?.has(input.name)&&input.getAttribute("aria-invalid")!=="true"){input.setAttribute("aria-invalid","true");input.dataset.recordSaveInvalid="true";}
