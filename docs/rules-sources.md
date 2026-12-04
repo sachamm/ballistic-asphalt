@@ -46,6 +46,12 @@ Movement distances are generated mathematically using a repeating phase order.
 Control thresholds are numeric functional relationships; no table artwork,
 explanatory prose or crash narratives are reproduced.
 
+The [motion author audit](rule-audit.md) compares all 61 printed p. 7 rows,
+their ram formulas and p. 8 intermediate speeds against an independently entered
+numeric fixture. The selected source hash and printed/PDF mappings are recorded
+there and in the fixture; independent checker approval remains pending. This does
+not close the chapter, phase-order discretion or collision-procedure audit.
+
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
 for both preview and commit, including the same allowance, order, surface,
 equipment and collision checks. It changes preview admission, not the numeric
