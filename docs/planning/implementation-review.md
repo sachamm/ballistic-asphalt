@@ -1173,3 +1173,28 @@ facet bounds/locators, and independently matched the policy/inventory hashes.
 Final engineering review passed the focused and required checks, matched those
 hashes, and confirmed unchanged inventory bytes and source manifest. Both approvals
 retain the limits above and grant no final unit or conformance credit.
+
+## Persistent local gameplay feedback
+
+Independent accessibility review selected transient-only command feedback as the
+next bounded barrier in existing movement/attack/phase flows. Engineering and
+accessibility review approved the explicit uncertainty, partial-effect, timing,
+visibility and session boundaries before runtime acceptance. Review corrected a
+stale report-open race, a locally missing-GM classification and core read-only
+control disabling; twenty new checks bring the full suite to 958 tests.
+
+The first native archive exposed repeated-render scroll drift. The accepted source
+seeds escaped status text before core scroll restoration. Both reviewers approved
+that correction; the exact `503816a` archive then passes the populated-panel cases
+and 72-cell normal-sheet matrix. The [scoped evidence](../action-feedback-verification.md)
+records hashes, actual queue/visibility/keyboard/report/phase/reconnect cases,
+disclosed attack acceleration, initial failed probes and both original client
+cleanup records. Identity/failure/close races remain adapter-attributed where not
+measured natively. No recovery, complete accessibility or source-conformance claim
+is inferred.
+
+Final independent accessibility and engineering review recomputed the populated
+and normal-sheet matrices, matched archive/source/install hashes and confirmed
+both original client cleanup records. Engineering review tightened the held-create
+wording: it delays the creation call, rather than losing a response after saved
+creation. The corrected documentation and bounded UI increment are approved.

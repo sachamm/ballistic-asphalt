@@ -37,3 +37,6 @@ permission loss, deletion, repeated renders, report opening and close cleanup.
 Native package checks must include GM/owner keyboard actions, phase-end attack
 wording, synchronized renders and narrow/zoom cases. Automated/browser evidence
 does not replace human or assistive-technology rounds.
+
+See [the recorded verification](action-feedback-verification.md) for the corrected
+identified archive, actual observations, failed candidates and remaining gates.
