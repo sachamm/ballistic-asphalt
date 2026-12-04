@@ -190,14 +190,18 @@ async function tokenFor(actor, uuid, user) {
   return token;
 }
 function tokenPose(token) {
+  // Foundry can interpolate live Token properties during animation. Rules use
+  // persisted document geometry, independent of the client's display frame.
+  const source=token.toObject(true);
   const grid = token.parent.grid;
   const scale = grid.size * 15 / grid.distance;
   if (!Number.isFinite(scale) || scale <= 0) throw new Error("Use a scene grid with a positive distance measured in feet.");
-  return { scale, length: token.height * grid.size / scale,width: token.width * grid.size / scale,
-    pose: {x: (token.x + token.width * grid.size/2)/scale,y: (token.y + token.height * grid.size/2)/scale,rotation: token.rotation} };
+  return { scale, length: source.height * grid.size / scale,width: source.width * grid.size / scale,
+    pose: {x: (source.x + source.width * grid.size/2)/scale,y: (source.y + source.height * grid.size/2)/scale,rotation: source.rotation} };
 }
 async function updatePose(token, pose, scale) {
-  await token.update({x: pose.x * scale - token.width * token.parent.grid.size/2,y: pose.y * scale - token.height * token.parent.grid.size/2,rotation: pose.rotation},{animate: false});
+  const source=token.toObject(true);
+  await token.update({x: pose.x * scale - source.width * token.parent.grid.size/2,y: pose.y * scale - source.height * token.parent.grid.size/2,rotation: pose.rotation},{animate: false});
 }
 function roadZones(scene,scale,state=encounter()) {
   return (scene.drawings?.contents??[]).flatMap(drawing=>{
@@ -898,7 +902,7 @@ async function updateTires(actor,tires,state,heading) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     const person=vehicleDriver(actor,state);
     const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.rotation??0,...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
+    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:heading??actor.getActiveTokens(false,true)[0]?.toObject(true).rotation??0,...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }
@@ -1080,7 +1084,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const result=await roll(data.damage);
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
-    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:target.rotation});
+    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {
@@ -1216,7 +1220,7 @@ async function collide(actor,payload,state,user) {
   await refreshHandlingEquipment(actor);
   await damageVehicle(actor,hitA,state,preparedA);
   await damageVehicle(target.actor,hitB,state,preparedB);
-  await applyControl(actor,result.hazardA,2,state,source.rotation);await applyControl(target.actor,result.hazardB,2,state,target.rotation);
+  await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
@@ -1234,7 +1238,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   if(validateOnly)return;
-  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:token.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
+  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${roadNames[kind]} field; ammunition ${weapon.system.ammunition.value}.`;

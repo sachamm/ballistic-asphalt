@@ -61,6 +61,19 @@ test("a budget change during derived refresh cannot commit the earlier admitted 
   await assert.rejects(command("move",car,payload),/insufficient movement/);assert.equal(refreshes,1);assert.equal(car.system.turnState.spent,1);assert.deepEqual({x:counter.x,y:counter.y,rotation:counter.rotation},before);assert.equal(saved.movementStarted,false);
 });
 
+test("movement geometry uses saved Token source rather than interpolated display properties",async()=>{
+  const {car,counter,payload}=await fixture(),source={x:counter.x,y:counter.y,width:counter.width,height:counter.height,rotation:counter.rotation};counter.toObject=()=>structuredClone(source);
+  Object.assign(counter,{x:800,y:800,rotation:90,width:1,height:2});
+  const plan=await prepareVehicleMove(car,payload,gm);assert.deepEqual(plan.geometry.pose,{x:0.25,y:4.5,rotation:0});assert.equal(plan.geometry.width,0.5);assert.equal(plan.geometry.length,1);assert.deepEqual(plan.preview,{x:0.25,y:3.5,rotation:0});
+  await command("move",car,payload);assert.equal(counter.x,0);assert.equal(counter.y,300);assert.equal(counter.rotation,0);
+});
+
+test("an obstacle already saved in the path rejects even while its display position is elsewhere",async()=>{
+  const {car,payload}=await fixture(),p=driver("Other pilot"),other=vehicle("Other car",p);game.actors.push(p,other);const obstacle=token(other,800,800,0);
+  obstacle.toObject=()=>({x:0,y:300,width:0.5,height:1,rotation:0});const before=worldSnapshot();
+  await assert.rejects(prepareVehicleMove(car,payload,gm),/contacts/);assert.deepEqual(worldSnapshot(),before);
+});
+
 test("owner preparation admits the shared move while an observer rejects before Token lookup or writes",async()=>{
   const {car,payload}=await fixture(),before=worldSnapshot(),resolveUuid=fromUuid;
   const accepted=await prepareVehicleMove(car,payload,owner);assert.equal(accepted.spent.spent,1);
