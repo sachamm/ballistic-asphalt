@@ -14,8 +14,8 @@ test("source crash table two retains the printed minor fishtail before a table-o
   for(const row of CRASH_TWO)for(let total=row.lower;total<=(row.upper??30);total++) {
     const result=crashResult({table:2,dice:6,speed:40,difficulty:3,modifier:total-6});
     assert.equal(result.total,total);assert.equal(result.kind,"fishtail");assert.equal(result.followup,row.followup);assert.equal(result.firePenalty,row.firePenalty);
-    // Characterized geometry convention only: 15 degrees per rear-corner square.
-    // Correct classification must select the minor convention for totals 9–10.
+    // P15 turning-key angles; complete pose/pivot/grid geometry remains separate.
+    // Correct classification must select the minor angle for totals 9–10.
     assert.equal(result.angle,row.rearSquares*15,`table two total ${total}`);
   }
 });

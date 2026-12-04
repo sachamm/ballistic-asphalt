@@ -130,3 +130,17 @@ stay open; the existing behaviors were retained. Engineering review approved the
 effective-difficulty/maneuver bookkeeping and prior-phase reset, independently
 passing 320 tests. Actual dry/rain/ABS driver modifiers and the phase reset passed
 in the disposable runtime. See [the audit](../rule-audit.md#braking-and-declaration-bookkeeping).
+
+## Authenticated errata baseline review
+
+The source reviewer independently verified the saved publisher product link,
+errata revision/checksum and all nine listed corrected passages against the
+selected PDF. The armor locator was expanded to pages 48–49. No runtime migration,
+full procedure or whole-printing claim follows from this passage agreement.
+The same review confirmed p. 15's explicit turning-key fishtail angles, narrowing
+the earlier qualification to pose/pivot/grid implementation. It confirmed that
+the errata revision resolves neither the braking physical-timing nor gunner
+interpretation gap. The raw HTML and retrieval/search record stay external.
+Engineering review verified the three artifact hashes, nine unique identifiers,
+referenced fixture and continued rejection of Classic runtime admission; no
+actionable inconsistency was found in this provenance increment.

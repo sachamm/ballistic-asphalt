@@ -15,6 +15,18 @@ is identified as Classic 2014; its copyright page also lists 2015. That is a
 printing-identification qualification, not evidence of a separate rules edition.
 Physical printing reconciliation remains open.
 
+The [candidate source manifest](classic-source-manifest.json) now identifies the
+publisher-linked [Classic errata](https://www.sjgames.com/car-wars/errata/classic.html),
+declared revision April 2, 2015, and the exact response checksum/retrieval times.
+An independent reviewer checked the saved publisher link and errata artifact.
+All nine listed corrections already appear in the selected PDF; the 170 mph
+phase-one correction also agrees with the existing independent fixture. The armor
+correction spans selected pages 48–49, with its general limitation on page 49.
+Passage agreement does not certify runtime procedures, whole-printing identity or
+future corrections. This revision resolves neither the braking physical-timing nor the
+driver/gunner interpretation described below. Reference responses and retrieval
+records remain in the central external library.
+
 ## Candidate procedure records
 
 | Stable ID | Inputs, choices and timing | Evidence / outstanding work |
@@ -142,8 +154,10 @@ preserves recorded alpha queues; it does not certify those historical outcomes o
 offer a migration/replay service.
 
 The source specifies fishtail rear-corner displacement in quarter-inch squares.
-The alpha still represents a square with 15 degrees. Correcting minor versus
-major classification does not certify that geometric approximation. Additional
+A subsequent p. 15 review confirmed an alternative turning-key method with
+15 degrees for a quarter-inch fishtail and 30 for a half-inch fishtail. Those angle
+choices have source support; counter pose, pivot placement, grid correspondence
+and the complete implementation geometry still need separate fixtures. Additional
 open interactions include loss timing, half-move limits, hazard interrupts,
 worst-result selection, turn-long penalties, recovery, roll/vault continuation,
 landing geometry and per-turn deceleration.

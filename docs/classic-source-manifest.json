@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "id": "classic-2014.source-candidate.1",
+  "status": "source-audit-candidate",
+  "runtimeProfileAvailable": false,
+  "conformance": "not-certified",
+  "source": {
+    "id": "classic-2014",
+    "publisher": "Steve Jackson Games",
+    "publication": "Car Wars Classic",
+    "editionIdentity": "2014 edition; selected PDF also carries a 2015 copyright date",
+    "physicalPrintingReconciled": false,
+    "url": "https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf",
+    "sha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+    "pdfPages": 64,
+    "pageMapping": "Checked procedure locators use matching PDF and printed page numbers; full page audit remains external."
+  },
+  "errataSources": [
+    {
+      "id": "sjgames-classic-errata-2015-04-02",
+      "publisher": "Steve Jackson Games",
+      "title": "Car Wars Classic Errata",
+      "url": "https://www.sjgames.com/car-wars/errata/classic.html",
+      "declaredRevisionDate": "2015-04-02",
+      "publisherApplicability": "Changes announced for the fourth printing; applicability to each selected PDF passage requires comparison.",
+      "retrievalLocalDate": "2026-12-03",
+      "retrievedFileWrittenAtUtc": "2026-12-04T04:08:45Z",
+      "sha256": "b859ac2634f632a67fc4e2425abcc14a2a64707366e467887a46c1df41c5acf9",
+      "checksumScope": "Exact saved HTML response, including dynamic site markup; revision date and content are separate identifiers.",
+      "authenticatedBy": {
+        "method": "Publisher product page directly links to the same-origin errata URL.",
+        "productUrl": "https://www.sjgames.com/car-wars/games/classic/",
+        "productSha256": "f1f4c0536814d4a0305b1d7f38d5fb5891533e319bdd6737b9670647d87a3a70",
+        "productFileWrittenAtUtc": "2026-12-04T04:08:25Z",
+        "author": "Codex retrieval and source comparison",
+        "independentChecker": "Independent Codex review agent /root/review_motion_oracle",
+        "reviewLocalDate": "2026-12-03",
+        "checkerScope": "Saved publisher link, title, revision, applicability heading, checksum and complete errata contents; all nine listed passages independently compared with the selected PDF. No separate live fetch, runtime or whole-printing certification."
+      },
+      "items": [
+        {
+          "id": "classic.errata.2015-04-02.p7.phase170",
+          "pdfPages": [7],
+          "printedPages": [7],
+          "procedureIds": ["movement.phase-distance"],
+          "status": "selected-pdf-already-matches",
+          "checkedOutcome": {"speedMph": 170, "phase": 1, "distanceInches": 4},
+          "precedence": "The publisher correction governs this cell if an earlier printing differs. The selected PDF and independent numeric fixture already agree, so no new runtime change or historical conversion is required.",
+          "oracle": "tests/fixtures/classic-2014-motion.mjs",
+          "limits": "This cell does not certify intermediate speeds, phase order or the full movement procedure."
+        },
+        {"id":"classic.errata.2015-04-02.p9.recovery","pdfPages":[9],"printedPages":[9],"procedureIds":["handling.recovery"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p13.controlled-skid-example","pdfPages":[13],"printedPages":[13],"procedureIds":["movement.controlled-skid"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p15.corner-loss","pdfPages":[15],"printedPages":[15],"procedureIds":["damage.corner-loss-crash"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p19.mass-example","pdfPages":[19],"printedPages":[19],"procedureIds":["collision.mass-modifier"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p27.visibility","pdfPages":[27],"printedPages":[27],"procedureIds":["combat.cloud-visibility"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p33.clouds","pdfPages":[33],"printedPages":[33],"procedureIds":["combat.cloud-visibility"],"status":"selected-pdf-already-matches"},
+        {"id":"classic.errata.2015-04-02.p48.armor-consistency","publisherLocatorPages":[48],"pdfPages":[48,49],"printedPages":[48,49],"procedureIds":["construction.armor-material-consistency"],"status":"selected-pdf-already-matches","locatorNote":"Superseded mixing statements are absent on page48; the replacement general limitation appears at the top of page49."},
+        {"id":"classic.errata.2015-04-02.p57-58.ramplate","pdfPages":[57,58],"printedPages":[57,58],"procedureIds":["equipment.ramplate-definition"],"status":"selected-pdf-already-matches"}
+      ],
+      "baselinePrecedence": "All nine listed corrections already appear in the selected PDF. This authenticates those passages as the source baseline, without changing runtime data or certifying the associated procedures.",
+      "defaultPrecedence": "Any future or unchecked correction remains a candidate until applicability and procedure effects are independently reviewed; it cannot silently replace selected-profile behavior or installed equipment.",
+      "unresolvedByThisRevision": ["movement.braking-physical-crash-timing", "combat.maneuver-penalty-gunner-scope"]
+    }
+  ],
+  "remainingGates": [
+    "Reconcile the applicable physical printing and any future correction without assuming whole-book printing identity from these nine passages.",
+    "Enumerate all source sections and applicable procedures in the canonical external ledger.",
+    "Resolve interpretation conflicts and verify full procedure domains, interactions and workflows.",
+    "Define and independently verify the runtime Classic profile, equipment versions and conversion contracts."
+  ],
+  "referenceBoundary": "Publisher pages, PDF, retrieval/search records and processing stay in the central external library; this original manifest stores identifiers, locators, status and a necessary checked numeric outcome only."
+}

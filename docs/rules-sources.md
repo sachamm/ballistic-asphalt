@@ -70,8 +70,9 @@ and modifier arithmetic. New results correct the minor fishtail for totals 9–1
 preserve table-two firing prohibitions during follow-up, and record the severe
 skid's minor follow-up slowdown. Existing queued states retain their recorded
 values. Geometry, timing, worst-result retention and roll/vault continuation
-remain separately unverified; the alpha's 15-degree-per-square convention is not
-certified as the exact source geometry.
+remain separately unverified. A subsequent p. 15 check supports the selected
+15/30-degree turning-key angles; pose, pivot and grid implementation are not yet
+certified as complete source geometry.
 
 The [braking audit](rule-audit.md#braking-and-declaration-bookkeeping) confirms
 printed difficulties/tire expressions and original-speed control. Rapid braking

@@ -12,6 +12,10 @@ numeric-completion rulings. It is not a certified Classic profile. Additive
 | `conformance` | `unverified` | Preservation does not establish source conformance. |
 | `equipmentVersion` | `0` | Existing installed values; no preset-version upgrade is inferred. |
 
+The separate [Classic source manifest](classic-source-manifest.json) is a source
+audit candidate only. Its authenticated errata identifiers and checked locators
+do not make `classic-2014` available for runtime admission or convert legacy data.
+
 Missing historical metadata is admitted only as this unverified legacy state.
 Native model initialization adds the metadata without recalculating armor, health,
 ammunition, prices or installed equipment. Metadata uses an ObjectField so newer
