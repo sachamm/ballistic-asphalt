@@ -219,7 +219,7 @@ function recordSheet(Base) {
     async close(options={}) {
       this._rememberRecordDrafts();
       if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
-      if(this.isEditable&&this.form?.checkValidity&&!this.form.checkValidity()){this.form.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
+      for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
       this._closing=true;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();
@@ -245,7 +245,7 @@ function recordSheet(Base) {
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
         if(input.disabled||input.closest("fieldset[disabled]"))continue;
         const value=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;
-        if(this._renderedRecordValues?.has(input.name)&&!Object.is(value,this._renderedRecordValues.get(input.name)))this._recordDrafts.remember(input.name,value,this._recordBaselines.get(input.name));
+        if(this._renderedRecordValues?.has(input.name)&&(this._recordDrafts.entries.has(input.name)||this._recordDrafts.pending.has(input.name)||!Object.is(value,this._renderedRecordValues.get(input.name))))this._recordDrafts.remember(input.name,value,this._recordBaselines.get(input.name));
       }
     }
 
@@ -265,10 +265,16 @@ function recordSheet(Base) {
 
     _syncPartState(partId,newElement,priorElement,state) {
       super._syncPartState(partId,newElement,priorElement,state);
+      this._recordSelection=state.recordSelection?{selector:state.focus,...state.recordSelection}:null;
       if(!state.focus)return;
       const focus=newElement.querySelector(state.focus);
-      if(focus&&state.recordSelection)try{const selection=state.recordSelection;focus.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls have no text selection API. */}
       if(!focus){const fallback=newElement.querySelector("[data-record-conflicts] button")??newElement.querySelector(".ba-banner");if(fallback){fallback.tabIndex=-1;fallback.focus({preventScroll:true});}}
+    }
+
+    _restoreRecordSelection() {
+      const selection=this._recordSelection;this._recordSelection=null;if(!selection?.selector)return;
+      const input=this.element.querySelector(selection.selector);
+      if(input&&this.element.ownerDocument.activeElement===input)try{input.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls do not expose text selection. */}
     }
 
     _processFormData(event,form,formData) {
@@ -283,12 +289,19 @@ function recordSheet(Base) {
     }
 
     async _processSubmitData(event,form,submitData,options={}) {
-      const submitted=foundry.utils.flattenObject(submitData);
-      if(!Object.keys(submitted).length)return {};
-      validateRulesContext(this.document.system.rules);
-      const result=await super._processSubmitData(event,form,submitData,options);
-      if(result.updated||result.created)this._recordDrafts?.acknowledge(submitted);
-      return result;
+      const save=async()=>{
+        validateRulesContext(this.document.system.rules);this._rememberRecordDrafts();
+        const read=path=>foundry.utils.getProperty(this.document,path),drafts=this._recordDrafts??=new RecordDrafts(),{changes,conflicts}=drafts.changes(read);
+        if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+        const controls=this.element??form,permitted=new Set([...controls.querySelectorAll("input[name],select[name],textarea[name]")].filter(input=>!input.disabled&&!input.closest("fieldset[disabled]")).map(input=>input.name));
+        const submitted=Object.fromEntries(Object.entries(changes).filter(([name])=>permitted.has(name)));
+        if(!Object.keys(submitted).length)return {};
+        const patch=foundry.utils.expandObject(submitted);this.document.validate?.({changes:patch,clean:{addTypes:true,copy:false},fallback:false});
+        const canonical=Object.fromEntries(Object.keys(submitted).map(name=>[name,foundry.utils.getProperty(patch,name)]));drafts.begin(submitted,canonical);
+        try{const result=await super._processSubmitData(event,form,patch,options);drafts.acknowledge(submitted,read,canonical);for(const [name,value]of Object.entries(canonical))if(Object.is(read(name),value)){this._recordBaselines?.set(name,value);const input=[...controls.querySelectorAll("input[name],select[name],textarea[name]")].find(input=>input.name===name);if(input){const current=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;if(Object.is(current,submitted[name]))this._renderedRecordValues?.set(name,current);}}if(Object.entries(canonical).some(([name,value])=>!Object.is(read(name),value)))throw new Error(game.i18n.localize("BA.Drafts.NotSaved"));return result;}
+        catch(error){drafts.fail(submitted);throw error;}
+      };
+      const result=(this._recordSave??Promise.resolve()).catch(()=>{}).then(save);this._recordSave=result;return result;
     }
 
     _onChangeForm(formConfig,event) {
@@ -330,8 +343,9 @@ function recordSheet(Base) {
         for(const {input,saved}of conflicts) {
           const row=dom.createElement("div"),text=dom.createElement("p");
           text.id=`${this.id}-conflict-${input.name}`;input.setAttribute("aria-describedby",text.id);input.setAttribute("aria-invalid","true");
-          text.textContent=game.i18n.format("BA.Drafts.Conflict",{field:input.closest("label")?.textContent.trim()||input.name,saved:String(saved)});row.append(text);
-          for(const [keep,key]of [[false,"UseSaved"],[true,"KeepEdit"]]){const button=dom.createElement("button");button.type="button";button.dataset.action="resolveRecordDraft";button.dataset.field=input.name;button.dataset.keep=String(keep);button.textContent=game.i18n.localize(`BA.Drafts.${key}`);row.append(button);}
+          const group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),label=input.closest("label")?.textContent.trim()||input.name;
+          text.textContent=game.i18n.format("BA.Drafts.Conflict",{field:group?`${group}: ${label}`:label,saved:String(saved),draft:String(input.type==="checkbox"?input.checked:input.value)});row.append(text);
+          for(const [keep,key]of [[false,"UseSaved"],[true,"KeepEdit"]]){const button=dom.createElement("button");button.type="button";button.dataset.action="resolveRecordDraft";button.dataset.field=input.name;button.dataset.keep=String(keep);button.textContent=game.i18n.localize(`BA.Drafts.${key}`);button.setAttribute("aria-describedby",text.id);row.append(button);}
           notice.append(row);
         }
       }
@@ -344,7 +358,7 @@ function recordSheet(Base) {
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
       const type=this.element.querySelector('[data-input="equipmentType"]');
       const select=this.element.querySelector('[data-input="preset"]');
-      if(!search||!type||!select)return;
+      if(!search||!type||!select){this._restoreRecordSelection();return;}
       search.value=this._equipmentQuery??"";type.value=this._equipmentType??"";
       const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
       const quote=()=>{
@@ -366,6 +380,7 @@ function recordSheet(Base) {
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
+      this._restoreRecordSelection();
     }
 
     _input(key,numeric=false) {

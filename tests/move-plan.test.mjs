@@ -3,7 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
-import {prepareVehicleMove,previewMove,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
+import {prepareVehicleMove,previewMove,clearPreview,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
@@ -36,4 +36,16 @@ test("an illegal or stale preview rejects without drawing or mutating documents"
 });
 test("document and phase changes invalidate a canvas preview",async()=>{
   registerGameplay();let destroyed=0;game.ballisticAsphalt.preview={destroy:()=>destroyed++};hooks.updateToken();assert.equal(destroyed,1);assert.equal(game.ballisticAsphalt.preview,null);
+});
+test("concurrent preview calls leave only the latest graphic and no unreachable outline",async()=>{
+  const {car,payload}=await fixture(),graphics=[];
+  globalThis.PIXI={Graphics:class{constructor(){this.destroyed=false;graphics.push(this);}lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){this.destroyed=true;}}};canvas.controls={addChild:()=>{}};
+  const outcomes=await Promise.allSettled([previewMove(car,payload),previewMove(car,payload)]);
+  assert.equal(outcomes.filter(value=>value.status==="fulfilled").length,1);assert.equal(graphics.length,1);clearPreview();assert(graphics.every(value=>value.destroyed));
+});
+test("an invalidation while preview preparation is waiting prevents a late stale drawing",async()=>{
+  const {car,counter,payload}=await fixture();registerGameplay();let release,started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolveUuid=fromUuid;
+  globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid){started();await gate;}return resolveUuid(uuid);};
+  let drawn=0;globalThis.PIXI={Graphics:class{constructor(){drawn++;}}};const pending=previewMove(car,payload);await ready;hooks.updateToken();release();
+  await assert.rejects(pending,/superseded|scene changed/);assert.equal(drawn,0);
 });

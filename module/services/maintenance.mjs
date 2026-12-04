@@ -8,6 +8,7 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
@@ -16,6 +17,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
+  assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;

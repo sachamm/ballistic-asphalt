@@ -33,3 +33,12 @@ test("active commands and previews reject a changed participant profile without 
 test("an unsupported command version rejects before an otherwise valid setup action",async()=>{
   const {car}=await fixture(),before=worldSnapshot();await assert.rejects(execute({version:2,action:"preset",actorUuid:car.uuid,payload:{preset:"machineGun"}},gm),/command version/);assert.deepEqual(worldSnapshot(),before);
 });
+test("stock transfer rejects an unsupported destination without mutating either inventory",async()=>{
+  const {person,car}=await fixture(),other=vehicle("Future destination",person);game.actors.push(other);other.system.rules={...legacyRules(),schemaVersion:2,future:{preserve:true}};
+  car.system.service={funds:0,minutes:0,log:[],salvaged:[{inventoryId:"part",name:"Stored part",type:"component",system:{kind:"accessory",durability:{value:1,max:1}}}]};const before=worldSnapshot();
+  await assert.rejects(command("service",car,{operation:"transferStock",target:"stock:part",destinationUuid:other.uuid}),/schema/);assert.deepEqual(worldSnapshot(),before);
+});
+test("encounter start cannot reset pending operations on an unsupported unrelated character",async()=>{
+  await fixture();const future=driver("Unrelated future operator");future.system.rules={...legacyRules(),schemaVersion:2};future.system.boarding={encounter:"historical",futureKey:true};game.actors.push(future);const before=worldSnapshot();
+  await assert.rejects(command("start"),/schema/);assert.deepEqual(worldSnapshot(),before);
+});

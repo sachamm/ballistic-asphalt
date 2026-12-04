@@ -1,6 +1,7 @@
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
@@ -71,6 +72,7 @@ const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>[actor,...(actor.items?.contents??[]),...(actor.system.crew??[]).flatMap(member=>{const person=game.actors.get(member.actorId);return person?[person,...person.items.contents]:[];})];
 let commands = Promise.resolve();
+let previewGeneration=0;
 
 export function designFor(actor,items) {
   const crew = actor.system.crew;
@@ -304,7 +306,9 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
 }
 export async function previewMove(actor, payload, user = game.user) {
   clearPreview();
+  const generation=previewGeneration;
   const {token,geometry,preview:result}=await prepareVehicleMove(actor,payload,user),{scale,length,width}=geometry;
+  if(generation!==previewGeneration)throw new Error("Movement preview was superseded or the scene changed; preview again.");
   if (canvas.scene?.id !== token.parent.id) throw new Error("View the token's scene to preview movement.");
   const graphic = new PIXI.Graphics();
   graphic.lineStyle(3,0xf0ac52,0.95);
@@ -315,7 +319,7 @@ export async function previewMove(actor, payload, user = game.user) {
   game.ballisticAsphalt.preview = graphic;
   return result;
 }
-export function clearPreview() { game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
+export function clearPreview() { previewGeneration++;game.ballisticAsphalt?.preview?.destroy(); if (game.ballisticAsphalt) game.ballisticAsphalt.preview = null; }
 
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false}={}) {
   await refreshHandlingEquipment(actor);
@@ -467,7 +471,8 @@ async function startEncounter(user) {
   const candidates=canvas.scene?canvas.scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
-  const records=actors.flatMap(actor=>ruleDocuments(actor));
+  const resetPeople=game.actors.filter(actor=>actor.type==="driver"&&(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter));
+  const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:encounter().nightCombat??false};
@@ -596,6 +601,12 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const participant=await fromUuid(uuid);if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }
+  if(action==="next") {
+    const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
+    const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));
+    for(const person of game.actors.filter(timed))assertSupportedRecord(person);
+    for(const scene of scenes)for(const token of scene.tokens.contents)if(token.actor&&(scene.id===canvas.scene?.id||grenadeScenes.has(scene.id)||timed(token.actor)))assertSupportedRecord(token.actor);
+  }
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
@@ -603,6 +614,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
+  if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
+  for(const uuid of [payload.destinationUuid,payload.targetUuid].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});

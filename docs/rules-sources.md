@@ -48,8 +48,9 @@ explanatory prose or crash narratives are reproduced.
 
 The [motion author audit](rule-audit.md) compares all 61 printed p. 7 rows,
 their ram formulas and p. 8 intermediate speeds against an independently entered
-numeric fixture. The selected source hash and printed/PDF mappings are recorded
-there and in the fixture; independent checker approval remains pending. This does
+numeric fixture. An independent review agent approved all 61 printed numeric rows;
+30 intermediate cases remain a qualified interpolation interpretation. The selected
+source hash and printed/PDF mappings are recorded there and in the fixture. This does
 not close the chapter, phase-order discretion or collision-procedure audit.
 
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers

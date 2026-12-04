@@ -5,8 +5,11 @@ import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {validateRulesContext} from "../rules/profiles.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
+  assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   const operation=payload.operation;
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
@@ -20,6 +23,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     index=service.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
     if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
     stock=service.salvaged[index];
+    validateRulesContext(stock.system.rules);
     if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     if(stock.system.kind==="tire") {
@@ -73,11 +77,13 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
 export async function transferInventory(actor,payload,user) {
   const destination=await fromUuid(payload.destinationUuid);
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
+  assertSupportedRecord(actor);assertSupportedRecord(destination);
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
   const source=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   source.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
   const index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
+  validateRulesContext(source.salvaged[index].system.rules);
   const target=foundry.utils.deepClone(destination.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   target.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
   const [part]=source.salvaged.splice(index,1);

@@ -2,17 +2,18 @@
 // Form scalars only. Draft values and their original baselines stay local.
 export class RecordDrafts {
   entries=new Map();
+  pending=new Map();
   remember(name,value,base) {
     const previous=this.entries.get(name);
     const original=previous?previous.base:base;
-    if(Object.is(value,original))this.entries.delete(name);
+    if(Object.is(value,original)&&Object.is(base,original)&&!this.pending.has(name))this.entries.delete(name);
     else this.entries.set(name,{base:original,value});
   }
   project(name,saved) {
     const draft=this.entries.get(name);
     if(!draft)return {value:saved,conflict:false};
-    if(Object.is(draft.value,saved)){this.entries.delete(name);return {value:saved,conflict:false};}
-    return {value:draft.value,conflict:!Object.is(saved,draft.base)};
+    if(Object.is(draft.value,saved)&&!(this.pending.has(name)&&!Object.is(this.pending.get(name),draft.value))){this.entries.delete(name);return {value:saved,conflict:false};}
+    return {value:draft.value,conflict:!Object.is(saved,draft.base)&&!(this.pending.has(name)&&Object.is(saved,this.pending.get(name)))};
   }
   changes(read) {
     const changes={},conflicts=[];
@@ -28,7 +29,14 @@ export class RecordDrafts {
     if(keep)this.entries.set(name,{...draft,base:saved});
     else this.entries.delete(name);
   }
-  acknowledge(submitted) {
-    for(const [name,value]of Object.entries(submitted))if(Object.is(this.entries.get(name)?.value,value))this.entries.delete(name);
+  begin(submitted,canonical=submitted) {for(const name of Object.keys(submitted))this.pending.set(name,canonical[name]);}
+  fail(submitted) {for(const name of Object.keys(submitted))this.pending.delete(name);}
+  acknowledge(submitted,read,canonical=submitted) {
+    for(const [name,value]of Object.entries(submitted)) {
+      this.pending.delete(name);
+      const draft=this.entries.get(name),saved=canonical[name];if(!draft||!Object.is(read(name),saved))continue;
+      if(Object.is(draft.value,value))this.entries.delete(name);
+      else this.entries.set(name,{...draft,base:saved});
+    }
   }
 }

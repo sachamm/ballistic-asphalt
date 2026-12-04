@@ -33,6 +33,12 @@ personal equipment before starting document updates. Active commands and preview
 check supported context before proceeding. This is compatibility admission, not
 a complete asynchronous read-set fingerprint, revision protocol or recovery journal.
 
+Admission also covers additional targets/helpers, transfer destinations and
+selected stored-part metadata, plus characters whose pending operations or timed
+effects would be reset/advanced globally. An unsupported pending historical
+operation can therefore block starting/advancing until the GM reviews it; it is
+never cleared merely to make a new encounter start successfully.
+
 Sheets label legacy records as unverified public-information play. An unsupported
 record's controls are disabled, and its metadata remains available in Foundry's
 document export for GM review. The sheet can close without submitting that record.

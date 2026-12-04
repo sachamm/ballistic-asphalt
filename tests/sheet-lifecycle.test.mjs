@@ -11,8 +11,9 @@ class BaseSheet {
   async _preRender(){}
   async render(){this.events.push("rendered");return this._onRender({},{});}
   _processFormData(event,form,formData){return formData.object;}
+  async _processSubmitData(event,form,patch){this.savedPatches??=[];this.savedPatches.push(structuredClone(patch));const gate=this.waitForSave;this.waitForSave=undefined;await gate;if(this.cancelSave)return {};const apply=(target,data)=>{for(const [key,value]of Object.entries(data)){if(value&&typeof value==="object")apply(target[key]??={},value);else target[key]=value;}};apply(this.document,patch);return {updated:this.document};}
 }
-globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object)}};
+globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object),expandObject:flat=>{const result={};for(const [path,value]of Object.entries(flat)){const parts=path.split(".");let target=result;for(const part of parts.slice(0,-1))target=target[part]??={};target[parts.at(-1)]=value;}return result;}}};
 globalThis.game={i18n:{localize:key=>key}};
 const {BallisticActorSheet,BallisticItemSheet}=await import("../module/sheets/record-sheet.mjs");
 test("closing an editable record waits for the final focused field to save",async()=>{
@@ -76,4 +77,35 @@ test("a failed save keeps the sheet open and restores its control bindings",asyn
   sheet.submit=async()=>{throw new Error("save unavailable");};
   await assert.rejects(sheet.close(),/save unavailable/);assert.equal(sheet.rendered,true);assert.equal(original.signal.aborted,true);
   assert.equal(sheet._controlListeners.signal.aborted,false);input.value="1";input.dispatchEvent(new Event("input"));assert.equal(sheet._controlValues.get("distance"),"1");
+});
+
+function namedFixture(){const sheet=new BallisticActorSheet(),input=new EventTarget();Object.assign(input,{name:"name",type:"text",value:"Original",closest:()=>null,setCustomValidity:()=>{}});sheet.document={name:"Original",system:{}};sheet.element={querySelectorAll:selector=>selector==="input[name],select[name],textarea[name]"?[input]:[],querySelector:()=>null};return {sheet,input};}
+test("typing and then reverting a visible field removes the abandoned draft",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});
+  input.value="First";input.dispatchEvent(new Event("input"));input.value="Original";input.dispatchEvent(new Event("input"));
+  assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"Original"}}),{});assert.equal(sheet._recordDrafts.entries.size,0);
+});
+for(const newer of ["Second","Original"])test(`pending record save preserves the newer ${newer} edit and coalesces queued writes`,async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});
+  input.value="First";input.dispatchEvent(new Event("input"));const initial=sheet._processFormData(null,sheet.element,{object:{name:"First"}}),first=sheet._processSubmitData(null,sheet.element,initial);await new Promise(resolve=>setImmediate(resolve));
+  input.value=newer;input.dispatchEvent(new Event("input"));const next=sheet._processFormData(null,sheet.element,{object:{name:newer}}),second=sheet._processSubmitData(null,sheet.element,next);release();await Promise.all([first,second]);
+  assert.deepEqual(sheet.savedPatches,[{name:"First"},{name:newer}]);assert.equal(sheet.document.name,newer);assert.equal(sheet._recordDrafts.entries.size,0);
+});
+test("an invalid unsubmitted action input does not prevent closing a record",async()=>{
+  const sheet=new BallisticActorSheet();sheet.form={checkValidity:()=>false,reportValidity:()=>{throw new Error("unrelated action validated");}};await sheet.close();assert.equal(sheet.rendered,false);
+});
+test("a normalized name save does not become an own-save conflict or reappear as dirty",async()=>{
+  const {sheet,input}=namedFixture();sheet.document.validate=({changes})=>{if(typeof changes.name==="string")changes.name=changes.name.trim();};await sheet._onRender({},{});
+  input.value="First ";input.dispatchEvent(new Event("input"));const prepared=sheet._processFormData(null,sheet.element,{object:{name:"First "}});await sheet._processSubmitData(null,sheet.element,prepared);
+  assert.equal(sheet.document.name,"First");assert.equal(sheet._recordDrafts.entries.size,0);assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:input.value}}),{});
+  input.value="Second";input.dispatchEvent(new Event("input"));assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"Second"}}),{name:"Second"});
+});
+test("a canonical no-op is acknowledged even when Foundry returns no updated document",async()=>{
+  const {sheet,input}=namedFixture();sheet.cancelSave=true;sheet.document.validate=({changes})=>{changes.name=changes.name.trim();};await sheet._onRender({},{});
+  input.value="Original ";input.dispatchEvent(new Event("input"));const prepared=sheet._processFormData(null,sheet.element,{object:{name:input.value}});await sheet._processSubmitData(null,sheet.element,prepared);
+  assert.equal(sheet._recordDrafts.entries.size,0);assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:input.value}}),{});
+});
+test("an unsatisfied canceled save rejects and retains local intent",async()=>{
+  const {sheet,input}=namedFixture();sheet.cancelSave=true;await sheet._onRender({},{});input.value="First";input.dispatchEvent(new Event("input"));
+  await assert.rejects(sheet._processSubmitData(null,sheet.element,{name:"First"}),/BA.Drafts.NotSaved/);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"First");
 });

@@ -1,0 +1,64 @@
+# Independent implementation review: first P0/P1 increments
+
+December 3, 2026. Sacha explicitly authorized independent review agents in the
+implementation chat. Three separate read-only reviewers examined the prepared
+work, starting from `3439401`, without making source changes. This record is
+separate from the original [planning review](team-review.md).
+
+| Reviewer | Reviewed scope | Disposition |
+| --- | --- | --- |
+| `/root/review_motion_oracle` | Rendered Classic pp. 7, 8, 14, source checksum, all 61 printed phase/ram rows, intermediate speeds and signed-clock boundary | Approved all printed numeric outcomes; qualified 30 interpolated intermediate cases. No whole-procedure or full-Classic certification. |
+| `/root/review_engine_and_sheets` | Drafts, async saves, shared movement planning, preview lifecycle, unsupported-version admission and installed-core contracts | Limited engineering approval after corrections; independently reran 41 focused tests and checked the saved live regression results. |
+| `/root/review_accessibility` | Template, CSS, conflict choices, selection, observer content and recorded layout results | Limited source/focused-test approval after corrections; no NVDA or human-playtest claim. |
+
+## Findings and corrections
+
+- An edit reverted before submission retained the abandoned draft. Capture now
+  processes existing drafts even when the visible value returns to its original.
+- A newer edit during an earlier save could be lost or conflict with its own
+  acknowledgment. Sheet writes serialize and coalesce the latest local intent;
+  pending markers preserve a revert until the acknowledged value is known.
+- Canonical cleaning, including trimmed names and no-op updates, could create
+  false conflicts. Raw intent and canonical values now have separate roles.
+  Already-satisfied no-ops acknowledge safely; unsatisfied canceled saves retain
+  drafts and reject closing as successfully saved.
+- Concurrent or invalidated previews could create an unreachable graphic or draw
+  stale geometry. A generation check suppresses superseded asynchronous results.
+- Stock destinations and unrelated pending-operation reset participants were
+  missing from version admission. Additional targets, helpers, stored part
+  metadata, reset people and affected timed/scene records now check support before
+  those workflows mutate state.
+- Restoring a caret before assigning the draft value lost its selection. Selection
+  restoration now follows all restored control values.
+- Armor conflicts named only “Current,” making choices ambiguous. Notices now
+  include the fieldset, field, saved value and draft; buttons describe that row.
+- Invalid unsubmitted action controls prevented closing an otherwise valid record.
+  Close validity now concerns dirty persisted fields only.
+- Warning colors failed on the fixed dark banner, especially in light-theme sheets.
+  The banner-specific warning color has independently calculated 8.62:1 contrast.
+- Observers had no keyboard-readable representation of long disabled notes.
+  Plain-text name, resource groups and full wrapping notes now appear outside the
+  disabled form controls.
+
+## Live regression evidence
+
+Foundry 14.370, Chromium 159.0.8154.6, disposable GM/player world, task port 30146.
+The retained runtime file is `independent-review-live-results.json`.
+
+| Regression | Actual result |
+| --- | --- |
+| Edit → revert before saving | Original name retained; zero remaining drafts. |
+| Delay first save; revert and submit while pending | Original name restored after both acknowledgments; zero drafts. |
+| Trimmed canonical no-op | Original name retained; zero drafts and no false conflict. |
+| Mid-name draft plus unrelated remote update | Draft retained; selection remained at positions 3–8. |
+| Two armor conflicts | Notices distinguished front/current (saved 16, draft 19) and rear/current (saved 15, draft 18). |
+| Light-theme active fire warning | Text `rgb(255,180,168)` on banner `rgb(32,41,54)`. |
+| Invalid unsubmitted movement distance | Action input remained invalid; record closed successfully. |
+| Observer full notes at narrow width | Plain text matched all 5,241 source characters, including final sentinel; focus and PageDown scrolled; no horizontal overflow. |
+| Two concurrent preview requests | One completed, one superseded; graphics count 2 → 3 → 2 after clearing. |
+
+These are explicit fixture results, not statistical usability evidence. Remaining
+gates include complete Classic enumeration/interpretations, full command recovery,
+full performance and permission projections, broader browser/state/localization
+coverage, NVDA, human UX rounds and ordinary legal play. Approval of these
+increments does not close P0/P1 wholesale, P2–P8, or release acceptance.

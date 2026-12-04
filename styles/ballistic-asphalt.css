@@ -17,6 +17,10 @@
 .ballistic-asphalt .ba-stats span { border: 1px solid var(--color-border-light-primary); border-radius: 4px; padding: 0.4rem; }
 .ballistic-asphalt .ba-danger,.ballistic-asphalt .ba-error { color: #e26755; font-weight: bold; }
 :is(.theme-light .ballistic-asphalt,.ballistic-asphalt.theme-light) :is(.ba-danger,.ba-error) { color: #a02a21; }
+.ballistic-asphalt .ba-banner .ba-danger { color: #ffb4a8; }
+.ballistic-asphalt .ba-readonly-notes { white-space: pre-wrap; }
+.ballistic-asphalt .ba-readonly-values { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.4rem; }
+.ballistic-asphalt .ba-readonly-values dd { margin: 0; }
 .ballistic-asphalt .ba-list { list-style: none; padding: 0; }
 .ballistic-asphalt .ba-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--color-border-light-primary); }
 .ballistic-asphalt .ba-list li > span:first-child,.ballistic-asphalt .ba-list .ba-item { flex: 1; min-width: 0; text-align: start; }

@@ -8,7 +8,8 @@ export const MOTION_ORACLE={
   source:{publication:"classic-2014",printing:"publisher PDF identified as Classic 2014; copyright page also lists 2015",sha256:"6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",pdfPages:[7,8,14],printedPages:[7,8,14]},
   initial:{turn:1,phase:1,geometryUnit:"tabletop-inch",speedUnit:"mph"},
   choices:[],random:[],
-  review:{author:"Codex, rendered-page check, 2026-12-03",independentChecker:null,status:"independent-check-pending",disagreements:[]}
+  review:{author:"Codex, rendered-page check, 2026-12-03",independentChecker:"Independent Codex review agent /root/review_motion_oracle, 2026-12-03",status:"printed-rows-approved",scope:"All 61 printed phase-distance and ram-formula rows only",disagreements:[]},
+  interpretations:[{id:"intermediate-speed-cadence",scope:"The 30 intermediate cases whose upper row lacks a half-entry, such as 7.5 and 17.5 mph",status:"source-clarification-open",decision:"Retain the alpha interpolation for characterization; do not claim those cases as unambiguous source-conformance evidence."}]
 };
 // Rows: mph, five phase distances, ram dice count, ram additive modifier.
 export const MOTION_ROWS=[

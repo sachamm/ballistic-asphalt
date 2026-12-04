@@ -7,6 +7,7 @@ import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {serviceDifficulty,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign equipment purchases.");
@@ -15,6 +16,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
+  assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   const part=foundry.utils.deepClone(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")]);
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");

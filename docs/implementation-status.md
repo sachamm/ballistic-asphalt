@@ -23,6 +23,12 @@ The baseline passed 454 automated tests and `node scripts/check.mjs` before sour
 changes. These are characterization, adapter, source and packaging checks; they do
 not establish that every expected rule agrees with the selected source.
 
+The [independent implementation review](planning/implementation-review.md) records
+limited source, engineering and accessibility approvals, corrections and actual
+GM/player regressions. The current source passes 505 tests plus source, installed
+core and external prose checks. Neither those results nor agent review substitutes
+for the plan's remaining human/AT/gameplay evidence.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as
