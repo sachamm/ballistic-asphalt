@@ -4,6 +4,12 @@
   <p class="ba-danger" data-record-save-status role="status" aria-live="polite"></p>
   <div class="ba-save-errors" data-record-save-errors></div>
   <p class="ba-profile">{{localize profileLabel}}</p>
+  {{#if combatActor}}<section class="ba-panel" aria-labelledby="{{actionStatusHeadingId}}">
+    <h2 id="{{actionStatusHeadingId}}">Last gameplay request</h2>
+    <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true"></p>
+    <button type="button" data-action="viewActionReport" disabled>Open this request's Chat report</button>
+    <p>This tracks your last request from this open sheet. Closing does not cancel an action already being saved or sent. Check Chat after reopening.</p>
+  </section>{{/if}}
   {{#unless editable}}<section class="ba-panel" tabindex="0" data-focus-key="read-only-details" aria-label="{{localize 'BA.ReadOnly.Label'}}"><h2>{{name}}</h2>{{#each groups}}<h3>{{label}}</h3><dl class="ba-readonly-values">{{#each fields}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/each}}</dl>{{/each}}<h3>{{localize 'BA.Notes'}}</h3><div class="ba-readonly-notes">{{notes}}</div></section>{{/unless}}
   <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span><span>{{reflexEvidence}}</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
   {{#if combatActor}}<section class="ba-panel"><h2>Scene target</h2><label>Visible vehicle or person<select data-scene-target data-focus-key="scene-target" aria-describedby="{{sceneTargetHelpId}} {{sceneTargetStatusId}}" {{#if sceneTargets.disabled}}disabled{{/if}}>{{#each sceneTargets.options}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</select></label><p id="{{sceneTargetHelpId}}">Choose a target without clicking the map. This does not attack. Your target is shared across your open sheets. Matching names are numbered in map order, top to bottom and left to right.</p><p id="{{sceneTargetStatusId}}" data-scene-target-status role="status" aria-live="polite">{{sceneTargets.status}}</p></section>{{/if}}

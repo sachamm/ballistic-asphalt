@@ -300,3 +300,94 @@ test("departure typing during delayed base rendering survives replacement and cl
 test("an unnamed blank departure entry and its local error do not become saved record fields",async()=>{
   const {sheet}=tripEntryFixture();sheet.document={name:"Original",system:{}};await sheet._onRender({},{});sheet._tripMassInput();assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"Original"}}),{});await sheet.close();assert.deepEqual(sheet.events,["submit","saved","closed"]);
 });
+
+async function withActionFeedback(run) {
+  const prior={Hooks:globalThis.Hooks,ChatMessage:globalThis.ChatMessage,ui:globalThis.ui,CONFIG:globalThis.CONFIG,user:game.user,users:game.users,messages:game.messages,settings:game.settings,escape:foundry.utils.escapeHTML,clone:foundry.utils.deepClone};
+  const hooks=new Map(),messages=new Map(),errors=[],opened=[];let hookId=0,messageId=0;
+  globalThis.Hooks={on:(event,callback)=>{const id=++hookId;hooks.set(id,{event,callback});return id;},off:(event,id)=>hooks.delete(id)};
+  const fire=(event,message)=>{for(const row of hooks.values())if(row.event===event)row.callback(message);};
+  const sheet=new BallisticActorSheet(),attributes=new Map(),dom={activeElement:null};
+  const status={textContent:"",setAttribute:(k,v)=>attributes.set(k,v),focus:()=>{dom.activeElement=status;}},button={disabled:true};
+  sheet.id="action-sheet";sheet.document={uuid:"Actor.car",system:{}};
+  sheet.element={ownerDocument:dom,querySelectorAll:()=>[],querySelector:s=>s==='[data-action-status]'?status:s==='[data-action="viewActionReport"]'?button:null};
+  game.user={id:"owner"};game.users={activeGM:{id:"gm"}};game.messages=messages;game.settings={get:()=>({id:"encounter",turn:1,phase:1})};
+  foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;globalThis.ui={notifications:{error:value=>errors.push(value)}};
+  const makeMessage=data=>{const message={id:`report-${++messageId}`,author:{id:"owner"},visible:true,isContentVisible:true,...data.flags["ballistic-asphalt"],getFlag(scope,key){return this[key];}};messages.set(message.id,message);return message;};
+  globalThis.ChatMessage={create:async data=>makeMessage(data)};
+  globalThis.CONFIG={ChatMessage:{popoutClass:class {constructor({message}){opened.push(message);}async render(){return this;}}}};
+  try{await run({sheet,status,button,dom,attributes,hooks,fire,messages,makeMessage,errors,opened});}
+  finally{Object.assign(globalThis,{Hooks:prior.Hooks,ChatMessage:prior.ChatMessage,ui:prior.ui,CONFIG:prior.CONFIG});Object.assign(game,{user:prior.user,users:prior.users,messages:prior.messages,settings:prior.settings});foundry.utils.escapeHTML=prior.escape;foundry.utils.deepClone=prior.clone;}
+}
+
+test("action feedback spans held saves/create, live reports and repeated renders without repeat announcement",async()=>withActionFeedback(async({sheet,status,button,attributes,hooks,fire,messages,makeMessage})=>{
+  await sheet._onRender({},{});assert.equal(hooks.size,3);
+  let saveDone,createDone;sheet.submit=()=>new Promise(resolve=>{saveDone=resolve;});
+  ChatMessage.create=data=>new Promise(resolve=>{createDone=()=>resolve(makeMessage(data));});
+  const command=sheet._command("move");assert.match(status.textContent,/Saving record changes/);
+  saveDone();await Promise.resolve();assert.match(status.textContent,/not yet confirmed/);
+  createDone();await command;assert.match(status.textContent,/awaiting GM resolution/);assert.equal(button.disabled,false);
+  const message=[...messages.values()][0];message.status="running";fire("updateChatMessage",message);assert.match(status.textContent,/processing/);assert.equal(attributes.get("aria-live"),"polite");
+  for(let i=0;i<10;i++)await sheet._onRender({},{});assert.equal(hooks.size,3);assert.equal(attributes.get("aria-live"),"off");assert.match(status.textContent,/processing/);
+  message.status="complete";fire("updateChatMessage",message);assert.match(status.textContent,/marked complete/);assert.equal(attributes.get("aria-live"),"polite");
+}));
+
+test("advanced returned report is read from current collection and older completions cannot replace newer feedback",async()=>withActionFeedback(async({sheet,status,fire,messages,makeMessage})=>{
+  await sheet._onRender({},{});let firstDone;
+  ChatMessage.create=async data=>{const message=makeMessage(data);message.status="complete";fire("updateChatMessage",message);return {...message,status:"pending"};};
+  await sheet._command("skipMovement");assert.match(status.textContent,/marked complete/);
+  ChatMessage.create=data=>new Promise(resolve=>{firstDone=()=>resolve(makeMessage(data));});
+  const older=sheet._command("speed");await new Promise(resolve=>setImmediate(resolve));
+  ChatMessage.create=async data=>makeMessage(data);await sheet._command("next");const current=sheet._lastActionRequest.messageId;
+  firstDone();await older;assert.equal(sheet._lastActionRequest.messageId,current);assert.match(status.textContent,/Last request: Resolve damage and advance phase/);
+  const old=[...messages.values()].at(-1);old.status="complete";fire("updateChatMessage",old);assert.match(status.textContent,/Last request: Resolve damage and advance phase.*awaiting GM/);
+}));
+
+test("local and uncertain submission failures remain distinct and failed reports never imply no effects",async()=>withActionFeedback(async({sheet,status,errors,fire,messages})=>{
+  await sheet._onRender({},{});sheet._usesSceneTarget=()=>{throw new Error("Choose a target.");};await sheet._command("attack");assert.match(status.textContent,/not sent.*Choose a target/);assert.equal(messages.size,0);
+  sheet._usesSceneTarget=()=>false;ChatMessage.create=async()=>{throw new Error("response lost");};await sheet._command("move");assert.match(status.textContent,/could not be confirmed/);assert.doesNotMatch(status.textContent,/not sent/);
+  ChatMessage.create=async data=>{const message={id:"saved",author:{id:"owner"},visible:true,isContentVisible:true,...data.flags["ballistic-asphalt"],getFlag(scope,key){return this[key];}};messages.set(message.id,message);return message;};
+  await sheet._command("move");const message=messages.get("saved");message.status="failed";fire("updateChatMessage",message);assert.match(status.textContent,/Some changes may have been saved/);assert.deepEqual(errors,["Choose a target.","response lost"]);
+}));
+
+test("report opening rechecks visibility; deletion and content loss stay unavailable and preserve other focus",async()=>withActionFeedback(async({sheet,status,button,dom,fire,messages,opened})=>{
+  await sheet._onRender({},{});await sheet._command("skipMovement");const message=[...messages.values()][0];await sheet._openActionReport();assert.deepEqual(opened,[message]);
+  dom.activeElement=button;message.isContentVisible=false;fire("updateChatMessage",message);assert.match(status.textContent,/unavailable/);assert.equal(button.disabled,true);assert.equal(dom.activeElement,status);await sheet._openActionReport();assert.equal(opened.length,1);
+  const other={};dom.activeElement=other;message.isContentVisible=true;fire("updateChatMessage",message);assert.equal(button.disabled,false);assert.equal(dom.activeElement,other);
+  fire("deleteChatMessage",message);assert.match(status.textContent,/unavailable/);assert.equal(button.disabled,true);assert.equal(dom.activeElement,other);await sheet._openActionReport();assert.equal(opened.length,1);
+}));
+
+test("failed close retains feedback and bindings; successful close forgets local tracking without canceling report",async()=>withActionFeedback(async({sheet,status,hooks,messages,fire})=>{
+  await sheet._onRender({},{});await sheet._command("skipMovement");const request=sheet._lastActionRequest,message=[...messages.values()][0];
+  sheet.submit=async()=>{throw new Error("save not confirmed");};await assert.rejects(sheet.close(),/save not confirmed/);assert.equal(sheet._lastActionRequest,request);assert.equal(hooks.size,3);
+  message.status="complete";fire("updateChatMessage",message);assert.match(status.textContent,/marked complete/);
+  sheet.submit=async()=>{};await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._lastActionRequest,undefined);assert.equal(messages.get(message.id),message);assert.equal(message.status,"complete");
+}));
+
+test("an older report-open rejection cannot decorate a newer request or supersede a newer successful open",async()=>withActionFeedback(async({sheet,status})=>{
+  await sheet._onRender({},{});await sheet._command("skipMovement");let fail;
+  CONFIG.ChatMessage.popoutClass=class {render(){return new Promise((resolve,reject)=>{fail=()=>reject(new Error("late open failure"));});}};
+  const older=sheet._openActionReport();await sheet._command("next");fail();await older;assert.doesNotMatch(status.textContent,/could not be opened/);assert.match(status.textContent,/Last request: Resolve damage and advance phase/);
+  const firstOpen=sheet._openActionReport();CONFIG.ChatMessage.popoutClass=class {async render(){}};await sheet._openActionReport();fail();await firstOpen;assert.doesNotMatch(status.textContent,/could not be opened/);
+}));
+
+test("a locally unavailable GM rejects before creation and retains the useful reason",async()=>withActionFeedback(async({sheet,status,messages})=>{
+  await sheet._onRender({},{});game.users.activeGM=null;ChatMessage.create=()=>{throw new Error("Creation must not start");};await sheet._command("skipMovement");
+  assert.match(status.textContent,/not sent.*active GM is required/);assert.equal(messages.size,0);assert.equal(sheet._lastActionRequest.messageId,undefined);
+}));
+
+test("post-base feedback refresh restores permitted public report reading on a noneditable sheet",async()=>withActionFeedback(async({sheet,button,hooks,opened})=>{
+  await sheet._onRender({},{});await sheet._command("skipMovement");sheet.isEditable=false;
+  let release;sheet.waitForRender=new Promise(resolve=>{release=()=>{button.disabled=true;resolve();};});const render=sheet._onRender({},{});release();await render;
+  assert.equal(button.disabled,false);assert.equal(hooks.size,3);await sheet._openActionReport();assert.equal(opened.length,1);
+}));
+
+test("missing create return is unconfirmed and a returned but missing document stays unavailable",async()=>withActionFeedback(async({sheet,status,button,makeMessage,messages})=>{
+  await sheet._onRender({},{});ChatMessage.create=async()=>undefined;await sheet._command("skipMovement");assert.match(status.textContent,/could not be confirmed/);assert.equal(button.disabled,true);
+  ChatMessage.create=async data=>{const message=makeMessage(data);messages.delete(message.id);return message;};await sheet._command("skipMovement");assert.match(status.textContent,/Report unavailable/);assert.equal(button.disabled,true);
+}));
+
+test("closing during creation does not cancel the request or repopulate local tracking",async()=>withActionFeedback(async({sheet,hooks,messages,makeMessage})=>{
+  await sheet._onRender({},{});let finish;ChatMessage.create=data=>new Promise(resolve=>{finish=()=>resolve(makeMessage(data));});
+  const request=sheet._command("skipMovement");await new Promise(resolve=>setImmediate(resolve));await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._lastActionRequest,undefined);
+  finish();await request;assert.equal(messages.size,1);assert.equal(sheet._lastActionRequest,undefined);assert.equal(hooks.size,0);
+}));

@@ -3,6 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
+import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
@@ -118,6 +119,7 @@ function recordSheet(Base) {
       position: { width: 720, height: 820 },
       form: { submitOnChange: true, closeOnSubmit: false },
       actions: {
+        viewActionReport: function() {return this._openActionReport();},
         async retryRecordSave() {
           if(!this.isEditable||this._rulesSupported===false||this._recordSavePending)return;
           for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]"))if(!input.matches(":disabled")&&this._recordDrafts?.entries.has(input.name)&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();return;}
@@ -259,9 +261,13 @@ function recordSheet(Base) {
       if(this.document?.uuid&&movementPreviewFeedback(this.document.uuid,{origin:this.id}))clearPreview("Preview closed. Preview again before committing.",{origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
+      for(const [event,id]of this._actionFeedbackHooks??[])Hooks.off(event,id);
+      this._actionFeedbackHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
-        return await super.close(options);
+        const result=await super.close(options);
+        this._lastActionRequest=undefined;this._actionFeedbackAnnounced=undefined;this._actionReportOpenError=false;
+        return result;
       } catch(error) {
         this._closing=false;
         if(this.rendered)await this.render({force:true});
@@ -491,6 +497,38 @@ function recordSheet(Base) {
       this._sceneTargetHooks.push(["targetToken",Hooks.on("targetToken",user=>{if(user.id===game.user.id)schedule();})]);
     }
 
+    _actionFeedbackView() {
+      const request=this._lastActionRequest;
+      const report=request?.messageId?actionReportView(request.reportDeleted?null:game.messages?.get(request.messageId),request):{status:request?.stage,canOpen:false};
+      return {...report,text:actionFeedbackText(request,report.status)+(this._actionReportOpenError?" The report could not be opened here. Use Chat to inspect it.":"")};
+    }
+    _refreshActionFeedback() {
+      const status=this.element?.querySelector("[data-action-status]");if(!status)return;
+      const view=this._actionFeedbackView(),button=this.element.querySelector('[data-action="viewActionReport"]');
+      status.setAttribute("aria-live",view.text===this._actionFeedbackAnnounced?"off":"polite");
+      if(status.textContent!==view.text)status.textContent=view.text;
+      this._actionFeedbackAnnounced=view.text;
+      if(button){const focused=this.element.ownerDocument?.activeElement===button;button.disabled=!view.canOpen;if(focused&&button.disabled)status.focus();}
+    }
+    _bindActionFeedback() {
+      if(!this.element?.querySelector("[data-action-status]"))return;
+      this._refreshActionFeedback();
+      if(this._actionFeedbackHooks)return;
+      const refresh=message=>{if(!this._closing&&this.rendered&&message.id===this._lastActionRequest?.messageId)this._refreshActionFeedback();};
+      this._actionFeedbackHooks=[["updateChatMessage",Hooks.on("updateChatMessage",refresh)],["deleteChatMessage",Hooks.on("deleteChatMessage",message=>{if(message.id===this._lastActionRequest?.messageId)this._lastActionRequest.reportDeleted=true;refresh(message);})]];
+      this._actionFeedbackHooks.push(["updateUser",Hooks.on("updateUser",()=>{if(!this._closing&&this.rendered)this._refreshActionFeedback();})]);
+    }
+    async _openActionReport() {
+      const request=this._lastActionRequest,message=request?.messageId&&!request.reportDeleted?game.messages?.get(request.messageId):null;
+      const attempt=this._actionReportOpenAttempt={};
+      if(!actionReportView(message,request).canOpen){this._refreshActionFeedback();return;}
+      let failed=false;try{await new CONFIG.ChatMessage.popoutClass({message}).render({force:true});}
+      catch{failed=true;}
+      if(this._lastActionRequest!==request||this._actionReportOpenAttempt!==attempt)return;
+      this._actionReportOpenError=failed;
+      if(!this._closing&&this.rendered)this._refreshActionFeedback();
+    }
+
     async _onRender(context, options) {
       const generation=this._renderGeneration=(this._renderGeneration??0)+1;
       if(this._closing||!this.rendered)return;
@@ -503,6 +541,7 @@ function recordSheet(Base) {
       this._bindSceneTargets({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
+      this._bindActionFeedback();
       this._restoreRecordSelection({namedOnly:true});
       await super._onRender(context, options);
       if(this._closing||!this.rendered||generation!==this._renderGeneration)return;
@@ -513,6 +552,7 @@ function recordSheet(Base) {
       this._bindSceneTargets(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
+      this._bindActionFeedback();
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
@@ -593,6 +633,10 @@ function recordSheet(Base) {
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }
     async _command(action,payload={}) {
+      const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"saving"};
+      this._lastActionRequest=request;this._actionReportOpenError=false;
+      this._refreshActionFeedback();
+      let creating=false;
       try {
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
@@ -600,9 +644,15 @@ function recordSheet(Base) {
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         await this.submit();
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
-        await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});
+        const commandPayload={...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())};
+        if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
+        request.stage="submitting";creating=true;
+        if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
+        const message=await requestAction(action,this.document.uuid,commandPayload);
+        request.messageId=message?.id;request.stage="unconfirmed";
+        if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
-      catch(error){ui.notifications.error(error.message);}
+      catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();ui.notifications.error(error.message);}
     }
 
     async _prepareContext(options) {
@@ -632,6 +682,7 @@ function recordSheet(Base) {
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
+        actionStatusHeadingId:`${this.id}-action-status-heading`,
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
