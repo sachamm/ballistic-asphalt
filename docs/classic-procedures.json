@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-combat-resolution-5",
+    "id": "selected-weapons-effects-6",
     "pdfPages": [
       5,
       6,
@@ -41,13 +41,19 @@
       29,
       30,
       31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 32–37 and the existing breach extension added as author candidates; full chapter/book enumeration remains incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -5499,10 +5505,14 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          22
+          22,
+          36,
+          37
         ],
         "printedPages": [
-          22
+          22,
+          36,
+          37
         ]
       },
       "summary": "Distinguish a narrow wall breach from sufficient vehicle passage.",
@@ -5519,25 +5529,27 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "A typical breach spans a quarter inch. A vehicle must make two breaches to pass through; each quarter-inch wall section inflicts damage up to its own DP."
+        "A typical breach spans a quarter inch. A vehicle must make two breaches to pass through; each quarter-inch wall section inflicts damage up to its own DP.",
+        "A single weapon hit must meet the wall’s DP to make a breach; smaller hits do not accumulate toward a later breach. A completed breach behaves like a door/window for game purposes."
       ],
       "unresolved": [
-        "The full building procedure referenced on page thirty-six, exact opening geometry, allocation/order and reused gaps still require review."
+        "Full building state, exact opening geometry, damage allocation/order and reuse of existing gaps require complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex original-page building extension, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Earlier page-twenty-two facts retained; added pages thirty-six/thirty-seven require independent selected-fact review, not a complete building contract."
       },
       "relatedProcedureIds": [
         "collision.fixed-object",
         "terrain.building-map-records",
-        "damage.armor-penetration"
+        "damage.armor-penetration",
+        "damage.building-collapse",
+        "combat.cover"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -8765,6 +8777,2371 @@
         "effects.phosphorus-grenade"
       ],
       "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "combat.automatic-fire-toggle",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          31
+        ],
+        "printedPages": [
+          31
+        ]
+      },
+      "summary": "Turn automatic fire on or off using the stated firing action.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "Arm automatic fire or take the weapon off automatic."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Starting and stopping automatic fire each count as a firing action. Leaving it firing on intervening turns does not.",
+        "Automatic fire stops on ammunition exhaustion or an explicit stop; it breaks sustained fire and does not earn a sustained-fire bonus."
+      ],
+      "unresolved": [
+        "The toggle turn’s additional-weapon entitlement, crew/action ownership and dropped/gas emission exceptions need full contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.firing-action-limits",
+        "combat.automatic-direct-fire",
+        "equipment.automatic-dropped-emission",
+        "combat.sustained-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.automatic-direct-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          31,
+          32
+        ],
+        "printedPages": [
+          31,
+          32
+        ]
+      },
+      "summary": "Resolve unaimed automatic fire along its fixed mount line.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The applicable normal to-hit rolls for targets crossing the firing line."
+      ],
+      "knownEffects": [
+        "A turret weapon cannot use this mode. The weapon fires straight out from its mounted side; it cannot select a tire, turret or another specific part and receives no aiming-computer benefit.",
+        "At the end of all movement for the turn, use the stated crossing-line test and standard modifiers. The line begins at the middle of the mounted side."
+      ],
+      "unresolved": [
+        "Moving origin/target trace geometry, target admission, obstruction, ammunition timing and the extra-weapon entitlement require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.automatic-fire-toggle",
+        "combat.line-of-fire",
+        "combat.to-hit-roll",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.dropped-weapons",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32,
+          33
+        ],
+        "printedPages": [
+          32,
+          33
+        ]
+      },
+      "summary": "Coordinate dropped fields and their distinct placement, triggering and exposure rules.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Mines, spikes, ordinary oil and flaming oil use dropped-weapon procedures without ordinary to-hit rolls. Paint/smoke have related but distinct emission rules."
+      ],
+      "unresolved": [
+        "Umbrella grouping remains unfrozen; this is not a complete weapon family or catalogue implementation."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.dropped-field-placement",
+        "terrain.spikes",
+        "terrain.mines",
+        "terrain.oil-fields",
+        "terrain.burning-oil-fields",
+        "terrain.dropped-contact-and-exposure",
+        "terrain.smoke-paint-clouds"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "terrain.dropped-field-placement",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Place a dropped counter from its mount and current movement condition.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "For a turret-mounted dropped weapon, choose one of the permitted equivalent mount placements."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Moving placements align with the vehicle. Front/rear placements are centered and aligned with the matching end; underbody/top use the vehicle center for the field’s front, while side mounts offset that placement by half an inch. Reverse travel swaps the stated front/back designations.",
+        "Stationary rear placement stays the same; side/front drops extend straight out from that side/end, while top/underbody placement is centered."
+      ],
+      "unresolved": [
+        "Exact counter origins/rotation, mount geometry, first contact and turret eligibility require original geometric fixtures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.dropped-weapons",
+        "terrain.dropped-contact-and-exposure",
+        "movement.reverse-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.automatic-dropped-emission",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32,
+          33
+        ],
+        "printedPages": [
+          32,
+          33
+        ]
+      },
+      "summary": "Emit automatic dropped or cloud fields at the stated movement cadence.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A moving dropped weapon on automatic places the appropriate counter behind the vehicle each phase it moves; a stationary one fires once per turn.",
+        "Automatic smoke/paint likewise emits each moving phase as a continuous line, or once per turn while stationary, until stopped or empty."
+      ],
+      "unresolved": [
+        "Ammunition per emitted counter, phase/turn action semantics, interrupted movement and mount/trace geometry require contracts; do not import the ordinary direct-fire cadence silently."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.automatic-fire-toggle",
+        "terrain.dropped-field-placement",
+        "terrain.smoke-paint-clouds",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.spikes",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Check spike-field contact and its tire effects.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "A core-contact trigger d6 or the stated adjacent-tire trigger d6, followed by eligible tire damage dice."
+      ],
+      "knownEffects": [
+        "A vehicle crossing the core triggers on one–four and each tire takes one die. A tire crossing an adjacent square triggers on one/two, damaging that tire.",
+        "The field remains indefinitely. Solid and plasticore tires take half spike damage."
+      ],
+      "unresolved": [
+        "Wheel/tire contact geometry, which tires participate in the vehicle’s one-counter check, dice ordering, half-damage rounding and reentry need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.dropped-contact-and-exposure",
+        "handling.tire-wheel-loss",
+        "construction.tire-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.mines",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Resolve a triggered mine field’s underbody and nearby-tire damage.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Contact trigger d6 and the stated damage dice."
+      ],
+      "knownEffects": [
+        "A wheel crossing the counter triggers on one–four; crossing an adjacent square triggers on one/two. Each tire within one inch of a counter edge takes one die; the triggering vehicle takes two dice to its underbody.",
+        "The improved mine uses one-die-minus-three tire damage and two-dice-plus-three underbody damage. Remove the counter after that set of mines detonates."
+      ],
+      "unresolved": [
+        "Triggering wheel/vehicle identity, nearby tire sets, damage floors, shared/per-target rolls and simultaneity need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.dropped-contact-and-exposure",
+        "damage.collision-distribution",
+        "handling.tire-wheel-loss",
+        "equipment.remote-mines"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.remote-mines",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Configure and trigger the optional remote mine modes.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "mine controller",
+          "choice": "Choose remote-only or combined remote/contact behavior and the legal detonation time."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Radio/cable detonation is a firing action at the controller’s chosen time. Mines able to trigger either remotely or by contact cost double."
+      ],
+      "unresolved": [
+        "Controller identity, arming time, communications/range, conflicting simultaneous triggers and exact cost baseline need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.mines",
+        "combat.firing-action-limits",
+        "equipment.dropped-weapons"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.oil-fields",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Apply ordinary oil’s difficulty effect without inventing a standalone hazard.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Any counter part crossing the defined slick edge adds D2 to attempted maneuvers and encountered hazards. Ordinary oil is not itself a hazard and persists indefinitely."
+      ],
+      "unresolved": [
+        "Contact/exit timing, overlapping fields, fire accuracy and partial footprint domains need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.road-condition-modifiers",
+        "combat.rough-surface-fire",
+        "terrain.dropped-contact-and-exposure"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.burning-oil-fields",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32
+        ],
+        "printedPages": [
+          32
+        ]
+      },
+      "summary": "Apply burning oil’s contact hazard, difficulty, damage and expiry.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The applicable weapon-entry tire/underbody damage dice."
+      ],
+      "knownEffects": [
+        "Driving over burning oil is D1; the slick also adds D2 to maneuvers/hazards and damages tires/underbody according to its weapon definition. It disappears after five turns."
+      ],
+      "unresolved": [
+        "Ignition delay, eligible geometry, expiration inclusivity, damage-floor/roll scope and repeated exposure need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.oil-fields",
+        "terrain.dropped-contact-and-exposure",
+        "effects.flaming-oil-grenade",
+        "effects.cumulative-fire-modifier"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.dropped-contact-and-exposure",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          32,
+          33
+        ],
+        "printedPages": [
+          32,
+          33
+        ]
+      },
+      "summary": "Distinguish first field contact, return entry and continued damaging exposure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The contact or periodic damage rolls required by the individual field type."
+      ],
+      "knownEffects": [
+        "Check a given counter on first entering its core or relevant adjacent area; returning to its location permits another check.",
+        "For damaging dropped liquids/gases, apply the stated damage again every five phases while contact continues."
+      ],
+      "unresolved": [
+        "First contact at field creation, core-versus-adjacent transition, separation/reentry, phase identity and vehicle-specific geometry require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.spikes",
+        "terrain.mines",
+        "terrain.oil-fields",
+        "terrain.burning-oil-fields",
+        "terrain.dropped-field-placement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.smoke-paint-clouds",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33
+        ],
+        "printedPages": [
+          33
+        ]
+      },
+      "summary": "Place and expire stationary smoke/paint while retaining their line effects.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The described rear/side-mounted clouds follow vehicle orientation rather than road grid alignment and remain stationary after production. Smoke lasts one minute. Paint is removed at the end of the turn following the firing turn.",
+        "Ordinary attacks lose one per half-inch of intervening cloud rounded up; lasers cannot fire through it."
+      ],
+      "unresolved": [
+        "Cloud shape, exact endpoints/height, cumulative overlap, turret/other mount eligibility and expiration phase need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.automatic-dropped-emission",
+        "combat.line-of-fire",
+        "combat.visibility-accuracy",
+        "effects.paint-on-windows",
+        "effects.tear-gas"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.paint-on-windows",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33
+        ],
+        "printedPages": [
+          33
+        ]
+      },
+      "summary": "Retain the temporary accuracy penalty from contacting a paint cloud.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A vehicle contacting paint has minus two to its to-hit rolls for the remaining current turn and the next three turns, after which the stated wipers clear it."
+      ],
+      "unresolved": [
+        "Repeat contacts, visibility aids, direction of contact, window/crew exposure and exact expiration need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.smoke-paint-clouds",
+        "combat.to-hit-roll",
+        "effects.foam-grenade"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.link-configuration",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33,
+          34
+        ],
+        "printedPages": [
+          33,
+          34
+        ]
+      },
+      "summary": "Configure explicit links, nested groups and independent trigger subsets.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer/controller",
+          "choice": "Choose linked membership, additional subset links and permitted smart-link configuration."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "One ordinary link costs fifty dollars with no weight/space. It may trigger any number of weapons together; a desired subset needs its own trigger/link. Individual weapons retain their individual triggers.",
+        "Identical weapons on the same side or turret can be aimed together; identical links may themselves be linked. Aimed combinations across turret/body or different turrets require the stated five-hundred-dollar smart link."
+      ],
+      "unresolved": [
+        "Exact hardware count/cost, hierarchy/cycles, mount restrictions, mixed types and destroyed/empty members need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.linked-fire",
+        "combat.mixed-link-aiming",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.linked-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33,
+          34
+        ],
+        "printedPages": [
+          33,
+          34
+        ]
+      },
+      "summary": "Trigger the selected complete link with separate hit rolls and shared applicable modifiers.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "firing character controller",
+          "choice": "Use a single weapon’s trigger or an installed complete linked trigger."
+        }
+      ],
+      "knownRandomness": [
+        "A separate to-hit roll for every linked weapon requiring one."
+      ],
+      "knownEffects": [
+        "A link trigger fires all its members together, rather than an arbitrary unconfigured subset. Applicable positive/negative modifiers, including skill/computer/range, affect the linked weapons as stated."
+      ],
+      "unresolved": [
+        "Preflight/expenditure, per-weapon turn limits, simultaneous hit/damage, dependency destruction and nested membership need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.link-configuration",
+        "combat.mixed-link-aiming",
+        "combat.firing-action-limits",
+        "combat.to-hit-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.mixed-link-aiming",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33
+        ],
+        "printedPages": [
+          33
+        ]
+      },
+      "summary": "Preserve the firer’s choice of the aimed part of an unlike-weapon link.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "firer",
+          "choice": "Choose which weapon or eligible identical subset is aimed; the other types use the stated unaimed treatment."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Unlike weapons may be linked, but only one type can be aimed. The others behave as automatic fire except they fire on the trigger press rather than at turn end.",
+        "Dropped and smoke/paint weapons can join links without a to-hit penalty because they do not require ordinary to-hit rolls."
+      ],
+      "unresolved": [
+        "Type equivalence, smart-link restrictions, ray geometry, target admission and which modifiers reach unaimed members need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.link-configuration",
+        "combat.linked-fire",
+        "combat.automatic-direct-fire",
+        "equipment.dropped-weapons"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.weapon-eligibility",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34
+        ],
+        "printedPages": [
+          34
+        ]
+      },
+      "summary": "Admit a character’s hand weapon use without also firing a vehicle weapon that turn.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose an entitled hand weapon instead of vehicle weapon use for that turn."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Drivers, gunners, passengers and pedestrians can use hand weapons in a turn in which they do not fire a vehicle weapon."
+      ],
+      "unresolved": [
+        "Automatic/link exceptions, control versus fire tasks, physical access, prone/stunned state and turn bookkeeping need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.firing-action-limits",
+        "combat.hand-weapon-accuracy",
+        "pedestrian.hand-equipment-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.hand-equipment-load",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34
+        ],
+        "printedPages": [
+          34
+        ]
+      },
+      "summary": "Represent the stated carried grenade-equivalent limit and cargo retrieval.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose the carried equipment within capacity and retrieve an available cargo grenade."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Carried hand weapons use no vehicle construction weight/space in this rule, but a character carries at most six grenade-equivalents. A pistol uses one; rifle, shotgun or submachine gun uses two.",
+        "A cargo box of twelve grenades weighs fifty pounds and uses one space. Retrieving a grenade from cargo takes a turn."
+      ],
+      "unresolved": [
+        "Special loads/equipment, worn gear, reduced carrying allowance, access and interruption timing require the character/equipment contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.weapon-eligibility",
+        "equipment.grenade-catalogue-values",
+        "construction.loaded-design",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.hand-weapon-vehicle-effects",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34
+        ],
+        "printedPages": [
+          34
+        ]
+      },
+      "summary": "Apply the limited vehicle damage domain of ordinary hand weapons.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Hand weapons affect tires fully. Most do not damage other vehicle components outside point-blank use; the listed special hand weapons have their own half/full vehicle effect."
+      ],
+      "unresolved": [
+        "Point-blank eligibility, exact weapon catalogue exceptions, armor order and fractional damage rules need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.weapon-roll",
+        "combat.range-accuracy",
+        "equipment.hand-weapon-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.hand-weapon-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34,
+          35
+        ],
+        "printedPages": [
+          34,
+          35
+        ]
+      },
+      "summary": "Use Handgunner and the stated handheld movement/range limitations.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Hand weapons receive no computer-aiming bonus and use Handgunner rather than Gunner; other entitled modifiers apply.",
+        "A driver firing from a moving vehicle takes minus three; a gunner/passenger takes minus one. A stopped-vehicle character is stationary, while a character inside a moving vehicle is not.",
+        "Ordinary hand weapons have a twenty-inch game maximum; thrown grenades have a five-inch maximum."
+      ],
+      "unresolved": [
+        "Grenade-specific minus-two interaction, bracing, role changes and maximum-range/line measurements need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.aiming-equipment-skill-accuracy",
+        "combat.range-accuracy",
+        "combat.firing-arcs",
+        "combat.vehicle-grenade-throw",
+        "combat.grenade-throw-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.grenade-fuse-configuration",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34
+        ],
+        "printedPages": [
+          34
+        ]
+      },
+      "summary": "Set or replace the grenade’s delay mechanism before activation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "grenade controller",
+          "choice": "Choose a one-to-five-second delay, preset it if permitted, or install an impact fuse."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Setting/changing the timer takes one second and can be done ahead of time. An impact fuse replaces the timer and detonates on landing."
+      ],
+      "unresolved": [
+        "Equipment eligibility, configuration cost/action timing, activation authority and interrupted handling need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.grenade-flight-and-detonation",
+        "equipment.grenade-catalogue-values",
+        "combat.close-grenade-placement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.grenade-flight-and-detonation",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34
+        ],
+        "printedPages": [
+          34
+        ]
+      },
+      "summary": "Track activation, one-second flight and the specified delayed or impact event.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "grenade controller",
+          "choice": "Activate and throw a configured grenade at a legal point."
+        }
+      ],
+      "knownRandomness": [
+        "The to-hit roll is made on landing, not at release."
+      ],
+      "knownEffects": [
+        "Thrown/launched grenades take one second to reach the target. Launchers activate the grenade on firing.",
+        "A timed grenade detonates at the end of the turn in which its timer stops; a one-second timer activated this turn therefore detonates at the end of the next turn. An impact fuse acts when it lands."
+      ],
+      "unresolved": [
+        "Exact snapshots, phase-end simultaneity versus impact interruption, bounce/target motion and safe configuration/activation state need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.grenade-fuse-configuration",
+        "combat.grenade-throw-accuracy",
+        "combat.grenade-scatter",
+        "combat.grenade-bounce",
+        "combat.phase-fire-declaration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.grenade-throw-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34,
+          35
+        ],
+        "printedPages": [
+          34,
+          35
+        ]
+      },
+      "summary": "Determine the thrown grenade’s landing accuracy before scatter.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The thrown-grenade 2d6 accuracy roll."
+      ],
+      "knownEffects": [
+        "The normal thrown requirement is nine. A natural twelve lands in the intended quarter-inch square; a successful lower roll can still deviate.",
+        "Thrown range is at most five inches; ordinary range penalties and the below-one-inch plus-four contribution apply as stated."
+      ],
+      "unresolved": [
+        "Natural twelve versus extreme modifiers, Handgunner/role modifiers, launchers and nonpositive successful-scatter expressions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.grenade-scatter",
+        "combat.range-accuracy",
+        "combat.hand-weapon-accuracy",
+        "combat.vehicle-grenade-throw"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.grenade-scatter",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          34,
+          35
+        ],
+        "printedPages": [
+          34,
+          35
+        ]
+      },
+      "summary": "Resolve the stated direction and independent distance axes for an inaccurate grenade.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Direction d6; conditional random long/short choice; separate distance dice for each required axis."
+      ],
+      "knownEffects": [
+        "Direction results one through six mean right, left, short, long, right plus random long/short, and left plus random long/short. Distances use quarter-inch squares measured on the throw’s axes, including diagonal flight.",
+        "Success below twelve uses one die minus three. Miss margins one, two, three, four/five and six-or-more use one-die-minus-one (minimum one), one-die-plus-one, two-dice-minus-two (minimum one), two-dice-plus-three, and three dice (minimum eight) respectively.",
+        "Within one inch, deviation is capped at two squares in each direction. A short result cannot put the grenade behind the thrower; it lands at the thrower’s feet instead."
+      ],
+      "unresolved": [
+        "Nonpositive successful-scatter values, exact axis/digital-grid geometry, natural rolls versus modified margins and other weapons reusing scatter need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.grenade-throw-accuracy",
+        "combat.grenade-bounce",
+        "combat.ground-burst-placement",
+        "combat.close-grenade-placement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.grenade-bounce",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35
+        ],
+        "printedPages": [
+          35
+        ]
+      },
+      "summary": "Resolve contact with a large solid object during grenade flight.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die minus one squares of bounce distance."
+      ],
+      "knownEffects": [
+        "A normal grenade hitting a large solid object bounces and stops. A square impact returns toward the thrower; an angled impact reflects at the corresponding angle. Impact-fused grenades detonate there instead of bouncing."
+      ],
+      "unresolved": [
+        "Exact contact/normal geometry, scatter/flight ordering, damage timing and nonvehicle obstacle classification need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.grenade-flight-and-detonation",
+        "combat.grenade-scatter",
+        "equipment.grenade-fuse-configuration",
+        "collision.fixed-object"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.close-grenade-placement",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35
+        ],
+        "printedPages": [
+          35
+        ]
+      },
+      "summary": "Preserve the no-roll close placement choice and the vehicle exception.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "thrower",
+          "choice": "Place a grenade in the current or an adjacent square without the ordinary accuracy roll where eligible."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The source grants this close placement; a grenade dropped/thrown from a vehicle does not receive an automatic adjacent-square hit."
+      ],
+      "unresolved": [
+        "Placement time, fuse/flight interaction, contact geometry, occupied squares and actor access need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.vehicle-grenade-throw",
+        "combat.grenade-flight-and-detonation",
+        "equipment.grenade-fuse-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.vehicle-grenade-throw",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35
+        ],
+        "printedPages": [
+          35
+        ]
+      },
+      "summary": "Apply the special moving-vehicle grenade rule and fumbled-inside outcome.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "thrower",
+          "choice": "Choose the permitted direction and landing point."
+        }
+      ],
+      "knownRandomness": [
+        "The grenade roll; two or three gives the stated inside-vehicle mishap."
+      ],
+      "knownEffects": [
+        "Throwing from a moving vehicle is minus two. Adjacent squares still require the roll, though point-blank plus four applies. A vehicle grenade can be dropped/thrown in any direction.",
+        "A result two or three leaves the grenade inside the vehicle in the described disastrous position."
+      ],
+      "unresolved": [
+        "Natural versus modified mishap total, combination with driver/gunner handheld modifiers, internal location and timer consequences require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-weapon-accuracy",
+        "combat.grenade-throw-accuracy",
+        "combat.close-grenade-placement",
+        "combat.grenade-flight-and-detonation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.grenade-catalogue-values",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35,
+          36
+        ],
+        "printedPages": [
+          35,
+          36
+        ]
+      },
+      "summary": "Record selected functional grenade/fuse costs and carried-size convention.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each carried grenade is one grenade-equivalent. Selected dollar prices are concussion forty, explosive twenty-five, inert dummy five, flaming-oil seventy-five, flash one hundred fifty, flechette twenty, foam thirty, paint twenty, smoke twenty, tear gas thirty, thermite one hundred and white phosphorus seventy-five.",
+        "An impact-fuse replacement is fifty dollars per grenade. The dummy is inert rather than an automated intimidation effect."
+      ],
+      "unresolved": [
+        "This original numeric specification is not publisher presentation or a catalogue implementation. Equipment entries, loaded/cargo prices and variant eligibility still need contracts/accounting."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.grenade-fuse-configuration",
+        "pedestrian.hand-equipment-load",
+        "effects.concussion-grenade",
+        "effects.explosive-grenade",
+        "effects.phosphorus-grenade"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "effects.concussion-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          35
+        ],
+        "printedPages": [
+          35
+        ]
+      },
+      "summary": "Resolve the concussion grenade’s local damage and modified personal effect.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The stated effect d6, modified by the applicable cover."
+      ],
+      "knownEffects": [
+        "The one-inch burst deals one point to pedestrians/exposed cyclists; people within two inches also use the effect table.",
+        "Unmodified results one/two cause ten minutes unconsciousness; three causes one minute unconscious plus two further minutes stunned; four causes ten seconds unconscious plus two further minutes stunned; five stuns thirty seconds; six stuns ten seconds; seven-or-more has no effect.",
+        "Intact intervening vehicle armor protects its occupants. A solid barrier adds five; a doorway/window or breached intervening vehicle armor adds three."
+      ],
+      "unresolved": [
+        "Damage versus stun target sets, overlapping cover, exact ranges, per-target rolls and duration/driver consequence timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "combat.cover",
+        "character.injury-driving-effects",
+        "character.temporary-effects"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.explosive-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Record the explosive grenade’s individually listed damage/radii.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The stated one-die damage."
+      ],
+      "knownEffects": [
+        "Its entry gives one die to vehicles within half an inch and one die to pedestrians within two inches."
+      ],
+      "unresolved": [
+        "Reconcile this entry with the general grenade half-vehicle-damage statement before certifying roll/rounding and damage routes."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.burst-effect",
+        "damage.weapon-roll",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.flaming-oil-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Create the delayed-ignition small flaming-oil field.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The grenade produces a half-inch square oil field that ignites after one phase, using the stated standard flaming-oil-jet behavior."
+      ],
+      "unresolved": [
+        "Phase anchor, initial contact, damage definition and expiration/turn counting require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.burning-oil-fields",
+        "combat.grenade-flight-and-detonation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.flash-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Resolve the night-only flash effect using actual sight and protective equipment.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "At night, a person within two inches and with line of sight is blinded for one second. Wearing infrared goggles doubles the effect. Smoke/paint block sight for this flash test."
+      ],
+      "unresolved": [
+        "Distance/height, goggles eligibility, partial clouds, exact blind duration and daytime/vehicle exposure need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.smoke-paint-clouds",
+        "equipment.vision-aids",
+        "character.temporary-effects"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.flechette-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Apply the flechette grenade’s personal-only burst.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die personal damage."
+      ],
+      "knownEffects": [
+        "Pedestrians and exposed cyclists within two inches take the listed damage; tires and vehicular components take none."
+      ],
+      "unresolved": [
+        "Exposure/cover geometry, protected occupants and shared/per-target dice need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "combat.cover",
+        "damage.burst-effect"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.foam-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Resolve foam’s area/car fire suppression and offensive visibility effect.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "grenade controller",
+          "choice": "Use a legal fire-suppression placement or the stated offensive paint-like effect."
+        }
+      ],
+      "knownRandomness": [
+        "Extinguishing succeeds on one on a d6."
+      ],
+      "knownEffects": [
+        "Within half an inch of fire, a successful result extinguishes fire in the one-inch square area. Successful use inside a car extinguishes that car’s fire only.",
+        "Offensive use on a target vehicle blocks visibility like paint."
+      ],
+      "unresolved": [
+        "Area geometry, tire versus vehicle fire, offensive duration, exact success trigger and overlapping fire sources need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.vehicle-fire",
+        "effects.paint-on-windows",
+        "terrain.smoke-paint-clouds"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.paint-smoke-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Create the listed paint or smoke grenade cloud.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Paint and smoke variants each produce a one-inch square cloud; their other effects follow the corresponding standard cloud rules."
+      ],
+      "unresolved": [
+        "Placement origin/rotation, expiration clock and field/occupant exposure need the linked contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.smoke-paint-clouds",
+        "effects.paint-on-windows",
+        "combat.grenade-flight-and-detonation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.tear-gas",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          33,
+          36
+        ],
+        "printedPages": [
+          33,
+          36
+        ]
+      },
+      "summary": "Apply tear-gas visibility and the noncumulative personal effect checks.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One personal d6 each turn an unprotected pedestrian/cyclist remains in a gas cloud."
+      ],
+      "knownEffects": [
+        "The one-inch square cloud lasts one minute and affects weapons/lasers like smoke. Smokescreen tear-gas loading has the stated fifty-dollar/one-pound per-shot values.",
+        "A result one causes five minutes unconsciousness. Two–four gives minus six to weapon accuracy and crawling at three squares per turn for one minute. Five/six gives minus two to weapons for the current and next three turns.",
+        "Repeated results are not added together; keep the worst result rolled so far."
+      ],
+      "unresolved": [
+        "Protection eligibility, exact roll/expiry timing, repeated same-severity refresh and overlapping clouds/character effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.smoke-paint-clouds",
+        "character.temporary-effects",
+        "equipment.gas-protection",
+        "pedestrian.movement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.thermite-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Apply thermite’s local damage and fire-rating contribution.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die damage to targets in the stated area."
+      ],
+      "knownEffects": [
+        "All targets including vehicles within half an inch receive the stated one die; fire modifier is two with burn duration one."
+      ],
+      "unresolved": [
+        "Cover/exposure, roll sharing, fireproof armor and interaction with general burst rules need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicular-fire-values",
+        "effects.cumulative-fire-modifier",
+        "damage.burst-effect"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "effects.phosphorus-grenade",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36
+        ],
+        "printedPages": [
+          36
+        ]
+      },
+      "summary": "Apply the selected white-phosphorus grenade’s damage, smoke and ignition effects.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die personal damage and the separately interpreted half vehicle effect."
+      ],
+      "knownEffects": [
+        "The white-phosphorus entry gives one die to pedestrians and half damage to vehicles within half an inch. It also produces a one-inch square smoke cloud and fire modifier two/burn duration one."
+      ],
+      "unresolved": [
+        "Half-damage rounding, exact target/cover sets, smoke timing and other phosphorus subtypes remain unapproved."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicular-fire-values",
+        "effects.cumulative-fire-modifier",
+        "terrain.smoke-paint-clouds",
+        "damage.burst-effect"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.building-collapse",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          36,
+          37
+        ],
+        "printedPages": [
+          36,
+          37
+        ]
+      },
+      "summary": "Resolve the building’s breach-count threshold and collapse consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The building’s first DP number supplies the collapse damage dice."
+      ],
+      "knownEffects": [
+        "A one-number building collapses after that many breaches. A two-number notation separates per-breach DP from required breach count; collapse damage uses the first number.",
+        "Collapse affects people/objects inside, including vehicle top armor, without collapsing adjacent buildings even when a wall is shared. A common-wall breach affects both buildings.",
+        "Occupants protected by surviving top armor are safe but trapped for the stated number of turns, then must traverse rubble."
+      ],
+      "unresolved": [
+        "Zero-remaining armor, damage allocation, extrication clock, interior locations and full breach-count state need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.building-breach",
+        "terrain.rubble",
+        "terrain.collapse-debris",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.rubble",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Replace a collapsed building’s ground area with restricted rubble terrain.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Vehicles cannot enter. Pedestrians move one square each second, only in phase one. Rubble occupies the former building’s squares.",
+        "It blocks road-to-road sight unless the firer or target has the stated elevation. A pedestrian in rubble can fire out as if it were absent, gaining the braced plus one; incoming shots are minus four."
+      ],
+      "unresolved": [
+        "Elevation/height geometry, edge transitions, movement interruption and modifier stacking need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.building-collapse",
+        "pedestrian.movement",
+        "combat.visibility-accuracy",
+        "combat.speed-band-accuracy",
+        "combat.line-of-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.collapse-debris",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Scatter the building collapse’s distinct debris set.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Physical one-foot drop of twelve debris counters, repeating counters that miss the street."
+      ],
+      "knownEffects": [
+        "A collapse scatters twelve counters over its site; failed street landings are dropped again."
+      ],
+      "unresolved": [
+        "Counter selection is not expressly randomized by this passage; digital scatter, occupied counters and road geometry need contracts. Do not silently import all explosion-scatter rules."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.building-collapse",
+        "terrain.debris-contact",
+        "terrain.debris-generation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.cover",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Trace openings and resolve incoming fire against a leaning protected pedestrian.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Use a reachable door/window/breach to fire from inside or lean around its edge."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A pedestrian must be adjacent to the opening to trace sight/fire out. A normal hit on a leaning pedestrian is stopped by an unbreached wall; sufficient damage breaches it and excess hits the person.",
+        "A roll at least two better than required hits through the opening, dealing full damage to both pedestrian and wall."
+      ],
+      "unresolved": [
+        "Required target modifiers, exact adjacency/opening geometry, grenade exceptions, armor and simultaneous breach effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.building-breach",
+        "damage.weapon-roll",
+        "damage.occupant-protection",
+        "combat.pedestrian-target-accuracy",
+        "combat.line-of-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.height-modifiers",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Apply height-based accuracy and the regular vehicle weapon elevation limit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Upward fire is minus one per ten feet of height difference. Downward gunfire has no such penalty; thrown objects receive minus one per ten feet in either direction.",
+        "A story is assumed ten feet. Third-story rooftops and fourth-floor-or-higher targets cannot be hit by regular street-level vehicle weapons unless horizontal distance exceeds target height; universal turrets and hand weapons provide the stated alternative."
+      ],
+      "unresolved": [
+        "Fractional ten-foot bands, rooftop/story mapping, strict distance/height boundary and mount eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.line-of-fire",
+        "combat.firing-arcs",
+        "combat.hand-weapon-accuracy",
+        "combat.grenade-throw-accuracy",
+        "equipment.universal-turret"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.horizontal-missed-shot",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Resolve the building-scenario continuation of a missed horizontal shot.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "An eligible incidental-target to-hit roll with additional range and minus two."
+      ],
+      "knownEffects": [
+        "The shot follows its straight line until off-map or blocked. A vehicle/person exactly in that line may be attacked with the extra penalties; a resulting hit deals ordinary damage."
+      ],
+      "unresolved": [
+        "Choice/authority implied by may-roll, line ordering, multiple incidental targets, ammunition and pending phase damage need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.to-hit-roll",
+        "combat.line-of-fire",
+        "damage.weapon-roll",
+        "combat.vertical-missed-shot"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.vertical-missed-shot",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          37
+        ],
+        "printedPages": [
+          37
+        ]
+      },
+      "summary": "Resolve the stated upward/downward miss destinations and window-grenade miss.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations, not complete certified eligibility.",
+        "options": "Core, equipment-dependent or source-granted choices require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Upward miss d6; downward overshoot one-to-six inches."
+      ],
+      "knownEffects": [
+        "Upward results one/two hit one story above the intended level, three/four two stories above, and five/six miss the building. A downward miss overshoots by one-to-six inches.",
+        "A failed grenade attempt through a window lands at the base of the building below that window."
+      ],
+      "unresolved": [
+        "Hit chance/damage after destination selection, exact geometry, flight/fuse timing and ordinary scatter precedence require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page weapons/effects pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected original locator/fact enumeration only; independent review, complete contracts and chapter/book enumeration remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.height-modifiers",
+        "combat.horizontal-missed-shot",
+        "combat.grenade-scatter",
+        "combat.grenade-flight-and-detonation"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -8848,15 +11225,9 @@
     "character.combat-skills",
     "character.mechanic-skill",
     "character.medical-recovery",
+    "character.personal-load",
+    "character.temporary-effects",
     "combat.airborne-fire-modifier",
-    "combat.automatic-direct-fire",
-    "combat.automatic-fire-toggle",
-    "combat.cover",
-    "combat.grenade-scatter",
-    "combat.grenade-throw-accuracy",
-    "combat.hand-weapon-accuracy",
-    "combat.height-modifiers",
-    "combat.linked-fire",
     "construction.armor-values",
     "construction.chassis-suspension",
     "construction.electric-performance",
@@ -8864,30 +11235,24 @@
     "construction.offroad-suspension",
     "construction.tire-values",
     "construction.weapon-facing-space",
-    "effects.explosive-grenade",
-    "effects.phosphorus-grenade",
-    "effects.thermite-grenade",
     "equipment.area-effect-weapons",
-    "equipment.dropped-weapons",
     "equipment.electronics-eligibility",
     "equipment.explosion-eligibility",
     "equipment.fire-extinguishers",
-    "equipment.grenade-catalogue-values",
+    "equipment.gas-protection",
+    "equipment.hand-weapon-values",
     "equipment.impact-armor",
     "equipment.personal-armor",
     "equipment.roll-cage",
     "equipment.safety-seat",
     "equipment.searchlight",
+    "equipment.universal-turret",
     "equipment.vision-aids",
     "family.cycle-workflow",
     "family.trike-workflow",
     "pedestrian.stairs",
     "pedestrian.vehicle-exit",
-    "pedestrian.weapon-eligibility",
-    "scenario.event-exit",
-    "terrain.mines",
-    "terrain.rubble",
-    "terrain.smoke-paint-clouds"
+    "scenario.event-exit"
   ],
   "sourceConflicts": [
     {

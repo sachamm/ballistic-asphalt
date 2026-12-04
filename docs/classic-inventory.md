@@ -117,11 +117,18 @@ Fire-mechanism overlap/expiration, passenger/crew/motor descriptions, grenade
 damage interpretation, diagram geometry and the movement-accuracy oracle remain
 open. No engine data was changed; its medium-laser rating was already one.
 
+The next author draft adds 45 automatic/dropped/link/hand/grenade/building
+candidates from pages 32–37 and extends the existing breach entry with selected
+pages 36–37 facts. It contains 201 candidates: 45 new records and one amended
+record are explicitly author-only, unmapped and pending independent source review.
+No gameplay/evidence promotion is inferred; the remaining chapter and book
+completeness checks and grouping work are still open.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Forty-seven related IDs
+references rather than a verified prerequisite graph. Thirty-five related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.

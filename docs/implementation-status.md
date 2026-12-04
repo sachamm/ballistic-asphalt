@@ -34,6 +34,8 @@ mappings and 47 known related-ID gaps. Recent movement/contact and combat-resolu
 records have bounded independent source-fact review, pending complete contracts
 and no implementation/behavior/workflow mapping. These are enumeration obligations,
 not an implemented-procedure count or a Classic coverage percentage.
+The next author-only effects draft contains 201 candidates and 35 known related-ID
+gaps; independent source review of its 45 additions and one amendment is pending.
 
 ## Completion accounting
 
