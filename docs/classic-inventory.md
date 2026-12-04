@@ -85,14 +85,23 @@ have partial mappings. This batch retains wheel-loss timing, controlled-skid
 phase references, banked drift and driver/gunner interpretation gates. Empty
 known-fact or evidence lists do not establish absence of a rule, choice or die.
 
-A further author pass adds 44 selected jump/fall, crash-continuation, collision,
-debris/obstacle and off-road candidates from pages 15–24, bringing the prepared
-worksheet to 113 entries. All 44 are explicitly `author-candidate`, unmapped and
-without behavioral/workflow evidence; independent original-page review is pending.
+A further pass adds 44 selected jump/fall, crash-continuation, collision,
+debris/obstacle and off-road candidates from pages 15–24, bringing the worksheet
+to 113 entries. Independent source review checked the selected statements against
+all ten original rendered pages and the matching PDF checksum. All 44 remain
+unmapped and without behavioral/workflow evidence; their approval covers only
+the selected source-fact wording, not whole procedures or their execution.
 This records new obligations, not 44 new implemented procedures. The pass retains
 the unstated exact-twenty-mph case for a two-to-four-foot ditch and unresolved
 water/off-road modifier interactions rather than inventing a result. Full
 movement-chapter and book enumeration remain incomplete.
+
+Review corrected damage-modifier versus raw-weight comparison in sideswipes,
+the rolling travel vector, the explicitly described lateral edge-loss trigger,
+mandatory debris placement versus discretionary choices, and pedestrian inclusion
+as a collision-damage review obligation. Representation/umbrella entries and the
+overlap with earlier crash records remain openly unfrozen. No runtime rules,
+schemas, tests or Classic profile availability changed in this pass.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven

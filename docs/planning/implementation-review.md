@@ -540,3 +540,30 @@ Both independent reviewers approved the final archive, eight inherited-only
 fixtures and corrected evidence wording. Engineering independently recalculated
 the archive hashes, contrast/count totals and cleanup comparisons. No bounded
 integration blocker remains; no overall accessibility certification is inferred.
+
+## Selected movement/contact inventory review
+
+The author prepared 44 additional candidates from original pages 15–24 and
+committed the draft as `a52cc54` with author-only status, no mapping/evidence and
+no denominator promotion. Independent engineering review deep-compared the prior
+69 records, finding their facts and scoped links unchanged. It recomputed 113
+unique IDs, thirteen partial mappings and 29 exact related-ID gaps: six earlier
+gaps were enumerated while fifteen further dependencies were exposed. New entries
+comprise 41 procedure, two umbrella and one representation candidates; those are
+unfrozen groupings, not independent-rule denominator units.
+
+The source reviewer recomputed the selected PDF checksum and visually checked
+all ten original pages. Review required five narrow corrections: compare DM
+rather than raw weight for sideswipe completion; retain the pre-roll travel
+direction; qualify the lateral edge-loss trigger as the described skid/fishtail/
+drift case; treat prescribed debris placement as bookkeeping rather than a new
+location choice; and include pedestrian collision damage as a review obligation.
+The final source read approved those selected statements and corrections only.
+
+All 44 new records retain pending complete contracts, unmapped implementation and
+empty behavioral/workflow evidence. Exact-twenty-mph ditch handling, water versus
+off-road modifier interactions, physical fall/crash/contact timing, geometry,
+family eligibility, grouping and full chapter/book enumeration remain open.
+Source-fact agreement is not runtime, complete-procedure or denominator approval.
+No rule behavior, persisted schema, behavioral fixture or profile availability
+changed. The [inventory](../classic-inventory.md) and worksheet retain these limits.

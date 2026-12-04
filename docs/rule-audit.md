@@ -74,6 +74,19 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The later selected movement/contact inventory adds 44 independently reviewed
+source-fact candidates from pages 15–24: jump/fall/edge support, physical crash
+continuation, contact/collision procedures, debris/obstacles and off-road terrain.
+The worksheet now has 113 unfrozen entries, thirteen partial mappings and
+29 known related-ID gaps. These are enumeration counts, not verified/implemented
+procedure counts. All new records remain unmapped with empty behavioral/workflow
+evidence and pending complete contracts. Review corrected five wording/domain
+issues before acceptance, including DM comparison, roll travel direction,
+edge-loss trigger, mandatory debris placement and pedestrian applicability.
+The exact-twenty-mph ditch gap and water/off-road interaction remain unresolved.
+Existing bounded numerical fixtures were neither regenerated nor promoted by
+these records. See [the inventory](classic-inventory.md).
+
 The candidate set above is not the denominator for Classic or any chapter.
 Certified procedures: none claimed by this pass. Recorded bounded numeric
 fixtures have independent agent signoff; procedure-wide domains, eligibility,

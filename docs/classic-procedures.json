@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-author-enumeration",
+  "status": "partial-reviewed-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -40,7 +40,7 @@
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added as author candidates; full movement-chapter and book enumeration remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -4154,8 +4154,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.jump-landing",
@@ -4204,8 +4205,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.jump-launch",
@@ -4253,8 +4255,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.jump-launch",
@@ -4301,8 +4304,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.unsupported-corner",
@@ -4348,8 +4352,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.family-support-corners",
@@ -4369,7 +4374,7 @@
           16
         ]
       },
-      "summary": "Resolve two unsupported corners on one lateral side.",
+      "summary": "Resolve the stated lateral edge-loss case during a skid, fishtail or drift.",
       "applicability": {
         "profileId": "classic-2014",
         "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
@@ -4385,12 +4390,14 @@
         "A control check; a later ignition d6 on the failed-control branch."
       ],
       "knownEffects": [
+        "The described trigger is a skid, fishtail or drift leaving both corners of one lateral side unsupported, excluding the front/rear pair; make a control check.",
         "On successful control, assess underbody collision damage without tipping; the vehicle slows by thirty mph each turn and generally needs external recovery.",
         "On failed control, retain original speed and turn over one body face per movement phase. Landing damages the face that strikes, or each tire if upright. Set handling to minus six and check control at original speed: regained control stops the vehicle, otherwise normal rolling continues.",
         "The failed-control landing branch ignites on a d6 result four through six."
       ],
       "unresolved": [
-        "Impact arithmetic, exact supported-edge geometry, recovery authority and interactions with existing forced motion remain open."
+        "Impact arithmetic, exact supported-edge geometry, recovery authority and interactions with existing forced motion remain open.",
+        "Other ways of losing lateral support are outside this selected trigger, not declared illegal."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -4398,8 +4405,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.family-support-corners",
@@ -4448,8 +4456,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.family-support-corners",
@@ -4497,8 +4506,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4546,8 +4556,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4593,8 +4604,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4641,8 +4653,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4700,8 +4713,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4745,7 +4759,7 @@
         "One d6 for each stated face/tire impact."
       ],
       "knownEffects": [
-        "A rolling car travels sideways at one inch and a quarter revolution per phase in which it moves, while slowing twenty mph each turn. The driver is not in control.",
+        "At each moving phase, advance one inch along the pre-roll travel direction while the car is turned sideways and rolls a quarter revolution. Slow twenty mph each turn; the driver is not in control.",
         "Each newly struck body face takes one die. At an underbody impact each tire takes one die; once tires are gone the underbody takes the impact instead.",
         "A stopped upright car or trike can be driven if tires survive at three or more corners. A rolled cycle cannot resume driving."
       ],
@@ -4758,8 +4772,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4808,8 +4823,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4858,8 +4874,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.crash-classification",
@@ -4921,8 +4938,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.head-on-resolution",
@@ -4954,7 +4972,8 @@
         "familyTargets": [
           "car",
           "cycle",
-          "trike"
+          "trike",
+          "pedestrian"
         ]
       },
       "knownDecisions": [],
@@ -4974,8 +4993,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
@@ -5029,8 +5049,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.contact-classification",
@@ -5078,8 +5099,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.contact-classification",
@@ -5126,8 +5148,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5176,8 +5199,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5227,8 +5251,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5266,7 +5291,7 @@
       "knownRandomness": [],
       "knownEffects": [
         "Use speed difference for same-direction travel or speed sum for opposite-direction travel, divide by four and round upward to five mph to obtain swipe speed.",
-        "Apply side damage using swipe speed. A lighter phasing vehicle completes movement by sliding along the other participant; equal/heavier cases are not granted that completion by this clause.",
+        "Apply side damage using swipe speed. The phasing vehicle completes movement by sliding only when its damage modifier is lower than the other participant’s; this clause grants no completion for equal or higher damage modifiers.",
         "Actual vehicle speeds stay unchanged. Required control loss that produces a fishtail sends it away from the impact."
       ],
       "unresolved": [
@@ -5278,8 +5303,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.damage-exchange",
@@ -5332,8 +5358,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -5391,8 +5418,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.head-on-resolution",
@@ -5444,8 +5472,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.contact-classification",
@@ -5494,8 +5523,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.fixed-object",
@@ -5543,8 +5573,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.debris-contact",
@@ -5595,8 +5626,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.control-threshold",
@@ -5629,21 +5661,17 @@
           "trike"
         ]
       },
-      "knownDecisions": [
-        {
-          "owner": "controller or agreed adjudicator",
-          "choice": "Place the selected counter next to the vehicle at the hit location, aligned to the road grid."
-        }
-      ],
+      "knownDecisions": [],
       "knownRandomness": [
         "Random debris-counter selection; explosion uses five random counters and a physical one-foot drop."
       ],
       "knownEffects": [
-        "Ten or more damage in one phase produces debris. Top/underbody damage places it behind; the producing car is not affected until it later drives through.",
+        "Ten or more damage in one phase produces debris. Place the selected counter beside the car at the struck location, aligned with the road grid; top/underbody hits place it behind. The producing car is unaffected until it later drives through.",
         "Explosion scatter repeats a drop that misses the board or strikes another counter. Debris/obstacles stay until the encounter ends."
       ],
       "unresolved": [
-        "Damage aggregation, simultaneous triggers, family applicability and physical-drop digital translation require contracts."
+        "Damage aggregation, simultaneous triggers, family applicability and physical-drop digital translation require contracts.",
+        "The prescribed hit-location placement is mandatory bookkeeping, not a newly granted location choice."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -5651,8 +5679,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.debris-contact",
@@ -5701,8 +5730,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.debris-contact",
@@ -5749,8 +5779,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.obstacle-contact",
@@ -5801,8 +5832,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.obstacle-contact",
@@ -5850,8 +5882,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.offroad-handling-class",
@@ -5902,8 +5935,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.offroad-driving",
@@ -5954,8 +5988,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.offroad-driving",
@@ -6011,8 +6046,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.offroad-driving",
@@ -6066,8 +6102,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.jump-launch",
@@ -6118,8 +6155,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.offroad-driving",
@@ -6169,8 +6207,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.water-travel",
@@ -6216,8 +6255,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "terrain.water-travel",
@@ -6265,8 +6305,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "pedestrian.vehicle-exit",
@@ -6315,8 +6356,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "handling.rollover-continuation",
@@ -6360,8 +6402,9 @@
       "workflowEvidence": [],
       "enumerationReview": {
         "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "author-candidate",
-        "scope": "Original selected locator/fact enumeration only; independent source review, complete contracts and whole-chapter enumeration remain pending."
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",

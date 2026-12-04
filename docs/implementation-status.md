@@ -29,6 +29,12 @@ GM/player regressions. The current source passes 651 tests plus source, installe
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
+The current procedure worksheet contains 113 unfrozen candidates, thirteen partial
+mappings and 29 known related-ID gaps. The latest 44 selected movement/contact
+records have bounded independent source-fact review, pending complete contracts
+and no implementation/behavior/workflow mapping. These are enumeration obligations,
+not an implemented-procedure count or a Classic coverage percentage.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as

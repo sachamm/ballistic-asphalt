@@ -1,5 +1,18 @@
 # Rule sources and provenance
 
+## Selected movement/contact enumeration, December 4, 2026
+
+The selected Classic PDF's pages 15–24 support 44 additional original procedure
+candidates in [the worksheet](classic-procedures.json). Independent source review
+checked their selected locator/numeric/choice/trigger/timing statements and five
+author corrections. Complete contracts, family eligibility, runtime behavior,
+chapter/book enumeration and the denominator remain open. No engine behavior or
+profile availability changed. The worksheet is unfrozen at 113 candidates,
+thirteen partial mappings and 29 related-ID gaps; these counts are not fidelity
+percentages. Reference pages and author/review processing remain in the central
+external library. See [the inventory](classic-inventory.md) for source identity
+and [the audit](rule-audit.md#coverage-accounting) for evidence limits.
+
 ## Plain-skid direction selector, December 4, 2026
 
 The selected `classic-2014` PDF hash recorded below, printed/PDF pp. 10, 12 and 17,
