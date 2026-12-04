@@ -31,7 +31,7 @@ export function sceneTargetView(snapshot) {
   const rows=candidates(snapshot),targets=[...(snapshot.targeted??[])];
   let value="",status=snapshot.ready?"No target selected.":"Open a scene to choose a target.";
   const options=[{value:"",label:"No target"}];
-  if(targets.length>1){value="multiple";options.push({value,label:"Multiple targets — choose one",disabled:true});status="Multiple map targets selected. Choose one for this action.";}
+  if(targets.length>1){value="multiple";options.push({value,label:"Multiple targets — choose one",disabled:true});status="Multiple map targets are selected. Choose one here to replace them.";}
   else if(targets.length===1) {
     const row=rows.find(row=>row.value===targets[0].document?.uuid);
     if(row){value=row.value;status=`Target: ${row.label}.`;}
@@ -48,4 +48,13 @@ export function chooseSceneTarget(value,snapshot,replaceTargets) {
   const row=candidates(snapshot).find(row=>row.value===value);
   if(!row)throw new Error("That target is no longer visible in this scene. Choose another target.");
   replaceTargets([row.id]);
+}
+
+export function requireSceneTarget(snapshot,expectedUuid) {
+  const targets=[...(snapshot.targeted??[])];
+  if(!snapshot.ready||targets.length!==1)throw new Error("Choose one visible scene target first.");
+  const uuid=targets[0].document?.uuid;
+  if(!candidates(snapshot).some(row=>row.value===uuid))throw new Error("Choose one visible scene target first.");
+  if(expectedUuid!==undefined&&uuid!==expectedUuid)throw new Error("The target changed while saving. Choose the intended target and try again.");
+  return uuid;
 }

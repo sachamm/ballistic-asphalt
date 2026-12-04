@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import{test}from"node:test";import assert from"node:assert/strict";
-import{sceneTargetView,chooseSceneTarget}from"../module/sheets/scene-targets.mjs";
+import{sceneTargetView,chooseSceneTarget,requireSceneTarget}from"../module/sheets/scene-targets.mjs";
 const displayModes={NONE:0,CONTROL:10,OWNER_HOVER:20,HOVER:30,OWNER:40,ALWAYS:50};
 const token=(id,options={})=>({isVisible:true,isOwner:false,actor:{type:"vehicle"},document:{id,uuid:`Scene.s.Token.${id}`,parent:{id:"s"},name:id,displayName:50,x:0,y:0,...options.document},...Object.fromEntries(Object.entries(options).filter(([key])=>key!=="document"))});
 const snapshot=(tokens,options={})=>({ready:true,sceneId:"s",tokens,targeted:[],isGM:false,displayModes,...options});
@@ -53,4 +53,14 @@ test("selection identity does not depend on option order or duplicate names",()=
 });
 test("untrusted display text is returned as text data without being interpreted as markup",()=>{
   const name='<img src=x onerror="fail()">',row=sceneTargetView(snapshot([token("a",{document:{name}})])).options[1];assert.equal(row.label,`${name} · Vehicle`);
+});
+
+test("token-targeted actions admit exactly one currently visible target",()=>{
+  const a=token("a"),b=token("b");assert.equal(requireSceneTarget(snapshot([a],{targeted:[a]})),a.document.uuid);
+  for(const state of [snapshot([a]),snapshot([a,b],{targeted:[a,b]}),snapshot([a],{targeted:[b]}),snapshot([a],{targeted:[a],ready:false})])assert.throws(()=>requireSceneTarget(state),/Choose one visible/);
+  a.document.hidden=true;assert.throws(()=>requireSceneTarget(snapshot([a],{targeted:[a]})),/Choose one visible/);
+});
+test("a target changed during a save is never silently substituted",()=>{
+  const a=token("a"),b=token("b"),state=snapshot([a,b],{targeted:[a]}),intended=requireSceneTarget(state);
+  state.targeted=[b];assert.throws(()=>requireSceneTarget(state,intended),/target changed while saving/);assert.equal(requireSceneTarget(snapshot([a,b],{targeted:[a]}),intended),intended);
 });

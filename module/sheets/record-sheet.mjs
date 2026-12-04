@@ -3,7 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview } from "../services/gameplay.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
-import {sceneTargetView,chooseSceneTarget} from "./scene-targets.mjs";
+import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -11,8 +11,8 @@ import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition} from "../rules/equipment.mjs";
-import {wheelPositions} from "../rules/vehicles.mjs";
+import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons} from "../rules/equipment.mjs";
+import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -530,8 +530,24 @@ function recordSheet(Base) {
     _tokenUuid() {return this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
     _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
     _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
+    _usesSceneTarget(action,payload) {
+      if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"].includes(action))return true;
+      if(action!=="attack"||payload.targetType==="ground")return false;
+      const selected=this.document.items?.get(payload.itemId);
+      if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId}).weapons.some(item=>!DROPPED_KINDS.includes(item.system.kind));
+      if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(item=>!DROPPED_KINDS.includes(item.system.kind));
+      return !DROPPED_KINDS.includes(selected?.system.kind);
+    }
     async _command(action,payload={}) {
-      try {this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
+      try {
+        const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
+        if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
+        this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
+        if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+        await this.submit();
+        if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
+        await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});
+      }
       catch(error){ui.notifications.error(error.message);}
     }
 

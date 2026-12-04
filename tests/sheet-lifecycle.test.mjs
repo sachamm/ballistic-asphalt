@@ -215,6 +215,28 @@ test("a quarantined locked conflict cannot prevent a sheet command from reaching
   }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;}
 });
 
+const targetFixture=()=>{const t=id=>({isVisible:true,actor:{type:"vehicle"},document:{id,uuid:`Scene.s.Token.${id}`,parent:{id:"s"},displayName:0}}),a=t("a"),b=t("b");return {a,b,state:{ready:true,sceneId:"s",tokens:[a,b],targeted:[a],displayModes:{NONE:0}}};};
+
+test("token-targeted sheet commands reject ambiguous selection before submitting pending record fields",async()=>{
+  const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="Local";input.dispatchEvent(new Event("input"));const {state,a,b}=targetFixture();state.targeted=[a,b];sheet._sceneTargetState=()=>state;
+  const errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
+  try{for(const action of ["personalAttack","meleeAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"])await sheet._command(action);assert.equal(errors.length,9);assert(errors.every(message=>message.includes("Choose one visible")));assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");}
+  finally{globalThis.ui=prior;}
+});
+
+for(const change of ["changed","hidden","multiple"])test(`a ${change} target during a field save prevents the queued sheet action`,async()=>{
+  const {sheet}=namedFixture(),{a,b,state}=targetFixture();sheet._sceneTargetState=()=>state;let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{sheet.events.push("submit");await gate;sheet.events.push("saved");};const errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
+  try{const action=sheet._command("personalAttack");await Promise.resolve();assert.deepEqual(sheet.events,["submit"]);if(change==="changed")state.targeted=[b];if(change==="hidden")a.document.hidden=true;if(change==="multiple")state.targeted=[a,b];release();await action;assert.deepEqual(sheet.events,["submit","saved"]);assert.equal(errors.length,1);assert.match(errors[0],change==="changed"?/target changed while saving/:/Choose one visible/);}
+  finally{globalThis.ui=prior;}
+});
+
+test("ground, dropped and linked-dropped firing do not require a scene-token target",()=>{
+  const sheet=new BallisticActorSheet(),weapon=(id,kind,link)=>({id,type:"weapon",system:{kind,link,mount:"front",location:"equipment",damage:"1d6",durability:{value:3}}}),gun=weapon("gun","projectile","legacy"),mine=weapon("mine","mine","legacy"),oil=weapon("oil","oil"),links=[{id:"drops",type:"component",system:{kind:"weaponLink",linkMembers:["mine","oil"],durability:{value:1}}},{id:"mixed",type:"component",system:{kind:"weaponLink",linkMembers:["mine","gun"],durability:{value:1}}}],items=[gun,mine,oil,...links];
+  sheet.document={system:{design:{body:"luxury"}},items:{contents:items,get:id=>items.find(i=>i.id===id),filter:predicate=>items.filter(predicate)}};
+  for(const payload of [{itemId:"gun",targetType:"ground"},{itemId:"oil"},{itemId:"mine",single:true},{itemId:"drops"}])assert.equal(sheet._usesSceneTarget("attack",payload),false);
+  for(const payload of [{itemId:"gun"},{itemId:"mine"},{itemId:"mixed"}])assert.equal(sheet._usesSceneTarget("attack",payload),true);
+});
+
 test("a queued save cannot read unprojected replacement markup over a newer local edit",async()=>{
   const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});input.value="First";input.dispatchEvent(new Event("input"));const first=sheet._processSubmitData(null,sheet.element,{name:"First"});await new Promise(resolve=>setImmediate(resolve));
   input.value="Second";input.dispatchEvent(new Event("input"));const second=sheet._processSubmitData(null,sheet.element,{name:"Second"});
