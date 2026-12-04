@@ -44,6 +44,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Collision speeds and opposing mass | 19-21 | module/rules/collision.mjs | tests/combat-construction.test.mjs |
 | Printed collision mass bands and temporary-speed factors | 19, 21 | module/rules/collision.mjs | tests/classic-collision-oracle.test.mjs, tests/collision-workflow.test.mjs |
 | Body, chassis, suspension, plant, tires, armor and load limits | 48-54 | module/rules/construction.mjs | tests/combat-construction.test.mjs |
+| Selected car construction values, loaded totals and performance boundaries | 48-52, 55, 57 | module/rules/construction.mjs | tests/classic-construction-oracle.test.mjs, tests/construction-workflow.test.mjs |
 | Automatic and linked fire; road weapons and clouds | 31-33, 55-58 | module/services/gameplay.mjs, module/rules/hazards.mjs | tests/gameplay.test.mjs, tests/hazards.test.mjs |
 
 Movement distances are generated mathematically using a repeating phase order.
@@ -80,6 +81,14 @@ now consumes the phase's maneuver and records effective difficulty once for the
 existing firing ledger. The single-driver contribution is checked on dry roads,
 in heavy rain and with working ABS. Physical crash timing and gunner treatment
 remain source-interpretation domains; this correction changes neither.
+
+The [car-construction audit](rule-audit.md#selected-car-construction-and-performance)
+checks printed car values and independently calculated selected designs. It
+corrects a packed spare's attached-magazine space allocation. Installed and turret
+feeds retain their interior accounting; cargo assemblies use cargo capacity.
+The fixture distinguishes unrounded tire-factor intermediates from aggregate
+rounding, without claiming that every rounding stage or construction workflow is
+settled. Existing Item resources are preserved and no source profile is converted.
 
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
 for both preview and commit, including the same allowance, order, surface,

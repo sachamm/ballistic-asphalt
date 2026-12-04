@@ -44,6 +44,12 @@ records remain in the central external library.
 | `movement.braking-difficulty` | Declared speed reduction; printed difficulty and per-tire damage before special equipment. | All printed 15–45 mph amounts and normal 0/5/10 samples independently approved. Fractional unprinted amounts and special devices remain separate. |
 | `movement.braking-declaration` | One declaration per turn at phase start; original-speed control, immediate new speed and rapid-braking maneuver use. | Maneuver-slot omission corrected; physical crash timing is qualified separately. |
 | `combat.single-braking-maneuver-modifier` | One rapid-braking event, effective weather/oil/ABS difficulty and the driver firing in the same phase. | Single-event driver contribution independently approved; multiple-event aggregation and gunner treatment remain open. |
+| `construction.car-body-values` | Car body identifier; base price/weight, load/interior/cargo limits and ordinary armor units. | All nine p. 48 rows independently checked. |
+| `construction.car-power-values` | Selected car electric unit; cost/weight/space/durability/power and capacity relationship. | Six p. 49 rows and selected p. 50 capacity example checked; full range/energy workflows remain open. |
+| `construction.tire-values` | Tire type and ordered steel/radial/offroad/fireproof selections. | Four p. 50 rows and ten modification cases independently checked; fractional per-tire results are unrounded intermediates. |
+| `construction.chassis-suspension` | Original body, chassis, suspension and loaded weight. | Four chassis and twelve suspension cases plus strict pickup-over-5,500 threshold checked; broader build/refit restrictions remain open. |
+| `construction.loaded-design` | Explicit installed/cargo loads, crew and armor; capacity-weighted blueprint. | Twelve selected designs and the full-interior cargo-spare case independently checked. Packed-magazine space allocation corrected; no remote cargo feed is certified. |
+| `construction.electric-performance` | Electric power factors and positive weight; acceleration bracket and top-speed rounding. | Sixteen exact-rational threshold/rounding cases independently checked; fractional-weight ordering and full propulsion behavior remain open. |
 
 The original numeric fixture is `tests/fixtures/classic-2014-motion.mjs`.
 `tests/classic-motion-oracle.test.mjs` is separate from the alpha-characterization
@@ -68,8 +74,8 @@ not tests already run for every interaction.
 ## Coverage accounting
 
 The candidate set above is not the denominator for Classic or any chapter.
-Certified procedures: none claimed by this pass. The finite printed outcomes for
-the motion, control and collision numeric fixtures have independent agent signoff; procedure-wide domains, eligibility,
+Certified procedures: none claimed by this pass. Recorded bounded numeric
+fixtures have independent agent signoff; procedure-wide domains, eligibility,
 timing interactions and applicable interpretations remain separate open gates.
 Publication-section review and playable procedure coverage remain separate.
 Unacquired publications remain unresolved-source buckets without invented counts.
@@ -213,3 +219,45 @@ The probes used an explicitly prepared firing lane, actual shot rolls and a GM
 movement waiver; they are not ordinary-play or full braking-procedure acceptance.
 Source records, equipment, pilot, pose and encounter state were restored. Raw task
 evidence: `braking-live-results.json`.
+
+## Selected car construction and performance
+
+The author prepared the fixture before changing allocation behavior. Independent
+source review checked nine car-body rows, six electric-unit rows, four ordinary
+tire rows and four nonmetal armor-factor rows: 113 printed/derived numerical
+entries in these selected structures. It also checked four chassis cases,
+twelve suspension cases, ten tire modifications, sixteen performance cases,
+twelve selected loaded designs and the cargo-spare design. Independent arithmetic
+used the source formula without importing production code. Pickup handling changes
+strictly above 5,500 lb. Underpowered inputs assert lack of powered acceleration,
+without certifying a usable positive top speed.
+
+The selected spare case has seven installed one-space loads, a five-space unit
+and a two-space driver in a fourteen-space wagon interior. An eighth loaded weapon
+and its extra magazine are explicitly packed in cargo. Source pp. 51, 55 and 57
+give that assembly two cargo spaces. The old code instead charged one magazine
+space to the interior, rejecting the otherwise valid design. Cargo magazine
+space now follows its packed weapon; installed/turret magazines retain interior
+allocation. Counts still scale with quantity. No cargo-to-installed remote feed
+or ready-to-fire packed weapon is introduced.
+
+Checked design totals are 4,635 lb, $15,550, fourteen interior and two cargo
+spaces, acceleration five and top speed 107.5 mph. Weight/cost and Item resources
+are unchanged by the correction; a previously rejected blueprint can now pass
+space validation. The build/recalculation adapter test preserves the spare and
+creates one power unit. Engineering review independently passed 340 tests and
+additional quantity/turret-allocation checks.
+
+The per-tire fractional values in the fixture are unrounded intermediate factor
+results. P. 52 requires whole-dollar/pound rounding but does not uniquely establish
+every stage; fractional-weight performance ordering remains unverified. Other
+families, passenger seating, refits, polished metal, range/overspeed and all
+equipment interactions require separate contracts. These selected values and
+designs do not certify complete construction or a catalogue/family workflow.
+
+Actual Foundry 14.370 created, built and recalculated the checked wagon. A separate
+player reconnect retained the same valid totals, derived acceleration/top speed,
+and full twenty-round primary/extra magazines. The packed Item stayed unchanged,
+and only one power unit existed after two builds. The original encounter setting
+was restored and the probe records removed. Raw task evidence:
+`construction-live-results.json`.

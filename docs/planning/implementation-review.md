@@ -144,3 +144,14 @@ interpretation gap. The raw HTML and retrieval/search record stay external.
 Engineering review verified the three artifact hashes, nine unique identifiers,
 referenced fixture and continued rejection of Classic runtime admission; no
 actionable inconsistency was found in this provenance increment.
+
+## Selected car-construction review
+
+The source reviewer approved the selected numeric rows and derived cases,
+independently recalculating the performance and loaded examples. It confirmed
+the cargo-spare magazine allocation discrepancy, while requiring fractional
+tire-factor values to be labeled unrounded intermediates. Engineering review
+approved the correction, independently passing 340 tests plus quantity/turret
+allocation checks. The native build/recalculation and separate player reconnect
+also passed. See [the audit](../rule-audit.md#selected-car-construction-and-performance)
+for source scope, saved-data effects and remaining rounding/family qualifications.

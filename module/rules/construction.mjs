@@ -72,7 +72,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       const rounds=finite(magazine.ammunition.max,"Extra magazine capacity",{min:0,integer:true});
       weight+=(15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight"))*count;
       cost+=(50+rounds*nonnegative(data.ammoCost??0,"Ammunition cost"))*count;
-      usedSpaces+=count;
+      // A packed spare and its attached magazines occupy the same cargo store.
+      // Installed magazines still use interior space, including turret feeds.
+      if(data.location==="cargo")cargoUsed+=count;else usedSpaces+=count;
     }
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;

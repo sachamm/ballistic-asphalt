@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allocate a packed spare weapon's attached magazines to cargo space, allowing
+  valid full-interior designs without changing ammunition, weight or cost.
 - Count rapid braking as the phase's maneuver and retain its effective difficulty
   for the driver firing modifier, including weather and working ABS.
 - Correct new crash follow-ups: totals 9–10 retain the minor fishtail, table-two
