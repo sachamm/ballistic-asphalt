@@ -37,6 +37,10 @@ The latest pass adds eleven vehicle-weapon candidates, all unmapped. These are
 enumeration obligations, not an implemented-procedure count or a Classic coverage
 percentage.
 
+The next author-only accessory draft contains 356 candidates and eight known
+related-ID gaps; independent source review of 22 additions and two amendments is
+pending. The earlier ramplate partial mapping remains limited to its prior evidence.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as

@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-vehicle-weapons-11",
+    "id": "selected-vehicle-accessories-12",
     "pdfPages": [
       5,
       6,
@@ -68,11 +68,12 @@
       56,
       57,
       58,
+      59,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added after bounded independent source-fact review; cycle/trike and full chapter/book enumeration remain incomplete. Selected cycle/sidecar/trike source-fact candidates on pages 52–54 added after bounded independent source-fact review; full chapter/book enumeration, grouping and family workflow contracts remain incomplete. Selected vehicle-weapon source-fact candidates on pages 55–56 added after bounded independent source-fact review; full catalogue/numeric fixtures, complete chapter/book enumeration and grouping remain incomplete. Selected vehicle-accessory candidates on pages 57–59 and ramplate/link extensions added as author candidates; prior contact evidence remains narrowly bounded, and complete contracts, full chapter/book enumeration and grouping remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -2767,12 +2768,14 @@
         "pdfPages": [
           18,
           51,
+          54,
           57,
           58
         ],
         "printedPages": [
           18,
           51,
+          54,
           57,
           58
         ]
@@ -2800,10 +2803,12 @@
       "knownEffects": [
         "For an involved real front plate, the opposing vehicle receives double the normal damage and the plated vehicle receives half.",
         "Cargo and a plate on a physically uninvolved facing grant no plate benefit.",
-        "Working/destroyed status is a supplied input; front-armor destruction is a separate lifecycle obligation."
+        "Working/destroyed status is a supplied input; front-armor destruction is a separate lifecycle obligation.",
+        "The installation passage names cars, trucks, boats and reversed trikes, with the plate at the physical front. The add-on costs one-and-a-half times front armor price and weighs half total front armor mass.",
+        "A fake plate costs/weighs five front-armor points including material modifiers and requires close inspection to distinguish it. Both real/fake plates are destroyed when front armor is destroyed."
       ],
       "unresolved": [
-        "Family installation, cost/weight, fake plates, destruction timing, both-plated/fractional rounding, special poses and contact geometry require complete contracts.",
+        "Complete family installation and construction pricing bases, fake inspection procedure, destruction timing, both-plated/fractional rounding, special poses and contact geometry require complete contracts.",
         "Malformed rear-mount data is not treated as an active plate by fail-closed implementation policy.",
         "Adjudicated physical facing is not a geometrically verified contact result or the travel-leading effective front."
       ],
@@ -2855,15 +2860,17 @@
         }
       ],
       "enumerationReview": {
-        "author": "Codex original-page pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04",
-        "scope": "Selected upright-car contact/installation cases and even damage only; rear-mount refusal is implementation policy. Complete contracts and live execution re-attestation remain open."
+        "author": "Codex original-page ramplate construction/lifecycle extension, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Earlier contact statements and their bounded partial mapping retained; added installation/cost/fake/lifecycle source facts require independent review and do not promote implementation coverage."
       },
       "relatedProcedureIds": [
         "collision.ram-dice",
         "collision.mass-modifier",
-        "damage.armor-penetration"
+        "damage.armor-penetration",
+        "construction.reversed-trike",
+        "equipment.bumper-spikes",
+        "construction.armor-values"
       ],
       "enumerationKind": "umbrella-candidate"
     },
@@ -9512,11 +9519,15 @@
         "publication": "classic-2014",
         "pdfPages": [
           33,
-          34
+          34,
+          57,
+          58
         ],
         "printedPages": [
           33,
-          34
+          34,
+          57,
+          58
         ]
       },
       "summary": "Configure explicit links, nested groups and independent trigger subsets.",
@@ -9540,7 +9551,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "One ordinary link costs fifty dollars with no weight/space. It may trigger any number of weapons together; a desired subset needs its own trigger/link. Individual weapons retain their individual triggers.",
-        "Identical weapons on the same side or turret can be aimed together; identical links may themselves be linked. Aimed combinations across turret/body or different turrets require the stated five-hundred-dollar smart link."
+        "Identical weapons on the same side or turret can be aimed together; identical links may themselves be linked. Aimed combinations across turret/body or different turrets require the stated five-hundred-dollar smart link.",
+        "The general link may activate two or more pieces of equipment, not only weapons, using one firing action. Smart-linked weapons must all aim at the same eligible target; unlike types still cannot aim together. A smart link can itself be linked."
       ],
       "unresolved": [
         "Exact hardware count/cost, hierarchy/cycles, mount restrictions, mixed types and destroyed/empty members need contracts."
@@ -9550,10 +9562,9 @@
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page weapons/effects pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, chapter/book enumeration, runtime, family eligibility, physical geometry/timing, unresolved grenade/fire/damage interpretations or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex original-page link generalization, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Earlier selected weapon-link facts retained; additional equipment-activation and smart-link source facts require independent review, not a complete command/electronics contract."
       },
       "relatedProcedureIds": [
         "combat.linked-fire",
@@ -18374,6 +18385,1179 @@
         "equipment.field-generator-geometry"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.body-blades",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Scale functional body blades by plastic armor cost/mass while retaining their separate damage procedure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose functional or imitation body blades."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Body blades follow cycle-blade rules, but their price and weight equal three normal plastic armor points for that vehicle. They need not match the vehicle’s armor material. Imitations cost $20 with no weight/space."
+      ],
+      "unresolved": [
+        "Mount geometry, collision/adjacent-pass target sets, spike/ramplate compatibility and destruction timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.cycle-blades",
+        "construction.armor-values",
+        "collision.damage-exchange",
+        "pedestrian.footprint"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.brushcutter",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Apply the front brush-clearing accessory’s pedestrian increment and armor-bound lifecycle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Install the eligible front accessory without incompatible bumper spikes."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The cutter costs $100, weighs twenty pounds and uses no space. It adds two damage to pedestrians struck by the vehicle’s front, permits clearing small trees normally causing D2/D3 without ill effects, and does not protect against rocks or vehicles. Front-armor destruction destroys it."
+      ],
+      "unresolved": [
+        "Tree classification/geometry, side contacts, additive collision ordering, ramplate interaction and interruption/lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.bumper-spikes",
+        "terrain.offroad-feature-contact",
+        "collision.damage-exchange",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.bumper-spikes",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Apply front/rear bumper-spike construction, collision dice and incompatible equipment limits.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose a front or rear installation matching vehicle armor."
+        }
+      ],
+      "knownRandomness": [
+        "One additional collision damage die before the applicable vehicle mass modifier."
+      ],
+      "knownEffects": [
+        "Price and weight equal five armor points of the vehicle’s type. Spikes add one die to collision damage, modified by the vehicle’s damage modifier, with doubled damage to pedestrians. They cannot combine with a ramplate or brushcutter and are destroyed with all armor on their installed side."
+      ],
+      "unresolved": [
+        "Physical contact participation, rear versus effective-front selection, pedestrian DM ordering, shared collision rolls and lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.ramplate",
+        "equipment.brushcutter",
+        "collision.damage-exchange",
+        "collision.mass-modifier",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.cyberlink",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57,
+          58
+        ],
+        "printedPages": [
+          57,
+          58
+        ]
+      },
+      "summary": "Assign the paid cybernetic aiming interface to its one particular weapon.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer/controller",
+          "choice": "Assign the wearer and the one eligible weapon."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The interface costs $16,000, weighs one hundred pounds and uses one space. It adds three to hit for its particular weapon only. Targeting computers cannot stack with it for a greater bonus."
+      ],
+      "unresolved": [
+        "Crew compatibility, reassignment/install time, linked weapon groups, power loss, personal versus vehicle storage and damage/lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "equipment.targeting-computers",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.extra-magazines",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Track added ammunition capacity, hardware space/mass and weapon DP separately.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer/loader",
+          "choice": "Add compatible magazines and their actual ammunition."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each extra magazine costs $50, weighs fifteen pounds and uses one vehicle space before ammunition. It holds the same shot count as the weapon, and more than one may be attached. Each adds one weapon DP. Magazine space does not consume turret weapon capacity but does consume vehicle space and weight."
+      ],
+      "unresolved": [
+        "Eligibility for disposable/powered weapons, partial load values, magazine damage allocation, active feed/reload and linked installations need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.magazine-switch",
+        "equipment.grenade-launcher-load",
+        "equipment.turrets",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.magazine-switch",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Preserve feed selection, per-feed ammunition order and automatic empty-feed programming.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "Select an available source magazine for the shot; choose automatic next-magazine programming before combat."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The switch costs $250 with no weight/space. Selecting a source magazine takes no time and no firing action. Shots still follow the selected feed’s loading order. It is destroyed when its weapon is destroyed.",
+        "Automatic fire empties one magazine before switching to another chosen by the player, with that choice treated as programmed before combat."
+      ],
+      "unresolved": [
+        "Program representation, empty/unavailable feeds, partial salvo/automatic emission, feed destruction and owner authority need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.extra-magazines",
+        "equipment.grenade-launcher-load",
+        "combat.automatic-direct-fire",
+        "equipment.automatic-dropped-emission",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.electronics-eligibility",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57,
+          58
+        ],
+        "printedPages": [
+          57,
+          58
+        ]
+      },
+      "summary": "Coordinate distinct fixed crew/weapon assignments and nonstacking aiming electronics.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Aiming devices have distinct crew-position, weapon-type/facing or particular-weapon assignments. Targeting computers cannot combine with each other or a cyberlink for larger bonuses. Power-plant destruction and installation choices have device-specific consequences."
+      ],
+      "unresolved": [
+        "This umbrella is not generic permission for every electronic device; exact stacking, reassignment, power loss and stored/private data need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.targeting-computers",
+        "equipment.single-weapon-computers",
+        "equipment.cyberlink",
+        "equipment.vehicular-computer",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "equipment.targeting-computers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Assign a normal/high-resolution targeting computer to one crew position and its power-loss lifecycle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Assign one driver or gunner position when configuring the device."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The standard computer costs $1,000 with no space/weight and adds one to all that one position’s vehicle to-hit rolls. The high-resolution version costs $4,000 and adds two. Driver and gunner cannot share one bonus. Power-plant destruction destroys the device."
+      ],
+      "unresolved": [
+        "Crew identity versus position, personal/tripod weapons, duplicate devices, reassignment and lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "construction.crew-passenger-space",
+        "effects.power-plant-loss",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.single-weapon-computers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Fix the crew, weapon type and mounting location for a single-weapon computer’s bonus.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "At installation choose the assisted crew member and one weapon type in one mount location."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The standard unit costs $500 and adds one to hit; its high-resolution version costs $2,500 and adds two. It aids only one crew member and the installed type/location selection. It cannot stack with other targeting computers or a cyberlink for larger bonuses."
+      ],
+      "unresolved": [
+        "Weight/space and power-loss inheritance, multiple identical weapons, turret/body location identity, reassignment and damage lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.targeting-computers",
+        "equipment.electronics-eligibility",
+        "combat.aiming-equipment-skill-accuracy",
+        "equipment.link-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vehicular-computer",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Separate the full vehicle computer’s crew-position accuracy bonus from referee-defined noncombat programs.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose the crew position; the referee determines noncombat program details."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The computer costs $4,000 with no weight/space, installs in one crew position and adds one to hit for weapons fired there. The source leaves noncombat software effects to the referee."
+      ],
+      "unresolved": [
+        "Stacking with targeting devices, program state/pricing, power dependencies, control/position changes and lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "character.computer-tech",
+        "construction.crew-passenger-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.turrets",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Account for turret weapon capacity, interior use, body limits and timed pop-up deployment.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose a permitted turret and eligible contents."
+        },
+        {
+          "owner": "weapon controller",
+          "choice": "Raise or lower a pop-up turret using a firing action and one turn."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Fields are weapon-space capacity/price/pounds/vehicle spaces. Fixed:1/1000/150/1,2/1500/200/2,3/2500/300/2. Pop-up:1/2000/300/3,2/2500/350/4,3/3500/450/5. Contained weapons do not consume ordinary vehicle interior capacity again.",
+        "Subcompacts/light trikes cannot carry turrets; compacts/medium trikes allow one weapon space. Mid-size/sedan/luxury/wagon and heavy/extra-heavy trikes allow two. Only vans permit three."
+      ],
+      "unresolved": [
+        "Pickup/camper omission, number of turrets, magazine space, hidden deployed state, firing arcs/elevation and interrupted raising/lowering need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.weapon-facing-space",
+        "equipment.extra-magazines",
+        "equipment.universal-turret",
+        "construction.trike-equipment",
+        "combat.firing-arcs"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.universal-turret",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Add the universal elevation option without changing its weight or space.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose universal elevation for an eligible turret."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The option adds $1,000 with no weight/space. Ordinary turrets cannot fire above forty-five degrees; the universal version can fire straight upward."
+      ],
+      "unresolved": [
+        "Top/floor targeting geometry, downward fire, underlying turret eligibility, arc limits and height/range interaction need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.turrets",
+        "combat.height-modifiers",
+        "combat.firing-arcs"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vehicular-fire-extinguishers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Run the installed end-turn extinguisher check and distinguish the upgraded success band.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One actual die at each burning turn’s end: normal succeeds one–three, improved one–four."
+      ],
+      "knownEffects": [
+        "The normal system costs $300, weighs 150 pounds and uses one space. The improved system costs $500, weighs two hundred pounds and uses one space; otherwise it follows the normal system. Power-plant destruction destroys the extinguisher."
+      ],
+      "unresolved": [
+        "New versus existing fire timing, finite capacity if any, multiple systems, destroyed power/vehicle state and fire-table overlap require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "effects.fire-extinguisher-check",
+        "effects.ongoing-vehicle-fire",
+        "effects.power-plant-loss",
+        "equipment.fire-extinguishers"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.retractable-guards",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Deploy/retract a guard pair with its separate hardware cost, space and timing.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Raise or lower the pair using its firing action."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Pair hardware costs $250, weighs fifty pounds and takes one space, in addition to the guards themselves. Raising/lowering takes one second. While retracted, guards do not lower HC. Other behavior follows ordinary wheelguards."
+      ],
+      "unresolved": [
+        "Protection during transition, front/rear/reversed family fit, partial guard destruction, equipment loss and interrupted deployment need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.wheelguards",
+        "equipment.cycle-wheelguards",
+        "construction.trike-equipment",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.roll-cage",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Install the original-equipment cage and apply its internal roll/ram protection domain.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose the cage as original equipment."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A cage costs $150 per armor facing, weighs one normal metal armor point per facing and takes one space. Cycle example: two metal points of weight/$300; ordinary six-facing car: six points/$900.",
+        "It prevents roll damage to internal components. Only internal components take half ram damage, rounded up. It must be original equipment."
+      ],
+      "unresolved": [
+        "Allocation before/after half rounding, crew/weapon/cargo classification, layered armor mass, damaged cages, family eligibility and blueprint/refit distinction need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "damage.collision-distribution",
+        "handling.rollover-continuation",
+        "construction.armor-values",
+        "campaign.vehicle-refit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.safety-seat",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Separate harness use, timed entry/exit and collision/roll personal protection.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "occupant controller",
+          "choice": "Choose harness use and start the eligible entry/exit procedure."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The seat costs $500, weighs twenty-five pounds and uses no space. It may be installed except in cycles/sidecars. It halves the occupant’s collision/roll damage but gives no weapon-fire protection.",
+        "Using the harness takes five turns to enter and three to exit. Without engaging it, entry or exit takes one second but protection is lost."
+      ],
+      "unresolved": [
+        "Odd rounding, share versus half order, absorbed remainder, combined personal/impact armor, interruptions, seat condition and crew authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "pedestrian.vehicle-entry",
+        "pedestrian.vehicle-exit",
+        "equipment.impact-armor",
+        "construction.crew-passenger-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.wheelguards",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Configure body-matched tire guards with conditional interception and front handling effect.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose separately purchased guard protection for each tire location within the forty-pound limit."
+        }
+      ],
+      "knownRandomness": [
+        "On a targeted tire hit, a die result one–four routes damage to its guard."
+      ],
+      "knownEffects": [
+        "Normal guards cost $10/four pounds per armor point and weigh at most forty pounds each. Front-wheel guards reduce car or reversed-trike HC by one. Guard armor must match the vehicle’s type; fireproof, reflective, combined or metal modifications use normal price/mass changes."
+      ],
+      "unresolved": [
+        "Redundant-guard legality, non-targeted damage, excess/armor order, retractable deployment, type/layer consistency and cycle exceptions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.cycle-wheelguards",
+        "equipment.retractable-guards",
+        "construction.trike-equipment",
+        "construction.armor-values",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.active-suspension",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Apply road-only HC and the distinct wheel-loss handling/hazard changes.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The system costs $4,000, weighs one hundred pounds and uses no space. It adds one HC for cars/trikes/cycles except off-road. On wheel loss, use a D6 hazard instead of directly setting handling status to minus six; HC falls two rather than three."
+      ],
+      "unresolved": [
+        "Wheel versus tire-loss identity, multiple losses, simultaneous hazards, current versus maximum HC, power/lifecycle and terrain timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "handling.tire-wheel-loss",
+        "handling.status-and-recovery",
+        "handling.hazard-classification",
+        "terrain.offroad-handling-class"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.antilock-brakes",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Apply the braking-specific tire and difficulty benefit within its family restriction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "ABS costs $1,000 with no weight/space. It removes rapid-deceleration tire damage and reduces braking-related hazards/difficulty by D1 for the stated rain/snow/ice/oil/gravel conditions. Oversized vehicles cannot use it."
+      ],
+      "unresolved": [
+        "Normal dry rapid-braking difficulty, modifier stacking, maneuver versus hazard wording, partial equipment condition and oversized family definition need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "movement.braking-difficulty",
+        "movement.braking-declaration",
+        "terrain.road-condition-modifiers",
+        "handling.hazard-classification"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.portable-shop",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Track four separate tool cases and the remaining-case chance of finding a repair part.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "The chance of finding the needed part equals the fraction of four cases still available."
+      ],
+      "knownEffects": [
+        "Each of four cases has two DP, costs $1,000, weighs seventy-five pounds and uses one space. A mechanic using the field shop adds one effective skill. If cases are absent/destroyed, the remaining fraction determines whether the shop supports that repair; failure makes it unusable for that particular repair."
+      ],
+      "unresolved": [
+        "When/how often part availability is rolled, mapping percentage to physical dice, repair identity, tool bonuses after a failed search and case cargo placement need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-attempt",
+        "equipment.mechanic-tools",
+        "campaign.repair",
+        "construction.cargo"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.searchlight",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Distinguish moving-target tracking from temporary night blinding and their combat consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "crew controller",
+          "choice": "Assign a crew operator and choose tracking or eligible blinding use."
+        }
+      ],
+      "knownRandomness": [
+        "Tracking hits on three before ordinary modifiers except darkness; blinding on six with the stated modifier treatment."
+      ],
+      "knownEffects": [
+        "The normal light is one DP/$200/fifty pounds/one space; armored is five DP/$500/seventy-five pounds/one space with the same operation. A tracked moving object can be attacked without the darkness penalty.",
+        "Successful blinding lasts only while the light hits the target. The source requires the affected player to describe actions from remembered scene information; the blinded character may fire at minus ten and maneuvers have plus D3. Lights can be targeted at minus three. They do not work in daylight or blind through smoke."
+      ],
+      "unresolved": [
+        "Accessible remembered-scene projection, player/referee authority, operator action cost, repeat tracking/roll cadence, multiple crew, LOS/paint and duration/timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.visibility-accuracy",
+        "combat.to-hit-roll",
+        "combat.target-size-accuracy",
+        "terrain.smoke-paint-clouds",
+        "character.temporary-effects"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.aerodynamic-aids",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          59
+        ],
+        "printedPages": [
+          59
+        ]
+      },
+      "summary": "Apply speed-dependent spoiler/airdam handling and their separate destruction thresholds.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose eligible spoiler, airdam or both with material selection."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each costs twenty-five times one armor-point price and weighs ten times one armor-point mass for that vehicle. Either adds one HC only above sixty mph. Having both reduces maneuver difficulty by one at sixty mph or faster.",
+        "They need not match vehicle armor but use normal material price/mass multipliers. They are destroyed with their corresponding front/rear armor. On a metal-armored vehicle with a plastic aid, the aid is also destroyed after thirty cumulative damage to the corresponding facing."
+      ],
+      "unresolved": [
+        "Both versus one HC stacking, exact sixty-mph boundary across different benefits, damage accumulation order, front/rear mapping, family limits and material/layer consistency need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixtures/runtime mapping, family workflows, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.trike-equipment",
+        "construction.reversed-trike",
+        "construction.armor-values",
+        "handling.status-and-recovery",
+        "movement.maneuver-difficulty",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -18488,16 +19672,7 @@
     "character.temporary-effects",
     "combat.airborne-fire-modifier",
     "damage.crew-compartments",
-    "equipment.aerodynamic-aids",
-    "equipment.electronics-eligibility",
     "equipment.explosion-eligibility",
-    "equipment.extra-magazines",
-    "equipment.magazine-switch",
-    "equipment.roll-cage",
-    "equipment.safety-seat",
-    "equipment.searchlight",
-    "equipment.turrets",
-    "equipment.universal-turret",
     "equipment.vehicle-communications",
     "movement.falling-damage",
     "scenario.event-exit"

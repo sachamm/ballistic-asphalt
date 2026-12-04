@@ -178,11 +178,19 @@ representations identify twenty-six base entries and an infrared option with onl
 selected values; full fixtures/catalogue assessment, tag inheritance, geometry,
 timing, eligibility and complete chapter/book enumeration remain open.
 
+The next author draft adds 22 vehicle-accessory candidates from pages 57–59 and
+extends existing ramplate/link facts, for 356 entries and eight known related-ID
+gaps. Its 24 added/amended source-fact sets await independent review. The new
+records and link amendment remain unmapped; the ramplate keeps only its earlier
+bounded partial contact mapping/evidence. No new construction/lifecycle coverage
+is inferred. Complete contracts, catalogue/fixture assessment, grouping and full
+chapter/book enumeration remain open.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Seventeen related IDs
+references rather than a verified prerequisite graph. Eight related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
