@@ -261,8 +261,33 @@ Four use independently checked fixed source vectors; the wheel-loss case is
 explicit adapter characterization, without certifying its trigger, timing, family
 or D6 entitlement. A separate pure oracle checks the selected domain, the existing
 table-two composition retains its direction draw, and the historical queue probe
-retains its recorded direction. Exact-archive ordinary-dice and persisted-queue
-checks remain required before integration.
+retains its recorded direction.
+
+The isolated Foundry 14.370 check installed the exact archive for
+`0be72348665332d4a77afbeed58887b442938938` (89 runtime files). Its system SHA-256 is
+`1ca544efb3ac623c07de77ab4df94a030a16c064fd21e50278802c42becbcbdb`;
+the matching source archive is
+`cc0cb62378913ad76b676fb23bf82af062a2cfe1b5b084f72f7cf775421fa812`.
+The original Foundry evaluator was observed without substituting dice. A prepared
+maneuver produced a plain skid with only 2d6 (three plus three). The first fresh
+wheel-loss case produced a spin with 2d6 and its retained direction d6; the second
+produced a plain skid with only 2d6 (four plus one, modified to six). Both fresh
+plain queues omitted direction, including replacement of an old direction field.
+Every attempt is retained; no additional control or direction die appeared in
+either plain-skid transcript.
+
+A separately and explicitly seeded historical queue retained direction minus one
+through continuation: speed sixty became forty, the queued follow-up became half an
+inch with deceleration zero, and only its four scalar tire-wear expressions
+were evaluated. This is a saved-data compatibility probe, not ordinary play or a
+migration/replay guarantee. The identified non-GM reconnected and read back the
+saved queue and all four reports. Original Actors were unchanged; encounter,
+Scene and pause state matched their initial values on both clients after cleanup,
+with no probe Actors or Scenes remaining. Retained task artifacts are
+`skid-direction-live.cjs`, `skid-direction-live-results.json` and
+`internal-0be7234-install.json`. These prepared cases close only this increment's
+archive gate, not the wheel-loss trigger, geometry, timing, family, other selector
+entitlement or complete crash procedure.
 
 ## Braking and declaration bookkeeping
 

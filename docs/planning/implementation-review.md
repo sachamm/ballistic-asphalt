@@ -446,4 +446,16 @@ draw order is unchanged, ForcedReplacement removes obsolete fields on a newly
 selected replacement, and retained historical follow-ups keep their direction.
 Five new workflow cases failed the old extra-die behavior and now pass. Source
 facts/mappings remain partial at 69 candidates and twenty known related-ID gaps.
-Identified archive/ordinary-dice/persistence checks remain the integration gate.
+Independent engineering and source reviewers subsequently approved the exact
+`0be7234` archive evidence. Both recalculated the three retained fresh attempts:
+one maneuver plain skid, one wheel-loss spin retaining its direction d6, then
+one wheel-loss plain skid with no direction. The original evaluator was observed
+without replacing dice. The seeded historical queue retained direction through
+its executed initial move and saved follow-up; the identified player reconnected
+and read that final historical queue plus all four reports. Both clients' exact
+encounter/Scene/pause cleanup matched, with original Actors unchanged and no probe
+data. Archive identities and hashes agree. All 636 tests and required source,
+installed-core and external prose checks pass. This closes the bounded increment's
+integration gate without promoting full crash conformance or ordinary-play,
+recovery, timing, family or other direction entitlement. See
+[the audit](../rule-audit.md#plain-skid-direction-selector).

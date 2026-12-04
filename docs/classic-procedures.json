@@ -2065,6 +2065,17 @@
           "externalArtifacts": [
             "crash-live-results.json"
           ]
+        },
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "plain-skid-direction-selector",
+          "scope": "Exact-archive prepared maneuver and wheel-loss plain queues consumed classification dice without an unused direction draw; all attempts, seeded historical continuation and identified player reconnect were retained.",
+          "limits": "Prepared inputs are not ordinary play. Wheel-loss trigger, timing, family and other direction entitlement remain unverified. Seeded continuation is not a migration, journal or deterministic replay guarantee.",
+          "externalArtifacts": [
+            "skid-direction-live-results.json",
+            "internal-0be7234-install.json"
+          ]
         }
       ],
       "enumerationReview": {
