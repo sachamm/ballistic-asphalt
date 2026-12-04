@@ -110,6 +110,34 @@ and mocked workflow checks are separate test files. No complete family eligibili
 special-pose or swept geometry, fake plate, both-plated rounding, continuous-contact
 episode, historical replay or P2 durability approval is implied.
 
+The exact `05f2c997a5128ccbdc2f535bf5ff5b6d7d139902` internal archive was installed
+and all 88 files byte-checked. System ZIP SHA-256:
+`9fda97a095bfbfb9f2a642a5e387e38c5876e16ba0ee1c584ea809419f783ba6`;
+matching source ZIP:
+`37e7707d55cd241e83a5a80be66fb03e11dc9a13d159f92ae9978090ea5a4b42`.
+Archive identity, source, notices and checksums passed the release checker;
+this is an internal test package, with no publication or channel/version change.
+
+Foundry 14.370 ran ten fresh collision commands with ordinary dice: installed
+physical front, left contact labeled head-on, cargo, destroyed marker and invalid
+rear mounting, each in both participant positions. Only installed front contact
+changed damage: A's die two gave one/four and B's die six gave twelve/three.
+The other eight cases retained the ordinary impact on both cars. The recording
+wrapper called the original die evaluator and observed results without replacing
+dice. A separate distant-contact command with inactive plate inputs failed with
+no dice and unchanged Actor/Item/Token/encounter records; the mocked distant case
+separately covers an active front plate.
+
+An identified non-GM player reconnect retained every completed report and the
+final Actor/Item state. Original Actors stayed unchanged. Post-cleanup readbacks
+verified the exact original encounter and active/viewed scene on both clients,
+with no probe Actors, Scenes or global left. These were prepared fixtures with
+supplied body facings, not ordinary play or verified physical contact geometry.
+An initial fixture exceeded its standard chassis load and stopped at build before
+any collision; a fresh valid extra-heavy-chassis fixture produced the completed
+observations. Raw task records: `ramplate-live-results.json`,
+`ramplate-live-results-build-rejected.json` and `internal-05f2c99-install.json`.
+
 ## Conditional control-dice correction
 
 The second independent oracle covers p. 10's complete printed handling grid and

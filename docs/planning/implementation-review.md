@@ -307,3 +307,11 @@ All 619 tests, source, installed-core and external-prose checks passed. The new
 working predicate does not certify destruction timing, geometry, both-plated
 rounding, family eligibility or P2 recovery; arithmetic and historical damage
 remain unchanged. See [the audit](../rule-audit.md#selected-ramplate-contact).
+
+Engineering review separately approved the exact `05f2c99` archive's ten live
+ordinary-dice observations, identified player reconnect and both-client cleanup.
+The completed record distinguishes its inactive-plate distance probe from the
+active-plate mocked test, and retains the initial rejected build separately.
+Archive identity and all 88 installed file bytes matched; matching source,
+checksums and notices passed the release checker. No complete collision,
+ordinary-play, accessibility or public-release approval is inferred.

@@ -2773,7 +2773,20 @@
           "limits": "Mocked Foundry adapters, fixed impact six, adjudicated body faces; no ordinary multiplayer or recovery certification."
         }
       ],
-      "workflowEvidence": [],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "selected-ramplate-contact",
+          "scope": "Ten ordinary-dice controlled commands on exact archive05f2c99, identified player reconnect of reports/final saved records and verified restoration of original encounter/scene.",
+          "limits": "Prepared upright-car fixtures and adjudicated body faces, not ordinary play or contact geometry certification. Distant live probe uses inactive plates; mocked probe separately covers active front plate. No destruction lifecycle or P2 claim.",
+          "externalArtifacts": [
+            "ramplate-live-results.json",
+            "ramplate-live-results-build-rejected.json",
+            "internal-05f2c99-install.json"
+          ]
+        }
+      ],
       "enumerationReview": {
         "author": "Codex original-page pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
