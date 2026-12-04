@@ -18,8 +18,19 @@ do not make `classic-2014` available for runtime admission or convert legacy dat
 
 Missing historical metadata is admitted only as this unverified legacy state.
 Native model initialization adds the metadata without recalculating armor, health,
-ammunition, prices or installed equipment. Metadata uses an ObjectField so newer
-keys survive normalization and can be exported/reviewed. Unknown schema, profile,
+ammunition, prices or installed equipment. Metadata uses a raw AnyField so present
+malformed values and newer keys survive normalization and can be exported/reviewed.
+Its `RawRulesField` subclass delegates supported legacy object patches to Foundry's
+native ObjectField merge, retaining existing empty/partial object semantics.
+Object patches against unsupported saved metadata stop without changing it:
+merging opaque values could discard context or reinterpret literal dotted keys
+and operators. Preserve/export it before an explicit whole-value replacement.
+An explicit ForcedReplacement remains a whole-value replacement, not a certified
+conversion; no automatic profile conversion is exposed by the application.
+Only missing metadata receives the initial legacy context. Existing empty/partial
+supported objects retain their declared legacy-default admission. Null, arrays,
+strings, numbers and booleans reject rather than being silently cleaned to legacy.
+Unknown schema, profile,
 equipment or metadata fields reject before gameplay writes. A claimed certified
 status also rejects. No conversion into `classic-2014` is exposed yet.
 
@@ -47,6 +58,11 @@ Sheets label legacy records as unverified public-information play. An unsupporte
 record's controls are disabled, and its metadata remains available in Foundry's
 document export for GM review. The sheet can close without submitting that record.
 This is a conservative stop/export boundary, not a migration or rollback tool.
+
+Earlier ObjectField storage preserved future-version objects but coerced present
+malformed nonobjects into a supported legacy value. The raw field corrects future
+loading and updates. It cannot recover the original value if older code already
+coerced and saved it; retain backups/exports for any explicit historical review.
 
 ## Actual verification
 

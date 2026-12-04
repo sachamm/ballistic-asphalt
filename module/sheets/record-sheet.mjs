@@ -424,7 +424,7 @@ function recordSheet(Base) {
     _movementPreviewText() {
       const permitted=this.isEditable&&this._rulesSupported!==false&&this.document?.testUserPermission?.(game.user,"OWNER")!==false;
       if(!permitted)return "Movement preview is unavailable for this record.";
-      try{if(this.document?.system?.rules)validateRulesContext(this.document.system.rules);}catch{return "Movement preview is unavailable for this record.";}
+      try{validateRulesContext(this.document?.system?.rules);}catch{return "Movement preview is unavailable for this record.";}
       const feedback=this.document?.uuid?movementPreviewFeedback(this.document.uuid,{tokenUuid:this._tokenUuid(),origin:this.id}):null;
       if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
       return movementPreviewText(feedback);

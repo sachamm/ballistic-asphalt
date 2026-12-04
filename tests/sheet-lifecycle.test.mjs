@@ -273,6 +273,11 @@ test("movement feedback projection denies observers, lost ownership and unsuppor
   sheet.document.system.rules={profileId:"unknown",profileVersion:999};assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");
 });
 
+test("movement feedback rejects newly malformed falsy metadata before a rerender updates support state",()=>{
+  const sheet=new BallisticActorSheet();sheet._rulesSupported=true;sheet.document={uuid:"Actor.preview",system:{},getActiveTokens:()=>[],testUserPermission:()=>true};
+  for(const rules of [null,false,0,""]) {sheet.document.system.rules=rules;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");assert.equal(sheet.document.system.rules,rules);}
+});
+
 function tripEntryFixture(sheet=new BallisticActorSheet()) {
   const input=new EventTarget(),attributes=new Map(),error={textContent:""},root=new EventTarget();
   Object.assign(input,{dataset:{input:"tripMass"},type:"number",tagName:"INPUT",value:"",disabled:false,matches:()=>input.disabled,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k),focus:()=>{input.focused=true;}});

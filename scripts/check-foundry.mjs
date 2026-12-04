@@ -12,7 +12,7 @@ globalThis.release=new foundry.config.ReleaseData(JSON.parse(await readFile(reso
 const manifest=JSON.parse(await readFile(fileURLToPath(new URL("../system.json",import.meta.url)),"utf8"));
 assert.equal(new foundry.packages.BaseSystem(manifest).validate(),true);
 const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/data-models/records.mjs");
-const {legacyRules}=await import("../module/rules/profiles.mjs");
+const {legacyRules,validateRulesContext}=await import("../module/rules/profiles.mjs");
 const {readTripMass}=await import("../module/rules/trip-mass.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
@@ -31,6 +31,63 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
   const future={...legacyRules(),schemaVersion:2,futureMeaning:{preserve:true}};
   const preserved=new Model({rules:future});assert.deepEqual(preserved.toObject().rules,future,"Unsupported rules metadata must survive model normalization for export/review");
   const roundtrip=new Model(record.toObject());assert.deepEqual(roundtrip.toObject(),record.toObject());
+}
+// Present malformed metadata must survive native cleaning rather than become
+// the missing/empty legacy default. Check both creation and later source updates.
+for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
+  const baseline=new Model({}).toObject();delete baseline.rules;
+  for(const value of [null,[],["future"],"unsupported","  unsupported  ","",0,false,true,
+    {...legacyRules(),schemaVersion:2,futureMeaning:{retain:[1,"original"]}}]) {
+    const input={rules:structuredClone(value)},before=structuredClone(input);
+    // Native constructors own/mutate their argument, so retain the caller's
+    // fixture and pass a copy; admission itself must not mutate raw metadata.
+    const created=new Model(structuredClone(input)),saved=created.toObject();
+    assert.throws(()=>validateRulesContext(input.rules));assert.deepEqual(input,before);
+    assert.deepEqual(saved.rules,value,`${Model.name}: present unsupported metadata must survive cleaning`);
+    const reloaded=new Model(structuredClone(saved));assert.deepEqual(reloaded.toObject(),saved);
+    assert.throws(()=>validateRulesContext(reloaded.rules));
+    const updated=new Model({});updated.updateSource({rules:new foundry.data.operators.ForcedReplacement(value)});
+    assert.deepEqual(updated.toObject().rules,value,`${Model.name}: update must retain unsupported metadata`);
+    assert.deepEqual(new Model(updated.toObject()).toObject(),updated.toObject());
+    const ordinary=new Model({});ordinary.updateSource({rules:structuredClone(value)});
+    assert.deepEqual(ordinary.toObject().rules,value,`${Model.name}: ordinary update must retain unsupported metadata`);
+    delete saved.rules;assert.deepEqual(saved,baseline,`${Model.name}: profile preservation must not change resources`);
+  }
+  for(const value of [{},{profileId:"legacy-alpha"},{profileVersion:1}]) {
+    const model=new Model({rules:value});assert.deepEqual(model.toObject().rules,value);
+    assert.deepEqual(validateRulesContext(model.rules),legacyRules(),"Existing empty/partial legacy-object admission remains supported");
+  }
+  for(const patch of [{"rules.profileVersion":1},{rules:{profileVersion:1}},{rules:{futureMeaning:{added:true}}}]) {
+    const future={...legacyRules(),schemaVersion:2,futureMeaning:{retain:true}};
+    const model=new Model({rules:structuredClone(future)}),before=model.toObject();
+    assert.throws(()=>model.updateSource(structuredClone(patch)),/schema/);
+    assert.deepEqual(model.toObject(),before,`${Model.name}: rejected partial object updates must retain unsupported context`);
+    assert.throws(()=>validateRulesContext(model.rules),/schema/);
+    assert.deepEqual(new Model(model.toObject()).toObject().rules,future);
+  }
+  for(const future of [{...legacyRules(),schemaVersion:2,"future.key":{retain:true}},
+    {...legacyRules(),schemaVersion:2,futureMeaning:[{"literal.key":"original"}]}]) {
+    const model=new Model({rules:structuredClone(future)}),before=model.toObject();
+    const resource=Model===VehicleData?"power":Model===DriverData?"health":Model===WeaponData?"ammunition":"durability";
+    const patch={"rules.profileVersion":1,[`${resource}.value`]:before[resource].value+1},patchBefore=structuredClone(patch);
+    assert.throws(()=>model.updateSource(patch),/schema/);assert.deepEqual(patch,patchBefore);
+    assert.deepEqual(model.toObject(),before,"Rejected object merge must preserve literal keys and resources exactly");
+    model.updateSource({[`${resource}.value`]:before[resource].value+1});
+    assert.deepEqual(model.toObject().rules,future,"Unrelated resource updates must preserve opaque metadata");
+    assert.equal(model[resource].value,before[resource].value+1);
+    model.updateSource({rules:new foundry.data.operators.ForcedReplacement(structuredClone(future))});
+    assert.deepEqual(model.toObject().rules,future);
+    model.updateSource({rules:new foundry.data.operators.ForcedReplacement(legacyRules())});
+    assert.deepEqual(model.toObject().rules,legacyRules(),"Explicit whole-value replacement remains distinct from object merging");
+  }
+  for(const value of [null,[],false,0,""]) {
+    const model=new Model({rules:structuredClone(value)}),before=model.toObject();
+    assert.throws(()=>model.updateSource({rules:{profileVersion:1}}),/Invalid rules metadata/);
+    assert.deepEqual(model.toObject(),before);
+  }
+  const partial=new Model({rules:{schemaVersion:1}});partial.updateSource({"rules.profileVersion":1});
+  assert.deepEqual(partial.toObject().rules,{schemaVersion:1,profileVersion:1});
+  assert.deepEqual(validateRulesContext(partial.rules),legacyRules());
 }
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);

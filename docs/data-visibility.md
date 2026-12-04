@@ -85,7 +85,7 @@ enumerate the actual installed-core model schemas. The original audit script
 has no lifecycle registration or build dependency. Its ignored output,
 `dist/audits/data-fields.json`, pins the source commit/dirty state and Foundry
 build, and assigns a row to every declared scalar/array leaf and open object root.
-It stops on a new unclassified field type. Counts on 14.370:
+It stops on a new unclassified field type. The original counts on 14.370 were:
 
 | Model | Declared paths | Open object roots |
 | --- | ---: | ---: |
@@ -94,6 +94,14 @@ It stops on a new unclassified field type. Counts on 14.370:
 | Weapon | 72 | 3 |
 | Component | 63 | 5 |
 | Total | 249 | 22 |
+
+The current format-two audit distinguishes unrestricted raw-value fields from
+open object roots. After adding departure mass and preserving rules metadata,
+the schema has 250 paths: vehicle 80, driver 35, weapon 72 and component 63.
+Eighteen are ObjectField roots and five are AnyField raw values (four `rules`
+fields plus vehicle `tripMass`). Raw values include unsupported shapes, not just
+objects; nested contents still require separate review. These current schema
+counts do not extend the historical 249-pattern delivery probe below to new data.
 
 These are schema paths, not a finished semantic or writer inventory. The output
 explicitly excludes Foundry base fields, object contents, encounter/chat/journal

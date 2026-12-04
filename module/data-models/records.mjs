@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {legacyRules} from "../rules/profiles.mjs";
+import {RawRulesField} from "./rules-field.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -10,11 +11,14 @@ const text = () => new StringField({ required: true, nullable: false, initial: "
 const resource = (initial = 0) => new SchemaField({ value: number({min: 0,integer: true,initial}), max: number({min: 0,integer: true,initial}) });
 const flag = () => new BooleanField({initial: false});
 const state = () => new ObjectField({initial: () => ({})});
+// Only absence receives legacy defaults. Preserve present malformed/future JSON
+// for export and reject it in rules admission rather than cleaning it to legacy.
+const rules = () => new RawRulesField({required:true,nullable:true,initial:legacyRules});
 
 export class VehicleData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
-      rules:new ObjectField({initial:legacyRules}),
+      rules:rules(),
       speed: number(),
       handling: number({ integer: true }),
       handlingClass: number({integer: true}),
@@ -61,7 +65,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
 export class DriverData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
-      rules:new ObjectField({initial:legacyRules}),
+      rules:rules(),
       driving: number({ integer: true }),
       gunnery: number({ integer: true }),
       health: new SchemaField({value:number({integer:true,initial:3}),max:number({min:0,integer:true,initial:3})}),
@@ -86,7 +90,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
 
 function equipmentFields() {
   return {
-    rules:new ObjectField({initial:legacyRules}),
+    rules:rules(),
     weight: number({ min: 0 }),
     cost: number({ min: 0 }),
     spaces: number({ min: 0 }),
