@@ -74,6 +74,14 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The selected portable-extinguisher oracle independently covers all twelve
+die/category outcomes on page 46: ordinary vehicle fire succeeds on one/two,
+gas-burner fire only on one. This corrects the earlier electric/gasoline command
+categories. Explicit category validation rejects missing or old fuel labels before
+rolling or spending a use; that rejection is implementation policy. The fixture
+does not certify source identification, reach/action timing, interruptions, durable
+writes, historical migrations or the complete equipment workflow.
+
 The pedestrian/personal-equipment pass adds 43 independently reviewed source-fact
 candidates from pages 43–47 and extends the earlier movement entry. The worksheet
 now has 279 unfrozen candidates, thirteen partial mappings and 23 exact related-ID

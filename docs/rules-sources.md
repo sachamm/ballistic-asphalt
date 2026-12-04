@@ -1,5 +1,21 @@
 # Rule sources and provenance
 
+## Portable extinguisher fire source, December 4, 2026
+
+Classic PDF/printed page 46 specifies success on one or two for a vehicular fire,
+or only one for a gas-burner fire. It does not classify those checks by vehicle
+propulsion. The prior command and prompt incorrectly offered electric versus
+gasoline. New commands use ordinary vehicle versus gas-burner source categories;
+an explicit supported category is required before dice or equipment/state writes.
+Rejecting missing or legacy fuel labels is an implementation admission policy.
+No historical outcome is reinterpreted and no persisted fire-type field is migrated.
+
+The original twelve-case fixture is
+`tests/fixtures/classic-2014-portable-extinguisher.mjs`; independent source review
+approved all six die outcomes for each category and the fixture's limited domain.
+The pure result helper is separate from Foundry. Complete range/action/source
+identification, interruption, durable write and recovery contracts remain open.
+
 ## Selected pedestrian/equipment enumeration, December 4, 2026
 
 The selected Classic PDF's original pages 43–47, with retained page 24, support
@@ -1454,9 +1470,9 @@ Battle vests, their slots and armored interception remain separate work.
 
 Rendered Classic p. 46 supplies $150, three GE, twenty uses, the $20 refill,
 and explicit cargo metadata of twenty pounds/half a space. An actual d6 of
-1–2 extinguishes an electric vehicular fire, while gasoline fire requires one.
-The fire type is explicit GM-adjudicated resolution context; it does not claim
-that gasoline engine construction has been implemented. Each attempt spends
+1–2 extinguishes an ordinary vehicular fire, while a gas-burner fire requires one.
+The source-category correction and its limits are recorded above. Fire source is
+explicit GM-adjudicated resolution context. Each attempt spends
 one use and the character's firing action, including failed attempts. The
 availability marker is not a fabricated DP rating. Charges remain separate
 from firearm ammunition and power so generic reloads cannot refill it for free.
