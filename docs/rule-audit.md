@@ -74,6 +74,15 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
+The car construction/energy/service pass adds 27 independently source-reviewed
+candidates from pages 48–52, for 306 unfrozen entries, fourteen partial mappings
+and 19 exact related-ID gaps. All additions remain unmapped with pending contracts
+and empty behavioral/workflow evidence. Review clarified the unconditional van
+versus strict pickup-weight handling reduction and fireproof armor’s internal-damage
+condition. Existing construction fixtures/runtime values were not changed or
+remapped. Energy-formula interpretation, rounding stages, family eligibility,
+refit/service contracts, full chapter/book enumeration and the denominator remain open.
+
 The selected portable-extinguisher oracle independently covers all twelve
 die/category outcomes on page 46: ordinary vehicle fire succeeds on one/two,
 gas-burner fire only on one. This corrects the earlier electric/gasoline command
@@ -83,7 +92,7 @@ does not certify source identification, reach/action timing, interruptions, dura
 writes, historical migrations or the complete equipment workflow.
 
 The selected fire-source correction has a partial implementation mapping, bringing
-the current worksheet to fourteen partial mappings across 279 candidates. The
+the then-current worksheet to fourteen partial mappings across 279 candidates. The
 remaining contracts and denominator are still open; see the bounded
 [archive observation](#portable-extinguisher-fire-source).
 

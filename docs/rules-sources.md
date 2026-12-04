@@ -1,5 +1,21 @@
 # Rule sources and provenance
 
+## Selected car construction/service enumeration, December 4, 2026
+
+The selected Classic PDF’s original pages 48–52 support 27 car construction,
+electric-energy and service candidates. Independent source review checked selected
+locators, values, choices and constraints: nine body rows, six power-unit rows,
+four tire rows/modifications and selected armor/performance/energy/service values.
+Corrections distinguish unconditional van handling from the strict pickup-weight
+threshold and require internal component damage for the stated fireproof-armor
+internal-fire condition. The existing van/pickup helper was already correct.
+The worksheet is unfrozen at 306 candidates, fourteen partial mappings and 19
+known related-ID gaps; all additions remain unmapped with pending contracts and
+empty evidence. Existing numeric fixtures and runtime/schema/profile availability
+were unchanged. Rounding stages, the travel-energy formula/range interpretation,
+role/family eligibility, complete service/refit workflows and full chapter/book
+enumeration remain open. See [the inventory](classic-inventory.md).
+
 ## Portable extinguisher fire source, December 4, 2026
 
 Classic PDF/printed page 46 specifies success on one or two for a vehicular fire,

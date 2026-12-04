@@ -708,3 +708,31 @@ state do not certify on-foot reach, noncanvas targeting, ordinary play, human/AT
 historical migration or durable P2 recovery. No public release is implied. See
 [the audit](../rule-audit.md#portable-extinguisher-fire-source) for exact hashes,
 artifacts and limits.
+
+## Selected car construction/service inventory review
+
+The author draft `018e404`, with original salvage-formula wording corrected in
+`8e99223`, adds 27 candidates from original pages 48–52. The prose checker flagged
+one twelve-word salvage-pricing run in the first draft; the rewritten formula
+passes the external-prose check. Independent structural review deep-compared all
+279 earlier records, finding them unchanged. It recomputed 306 unique candidates,
+fourteen unchanged partial mappings and 19 exact related-ID gaps: seven earlier
+gaps enumerated and three new cycle/trike dependencies exposed. The 48–54 source
+scope is explicitly broader than this batch’s 48–52 locators.
+
+Independent source review recomputed the selected PDF checksum and checked all
+27 records, including nine body rows, six electric power-unit rows, four tire rows
+and their modifications, plus selected armor, performance, energy and service
+values. Two corrections distinguish every van’s handling reduction from pickups
+strictly above 5,500 pounds, and require damage to internal components after
+fireproof-armor penetration for the stated internal-fire rule. The existing
+van/pickup runtime calculation was already correct. The final read approved the
+corrected selected statements only.
+
+All 27 additions retain pending contracts, unmapped implementation and empty
+behavioral/workflow evidence. Existing construction fixtures were not remapped
+or promoted. Travel-energy formula/range interpretation, rounding stages,
+fire-mechanism/layer interaction, role/family eligibility, service/refit workflows,
+full chapter/book enumeration and the denominator remain open. Required source
+and external-prose checks pass. No engine, schema, behavioral oracle or Classic
+profile availability changed in this inventory increment.
