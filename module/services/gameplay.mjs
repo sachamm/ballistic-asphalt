@@ -1,6 +1,6 @@
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
-import {captureTokenPosition,verifyTokenPosition} from "./token-position.mjs";
+import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
@@ -219,15 +219,13 @@ async function tokenFor(actor, uuid, user) {
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error("Select this vehicle's owned scene token first.");
   return token;
 }
-function tokenPose(token) {
+function tokenPose(token,source=readTokenGeometry(token)) {
   // Foundry can interpolate live Token properties during animation. Rules use
   // persisted document geometry, independent of the client's display frame.
-  const source=token.toObject(true);
-  const grid = token.parent.grid;
-  const scale = grid.size * 15 / grid.distance;
+  const scale = source.gridSize * 15 / source.gridDistance;
   if (!Number.isFinite(scale) || scale <= 0) throw new Error("Use a scene grid with a positive distance measured in feet.");
-  return { scale,offsetX:source.width*grid.size/2,offsetY:source.height*grid.size/2,length: source.height * grid.size / scale,width: source.width * grid.size / scale,
-    pose: {x: (source.x + source.width * grid.size/2)/scale,y: (source.y + source.height * grid.size/2)/scale,rotation: source.rotation} };
+  return { scale,offsetX:source.width*source.gridSize/2,offsetY:source.height*source.gridSize/2,length: source.height * source.gridSize / scale,width: source.width * source.gridSize / scale,
+    pose: {x: (source.x + source.width * source.gridSize/2)/scale,y: (source.y + source.height * source.gridSize/2)/scale,rotation: source.rotation} };
 }
 async function updatePose(token, pose, scale) {
   const source=token.toObject(true);
@@ -341,7 +339,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
-  const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),positionProjection=captureTokenPosition(token,geometry),participants=[];
+  const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
   for(const uuid of state.participants) {
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
     for(const record of ruleDocuments(other))validateRulesContext(record.system.rules);
@@ -350,13 +348,14 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   const driver=vehicleDriver(actor,state),local=localState(actor,state);
   const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:actor.system.conditions,items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
   snapshot.positionProjection=positionProjection;
-  return {token,geometry,local,snapshot};
+  return {token,geometry,local,snapshot,sourceGeometry};
 }
 export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
-  const {token,geometry,local,snapshot}=await gatherVehicleMove(actor,payload,user,state);
+  const {token,geometry,local,snapshot,sourceGeometry}=await gatherVehicleMove(actor,payload,user,state);
+  verifyTokenGeometry(token,sourceGeometry);
   const plan=planVehicleMove(snapshot,payload);
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
-  return {token,geometry,local,...plan};
+  return {token,geometry,local,sourceGeometry,...plan};
 }
 export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
   clearPreview();
@@ -371,6 +370,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
     if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
     if(!prepared.token.testUserPermission(user,"OWNER"))throw new Error("Select this vehicle's owned scene token first.");
+    verifyTokenGeometry(prepared.token,prepared.sourceGeometry);
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
     return result;
@@ -809,7 +809,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Preparation is read-only. Reject illegal movement before a stale equipment
   // bonus can cause even a derived handling update. Re-prepare after refresh:
   // its asynchronous document update can change movement inputs through hooks.
-  if(action==="move")await prepareVehicleMove(actor,payload,user,state);
+  const initialMove=action==="move"?await prepareVehicleMove(actor,payload,user,state):null;
   // Discard the early volley plan; its links, crew, aiming and fixed-line
   // solutions are all rebuilt after the asynchronous handling refresh below.
   if(action==="attack")await prepareAttackVolley(actor,payload,state,user);
@@ -817,6 +817,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // handling writes, then discard and rebuild after their asynchronous refresh.
   if(action==="speed")prepareSpeedChange(actor,payload,state);
   readmit?.();
+  if(initialMove)verifyTokenGeometry(initialMove.token,initialMove.sourceGeometry);
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=localState(actor,state);
@@ -847,8 +848,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,sourceGeometry,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
+    verifyTokenGeometry(token,sourceGeometry);
     await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);

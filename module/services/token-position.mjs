@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {projectTokenPosition} from "../rules/token-position.mjs";
 
+export function readTokenGeometry(token) {
+  const source=token.toObject(true),grid=token.parent.grid;
+  return {sceneId:token.parent.id,x:source.x,y:source.y,rotation:source.rotation,width:source.width,height:source.height,gridSize:grid.size,gridDistance:grid.distance};
+}
+export function verifyTokenGeometry(token,expected) {
+  const current=readTokenGeometry(token);
+  if(Object.keys(current).some(key=>current[key]!==expected[key]))throw new Error("The vehicle's position, size or scene changed during preparation; preview again.");
+}
+
 function positionFields(token) {
   const fields=foundry.data.fields,schema=token.constructor.schema;
   const x=schema?.getField("x"),y=schema?.getField("y"),rotation=schema?.getField("rotation");
