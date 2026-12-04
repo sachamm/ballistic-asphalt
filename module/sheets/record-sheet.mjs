@@ -337,10 +337,11 @@ function recordSheet(Base) {
       if(!notice||!status)return;
       const dom=this.element.ownerDocument,active=dom.activeElement,editable=this.isEditable&&this._rulesSupported!==false;
       const focus=notice.contains(active)&&active.id?{selector:`#${CSS.escape(active.id)}`,field:active.dataset.field,expected:dom.body}:null;
-      const inputs=[...this.element.querySelectorAll("input[name],select[name],textarea[name]")];
+      const hadErrors=this._recordHadSaveErrors||notice.childElementCount>0,inputs=[...this.element.querySelectorAll("input[name],select[name],textarea[name]")];
       notice.replaceChildren();
       for(const input of inputs){const ownId=`${this.id}-save-error-${input.name}`,description=(input.getAttribute("aria-describedby")??"").split(/\s+/).filter(id=>id&&id!==ownId);if(description.length)input.setAttribute("aria-describedby",description.join(" "));else input.removeAttribute("aria-describedby");if(input.dataset.recordSaveInvalid){input.removeAttribute("aria-invalid");delete input.dataset.recordSaveInvalid;}}
       const failed=editable?inputs.filter(input=>!input.matches(":disabled")&&this._recordSaveErrors.has(input.name)):[];
+      this._recordHadSaveErrors=failed.length>0;
       for(const input of failed) {
         const row=dom.createElement("div"),text=dom.createElement("p"),button=dom.createElement("button"),group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),label=input.closest("label")?.textContent.trim()||input.name;
         text.id=`${this.id}-save-error-${input.name}`;text.textContent=game.i18n.format("BA.Drafts.SaveField",{field:group?`${group}: ${label}`:label,saved:String(foundry.utils.getProperty(this.document,input.name)??""),draft:String(input.type==="checkbox"?input.checked:input.value)});
@@ -355,7 +356,7 @@ function recordSheet(Base) {
       status.setAttribute("aria-live",message===this._recordSaveStatus?"off":"polite");if(status.textContent!==message)status.textContent=message;this._recordSaveStatus=message;
       assignRecordFocusIds(this.element,this.id);
       restoreRecordFocus(this.element,focus);
-      if(active&&this.element.contains(active)){const port=this.element.querySelector(".record-body"),a=active.getBoundingClientRect(),p=port?.getBoundingClientRect();if(p&&(a.top<p.top||a.bottom>p.bottom))active.scrollIntoView({block:"nearest"});}
+      if((failed.length||hadErrors)&&active&&this.element.contains(active)){const port=this.element.querySelector(".record-body"),a=active.getBoundingClientRect(),p=port?.getBoundingClientRect();if(p&&(a.top<p.top||a.bottom>p.bottom))active.scrollIntoView({block:"nearest"});}
     }
 
     async _processSubmitData(event,form,submitData,options={}) {
