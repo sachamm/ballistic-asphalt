@@ -1,0 +1,1701 @@
+{
+  "schemaVersion": 1,
+  "license": "GPL-3.0-only",
+  "profileId": "classic-2014",
+  "sourceManifestId": "classic-2014.source-candidate.1",
+  "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+  "status": "partial-reviewed-enumeration",
+  "denominatorFrozen": false,
+  "fullSourceEnumeration": false,
+  "verifiedProcedureCount": null,
+  "totalProcedureCount": null,
+  "coveragePercentage": null,
+  "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested workflows or the Classic denominator. Catalogue values/examples need separate entry accounting. ImplementationStatus not-mapped is not a claim that a feature is absent. Family targets are review obligations, not a verified eligibility list. Candidate grouping remains open.",
+  "enumerationPass": {
+    "id": "foundation-general-variants-1",
+    "pdfPages": [
+      5,
+      6,
+      60,
+      61,
+      62
+    ],
+    "scope": "Selected general procedures on these pages, without claiming complete example/catalogue data enumeration.",
+    "supportingReferencePdfPages": [
+      63
+    ],
+    "conflictReferencePdfPages": [
+      15
+    ]
+  },
+  "procedures": [
+    {
+      "id": "foundation.dice-resolution",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Interpret game dice expressions and the distinct half-die form.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "D6 results; count/modifier come from the requesting procedure."
+      ],
+      "knownEffects": [
+        "Ordinary expressions sum the specified d6 results and apply their stated integer modifier.",
+        "A half die uses one d6 divided by two, rounded upward. Other procedures retain their own rounding rules."
+      ],
+      "unresolved": [
+        "Digital categorical selection versus physical-d6-only wording needs a translation contract.",
+        "Do not infer a universal damage floor or rounding rule from these examples."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "setup.encounter-initialization",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5,
+          6
+        ],
+        "printedPages": [
+          5,
+          6
+        ]
+      },
+      "summary": "Establish the scenario, controlled vehicles, starting resources and positions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "group or referee",
+          "choice": "Scenario, selected vehicles and initial layout."
+        },
+        {
+          "owner": "vehicle controller within scenario limits",
+          "choice": "Starting speed and position."
+        }
+      ],
+      "knownRandomness": [
+        "Each driver receives the source reflex check; non-driver characters do not."
+      ],
+      "knownEffects": [
+        "Create usable records for the selected vehicles and establish starting speed/handling."
+      ],
+      "unresolved": [
+        "Duplicate driving assignments, unavailable drivers and ongoing-campaign starting state need full eligibility contracts.",
+        "No dedicated nonplaying referee is required by the source; an application authority role is a separate implementation matter."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "handling.reflex-result",
+        "scenario.encounter-configuration"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "terrain.heavy-map-wall",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Represent a solid arena or race boundary and its obstruction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The specified heavy wall has 80 DP and blocks ordinary ground passage, pedestrian climbing, direct shooting and sight through it, subject to separately checked structural exceptions."
+      ],
+      "unresolved": [
+        "Reconcile structural breach and airborne exceptions before treating this as an unconditional obstacle."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "collision.fixed-object",
+        "damage.building-breach"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.pedestrian-shelter",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Resolve entry into the designated protected pedestrian exit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Enter the marked access notch."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A person reaching the defined safe entrance is protected and leaves the event."
+      ],
+      "unresolved": [
+        "Digital geometry and event-removal bookkeeping need a complete contract; source artwork is not required."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.movement",
+        "scenario.event-exit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.low-map-wall",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Distinguish a low barrier from a full-height wall.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Vehicles may fire over it but may not drive across it in ordinary ground movement.",
+        "Pedestrians may cross without a separate stop. A prone person behind it is protected from fire across that barrier.",
+        "Treat vehicle impact against the low barrier as an ordinary wall collision."
+      ],
+      "unresolved": [
+        "Resolve height, direction, breach and airborne interactions; do not use a universal line-of-sight wall for every actor."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "collision.fixed-object",
+        "pedestrian.movement",
+        "combat.cover"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "setup.wall-configuration",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Apply the agreed high/low arena barrier configuration.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "scenario participants; organizer/referee when agreed or delegated",
+          "choice": "Keep the original categories, convert only low walls to full-height walls, convert only full-height walls to low walls, or perform both conversions."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The chosen barrier category controls passage, cover and collision treatment."
+      ],
+      "unresolved": [
+        "Persist geometry/category separately from expressive map art and establish when later changes are allowed."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "terrain.heavy-map-wall",
+        "terrain.low-map-wall"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.race-course-completion",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Determine completion of an agreed course or lap target.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "scenario organizer",
+          "choice": "Course, required laps and oval or crossing layout before play."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The first participant to complete the defined course wins regardless of vehicle condition. Painted crossing lines do not create a collision barrier."
+      ],
+      "unresolved": [
+        "Checkpoint geometry, ties, route tracking and condition/exit interactions require source contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "terrain.heavy-map-wall",
+        "movement.phase-order"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.crash-barrier-impact",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Resolve a vehicle hitting a designated fork barrier.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The hitting vehicle receives half the otherwise applicable collision damage."
+      ],
+      "unresolved": [
+        "Applicable rounding, barrier damage and chained collision interactions need review."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "collision.fixed-object"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.pursuit-fork",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5
+        ],
+        "printedPages": [
+          5
+        ]
+      },
+      "summary": "Choose the lead route and require pursuers to follow it.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "lead vehicle controller",
+          "choice": "Choose the branch on the source 5–6 result."
+        }
+      ],
+      "knownRandomness": [
+        "At a qualifying fork, one d6 selects right on 1–2, left on 3–4 and controller choice on 5–6."
+      ],
+      "knownEffects": [
+        "For a fork angle above 90 degrees, continue on the straighter route. Below 90 degrees, use the fork roll. Pursuers taking a different route become lost."
+      ],
+      "unresolved": [
+        "Exactly 90 degrees is not specified in this passage. Define fork arrival/contact geometry and multiple-pursuer tracking."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-order",
+        "scenario.pursuit-debris-scatter"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.pursuit-debris-scatter",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          5,
+          6
+        ],
+        "printedPages": [
+          5,
+          6
+        ]
+      },
+      "summary": "Place the optional debris associated with the special pursuit-fork result.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pursuing player",
+          "choice": "Perform the source scatter when a fork six permits it."
+        }
+      ],
+      "knownRandomness": [
+        "Physical scatter of six debris markers, dropped from one foot above the board."
+      ],
+      "knownEffects": [
+        "Scatter the markers in front of the lead vehicle.",
+        "Markers landing closer than six game inches to the lead vehicle are dropped again."
+      ],
+      "unresolved": [
+        "A digital distribution is not specified. Preserve this unresolved translation instead of inventing a certified RNG formula.",
+        "The exact reference point for separation from the lead counter needs a geometry contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "scenario.pursuit-fork",
+        "collision.debris-and-obstacles"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.shoulder-treatment",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          6
+        ],
+        "printedPages": [
+          6
+        ]
+      },
+      "summary": "Apply the agreed road-edge shoulder treatment and off-road transition.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "players; organizer/referee only with agreement or delegation",
+          "choice": "Shoulder has no extra effect, adds D1 to a maneuver, or has an explicitly defined more severe treatment."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Leaving the road beyond the shoulder invokes the off-road procedures."
+      ],
+      "unresolved": [
+        "Define the selected option, boundaries and interaction/stacking with weather and equipment."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "movement.maneuver-difficulty",
+        "terrain.offroad-driving"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "setup.vehicle-record-conventions",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          6
+        ],
+        "printedPages": [
+          6
+        ]
+      },
+      "summary": "Interpret a vehicle record as current resources plus a fully loaded design description.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The nominal stock description assumes every listed seat occupied and a full ammunition load. Its stated price includes that full ammunition load; current occupants/ammunition/damage are tracked separately.",
+        "The play record preserves individual facing, component, tire, occupant and ammunition changes."
+      ],
+      "unresolved": [
+        "Reconcile the seating/load definition with the construction chapter; worked examples are not copied into runtime."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "damage.record-resources"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "setup.variant-delta-application",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          6,
+          60
+        ],
+        "printedPages": [
+          6,
+          60
+        ]
+      },
+      "summary": "Apply a listed blueprint variant as explicit changes to its base.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle selector",
+          "choice": "Choose an available variant."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Unmentioned attributes remain as in the base configuration. Stated price changes affect the resulting blueprint.",
+        "If a listed variant gives no price differential, its stated convention leaves price unchanged."
+      ],
+      "unresolved": [
+        "General campaign refunds or physical retrofits cannot be inferred from a blueprint price delta."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "governance.referee-discretion",
+      "scopeId": "classic.tabletop-foundation",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          6
+        ],
+        "printedPages": [
+          6
+        ]
+      },
+      "summary": "Retain the optional referee role and source-granted adjudication.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "table or referee",
+          "choice": "Have a referee or let participating players administer play."
+        },
+        {
+          "owner": "referee when present",
+          "choice": "Adjudicate rules, check records/modifiers, call movement, and define event/prize setup."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The source does not require a dedicated nonplaying referee."
+      ],
+      "unresolved": [
+        "The Foundry active-GM resolver is a technical authority, not permission to remove entitled player choices."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "movement.phase-order",
+        "scenario.encounter-configuration"
+      ],
+      "enumerationKind": "governance-candidate"
+    },
+    {
+      "id": "construction.armor-redistribution",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Reassign a blueprint's armor while preserving its total.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Distribution among legal locations."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Keeping total points unchanged preserves the stated weight and cost. A vehicle with a ramplate cannot transfer armor into or out of its front location by this shortcut."
+      ],
+      "unresolved": [
+        "Reconcile armor types/layers, damaged equipment and the preconstruction versus campaign-refit scope."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "equipment.ramplate"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.plastic-fireproof-conversion",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Convert a regular nonmetal armor allocation to its fireproof counterpart.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Use the specified conversion."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The stated regular-to-fireproof conversion doubles armor cost and preserves weight."
+      ],
+      "unresolved": [
+        "Applicability to other coatings, partial layers and installed/damaged armor remains outside this shortcut."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.armor-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.plastic-metal-conversion",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Convert the stated ordinary armor point/cost quantities.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Use an allowed armor material conversion."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Five ordinary plastic points correspond to one ordinary metal point; the converted cost is half the ordinary-plastic cost or one-quarter of fireproof-plastic cost.",
+        "Ordinary metal to plastic uses five times the points and twice the metal cost."
+      ],
+      "unresolved": [
+        "Remainders, location/layer allocation, weight, coatings, rounding and physical-refit eligibility require full reconciliation."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.armor-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.weapon-remounting",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Relocate the described rear weapons within a legal blueprint.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Move the selected rear mounting to the front."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The stated relocation preserves cost and weight, subject to the limit of one-third of total spaces firing toward one facing."
+      ],
+      "unresolved": [
+        "Audit family exceptions and distinguish setup variants from later physical modifications."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.weapon-facing-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.electronics-blueprint-change",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Add or remove suitable zero-load electronics from a blueprint.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Select the eligible electronic equipment."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "For electronics with zero weight/space, the stated blueprint delta is its price."
+      ],
+      "unresolved": [
+        "Not every electronic device is zero-load. Do not infer full-retail campaign refunds or bypass assignment/dependency restrictions."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "equipment.electronics-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.equal-load-weapon-swap",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60
+        ],
+        "printedPages": [
+          60
+        ]
+      },
+      "summary": "Substitute the stated mass/space-equivalent armament in a blueprint.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose an eligible replacement."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "For the described equal-weight/equal-space replacements, calculate the stated price delta while preserving those loads."
+      ],
+      "unresolved": [
+        "Cross-check listed examples against equipment/loaded-ammunition values and reconcile preconstruction versus retrofit applicability."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.weapon-facing-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.layered-armor-notation",
+      "scopeId": "classic.design-examples",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          60,
+          63
+        ],
+        "printedPages": [
+          60,
+          63
+        ]
+      },
+      "summary": "Interpret the displayed facing and paired-layer armor notation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The paired notation describes metal points followed by plastic points at the named facing."
+      ],
+      "unresolved": [
+        "This is a representation contract; its denominator category must be settled separately from transactional game procedures."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "damage.armor-penetration",
+        "construction.armor-values"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "scenario.encounter-configuration",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Define an event or campaign encounter with explicit participants and objectives.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "scenario organizer",
+          "choice": "Mode, vehicles/budgets, character count/skill allocation, positions/speeds and victory/scoring conditions."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The chosen setup supplies the later event's authority, resources and completion conditions."
+      ],
+      "unresolved": [
+        "Separate discretionary configuration from mandatory constraints of a selected mode."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "setup.encounter-initialization"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "scenario.novice-arena",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Resolve the described introductory arena eligibility, exit and reward rules.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "organizer",
+          "choice": "Supply a dueling vehicle and separate entry locations."
+        },
+        {
+          "owner": "vehicle controller",
+          "choice": "Enter at a chosen speed no higher than 20 mph or exit to escape."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each entrant receives a supplied dueling vehicle free. All enter together through distinct gates, within the stated starting-speed limit.",
+        "Last surviving car wins. A departing character cannot re-enter; an exiting car remains targetable until entirely outside.",
+        "The winner keeps the event's cars for the stated salvage/reuse result. Three wins end amateur eligibility."
+      ],
+      "unresolved": [
+        "Assign character/winner credit, eligibility history, destruction/survival and multi-occupant cases; do not copy a named stock vehicle."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "scenario.event-exit",
+        "campaign.salvage",
+        "character.campaign-records"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.arena-budget-team-scoring",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Apply an agreed arena value cap, faction format and scoring objective.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "organizer",
+          "choice": "Vehicle value cap, individual or team play, last-survivor victory or explicit feat scoring."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A named division can specify a corresponding dollar cap; the source example uses 20,000 dollars for division 20."
+      ],
+      "unresolved": [
+        "Audit what counts toward capped value and define score awards rather than inventing fixed points."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "scenario.encounter-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.two-vehicle-pursuit",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Initialize the two-car road encounter.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "organizer",
+          "choice": "The fixed vehicle budget."
+        }
+      ],
+      "knownRandomness": [
+        "Randomly select which vehicle starts ahead; the passage leaves the exact die mapping unspecified.",
+        "Roll 2d6 for starting separation in game inches."
+      ],
+      "knownEffects": [
+        "Both cars start in the same direction at 60 mph; the survivor wins."
+      ],
+      "unresolved": [
+        "Define the source-compatible initial selection method, route/spacing geometry and survivor/exit conditions."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "scenario.pursuit-fork",
+        "scenario.encounter-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "scenario.car-vs-cycle-pursuit",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Initialize and resolve the described car-versus-cycle-group pursuit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "opposing controllers",
+          "choice": "Build/select the allowed vehicles within side budgets."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The car budget is 17,000 dollars; the cycle side shares 25,000 dollars for at least five cycles.",
+        "The car starts 12 game inches ahead; all start at 80 mph.",
+        "Cycles win by destroying the car. The car wins when all cycles are destroyed, pursuers are lost at forks, or its lead exceeds 30 game inches."
+      ],
+      "unresolved": [
+        "Define lead metric, multiple pursuers, exact destruction/survival and source-compatible family prerequisites."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "scenario.pursuit-fork",
+        "construction.loaded-design",
+        "family.cycle-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.custom-map-layout",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Create an original scene with the required mechanical features.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "map creator or organizer",
+          "choice": "Road/parking layout, structures, stairs and off-road features."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The source uses a quarter-inch planning grid and records terrain/structural distinctions."
+      ],
+      "unresolved": [
+        "Preserve map-associated rules while excluding publisher map artwork; digital geometry and elevations need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "geometry.tabletop-units",
+        "terrain.building-map-records",
+        "terrain.offroad-map-records"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "terrain.high-curb-contact",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Apply the specified raised curb contact hazard.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Hitting the described high curb is a D1 hazard."
+      ],
+      "unresolved": [
+        "Source conflict: PDF62 specifies D1 for its high curb, while PDF15 lists hitting a curb as D3. Applicability/precedence remains unresolved.",
+        "First-contact, repeat exposure, speed and occupant/family interactions need review."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "handling.control-threshold",
+        "collision.debris-and-obstacles"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.building-map-records",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Define the mechanically relevant building features in a scene.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "map creator or organizer",
+          "choice": "Outer walls, internal partitions, stairs, structure identity/DP and any defensive mounts."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The map must distinguish these features for later movement, combat and destruction."
+      ],
+      "unresolved": [
+        "Cross-reference structural/elevation rules; map art or names do not substitute for persisted geometry and DP."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "damage.building-breach",
+        "pedestrian.stairs",
+        "combat.cover"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.offroad-map-records",
+      "scopeId": "classic.encounter-variants",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          62
+        ],
+        "printedPages": [
+          62
+        ]
+      },
+      "summary": "Specify off-road terrain and discrete obstacles around the road.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Pending the complete source contract; listing a target does not establish support.",
+        "options": "Core or source-granted setup choices as recorded below; unresolved applicability remains in scope.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "map creator or organizer",
+          "choice": "Terrain regions and obstacles such as posts, vegetation and rocks."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Vehicle departures invoke applicable off-road procedures and obstacle contact."
+      ],
+      "unresolved": [
+        "Classify each obstacle/terrain mechanically; no blanket generic hazard replaces source-specific effects."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pass, 2026-12-03",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected locator/numeric/choice facts only; pending complete contracts, grouping and book enumeration."
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "collision.debris-and-obstacles"
+      ],
+      "enumerationKind": "procedure-candidate"
+    }
+  ],
+  "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
+  "sourceScopeRefs": [
+    {
+      "id": "classic.tabletop-foundation",
+      "pdfPages": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "classic.design-examples",
+      "pdfPages": [
+        60,
+        61
+      ]
+    },
+    {
+      "id": "classic.encounter-variants",
+      "pdfPages": [
+        62
+      ]
+    }
+  ],
+  "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
+  "unenumeratedRelatedIds": [
+    "campaign.salvage",
+    "character.campaign-records",
+    "collision.debris-and-obstacles",
+    "collision.fixed-object",
+    "combat.cover",
+    "construction.armor-values",
+    "construction.loaded-design",
+    "construction.weapon-facing-space",
+    "damage.armor-penetration",
+    "damage.building-breach",
+    "damage.record-resources",
+    "equipment.electronics-eligibility",
+    "equipment.ramplate",
+    "family.cycle-workflow",
+    "geometry.tabletop-units",
+    "handling.control-threshold",
+    "handling.reflex-result",
+    "movement.maneuver-difficulty",
+    "movement.phase-order",
+    "pedestrian.movement",
+    "pedestrian.stairs",
+    "scenario.event-exit",
+    "terrain.offroad-driving"
+  ],
+  "sourceConflicts": [
+    {
+      "id": "classic.curb-hazard",
+      "status": "unresolved",
+      "candidates": [
+        {
+          "pdfPage": 15,
+          "printedPage": 15,
+          "difficulty": 3
+        },
+        {
+          "pdfPage": 62,
+          "printedPage": 62,
+          "difficulty": 1
+        }
+      ],
+      "affectedCandidateIds": [
+        "terrain.high-curb-contact"
+      ],
+      "limits": "No precedence or distinct-curb interpretation selected; the procedure contract remains pending."
+    }
+  ]
+}

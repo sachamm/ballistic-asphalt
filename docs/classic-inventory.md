@@ -61,6 +61,36 @@ validation remains separate from index consistency and visual completeness.
 
 ## Next enumeration gates
 
+The first [original procedure worksheet](classic-procedures.json) records 30
+unfrozen candidate IDs from selected general rules on PDF pages 5–6 and 60–62,
+with supporting page 63 and a conflict locator on page 15. Source review checked
+the selected locators, numbers, decisions and constraints; it did not approve full
+contracts or complete chapter/book enumeration. It corrected independent wall
+configuration choices, forward debris scatter, player shoulder authority,
+simultaneous/free novice entry, loaded stock-record conventions and other details.
+
+All entries retain `pending-complete-contract`, unmapped implementation and empty
+behavioral/workflow evidence. Family targets are review obligations, not a proven
+eligibility list. Umbrella setup records, concrete procedures, representation and
+governance entries still need denominator classification; related IDs are untyped
+references rather than a verified prerequisite graph. Twenty-three related IDs
+await enumeration. These are known gaps within this partial pass, not the total
+missing procedures. Do not sum all candidate entries into an independent-rule
+denominator or treat an empty evidence list as a passing check.
+
+The worksheet explicitly retains the unresolved curb discrepancy: PDF 15 lists
+curb contact as D3 while PDF 62 gives D1 for its described high curb. No precedence
+or distinct-curb interpretation is selected. Source conflict, exact-90-degree
+fork handling, physical-scatter translation and blueprint-versus-campaign-refit
+scope remain contract gates, rather than silent runtime choices.
+
+`node scripts/check-procedure-inventory.mjs` checks metadata identity, unique IDs,
+bounded locators, primary source references, explicit related-ID gaps, source
+conflict structure and the partial/unfrozen claim limits. The required source
+check runs it too. It does not read source PDFs, sign contracts, map implementation
+or certify fidelity. The publication manifest and external source ledger remain
+separate from this original procedure worksheet.
+
 Enumerate each applicable procedure with profile/options/family, authoritative
 choices, units, named randomness, timing, costs, dependencies, effects, source
 locators, implementation and behavioral/user-workflow evidence. Preserve unresolved

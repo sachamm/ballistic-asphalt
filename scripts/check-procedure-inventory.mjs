@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Structural checks for the partial original specification, not source signoff.
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const inventory=JSON.parse(await readFile(new URL("../docs/classic-procedures.json",import.meta.url),"utf8"));
+const manifest=JSON.parse(await readFile(new URL("../docs/classic-source-manifest.json",import.meta.url),"utf8"));
+const text=value=>typeof value==="string"&&value.trim().length>0;
+const id=value=>text(value)&&/^[a-z][a-z0-9]*(?:\.[a-z0-9-]+)+$/.test(value);
+const unique=values=>new Set(values).size===values.length;
+const pages=values=>Array.isArray(values)&&values.length>0&&unique(values)&&values.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=manifest.source.pdfPages);
+assert.equal(inventory.schemaVersion,1);
+assert.equal(inventory.license,"GPL-3.0-only");
+assert.equal(inventory.profileId,manifest.source.id);
+assert.equal(inventory.sourceManifestId,manifest.id);
+assert.equal(inventory.sourceSha256,manifest.source.sha256);
+// Deliberately support only an unfrozen candidate inventory at this stage.
+// Extend this contract through review before introducing completion claims.
+assert(inventory.status.startsWith("partial-"));
+assert.equal(inventory.denominatorFrozen,false);
+assert.equal(inventory.fullSourceEnumeration,false);
+for(const field of ["verifiedProcedureCount","totalProcedureCount","coveragePercentage"])assert.equal(inventory[field],null,`Do not infer ${field} from a partial inventory.`);
+assert(text(inventory.limits)&&text(inventory.groupingStatus)&&text(inventory.relationGraphStatus));
+assert(pages(inventory.enumerationPass.pdfPages));
+for(const field of ["supportingReferencePdfPages","conflictReferencePdfPages"])if(inventory.enumerationPass[field])assert(pages(inventory.enumerationPass[field]));
+const allowedPages=new Set([...(inventory.enumerationPass.pdfPages??[]),...(inventory.enumerationPass.supportingReferencePdfPages??[]),...(inventory.enumerationPass.conflictReferencePdfPages??[])]);
+assert(Array.isArray(inventory.sourceScopeRefs)&&unique(inventory.sourceScopeRefs.map(scope=>scope.id)));
+const scopes=new Map(inventory.sourceScopeRefs.map(scope=>{assert(id(scope.id)&&pages(scope.pdfPages));return [scope.id,new Set(scope.pdfPages)];}));
+assert(Array.isArray(inventory.procedures)&&inventory.procedures.length>0);
+const ids=new Set();
+for(const record of inventory.procedures) {
+  assert(id(record.id)&&!ids.has(record.id),`Invalid/duplicate candidate: ${record.id}`);ids.add(record.id);
+  assert(scopes.has(record.scopeId),`Unknown primary scope: ${record.id}`);
+  assert.equal(record.source.publication,manifest.source.id);
+  assert(pages(record.source.pdfPages)&&record.source.pdfPages.every(n=>allowedPages.has(n)),`Invalid locator: ${record.id}`);
+  assert(record.source.pdfPages.some(n=>scopes.get(record.scopeId).has(n)),`No primary-scope locator: ${record.id}`);
+  if(record.source.printedPages!==null)assert(pages(record.source.printedPages),`Invalid printed locator: ${record.id}`);
+  assert(text(record.summary));
+  assert.equal(record.applicability.profileId,inventory.profileId);
+  assert(Array.isArray(record.applicability.familyTargets)&&record.applicability.familyTargets.length>0&&unique(record.applicability.familyTargets));
+  assert(record.applicability.familyTargets.every(f=>["car","cycle","trike","pedestrian"].includes(f)));
+  assert(text(record.applicability.familyRestrictions)&&text(record.applicability.options));
+  assert(Array.isArray(record.knownDecisions)&&record.knownDecisions.every(d=>text(d.owner)&&text(d.choice)));
+  for(const field of ["knownRandomness","knownEffects","unresolved"])assert(Array.isArray(record[field])&&record[field].every(text));
+  assert(Array.isArray(record.relatedProcedureIds)&&unique(record.relatedProcedureIds)&&record.relatedProcedureIds.every(id));
+  assert.equal(record.contractStatus,"pending-complete-contract");
+  assert.equal(record.implementationStatus,"not-mapped");
+  for(const field of ["behavioralEvidence","workflowEvidence"])assert.deepEqual(record[field],[],`Unmapped candidate cannot claim ${field}: ${record.id}`);
+  assert(["procedure-candidate","umbrella-candidate","representation-candidate","governance-candidate"].includes(record.enumerationKind));
+  assert(["author-candidate","bounded-locator-and-content-review"].includes(record.enumerationReview.status));
+  assert(text(record.enumerationReview.author));
+  if(record.enumerationReview.status!=="author-candidate")assert(text(record.enumerationReview.independentChecker)&&text(record.enumerationReview.scope));
+}
+const unresolved=[...new Set(inventory.procedures.flatMap(r=>r.relatedProcedureIds))].filter(id=>!ids.has(id)).sort();
+assert.deepEqual(inventory.unenumeratedRelatedIds,unresolved,"Keep known related-ID gaps explicit.");
+assert(Array.isArray(inventory.sourceConflicts)&&unique(inventory.sourceConflicts.map(c=>c.id)));
+for(const conflict of inventory.sourceConflicts) {
+  assert(id(conflict.id)&&conflict.status==="unresolved"&&text(conflict.limits));
+  assert(Array.isArray(conflict.candidates)&&conflict.candidates.length>=2);
+  for(const candidate of conflict.candidates) {
+    assert(pages([candidate.pdfPage])&&allowedPages.has(candidate.pdfPage));
+    if(candidate.printedPage!==null)assert(pages([candidate.printedPage]));
+    assert(Number.isSafeInteger(candidate.difficulty)&&candidate.difficulty>=0);
+  }
+  assert(Array.isArray(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.length>0&&unique(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.every(id=>ids.has(id)));
+}
+console.log(`Checked ${ids.size} unfrozen inventory candidates; ${unresolved.length} related IDs await enumeration. No coverage percentage or runtime approval inferred.`);

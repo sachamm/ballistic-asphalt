@@ -58,4 +58,5 @@ for (const path of modules) {
   }
 }
 
+await import("./check-procedure-inventory.mjs");
 console.log(`Checked ${files.filter(path => path.endsWith(".json")).length} JSON files, ${modules.length} JavaScript modules, manifest assets, imports, and template paths.`);

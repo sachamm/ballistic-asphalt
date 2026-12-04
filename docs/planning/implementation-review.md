@@ -252,3 +252,19 @@ all 46 HTML rows match canonical counts, existing Classic status stays unreviewe
 and the source-scope worksheet matches the canonical candidate. Source review
 separately confirmed the literal page-one years and number line, without inferring
 physical-printing equivalence.
+
+## First procedure-enumeration batch
+
+Source review checked 30 partial candidate entries and their selected numeric/
+choice facts, requiring corrections to wall conversion choices, debris direction,
+shoulder authority, novice setup, loaded-record interpretation and missing details.
+The simultaneous novice entry wording was corrected as requested. It confirmed
+the recorded numeric boundaries and required retaining the p. 15/p. 62 curb
+conflict. Grouping, complete contracts, eligible families and the full denominator
+remain unresolved. Related procedure references are not silently treated as
+implemented or independent counts.
+
+Engineering review approved the structural inventory/checker and its required-check
+integration: 30 unfrozen candidates, 23 explicit related-ID gaps, null coverage
+counts, pending contracts and empty evidence. This approval supplies no runtime,
+release or whole-source admission. See [the inventory](../classic-inventory.md).
