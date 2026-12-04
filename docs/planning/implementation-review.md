@@ -395,3 +395,18 @@ convergence. Matching source, archive checksums and all 89 installed file bytes
 were verified. This closes this focus slice's integration gate, with the broader
 P0/P3 and human/AT requirements still open. See
 [the verification record](../sheet-verification.md#action-disclosure-and-conflict-focus).
+
+## Magazine choice source review
+
+Both reviewers approved a per-item `data-input` key for the still-unnamed magazine
+selector. The actual prior-archive probe showed independent local choices resetting
+on both render modes without saved-data updates. The first cache archive (`e315fa6`)
+then exposed an observer regression before integration: cached primary selection
+overrode the observer's newly rendered authoritative extra feed.
+
+The restoration loop now projects cached values only onto native enabled controls.
+Both reviewers approved that correction and its discriminating SELECT regression;
+native `:disabled` includes inherited fieldset state. Local editable choices and
+the existing valid-option check remain unchanged. Thirty-five focused ammunition,
+draft, focus and lifecycle cases pass. Exact-archive owner/GM/observer, independent
+row choices, removed options, explicit selection and reconnect remain the gate.

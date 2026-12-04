@@ -239,6 +239,13 @@ missing option follows the cache's existing validity check rather than inserting
 a nonexistent feed. Exact-archive owner/GM, multiple-row, removed-option and
 explicit-selection verification remain required before integration.
 
+The first cache archive (`e315fa6`) exposed a disabled-observer regression: the
+saved feed changed to an extra magazine, but the observer’s cached primary choice
+overrode the newly rendered option. The action-control restoration loop now skips
+native `:disabled` controls, so their rendered values remain authoritative. A
+focused lifecycle regression covers a valid cached choice versus a newer disabled
+selector value. Raw task record: `magazine-observer-before-results.json`.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

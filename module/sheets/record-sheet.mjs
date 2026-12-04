@@ -323,7 +323,7 @@ function recordSheet(Base) {
       const listenerOptions={signal:this._controlListeners.signal};
       for(const input of this.element.querySelectorAll("[data-input]")) {
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
-        const value=this._controlValues?.get(input.dataset.input);
+        const value=input.matches(":disabled")?undefined:this._controlValues?.get(input.dataset.input);
         if(value!==undefined) {
           if(input.type==="checkbox")input.checked=value;
           else if(input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))input.value=value;

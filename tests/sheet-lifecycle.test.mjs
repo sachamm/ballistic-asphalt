@@ -33,7 +33,7 @@ test("action selectors do not trigger document autosave while named record field
 });
 
 function renderFixture() {
-  const input=new EventTarget();Object.assign(input,{dataset:{input:"distance"},type:"number",tagName:"INPUT",value:"0.25"});
+  const input=new EventTarget();Object.assign(input,{dataset:{input:"distance"},type:"number",tagName:"INPUT",value:"0.25",matches:()=>false});
   const details=new EventTarget();Object.assign(details,{open:false,querySelector:()=>({textContent:"Movement"})});
   const sheet=new BallisticActorSheet();sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:selector==="details"?[details]:[],querySelector:()=>null};
   return {sheet,input,details};
@@ -56,6 +56,11 @@ test("a superseded asynchronous render cannot rebind controls after a newer rend
   let finish;sheet.waitForRender=new Promise(resolve=>{finish=resolve;});const pending=sheet._onRender({},{});
   await sheet.close();finish();await pending;assert.equal(controller.signal.aborted,true);
   assert.equal(sheet._controlListeners,controller);input.dispatchEvent(new Event("input"));assert.equal(sheet._controlValues,undefined);
+});
+
+test("disabled action selectors show rendered state rather than an older cached choice",async()=>{
+  const {sheet,input}=renderFixture();Object.assign(input,{tagName:"SELECT",type:"select-one",value:"saved",options:[{value:"saved"},{value:"draft"}],matches:selector=>selector===":disabled"});
+  sheet._controlValues=new Map([["distance","draft"]]);await sheet._onRender({},{});assert.equal(input.value,"saved");
 });
 
 test("named form fields submit only current permitted edits and block conflicting remote state",async()=>{
