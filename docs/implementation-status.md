@@ -118,6 +118,12 @@ conditions, healthy fresh-capture controls and current archive measurements.
 This leaves own-input/condition freshness, wider read sets and during-write
 changes open.
 
+[Final prepared turn-state coherence](movement-prepared-state-verification.md)
+now retains the trace, maneuver maximum and additional fields acknowledged
+before the final local capture. The old mixed-budget/older-merge loss is
+reproduced and corrected through actual GM/owner requests. This preserves one
+prepared result consistently; it adds no after-capture freshness or write fence.
+
 The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
 clarifies at-most-one optional declaration and required Table 1 classification
 after control loss even when declared speed is zero. Two mocked branch checks

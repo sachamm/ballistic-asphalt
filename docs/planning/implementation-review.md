@@ -1582,3 +1582,31 @@ and verified controls/render counts/cleanups. No uniform speedup is inferred.
 No complete
 read set, condition freshness, ABA detection, during-write fence, native constraint,
 atomicity, recovery, privacy, source-conformance or full P0/P3 claim follows.
+
+## Final prepared local state in the Move write
+
+Independent engineering and motion source review approved the two-line coherence
+correction: ordinary Move now uses its final prepared local state for the
+replacement base, maneuver maximum and existing trace prefix, matching the state
+already used for expenditure. Four new capture-stage characterizations bring the
+passing suite to 1,540. Other action paths, pure rules, gathering and Preview are
+unchanged. This is not a new freshness or concurrency fence.
+
+The [identified native evidence](../movement-prepared-state-verification.md)
+reproduces the old actual-owner result on `1cc172a`: fresh expenditure 1.25 but
+acknowledged trace/marker lost and maneuver 2 overwritten with zero. Five actual
+GM/owner requests on `e38cdd4` retain native acknowledged fields and trace prefix
+across before/initial/refresh/final capture stages, while committing the expected
+budget, path and pose with no dice. Both cleanups and bounded chat-presentation
+drains pass. Independent artifact review matched 101 runtime files, 312 source
+entries (291 files), hashes, acknowledged-update barriers and authenticated
+terminal receipts, and independently recomputed the path.
+
+Fresh geometry, participant and projection regressions pass independent
+engineering and motion review, including exact rejection/write-window counts,
+controls, contact/oil replay, hashes, renders, logs and both cleanups. All five
+complete appended paths match independent recomputation. The prior `1cc172a` benchmark retains its exact
+archive attribution: its timed paths are unchanged, while this Move write merge
+is outside its measurement. No new write-latency or speedup claim is added.
+Own-state changes after capture, during-write races, wider read sets, native
+constraints, atomicity, recovery and source-conformance/full gates remain open.
