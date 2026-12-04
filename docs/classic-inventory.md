@@ -151,11 +151,18 @@ nineteen entries but records only selected ordinary values; full numeric fixture
 catalogue assessment, complete chapter/book enumeration and runtime verification
 remain open.
 
+The next author draft adds 27 car construction, electric-energy and service
+candidates from pages 48–52, for 306 entries and 19 known related-ID gaps. All
+27 remain author-only, unmapped and pending independent source review. The added
+design/service source scope names pages 48–54; cycle/trike facts on pages 52–54
+and full chapter/book enumeration are still incomplete. Existing construction
+fixtures have not been remapped or promoted by this author draft.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Twenty-three related IDs
+references rather than a verified prerequisite graph. Nineteen related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.

@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-foot-equipment-8",
+    "id": "selected-car-design-service-9",
     "pdfPages": [
       5,
       6,
@@ -57,13 +57,18 @@
       45,
       46,
       47,
+      48,
+      49,
+      50,
+      51,
+      52,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected car construction, electric energy and service source-fact candidates on pages 48–52 added as author candidates; cycle/trike and full chapter/book enumeration remain incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -15449,6 +15454,1406 @@
         "equipment.hand-weapon-reload"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.loaded-design",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          48,
+          50,
+          51,
+          52
+        ],
+        "printedPages": [
+          48,
+          50,
+          51,
+          52
+        ]
+      },
+      "summary": "Choose a legal loaded vehicle within body, chassis, funding and power constraints.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose compatible body, chassis, suspension, power, weapons, armor, crew and loaded ammunition."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A design must fit available spaces, legal total weight and funds, with enough power for its intended performance. Body/frame mass and tire mass count toward load; ammunition needs both funding and weight allowance."
+      ],
+      "unresolved": [
+        "This umbrella is not complete design validation; cargo, installed versus carried gear, fractional rounding, family eligibility and recorded design versions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-body-values",
+        "construction.chassis-suspension",
+        "construction.car-power-values",
+        "construction.tire-values",
+        "construction.armor-values",
+        "construction.weapon-facing-space",
+        "construction.crew-passenger-space",
+        "construction.cargo",
+        "construction.electric-performance"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "construction.car-body-values",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          48
+        ],
+        "printedPages": [
+          48
+        ]
+      },
+      "summary": "Represent the nine car-body mechanical rows and separate interior from cargo capacity.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Fields below are base price/body mass/maximum total load/interior spaces/dedicated cargo spaces/normal armor price and pounds per point.",
+        "Camper:1400/2300/6500/17/7/30/14; compact:400/1300/3700/10/0/13/6; luxury:800/1800/5500/19/0/20/10; mid-size:600/1600/4800/13/0/16/8; pickup:900/2100/6500/13/11/22/11; sedan:700/1700/5100/16/0/18/9; station wagon:800/1800/5500/14/7/20/10; subcompact:300/1000/2300/7/0/11/5; van:1000/2000/6000/24/6/30/14.",
+        "Base price excludes armor but includes ordinary body/vehicle fittings. Maximum load includes the body itself. Dedicated cargo spaces cannot contain installed vehicle components."
+      ],
+      "unresolved": [
+        "Complete installed-equipment costing, body accessory effects, fractional intermediate values and family reuse need contracts; selected existing numeric fixtures need separately scoped mapping."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.armor-values",
+        "construction.cargo",
+        "construction.chassis"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "construction.chassis-suspension",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Coordinate car chassis capacity and suspension handling as distinct build selections.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Chassis changes maximum load and price; suspension changes initial handling class and price. Neither changes vehicle mass or interior space under these rules."
+      ],
+      "unresolved": [
+        "This umbrella needs grouping review and complete modifier-order/family applicability contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.chassis",
+        "construction.suspension",
+        "construction.six-wheel-chassis",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "construction.chassis",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Apply chassis load and price modifiers against the original body values.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose an eligible chassis strength."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Light chassis reduces maximum load ten percent and body price twenty percent; standard changes neither. Heavy raises load ten percent and price fifty percent; extra-heavy raises load twenty percent and price one hundred percent. Price uses original body cost. Chassis adds no mass or space."
+      ],
+      "unresolved": [
+        "Whole-pound rounding stage, body price versus chassis surcharge, family eligibility and refit restrictions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-body-values",
+        "construction.six-wheel-chassis",
+        "campaign.vehicle-refit",
+        "construction.rounding"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.suspension",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Apply car suspension prices and body/loaded-weight handling adjustments.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose an eligible suspension."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Light suspension costs no extra and gives ordinary HC one; improved costs one hundred percent of original body price and gives HC two; heavy costs one hundred fifty percent and gives HC three; off-road costs five hundred percent and gives HC two. No suspension mass or space is added.",
+        "Vans and pickups over 5,500 pounds have one less HC than the ordinary row. Subcompacts have one more. Off-road suspension negates the off-road HC penalty."
+      ],
+      "unresolved": [
+        "Pickup weight evaluation time, van versus pickup threshold wording, HC caps, off-road tire interaction and immutable refits need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-body-values",
+        "construction.offroad-suspension",
+        "terrain.offroad-handling-class",
+        "campaign.vehicle-refit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.offroad-suspension",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Retain the car off-road suspension’s specific handling benefit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The five-hundred-percent-body-cost off-road suspension negates the HC penalty from driving off-road; its car suspension row otherwise provides ordinary HC two."
+      ],
+      "unresolved": [
+        "Overlap with the suspension umbrella, tire modifiers, other terrain hazards, family suspension tables and complete eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.suspension",
+        "terrain.offroad-handling-class",
+        "construction.tire-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.six-wheel-chassis",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Admit optional and required six-wheel car chassis layouts.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose six wheels where permitted."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Bodies larger than compact may use six wheels for $100 plus the two extra tires. Pickups and vans with extra-heavy chassis must use six wheels."
+      ],
+      "unresolved": [
+        "Exact axle layout, damage/corner handling, chassis surcharge ordering and spare-tire bookkeeping need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.chassis",
+        "construction.tire-values",
+        "geometry.family-support-corners",
+        "handling.tire-wheel-loss"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.armor-values",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          48,
+          49
+        ],
+        "printedPages": [
+          48,
+          49
+        ]
+      },
+      "summary": "Configure armor locations, material multipliers and consistency restrictions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Allocate armor among six facings and choose a legal material/layer combination."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Cars have front/rear/left/right/top/underbody armor. Per-point base cost and weight depend on body, not facing. Fireproof plastic costs twice normal at unchanged weight; reflective plastic costs and weighs ten percent more; combined reflective/fireproof plastic costs two-and-a-half times normal and weighs ten percent more.",
+        "Metal costs two-and-a-half times normal plastic and weighs five times as much. Polishing metal for laser reflection adds ten percent to armor cost without added weight. All armor sections/accessories use one consistent type, except a consistent metal type may layer over a consistent nonmetal type."
+      ],
+      "unresolved": [
+        "Layer/material rounding, accessory inclusion, polished-metal damage protection, family eligibility and separate repair multipliers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-body-values",
+        "damage.metal-armor",
+        "construction.layered-armor-notation",
+        "construction.armor-protection-types",
+        "campaign.repair-prices"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.armor-protection-types",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          48,
+          49
+        ],
+        "printedPages": [
+          48,
+          49
+        ]
+      },
+      "summary": "Distinguish armor material fire/laser benefits from their construction price.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Fireproof armor takes normal weapon damage but cannot itself ignite; only armor damage does not require a fire check, while breached armor exposing internals restores normal internal fire rules. Reflective plastic halves laser damage rounded down and takes no laser fire modifiers; other fire sources still apply. Combined reflective/fireproof armor has both benefits. Metal is fireproof; its ablative loss/penetration is separate."
+      ],
+      "unresolved": [
+        "Layer order, polished metal versus reflective plastic, armor destruction, component fire eligibility and accessory variants need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.armor-values",
+        "damage.metal-armor",
+        "damage.vehicle-fire",
+        "effects.tire-fire-and-fireproof-armor",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.car-power-values",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Represent the six electric car power-unit rows.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Fields are price/pounds/spaces/DP/power factors. Large:2000/900/5/10/2000; medium:1000/700/4/8/1400; small:500/500/3/5/800; sport:6000/1000/6/12/3000; super:3000/1100/6/12/2600; highest-capacity listed unit:12000/2000/8/15/6700."
+      ],
+      "unresolved": [
+        "The functional highest-capacity row has original presentation here. Family compatibility, loaded performance, power capacity, destruction and full equipment catalogue treatment need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.electric-performance",
+        "resources.electric-capacity",
+        "effects.power-plant-loss",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "effects.power-plant-loss",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          49
+        ],
+        "printedPages": [
+          49
+        ]
+      },
+      "summary": "Apply the selected electric power-unit destruction consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "After loss of the power plant, a vehicle cannot accelerate or fire lasers. Other systems still operate. It decelerates five mph each turn unless braking increases the reduction."
+      ],
+      "unresolved": [
+        "Power-required accessory exceptions, deceleration timing, coasting/reverse limits, stored energy and repair/replacement restoration need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-power-values",
+        "resources.laser-power",
+        "movement.acceleration-eligibility",
+        "movement.braking-declaration",
+        "campaign.component-installation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.electric-performance",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          51
+        ],
+        "printedPages": [
+          51
+        ]
+      },
+      "summary": "Derive electric acceleration bands and round the top-speed formula down to 2.5 mph.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Power factors below one-third of loaded weight cannot move the vehicle. At least one-third but below one-half gives five-mph acceleration; at least one-half but below full weight gives ten; at least full weight gives fifteen.",
+        "Electric top speed is 360 times power factors divided by the sum of power factors and total weight, rounded down to a multiple of 2.5 mph."
+      ],
+      "unresolved": [
+        "Zero inputs, fractional-weight rounding stage, damaged plants, family/cargo combinations and speed beyond the derived maximum need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.car-power-values",
+        "construction.rounding",
+        "resources.overspeed-energy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "resources.electric-capacity",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Compute the stated electric energy capacity by power-unit family.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Car and truck electric units hold fifty power units per power-plant space. Cycle units hold twenty-five power units per DP."
+      ],
+      "unresolved": [
+        "Original versus remaining DP, trike unit family, damaged energy capacity, persistence and unsupported truck prerequisites need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-power-values",
+        "construction.cycle-power-values",
+        "resources.travel-energy",
+        "resources.recharge"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "resources.travel-energy",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Retain the printed per-mile electric consumption formula and approximate range statements.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The stated consumption per mile is PU times current speed divided by maximum speed times one hundred, with that denominator grouped as maximum-speed multiplied by one hundred. The text also gives approximate ranges of two hundred miles at sixty-percent cruising speed and one hundred miles at top speed."
+      ],
+      "unresolved": [
+        "Meaning of PU in the formula, consistency of the approximate cruising range, distance/speed integration, zero/negative speed and rounding require a source interpretation and complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "resources.electric-capacity",
+        "resources.overspeed-energy",
+        "resources.laser-power",
+        "resources.recharge"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "resources.overspeed-energy",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Charge the specified extra power per turn for full ten-mph increments over derived maximum.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each full ten mph above the derived maximum costs one extra power unit per turn. For maximum ninety mph, ninety-five adds none, one hundred/one hundred five add one and one hundred ten/one hundred fifteen add two."
+      ],
+      "unresolved": [
+        "Turn sampling, changing speed, ordinary distance consumption, depleted plants and fractional increments need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.electric-performance",
+        "resources.travel-energy",
+        "resources.electric-capacity"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "resources.laser-power",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Spend the electric power units assigned to each vehicle-laser shot.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A light laser shot costs one power unit; medium or ordinary laser two; heavy laser three."
+      ],
+      "unresolved": [
+        "Declared versus completed shot, linked/automatic fire, insufficient power, component loss and action failure require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.car-power-values",
+        "resources.electric-capacity",
+        "combat.linked-fire",
+        "combat.automatic-direct-fire",
+        "effects.power-plant-loss"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "resources.recharge",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Separate paid electric recharge time from ammunition reload or component repair.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Choose an available recharge facility."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A recharge takes about ten minutes and costs $1 per five power units. Facilities are common in towns and usually limited to truck stops on highways; most handle two vehicles simultaneously."
+      ],
+      "unresolved": [
+        "Charge increment/partial price rounding, full versus missing capacity, interrupted service and availability authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "resources.electric-capacity",
+        "campaign.wealth",
+        "campaign.repair"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.tire-values",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Represent base car tires and their ordered permitted modifications.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose tire type and compatible modifications."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Base fields are price/pounds/DP: standard50/30/4, heavy-duty100/40/6, puncture-resistant200/50/9, solid500/75/12.",
+        "Steel reinforcement raises price and mass fifty percent and DP twenty-five percent, rounding DP down. Radial then adds one hundred fifty percent to price and twenty percent to mass, subtracting one DP. Radials on every wheel give plus one HC.",
+        "Off-road modification adds twenty percent to price and fifteen pounds, applies after steel reinforcement, and cannot combine with radial. Off-road tires on every wheel give plus one off-road HC and prevent normal off-road terrain tire damage, with no highway benefit. Fireproofing doubles final modified price without extra weight."
+      ],
+      "unresolved": [
+        "Percentage bases, cost/weight rounding stages, destroyed/steel DP, family tire mass, complete sets and all equipment interactions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.tire-fit",
+        "construction.rounding",
+        "terrain.offroad-handling-class",
+        "terrain.offroad-turn-damage",
+        "handling.tire-wheel-loss"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.tire-fit",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50
+        ],
+        "printedPages": [
+          50
+        ]
+      },
+      "summary": "Enforce axle matching, body compatibility and spare-tire cargo space.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A car’s front pair must match and its rear pair must match, though front and rear can differ. Breaking that rule lowers HC by one. A spare tire carried as cargo takes one space.",
+        "Tires normally cannot interchange across body sizes despite equal price/mass. Luxury and station-wagon tires interchange; van, camper and pickup tires interchange."
+      ],
+      "unresolved": [
+        "Matching type versus modifications, six-wheel axle groups, replacement timing, damage effects and other families need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.tire-values",
+        "construction.six-wheel-chassis",
+        "construction.cargo",
+        "campaign.component-installation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.weapon-facing-space",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50,
+          52
+        ],
+        "printedPages": [
+          50,
+          52
+        ]
+      },
+      "summary": "Apply the per-facing weapon-space limit with the explicit cycle/sidecar exception.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose legal weapon mount facings."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Ordinary mounts can face front/rear/left/right, with top/underbody or turret mounts also possible. Weapons firing from one side cannot use more than one-third of total vehicle spaces, rounded down. Motorcycles and sidecars are exempt."
+      ],
+      "unresolved": [
+        "Turret versus body allocation, linked mixed mounts, cargo spaces in the denominator, trike arcs and weapon/magazine space definitions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.firing-arcs",
+        "equipment.link-configuration",
+        "construction.loaded-design",
+        "construction.cycle-armament",
+        "combat.trike-arcs"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.crew-passenger-space",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          50,
+          51
+        ],
+        "printedPages": [
+          50,
+          51
+        ]
+      },
+      "summary": "Separate one-space passengers from two-space driver/gunner stations.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose the driver’s left/right position and eligible gunner/passenger seating."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Each human weighs 150 pounds and occupies one space; driver/gunner controls require one more. There is only one driver, but multiple gunners are allowed. Driver and gunner cannot share an aiming computer bonus.",
+        "A passenger seat adds no separate mass/space; the passenger adds 150 pounds and one space, in regular or cargo space, and uses only hand weapons. Unless specified otherwise, passengers occupy cargo. A cycle may carry one passenger behind its driver with no extra space but added mass."
+      ],
+      "unresolved": [
+        "Reconcile general character two-space crew wording, internal-layout passenger descriptions, control assignments, access and family seat limits before full certification."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.baseline-values",
+        "damage.internal-layout",
+        "pedestrian.weapon-eligibility",
+        "combat.aiming-equipment-skill-accuracy",
+        "construction.cargo"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.cargo",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          48,
+          51
+        ],
+        "printedPages": [
+          48,
+          51
+        ]
+      },
+      "summary": "Distinguish general spare interior from dedicated cargo-only space.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "referee",
+          "choice": "Approve unusual cargo selected during campaign play."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Unused regular interior can carry cargo. Dedicated cargo areas cannot contain operating vehicle components; such components may be carried there only as cargo/salvage. Cargo includes spare tires and ammunition."
+      ],
+      "unresolved": [
+        "Mass/space for unusual freight, passenger exception, loaded versus installed ammunition, cargo damage and movement access need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.car-body-values",
+        "construction.crew-passenger-space",
+        "campaign.salvage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.vehicle-diagram",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          51,
+          52
+        ],
+        "printedPages": [
+          51,
+          52
+        ]
+      },
+      "summary": "Record selected component placement, ammunition, damage and turn resources in an original presentation.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle designer",
+          "choice": "Choose eligible component locations, including front or rear power-plant placement."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The vehicle record identifies weapon location and ammunition, armor by facing and component locations; it tracks ammunition use, damage, speed and handling during play. The design passage permits front or rear power-plant placement."
+      ],
+      "unresolved": [
+        "This representation must use original artwork/layout. Reconcile the internal three-area model and motor descriptions, nested components, family geometry and state history before a complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.internal-layout",
+        "damage.record-resources",
+        "construction.loaded-design",
+        "movement.phase-distance"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "campaign.repair-prices",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          52
+        ],
+        "printedPages": [
+          52
+        ]
+      },
+      "summary": "Price ordinary armor/component repairs separately from replacement and self-work discounts.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Choose eligible repair or replacement and paid versus self-performed work."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Armor repair costs $50 per damage point times its material repair-cost multiplier; entire vehicle armor replacement costs original armor price plus ten percent. Component repair costs ten percent of original price for one damage point, thirty for two, fifty for three, continuing twenty-percentage-point increments.",
+        "Body armor cannot be repaired; ordinary medical care is free under the stated campaign assumption. Listed repair prices include parts/labor; doing the work yourself removes one-third of the repair charge. Shops may rent a work bay for $50 per hour."
+      ],
+      "unresolved": [
+        "Repair eligibility/caps, material multipliers, original versus modified price, fractional money, destroyed parts and training/time charges need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair",
+        "campaign.jury-rig",
+        "campaign.salvage-prices",
+        "construction.armor-values",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.salvage-prices",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          52
+        ],
+        "printedPages": [
+          52
+        ]
+      },
+      "summary": "Value damaged parts and separate purchase value from resale proceeds.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Stated salvage value is original cost minus repair cost. Damaged parts may be bought at that value or sold for half of it. Roadside recovery can easily take tires, extra magazines, unused ammunition, hand weapons and cargo; other parts require Mechanic work."
+      ],
+      "unresolved": [
+        "Negative values for heavily damaged parts, destroyed/jury-rigged items, whole-vehicle valuation, ownership/recovery and easy-removal time need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.salvage",
+        "campaign.repair-prices",
+        "campaign.vehicle-recovery",
+        "campaign.wealth"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "campaign.vehicle-refit",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          52
+        ],
+        "printedPages": [
+          52
+        ]
+      },
+      "summary": "Apply between-duel refit costs without allowing forbidden chassis/suspension changes.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "vehicle controller",
+          "choice": "Add/remove legal components between duels and retain or sell removed parts."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Existing vehicles can receive new weapons/accessories between duels within mass/space limits. Parts differing from the original design cost ten percent extra. New tires use normal price; chassis and suspension cannot change from the original design."
+      ],
+      "unresolved": [
+        "Distinguish initial blueprint changes from owned-vehicle refits, original-design identity, replacement versus addition, armor exceptions and transaction recovery need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.chassis-suspension",
+        "campaign.component-installation",
+        "campaign.salvage-prices",
+        "construction.weapon-remounting"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.rounding",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          52
+        ],
+        "printedPages": [
+          52
+        ]
+      },
+      "summary": "Retain the stated nearest-whole-dollar/pound convention without inventing its stage order.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected car/electric or explicitly cited family facts only; targets remain review obligations, not certified family eligibility.",
+        "options": "Core, build/refit or campaign procedures require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Fractional dollar/pound results from the preceding construction/modification instructions round to the nearest whole number."
+      ],
+      "unresolved": [
+        "Half ties, per-component versus aggregate rounding, intermediate percentage stages, performance-input weight and rule-specific rounding exceptions require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page car design/service pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, numeric fixture mapping, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "construction.loaded-design",
+        "construction.electric-performance",
+        "construction.tire-values",
+        "campaign.vehicle-refit"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -15536,6 +16941,18 @@
         46,
         47
       ]
+    },
+    {
+      "id": "classic.design-and-service",
+      "pdfPages": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54
+      ]
     }
   ],
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
@@ -15543,13 +16960,9 @@
     "campaign.vehicle-recovery",
     "character.temporary-effects",
     "combat.airborne-fire-modifier",
-    "construction.armor-values",
-    "construction.chassis-suspension",
-    "construction.electric-performance",
-    "construction.loaded-design",
-    "construction.offroad-suspension",
-    "construction.tire-values",
-    "construction.weapon-facing-space",
+    "combat.trike-arcs",
+    "construction.cycle-armament",
+    "construction.cycle-power-values",
     "damage.crew-compartments",
     "equipment.area-effect-weapons",
     "equipment.electronics-eligibility",
