@@ -1,5 +1,16 @@
 # Rule sources and provenance
 
+## Selected combat-resolution enumeration, December 4, 2026
+
+Original pages 25–31 support 43 additional selected combat/targeting/damage/crew/
+fire candidates, with bounded independent source-fact review after four author
+corrections. No runtime rule, preset, schema, behavioral fixture or profile
+availability changed. The worksheet is unfrozen at 156 candidates, thirteen
+partial mappings and 47 known related-ID gaps. Full contracts, combat-chapter
+enumeration, source ambiguities, numeric oracles, family and workflow verification
+remain open. The draft medium-laser rating was corrected to one/zero; existing
+runtime data was already one/zero. See [the inventory](classic-inventory.md).
+
 ## Selected movement/contact enumeration, December 4, 2026
 
 The selected Classic PDF's pages 15–24 support 44 additional original procedure
@@ -7,7 +18,7 @@ candidates in [the worksheet](classic-procedures.json). Independent source revie
 checked their selected locator/numeric/choice/trigger/timing statements and five
 author corrections. Complete contracts, family eligibility, runtime behavior,
 chapter/book enumeration and the denominator remain open. No engine behavior or
-profile availability changed. The worksheet is unfrozen at 113 candidates,
+profile availability changed. That pass left the worksheet unfrozen at 113 candidates,
 thirteen partial mappings and 29 related-ID gaps; these counts are not fidelity
 percentages. Reference pages and author/review processing remain in the central
 external library. See [the inventory](classic-inventory.md) for source identity

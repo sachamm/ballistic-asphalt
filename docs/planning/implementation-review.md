@@ -567,3 +567,29 @@ family eligibility, grouping and full chapter/book enumeration remain open.
 Source-fact agreement is not runtime, complete-procedure or denominator approval.
 No rule behavior, persisted schema, behavioral fixture or profile availability
 changed. The [inventory](../classic-inventory.md) and worksheet retain these limits.
+
+## Selected combat-resolution inventory review
+
+The next author draft, `bc856f1`, adds 43 candidates from pages 25–31 while leaving
+the prior 113 records unchanged. Independent structural review confirms 41
+procedure, one umbrella and one representation candidates, all unmapped with
+pending contracts and empty behavioral/workflow evidence. Seven prior related-ID
+gaps are enumerated and 25 further dependencies exposed, giving 47 exact known
+gaps across 156 unfrozen entries; thirteen partial mappings remain. The new
+combat source-scope reference identifies the existing pages 25–37 bucket without
+claiming complete enumeration of that range.
+
+The source reviewer recomputed the PDF checksum and visually checked original
+pages 25–31. Four corrections were required: medium laser fire modifier one with
+zero burn duration, the white-phosphorus subtype, the cycle side-table’s driver
+label, and separate once-per-weapon versus linked-character firing restrictions.
+The final read approved the corrected selected source-fact statements only.
+Existing runtime medium-laser data was already correct; no implementation was
+changed to match the draft or the correction.
+
+All 43 new records remain pending/unmapped. General versus individual grenade
+damage, interior passenger/motor descriptions, fire-mechanism overlap/expiration,
+firing-arc geometry and the relative-speed oracle remain unresolved obligations.
+Source-fact approval is not whole-combat enumeration, complete contracts, family
+eligibility, runtime, physical timing or denominator approval. No rule, schema,
+behavioral fixture or Classic profile availability changed.

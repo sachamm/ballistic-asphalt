@@ -103,13 +103,19 @@ as a collision-damage review obligation. Representation/umbrella entries and the
 overlap with earlier crash records remain openly unfrozen. No runtime rules,
 schemas, tests or Classic profile availability changed in this pass.
 
-The next prepared author extension adds 43 selected combat-resolution candidates
+The next extension adds 43 selected combat-resolution candidates
 from pages 25–31, for 156 entries. It covers declaration/targeting, normal damage,
 crew/driver consequences and vehicle fire, including one rating representation
-and one fire umbrella. All 43 remain author-only, unmapped and without behavioral
-or workflow evidence, pending independent original-page review. The added combat
+and one fire umbrella. Independent original-page review approved their selected
+source-fact wording after four corrections: medium-laser fire rating one/zero,
+white-phosphorus subtype, cycle driver rather than a generic rider, and separate
+per-weapon versus linked-character firing limits. All 43 remain unmapped and
+without behavioral/workflow evidence or completed contracts. The added combat
 scope reference identifies the existing pages 25–37 bucket; it does not claim
 that all those pages or the whole chapter have been enumerated.
+Fire-mechanism overlap/expiration, passenger/crew/motor descriptions, grenade
+damage interpretation, diagram geometry and the movement-accuracy oracle remain
+open. No engine data was changed; its medium-laser rating was already one.
 
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven

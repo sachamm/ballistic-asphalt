@@ -74,10 +74,19 @@ not tests already run for every interaction.
 
 ## Coverage accounting
 
-The later selected movement/contact inventory adds 44 independently reviewed
+The subsequent combat-resolution pass adds 43 independently reviewed source-fact
+candidates from pages 25–31. The worksheet now has 156 unfrozen candidates,
+thirteen partial mappings and 47 known related-ID gaps. Every new record remains
+unmapped with pending contracts and empty behavioral/workflow evidence. Review
+corrected a draft medium-laser rating, the specific phosphorus subtype, the cycle
+driver location label and per-weapon versus linked-character fire limits. This
+does not resolve the recorded grenade, crew/location, fire timing/overlap,
+diagram or relative-speed interpretation gates. No runtime data was changed.
+
+The earlier selected movement/contact pass added 44 independently reviewed
 source-fact candidates from pages 15–24: jump/fall/edge support, physical crash
 continuation, contact/collision procedures, debris/obstacles and off-road terrain.
-The worksheet now has 113 unfrozen entries, thirteen partial mappings and
+That pass brought the worksheet to 113 unfrozen entries, thirteen partial mappings and
 29 known related-ID gaps. These are enumeration counts, not verified/implemented
 procedure counts. All new records remain unmapped with empty behavioral/workflow
 evidence and pending complete contracts. Review corrected five wording/domain
