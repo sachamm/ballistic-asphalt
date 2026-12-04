@@ -63,12 +63,16 @@ fixtures stay outside Git and campaign data.
 ## Failed probe and limits
 
 `attack-admission-native-5299ba3-before-token-diagnostic.json` retains the first
-incomplete run: several guards and the valid control encountered unresolved Token
-actor admission, and core emitted a notification page error. A diagnostic rerun
+incomplete run: several guards and the valid control encountered incorrect Token
+actor association, and core emitted a notification page error. A diagnostic rerun
 passed and is retained separately as `attack-admission-native-5299ba3-token-diagnostic-success.json`.
-The final harness explicitly waits for Token actor identity/permission on both
-clients and verifies each intended rejection reason. No gameplay source was
-changed to make that fixture ready; the first run alone does not establish the
+The final harness explicitly checks Token actor identity/permission on both
+clients and verifies each intended rejection reason. Subsequent admission testing
+identified the fixture cause: returned Token creation order was assumed to match
+input order, pairing the target Actor's Token with the source UUID. The first
+run's retained Token source confirms this mismatch; the accepted final record
+has correct associations. The later harness selects created Tokens by Actor ID.
+No gameplay source was changed to repair the fixture; the first run alone does not establish the
 modifier or arc cases. All three runs restore both original client baselines.
 
 Native checks do not repeat every adapter case or independently establish game

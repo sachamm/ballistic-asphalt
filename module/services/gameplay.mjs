@@ -103,6 +103,24 @@ function requireEncounter(actor, state) {
   if (!state.active || !state.participants.includes(actor.uuid)) throw new Error("Start an encounter including this vehicle first.");
   if (actor.system.destroyed) throw new Error("This vehicle is destroyed.");
 }
+// Conservative local checkpoints, not a transaction or a complete input read set.
+// Keep the original encounter/source identity through preparation and refresh.
+function liveActionAdmission(actor,payload,state,user) {
+  const expected=JSON.stringify(state),source=payload.tokenUuid?foundry.utils.fromUuidSync(payload.tokenUuid):actor.getActiveTokens(false,true)[0];
+  const check=()=>{
+    if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");
+    const requester=game.users.get(user.id);
+    if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+    if(foundry.utils.fromUuidSync(actor.uuid)!==actor)throw new Error("The acting vehicle changed; refresh and try again.");
+    owned(actor,requester);
+    const current=encounter();validateEncounterRules(current.rules);
+    if(JSON.stringify(current)!==expected)throw new Error("The encounter changed while preparing this action; refresh and try again.");
+    requireEncounter(actor,current);assertSupportedRecord(actor);
+    for(const uuid of current.participants){const participant=foundry.utils.fromUuidSync(uuid);if(participant)assertSupportedRecord(participant);}
+    if(!source||foundry.utils.fromUuidSync(source.uuid)!==source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid||source.parent.tokens.get(source.id)!==source||!source.testUserPermission(requester,"OWNER"))throw new Error("Select this vehicle's owned scene token first.");
+  };
+  return {check,tokenUuid:source?.uuid};
+}
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
 const occupants=(actor,state)=>actor.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
@@ -769,6 +787,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
   if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
+  const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
+  // A legacy omitted source selects once. Later active-Token ordering must not
+  // let preparation or effects silently switch away from the admitted Token.
+  if(admission?.tokenUuid)payload={...payload,tokenUuid:admission.tokenUuid};
   // Preparation is read-only. Reject illegal movement before a stale equipment
   // bonus can cause even a derived handling update. Re-prepare after refresh:
   // its asynchronous document update can change movement inputs through hooks.
@@ -776,7 +798,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Discard the early volley plan; its links, crew, aiming and fixed-line
   // solutions are all rebuilt after the asynchronous handling refresh below.
   if(action==="attack")await prepareAttackVolley(actor,payload,state,user);
+  readmit?.();
   await refreshHandlingEquipment(actor);
+  readmit?.();
   const local=localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
@@ -812,6 +836,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
     const {token,geometry,special,difficulty,spent,preview,path}=await prepareVehicleMove(actor,payload,user,state);
+    readmit();
     await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
     await updatePose(token,preview,geometry.scale);
     const road=await processZones(actor,token,path,state);
@@ -828,8 +853,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
     const {linked,unaimedIds,gunner,computer,automaticPlans}=await prepareAttackVolley(actor,payload,state,user);
+    readmit();
+    // Later members legitimately change pending damage. Recheck at the actual
+    // first effect only, including awaits inside aimed/dropped firing paths.
+    let started=false;
+    const beforeEffect=target=>{if(!started){readmit();if(target)assertSupportedRecord(target);started=true;}};
     const results=[];
-    for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer}));
+    for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect}));
     await gunner.update({"system.lastFired":turnKey(state)});
     return results.join(" ");
   }
@@ -1019,7 +1049,7 @@ async function resolveCrash(actor,payload,state,user) {
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 
-async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false,validateOnly=false,computerOverride,automaticSolution}={}) {
+async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false,validateOnly=false,computerOverride,automaticSolution,beforeEffect}={}) {
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
@@ -1036,7 +1066,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
-  if(DROPPED_KINDS.includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly,sharedCrew});
+  if(DROPPED_KINDS.includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly,sharedCrew,beforeEffect});
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
@@ -1082,6 +1112,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
+  beforeEffect?.(ground?null:target.actor);
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
     attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
@@ -1155,10 +1186,11 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   return {payload,solution};
 }
 
-async function fireAutomaticShot(actor,weapon,plan,state,user) {
-  if(plan.ground)return fireWeapon(actor,plan.payload,state,user,{automatic:true});
-  if(plan.solution)return fireWeapon(actor,plan.payload,state,user,{automatic:true,automaticSolution:plan.solution});
+async function fireAutomaticShot(actor,weapon,plan,state,user,{beforeEffect}={}) {
+  if(plan.ground)return fireWeapon(actor,plan.payload,state,user,{automatic:true,beforeEffect});
+  if(plan.solution)return fireWeapon(actor,plan.payload,state,user,{automatic:true,automaticSolution:plan.solution,beforeEffect});
   const data=weapon.system;
+  beforeEffect?.();
   await weapon.update({...(data.kind==="laser"?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":"","system.sustained":0});
   if(data.kind==="laser")await actor.update({"system.power.value":actor.system.power.value-data.energyCost});
   return `${actor.name}, ${weapon.name}: unaimed shot spent; ${plan.reason}.`;
@@ -1237,7 +1269,7 @@ async function collide(actor,payload,state,user) {
   return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
 }
 
-async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false}={}) {
+async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeEffect}={}) {
   const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
   const zoneLength=["mine","improvedMine","spikes"].includes(kind)?0.5:1;
   let mount=weapon.system.automatic?"rear":weapon.system.mount;
@@ -1248,6 +1280,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   if(validateOnly)return;
+  beforeEffect?.();
   await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});

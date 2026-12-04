@@ -60,7 +60,7 @@ export function roadDrawing(data) {
 
 export function resetGameplay(){
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
-  globalThis.foundry={data:{operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value}};
+  globalThis.foundry={data:{operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
   scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
