@@ -22,6 +22,7 @@
 .ballistic-asphalt .record-body button:focus { outline: 2px solid var(--ba-button-edge); outline-offset: 2px; box-shadow: none; }
 .ballistic-asphalt .record-body button:disabled { background: var(--ba-button-disabled-bg); color: var(--ba-button-disabled-text); border-color: var(--ba-button-disabled-edge); border-style: dashed; opacity: 1; box-shadow: none; cursor: not-allowed; }
 .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible { outline: 2px solid #f0ac52; outline-offset: 2px; }
+.ballistic-asphalt .record-body :is(input,select,textarea,summary,[data-focus-key]) { scroll-margin-block: 4px; }
 .ballistic-asphalt .record-body .ba-banner:focus { outline: 2px solid #f0ac52; outline-offset: 2px; }
 :is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible { outline-color: #7a3f00; }
 :is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) .record-body .ba-banner:focus { outline-color: #7a3f00; }

@@ -12,6 +12,9 @@ replacement until a genuine correction. Movement, attacks, other numeric actions
 and closing named drafts do not acquire speed-field validation. Associated error
 text and invalid markers are seeded in initial markup and retained on rendering;
 the current field is revealed/focused after rejected-request feedback updates.
+Current associated error scrolling reveals the explanation, then keeps the field
+visible. The pair is shown together when it fits; taller text remains scrollable.
+Native scroll margins leave clearance for the two-pixel focus outline and offset.
 
 Only a successfully presented current `speed-input` error suppresses a duplicate
 notification. Disconnected, disabled, unowned, unsupported or no-longer-current

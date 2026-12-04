@@ -563,6 +563,12 @@ for(const loss of ["closed","disconnected","unassociated","disabled","ownership"
 for(const stage of ["save","create"])test(`foreign ${stage} speed-like error retains notification`,()=>withSpeedInputs(async({sheet,errors})=>{
   const error=Object.assign(new Error(`Original speed ${stage} error`),{code:"speed-input",field:"speed"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("speed",{speed:0});assert.deepEqual(errors,[error.message]);
 }));
+test("current local error scrolling reveals the notice then preserves the focused field",()=>withSpeedInputs(async({sheet,numbers,notices,dom,errors})=>{
+  const calls=[];numbers.speed.value="";numbers.speed.scrollIntoView=options=>calls.push(["field",options]);notices.speed.scrollIntoView=options=>calls.push(["notice",options]);await sheet._command("speed");assert.deepEqual(calls,[["field",{block:"nearest"}],["notice",{block:"nearest"}],["field",{block:"nearest"}]]);assert.equal(dom.activeElement,numbers.speed);assert.deepEqual(errors,[]);
+}));
+test("a local explanation scroll failure keeps notification fallback",()=>withSpeedInputs(async({sheet,numbers,notices,errors})=>{
+  numbers.speed.value="";notices.speed.scrollIntoView=()=>{throw new Error("Original notice scroll failure");};await sheet._command("speed");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
+}));
 for(const key of ["grenadeX","grenadeY","grenadeModifier","grenadeDelay"])for(const failure of ["blank","incomplete","native-invalid"]){
   if(key==="grenadeModifier"&&failure==="blank")continue;
   test(`${key} ${failure} rejects before a named save or request with associated current feedback`,()=>withGrenadeInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{

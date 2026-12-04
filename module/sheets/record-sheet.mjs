@@ -655,6 +655,9 @@ function recordSheet(Base) {
         const style=node.ownerDocument?.defaultView?.getComputedStyle(node),rects=node.getClientRects?.();
         if(node.hidden||style?.display==="none"||style?.visibility==="hidden"||style&&Number(style.opacity)===0||rects&&!rects.length)return false;
       }
+      // Reveal the explanation together with its field when they fit. A taller
+      // notice remains scrollable, with the focused field taking priority.
+      if(target!==notice)try{notice.scrollIntoView?.({block:"nearest"});target.scrollIntoView?.({block:"nearest"});}catch{return false;}
       return true;
     }
 
