@@ -46,6 +46,12 @@ Movement distances are generated mathematically using a repeating phase order.
 Control thresholds are numeric functional relationships; no table artwork,
 explanatory prose or crash narratives are reproduced.
 
+The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
+for both preview and commit, including the same allowance, order, surface,
+equipment and collision checks. It changes preview admission, not the numeric
+movement profile. `tests/move-plan.test.mjs` and the architecture comparison are
+explicit alpha characterization; independent source-conformance audit remains open.
+
 Construction includes bare specifications in original data structures. Distinctive
 publisher product names are replaced with neutral plant/tire identifiers. Descriptive
 equipment text, layout, illustrations and stock vehicle designs are not included.

@@ -98,8 +98,36 @@ without edits. No page errors occurred during the measured render sequence.
 Original before-fix results lost action focus, reset scrolling and replaced the
 unfinished named edit. These failures were retained separately in the runtime.
 
-The installed core is 14.370 and the automated baseline used Node 24.22.3 on
-Windows x64. Supported browser versions, reference hardware, the reproducible
-12-vehicle/100-hazard fixture, cold/warm benchmark samples, installed-browser
-partial-render/delayed-preparation matrix and independent conformance fixtures remain open.
-Record measured results before closing P0 or promoting this candidate into runtime.
+## Shared movement planning
+
+`module/rules/move-plan.mjs` now extracts the alpha's movement budget, geometry,
+conditions, movement order and counter-contact checks into one pure planner.
+Both the canvas preview and committed move gather state through
+`prepareVehicleMove`. Invalid and old-phase previews reject before drawing;
+failed replacement previews clear the previous graphic. Token, Actor, Item,
+scene, wall, hazard and phase changes invalidate a displayed preview. These are
+alpha semantics, explicitly labeled `legacy-alpha-unverified`, not a newly
+certified profile. Frozen-input replay and document-adapter tests pass.
+
+An actual 14.370 browser move previewed center `(7.75, 6)` and heading zero, then
+committed that exact pose with one inch spent. A two-inch request rejected for
+insufficient remaining allowance and cleared the old graphic. A committed move
+also cleared its preview. This tests one live straight-move workflow, not every
+maneuver or asynchronous read-set conflict.
+
+`experiments/architecture/movement-fixture.mjs` defines the reproducible original
+12-vehicle/100-known-hazard fixture and a 48/400 stress variant. Run
+`node scripts/benchmark-movement.mjs`; raw samples and environment/commit/fixture
+identity are written to ignored `dist/benchmarks/movement.json`. It takes 20
+warm-ups and 200 measured samples per mode and uses nearest-rank percentiles.
+There is no planner cache: cold includes a fresh snapshot clone and warm uses
+the same frozen snapshot. This is a Node component baseline. It does not claim
+the full browser legality/permission-projection target, rendering latency or
+network latency. Initial measurements were on an i7-14700KF, 28 logical CPUs,
+approximately 32 GiB RAM, Windows 10.0.26300 and Node 24.22.3.
+
+The initial tested browser is Chromium 159.0.8154.6, with Foundry 14.370. The
+broader browser/AT matrix, complete partial-render/delayed-preparation matrix,
+full operation performance measurements and independent conformance fixtures
+remain open. Record results before closing P0 or promoting the persistence
+candidate into runtime.

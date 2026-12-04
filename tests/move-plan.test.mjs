@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {planVehicleMove} from "../module/rules/move-plan.mjs";
+import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
+import {prepareVehicleMove,previewMove,registerGameplay,phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,hooks,gm} from "./support/gameplay-fixture.mjs";
+import {worldSnapshot} from "./support/architecture-capture.mjs";
+beforeEach(resetGameplay);
+const freeze=value=>{if(value&&typeof value==="object"){for(const entry of Object.values(value))freeze(entry);Object.freeze(value);}return value;};
+test("extracted movement planning replays frozen public geometry without mutating input",()=>{
+  const fixture=freeze(movementFixture()),before=JSON.stringify(fixture);
+  const first=planVehicleMove(fixture.snapshot,fixture.payload);assert.deepEqual(planVehicleMove(fixture.snapshot,fixture.payload),first);
+  assert.equal(JSON.stringify(fixture),before);assert.equal(first.spent.spent,1);assert.equal(first.spent.allowance,2);assert.equal(first.preview.rotation,15);assert.equal(first.profile,"legacy-alpha-unverified");
+});
+test("shared planner rejects movement order, spent budgets and counter contacts",()=>{
+  const {snapshot,payload}=movementFixture();
+  assert.throws(()=>planVehicleMove({...snapshot,participants:[{name:"Faster car",speed:65,remaining:1}]},payload),/Faster car has movement/);
+  assert.throws(()=>planVehicleMove({...snapshot,local:{...snapshot.local,spent:2}},payload),/insufficient movement/);
+  assert.throws(()=>planVehicleMove({...snapshot,obstacles:[{name:"Contact",...snapshot.geometry}]},payload),/contacts Contact/);
+});
+async function fixture() {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=10;const counter=token(car,0,400,0);canvas.scene=scene;await command("start");
+  return {car,counter,payload:{tokenUuid:counter.uuid,phase:phaseKey(saved),kind:"straight",distance:1}};
+}
+test("the live adapter's shared plan predicts exactly the committed pose and budget",async()=>{
+  const {car,counter,payload}=await fixture(),before=worldSnapshot(),plan=await prepareVehicleMove(car,payload,gm);
+  assert.deepEqual(worldSnapshot(),before);await command("move",car,payload);
+  assert.equal(counter.x,plan.preview.x*100-counter.width*50);assert.equal(counter.y,plan.preview.y*100-counter.height*50);assert.equal(car.system.turnState.spent,plan.spent.spent);
+});
+test("an illegal or stale preview rejects without drawing or mutating documents",async()=>{
+  const {car,payload}=await fixture(),before=worldSnapshot();let drawn=0;
+  globalThis.PIXI={Graphics:class{constructor(){drawn++;}}};
+  await assert.rejects(previewMove(car,{...payload,distance:2}),/insufficient movement/);
+  await assert.rejects(previewMove(car,{...payload,phase:"old"}),/earlier phase/);assert.equal(drawn,0);assert.deepEqual(worldSnapshot(),before);
+});
+test("document and phase changes invalidate a canvas preview",async()=>{
+  registerGameplay();let destroyed=0;game.ballisticAsphalt.preview={destroy:()=>destroyed++};hooks.updateToken();assert.equal(destroyed,1);assert.equal(game.ballisticAsphalt.preview,null);
+});

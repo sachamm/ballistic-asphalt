@@ -9,7 +9,7 @@ playtest observations or waive source, privacy, recovery or release requirements
 
 | Package | State | Evidence / next gate |
 | --- | --- | --- |
-| P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); performance, complete rendering matrix and independent oracle gates remain. |
+| P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, repeatable 12/100 fixture/component benchmark, actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); full performance/rendering matrices and independent oracle gates remain. |
 | P1 Inventory and profiles | Pending | Existing external publication ledger retained; procedure enumeration and independently checked oracles required. |
 | P2 Command recovery | Pending | Prototype is not connected to runtime; private storage, read sets, receipts, reconciliation, handoff and migration remain. |
 | P3 Accessible cockpit | Pending | Draft conflict choices, changed-field saves, focus/scroll/disclosure preservation and listener cleanup implemented; full cockpit, noncanvas and accessibility gates remain. |

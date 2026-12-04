@@ -187,7 +187,7 @@ function recordSheet(Base) {
         crash: function() {return this._command("crash");},
         continueSpecial: function() {return this._command("continueSpecial");},
         skip: function() {return this._command("skipMovement");},
-        preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid()});}catch(error){ui.notifications.error(error.message);}},
+        preview: async function() {try{await previewMove(this.document,{...this._moveInput(),tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}catch(error){ui.notifications.error(error.message);}},
         clearPreview: function() {clearPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},

@@ -1,4 +1,5 @@
-import { movementSchedule, nextPhase, changeSpeed, maneuverDifficulty, consumeMovement } from "../rules/movement.mjs";
+import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
+import {planVehicleMove} from "../rules/move-plan.mjs";
 import { controlCheck, crashResult, damageHazard, recoverHandling, reflexBonus } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
@@ -16,14 +17,14 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS,aerodynamicDifficulty} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
 import {weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
-import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,specialStep} from "../rules/special-movement.mjs";
+import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting,pedestrianTarget} from "../rules/pedestrians.mjs";
@@ -143,10 +144,13 @@ export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: () => {
+    clearPreview();
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
+  for(const type of ["Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
     commands = commands.then(()=>commandGate(message.id,async () => {
@@ -281,13 +285,23 @@ async function processZones(actor,token,path,state) {
   return summaries;
 }
 
-export async function previewMove(actor, payload, user = game.user) {
+export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   owned(actor,user);
-  const token = await tokenFor(actor,payload.tokenUuid,user);
-  const {scale,length,width,pose} = tokenPose(token);
-  const result = SPECIAL_MANEUVERS.includes(payload.kind)?specialPreview(pose,{...payload,direction:Math.sign(payload.angle),length,width}):movementPreview(pose,{...payload,length,width,reverse: actor.system.speed < 0});
-  if (canvas.scene?.id !== token.parent.id) throw new Error("View the token's scene to preview movement.");
+  requireEncounter(actor,state);
+  if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),participants=[];
+  for(const uuid of state.participants) {
+    const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
+    participants.push({name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state)});
+  }
+  const driver=vehicleDriver(actor,state),local=localState(actor,state);
+  const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:actor.system.conditions,items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
+  return {token,geometry,local,...planVehicleMove(snapshot,payload)};
+}
+export async function previewMove(actor, payload, user = game.user) {
   clearPreview();
+  const {token,geometry,preview:result}=await prepareVehicleMove(actor,payload,user),{scale,length,width}=geometry;
+  if (canvas.scene?.id !== token.parent.id) throw new Error("View the token's scene to preview movement.");
   const graphic = new PIXI.Graphics();
   graphic.lineStyle(3,0xf0ac52,0.95);
   graphic.beginFill(0xf0ac52,0.15);
@@ -679,27 +693,7 @@ export async function execute({action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
-    if(wheelDisabled(actor)&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
-    const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
-    if(local.crash&&(!(local.crash.notBefore>phaseStamp(state))||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
-    const driver=vehicleDriver(actor,state);
-    if((!driver||driver.system.health.value<2)&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
-    if(driver?.system.boarding?.encounter&&payload.kind!=="straight")throw new Error("The driver is busy with a door or seat action.");
-    for(const uuid of state.participants) {
-      const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
-      if((movementSpeed(other)>Math.abs(actor.system.speed)||(other.type==="driver"&&movementSpeed(other)===Math.abs(actor.system.speed)))&&movementLeft(other,state)>0)throw new Error(`${other.name} has movement to resolve first.`);
-    }
-    const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed:actor.system.speed,turnStartSpeed:local.turnStartSpeed,body:actor.system.design.body}):null;
-    let difficulty=Math.max(0,(special?.difficulty??maneuverDifficulty({...payload,reverse:actor.system.speed<0}))+conditionDifficulty(actor.system.conditions,payload)+(payload.kind==="straight"?0:aerodynamicDifficulty(actor.items.contents,actor.system.speed)));
-    const spent=consumeMovement({allowance:movementSchedule(actor.system.speed)[state.phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed:actor.system.speed});
-    const preview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:actor.system.speed<0});
-    const path=sweptPoses(geometry.pose,preview);
-    if(payload.kind!=="straight"&&roadZones(token.parent,geometry.scale).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
-    for(const other of token.parent.tokens) if(other.id!==token.id&&other.actor?.type==="vehicle") {
-      const target=tokenPose(other);
-      if(sweptPoses(geometry.pose,preview).some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
-    }
+    const {token,geometry,special,difficulty,spent,preview,path}=await prepareVehicleMove(actor,payload,user,state);
     await actor.update({"system.turnState":replace({...local,...spent,heading:geometry.pose.rotation,maneuver:Math.max(local.maneuver??0,difficulty),trace:[...(local.trace??[]),...path]})});
     await updatePose(token,preview,geometry.scale);
     const road=await processZones(actor,token,path,state);
