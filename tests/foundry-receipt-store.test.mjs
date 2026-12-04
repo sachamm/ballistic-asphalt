@@ -117,3 +117,29 @@ for(const [label,change]of [
   const raw=JSON.stringify(bad);journalDocument.flags.p0ReceiptJournal=raw;
   await assert.rejects(store.load(plan.id));await assert.rejects(replayEffects(store,plan.id));assert.equal(journalDocument.writes.length,1);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),raw);assert.equal(actor.writes.length,0);assert.equal(token.writes.length,0);
 });
+
+for(const [label,make]of [
+  ["sparse",()=>Array(1)],
+  ["extra-property",()=>Object.assign(["earlier-effect"],{futureMeaning:true})],
+  ["symbol-property",()=>Object.assign(["earlier-effect"],{[Symbol("future")]:true})]
+]) {
+  test(`P0 ${label} receipts reject inspection before copying away unknown data`,async()=>{
+    const {store,actor}=fixture(),receipts=make();actor.flags.p0EffectReceipts=receipts;
+    await assert.rejects(store.read("actor"));assert.equal(actor.writes.length,0);assert.equal(actor.flags.p0EffectReceipts,receipts);
+  });
+  test(`P0 ${label} receipts reject a write before values or receipts change`,async()=>{
+    const {store,actor}=fixture(),receipts=make();actor.flags.p0EffectReceipts=receipts;
+    await assert.rejects(store.write("actor",{"system.turnState.spent":1},"new-effect"));assert.equal(actor.writes.length,0);assert.equal(actor.value.system.turnState.spent,0);assert.equal(actor.flags.p0EffectReceipts,receipts);
+  });
+}
+
+test("P0 unsupported path-list shapes reject before constructor spreading or getters",()=>{
+  const {journalDocument,actor}=fixture();let reads=0;const inherited=["system.speed"];Object.setPrototypeOf(inherited,Object.create(Array.prototype,{some:{get(){reads++;return()=>false;}}}));
+  for(const paths of [Array(1),Object.assign(["system.speed"],{futureMeaning:true}),inherited])assert.throws(()=>foundryReceiptStore({journalDocument,resolve:()=>actor,pathsByTarget:{actor:paths}}));
+  const configuration={};Object.defineProperty(configuration,"actor",{enumerable:true,get(){reads++;return["system.speed"];}});assert.throws(()=>foundryReceiptStore({journalDocument,resolve:()=>actor,pathsByTarget:configuration}));assert.equal(reads,0);assert.equal(journalDocument.writes.length,0);assert.equal(actor.writes.length,0);
+});
+
+test("P0 receipt prototype methods cannot execute during admission",async()=>{
+  const {store,actor}=fixture();let reads=0;const receipts=["earlier-effect"];Object.setPrototypeOf(receipts,Object.create(Array.prototype,{some:{get(){reads++;return()=>false;}}}));actor.flags.p0EffectReceipts=receipts;
+  await assert.rejects(store.read("actor"));await assert.rejects(store.write("actor",{"system.turnState.spent":1},"new-effect"));assert.equal(reads,0);assert.equal(actor.writes.length,0);assert.equal(actor.flags.p0EffectReceipts,receipts);
+});

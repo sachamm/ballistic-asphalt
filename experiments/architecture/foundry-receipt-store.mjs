@@ -10,6 +10,8 @@ function field(data,path) {return path.split(".").reduce((value,key)=>value&&Obj
 
 export function foundryReceiptStore({journalDocument,resolve,pathsByTarget}) {
   if(typeof resolve!=="function"||!journalDocument?.update)throw new TypeError("An isolated journal and document resolver are required.");
+  if(!pathsByTarget||Object.getPrototypeOf(pathsByTarget)!==Object.prototype)throw new TypeError("An explicit plain target/path dictionary is required.");
+  canonical(pathsByTarget);
   const targets=new Map(Object.entries(pathsByTarget).map(([target,paths])=>{
     if(!Array.isArray(paths)||!paths.length||new Set(paths).size!==paths.length||paths.some(path=>typeof path!=="string"||!path.split(".").every(key=>/^[A-Za-z][A-Za-z0-9]*$/.test(key)&&!["constructor","prototype"].includes(key))||path.startsWith("flags.")||path==="flags"))throw new TypeError("The experiment requires unique non-flag scalar paths.");
     return [target,[...paths]];
@@ -27,6 +29,7 @@ export function foundryReceiptStore({journalDocument,resolve,pathsByTarget}) {
   function receiptsFor(document) {
     const receipts=document.getFlag(scope,receiptKey);
     if(receipts===undefined)return [];
+    try{canonical(receipts);}catch{throw new Error("Invalid experiment receipts; inspect instead of replaying.");}
     if(!Array.isArray(receipts)||receipts.some(id=>typeof id!=="string"||!id)||new Set(receipts).size!==receipts.length)throw new Error("Invalid experiment receipts; inspect instead of replaying.");
     return receipts;
   }
