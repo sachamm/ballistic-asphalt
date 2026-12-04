@@ -6,7 +6,7 @@
   <p class="ba-profile">{{localize profileLabel}}</p>
   {{#if combatActor}}<section class="ba-panel" aria-labelledby="{{actionStatusHeadingId}}">
     <h2 id="{{actionStatusHeadingId}}">Last gameplay request</h2>
-    <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true"></p>
+    <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true">{{actionStatusText}}</p>
     <button type="button" data-action="viewActionReport" disabled>Open this request's Chat report</button>
     <p>This tracks your last request from this open sheet. Closing does not cancel an action already being saved or sent. Check Chat after reopening.</p>
   </section>{{/if}}

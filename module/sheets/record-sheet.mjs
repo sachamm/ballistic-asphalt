@@ -683,6 +683,7 @@ function recordSheet(Base) {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
+        actionStatusText:this._actionFeedbackView().text,
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
