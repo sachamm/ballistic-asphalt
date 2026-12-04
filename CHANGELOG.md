@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count rapid braking as the phase's maneuver and retain its effective difficulty
+  for the driver firing modifier, including weather and working ABS.
 - Correct new crash follow-ups: totals 9–10 retain the minor fishtail, table-two
   firing prohibitions survive follow-up rolls, and new severe skids include the
   minor follow-up's additional 5 mph slowdown. Preserve historical queued values.

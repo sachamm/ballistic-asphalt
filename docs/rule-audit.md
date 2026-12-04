@@ -29,6 +29,9 @@ Physical printing reconciliation remains open.
 | `collision.temporary-speed` | Original speed and own/opposing vehicle mass modifiers; table factor followed by rounding upward to five mph. | All 484 p. 21 factors independently approved. Six approximation errors corrected; modifiers outside the printed matrix require adjudication. Full post-impact procedures remain open. |
 | `handling.crash-classification` | Crash table, actual 2d6, effective difficulty, speed modifier, skill and entitled extra modifiers. | Selected p. 17–18 numeric bands independently checked; low table-two totals and geometric representation remain qualified. |
 | `handling.crash-followup` | Named initial/follow-up outcomes, remaining-turn fire restriction and subsequent movement allowance. | Minor fishtail classification, surviving table-two fire prohibition and severe-to-minor slowdown corrected for new outcomes; full timing/interrupt/worst-result handling remains open. |
+| `movement.braking-difficulty` | Declared speed reduction; printed difficulty and per-tire damage before special equipment. | All printed 15–45 mph amounts and normal 0/5/10 samples independently approved. Fractional unprinted amounts and special devices remain separate. |
+| `movement.braking-declaration` | One declaration per turn at phase start; original-speed control, immediate new speed and rapid-braking maneuver use. | Maneuver-slot omission corrected; physical crash timing is qualified separately. |
+| `combat.single-braking-maneuver-modifier` | One rapid-braking event, effective weather/oil/ABS difficulty and the driver firing in the same phase. | Single-event driver contribution independently approved; multiple-event aggregation and gunner treatment remain open. |
 
 The original numeric fixture is `tests/fixtures/classic-2014-motion.mjs`.
 `tests/classic-motion-oracle.test.mjs` is separate from the alpha-characterization
@@ -154,3 +157,45 @@ no repeated tire damage and the firing prohibition retained. That queue is an
 explicit fixed-input continuation probe, not ordinary-play evidence. Original
 records, pose and encounter state were restored. Raw task evidence:
 `crash-live-results.json`.
+
+## Braking and declaration bookkeeping
+
+The source reviewer approved all printed 15–45 mph difficulty/tire expressions
+and normal 0/5/10 samples from pp. 8–9. Numeric braking required no correction.
+Rapid braking counts as the phase's maneuver (p. 14) and its effective difficulty
+contributes to the driver's firing modifier (p. 27). The service previously
+omitted both pieces of bookkeeping. It now records current phase, normalized
+spending, maneuver use and effective difficulty in the existing handling update.
+Normal braking is unchanged. Prior-phase spending/difficulty cannot carry into
+the new declaration, and weather/oil/working ABS adjustments are counted once.
+
+The original-speed control probe uses 50 → 35 mph and initial handling −4. After
+D1, handling is −5: the original 50 mph threshold is four, while 35 mph needs
+three. The fixed three therefore loses control only under the original speed.
+The resulting fixed crash total is five. This replaces an initial 90 → 75 probe
+whose speed bands did not distinguish the behavior; original-speed control was
+already implemented correctly.
+
+Independent source review rejected an initial author assumption that physical
+braking crashes must resolve immediately. P. 8 places Crash Table handling in the
+declaration phase, while p. 17 places physical effects in the next moving phase;
+classification now versus physical application later is plausible. The physical
+exception, especially braking to zero, remains unresolved. No `notBefore` behavior
+was changed. Its retained test is labeled legacy characterization.
+
+Another adjacent-source conflict remains: p. 27 singles out the driver for the
+firing penalty, while p. 11 broadly addresses vehicle weapons. The existing
+all-crew projection is retained without a gunner-conformance claim. Multiple
+hazard/maneuver aggregation also needs a separate contract. An authenticated
+publisher erratum resolving either interpretation has not been established.
+
+Selected interactions were independently checked: a single 15 mph brake gives
+driver maneuver modifiers −1 on dry pavement, −3 in heavy rain, and −2 in heavy
+rain with working ABS. These are the maneuver component; visibility is separate.
+Engineering review passed 320 focused tests. Actual Foundry 14.370 produced those
+three components, rejected an additional bend without moving its counter, and
+reset a prior phase's two inches/D3 to zero inches/D1 in a later declaration.
+The probes used an explicitly prepared firing lane, actual shot rolls and a GM
+movement waiver; they are not ordinary-play or full braking-procedure acceptance.
+Source records, equipment, pilot, pose and encounter state were restored. Raw task
+evidence: `braking-live-results.json`.

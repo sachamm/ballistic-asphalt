@@ -119,3 +119,14 @@ queue preservation; 322 focused tests passed independently. Actual-roll and
 fixed-queue probes passed in Foundry 14.370, with their distinction recorded in
 [the audit](../rule-audit.md#selected-crash-outcomes). Worst-result, interrupt and
 full geometry/recovery certification remain open.
+
+## Braking bookkeeping review
+
+Source review approved printed braking values, declaration/control facts and
+single-driver firing contributions. It rejected the proposed immediate physical
+crash exception, identified the p. 11/p. 27 gunner ambiguity, and improved the
+original-speed probe so its two thresholds differ. Those interpretation domains
+stay open; the existing behaviors were retained. Engineering review approved the
+effective-difficulty/maneuver bookkeeping and prior-phase reset, independently
+passing 320 tests. Actual dry/rain/ABS driver modifiers and the phase reset passed
+in the disposable runtime. See [the audit](../rule-audit.md#braking-and-declaration-bookkeeping).

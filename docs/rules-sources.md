@@ -33,6 +33,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Procedure | Pages | Original implementation | Behavioral checks |
 | --- | --- | --- | --- |
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
+| Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
 | Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
@@ -71,6 +72,13 @@ skid's minor follow-up slowdown. Existing queued states retain their recorded
 values. Geometry, timing, worst-result retention and roll/vault continuation
 remain separately unverified; the alpha's 15-degree-per-square convention is not
 certified as the exact source geometry.
+
+The [braking audit](rule-audit.md#braking-and-declaration-bookkeeping) confirms
+printed difficulties/tire expressions and original-speed control. Rapid braking
+now consumes the phase's maneuver and records effective difficulty once for the
+existing firing ledger. The single-driver contribution is checked on dry roads,
+in heavy rain and with working ABS. Physical crash timing and gunner treatment
+remain source-interpretation domains; this correction changes neither.
 
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
 for both preview and commit, including the same allowance, order, surface,

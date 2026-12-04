@@ -335,6 +335,12 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const controlRoll=requirement.target>0&&requirement.target<7?(await roll("1d6")).total:undefined;
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
+  if(braking) {
+    // Rapid braking is this phase's maneuver, even when control is retained.
+    // Persist the effective D once, including weather/oil and working ABS.
+    const local=localState(actor,state);
+    Object.assign(update,{"system.turnState.phase":phaseKey(state),"system.turnState.spent":local.spent,"system.turnState.maneuvered":true,"system.turnState.maneuver":Math.max(local.maneuver??0,difficulty)});
+  }
   let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
