@@ -4059,9 +4059,34 @@
         "Final-hit classification, paired-wheel representation, active suspension, family corners and no-repeat/stacking of class penalties need complete contracts; the listed final-damage causes themselves are explicit."
       ],
       "contractStatus": "pending-complete-contract",
-      "implementationStatus": "not-mapped",
-      "behavioralEvidence": [],
-      "workflowEvidence": [],
+      "implementationStatus": "partially-mapped",
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-tire-loss-oracle.test.mjs",
+          "scope": "Fourteen independently checked static states and ten single-loss transitions; cross-page active-pair derivations, no new immobilization/batch/timing approval.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/paired-wheel-gameplay.test.mjs",
+          "scope": "Seven adapter regressions for first/second losses, present-state recalculation, restoration, equipment changes, preserved old HC and a final enemy hit.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "paired-wheel-loss",
+          "scope": "Exact43d577a archive: two stationary on-road six-wheel car cases, four native GM loss commands, owner synchronization/reconnect, two rejected requests and legacy-value/recalculation probes.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay.",
+          "externalArtifacts": [
+            "paired-wheel-live-43d577a-results.json",
+            "internal-43d577a-install.json"
+          ]
+        }
+      ],
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
         "status": "bounded-locator-and-content-review",
@@ -4073,7 +4098,24 @@
         "handling.status-and-recovery",
         "handling.crash-classification"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "implementationRefs": [
+        {
+          "path": "module/rules/tires.mjs",
+          "scope": "One per-corner tire/wheel penalty; first paired-wheel penalty and working-active D6 substitution, with unchanged separate state classifications.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Existing tire update and absolute recalculation adapters consume the corrected coefficient; current-state delta versus explicit normalization is separately bounded.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "path": "module/services/equipment.mjs",
+          "scope": "Existing equipment delta uses the corrected ordinary/active coefficients; the checked toggle example is an on-road car without other modifiers/caps.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        }
+      ]
     },
     {
       "id": "terrain.road-condition-modifiers",
@@ -19443,9 +19485,34 @@
         "Wheel versus tire-loss identity, multiple losses, simultaneous hazards, current versus maximum HC, power/lifecycle and terrain timing need contracts."
       ],
       "contractStatus": "pending-complete-contract",
-      "implementationStatus": "not-mapped",
-      "behavioralEvidence": [],
-      "workflowEvidence": [],
+      "implementationStatus": "partially-mapped",
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-tire-loss-oracle.test.mjs",
+          "scope": "Fourteen independently checked static states and ten single-loss transitions; cross-page active-pair derivations, no new immobilization/batch/timing approval.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/paired-wheel-gameplay.test.mjs",
+          "scope": "Seven adapter regressions for first/second losses, present-state recalculation, restoration, equipment changes, preserved old HC and a final enemy hit.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "paired-wheel-loss",
+          "scope": "Exact43d577a archive: two stationary on-road six-wheel car cases, four native GM loss commands, owner synchronization/reconnect, two rejected requests and legacy-value/recalculation probes.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay.",
+          "externalArtifacts": [
+            "paired-wheel-live-43d577a-results.json",
+            "internal-43d577a-install.json"
+          ]
+        }
+      ],
       "enumerationReview": {
         "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
@@ -19458,7 +19525,24 @@
         "handling.hazard-classification",
         "terrain.offroad-handling-class"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "implementationRefs": [
+        {
+          "path": "module/rules/tires.mjs",
+          "scope": "One per-corner tire/wheel penalty; first paired-wheel penalty and working-active D6 substitution, with unchanged separate state classifications.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "path": "module/services/gameplay.mjs",
+          "scope": "Existing tire update and absolute recalculation adapters consume the corrected coefficient; current-state delta versus explicit normalization is separately bounded.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        },
+        {
+          "path": "module/services/equipment.mjs",
+          "scope": "Existing equipment delta uses the corrected ordinary/active coefficients; the checked toggle example is an on-road car without other modifiers/caps.",
+          "limits": "Selected paired-corner coefficient and active single-loss hazard only. Full family/equipment eligibility, timing, batch multiplicity, immobilization, repairs, migration and complete procedure remain unverified; no historical roll replay."
+        }
+      ]
     },
     {
       "id": "equipment.antilock-brakes",

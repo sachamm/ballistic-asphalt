@@ -913,3 +913,29 @@ The source passes 714 automated tests, required source checks, installed-core
 validation and the external-prose check. No new rules outcomes, complete movement
 contract, full cockpit, P2 recovery, private delivery, human/AT result or release
 approval is inferred from this increment.
+
+## Paired-wheel penalty correction
+
+The source reviewer independently checked original pages 9, 15 and 59 and the
+selected source checksum. Fourteen static cases and ten single-loss transitions
+were approved before production changed. Paired active cases/totals are cross-page
+derivations; active suspension's separate on-road bonus is outside the loss
+coefficient. The original code failed ten expectations and seven adapter cases;
+the external pre-change records remain separate.
+
+Code `43d577a` changes only per-corner penalty precedence and active new-wheel D6
+selection. Both source and engineering reviewers approved those bounds. The
+separate bare/all-wheels-lost/immobilization and direct-status-loss expressions
+remain unchanged without new complete source approval. Engineering checked
+equipment toggles and no-repeat deltas, and the distinction between unchanged
+stored HC and absolute explicit/initialized-start recalculation. The current
+source passes 745 tests, required source/core and external-prose checks.
+
+The exact 92-file archive was installed and tested with native GM wheel controls,
+owner synchronization/reconnect, repeated/forbidden-request rejection and an old
+HC/recalculation probe. See [the bounded audit](../rule-audit.md#paired-wheel-loss).
+Only the existing wheel-loss and active-suspension records gain scoped partial
+mapping/evidence, bringing the worksheet to sixteen partial mappings among 356
+unfrozen candidates. Four typed obligations and all complete contracts remain
+open. No source percentage, full timing/batching/immobilization, general migration,
+human/AT result, Classic profile availability or release approval is inferred.

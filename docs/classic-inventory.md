@@ -146,7 +146,7 @@ gas-burner extinguisher category; review also removed a spurious oil-threshold
 uncertainty. At enumeration signoff the additions and amendment were unmapped with pending
 contracts and empty behavioral/workflow evidence. The later selected extinguisher
 fire-source correction adds a bounded partial mapping and evidence links, bringing
-the current partial-mapping count to fourteen. The hand-weapon representation identifies
+the then-current partial-mapping count to fourteen. The hand-weapon representation identifies
 nineteen entries but records only selected ordinary values; full numeric fixtures,
 catalogue assessment, complete chapter/book enumeration and runtime verification
 remain open.
@@ -211,6 +211,14 @@ references rather than a verified prerequisite graph. Four typed obligations
 remain open, alongside grouping and completeness review. These are known questions
 within this partial pass, not the total missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
+
+The later selected paired-wheel coefficient/active-hazard correction adds two
+bounded partial mappings, for sixteen total. Its fourteen static expectations,
+ten single-loss transitions, seven adapter regressions and native archive cases
+do not certify full wheel-loss or active-equipment procedures. Timing, batch and
+immobilization counting remain open, as do full eligibility and stored-HC migration.
+See [the exact scope](rule-audit.md#paired-wheel-loss). No identity or denominator
+changed with these evidence links.
 
 The worksheet explicitly retains the unresolved curb discrepancy: PDF 15 lists
 curb contact as D3 while PDF 62 gives D1 for its described high curb. No precedence

@@ -666,4 +666,37 @@ refresh leaves that value alone. Explicit build/recalculation and initialized
 encounter startup recompute absolute present HC; repeated recalculation does not
 subtract again. Uninitialized legacy records remain outside startup normalization.
 This boundary requires GM review, and is not a complete migration or timing claim.
-Actual-archive workflow verification remains pending for this code increment.
+
+Exact commit `43d577a` was packaged with 92 runtime/notice files and matching
+corresponding source, then installed with every file byte-checked:
+
+- System SHA-256: `5c6fc17cd609ef450b8e4e45a2da8b5af849dbf514be2f53a131f5adb39fcc09`.
+- Source SHA-256: `6c7be062633fe8a5eec3b75868117acf6e6484a71831dc21cf0ad42215c96ff5`.
+
+Actual Foundry 14.370 / Chromium 159.0.8154.6 at 1280 × 900 used two stationary
+on-road six-wheel cars. Native GM Start supplied actual setup reflex rolls;
+the measured four wheel-loss commands required no additional dice at zero speed's
+safe control cells. Ordinary HC went three to zero on the first paired-wheel loss,
+then stayed zero on the second. Active HC went four to two, then stayed two. The
+first handling-status change was the actual baseline minus D2/D6 respectively,
+without inventing an unconditional control die. Actor-state readback on the owner
+client matched, and identified player reconnect retained both cases.
+
+A repeated GM loss and a non-GM wheel request failed with zero additional
+measured Actor/Item/Token writes or dice; their failed chat receipts still persist.
+A deliberately seeded HC of three, representing an undercharge or GM adjustment,
+survived reload with one wheel missing and its mate intact. Two native explicit
+recalculations then produced HC zero both times, preserving wheel/tire state.
+This verifies the stated current-value boundary, without proving a general
+migration or certifying all timing. The GM's original-Actor snapshot comparison
+found no changes. Both clients confirmed the restored encounter, active/viewed
+scene and pause state, with probe Actors/scenes removed.
+
+External artifacts: `paired-wheel-live.cjs`,
+`paired-wheel-live-43d577a-results.json`, the separately retained basic run and
+`internal-43d577a-install.json`. Independent source review approved the selected
+fixture/policy and checked the native claim limits; independent engineering review
+recomputed both hashes, all installed bytes and the native traces. The seeded
+legacy case is current-state characterization, not an observed old-world migration.
+These observations do not certify moving-vehicle crash dice, complete paired
+immobilization, batch hazards, recovery, all equipment/family workflows or AT.

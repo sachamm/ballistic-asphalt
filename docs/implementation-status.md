@@ -25,11 +25,11 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 714 tests plus source, installed
+GM/player regressions. The current source passes 745 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
-The worksheet contains 356 unfrozen candidates and fourteen partial mappings.
+The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The independently reviewed reconciliation extends selected source facts in 26
 existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.
@@ -41,6 +41,12 @@ The preceding pass added 22 accessory candidates and extended two records; earli
 ramplate contact evidence was not promoted to new construction/lifecycle coverage.
 These are enumeration obligations, not an implemented-procedure count or a Classic
 coverage percentage.
+
+The selected [paired-wheel correction](rule-audit.md#paired-wheel-loss) adds bounded
+partial mappings for wheel loss and active suspension. Source-derived expectations,
+adapter regressions and exact-archive native/reconnect checks cover the corrected
+coefficient and active hazard. Timing, batching, immobilization and historical
+migration remain separate; the complete contracts and Classic profile stay open.
 
 ## Completion accounting
 
