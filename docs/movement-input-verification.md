@@ -3,7 +3,9 @@
 The [sheet contract](movement-inputs.md) adds per-kind numeric admission,
 preserves unused drafts and supplies attempt-scoped Preview errors. It changes
 no rule, service planner, persisted model or direct API checks. The existing
-integer-pixel preview/persistence discrepancy below remains a P0 issue.
+integer-pixel discrepancy below was recorded at that archive. A later
+[scalar projection correction](token-position-verification.md) addresses the
+unconstrained ordinary Move case; general native geometry parity remains open.
 
 ## Identified source and checks
 
@@ -86,6 +88,11 @@ The pure path/contact calculations still use the continuous endpoint. P0 must
 normalize before final path/contact/hazard checks and test the resulting adapter
 seam; merely rounding displayed text would not resolve that gap. The UI increment
 does not alter this existing backend behavior or close the parity gate.
+
+The later [projection increment](token-position-verification.md) normalizes the
+ordinary Move endpoint before path/contact/oil checks and corrects all eight
+identified native controls. This preserves the historical observations above;
+walls, bounds, regions and other native update constraints remain a separate gap.
 
 ## Held handlers, rendering and fallback
 

@@ -98,9 +98,13 @@ field admission, preserve inactive drafts and provide local attempt-bound Previe
 errors without replacing another sheet's graphic or gameplay history. Exact-archive
 guards, healthy controls, held handlers, seeded long-help/note rendering, unavailable
 presentation fallbacks and shared regressions have bounded evidence. Native controls
-also expose the existing integer-pixel saved-position gap: three fractional cases
-match native serialization but not exact continuous preview poses. This remains a
-P0 geometry/contact/hazard issue; no exact parity or P3 completion is inferred.
+also exposed the integer-pixel saved-position gap. The later
+[scalar projection increment](token-position-verification.md) corrects those
+fractional endpoints before ordinary Move path/contact/oil checks, with bounded
+native controls and retained projected-input browser measurements. Native
+wall/bounds/region constraints, animation-on parity, other movement paths and
+geometry changes across awaits remain P0 work; no general parity or P3 completion
+is inferred.
 
 The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
 clarifies at-most-one optional declaration and required Table 1 classification

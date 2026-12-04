@@ -1483,3 +1483,32 @@ original handler completion, seeded text/ring/scroll behavior, notification stag
 shared replays and cleanups, and approved only the stated UI increment. The native
 road-latch preparation failure and exact-parity failure remain separately retained.
 No complete cockpit, AT/human, source fidelity, fencing or recovery claim follows.
+
+## Scalar Token endpoint projection
+
+Independent engineering/motion source review approved the bounded projection
+seam: capture a serializable pixel policy from saved geometry, project the
+endpoint before path/contact/oil calculation, verify native scalar cleaning and
+validation, then write the prepared patch. Review found two admission gaps:
+validation-only field constraints and tiny negative angles that clean to 360 and
+then 0. Both now reject before effects, with focused and installed-core checks.
+Declared expenditure and base maneuver formulas remain unchanged; 39 new tests
+bring the suite to 1,393. Historical unprojected inputs retain version 1 behavior.
+
+The [identified archive evidence](../token-position-verification.md) records eight
+exact owner UI endpoints, four GM geometry controls, two native contact-boundary
+cases and an oil-boundary calculation. The contact introduced by rounding rejects
+with zero writes/dice. All four projected-input benchmark groups retain complete
+JSON and 5,600 raw samples; the largest pure p95 is 7.6 ms at 48/400. Inherited
+movement UI guards, held handlers and focused error/note renders pass, with both
+client baselines restored. Invalid initial test Drawings remain as diagnostics,
+not passing evidence.
+
+Independent engineering and motion artifact review matched 101 runtime files, 303 source entries
+(282 files), installed/worktree/archive bytes and all recorded hashes. It replayed
+the native contact/oil calculations and all four benchmark input/output pairs,
+checked source fixture membership and native Token association, recomputed every
+sample p50/p95 and all 404 served-file hashes, and matched the evidence table.
+Scalar approval does not certify Foundry wall/bounds/region/history constraints,
+animation-on parity, other movement paths, geometry races, source oracles,
+privacy, recovery or complete P0/P3 gates.
