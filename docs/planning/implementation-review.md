@@ -1512,3 +1512,36 @@ sample p50/p95 and all 404 served-file hashes, and matched the evidence table.
 Scalar approval does not certify Foundry wall/bounds/region/history constraints,
 animation-on parity, other movement paths, geometry races, source oracles,
 privacy, recovery or complete P0/P3 gates.
+
+## Saved source geometry consumption checkpoints
+
+Independent engineering and motion review approved the bounded saved-geometry
+checkpoints, with 50 new focused cases and 1,443 passing tests. The same captured
+primitives feed pose/pixel projection; preparation and ordinary Move/Preview
+consumers compare them after their awaits. Fresh captures after handling refresh
+remain allowed. Pure formulas and normalized snapshot shape are unchanged; this
+does not assert equal IDs or collection ordering across separate benchmark runs.
+
+The [identified archive record](../movement-geometry-verification.md) reproduces an
+actual owner request on `d99a8e1` overwriting an acknowledged X=250 with stale
+X=150 after final gathering. The new archive rejects 14 direct GM Move cases,
+two owner requests and two Preview cases with unchanged post-injection fixture
+snapshots and zero observed post-release writes/dice. Early Move has no prior
+resolver writes; final Move already has one derived handling write. Two healthy
+GM/owner requests and both original cleanups pass. Existing Preview generation
+invalidation already supplied a veto; earlier geometry rejection is not a new
+native Preview capability.
+
+Independent native artifact review matched all 101 runtime and 306 source entries
+(285 files), raw/archive hashes, held-promise/terminal-owner-message completion,
+prior/injected/post-release attribution and cleanup. Native coverage is seven
+mutable geometry fields at gather boundaries; scene identity and consumer-return
+boundaries are focused-adapter evidence only. The full projection regression and
+fresh four-group/5,600-sample benchmark also pass independent engineering and
+motion artifact review. Both replayed the contact/oil inputs and four retained
+version 2 plans, recomputed all sample ranks, table cells and 404 served hashes,
+and verified controls/render counts/cleanups. All 42 pure rule modules are
+unchanged; cross-archive raw input bytes differ in IDs/order as expected.
+No complete read set, change/revert detection, geometry fencing during
+Actor writes, native constraint handling, atomicity, recovery, source conformance
+or full P0/P3 gate is inferred.

@@ -103,8 +103,12 @@ also exposed the integer-pixel saved-position gap. The later
 fractional endpoints before ordinary Move path/contact/oil checks, with bounded
 native controls and retained projected-input browser measurements. Native
 wall/bounds/region constraints, animation-on parity, other movement paths and
-geometry changes across awaits remain P0 work; no general parity or P3 completion
-is inferred.
+geometry changes during writes remain P0 work; no general parity or P3 completion
+is inferred. [Source geometry checkpoints](movement-geometry-verification.md)
+now reject changed source position/dimensions/grid after gathering and at ordinary
+Move/Preview consumption boundaries. The old acknowledged-position overwrite is
+reproduced and blocked at those checkpoints, without claiming a complete read set
+or atomic execution.
 
 The bounded [braking-classification reread](rule-audit.md#braking-and-declaration-bookkeeping)
 clarifies at-most-one optional declaration and required Table 1 classification

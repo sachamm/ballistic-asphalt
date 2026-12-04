@@ -1,5 +1,9 @@
 # P0 browser movement measurement
 
+The [source geometry checkpoint rerun](movement-geometry-verification.md#projection-regression-and-current-performance)
+records archive `dcd9fe6` after adding saved-geometry reads, with the same four
+groups, complete retained inputs and 5,600 samples.
+
 The later [Token scalar projection run](token-position-verification.md#projected-input-browser-benchmark)
 records archive `d99a8e1`, full version 2 projected inputs and 5,600 raw samples.
 It retains the same warm-document/public-fixture timing boundaries below.
