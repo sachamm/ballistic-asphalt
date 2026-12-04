@@ -4,7 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
-import {ATTACK_NUMBERS,attackNumberKeys,attackNumberError} from "./attack-inputs.mjs";
+import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels} from "./attack-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -105,10 +105,11 @@ function personalItemGroups(document) {
     ...(!suit&&!uses&&!data.vestArmored&&gear&&STATUS_KINDS.includes(data.kind)?[]:[{label:resourceLabel,rows:suit?[["thermalExposure.turns","Cumulative environmental fire turns","number",0,1]]:resourceRows(resourcePath)}])];
 }
 function personalEquipmentRows(document) {
-  return document.items.filter(item=>item.system.personal).map(item=>{
+  const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows);
+  return rows.map(item=>{
     const data=item.system,vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
     const resource=data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
-    return {id:item.id,name:item.name,grenade:data.kind==="personalGrenade",visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam,ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
+    return {id:item.id,name:item.name,grenade:data.kind==="personalGrenade",grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam,ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       spares:document.items.filter(clip=>!clip.system.storedIn&&["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===data.personalProfile&&clip.system.ammunition.value>0).map(clip=>({value:clip.id,label:`${clip.name} · ${clip.system.ammunition.value} rounds`}))};
   });
 }
@@ -443,10 +444,11 @@ function recordSheet(Base) {
       if(view.uuid&&this._sourceErrorKind==="source-unavailable"){this._sourceError=undefined;this._sourceErrorKind=undefined;}
       return {...view,invalid:Boolean(this._sourceError),status:this._sourceError&&this._sourceError!==view.status?`${this._sourceError} ${view.status}`:view.status};
     }
-    _requireSourceCounter(expectedUuid) {
+    _requireSourceCounter(expectedUuid,{request}={}) {
+      if(request&&this._lastActionRequest!==request)return requireSceneSource(this._sceneSourceState(),expectedUuid);
       this._sourceError=undefined;this._sourceErrorKind=undefined;
       try{const uuid=requireSceneSource(this._sceneSourceState(),expectedUuid);this._refreshSceneSources();return uuid;}
-      catch(error){this._sourceError=error.message;this._sourceErrorKind=error.code;this._refreshSceneSources();if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter unavailable. Choose a counter and preview again.",{origin:this.id});this._refreshMovementPreview();const select=this.element?.querySelector("[data-scene-source]");(select&&!select.disabled?select:this.element?.querySelector("[data-scene-source-status]"))?.focus();throw error;}
+      catch(error){this._sourceError=error.message;this._sourceErrorKind=error.code;this._refreshSceneSources();if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter unavailable. Choose a counter and preview again.",{origin:this.id});this._refreshMovementPreview();if(!request){const select=this.element?.querySelector("[data-scene-source]");this._focusErrorControl(select&&!select.disabled?select:this.element?.querySelector("[data-scene-source-status]"));}throw error;}
     }
 
     _movementPreviewText() {
@@ -551,7 +553,7 @@ function recordSheet(Base) {
       const report=request?.messageId?actionReportView(request.reportDeleted?null:game.messages?.get(request.messageId),request):{status:request?.stage,canOpen:false};
       return {...report,text:actionFeedbackText(request,report.status)+(this._actionReportOpenError?" The report could not be opened here. Use Chat to inspect it.":"")};
     }
-    _attackErrorView() {return this.isEditable&&this._rulesSupported!==false?Object.fromEntries(this._attackInputErrors??[]):{};}
+    _attackErrorView() {if(!this.isEditable||this._rulesSupported===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return {};try{validateRulesContext(this.document?.system?.rules);}catch{return {};}return Object.fromEntries(this._attackInputErrors??[]);}
     _refreshAttackErrors() {
       const errors=this._attackErrorView();
       for(const [key]of Object.entries(ATTACK_NUMBERS)) {
@@ -572,29 +574,59 @@ function recordSheet(Base) {
           if(event.target.validity.badInput)this._attackBadInputs.add(key);else this._attackBadInputs.delete(key);
         }
         else if(["targetType","personalTarget"].includes(key)) {
-          for(const field of Object.keys(ATTACK_NUMBERS))if(field.startsWith("personal")===key.startsWith("personal"))this._attackInputErrors?.delete(field);
+          for(const field of attackNumberGroup(key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
         } else return;
         this._controlValues??=new Map();this._controlValues.set(key,event.target.value);
         this._recordSelection=null;
         this._refreshAttackErrors();
       },options);
     }
-    _validateAttackInputs(action,payload) {
-      if(!["attack","personalAttack"].includes(action))return;
+    _validateAttackInputs(action,payload,{request}={}) {
+      const group=attackNumberGroup(action);if(!group.length)return;
       this._attackInputErrors??=new Map();
       this._attackBadInputs??=new Set();
-      for(const key of Object.keys(ATTACK_NUMBERS))if(key.startsWith("personal")===(action==="personalAttack"))this._attackInputErrors.delete(key);
-      const hasAim=action==="personalAttack"||this._usesSceneTarget("attack",{...payload,targetType:"body"});
+      for(const key of group)this._attackInputErrors.delete(key);
+      const hasAim=action==="personalAttack"||action==="attack"&&this._usesSceneTarget("attack",{...payload,targetType:"body"});
       let first;
       for(const key of attackNumberKeys(action,{targetType:payload.targetType,hasAim})) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
         const message=attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)});
-        if(message){this._attackInputErrors.set(key,message);first??={input,message};}
+        if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
       this._refreshAttackErrors();
-      if(first){first.input.focus();throw new Error(first.message);}
+      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer"].includes(action)){Object.assign(error,{code:"grenade-input",field:first.key});if(!request)this._focusErrorControl(first.input);}else first.input.focus();throw error;}
     }
+    _focusErrorControl(target) {
+      if(!target||target.isConnected===false||target.matches?.(":disabled"))return false;
+      try {
+        for(let node=target.parentElement;node&&node!==this.element;node=node.parentElement)if(node.tagName==="DETAILS"){node.open=true;const key=node.querySelector?.("summary")?.textContent;if(key){this._detailsState??=new Map();this._detailsState.set(key,true);}}
+        const style=target.ownerDocument?.defaultView?.getComputedStyle(target),rects=target.getClientRects?.();
+        if(target.hidden||style?.display==="none"||style?.visibility==="hidden"||style&&Number(style.opacity)===0||rects&&!rects.length)return false;
+        target.focus({preventScroll:true});target.scrollIntoView?.({block:"nearest"});
+        return this.element?.ownerDocument?.activeElement===target;
+      }catch{return false;}
+    }
+    _presentActionError(request,action,error) {
+      if(this._lastActionRequest!==request||!this.rendered||this._closing||!this.isEditable||this._rulesSupported===false||!this.element||this.element.isConnected===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return false;
+      try{validateRulesContext(this.document?.system?.rules);}catch{return false;}
+      let input,notice,target;
+      if(this._usesSceneSource(action)&&["source-unavailable","source-changed"].includes(error.code)&&this._sourceErrorKind===error.code&&this._sourceError===error.message){
+        input=this.element.querySelector("[data-scene-source]");notice=this.element.querySelector("[data-scene-source-status]");target=input?.matches?.(":disabled")||input?.disabled?notice:input;
+        if(!notice?.textContent.includes(error.message))return false;
+      }else if(["throwGrenade","setGrenadeTimer"].includes(action)&&error.code==="grenade-input"&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
+        input=this.element.querySelector(`[data-input="${error.field}"]`);notice=this.element.querySelector(`[data-attack-error="${error.field}"]`);target=input;
+        if(notice?.textContent!==error.message)return false;
+      }else return false;
+      if(!input||!notice||input.isConnected===false||notice.isConnected===false||input.getAttribute?.("aria-invalid")!=="true"||!input.getAttribute?.("aria-describedby")?.split(/\s+/).includes(notice.id))return false;
+      if(!this._focusErrorControl(target))return false;
+      for(const node of [target,notice]){
+        const style=node.ownerDocument?.defaultView?.getComputedStyle(node),rects=node.getClientRects?.();
+        if(node.hidden||style?.display==="none"||style?.visibility==="hidden"||style&&Number(style.opacity)===0||rects&&!rects.length)return false;
+      }
+      return true;
+    }
+
     _refreshActionFeedback() {
       const status=this.element?.querySelector("[data-action-status]");if(!status)return;
       const view=this._actionFeedbackView(),button=this.element.querySelector('[data-action="viewActionReport"]');
@@ -735,15 +767,15 @@ function recordSheet(Base) {
       this._refreshActionFeedback();
       let creating=false;
       try {
-        this._validateAttackInputs(action,payload);
-        const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter():undefined;
+        this._validateAttackInputs(action,payload,{request});
+        const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter(undefined,{request}):undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         request.stage="saving";if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         await this.submit();
-        if(needsSource)this._requireSourceCounter(source);
+        if(needsSource)this._requireSourceCounter(source,{request});
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
         const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
@@ -753,7 +785,7 @@ function recordSheet(Base) {
         request.messageId=message?.id;request.stage="unconfirmed";
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
-      catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();if(creating||!this._usesSceneSource(action)||this._sourceErrorKind!==error.code||!["source-unavailable","source-changed"].includes(error.code))ui.notifications.error(error.message);}
+      catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();if(creating||!this._presentActionError(request,action,error))ui.notifications.error(error.message);}
     }
 
     async _prepareContext(options) {
@@ -783,6 +815,7 @@ function recordSheet(Base) {
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
+        grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),

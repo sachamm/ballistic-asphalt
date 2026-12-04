@@ -6,13 +6,27 @@ export const ATTACK_NUMBERS={
   groundX:{label:"Ground X (tabletop inches)"},
   groundY:{label:"Ground Y (tabletop inches)"},
   personalModifier:{label:"Personal attack modifier",blankZero:true},
-  personalTire:{label:"Personal target tire"}
+  personalTire:{label:"Personal target tire"},
+  grenadeX:{label:"Grenade target X (tabletop inches)"},
+  grenadeY:{label:"Grenade target Y (tabletop inches)"},
+  grenadeModifier:{label:"Grenade modifier",blankZero:true},
+  grenadeDelay:{label:"Grenade timer (seconds)"}
 };
 
+const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"]};
+export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
+
 export function attackNumberKeys(action,{targetType,hasAim=true}={}) {
+  if(["throwGrenade","setGrenadeTimer"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];
   return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:[])];
+}
+
+export function grenadeActionLabels(items) {
+  const grenades=items.filter(item=>item.system.kind==="personalGrenade").map(item=>({id:item.id,name:String(item.name??"").replace(/\s+/g," ").trim()||"Unnamed grenade"})),totals=new Map(),seen=new Map();
+  for(const item of grenades)totals.set(item.name,(totals.get(item.name)??0)+1);
+  return new Map(grenades.map(item=>{const index=(seen.get(item.name)??0)+1;seen.set(item.name,index);const ordinal=totals.get(item.name)>1?`Grenade ${index} of ${totals.get(item.name)}`:"";return [item.id,{ordinal,label:ordinal?`${item.name} · ${ordinal}`:item.name}];}));
 }
 
 export function attackNumberError(input,key,{incomplete=false}={}) {
