@@ -1375,3 +1375,28 @@ recomputed the archive/raw/matrix hashes and verified the old failure and new
 case counts. Both reviewers approved the bounded artifact claims and cleanups;
 engineering also reran 181 focused tests and the required source check. External
 harness failure-cleanup hardening adds no failure-path recovery evidence.
+
+## Speed admission before derived handling
+
+Independent engineering and motion/source review normalized the extracted existing
+checks against the prior speed branch and confirmed unchanged effect statements.
+They approved synchronous read-only preparation before handling refresh and fresh
+local/speed results afterward, preserving valid unchanged targets, overspeed
+braking, reverse/full-stop behavior and operation without a Token. Thirty-nine
+new characterization cases bring the full suite to 1,269; required source, core
+and external prose checks pass.
+
+The [identified-archive record](../speed-admission-verification.md) distinguishes
+the old rejected request's derived write from 22 unchanged GM/owner rejection
+windows in the corrected archive. Four healthy controls, three post-refresh loss
+windows, rebuilt braking after a changed speed/direction, owner reload and both
+cleanup baselines have native observations. Pre-release handling/injected writes
+are separately attributed. Captured encounter state, the inner control refresh,
+later partial effects and complete authority/recovery remain open.
+
+Final independent engineering and motion/source evidence review matched all 98
+installed/runtime files and 291 source ZIP entries (270 files) to the commit,
+recomputed archive/raw hashes and independently verified 22 rejection windows,
+four controls, preceding and post-release race traces, exact tire rolls/outcomes,
+owner reload and both cleanup baselines. Both approved the bounded documentation
+without new source-rule, live-fencing or recovery credit.

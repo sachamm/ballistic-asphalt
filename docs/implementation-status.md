@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,230 tests plus source, installed
+GM/player regressions. The current source passes 1,269 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,13 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Speed admission ordering](speed-admission-verification.md) now checks existing
+speed constraints before derived handling updates and rebuilds fresh Actor/local
+results afterward. The old archive reproduces a rejected request's handling write;
+the corrected archive has 22 unchanged GM/owner rejection windows, valid controls,
+attributed refresh-hook changes, rebuilt braking and owner reload evidence. The
+captured-encounter, inner control-refresh and later partial-write gaps remain.
 
 [Relevant grenade inputs and early action drafts](grenade-input-verification.md)
 now reject consumed invalid fields before saving or sending, preserve unused-field
