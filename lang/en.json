@@ -4,6 +4,13 @@
     "Item": { "weapon": "Weapon", "component": "Component" }
   },
   "BA": {
+    "Drafts": {
+      "Resolve": "A saved value changed while you were editing. Choose which value to keep before saving.",
+      "Invalid": "Correct the invalid field before closing. Your edits are preserved.",
+      "Conflict": "{field} changed remotely to {saved}. Your edit is preserved.",
+      "UseSaved": "Use saved value",
+      "KeepEdit": "Keep my edit"
+    },
     "Sheet": "Ballistic Asphalt record",
     "Name": "Name",
     "Notes": "Notes",

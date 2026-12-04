@@ -21,6 +21,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {RecordDrafts} from "./record-drafts.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -110,6 +111,14 @@ function recordSheet(Base) {
       position: { width: 720, height: 820 },
       form: { submitOnChange: true, closeOnSubmit: false },
       actions: {
+        async resolveRecordDraft(event,target) {
+          const name=target.dataset.field;
+          this._recordDrafts.resolve(name,foundry.utils.getProperty(this.document,name),target.dataset.keep==="true");
+          const input=[...this.element.querySelectorAll("[name]")].find(input=>input.name===name);
+          if(input){input.setCustomValidity("");if(target.dataset.keep!=="true"){const saved=foundry.utils.getProperty(this.document,name);if(input.type==="checkbox")input.checked=saved;else input.value=saved??"";}}
+          if(!this._recordDrafts.changes(path=>foundry.utils.getProperty(this.document,path)).conflicts.length)await this.submit();
+          await this.render({force:true});
+        },
         editItem(event, target) {
           this.document.items?.get(target.dataset.itemId)?.sheet.render({ force: true });
         },
@@ -203,16 +212,23 @@ function recordSheet(Base) {
     };
 
     static PARTS = {
-      record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs" }
+      record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs",scrollable:[""] }
     };
 
     async close(options={}) {
+      this._rememberRecordDrafts();
+      if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
+      if(this.isEditable&&this.form?.checkValidity&&!this.form.checkValidity()){this.form.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
       this._closing=true;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();
       try {
         if(this.rendered&&this.isEditable&&this.form)await this.submit();
         return await super.close(options);
+      } catch(error) {
+        this._closing=false;
+        if(this.rendered)await this.render({force:true});
+        throw error;
       } finally {this._closing=false;}
     }
 
@@ -220,6 +236,56 @@ function recordSheet(Base) {
       if(!this.element)return;
       this._controlValues=new Map([...this.element.querySelectorAll("[data-input]")].map(input=>[input.dataset.input,input.type==="checkbox"?input.checked:input.value]));
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
+    }
+
+    _rememberRecordDrafts() {
+      if(!this.element||!this.isEditable)return;
+      this._recordDrafts??=new RecordDrafts();
+      for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
+        if(input.disabled||input.closest("fieldset[disabled]"))continue;
+        const value=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;
+        if(this._renderedRecordValues?.has(input.name)&&!Object.is(value,this._renderedRecordValues.get(input.name)))this._recordDrafts.remember(input.name,value,this._recordBaselines.get(input.name));
+      }
+    }
+
+    async _preRender(context,options) {
+      this._rememberControls();this._rememberRecordDrafts();
+      return super._preRender(context,options);
+    }
+
+    _preSyncPartState(partId,newElement,priorElement,state) {
+      // Foundry restores focus during part replacement, before _onRender. IDs
+      // must already exist in the replacement markup at that boundary.
+      for(const input of newElement.querySelectorAll("[data-input]"))if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
+      super._preSyncPartState(partId,newElement,priorElement,state);
+      const focus=priorElement.ownerDocument.activeElement;
+      if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection};
+    }
+
+    _syncPartState(partId,newElement,priorElement,state) {
+      super._syncPartState(partId,newElement,priorElement,state);
+      if(!state.focus)return;
+      const focus=newElement.querySelector(state.focus);
+      if(focus&&state.recordSelection)try{const selection=state.recordSelection;focus.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls have no text selection API. */}
+      if(!focus){const fallback=newElement.querySelector("[data-record-conflicts],.ba-banner");if(fallback){fallback.tabIndex=-1;fallback.focus({preventScroll:true});}}
+    }
+
+    _processFormData(event,form,formData) {
+      this._rememberRecordDrafts();
+      const {changes,conflicts}=(this._recordDrafts??=new RecordDrafts()).changes(path=>foundry.utils.getProperty(this.document,path));
+      if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+      // Submit only changed, currently permitted form controls. A stale form must
+      // never resubmit untouched fields over a remote document update.
+      const permitted=new Set([...form.querySelectorAll("input[name],select[name],textarea[name]")].filter(input=>!input.disabled&&!input.closest("fieldset[disabled]")).map(input=>input.name));
+      return super._processFormData(event,form,{object:Object.fromEntries(Object.entries(changes).filter(([name])=>permitted.has(name)&&Object.hasOwn(formData.object,name)))});
+    }
+
+    async _processSubmitData(event,form,submitData,options={}) {
+      const submitted=foundry.utils.flattenObject(submitData);
+      if(!Object.keys(submitted).length)return {};
+      const result=await super._processSubmitData(event,form,submitData,options);
+      if(result.updated||result.created)this._recordDrafts?.acknowledge(submitted);
+      return result;
     }
 
     _onChangeForm(formConfig,event) {
@@ -236,12 +302,35 @@ function recordSheet(Base) {
       this._controlListeners=new AbortController();
       const listenerOptions={signal:this._controlListeners.signal};
       for(const input of this.element.querySelectorAll("[data-input]")) {
+        if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
         const value=this._controlValues?.get(input.dataset.input);
         if(value!==undefined) {
           if(input.type==="checkbox")input.checked=value;
           else if(input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))input.value=value;
         }
         input.addEventListener("input",()=>this._rememberControls(),listenerOptions);
+      }
+      this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();
+      const conflicts=[];
+      for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
+        const saved=foundry.utils.getProperty(this.document,input.name),draft=this._recordDrafts.project(input.name,saved);
+        this._recordBaselines.set(input.name,saved);
+        if(input.type==="checkbox")input.checked=Boolean(draft.value);
+        else if(draft.value!==undefined)input.value=draft.value??"";
+        this._renderedRecordValues.set(input.name,input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value);
+        if(draft.conflict){input.setCustomValidity(game.i18n.localize("BA.Drafts.Resolve"));conflicts.push({input,saved});}
+        input.addEventListener("input",()=>this._rememberRecordDrafts(),listenerOptions);
+      }
+      const notice=this.element.querySelector("[data-record-conflicts]");
+      if(notice) {
+        const dom=this.element.ownerDocument;notice.replaceChildren();
+        for(const {input,saved}of conflicts) {
+          const row=dom.createElement("div"),text=dom.createElement("p");
+          text.id=`${this.id}-conflict-${input.name}`;input.setAttribute("aria-describedby",text.id);input.setAttribute("aria-invalid","true");
+          text.textContent=game.i18n.format("BA.Drafts.Conflict",{field:input.closest("label")?.textContent.trim()||input.name,saved:String(saved)});row.append(text);
+          for(const [keep,key]of [[false,"UseSaved"],[true,"KeepEdit"]]){const button=dom.createElement("button");button.type="button";button.dataset.action="resolveRecordDraft";button.dataset.field=input.name;button.dataset.keep=String(keep);button.textContent=game.i18n.localize(`BA.Drafts.${key}`);row.append(button);}
+          notice.append(row);
+        }
       }
       this._detailsState??=new Map();
       for(const details of this.element.querySelectorAll("details")) {
@@ -284,7 +373,7 @@ function recordSheet(Base) {
     _moveInput() {return {kind:this._input("maneuver"),distance:this._input("distance",true),angle:this._input("angle",true),drift:this._input("drift",true),skid:this._input("skid",true),road:this._input("road",true)};}
     _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
     async _command(action,payload={}) {
-      try {this._rememberControls();await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
+      try {this._rememberControls();this._rememberRecordDrafts();if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));await this.submit();await requestAction(action,this.document.uuid,{...payload,tokenUuid:this._tokenUuid(),phase:phaseKey(encounter())});}
       catch(error){ui.notifications.error(error.message);}
     }
 

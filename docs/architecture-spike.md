@@ -82,8 +82,24 @@ The eventual inventory must cover owner/nonowner/observer/GM audiences for every
 field, authoritative writer and every delivered representation. This paragraph
 is a storage inventory starting point, not a completed field-level audit.
 
+The [live client-delivery investigation](data-visibility.md) now rejects restricted
+Actor/Journal flags, Journal text, whispered content/flags and GM user settings
+as plaintext private stores on the installed core. The first recovery adapter is
+scoped to explicit public-information play; private workflows remain unavailable.
+
+Live sheet testing used actual GM/player clients in the fresh disposable world:
+five consecutive renders retained the 0.5-inch action draft, distance-control
+focus, open disclosure and a 230-pixel scroll offset. One input event reached one
+listener. A focused 15-mph edit survived a remote 20-mph update with a visible
+conflict; close was rejected without changing 20. Choosing saved state retained
+20. In another conflict, explicitly keeping a 25-mph edit replaced remote 30,
+then closing retained 25. An owner could edit; an observer could open and close
+without edits. No page errors occurred during the measured render sequence.
+Original before-fix results lost action focus, reset scrolling and replaced the
+unfinished named edit. These failures were retained separately in the runtime.
+
 The installed core is 14.370 and the automated baseline used Node 24.22.3 on
 Windows x64. Supported browser versions, reference hardware, the reproducible
 12-vehicle/100-hazard fixture, cold/warm benchmark samples, installed-browser
-rendering, storage inspection and independent conformance fixtures remain open.
+partial-render/delayed-preparation matrix and independent conformance fixtures remain open.
 Record measured results before closing P0 or promoting this candidate into runtime.

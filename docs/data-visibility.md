@@ -1,0 +1,67 @@
+# P0 client delivery and public-information boundary
+
+Tested December 3, 2026 on Foundry 14.370 with Chromium 159.0.8154.6, Windows x64.
+The disposable world `ba-p0-lab` runs on loopback port 30146 under the
+`complete-plan` task's reserved runtime. No campaign worlds were used.
+
+## Actual non-GM observations
+
+A GM created a harmless canary string in a NONE-owned Actor's flags, a
+NONE-owned JournalEntry's flags and text page, a GM-whispered ChatMessage's
+flags and content, and a GM user-scoped setting. A separate non-GM browser
+session joined, inspected received document data, reloaded and inspected again.
+
+| Representation | Non-GM observation on login and reconnect |
+| --- | --- |
+| Actor with permission NONE | Actor exists in collection; serialized flags contain the canary. |
+| JournalEntry with permission NONE | Entry exists in collection; serialized flags and page text contain the canary. |
+| GM-whispered ChatMessage | `visible` is false; serialized flags and content still contain the canary. |
+| GM user-scoped Setting | World settings collection contains the GM's record and its canary value. |
+| Initial delivered world data | Contains the canary. |
+| Received WebSocket data | Canary observed in received frames, including reconnect. |
+
+These results describe this exact installed build and tested representations.
+They do not establish every Foundry document's delivery behavior. They do rule out
+these tested locations as plaintext private action-journal stores in this system.
+Document ownership, whisper rendering and user scope must not be described as
+server-side confidentiality boundaries on this evidence.
+
+Raw results and the disposable probe remain in the task runtime as
+`privacy-results.json`, `render-results*.json` and `draft-resolution-results.json`.
+The strings are synthetic test markers, not user information. The probe created
+no public content and sent no user information to a third-party service.
+
+## Selected first recovery mode
+
+Use explicit **public-information play** for the first recovery adapter. Its
+plans, resources, dice and effects must all be suitable for delivery to every
+participant. This is an implementation boundary, not authorization to reveal
+information from an existing private game. Existing alpha play already uses
+shared world state; do not retrofit a privacy claim onto it.
+
+Private plans, private rolls, hidden equipment and secret information workflows
+remain unavailable in the new adapter until a different storage boundary passes
+collection, serialization, network and reconnect tests. A later private-store
+design must also establish key/access handoff, backup, restoration and archival
+semantics. Merely moving plaintext to a restricted Journal or whisper is rejected.
+
+## Field inventory for the next adapter
+
+| Fields / representation | Authoritative store and current writer | Intended new public-mode audience / retention |
+| --- | --- | --- |
+| Vehicle `system.*`: motion, handling, design, armor, power, tires, crew, conditions, doors, ignition, turn state, service funds/stock/log, original construction/weapons, notes | Actor or synthetic Actor; GM gameplay services; owner/GM direct form edits outside their locks | All participants; document lifetime, explicit service/history policies still required. |
+| Driver `system.*`: skills/campaign, health/medical, armor/suits, personal equipment operations/effects/logs, location/posture/boarding, firing use and notes | Actor or synthetic Actor; GM services and permitted owner/GM form edits | All participants; document lifetime and existing bounded logs. No private campaign/medical-note promise. |
+| Weapon/component `system.*`: construction, condition, ammunition, power, personal gear, magazines, links, assignments, mounts, deployment, provenance flags and notes | Embedded Item or world Item; GM services and permitted owner/GM form edits | All participants; installed values preserved until an explicit service/conversion. |
+| Token pose, dimensions, identity, visibility and synthetic Actor data | Token/Scene documents; GM services; direct dragging is currently external input | Public-mode physical state; scene lifetime. Hidden-state admission must be gated in the new adapter. |
+| Scene walls, grid and Drawing hazard flags | Scene/Wall/Drawing documents; GM scene tools and gameplay services | Public-mode geometry and hazards; timed hazard removal. Uncertain create/delete needs retained receipts. |
+| Encounter setting: identity, phase, participants, queued hits, grenades/history, night mode | World Setting; GM services | All participants; encounter plus bounded history. Never store private plans here. |
+| Requests, status, result/error text and associated flags | ChatMessage; requester creates, active GM resolves | Public-mode participants; chat retention is not sufficient durable deduplication. |
+| Attempted message IDs | Resolver browser local storage; command gate | Resolver-local, 256 IDs; diagnostic duplicate suppression only. Not recovery evidence. |
+| New intended plans, dice, absolute writes and receipts | Candidate storage not yet connected | Public-mode only until proven otherwise; unresolved intent and durable deduplication cannot be compacted away. |
+| Form drafts and original field baselines | Sheet-local memory; current user | Local session only; not an authoritative document or durable recovery journal. |
+
+The wildcard rows include every current persisted model field, not just fields
+displayed by a particular sheet. Owners retain broader document editing rights;
+this remains trusted-owner play. Per-field write admission, synthetic Actor and
+import delivery, tombstones, archive retention and migration checkpoints still
+need executable verification before P2 acceptance.
