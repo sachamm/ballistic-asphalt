@@ -394,7 +394,7 @@ test("closing during creation does not cancel the request or repopulate local tr
 
 function attachAttackInputs({sheet,dom}) {
   const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
-  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay"]) {
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed"]) {
     notices[key]={id:`action-error-${key}`,isConnected:true,ownerDocument:dom,textContent:""};attributes[key]=new Map([["aria-describedby",notices[key].id]]);const input=new EventTarget();
     Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
   }
@@ -541,6 +541,28 @@ test("an older source-field error cannot suppress a different action's save fail
 }));
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
+async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+for(const failure of ["blank","incomplete","range","step"])test(`speed ${failure} rejects before saving or sending, with current associated focus`,()=>withSpeedInputs(async({sheet,numbers,dom,messages,errors,attributes,notices})=>{
+  numbers.speed.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"302.5":"1";numbers.speed.validity={valid:failure==="blank",badInput:failure==="incomplete"};const stages=[];numbers.speed.focus=()=>{dom.activeElement=numbers.speed;stages.push(sheet._lastActionRequest.stage);};await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.deepEqual(stages,["not-sent"]);assert.equal(attributes.speed.get("aria-invalid"),"true");assert(numbers.speed.getAttribute("aria-describedby").includes(notices.speed.id));assert.equal(notices.speed.textContent,sheet._lastActionRequest.error);
+}));
+test("speed incomplete intent survives replacement and unrelated actions until genuine correction",()=>withSpeedInputs(async({sheet,numbers,edit,messages,notices})=>{
+  numbers.speed.value="";numbers.speed.validity={valid:false,badInput:true};edit("speed");numbers.speed.validity={valid:true,badInput:false};await sheet._onRender({},{});await sheet._command("speed");const error=notices.speed.textContent;assert.match(error,/previous entry was incomplete/);assert.equal(messages.size,0);edit("targetType");assert.equal(notices.speed.textContent,error);await sheet._command("hazard",{difficulty:1});assert.equal(messages.size,1);assert(sheet._attackBadInputs.has("speed"));assert.equal(notices.speed.textContent,error);numbers.speed.value="0";edit("speed");assert(!sheet._attackBadInputs.has("speed"));assert.equal(notices.speed.textContent,"");await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal([...messages.values()].at(-1).command.payload.speed,0);
+}));
+for(const value of ["0","2.5","-2.5","300","-300"])test(`explicit speed ${value} passes UI admission literally`,()=>withSpeedInputs(async({sheet,numbers,messages})=>{
+  numbers.speed.value=value;await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.payload.speed,Number(value));
+}));
+test("speed validation leaves unrelated numeric errors/latches untouched and does not gate close",()=>withSpeedInputs(async({sheet,numbers,edit,notices})=>{
+  numbers.grenadeX.value="";numbers.grenadeX.validity={valid:false,badInput:true};edit("grenadeX");await sheet._command("throwGrenade");const error=notices.grenadeX.textContent;await sheet._command("speed",{speed:0});assert(sheet._attackBadInputs.has("grenadeX"));assert.equal(notices.grenadeX.textContent,error);numbers.speed.value="";await sheet._command("speed");await sheet.close();assert.equal(sheet.rendered,false);assert(sheet.events.includes("saved"));
+}));
+test("a held render projects the speed and preserves input/Tab change alongside sibling drafts",()=>withSpeedInputs(async({sheet,numbers,edit,messages})=>{
+  numbers.speed.value="12.5";edit("speed");numbers.modifier.value="0.5";edit("modifier");numbers.speed.value="0";numbers.modifier.value="0";let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});assert.equal(numbers.speed.value,"12.5");numbers.speed.value="15";edit("speed");sheet._onChangeForm({}, {target:numbers.speed});await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);release();await rendering;assert.equal([...messages.values()][0].command.payload.speed,15);assert.equal(numbers.speed.value,"15");assert.equal(numbers.modifier.value,"0.5");assert(!sheet.events.includes("autosave"));
+}));
+for(const loss of ["closed","disconnected","unassociated","disabled","ownership","rules"])test(`speed ${loss} presentation retains notification fallback`,()=>withSpeedInputs(async({sheet,numbers,attributes,errors})=>{
+  numbers.speed.value="";const refresh=sheet._refreshActionFeedback.bind(sheet);sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.stage!=="not-sent")return;if(loss==="closed")sheet.rendered=false;if(loss==="disconnected")numbers.speed.isConnected=false;if(loss==="unassociated")attributes.speed.set("aria-describedby","other");if(loss==="disabled")numbers.speed.disabled=true;if(loss==="ownership")sheet.document.testUserPermission=()=>false;if(loss==="rules")sheet.document.system.rules=null;};await sheet._command("speed");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
+}));
+for(const stage of ["save","create"])test(`foreign ${stage} speed-like error retains notification`,()=>withSpeedInputs(async({sheet,errors})=>{
+  const error=Object.assign(new Error(`Original speed ${stage} error`),{code:"speed-input",field:"speed"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("speed",{speed:0});assert.deepEqual(errors,[error.message]);
+}));
 for(const key of ["grenadeX","grenadeY","grenadeModifier","grenadeDelay"])for(const failure of ["blank","incomplete","native-invalid"]){
   if(key==="grenadeModifier"&&failure==="blank")continue;
   test(`${key} ${failure} rejects before a named save or request with associated current feedback`,()=>withGrenadeInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{

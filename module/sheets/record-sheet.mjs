@@ -626,7 +626,7 @@ function recordSheet(Base) {
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
       this._refreshAttackErrors();
-      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer"].includes(action)){Object.assign(error,{code:"grenade-input",field:first.key});if(!request)this._focusErrorControl(first.input);}else first.input.focus();throw error;}
+      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer","speed"].includes(action)){Object.assign(error,{code:action==="speed"?"speed-input":"grenade-input",field:first.key});if(!request)this._focusErrorControl(first.input);}else first.input.focus();throw error;}
     }
     _focusErrorControl(target) {
       if(!target||target.isConnected===false||target.matches?.(":disabled"))return false;
@@ -645,7 +645,7 @@ function recordSheet(Base) {
       if(this._usesSceneSource(action)&&["source-unavailable","source-changed"].includes(error.code)&&this._sourceErrorKind===error.code&&this._sourceError===error.message){
         input=this.element.querySelector("[data-scene-source]");notice=this.element.querySelector("[data-scene-source-status]");target=input?.matches?.(":disabled")||input?.disabled?notice:input;
         if(!notice?.textContent.includes(error.message))return false;
-      }else if(["throwGrenade","setGrenadeTimer"].includes(action)&&error.code==="grenade-input"&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
+      }else if(["throwGrenade","setGrenadeTimer","speed"].includes(action)&&error.code===(action==="speed"?"speed-input":"grenade-input")&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
         input=this.element.querySelector(`[data-input="${error.field}"]`);notice=this.element.querySelector(`[data-attack-error="${error.field}"]`);target=input;
         if(notice?.textContent!==error.message)return false;
       }else return false;

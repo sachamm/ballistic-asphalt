@@ -10,14 +10,15 @@ export const ATTACK_NUMBERS={
   grenadeX:{label:"Grenade target X (tabletop inches)"},
   grenadeY:{label:"Grenade target Y (tabletop inches)"},
   grenadeModifier:{label:"Grenade modifier",blankZero:true},
-  grenadeDelay:{label:"Grenade timer (seconds)"}
+  grenadeDelay:{label:"Grenade timer (seconds)"},
+  speed:{label:"New speed (mph)"}
 };
 
-const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"]};
+const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
 export function attackNumberKeys(action,{targetType,hasAim=true}={}) {
-  if(["throwGrenade","setGrenadeTimer"].includes(action))return attackNumberGroup(action);
+  if(["throwGrenade","setGrenadeTimer","speed"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];
   return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:[])];
