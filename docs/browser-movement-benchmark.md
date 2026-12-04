@@ -1,8 +1,10 @@
 # P0 browser movement measurement
 
-The [saved-geometry increment](movement-admission-verification.md#browser-performance)
-records the later `7facba6` archive's 5,600-sample rerun. Earlier tables below remain
-historical measurements of their identified commits, rather than current timings.
+The [archive-bound format-2 verification](movement-benchmark-verification.md)
+records the `f821d40` harness's retained-input run and failure probes. The earlier
+[saved-geometry increment](movement-admission-verification.md#browser-performance)
+records the `7facba6` archive's rerun. Historical tables below retain their exact
+identified commits and evidence limits.
 
 `scripts/benchmark-foundry-movement.mjs` uses the original versioned fixture from
 `experiments/architecture/movement-fixture.mjs`. It creates its own synthetic

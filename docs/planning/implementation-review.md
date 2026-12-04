@@ -1228,3 +1228,30 @@ and the full normal-sheet matrix, and confirmed both client cleanup records.
 The four retained failed probes match their documented causes. Both reviewers
 approved the bounded evidence without further correction; human/AT, recovery
 and conformance gates remain open.
+
+## Archive-bound movement benchmark evidence
+
+Engineering review required complete payload/JSON retention, inert validation,
+source/archive identity, cache-qualified served-byte checks, cross-audience equality
+and typed created-ID links. It also found two cleanup sequencing gaps: postflight
+errors could skip baseline observations, and metadata capture could suppress actual
+fixture cleanup. The corrected harness collects observations independently while
+retaining the original error. Thirty-five new metadata checks bring the full suite
+to 1,012 passing tests.
+
+The identified `f821d40` harness has a healthy 5,600-sample run, 388 matching served
+files and both original client baselines restored. Wrong-archive, metadata-capture
+and postflight client-response probes remain incomplete with their original faults
+preserved. Independent engineering review matched artifacts and recomputed every
+sample percentile; the independent motion/oracle reviewer replayed all four
+retained pairs through exact matching modules, checked fixture membership/order
+and distinguished native pixel rounding from intended geometry. See the
+[bounded verification](../movement-benchmark-verification.md). No independent
+source-rule derivation, private projection, cold-cache, rendering/network or full
+P0 acceptance is inferred.
+
+Final independent engineering and motion/oracle review approved the evidence
+wording and artifact attribution. Both matched runtime/source identities;
+engineering verified the failure probes and statistics, while motion/oracle
+independently replayed every retained pair and checked production-order fixture
+membership. Required checks pass; broader acceptance limits remain unchanged.

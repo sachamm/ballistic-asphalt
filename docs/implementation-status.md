@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 977 tests plus source, installed
+GM/player regressions. The current source passes 1,012 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,13 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Archive-bound movement measurements](movement-benchmark-verification.md) now
+retain complete normalized inputs, observed outputs and served-file checks. A
+healthy 5,600-sample run has independent replay/statistical review and clean client
+restoration; three negative probes remain explicitly incomplete. This improves
+P0 evidence reproducibility without closing source-oracle, projection, rendering,
+network or recovery gates.
 
 [Relevant attack errors and contextual firing names](attack-inputs-verification.md)
 now validate consumed numeric controls before record saves or requests. Native
