@@ -37,6 +37,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
 | Attack modifiers, natural-two failure, ammunition | 25-27, 33 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Armor, internal penetration, fire | 28-31, 48-49 | module/rules/combat.mjs | tests/combat-construction.test.mjs |
 | Collision speeds and opposing mass | 19-21 | module/rules/collision.mjs | tests/combat-construction.test.mjs |
@@ -61,6 +62,15 @@ seven derived weight-extension cases. A rounded mass ratio differed in six cells
 the exact factors now govern new resolutions. Modifiers outside the printed
 matrix require adjudication before collision dice or handling/damage writes.
 This preserves saved outcomes and does not establish complete collision fidelity.
+
+The [selected crash audit](rule-audit.md#selected-crash-outcomes) checks table-one
+numeric categories, table-two rear-corner square counts/follow-up/fire restrictions
+and modifier arithmetic. New results correct the minor fishtail for totals 9–10,
+preserve table-two firing prohibitions during follow-up, and record the severe
+skid's minor follow-up slowdown. Existing queued states retain their recorded
+values. Geometry, timing, worst-result retention and roll/vault continuation
+remain separately unverified; the alpha's 15-degree-per-square convention is not
+certified as the exact source geometry.
 
 The P0 extraction in `module/rules/move-plan.mjs` reuses these existing helpers
 for both preview and commit, including the same allowance, order, surface,

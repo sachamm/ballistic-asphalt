@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Correct new crash follow-ups: totals 9–10 retain the minor fishtail, table-two
+  firing prohibitions survive follow-up rolls, and new severe skids include the
+  minor follow-up's additional 5 mph slowdown. Preserve historical queued values.
 - Use the exact printed vehicle collision speed factors, correcting six cells
   where the former ratio approximation disagreed. Unprinted mass factors require
   adjudication before collision dice or writes; sideswipe speeds remain unchanged.

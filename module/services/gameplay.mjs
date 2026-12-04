@@ -343,7 +343,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
     if (crash.followup === true) {
       const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
-      crash = {...followup,fishtail: crash.angle};
+      // Table two's no-aimed-fire restriction survives a mild table-one roll.
+      crash = {...followup,fishtail: crash.angle,firePenalty:crash.firePenalty};
     }
     const old = actor.system.turnState.crash;
     if (!old || crash.total >= old.total) {
@@ -890,7 +891,9 @@ async function resolveCrash(actor,payload,state,user) {
   await updatePose(token,result,geometry.scale);
   let next=null;
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
-  if(crash.kind==="skid"&&crash.followup)next={...crash,distance:crash.followup,followup:0,deceleration:0,tireDamage:"0"};
+  // New outcomes record the followup's own slowdown. Missing historical metadata
+  // preserves the serialized alpha behavior rather than reinterpreting a queue.
+  if(crash.kind==="skid"&&crash.followup)next={...crash,distance:crash.followup,followup:0,deceleration:crash.followupDeceleration??0,tireDamage:"0"};
   if(crash.kind==="spin"||crash.kind==="roll")next={...crash};
   if(crash.kind==="vault"&&crash.remaining>distance)next={...crash,remaining:crash.remaining-distance};
   if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage);

@@ -108,3 +108,14 @@ its explicit exclusions. Independent execution confirmed 249 declared paths and
 observations, no missing schema patterns and matching player delivery at each
 permission level. Dynamic object semantics, supported write sites, retention,
 imports and DOM/AT behavior remain outside this limited approval.
+
+## Selected crash-outcome review
+
+The source reviewer approved selected p. 17–18 numeric categories/follow-ups and
+arithmetic, with explicit qualifications for square-to-degree geometry, low
+table-two totals and full continuation timing. It confirmed the three reported
+discrepancies. Engineering review approved the resulting corrections and legacy
+queue preservation; 322 focused tests passed independently. Actual-roll and
+fixed-queue probes passed in Foundry 14.370, with their distinction recorded in
+[the audit](../rule-audit.md#selected-crash-outcomes). Worst-result, interrupt and
+full geometry/recovery certification remain open.

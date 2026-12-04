@@ -61,15 +61,15 @@ export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modi
   finite(modifier,"Crash modifier",{integer:true});
   const total = dice + crashModifier(speed) + difficulty - 3 - skill + modifier;
   if (table === 2) return {
-    total, kind: "fishtail", angle: total <= 4 ? 15 : total <= 14 ? 30 : 45,
+    total, kind: "fishtail", angle: total <= 4 || total>=9&&total<=10 ? 15 : total <= 14 ? 30 : 45,
     followup: total >= 9, firePenalty: total <= 4 ? -3 : total <= 8 ? -6 : null
   };
   const index = total <= 2 ? 0 : Math.min(7, Math.ceil(total / 2) - 1);
   return { total, ...[
     { kind: "skid", distance: 0.25, deceleration: 0, tireDamage: "0", firePenalty: -3, followup: 0 },
     { kind: "skid", distance: 0.5, deceleration: 5, tireDamage: "0", firePenalty: -6, followup: 0 },
-    { kind: "skid", distance: 0.75, deceleration: 10, tireDamage: "1", firePenalty: -6, followup: 0.25 },
-    { kind: "skid", distance: 1, deceleration: 20, tireDamage: "2", firePenalty: null, followup: 0.5 },
+    { kind: "skid", distance: 0.75, deceleration: 10, tireDamage: "1", firePenalty: -6, followup: 0.25, followupDeceleration: 0 },
+    { kind: "skid", distance: 1, deceleration: 20, tireDamage: "2", firePenalty: null, followup: 0.5, followupDeceleration: 5 },
     { kind: "spin", angle: 90, deceleration: 20, tireDamage: "1d6", firePenalty: null },
     { kind: "roll", angle: 90, deceleration: 20, damage: "1d6", firePenalty: null, ignition: false },
     { kind: "roll", angle: 90, deceleration: 20, damage: "1d6", firePenalty: null, ignition: true },

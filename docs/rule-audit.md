@@ -27,6 +27,8 @@ Physical printing reconciliation remains open.
 | `handling.crash-speed-modifier` | Current speed; signed additive modifier supplied to a separately rolled crash procedure. | All 30 printed p. 10 modifiers independently approved at both band edges. This does not certify crash outcome mapping or speed quantization outside the bands. |
 | `collision.mass-modifier` | Vehicle trip-start weight; deterministic mass band, then +1 per additional 4,000 lb. | Seven printed p. 19 bands and seven derived extension samples independently checked. Pedestrian mass modifier is separate from the vehicle helper. |
 | `collision.temporary-speed` | Original speed and own/opposing vehicle mass modifiers; table factor followed by rounding upward to five mph. | All 484 p. 21 factors independently approved. Six approximation errors corrected; modifiers outside the printed matrix require adjudication. Full post-impact procedures remain open. |
+| `handling.crash-classification` | Crash table, actual 2d6, effective difficulty, speed modifier, skill and entitled extra modifiers. | Selected p. 17–18 numeric bands independently checked; low table-two totals and geometric representation remain qualified. |
+| `handling.crash-followup` | Named initial/follow-up outcomes, remaining-turn fire restriction and subsequent movement allowance. | Minor fishtail classification, surviving table-two fire prohibition and severe-to-minor slowdown corrected for new outcomes; full timing/interrupt/worst-result handling remains open. |
 
 The original numeric fixture is `tests/fixtures/classic-2014-motion.mjs`.
 `tests/classic-motion-oracle.test.mjs` is separate from the alpha-characterization
@@ -115,3 +117,40 @@ Actual Foundry 14.370 served the six corrected factors at 100 mph as
 the domain explanation, no dice, identical source/target records and identical
 encounter state, including the stale handling bonus. The disposable probe was
 removed and the original bonus restored. Task evidence: `collision-live-results.json`.
+
+## Selected crash outcomes
+
+The source reviewer checked eight table-one rows' selected mechanical fields,
+five table-two bands and nine modifier-arithmetic cases against rendered pp. 17–18
+before production changes. Tests sample table one from −10 through 30 and table
+two from 1 through 30, covering every printed boundary and the open final band.
+Additional-modifier samples check arithmetic only; they establish no entitlement
+to an otherwise unavailable modifier. Table-two totals below one are an unresolved
+interpretation domain. Selected numeric approval is not complete crash conformance.
+
+The fixture identified three source disagreements. New table-two totals 9–10
+select the minor fishtail before the table-one follow-up. Table-two totals 9+
+preserve their remaining-turn firing prohibition even when that follow-up is
+mild. New severe-skid outcomes explicitly store `followupDeceleration: 5` for the
+minor skid on the next move; tire wear is not repeated. Moderate follow-ups record
+zero. Already queued crashes keep their stored angle and penalty, and a historical
+skid without the new explicit field keeps its old zero follow-up slowdown. This
+preserves recorded alpha queues; it does not certify those historical outcomes or
+offer a migration/replay service.
+
+The source specifies fishtail rear-corner displacement in quarter-inch squares.
+The alpha still represents a square with 15 degrees. Correcting minor versus
+major classification does not certify that geometric approximation. Additional
+open interactions include loss timing, half-move limits, hazard interrupts,
+worst-result selection, turn-long penalties, recovery, roll/vault continuation,
+landing geometry and per-turn deceleration.
+
+Independent engineering review passed 322 focused tests. Actual Foundry 14.370
+hazard rolls reached the minor-fishtail/mild-follow-up boundary on attempt 15;
+the queued follow-up was a minor skid with the 15-degree convention and retained
+the firing prohibition. All attempts and real dice are retained. A separately
+seeded severe queue progressed 60 → 40 → 35 mph and ended with no pending crash,
+no repeated tire damage and the firing prohibition retained. That queue is an
+explicit fixed-input continuation probe, not ordinary-play evidence. Original
+records, pose and encounter state were restored. Raw task evidence:
+`crash-live-results.json`.
