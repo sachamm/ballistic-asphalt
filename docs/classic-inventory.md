@@ -103,11 +103,19 @@ as a collision-damage review obligation. Representation/umbrella entries and the
 overlap with earlier crash records remain openly unfrozen. No runtime rules,
 schemas, tests or Classic profile availability changed in this pass.
 
+The next prepared author extension adds 43 selected combat-resolution candidates
+from pages 25–31, for 156 entries. It covers declaration/targeting, normal damage,
+crew/driver consequences and vehicle fire, including one rating representation
+and one fire umbrella. All 43 remain author-only, unmapped and without behavioral
+or workflow evidence, pending independent original-page review. The added combat
+scope reference identifies the existing pages 25–37 bucket; it does not claim
+that all those pages or the whole chapter have been enumerated.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Twenty-nine related IDs
+references rather than a verified prerequisite graph. Forty-seven related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.
