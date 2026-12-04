@@ -761,6 +761,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Collision eligibility (including the printed mass domain) must precede
   // even derived handling writes. The resolver refreshes after its preflight.
   if(action==="collision") return collide(actor,payload,state,user);
+  // Legacy vaults consult design weight at landing. Admit that existing input
+  // before even refreshing handling or starting a flight step; this does not
+  // introduce a new mass/speed snapshot or certify the alpha landing formula.
+  if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
   await refreshHandlingEquipment(actor);
   const local=localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
@@ -946,6 +950,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent);
   if(distance<=0)throw new Error("The crash resolves in the next phase with movement.");
+  const vault=crash.kind==="vault"?{dice:ramDice(Math.abs(actor.system.speed)),modifier:damageModifier(designFor(actor).weight)}:null;
   const travel={...geometry.pose,rotation:crash.travelHeading};
   let result=movementPreview(travel,{distance}),skidCorner;result.rotation=geometry.pose.rotation;
   if(crash.kind==="fishtail") result=turnAtCorner(geometry.pose,crash.angle*crash.direction,geometry.length,geometry.width,true);
@@ -960,6 +965,7 @@ async function resolveCrash(actor,payload,state,user) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
   }
+  if(vault)await refreshHandlingEquipment(actor);
   await updatePose(token,result,geometry.scale);
   let next=null;
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
@@ -976,9 +982,9 @@ async function resolveCrash(actor,payload,state,user) {
   }
   if(crash.ignition&&!crash.started&&(await roll("1d6")).total>=4)await actor.update({"system.burning":true});
   if(crash.kind==="vault"&&!next) {
-    const dice=ramDice(Math.abs(actor.system.speed));
+    const dice=vault.dice;
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
-    await damageVehicle(actor,{side:"top",amount:Math.floor(damage*damageModifier(designFor(actor).weight)),collision:true},state);
+    await damageVehicle(actor,{side:"top",amount:Math.floor(damage*vault.modifier),collision:true},state);
     for(const person of occupants(actor,state))await injurePerson(person,1,state,{physicalImpact:true,cause:"vault landing"});
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }

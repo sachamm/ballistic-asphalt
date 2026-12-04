@@ -1,5 +1,23 @@
 # Rule sources and provenance
 
+## Vault audit boundary
+
+A selected original-page recheck on December 4, 2026 uses the Classic PDF SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`.
+Independent source review distinguishes page 18's initial-speed/striking-face
+landing instruction from page 19's inflicted-versus-received damage modifiers.
+Using the vehicle's own modifier for ground damage additionally assumes the
+ground is a nonbreaking fixed object under page 22; those passages do not directly
+settle that assumption. Page 17 delays physical crash effects, so queue-creation
+speed is not proven identical to vault-start speed through every interrupt.
+Page 16's height-based falls are a separate procedure.
+
+No new vault formula or queued mass/speed snapshot is admitted from this audit.
+Launch-tire selection, rotation/end-over-end geometry, actual landing face,
+occupant protection interactions, timing and legacy association remain open.
+Early validation of the unchanged alpha calculation is an engineering correction,
+not source approval of its fixed top face, current speed or current design mass.
+
 ## Selected vehicle-accessory enumeration, December 4, 2026
 
 The selected Classic PDF’s original pages 57–59, with retained supporting pages
