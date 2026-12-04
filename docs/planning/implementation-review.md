@@ -180,3 +180,24 @@ stacked labels. Broader variants/states, simultaneous conflicts, browser zoom,
 localization, NVDA and human outcomes remain open. See
 [packaged sheet verification](../sheet-verification.md) for exact archive identities,
 raw evidence, superseded probe setups and claim boundaries.
+
+## Browser movement measurement review
+
+Engineering review approved the gathering/drawing extraction without changing
+admission, plan output, generation/scene gates or world effects. It independently
+passed 337 focused checks. The full suite passed 584 tests. Review of the browser
+harness corrected worktree provenance, active/viewed-scene restoration,
+foreground/frame-wait handling and inclusion of preview replacement work before
+execution. It approved the explicit reference-viewport correction after the first
+valid 764 × 429 run was retained separately.
+
+Both completed datasets contain 5,600 finite nonnegative samples, correct
+percentiles, matching GM/owner hashes per fixture and observer rejection. The
+reference dataset records visible 1280 × 900 clients throughout. Review required
+timer-resolution and cross-run snapshot-identity qualifications: full normalized
+snapshots were not retained in these initial runs, so the differing hashes cannot
+be attributed to a proven cause. Source fixtures retain their stable checksums.
+The accessibility reviewer separately confirmed the new 48-cell sheet dataset's
+explicit viewport/visibility and the same bounded render outcomes. See
+[the measurement record](../browser-movement-benchmark.md) and
+[sheet verification](../sheet-verification.md).

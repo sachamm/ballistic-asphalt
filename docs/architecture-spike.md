@@ -152,6 +152,14 @@ full operation performance measurements and independent conformance fixtures
 remain open. Record results before closing P0 or promoting the persistence
 candidate into runtime.
 
+The [browser movement measurement](browser-movement-benchmark.md) separates
+actual admission/snapshot gathering, normalized shared planning, CPU graphic
+submission and full preview. The reference run records 5,600 samples across
+GM/owner 12/100 and 48/400 fixtures at 1280 × 900. Tested pure stages remain below
+50ms p95; requester-filtered projection, full renderer/network budgets and other
+P0 gates remain open. Recorded cache modes and cross-run snapshot qualifications
+prevent treating these observations as cold-login or whole-system acceptance.
+
 The [packaged sheet verification](sheet-verification.md) extends this evidence
 to 48 ordinary-subtype/theme/text-size/audience cases, all four sheet conflict
 paths and delayed closes. It also records the narrow-label correction and exact

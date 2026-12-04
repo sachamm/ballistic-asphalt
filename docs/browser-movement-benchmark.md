@@ -89,3 +89,35 @@ and archive checks passed. Internal system ZIP SHA-256:
 `a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734`.
 These CPU observations do not establish full P0 timing, permission-projection,
 frame presentation, network or source-conformance acceptance.
+
+## Reference viewport run
+
+Commit `765ad34b4034892804fb7eead24f0f469d11cbe5` completed a second set of
+5,600 samples with both clients visible at the explicitly checked 1280 × 900
+viewport. Runtime file bytes are unchanged from `d1e71f9`; all 87 installed files
+again matched its system ZIP (same SHA-256 above). Its matching corresponding
+source ZIP SHA-256 is
+`28bfa7f9bac453318dec64e324583e32211cd9e06c810698b7246069800582fc`.
+The same environment, warm-ups, sample counts and percentile method apply.
+
+| Fixture | Pure plan p95 | Preview-result p95 | Full-preview CPU p95 | Gather p95 | Graphic submission p95 |
+| --- | --- | --- | --- | --- | --- |
+| 12 vehicles / 100 hazards | 2.3ms | 3.4ms | 2.5ms | 0.1ms | 0.1ms |
+| 48 vehicles / 400 hazards | 9.2ms | 9.1ms | 9.0ms | 0.2ms | 0.1ms |
+
+Each value is the worst observed p95 across the tested audiences/input modes.
+Separate operation timings are samples, not quantities to subtract from one
+another. Both observer tests rejected; GM/owner normalized hashes match within
+each fixture. Source fixture hashes match the initial run. Normalized snapshot
+hashes differ between runs; the initial full normalized snapshots were not saved,
+so no cross-run byte-identity or exact cause is claimed. Collection ordering and
+model-derived fields need explicit capture/canonicalization before such a claim.
+Timing changes are not attributed solely to the viewport.
+
+The measured pure stages are below the proposed 50ms computation budget for this
+public alpha workload. This closes these particular measurements, not the future
+requester-filtered result contract, complete P0 performance matrix or UI/network/
+GPU targets. Complete raw samples are in `dist/benchmarks/browser-movement.json`;
+both-client restoration and artifact removal were checked again in
+`browser-movement-cleanup.json`. The initial cleanup record is retained as
+`browser-movement-d1e71f9-cleanup.json`.

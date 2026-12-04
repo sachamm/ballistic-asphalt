@@ -9,7 +9,7 @@ playtest observations or waive source, privacy, recovery or release requirements
 
 | Package | State | Evidence / next gate |
 | --- | --- | --- |
-| P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, repeatable 12/100 fixture/component benchmark, actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); full performance/rendering matrices and independent oracle gates remain. |
+| P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, [12/100 and 48/400 browser measurements](browser-movement-benchmark.md), actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); complete performance/rendering matrices, projection and independent oracle gates remain. |
 | P1 Inventory and profiles | Started, gates open | Existing external ledger retained; [first procedure records/oracle author pass](rule-audit.md) and [explicit legacy admission](rules-profiles.md). Complete enumeration, independent checks and certified Classic contracts remain. |
 | P2 Command recovery | Pending | [Persisted receipt experiment](receipt-storage-experiment.md) remains outside runtime; full admission/read sets, durable failure barriers, handoff, archive/migration and private storage remain. |
 | P3 Accessible cockpit | Pending | Draft conflict choices, changed-field saves, focus/scroll/disclosure preservation and listener cleanup implemented; [48-cell packaged sheet matrix](sheet-verification.md), four-subtype conflicts and delayed closes pass; full cockpit, noncanvas and accessibility gates remain. |

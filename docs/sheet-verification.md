@@ -7,15 +7,18 @@ human/assistive-technology evaluation.
 ## Identified archives and environment
 
 Foundry 14.370; Chromium 159.0.8154.6; Windows 10.0.26300; Node 24.22.3;
-1280 × 900 desktop viewport. The task's isolated `ba-p0-lab` world and separate
-GM/player browser clients contain synthetic original records only.
+The final matrix explicitly sets and records a 1280 × 900 viewport in both
+visible GM/player clients. Earlier matrices explicitly sized only the GM client
+and did not record the player dimensions; they retain their narrower claim.
+The task's isolated `ba-p0-lab` world contains synthetic original records only.
 
 | Source commit | System ZIP SHA-256 | Matching source ZIP SHA-256 |
 | --- | --- | --- |
 | `56c0df2de281a7377370268f052d7640c0d2f84a` | `83ff4d3c7ac96db46fded44db8fc6eaa455b46b5855cf1b89e34e0ede67c40d1` | `cdfe7ad55dcc0854633d820c3e3b2f704bf3c263e9b238d5dcad1c8a5682c0e3` |
 | `d3c58df2db3b2c61b46f2762b92c9e390291db96` | `db4ddbb96d536b2c3fef4484f7ed5fb7a95860f887c39491f0d1e5c4129740ce` | `08a816bda48636abd3c6a5c7a2f6d1e63867a3cf827e2145f57235e0831b69a1` |
+| `d1e71f968a939c2fc1d29127b0334b898f6433cd` | `a9207adc1a53942399f254f19cc4fe7230bfbc1ec7ef41c904c6284d24e26734` | `0d043510e2d9c8904591af5e527560dda75d53ecaec7a5c894d00937a448d2ab` |
 
-Both internal packages passed `scripts/check-release.mjs`: matching source,
+These internal packages passed `scripts/check-release.mjs`: matching source,
 license/notices, checksums and commit identity. Each actual installed directory
 matched all 87 ZIP entries with no additional files. No public release, update
 channel or version change was made. These are bounded archive smoke tests, not
@@ -61,11 +64,19 @@ above inputs below 26rem. Its fresh 48-cell matrix passed the same checks with
 one measured 232.406px field column. At normal 720px sheet width, all four sheets
 retained two field columns (180.406px and 96px in a 676px client body).
 
+The third archive retains that CSS and separates movement measurement stages.
+Its fresh 48-cell sheet run explicitly records 1280 × 900 and visible status for
+both clients. All 160 partial and 160 full renders, layout checks, observer
+output and no-update closes passed again. Independent review confirmed this
+dataset. It supplies the measured viewport evidence absent from earlier player
+samples; those earlier results were not relabeled retroactively.
+
 Sixteen representative images from the first archive and two corrected component
 images were captured. Selected light/dark top/bottom images were inspected;
 the corrected component shows readable whole-word labels and contained fields.
 Raw task evidence: `sheet-matrix-56c0df2-results.json`,
 `sheet-matrix-results-initial.json`, `sheet-matrix-results.json`,
+`sheet-matrix-d3c58df-results.json`,
 `internal-56c0df2-install.json`, `internal-d3c58df-install.json` and `matrix-*.png`.
 
 ## Cross-client conflicts and delayed preparation
