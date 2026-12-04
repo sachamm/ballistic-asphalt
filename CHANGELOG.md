@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enlarge native checkbox label targets and keep checkbox glyphs at their normal
+  size in control grids, preserving text wrapping and keyboard interaction.
 - Stack record labels above their inputs in narrow sheets, keeping enlarged text
   readable without splitting short field names beside fixed-width controls.
 - Resolve plain outer metal before reflective nonmetal armor, and apply roll-cage

@@ -7,7 +7,9 @@
 .ballistic-asphalt .ba-panel summary { font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-bottom: 0.7rem; }
 .ballistic-asphalt .ba-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; align-items: end; margin-bottom: 0.7rem; }
 .ballistic-asphalt .ba-controls label { display: grid; gap: 0.3rem; }
-.ballistic-asphalt .ba-controls input,.ballistic-asphalt .ba-controls select { width: 100%; }
+.ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
+.ballistic-asphalt .record-body label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; min-width: 2.75rem; min-height: 2.75rem; }
+.ballistic-asphalt .record-body label > input[type="checkbox"] { flex: 0 0 auto; }
 .ballistic-asphalt .record-body :is(button,select,input:not([type="checkbox"])) { min-height: 2.75rem; height: auto; }
 .ballistic-asphalt .record-body button { white-space: normal; line-height: 1.3; padding: 0.45rem 0.65rem; }
 .ballistic-asphalt .record-body :is(button,input,select,textarea,summary):focus-visible { outline: 2px solid #f0ac52; outline-offset: 2px; }
