@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // P0 experiment, deliberately excluded from the install archive and lifecycle.
 // Public-information data only. Neither ownership nor this flag provides secrecy.
-import {canonical} from "./effect-replay.mjs";
+import {canonical,validateReplayJournal} from "./effect-replay.mjs";
 const copy=value=>structuredClone(value);
 const scope="ballistic-asphalt";
 const journalKey="p0ReceiptJournal",receiptKey="p0EffectReceipts";
@@ -31,17 +31,11 @@ export function foundryReceiptStore({journalDocument,resolve,pathsByTarget}) {
     return receipts;
   }
   function admit(id,journal) {
-    canonical(journal);
-    const plan=journal?.plan;
-    if(typeof id!=="string"||!id||!["prepared","recovery-required","blocked","complete"].includes(journal?.status)||journal.reason!==undefined&&typeof journal.reason!=="string"||plan?.version!==1||plan.profile!=="legacy-alpha-unverified"||plan.id!==id||!Array.isArray(plan.effects)||!Array.isArray(plan.random)||!plan.initial)throw new Error("Unsupported experiment journal; inspect instead of replaying.");
-    const prior=new Map();
-    plan.effects.forEach((effect,index)=>{
-      if(effect?.id!==`${id}:${index}`)throw new Error("Invalid experiment effect identity.");
+    validateReplayJournal(id,journal);
+    const plan=journal.plan;
+    plan.effects.forEach(effect=>{
       valuesFor(effect.before,effect.target);valuesFor(effect.after,effect.target);
-      const before=prior.has(effect.target)?prior.get(effect.target):plan.initial[effect.target];
-      valuesFor(before,effect.target);
-      if(canonical(before)!==canonical(effect.before))throw new Error("Inconsistent experiment effect sequence.");
-      prior.set(effect.target,effect.after);
+      valuesFor(plan.initial[effect.target],effect.target);
     });
   }
   let journalUncertain=false;

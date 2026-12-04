@@ -103,3 +103,17 @@ for(const [label,random]of [["one random hole",Array(1)],["two random holes",Arr
   await assert.rejects(store.save(plan.id,{status:"prepared",plan:malformed}),TypeError);
   assert.equal(journalDocument.writes.length,1);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),before);assert.deepEqual((await store.load(plan.id)).plan,plan);
 });
+
+for(const [label,change]of [
+  ["future journal metadata",j=>{j.futureMeaning=true;}],
+  ["future plan metadata",j=>{j.plan.futureMeaning=true;}],
+  ["future effect metadata",j=>{j.plan.effects[0].futureMeaning=true;}],
+  ["missing result",j=>{delete j.plan.result;}],
+  ["complete with future effect",j=>{j.status="complete";j.plan.effects[0].futureMeaning=true;}],
+  ["blocked with future journal",j=>{j.status="blocked";j.futureMeaning=true;}]
+])test(`P0 ${label} stops save/load/replay without replacing opaque journal text`,async()=>{
+  const {store,plan,journalDocument,actor,token}=fixture();await store.save(plan.id,{status:"prepared",plan});const healthy=journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),bad={status:"prepared",plan:structuredClone(plan)};change(bad);
+  await assert.rejects(store.save(plan.id,bad));assert.equal(journalDocument.writes.length,1);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),healthy);
+  const raw=JSON.stringify(bad);journalDocument.flags.p0ReceiptJournal=raw;
+  await assert.rejects(store.load(plan.id));await assert.rejects(replayEffects(store,plan.id));assert.equal(journalDocument.writes.length,1);assert.equal(journalDocument.getFlag("ballistic-asphalt","p0ReceiptJournal"),raw);assert.equal(actor.writes.length,0);assert.equal(token.writes.length,0);
+});

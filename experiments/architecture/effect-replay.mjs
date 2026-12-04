@@ -23,18 +23,44 @@ export function canonical(value) {
   };
   return encode(value);
 }
+const plain=value=>value!==null&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype;
+const unsupported=kind=>{throw new Error(`Unsupported experiment ${kind}; preserve/export before replaying.`);};
+function fields(value,required,optional=[],kind="metadata fields") {
+  if(!plain(value)||required.some(key=>!Object.hasOwn(value,key))||Object.keys(value).some(key=>![...required,...optional].includes(key)))unsupported(kind);
+}
+function admitPlan(id,plan) {
+  fields(plan,["version","id","profile","effects","random","initial","result"],[],"plan fields");
+  if(typeof id!=="string"||!id||plan.id!==id||plan.version!==1||plan.profile!=="legacy-alpha-unverified"||!Array.isArray(plan.effects)||!Array.isArray(plan.random)||!plain(plan.initial))unsupported("plan identity or format");
+  const prior=new Map();
+  plan.effects.forEach((effect,index)=>{
+    fields(effect,["id","target","before","after"],[],"effect fields");
+    if(effect.id!==`${id}:${index}`||typeof effect.target!=="string"||!effect.target||!Object.hasOwn(plan.initial,effect.target))unsupported("effect identity or baseline");
+    const before=prior.has(effect.target)?prior.get(effect.target):plan.initial[effect.target];
+    if(canonical(before)!==canonical(effect.before))unsupported("effect continuity");
+    prior.set(effect.target,effect.after);
+  });
+}
+export function validateReplayJournal(id,journal) {
+  canonical(journal);
+  fields(journal,["status","plan"],["reason"],"journal fields");
+  if(!["prepared","recovery-required","blocked","complete"].includes(journal.status)||Object.hasOwn(journal,"reason")&&typeof journal.reason!=="string")unsupported("journal status or reason");
+  admitPlan(id,journal.plan);return journal;
+}
 export function prepareReplay(input) {
   // Validate before copying/spreading: structuredClone evaluates accessors and
   // can drop unsupported array properties before a later validation sees them.
   canonical(input);
+  fields(input,["id","effects","random","initial","result"],["version","profile"],"constructor fields");
   const {id,effects,random,initial,result}=input;
-  if(!id||!Array.isArray(effects)||!Array.isArray(random))throw new Error("An identified plan, effects and random transcript are required.");
+  if(typeof id!=="string"||!id||!Array.isArray(effects)||!Array.isArray(random)||Object.hasOwn(input,"version")&&input.version!==1||Object.hasOwn(input,"profile")&&input.profile!=="legacy-alpha-unverified")unsupported("constructor identity or format");
+  for(const effect of effects){fields(effect,["target","before","after"],["id"],"constructor effect fields");if(Object.hasOwn(effect,"id")&&(typeof effect.id!=="string"||!effect.id))unsupported("constructor effect identity");}
   const plan=copy({version:1,id,profile:"legacy-alpha-unverified",effects:effects.map((effect,index)=>({...effect,id:`${id}:${index}`})),random,initial,result});
-  canonical(plan);return plan;
+  admitPlan(id,plan);return plan;
 }
 export async function replayEffects(store,id,{reconcile=false}={}) {
   const journal=await store.load(id);
-  if(!journal||journal.plan.version!==1)throw new Error("Unsupported or missing spike journal; no writes attempted.");
+  if(!journal)throw new Error("Unsupported or missing spike journal; no writes attempted.");
+  validateReplayJournal(id,journal);
   if(journal.status==="complete"||journal.status==="blocked")return journal;
   if(journal.status==="recovery-required"&&!reconcile)return journal;
   const plan=journal.plan;
