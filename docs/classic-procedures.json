@@ -4,7 +4,7 @@
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "status": "partial-reviewed-enumeration",
+  "status": "partial-author-enumeration",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "verifiedProcedureCount": null,
@@ -12,7 +12,7 @@
   "coveragePercentage": null,
   "limits": "Original partial candidate enumeration, not source extracts, completed contracts, tested whole workflows or the Classic denominator. Scoped links distinguish source oracles, alpha characterization, mocked workflows and recorded live summaries; links do not establish execution or signoff. Catalogue values/examples need separate entry accounting. Family targets are review obligations, not a verified eligibility list. Grouping remains open. Known-fact lists are incomplete; an empty list does not establish absence of a rule, choice or die.",
   "enumerationPass": {
-    "id": "selected-character-campaign-7",
+    "id": "selected-foot-equipment-8",
     "pdfPages": [
       5,
       6,
@@ -53,13 +53,17 @@
       41,
       42,
       43,
+      44,
+      45,
+      46,
+      47,
       57,
       58,
       60,
       61,
       62
     ],
-    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete.",
+    "scope": "Selected foundation/general variants and previously audited movement/contact procedures only; not complete chapter enumeration. Selected ramplate contact/installation facts only; the equipment procedure contract remains open. Selected timing/maneuver/handling/road procedures on pages 7–15 only; chapter enumeration remains incomplete. Selected jump/fall/crash/contact/debris/obstacle/off-road procedures on pages 15–24 added after bounded independent source-fact review; full movement-chapter and book enumeration remain incomplete. Selected combat-resolution, targeting, damage, crew and vehicle-fire source-fact candidates on pages 25–31 added after bounded independent source-fact review; no complete combat chapter or runtime approval. Selected automatic/dropped/link/hand/grenade/building source-fact candidates on pages 31–37 and the existing breach extension added after bounded independent source-fact review; full chapter/book enumeration remains incomplete. Selected character, skill, repair, medical and campaign source-fact candidates on pages 38–43 added after bounded independent source-fact review; pedestrian/equipment and full chapter/book enumeration remain incomplete. Selected pedestrian/personal-equipment source-fact candidates on pages 43–47 and an earlier pedestrian-movement extension added as author candidates; full chapter/book enumeration remains incomplete.",
     "supportingReferencePdfPages": [
       11,
       27,
@@ -6399,13 +6403,17 @@
       "source": {
         "publication": "classic-2014",
         "pdfPages": [
-          24
+          24,
+          43,
+          44
         ],
         "printedPages": [
-          24
+          24,
+          43,
+          44
         ]
       },
-      "summary": "Locate the general per-phase pedestrian travel rule and its character-chapter dependency.",
+      "summary": "Resolve the selected ordinary pedestrian pace and its phase-schedule dependency.",
       "applicability": {
         "profileId": "classic-2014",
         "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
@@ -6414,29 +6422,40 @@
           "pedestrian"
         ]
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Choose eligible pace, route and direction changes."
+        }
+      ],
       "knownRandomness": [],
       "knownEffects": [
-        "The movement chapter permits pedestrian movement in every phase and states one map square per phase."
+        "The movement chapter permits pedestrian movement in every phase and states one map square per phase.",
+        "The ordinary pace is 12.5 mph, moving one quarter-inch square in every phase; adjacent diagonal squares and direction changes are permitted without handling/control/crash rolls. Slower movement can be chosen. For another pace, multiply mph by four to select the movement-chart row and move a quarter inch in its indicated phases. Pedestrians precede vehicles at equal speeds."
       ],
       "unresolved": [
-        "Full movement/pace, scale reconciliation, injuries, prone/standing, encumbrance and the referenced character-chapter procedure on page forty-three still need enumeration and a complete contract."
+        "Movement-chart entries larger than a simple indication, speed cap/penalty ordering, fractional pace, prone/standing, obstacles, timing authority and geometry require complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
       "behavioralEvidence": [],
       "workflowEvidence": [],
       "enumerationReview": {
-        "author": "Codex original-page contact/terrain pass, 2026-12-04",
-        "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
-        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+        "author": "Codex original-page pedestrian extension, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Earlier page-twenty-four fact retained; added pages-forty-three/forty-four statements require independent selected-fact review, not a complete movement contract."
       },
       "relatedProcedureIds": [
         "geometry.tabletop-units",
         "timing.turn-and-phase",
         "pedestrian.obstacle-handling",
-        "pedestrian.stairs"
+        "pedestrian.stairs",
+        "pedestrian.footprint",
+        "pedestrian.sprinting",
+        "pedestrian.crawling",
+        "character.running-skill",
+        "movement.phase-distance",
+        "movement.phase-order"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -13107,6 +13126,2236 @@
         "character.mechanic-skill"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.footprint",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          43
+        ],
+        "printedPages": [
+          43
+        ]
+      },
+      "summary": "Trace sight and contact to the occupied quarter-inch pedestrian square.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The handling counter is half an inch by a quarter inch, but only its front quarter-inch square is occupied. Align the counter with the map grid; incoming fire must reach that occupied square rather than arbitrary counter material."
+      ],
+      "unresolved": [
+        "Orientation, diagonal reach, multiple occupants, scale and wall/height geometry need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "geometry.tabletop-units",
+        "combat.line-of-fire",
+        "pedestrian.movement"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.sprinting",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          43,
+          44
+        ],
+        "printedPages": [
+          43,
+          44
+        ]
+      },
+      "summary": "Track sprint duration, optional slower continuation and required inactive rest.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Sprint, then choose whether to continue briefly at base speed or stop."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Sprinting adds five mph for at most ten seconds. After that, base-speed movement may continue for no more than another ten seconds before stopping. Rest requires one second for each two seconds spent sprinting; during rest the character does nothing else. Sprinting prevents weapon fire and cannot be used on stairs."
+      ],
+      "unresolved": [
+        "Fractional rest rounding, voluntary short sprints, rest start after optional continuation, interruption and encounter boundaries need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.movement",
+        "character.running-skill",
+        "pedestrian.stairs",
+        "combat.pedestrian-firing"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.stairs",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Move through numbered stair squares using the stated per-turn phase sequence.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Choose an eligible up/down stair route and destination floor."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Stop on reaching the numbered square for the present floor. Beginning phase one of the next turn, move one stair square per turn, normally in phase one. Normal floor movement resumes the turn after reaching that floor’s numbered square. The roof hatch square takes one turn to leave for an adjacent square.",
+        "Each Running level adds one stair square per turn, capped at five. The plus-two example moves in phases one, two and three, then phase one of the next turn."
+      ],
+      "unresolved": [
+        "Map labels, entering midturn, descending, floor exit phases, reduced movement and routes without the published map convention need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.movement",
+        "character.running-skill",
+        "pedestrian.sprinting"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.prone-cover",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Choose prone posture and distinguish exposed, rubble and safe-cover attack modifiers.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Drop prone immediately or use reachable cover to fire."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Dropping prone takes no time. A prone pedestrian can fire and gains one to hit while immobile. Being prone in the open adds minus one against incoming attacks; prone in rubble gives minus five to hit. Safe cover can block attacks entirely; exposing the head to fire from it gives minus two for cover."
+      ],
+      "unresolved": [
+        "Stacking with base pedestrian/rubble modifiers, posture/aim state, geometry and phase effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.rubble",
+        "combat.cover",
+        "combat.pedestrian-target-accuracy",
+        "pedestrian.crawling",
+        "pedestrian.standing"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.crawling",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Restrict crawling movement and weapon use to its stated phase opportunities.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Crawl while prone instead of standing."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A prone character may crawl, moving only in phases two and four, and cannot fire while crawling."
+      ],
+      "unresolved": [
+        "Distance per opportunity, declared pace, oil interaction and transition timing require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.prone-cover",
+        "pedestrian.standing",
+        "pedestrian.oil-contact",
+        "combat.pedestrian-firing"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.standing",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Spend the full standing interval when rising from prone or crawling.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Start standing up from a prone/crawling state."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Standing from prone or crawling takes one full second. Oil adds its separate successful standing-roll requirement."
+      ],
+      "unresolved": [
+        "Other permitted actions, interrupted standing, timer start/finish and oil retry cadence require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.crawling",
+        "pedestrian.oil-contact",
+        "timing.turn-and-phase"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.spike-contact",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Use the pedestrian-specific spike check on the counter itself.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Two dice on entry; totals two/three cause one-die-minus-four personal damage."
+      ],
+      "knownEffects": [
+        "Entering a square covered by the spike counter requires the check; adjacent area alone does not."
+      ],
+      "unresolved": [
+        "Damage floor, armor order, repeated entry, simultaneous contacts and occupied-square geometry need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.spikes",
+        "pedestrian.footprint",
+        "damage.personal-weapon-minimum"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.oil-contact",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Increase the slip threshold across consecutive oiled squares and resolve recovery.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "After falling, choose a full-second standing attempt or crawl."
+        }
+      ],
+      "knownRandomness": [
+        "Two dice for each eligible oil entry or standing attempt."
+      ],
+      "knownEffects": [
+        "The first oiled square requires five or more to remain standing. Immediate movement to another oiled square requires seven, then nine, then eleven for each subsequent square. Rising takes a full second and seven or more on two dice; crawling remains limited to phases two/four."
+      ],
+      "unresolved": [
+        "Reset after a gap/pause, whether further thresholds stay at eleven, fall timing and standing retries need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.oil-fields",
+        "pedestrian.standing",
+        "pedestrian.crawling",
+        "pedestrian.burning-oil-contact"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.burning-oil-contact",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Combine the pedestrian slip procedure with end-turn burning-oil exposure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Burning oil has the ordinary oil movement effects. A pedestrian in it takes one damage at the end of each turn; body armor protects against this damage."
+      ],
+      "unresolved": [
+        "Exposure boundary, armor variants, extinguishment, overlapping fields and fireproof duration need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.oil-contact",
+        "terrain.burning-oil-fields",
+        "equipment.personal-armor",
+        "equipment.fireproof-suit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.mine-trigger-immunity",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Do not use pedestrian weight to trigger vehicle-type mines.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Pedestrian weight does not set off vehicle-type mines. This does not grant immunity to a separately detonated blast."
+      ],
+      "unresolved": [
+        "Carried loads, mixed contact, deliberate/remote detonation and blast damage need full contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "terrain.mines",
+        "equipment.remote-mines",
+        "pedestrian.footprint"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "character.personal-load",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44,
+          46
+        ],
+        "printedPages": [
+          44,
+          46
+        ]
+      },
+      "summary": "Coordinate the on-foot carrying limit and equipment-specific reductions/exceptions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A pedestrian normally carries up to six grenade-equivalents without slower movement. Exceeding the limit is prohibited except through a pack or equivalent equipment. Improved and impact armor reduce the carrying allowance to five; storage equipment has its own worn/carried rules."
+      ],
+      "unresolved": [
+        "This load umbrella overlaps earlier hand-equipment facts and needs grouping review; capacity versus storage contents, incompatible armor and access timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.hand-equipment-load",
+        "equipment.personal-armor",
+        "equipment.impact-armor",
+        "equipment.backpack",
+        "equipment.battle-vest"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "combat.pedestrian-firing",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44
+        ],
+        "printedPages": [
+          44
+        ]
+      },
+      "summary": "Preserve hand-weapon-only pedestrian fire and the turn’s movement consequence.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A pedestrian uses hand weapons only and normally fires once per turn. After firing, no further movement is permitted that turn. Sprinting or crawling prevents firing."
+      ],
+      "unresolved": [
+        "Melee/Martial Arts, thrown items, tripod exceptions, phase/turn declaration and action ownership need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.weapon-eligibility",
+        "pedestrian.sprinting",
+        "pedestrian.crawling",
+        "character.martial-arts",
+        "equipment.tripod-weapons"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.personal-weapon-minimum",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          44,
+          45
+        ],
+        "printedPages": [
+          44,
+          45
+        ]
+      },
+      "summary": "Apply the stated personal injury thresholds and weapon-damage minimum.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Without added armor DP, the first damage point wounds, the second renders unconscious and the third kills. A pedestrian hit by a weapon takes at least one point from that weapon."
+      ],
+      "unresolved": [
+        "Armor interception before minimum, zero/negative expressions, multi-hit attacks, nonweapon hazards and simultaneous injury state need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.baseline-values",
+        "character.injury-driving-effects",
+        "character.medical-recovery",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.hand-to-hand",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Use adjacent occupied squares and the distinct unarmed/improvised melee expressions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Choose an adjacent person and eligible bare-hand or improvised-object attack."
+        }
+      ],
+      "knownRandomness": [
+        "Two-dice to-hit roll, then the eligible damage die."
+      ],
+      "knownEffects": [
+        "The base hit threshold is two before ordinary targeting modifiers, excluding point-blank range bonus. Bare hands deal one-die-minus-five; a heavy held object deals one-die-minus-four. Moving more than half the turn’s movement allowance prevents hand-to-hand attack."
+      ],
+      "unresolved": [
+        "Minimum personal damage, fractional allowance, Martial Arts strike timing, blades and opposed posture modifiers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.martial-arts",
+        "damage.personal-weapon-minimum",
+        "pedestrian.footprint",
+        "equipment.blade-bayonet"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.improvised-vehicle-melee",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Strike an adjacent vehicle using an object without rolling to hit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Choose an eligible held object for the adjacent vehicle strike."
+        }
+      ],
+      "knownRandomness": [
+        "One damage die minus five."
+      ],
+      "knownEffects": [
+        "Bare hands do not damage vehicle armor. With an object, a pedestrian may strike an adjacent vehicle once per turn without a to-hit roll. A hand weapon used as the club becomes unusable for anything except clubbing."
+      ],
+      "unresolved": [
+        "Zero/negative damage, armor locations, permanent weapon-condition marker, melee movement limit and Martial Arts interaction need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-to-hand",
+        "damage.armor-penetration",
+        "combat.hand-weapon-vehicle-effects"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.pointblank-hand-vehicle",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Resolve eligible stationary-vehicle point-blank hand-weapon fire automatically.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A hand weapon fired at point-blank range at a stationary vehicle hits automatically for one damage. If it would ordinarily cause more than one vehicle damage, use that larger amount."
+      ],
+      "unresolved": [
+        "Point-blank geometry, range-zero obstructions, specific component choice, fixed versus rolled comparison and minimum/rounding need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-weapon-vehicle-effects",
+        "combat.range-accuracy",
+        "damage.weapon-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.hand-weapon-reload",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45,
+          47
+        ],
+        "printedPages": [
+          45,
+          47
+        ]
+      },
+      "summary": "Replace a magazine using the full reload turn and retain special bazooka timing.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose an available compatible replacement magazine."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A normal hand-weapon reload takes one turn, replaces one magazine and permits no other action during reload. Bazooka reload is a separate two-second procedure, one second with two people; shells each use one GE."
+      ],
+      "unresolved": [
+        "Partial magazines, compatibility, starting/ending phase, interruptions, assistant authority and launcher ammunition need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.hand-ammunition-clips",
+        "equipment.hand-weapon-values",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.cycle-mount",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Separate cycle mounting from the subsequent stationary starting interval.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Mount an adjacent cycle."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Stand beside a cycle for a full turn; the next turn the character is astride it. Remain motionless for three seconds to start it, then movement is permitted. Picking up and restarting a fallen cycle takes about thirty seconds."
+      ],
+      "unresolved": [
+        "Exact mount/start timer boundaries, fallen-cycle approximation, passengers, damage and ownership need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.vehicle-start",
+        "pedestrian.vehicle-exit",
+        "family.cycle-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.vehicle-exit",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Require complete stop and a dismount interval for normal departure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Leave a fully stopped vehicle or cycle through an eligible route."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "After coming to a complete stop, the driver getting off/out spends a full turn beside the vehicle before running normally. Moving departure uses the separate jump procedure."
+      ],
+      "unresolved": [
+        "Passengers versus driver timing, door state, occupied exit square, obstruction and incapacitation require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.vehicle-entry",
+        "pedestrian.moving-vehicle-jump",
+        "pedestrian.cycle-mount"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.moving-vehicle-jump",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Resolve a moving-vehicle exit using the stated collision-equivalent damage speed.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Jump out and choose an adjacent landing square."
+        }
+      ],
+      "knownRandomness": [
+        "Damage as a DM-one vehicle collision at ten mph less than the departing vehicle’s speed."
+      ],
+      "knownEffects": [
+        "A driver or passenger may jump from a moving vehicle, lands in an adjacent square and may move/fire starting the next turn."
+      ],
+      "unresolved": [
+        "Low/negative equivalent speeds, collision direction/armor, occupied landings, phase timing and crash integration need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "collision.ram-dice",
+        "collision.mass-modifier",
+        "damage.occupant-protection",
+        "pedestrian.vehicle-exit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.vehicle-entry",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Track large-vehicle door opening, entry and closure with open-door damage exposure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "pedestrian controller",
+          "choice": "Open the adjacent vehicle door, enter on the following turn and optionally close it the next turn."
+        }
+      ],
+      "knownRandomness": [
+        "While the door remains open, non-area hits from that side have a three-in-six chance to bypass armor."
+      ],
+      "knownEffects": [
+        "Standing beside a large vehicle for one turn opens the door; enter on the next turn and close it on the turn after. While open, area-effect damage from that side is split half to armor and half internally; other weapons may bypass armor entirely on the stated chance."
+      ],
+      "unresolved": [
+        "Side geometry, half-damage rounding, internal receiver/order, ownership, door actions and interrupted entry require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.vehicle-start",
+        "damage.occupant-protection",
+        "damage.internal-layout",
+        "combat.area-effect-pedestrian-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.vehicle-start",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Keep starting delay separate from weapon availability and later movement.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Starting a vehicle takes three seconds; it cannot move until the fourth turn, though weapon fire may begin immediately."
+      ],
+      "unresolved": [
+        "Cycle mount chronology, starter authority, readiness at encounter setup, power loss and timer inclusivity require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.cycle-mount",
+        "pedestrian.vehicle-entry",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.hand-ammunition-clips",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Represent standard/extended clip capacities, bulk and empty hardware prices.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A normal spare clip costs $50 plus its ammunition; most use half a GE, while SMG/GL clips use one. Extended clips for pistols/SMGs/rifles cost $80 plus ammunition, hold twice the normal amount and normally use one GE; the stated SMG/GL bulk is two."
+      ],
+      "unresolved": [
+        "GL extended-clip eligibility versus the named available types, compatible weapons, full versus partial ammunition cost and attached/carried bulk need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.hand-weapon-reload",
+        "equipment.hand-weapon-values",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.backpack",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45
+        ],
+        "printedPages": [
+          45
+        ]
+      },
+      "summary": "Distinguish worn storage capacity, carried bulk and timed laid-down access.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Put on/remove the pack or lay it down to change contents."
+        }
+      ],
+      "knownRandomness": [
+        "One die for seconds needed to add/remove an item from a laid-down pack."
+      ],
+      "knownEffects": [
+        "The pack costs $40, adds no GE while worn and holds five GE of hand weapons outside the ordinary six-GE allowance. Worn removal/donning uses a firing action. Contents can change only while it lies down. A hand-carried pack counts as five GE."
+      ],
+      "unresolved": [
+        "Which contents qualify, repeated versus shared access rolls, ground position/reach, gear damage and interruptions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.personal-load",
+        "equipment.hand-weapon-values",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.battle-vest",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          45,
+          46
+        ],
+        "printedPages": [
+          45,
+          46
+        ]
+      },
+      "summary": "Use typed vest slots and distinguish worn access from carried bulk.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Wear/remove the vest or access an eligible stored item."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The $75 vest is three GE when worn and six when carried. It holds one pistol, two grenades, two hand-weapon magazines and one blade; it fits over body armor. Donning/removing uses a firing action, while adding/retrieving contents does not."
+      ],
+      "unresolved": [
+        "Contents bulk inclusion, one-vest limit, slot compatibility, injured access and timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.personal-load",
+        "equipment.armored-vest",
+        "equipment.mechanic-tools",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.armored-vest",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Resolve the armored vest’s probabilistic extra protection and incompatible armor.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "One die; on one through four the vest’s three extra DP provide the stated protection."
+      ],
+      "knownEffects": [
+        "The armored version costs $225 and provides three additional DP conditionally. It cannot be worn over improved body armor or impact armor."
+      ],
+      "unresolved": [
+        "Interception order, attack directions, absorbed excess, inherited bulk/slots and protection roll scope need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.battle-vest",
+        "equipment.personal-armor",
+        "equipment.impact-armor",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.personal-armor",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Distinguish ordinary and improved body armor DP, fire protection and penalties.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "Improved armor in a burning vehicle rolls one die each turn: one–three avoids that turn’s damage, four–six takes the ordinary point."
+      ],
+      "knownEffects": [
+        "Ordinary body armor costs $250 and adds three DP, with no fall/collision protection. Improved armor costs $1,500 and adds six DP. Improved armor gives minus one to reflex rolls, reduces pedestrian speed by five mph and carrying allowance to five GE, and includes a gas mask."
+      ],
+      "unresolved": [
+        "Armor interception/order, bulk, speed floors, equipment combinations and fire/gas exceptions need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "character.personal-load",
+        "equipment.gas-protection",
+        "equipment.impact-armor",
+        "handling.reflex-result"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.impact-armor",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Halve fall/collision damage before applying impact armor and retain its drawbacks.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Impact armor costs $2,000 and adds six DP. Fall/collision damage is halved before applying it to armor DP; the special benefit ends when the armor is destroyed. It has improved armor’s carry/reflex/speed penalties but no fire/gas protection. Only a fireproof suit can be combined with it among other body-armor forms."
+      ],
+      "unresolved": [
+        "Halving rounding, overflow after destruction, nonfall impacts, compatibility and ordinary weapon protection require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "equipment.personal-armor",
+        "equipment.fireproof-suit",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.blended-armor",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Record concealment options without granting additional protection.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Blended ordinary body armor costs at least $750 and adds three DP while resembling ordinary clothes. Blended improved armor costs at least $5,000 and retains improved penalties but loses fire/gas protection. Other ordinary armor cannot be worn with blended armor, and a fireproof suit would be visible. Impact armor has no blended version."
+      ],
+      "unresolved": [
+        "Custom price authority, exactly which armor combinations are prohibited, disclosure and appearance rules need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.personal-armor",
+        "equipment.impact-armor",
+        "equipment.fireproof-suit"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.spiked-armor",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Add the paid body-armor melee-damage upgrade.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Choose spikes on an eligible body armor item."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Spikes add $100 to a body armor’s cost and one extra point of hand-to-hand damage."
+      ],
+      "unresolved": [
+        "Wear/condition eligibility, damage minimum ordering, improvised vehicle strikes and armor compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-to-hand",
+        "character.martial-arts",
+        "equipment.personal-armor"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.fireproof-suit",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Track prolonged fire protection separately from flame-weapon damage reduction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The $500 suit adds no weight/space and is worn under body armor. It completely protects against vehicular fire for thirty turns, the wearer takes one damage per additional ten seconds exposed; burning oil/building fires use the same protection. Flamethrower damage is halved, rounded down. Other weapon damage is unaffected."
+      ],
+      "unresolved": [
+        "Exposure accumulation/reset, timing/expiry boundaries, layering order and area fire distinctions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "pedestrian.burning-oil-contact",
+        "effects.ongoing-vehicle-fire",
+        "equipment.personal-armor",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.gas-protection",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Apply mask irritant protection and paint visibility penalty until removal.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "character controller",
+          "choice": "Remove a paint-obscured mask when eligible."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A $30 gas mask is one GE and protects against tear gas and other irritants. Paint exposure causes minus two to hit until the mask is removed. Improved armor includes a mask; a combined intensifier/mask unit has separate values."
+      ],
+      "unresolved": [
+        "Protected target sets, don/removal timing, integrated mask removal and overlapping paint effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "effects.tear-gas",
+        "effects.paint-on-windows",
+        "equipment.personal-armor",
+        "equipment.vision-aids"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vision-aids",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Represent light-intensifier night benefits and the paint-obscured combination.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "Light-intensifier goggles cost $300 and use one GE, reducing night accuracy penalty from minus three to minus one. The combined goggles/gas mask costs $400 and still uses one GE. Paint both removes the goggles’ night benefit and adds minus two accuracy."
+      ],
+      "unresolved": [
+        "Cleaning/removal duration, mask versus goggles paint rules, infrared differences and stacked visibility effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.visibility-accuracy",
+        "equipment.gas-protection",
+        "effects.paint-on-windows",
+        "effects.flash-grenade"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.medical-kits",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Keep full and portable medical aid bonuses and carrying/protection rules distinct.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "When a portable-kit wearer is hit, a die result one routes damage to the kit first."
+      ],
+      "knownEffects": [
+        "A full kit costs $1,000, uses a pedestrian’s full carried load, or fifty pounds/two spaces as cargo, has three DP and adds two to Paramedic rolls. A portable kit costs $750, is three GE worn/five hand-carried, takes two seconds to don/remove and adds one; the bonuses cannot combine. Its two DP intercept on the stated result."
+      ],
+      "unresolved": [
+        "Medical access, kit condition, interception ordering, full-load capacity reductions, timer interruption and multiple helpers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.medical-recovery",
+        "character.personal-load",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.mechanic-tools",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Represent compact tools and the full field kit with their damage lifecycle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The $50 one-GE compact kit reduces the improvised-tool penalty to minus one and fits a vest grenade slot. The $600 six-GE tool kit permits field work without a tool penalty and has two DP; the first damages the case and the second destroys or scatters its contents."
+      ],
+      "unresolved": [
+        "Tool availability after case damage, scattered contents, load exceptions and shop modifiers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "campaign.repair-attempt",
+        "equipment.battle-vest",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.fire-extinguishers",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46
+        ],
+        "printedPages": [
+          46
+        ]
+      },
+      "summary": "Consume portable-extinguisher uses separately from refills and repairs.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [
+        "A die result one/two extinguishes vehicular fire, or one for gasoline fire."
+      ],
+      "knownEffects": [
+        "The $150 unit is three GE carried or twenty pounds/half a cargo space. It has twenty uses and costs $20 to refill."
+      ],
+      "unresolved": [
+        "Reach, action cost, fire classification, partial refills, failure consumption and target/ownership need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "effects.ongoing-vehicle-fire",
+        "campaign.wealth",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.tripod-weapons",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          46,
+          47
+        ],
+        "printedPages": [
+          46,
+          47
+        ]
+      },
+      "summary": "Apply tripod mounting costs, capacity, cargo/crew space and external magazines.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "equipment controller",
+          "choice": "Choose an eligible vehicle weapon or linked weapon set for the tripod."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "A tripod adds ten percent of weapon cost and uses five GE. It holds up to two weapon spaces; extra magazines do not count against that limit and sit on the ground beside it, each using two GE. Powered weapons require a battery.",
+        "A normal vehicle passenger cannot operate it. An operating passenger needs an extra crew space, totaling three rather than two; tripod cargo occupies two spaces."
+      ],
+      "unresolved": [
+        "Weapon mass limits, ammunition/battery access, linked-fire compatibility, setup time and firing arcs need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.gunner-skill",
+        "equipment.tripod-gunshield",
+        "equipment.link-configuration",
+        "construction.weapon-facing-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.tripod-gunshield",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Apply the shield’s conditional interception as vehicle-component armor.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "equipment controller",
+          "choice": "Choose shield armor within the stated forty-pound limit."
+        }
+      ],
+      "knownRandomness": [
+        "A die result one–four routes incoming damage to the shield before its target."
+      ],
+      "knownEffects": [
+        "The shield adds one GE and costs $10/four pounds per armor point, to forty pounds maximum. Its armor counts as a vehicle component for hand-weapon damage reduction/immunity."
+      ],
+      "unresolved": [
+        "Direction, interception ordering, excess, component damage type and shared-target roll scope require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.tripod-weapons",
+        "combat.hand-weapon-vehicle-effects",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.personal-radio",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Record the portable radio’s functional price, bulk and range.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The portable radio costs $250, uses one GE and operates like vehicle CB with a three-mile range."
+      ],
+      "unresolved": [
+        "Communication action/time, obstruction, channels, interception and vehicle radio compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "character.personal-load",
+        "equipment.vehicle-communications"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.hand-weapon-values",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Enumerate the selected personal weapon value representation and its note dependencies.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "This representation covers nineteen listed weapon/grenade entries; grenade types retain their separate selected effect records. Mechanical columns include GE, damage, hit threshold, unloaded cost, ammunition capacity and per-shot/loaded price, where given.",
+        "Selected ordinary values include light pistol one GE/one damage/threshold eight/$75/eight shots; heavy pistol one GE/two damage/seven/$100/eight; rifle two GE/three damage/seven/$120/twenty; shotgun two GE/two damage/six/$120/ten. These four use $1 per shot.",
+        "The weapon-specific half/full vehicle damage, powered operation, special reload, melee-only and double-barrel notes are independent eligibility/effect obligations, not inferred from damage alone."
+      ],
+      "unresolved": [
+        "Full nineteen-entry numeric fixtures, all ammunition prices/loaded totals, catalogue compilation treatment, note applicability and source/runtime reconciliation remain uncompleted."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.grenade-catalogue-values",
+        "equipment.hand-power-packs",
+        "equipment.hand-weapon-reload",
+        "equipment.blade-bayonet",
+        "equipment.double-barrel-shotgun",
+        "combat.hand-weapon-vehicle-effects"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.hand-power-packs",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Track ammunition separately from the personal energy pack’s shot allowance.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The power pack costs $1,000 and uses three GE. A laser rifle has two shots without it and twenty additional with it. The pack supplies sixty Gauss-rifle shots or one hundred Gauss-pistol shots; those Gauss weapons still require ammunition."
+      ],
+      "unresolved": [
+        "Shared pack allocation, recharging, connection/actions, partial energy and portable weapon compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.hand-weapon-values",
+        "equipment.hand-weapon-reload",
+        "character.personal-load"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.blade-bayonet",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Restrict the listed blade to melee and retain its rifle attachment bulk exception.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The blade is one GE, costs $50, hits on eight before modifiers and deals one-die-minus-two damage. It is melee-only; attaching it to a rifle adds no GE."
+      ],
+      "unresolved": [
+        "Attachment time, eligible rifle types, Handgunner/Martial Arts overlap, damage minima and vehicle targets need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "combat.hand-to-hand",
+        "character.handgunner-skill",
+        "character.martial-arts",
+        "equipment.hand-weapon-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.double-barrel-shotgun",
+      "scopeId": "classic.characters-and-footplay",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          47
+        ],
+        "printedPages": [
+          47
+        ]
+      },
+      "summary": "Preserve single/double-barrel choice and shell use rather than replacing it with one damage mode.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Human/role and vehicle-family targets remain review obligations, not certified eligibility.",
+        "options": "Core, equipment-dependent or referee-selected procedures require full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "knownDecisions": [
+        {
+          "owner": "weapon controller",
+          "choice": "Fire one barrel or both on an eligible turn."
+        }
+      ],
+      "knownRandomness": [],
+      "knownEffects": [
+        "The weapon is three GE, costs $200 unloaded and uses ordinary shotgun ammunition. It holds ten shells and does two or four damage for one or two barrels, with hit threshold six."
+      ],
+      "unresolved": [
+        "Trigger/action ownership, two-shell consumption, partial loads, minimum/vehicle effects and ordinary/extended clip compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
+        "status": "author-candidate",
+        "scope": "Selected source-fact enumeration only; independent review, complete contracts, chapter/book enumeration and denominator remain pending."
+      },
+      "relatedProcedureIds": [
+        "equipment.hand-weapon-values",
+        "equipment.hand-ammunition-clips",
+        "equipment.hand-weapon-reload"
+      ],
+      "enumerationKind": "procedure-candidate"
     }
   ],
   "relationGraphStatus": "Untyped candidate references, not a verified prerequisite DAG.",
@@ -13199,10 +15448,8 @@
   "groupingStatus": "Unfrozen: umbrellas, transactional subprocedures, representation and governance entries are not automatically separate denominator units.",
   "unenumeratedRelatedIds": [
     "campaign.vehicle-recovery",
-    "character.personal-load",
     "character.temporary-effects",
     "combat.airborne-fire-modifier",
-    "combat.hand-to-hand",
     "construction.armor-values",
     "construction.chassis-suspension",
     "construction.electric-performance",
@@ -13214,25 +15461,14 @@
     "equipment.area-effect-weapons",
     "equipment.electronics-eligibility",
     "equipment.explosion-eligibility",
-    "equipment.fire-extinguishers",
-    "equipment.gas-protection",
-    "equipment.hand-weapon-values",
-    "equipment.impact-armor",
-    "equipment.mechanic-tools",
-    "equipment.medical-kits",
-    "equipment.personal-armor",
     "equipment.roll-cage",
     "equipment.safety-seat",
     "equipment.searchlight",
-    "equipment.tripod-weapons",
     "equipment.universal-turret",
-    "equipment.vision-aids",
+    "equipment.vehicle-communications",
     "family.cycle-workflow",
     "family.trike-workflow",
     "movement.falling-damage",
-    "pedestrian.sprinting",
-    "pedestrian.stairs",
-    "pedestrian.vehicle-exit",
     "scenario.event-exit"
   ],
   "sourceConflicts": [

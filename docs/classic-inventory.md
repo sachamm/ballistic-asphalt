@@ -138,11 +138,18 @@ untrained-check modifiers, vehicle-skill and medical/campaign interpretations st
 open. The character scope identifies pages 38–47; pedestrian/personal-equipment
 and full chapter/book enumeration remain incomplete.
 
+The next author draft adds 43 selected pedestrian/personal-equipment candidates
+from pages 43–47 and extends the earlier pedestrian-movement record. It contains
+279 candidates and 23 known related-ID gaps. These 43 additions and one amendment
+remain author-only, unmapped and pending independent source review. The hand-weapon
+representation identifies nineteen listed entries but records only selected
+ordinary values; full numeric fixtures and catalogue assessment remain open.
+
 All entries retain `pending-complete-contract`. Family targets are review
 obligations, not a proven
 eligibility list. Umbrella setup records, concrete procedures, representation and
 governance entries still need denominator classification; related IDs are untyped
-references rather than a verified prerequisite graph. Thirty-six related IDs
+references rather than a verified prerequisite graph. Twenty-three related IDs
 await enumeration. These are known gaps within this partial pass, not the total
 missing procedures. Do not sum all candidate entries into an independent-rule
 denominator or treat an empty evidence list as a passing check.

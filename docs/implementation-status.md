@@ -36,6 +36,10 @@ review, pending complete contracts and no implementation/behavior/workflow mappi
 The latest pass adds 35 candidates from pages 38–43. These are enumeration
 obligations, not an implemented-procedure count or a Classic coverage percentage.
 
+The next author-only pedestrian/equipment draft contains 279 candidates and 23
+known related-ID gaps; independent review of its 43 additions and one movement
+amendment is pending.
+
 ## Completion accounting
 
 Do not derive a percentage from checked TODO boxes or count the existing tests as
