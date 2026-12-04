@@ -25,13 +25,14 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 651 tests plus source, installed
+GM/player regressions. The current source passes 677 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
-The source-reviewed worksheet contains 279 unfrozen candidates, thirteen partial
+The source-reviewed worksheet contains 279 unfrozen candidates, fourteen partial
 mappings and 23 known related-ID gaps. Recent source-fact inventory passes retain
-pending complete contracts and no implementation/behavior/workflow mapping. The
+pending complete contracts. The selected extinguisher fire-source correction has
+a bounded partial implementation, oracle and actual-archive workflow mapping. The
 latest pass adds 43 pedestrian/equipment candidates and extends one movement
 record. These are enumeration obligations, not an implemented-procedure count or
 a Classic coverage percentage.

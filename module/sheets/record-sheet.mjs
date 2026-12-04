@@ -513,6 +513,7 @@ function recordSheet(Base) {
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       return {
         ...context,
+        portableFireHelpId: `${this.id}-portable-fire-help`,
         editable: this.isEditable&&this._rulesSupported,
         name: document.name,
         notes: document.system.notes,

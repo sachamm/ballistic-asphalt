@@ -15016,9 +15016,35 @@
         "Reach, action cost, gas-burner category mapping and other fire classification, partial refills, failure consumption and target/ownership need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
-      "implementationStatus": "not-mapped",
-      "behavioralEvidence": [],
-      "workflowEvidence": [],
+      "implementationStatus": "partially-mapped",
+      "behavioralEvidence": [
+        {
+          "kind": "bounded-source-oracle",
+          "path": "tests/classic-portable-extinguisher-oracle.test.mjs",
+          "scope": "Twelve independently source-reviewed die/category outcomes and separate implementation input validation.",
+          "limits": "No complete workflow, source identification, timing, reach, family or durable-write proof."
+        },
+        {
+          "kind": "mocked-workflow",
+          "path": "tests/gameplay.test.mjs",
+          "scope": "Twelve fixed die/category commands; five invalid or missing category inputs consume no dice or gameplay state changes; retained on-foot/refill characterization.",
+          "limits": "Mocks/fixed dice are not ordinary play or independent proof of all retained action/range/repair behavior."
+        }
+      ],
+      "workflowEvidence": [
+        {
+          "kind": "recorded-live-observation-summary",
+          "path": "docs/rule-audit.md",
+          "anchor": "portable-extinguisher-fire-source",
+          "scope": "Exact 142f1d3 archive: four GM/player keyboard commands with actual dice and saved results; three legacy/missing inputs without gameplay dice/writes; render retention, identified player reconnect and exact cleanup.",
+          "limits": "Prepared seated actors and seeded target, not ordinary play, all die outcomes, on-foot reach, noncanvas targeting, full workflow or durable recovery.",
+          "externalArtifacts": [
+            "extinguisher-live-142f1d3-results.json",
+            "internal-142f1d3-install.json",
+            "extinguisher-before-tests.txt"
+          ]
+        }
+      ],
       "enumerationReview": {
         "author": "Codex original-page pedestrian/equipment pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
@@ -15030,7 +15056,19 @@
         "campaign.wealth",
         "character.personal-load"
       ],
-      "enumerationKind": "procedure-candidate"
+      "enumerationKind": "procedure-candidate",
+      "implementationRefs": [
+        {
+          "path": "module/rules/portable-extinguishers.mjs",
+          "scope": "Explicit ordinary-vehicle/gas-burner category and integer-d6 threshold result.",
+          "limits": "Selected category/die domain only; no full equipment contract."
+        },
+        {
+          "path": "module/services/portable-extinguishers.mjs",
+          "scope": "Reject unsupported/missing category before gameplay dice and writes; use the shared source-category result.",
+          "limits": "Existing reach/action checks and sequential writes remain incompletely verified; no durable recovery certification."
+        }
+      ]
     },
     {
       "id": "equipment.tripod-weapons",

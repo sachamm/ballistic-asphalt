@@ -143,8 +143,10 @@ pages 43â€“47 and extends the earlier pedestrian-movement record with pages 43â€
 The worksheet now contains 279 unfrozen candidates and 23 known related-ID gaps.
 Independent source review approved selected statements after retaining the specific
 gas-burner extinguisher category; review also removed a spurious oil-threshold
-uncertainty. All additions and the amendment remain unmapped with pending contracts
-and empty behavioral/workflow evidence. The hand-weapon representation identifies
+uncertainty. At enumeration signoff the additions and amendment were unmapped with pending
+contracts and empty behavioral/workflow evidence. The later selected extinguisher
+fire-source correction adds a bounded partial mapping and evidence links, bringing
+the current partial-mapping count to fourteen. The hand-weapon representation identifies
 nineteen entries but records only selected ordinary values; full numeric fixtures,
 catalogue assessment, complete chapter/book enumeration and runtime verification
 remain open.

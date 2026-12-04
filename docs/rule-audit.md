@@ -82,9 +82,14 @@ rolling or spending a use; that rejection is implementation policy. The fixture
 does not certify source identification, reach/action timing, interruptions, durable
 writes, historical migrations or the complete equipment workflow.
 
+The selected fire-source correction has a partial implementation mapping, bringing
+the current worksheet to fourteen partial mappings across 279 candidates. The
+remaining contracts and denominator are still open; see the bounded
+[archive observation](#portable-extinguisher-fire-source).
+
 The pedestrian/personal-equipment pass adds 43 independently reviewed source-fact
 candidates from pages 43–47 and extends the earlier movement entry. The worksheet
-now has 279 unfrozen candidates, thirteen partial mappings and 23 exact related-ID
+then had 279 unfrozen candidates, thirteen partial mappings and 23 exact related-ID
 gaps. The 43 additions and amendment remain pending/unmapped with empty evidence.
 Review retained the specific gas-burner extinguisher category and removed a
 spurious oil-threshold uncertainty. Nineteen weapon entries are identified with
@@ -528,3 +533,45 @@ It remains separate as `reflex-live-results-initial.json`. The stronger complete
 record is `reflex-live-results.json`; no historical command was retried or rerolled.
 The source fixture and new presentation retain their narrow approval; sourcewide
 movement scheduling and ordinary play remain open.
+
+## Portable extinguisher fire source
+
+Independent original-page review approved all twelve page-46 die/category outcomes
+before implementation, then checked the literal fixture and pure helper. Ordinary
+vehicular fire succeeds on one/two; gas-burner fire only on one. The previous
+electric/gasoline prompt broadened the special category incorrectly. New commands
+require an explicit supported source category; missing and legacy fuel labels
+reject before rolling or gameplay writes. This admission policy neither rewrites
+historical outcomes nor migrates a persisted fire-type field.
+
+All 677 automated tests, source, installed-core and external-prose checks pass.
+Eighteen selected new-policy cases failed against the old service; that output is
+retained as `extinguisher-before-tests.txt`. Independent engineering review passed
+332 combined pure/gameplay tests and approved the bounded correction.
+
+Actual Foundry 14.370 tested the exact `142f1d3` internal archive, with 90 runtime
+and notice files. Its system SHA-256 is
+`37ae3845323b97400c1a6ed956eaf885877d1ca9e1d09115883838ccdb1ca269`;
+matching corresponding-source SHA-256 is
+`d93a74866ab1d98a329e7966ba92a89cd407860a7a8b117472e5f42519f83524`.
+GM and non-GM owner each selected both categories with native keyboard input,
+retained selection through partial/full renders and activated the command with
+Space. The four unmodified d6 results were five/two for ordinary fire and four/four
+for gas-burner fire. Every attempt spent one use and the firing action; only the
+ordinary-fire two extinguished its target. No gas-burner success was observed in
+these four probes; its complete die domain is covered by the fixed source oracle.
+
+Three additional commands using electric, gasoline or omitted source failed with
+zero observed dice and zero Actor/Item writes; Actor/Item/encounter snapshots stayed
+identical. Those rejection probes deliberately reset the fixture to twenty uses,
+burning and no spent action. A separately identified player reconnect matched that
+final reset state and all seven reports. Cleanup removed only probe documents and
+messages; both clients read back the original encounter, active/viewed scene and
+pause state, and all original Actors were unchanged. Raw task artifacts are
+`extinguisher-live-142f1d3-results.json` and `internal-142f1d3-install.json`.
+
+These are prepared seated-occupant probes with a seeded target, not ordinary play,
+on-foot reach certification or noncanvas target-selection evidence. Source
+identification remains a GM/user choice; complete action/range/timing, durable
+multi-document writes, interruption/recovery, family eligibility and human/AT
+evidence remain open. Existing ordered-write failure limits are unchanged.

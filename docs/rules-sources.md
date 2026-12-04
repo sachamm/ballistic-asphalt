@@ -22,9 +22,9 @@ The selected Classic PDF's original pages 43–47, with retained page 24, suppor
 43 pedestrian/personal-equipment candidates and a movement extension. Independent
 source review checked the selected statements and corrected the extinguisher’s
 special category to gas-burner fire. Subsequent oil squares explicitly retain
-threshold eleven; reset/timing questions remain separate. The worksheet is unfrozen
-at 279 candidates, thirteen partial mappings and 23 known related-ID gaps. All
-additions and the amendment remain unmapped with pending contracts and empty
+threshold eleven; reset/timing questions remain separate. At that inventory signoff
+the worksheet had 279 unfrozen candidates, thirteen partial mappings and 23 known
+related-ID gaps. All additions and the amendment were unmapped with pending contracts and empty
 behavioral/workflow evidence. Full hand-weapon fixtures/catalogue assessment,
 geometry/timing, role/family eligibility and chapter/book enumeration remain open.
 No runtime, schema, behavioral fixture or profile availability changed in this
