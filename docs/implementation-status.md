@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,012 tests plus source, installed
+GM/player regressions. The current source passes 1,040 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -92,6 +92,13 @@ four persisted JSON cases from six working-flag cases, with a healthy append/rel
 control. This strengthens the excluded experiment and adds no runtime recovery claim.
 
 ## Completion accounting
+
+[Complete attack admission before handling refresh](attack-admission-verification.md)
+now rejects initially invalid volleys before the derived handling write. The exact
+archive has twelve GM/owner rejection windows, three valid controls, three
+refresh-hook changes and owner reload evidence. The old archive reproduces the
+unwanted write. Full asynchronous admission, mid-volley fencing, source contracts
+and durable recovery remain open.
 
 [Archive-bound movement measurements](movement-benchmark-verification.md) now
 retain complete normalized inputs, observed outputs and served-file checks. A

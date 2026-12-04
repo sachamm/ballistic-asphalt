@@ -1255,3 +1255,28 @@ wording and artifact attribution. Both matched runtime/source identities;
 engineering verified the failure probes and statistics, while motion/oracle
 independently replayed every retained pair and checked production-order fixture
 membership. Required checks pass; broader acceptance limits remain unchanged.
+
+## Complete attack admission before handling refresh
+
+Independent engineering and motion/oracle review approved extracting the original
+complete-volley admission checks, discarding the pre-refresh result and preparing
+again for execution. Both compared the extracted statements to the original
+source and found no rule changes. Twenty-eight checks characterize eighteen
+previously mutating rejection windows and ten valid/refresh controls; the full
+suite passes 1,040 tests.
+
+The old archive reproduces the handling write on an initially invalid request.
+The exact `5299ba3` archive has twelve GM/owner rejection windows with zero measured
+gameplay writes/dice and unchanged complete fixture JSON, three admitted controls,
+three changes during refresh, owner reload and both original client cleanup
+records. The [verification record](../attack-admission-verification.md) retains
+the first incomplete Token-readiness probe separately and distinguishes stable
+initial rejection from concurrent changes, partial effects and recovery limits.
+No new Classic mapping or full admission guarantee is inferred.
+
+Final independent engineering and motion/oracle review matched both archive
+hashes, all 97 installed runtime files and 258 corresponding source files.
+They recomputed the guard, control and race observations and both original client
+cleanup records. Their wording corrections distinguish the reloaded message
+status from report-text readback and asserted probe absence from awaited cleanup
+actions. The corrected evidence retains those boundaries.
