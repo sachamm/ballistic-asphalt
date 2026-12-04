@@ -1,4 +1,5 @@
 import { finite, nonnegative, choice } from "./validation.mjs";
+import { protectedInterior } from "./equipment.mjs";
 
 export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0}) {
   nonnegative(distance, "Cloud distance");
@@ -57,17 +58,27 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   [amount, plastic, metal].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   const initial = amount;
-  if (laser && reflective) amount = Math.floor(amount / 2);
   const stoppedByMetal = Math.min(amount, metal * (collision ? 3 : 1));
   const metalLoss = collision ? Math.min(Math.ceil(metal / 2), Math.ceil(stoppedByMetal / 3)) : Math.min(metal, dice.filter(value => value >= (burst ? 5 : 6)).length);
   amount -= stoppedByMetal;
+  // The supported reflective flag describes nonmetal armor, behind plain metal.
+  // An absent reflective layer cannot protect exposed internals. Polished metal
+  // needs its own definition and is not inferred from this nonmetal selection.
+  if (laser && reflective && plastic > 0) amount = Math.floor(amount / 2);
   const plasticLoss = Math.min(plastic, amount);
   amount -= plasticLoss;
   return { plastic: plastic - plasticLoss, metal: metal - metalLoss, remaining: amount, absorbed: initial - amount, plasticLoss, metalLoss };
 }
 
+export class DamageDecisionRequired extends Error {
+  constructor(details) {
+    super(`Collision damage leaves ${details.excess} excess point(s) while an exposed component survives. The exterior excess requires a GM ruling; no damage result is approved.`);
+    this.name="DamageDecisionRequired";this.code="collision-exterior-excess";this.details=structuredClone(details);
+  }
+}
+
 // Each layer contains competing components; a projectile selects one, a ram shares damage.
-export function damageLayers(amount, layers, { collision = false, selections = [] } = {}) {
+export function damageLayers(amount, layers, { collision = false, selections = [], outside = false } = {}) {
   finite(amount, "Damage", { min: 0, integer: true });
   const changes = [], events = [];
   for (let index = 0; index < layers.length && amount > 0; index++) {
@@ -85,6 +96,8 @@ export function damageLayers(amount, layers, { collision = false, selections = [
       changes.push({ id: component.id, value: component.value - loss });
       events.push({ id: component.id, loss,...(component.mortal?{received:raw}:{}) }); overflow += received - loss;
     });
+    const current=changes.slice(-selected.length);
+    if(outside&&collision&&overflow>0&&current.some(change=>change.value>0))throw new DamageDecisionRequired({amount,excess:overflow,components:selected.map((component,i)=>({id:component.id,before:component.value,assigned:shares[i],after:current[i].value}))});
     amount = overflow;
   }
   return { changes, events, remaining: amount };
@@ -99,10 +112,15 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll === 1 };
 }
 
-export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = []} = {}) {
+export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], exteriorBarrier = false, interiorProtection = {}} = {}) {
   const changes=[],events=[];
-  const apply=(value,layers,choices=[])=>{const result=damageLayers(value,layers,{collision,selections:choices});changes.push(...result.changes);events.push(...result.events);return result.remaining;};
-  amount=apply(amount,[near],[selections[0]??0]);
+  const apply=(value,layers,choices=[],outside=false)=>{const result=damageLayers(value,layers,{collision,selections:choices,outside});changes.push(...result.changes);events.push(...result.events);return result.remaining;};
+  // Enabled by callers that can stop the whole action before its first write.
+  // Legacy roll/vault callers need their own movement preflight before opting in.
+  amount=apply(amount,[near],[selections[0]??0],exteriorBarrier);
+  // Exposed weapons are outside the cage. Retain the existing bulk internal
+  // convention here; multi-component protection/overflow needs its own audit.
+  amount=protectedInterior(amount,interiorProtection);
   if(sideHit&&locations.length) {
     if(collision) {
       const damage=amount;amount=0;

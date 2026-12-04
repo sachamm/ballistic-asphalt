@@ -261,3 +261,51 @@ and full twenty-round primary/extra magazines. The packed Item stayed unchanged,
 and only one power unit existed after two builds. The original encounter setting
 was restored and the probe records removed. Raw task evidence:
 `construction-live-results.json`.
+
+## Selected armor and internal damage
+
+Independent source review checked seventeen armor cases, three layered reflection
+cases, five routing arithmetic examples, the exterior collision barrier and two
+single-receiver cage-stage cases against selected Classic pp. 28–30, 48–49 and 58.
+The fixture is `tests/fixtures/classic-2014-damage.mjs`. Two routing examples use
+the existing first-listed odd-point convention; that assignment is not certified.
+Plain metal now absorbs before reflective nonmetal halves the remaining laser
+damage. An absent reflective layer supplies no protection. Cage protection now
+follows exposed near weapons: incoming ram nine destroys an outside DP-three
+weapon, leaving six inward damage halved to three against the single DP-eight
+plant (five remaining). A roll destroys the same weapon but leaves the plant eight.
+
+P. 29 prevents collision damage entering while an outside component survives.
+The current sharing algorithm can leave excess on a destroyed outside component
+while another survives. No checked source establishes how that excess should be
+discarded or reassigned. The two-vehicle collision command now prepares both
+participants before equipment refresh or damage writes and blocks this case for
+GM adjudication. Its public chat decision retains the actual formula, dice, total,
+planned damage, participants and component shares; it explicitly warns against
+repeating the command. Linked counters for one Actor, shared crew/equipment and
+invalid facings reject before rolling. Collision sharing consumes no unused random
+component/location selectors. Internal collision overflow remains a distinct case
+and may continue past surviving internal companions.
+
+These prepared plans are transient Foundry references, not immutable P2 plans or
+durable receipts. A blocked command has no automatic adjudication/resume workflow;
+the GM must retain its impact numbers for manual resolution. Legacy direct damage,
+roll/vault and other callers do not opt into this new exterior decision because
+some have already moved a counter before damage. Their complete preflight remains
+open. Asynchronous write failure, GM handoff and external edits still require P2.
+Multi-component cage allocation, odd rounding, empty locations, far weapons,
+turret order, owner-selected compartment layouts, personal protection, fire and
+family exceptions remain unverified. Polished metal is not represented by the
+reflective nonmetal flag. No historical damage is rerolled; existing pending hits
+require an explicit migration/reconciliation contract before an upgrade claim.
+
+Engineering review independently passed 342 focused tests. All 583 tests, source,
+installed-core and external-prose checks passed. Actual Foundry 14.370 saved both
+layered reflection outcomes and both cage-stage examples. Ordinary impact rolls
+of three and four reached exterior decisions on the first and second participant,
+respectively. Actor/Item/Token/encounter snapshots stayed unchanged and no update
+events occurred. Separate player reconnect retained both public decisions. These
+are controlled probes, not ordinary-play acceptance. One initial harness attempt
+omitted the required phase stamp and was rejected; corrected fresh commands
+supplied it. Probe records were removed and the encounter restored. Raw task
+evidence: `damage-live-results.json`.

@@ -911,11 +911,11 @@ test("integral roll frames protect only penetrated impact damage and cannot be r
   await assert.rejects(command("preset",a,{preset:"rollCage"}),/first build/);
   a.system.armor.front.value=2;
   await command("damage",a,{side:"front",amount:11,collision:true,cause:"ram"});
-  assert.equal(a.system.armor.front.value,0);assert.equal(weapon.system.durability.value,0);assert.equal(plant.system.durability.value,8);
-  await command("damage",a,{side:"front",amount:9,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,8);
-  await command("damage",a,{side:"front",amount:3});assert.equal(plant.system.durability.value,5);
+  assert.equal(a.system.armor.front.value,0);assert.equal(weapon.system.durability.value,0);assert.equal(plant.system.durability.value,7);
+  await command("damage",a,{side:"front",amount:9,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,7);
+  await command("damage",a,{side:"front",amount:3});assert.equal(plant.system.durability.value,4);
   frame.system.location="cargo";
-  await command("damage",a,{side:"front",amount:1,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,4);
+  await command("damage",a,{side:"front",amount:1,collision:true,cause:"roll"});assert.equal(plant.system.durability.value,3);
 });
 
 test("scheduled rolling damage reaches armor but is stopped before protected internals",async()=>{

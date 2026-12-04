@@ -155,3 +155,14 @@ approved the correction, independently passing 340 tests plus quantity/turret
 allocation checks. The native build/recalculation and separate player reconnect
 also passed. See [the audit](../rule-audit.md#selected-car-construction-and-performance)
 for source scope, saved-data effects and remaining rounding/family qualifications.
+
+## Selected damage review
+
+Source review approved the bounded armor arithmetic, plain-metal/reflection order,
+exterior barrier and single-receiver cage-stage cases. It required qualifications
+for odd allocations and unresolved exterior excess, internal layout, protection
+and overflow domains. Engineering review approved both collision preflights,
+identity/facing admission, preservation of actual dice and the limited caller
+scope; 342 tests passed independently. All 583 automated tests and controlled
+Foundry GM/player probes passed. These checks do not provide P2 durability or
+certify full damage routing. See [the audit](../rule-audit.md#selected-armor-and-internal-damage).

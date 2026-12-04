@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Resolve plain outer metal before reflective nonmetal armor, and apply roll-cage
+  protection after exposed near weapons. Preserve collision impact dice while
+  blocking unresolved exterior excess before either participant changes.
 - Allocate a packed spare weapon's attached magazines to cargo space, allowing
   valid full-interior designs without changing ammunition, weight or cost.
 - Count rapid braking as the phase's maneuver and retain its effective difficulty

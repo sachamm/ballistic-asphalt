@@ -1,5 +1,18 @@
 # Rule sources and provenance
 
+## Selected damage audit, December 3, 2026
+
+The selected `classic-2014` PDF (SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`),
+printed/PDF pp. 28–30, 48–49 and 58, supports the bounded armor and cage-stage
+examples in `tests/fixtures/classic-2014-damage.mjs`. The independent review,
+exterior barrier decision, adapter evidence and unresolved allocation/rounding/
+layout/protection domains are recorded in
+[the damage audit](rule-audit.md#selected-armor-and-internal-damage).
+The publisher's historical mixed-edition FAQ has not been admitted as Classic
+errata; its collision statements require edition reconciliation. No source prose
+or retrieval copies are stored here.
+
 ## Agreed direction
 
 The prior chat, "Foundry Car Wars Search" (December 2, 2026), settled on:

@@ -19,7 +19,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedInterior,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
@@ -166,7 +166,8 @@ export function registerGameplay() {
         const result = await execute(message.getFlag(ID,"command"),requester);
         await message.update({content: `<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(result)}</p></article>`,[`flags.${ID}.status`]: "complete"});
       } catch (error) {
-        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.message)}</p></div>`,[`flags.${ID}.status`]: "failed"});
+        const decision=error.code==="collision-exterior-excess";
+        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.message)}</p></div>`,[`flags.${ID}.status`]: decision?"blocked":"failed",...(decision?{[`flags.${ID}.decision`]:{version:1,code:error.code,...clone(error.details)}}:{})});
         ui.notifications.error(error.message);
       }
     })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});
@@ -364,18 +365,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   return summary;
 }
 
-async function damageVehicle(actor, hit, state) {
-  if (hit.tire !== undefined) {
-    const index=finite(hit.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
-    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
-    const intercepted=await interceptWheelguard(actor,index,{...hit,amount},roll);
-    tires[index].value=Math.max(0,tires[index].value-intercepted.amount);
-    if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
-    const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
-    const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
-    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
-  }
+async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={}) {
   const side = choice(hit.side,FACINGS,"damage facing");
   const amount = finite(hit.amount,"Damage",{min: 0,integer: true});
   const data = actor.system;
@@ -398,11 +388,12 @@ async function damageVehicle(actor, hit, state) {
   const far=side==="underbody"?weapons("turret"):side==="top"?[]:weapons(opposite);
   const layers = [near,...center,far];
   const selections = [];
-  for (const layer of layers) selections.push(await randomIndex(layer.length));
-  const location=await randomIndex(center.length);
-  const internal=protectedInterior(armor.remaining,{cage:installedWorking(installed,"rollCage"),cause:hit.cause});
-  const compartments=hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},damageOptions={collision:hit.collision,location,selections},personalDice=new Map();
-  let result=interiorDamage(internal,compartments,damageOptions);
+  if(!hit.collision)for (const layer of layers) selections.push(await randomIndex(layer.length));
+  const location=hit.collision?0:await randomIndex(center.length);
+  const compartments=hit.turret?{near:weapons("turret"),locations:[],far:[]}:{near,locations:center,far,sideHit:!["front","rear"].includes(side)},damageOptions={collision:hit.collision,location,selections,exteriorBarrier,interiorProtection:{cage:installedWorking(installed,"rollCage"),cause:hit.cause}},personalDice=new Map();
+  let result;
+  try {result=interiorDamage(armor.remaining,compartments,damageOptions);}
+  catch(error) {if(error.code==="collision-exterior-excess"){error.details.actorUuid=actor.uuid;error.details.actorName=actor.name;}throw error;}
   // Determine actual struck occupants before rolling their personal interception.
   // Recompute the pure layers with those shields, then apply documents once.
   if(!hit.collision)for(const event of result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
@@ -411,7 +402,24 @@ async function damageVehicle(actor, hit, state) {
     const vestDie=vest&&event.received>kitShield?(await roll("1d6")).total:6;
     personalDice.set(person.id,{kit:kitDie,vest:vestDie});crew.find(member=>member.id===event.id).personalShield=personalInterception({amount:event.received,kitDP:kit?.system.durability.value??0,kitDie,vestDP:vest?.system.durability.value??0,vestDie}).total;
   }
-  if(personalDice.size)result=interiorDamage(internal,compartments,damageOptions);
+  if(personalDice.size)result=interiorDamage(armor.remaining,compartments,damageOptions);
+  return {actor,side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice};
+}
+
+async function damageVehicle(actor, hit, state, prepared) {
+  if (hit.tire !== undefined) {
+    const index=finite(hit.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
+    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
+    const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
+    const intercepted=await interceptWheelguard(actor,index,{...hit,amount},roll);
+    tires[index].value=Math.max(0,tires[index].value-intercepted.amount);
+    if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
+    const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
+    const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
+    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
+  }
+  if(prepared&&prepared.actor!==actor)throw new Error("Prepared damage target differs.");
+  const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice}=prepared??await prepareVehicleDamage(actor,hit,state);
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
@@ -1111,15 +1119,31 @@ async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target?.actor||target.actor.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Choose another vehicle in this scene.");
+  if(target.actor.uuid===actor.uuid)throw new Error("Collision participants must use distinct vehicle records, not two linked counters for one vehicle.");
+  const sourceRecords=new Set(ruleDocuments(actor).map(document=>document.uuid));
+  if(ruleDocuments(target.actor).some(document=>sourceRecords.has(document.uuid)))throw new Error("Collision participants share crew or equipment records. Resolve that assignment before rolling or applying damage.");
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
+  const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:designFor(actor).weight,weightB:designFor(target.actor).weight,opposite:payload.opposite,ramplateA:actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0),ramplateB:target.actor.items.some(item=>item.system.kind==="ramplate"&&item.system.durability.value>0)};
   const initial=collisionResult(input);
-  await refreshHandlingEquipment(actor);
-  const damage=await roll(initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0");
+  const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const result=collisionResult({...input,damageRoll:damage.total});
-  await damageVehicle(actor,{side:payload.sideA??"front",amount:result.damageA,collision:true,cause:"ram"},state);
-  await damageVehicle(target.actor,{side:payload.sideB??"front",amount:result.damageB,collision:true,cause:"ram"},state);
+  const hitA={side:sideA,amount:result.damageA,collision:true,cause:"ram"},hitB={side:sideB,amount:result.damageB,collision:true,cause:"ram"};
+  let preparedA,preparedB;
+  try {
+    preparedA=await prepareVehicleDamage(actor,hitA,state,{exteriorBarrier:true});
+    preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
+  } catch(error) {
+    if(error.code==="collision-exterior-excess") {
+      error.details.impact={type:payload.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],damageA:result.damageA,damageB:result.damageB};
+      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+    }
+    throw error;
+  }
+  await refreshHandlingEquipment(actor);
+  await damageVehicle(actor,hitA,state,preparedA);
+  await damageVehicle(target.actor,hitB,state,preparedB);
   await applyControl(actor,result.hazardA,2,state,source.rotation);await applyControl(target.actor,result.hazardB,2,state,target.rotation);
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
