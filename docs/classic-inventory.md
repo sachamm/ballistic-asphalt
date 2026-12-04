@@ -1,0 +1,75 @@
+# Classic source-scope inventory
+
+The selected artifact is `classic-2014-originals/classic.pdf`, SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`.
+The canonical external `coverage/ledger.json` now stores a reviewed, **unfrozen**
+`sourceScopeInventory` on its existing `classic-2014` publication. It does not
+replace the bibliography or its overlapping implementation/audit records.
+Start at the central library's `LIBRARY.html`; source files, rendered pages,
+reference processing and review worksheets stay outside Git and Foundry.
+
+## Candidate source ranges
+
+The twelve buckets below account for every one of the 64 **PDF page indices**
+once. These are not printed-page labels: some front/back pages are unnumbered.
+Independent source review checked the major boundaries and retained the explicit
+mechanics noted here. It did not certify complete page contents, numerical values,
+filtering or a procedure denominator.
+
+The [source manifest](classic-source-manifest.json) also records independently
+checked literal page-one marks: copyright years 1990/2014/2015 and the number line
+4 through 10. Physical-printing equivalence remains unreconciled; these
+observations do not turn the source candidate into a certified runtime profile.
+
+| Original scope ID | PDF pages | Retained scope / candidate disposition |
+| --- | --- | --- |
+| `classic.front-reference` | 1–2 | Credits, identity and navigation; supporting reference, not runtime content. |
+| `classic.context` | 3–4 | Narrative and publisher support; exclude expressive material, retain provenance context. Compatibility prose does not establish equivalent procedures. |
+| `classic.tabletop-foundation` | 5–6 | Dice/setup/record conventions and referee choices; also walls, shelters, barriers, race/pursuit forks, debris and shoulder effects. |
+| `classic.motion-and-contact` | 7–24 | Timing, movement, handling, maneuvers, crashes, contact/collisions and terrain/foot interactions. |
+| `classic.attacks-and-effects` | 25–37 | Eligibility, targeting and damage; fire, dropped/automatic/personal weapons, structures, cover and height. |
+| `classic.characters-and-footplay` | 38–47 | Skills/advancement/resources, pedestrian workflows and personal equipment. |
+| `classic.design-and-service` | 48–54 | Family construction, performance and service; retain trike combat/arcs on page 54. |
+| `classic.vehicle-armament` | 55–56 | Necessary values, actions and restrictions require mechanical catalogue review. |
+| `classic.vehicle-accessories` | 57–59 | Necessary values, operational rules and equipment dependencies require review. |
+| `classic.design-examples` | 60–61 | Page 60 includes general redistribution/conversion/refit procedures; assess named blueprint compilations and artwork individually. |
+| `classic.encounter-variants` | 62 | Setup, victory/resource conditions and map-associated terrain/hazard rules; assess narrative/map artwork separately. |
+| `classic.back-reference` | 63–64 | Abbreviations and index as supporting reference; no new procedures found in the bounded structural pass. |
+
+One source page has one bucket for accounting, while a procedure can cite several
+buckets. It must keep one shared stable identity: pedestrian travel, armament
+operations and vehicle modifications recur across chapters. Do not count those
+references as independent verified procedures or mark them duplicates without
+checking eligibility, outcomes, timing and choices.
+
+## What is and is not counted
+
+At this snapshot, the canonical record retains 76 overlapping implementation/audit
+entries and 64 page-audit records. All previous statuses, notes and supporting
+source records were preserved. The twelve candidate source ranges are separate;
+they are not twelve verified mechanics or a frozen source-section denominator.
+Full page review and procedure enumeration remain incomplete. No Classic runtime
+profile or whole-book conformance was promoted by this inventory increment.
+
+The external HTML index had fallen behind at 68 audit entries. The existing
+external builder now supports `--index-only`, rendering the canonical ledger
+without rewriting its JSON or source-validation record. A refresh checked all
+46 publication rows against the ledger and corrected Classic to 76. The ledger's
+SHA-256 stayed identical before/after that rendering. This mode does not recheck
+all source PDFs; its reported source-check count is zero. Historical checksum
+validation remains separate from index consistency and visual completeness.
+
+## Next enumeration gates
+
+Enumerate each applicable procedure with profile/options/family, authoritative
+choices, units, named randomness, timing, costs, dependencies, effects, source
+locators, implementation and behavioral/user-workflow evidence. Preserve unresolved
+interpretations and acquisition buckets explicitly. Freeze source-section and
+procedure denominators only after independent completeness review; additions then
+require recorded scope changes. Existing bounded oracles in [the audit](rule-audit.md)
+remain useful evidence, without replacing that enumeration.
+
+The source buckets deliberately retain mechanics beside examples and setup
+instructions. They do not authorize copying publisher prose, artwork, logos,
+setting fiction or whole expressive compilations into the system. Use original
+presentation and assess catalogue/example data individually.

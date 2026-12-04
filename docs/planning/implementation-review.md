@@ -233,3 +233,22 @@ Accessibility review approved 72 variant cells and 480 render observations with
 explicit viewport/visibility and no recorded regressions. English-only copy,
 screen-reader announcements, full movement-order authority and P2 guarantees
 remain outside this approval. See [the audit](../rule-audit.md#selected-reflex-evidence).
+
+## Source-scope inventory review
+
+The source reviewer confirmed twelve candidate buckets account for all 64 PDF
+indices exactly once, with the expected major boundaries. It required explicit
+retention of early map/pursuit mechanics, page-54 trike combat, page-60 general
+conversion/refit rules and page-62 map-associated mechanics. Those qualifications
+were applied before attaching the map to the existing canonical publication.
+Printed labels, cross-referenced procedure identity and unfrozen/incomplete-audit
+status remain explicit. The stale external HTML count was refreshed from 68 to
+76 overlapping audit entries without changing canonical JSON during rendering.
+See [the inventory](../classic-inventory.md); no full-page or denominator signoff
+is implied by this structural review.
+
+Engineering review confirmed the index-only path skips ledger/validation writes,
+all 46 HTML rows match canonical counts, existing Classic status stays unreviewed,
+and the source-scope worksheet matches the canonical candidate. Source review
+separately confirmed the literal page-one years and number line, without inferring
+physical-printing equivalence.

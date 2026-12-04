@@ -13,7 +13,19 @@
     "url": "https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf",
     "sha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
     "pdfPages": 64,
-    "pageMapping": "Checked procedure locators use matching PDF and printed page numbers; full page audit remains external."
+    "pageMapping": "Checked mechanics locators use matching PDF and printed page numbers; some front/back pages have no printed label. Candidate source ranges use 1-based PDF indices; full page audit remains external.",
+    "artifactObservations": [
+      {
+        "pdfPage": 1,
+        "printedPage": null,
+        "copyrightYears": [1990, 2014, 2015],
+        "numberLine": [4, 5, 6, 7, 8, 9, 10],
+        "reviewLocalDate": "2026-12-03",
+        "author": "Codex rendered-page pass",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle",
+        "scope": "Literal artifact marks only; no physical-printing equivalence or profile certification is inferred."
+      }
+    ]
   },
   "errataSources": [
     {
