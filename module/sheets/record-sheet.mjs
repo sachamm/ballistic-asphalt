@@ -22,6 +22,7 @@ import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mj
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
+import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 
 const resourceRows = path => [
@@ -418,6 +419,7 @@ function recordSheet(Base) {
         editable: this.isEditable&&this._rulesSupported,
         name: document.name,
         notes: document.system.notes,
+        reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),

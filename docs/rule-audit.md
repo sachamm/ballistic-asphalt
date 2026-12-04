@@ -36,6 +36,7 @@ records remain in the central external library.
 | `movement.reverse-eligibility` | Family, signed speed, powered limit, prior direction and completed stop interval; player declares speed before motion. | p. 14 author pass distinguishes clock magnitude from powered eligibility and cycle pushing. Existing schedule tests do not complete this workflow's certification. |
 | `movement.phase-order` | Participating vehicles/pedestrians, current speed, reflex information, unspent increments and the entitled player's timing choice. | p. 8 grants a timing choice on equal vehicle speeds to the higher-reflex driver and permits alternating one-inch increments. Current equal-speed permissiveness and faster-car completion need explicit source-derived choice/interrupt fixtures. Do not replace discretion with an unconditional higher-reflex-first rule. |
 | `handling.control-threshold` | Speed band, post-difficulty handling floored at −6; no die for safe/automatic loss, one actual d6 for a numeric threshold. | All 420 printed p. 10 cells independently approved. Service previously consumed an unnecessary control die for safe and automatic loss; corrected after the oracle was agreed. Below-five and between-band speed extensions remain interpretation domains. |
+| `handling.reflex-result` | Actual encounter-start d6, applied modifier, adjusted result and separate handling-class bonus. | Eighteen p. 9 positive skill cases independently approved; new rolls retain their evidence. Full eligibility, personal/family modifiers and movement-order authority remain separate. |
 | `handling.crash-speed-modifier` | Current speed; signed additive modifier supplied to a separately rolled crash procedure. | All 30 printed p. 10 modifiers independently approved at both band edges. This does not certify crash outcome mapping or speed quantization outside the bands. |
 | `collision.mass-modifier` | Vehicle trip-start weight; deterministic mass band, then +1 per additional 4,000 lb. | Seven printed p. 19 bands and seven derived extension samples independently checked. Pedestrian mass modifier is separate from the vehicle helper. |
 | `collision.temporary-speed` | Original speed and own/opposing vehicle mass modifiers; table factor followed by rounding upward to five mph. | All 484 p. 21 factors independently approved. Six approximation errors corrected; modifiers outside the printed matrix require adjudication. Full post-impact procedures remain open. |
@@ -309,3 +310,34 @@ are controlled probes, not ordinary-play acceptance. One initial harness attempt
 omitted the required phase stamp and was rejected; corrected fresh commands
 supplied it. Probe records were removed and the encounter restored. Raw task
 evidence: `damage-live-results.json`.
+
+## Selected reflex evidence
+
+P. 9's numeric relation was already implemented correctly: the adjusted d6
+result gives no handling bonus below five, one at five and two at six or more.
+Independent source review approved eighteen die-one-through-six cases with
+skill modifiers zero, one and two before implementation. Setup previously kept
+only that handling bonus, losing distinctions such as rolls two and four, both
+of which yield zero bonus. New setup now retains a version-one
+`turnState.reflexCheck`: actual die/dice/formula, skill and personal-penalty
+components, applied modifier, total, bonus, driver and encounter identity.
+It consumes the same existing die and applies the same handling result. A
+driver-unavailable marker distinguishes an actual absence of a roll from zero.
+
+Reports and sheets show this saved evidence. The presenter checks consistency
+using the shared pure result helper and rejects unreadable/inconsistent formats;
+it never reconstructs missing historical dice. Existing active encounters retain
+their bonus and missing-evidence state. Normal phase changes retain the record;
+the next new encounter replaces it with its new check. Installed-core checks
+preserve both the current payload and unknown future payloads through model
+round-trips. This is encounter evidence, not a durable P2 journal or recovery
+transcript; setup still has the alpha's sequential-write interruption limits.
+
+P. 8 grants timing discretion to the faster-reflex driver at equal vehicle
+speeds and permits alternating one-inch movement. Alternation is discretionary,
+not a mandatory automatic interleaving correction. The retained higher-speed
+blocking does not implement that mode or establish full timing conformance.
+Comparing raw versus adjusted reflexes, exact ties, duplicate driving assignments,
+driver replacement, personal/family modifiers, fractional/interrupt scheduling
+and their authority/UI contracts remain open. Neither the stored bonus nor the
+new recorded total is silently used to impose an unapproved tie order.

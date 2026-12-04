@@ -1,5 +1,17 @@
 # Rule sources and provenance
 
+## Selected reflex evidence audit, December 3, 2026
+
+The same selected `classic-2014` PDF hash identified below, printed/PDF pp. 8–9,
+supports eighteen positive skill-modified die/handling-bonus cases in
+`tests/fixtures/classic-2014-reflex.mjs`, approved independently before changes.
+The numeric result and the handling bonus are distinct. New encounter setup
+retains its actual die and applied modifier with that result; old bonuses are
+not converted into fabricated dice. P. 8's equal-speed timing choice and optional
+alternating increments remain separate, unimplemented workflow contracts.
+Raw-versus-adjusted reflex comparison and exact ties are not settled by this
+recording increment. See [the audit](rule-audit.md#selected-reflex-evidence).
+
 ## Selected damage audit, December 3, 2026
 
 The selected `classic-2014` PDF (SHA-256

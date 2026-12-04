@@ -104,6 +104,12 @@ const automaticProjector=new WeaponData({...PRESETS.spikeProjector.system,automa
 assert.equal(new WeaponData(automaticProjector.toObject()).automaticGroundRange,3.25);
 const sideways=new VehicleData({turnState:{turnStartSpeed:35,specialAimBlocked:true,special:{kind:"tStop",initialSpeed:35,lost:20,travelHeading:15,notBefore:8}}});
 assert.deepEqual(new VehicleData(sideways.toObject()).turnState,sideways.turnState);
+const recordedReflex={version:1,status:"rolled",encounterId:"test",driverUuid:"Actor.test",formula:"1d6",dice:[4],die:4,skillModifier:1,personalPenalty:0,modifier:1,total:5,handlingBonus:1};
+const reflexState=new VehicleData({reflex:1,turnState:{reflexCheck:recordedReflex}});
+assert.deepEqual(new VehicleData(reflexState.toObject()).turnState.reflexCheck,recordedReflex);
+assert.equal(new VehicleData({reflex:1,turnState:{phase:"old"}}).turnState.reflexCheck,undefined);
+const futureReflex=new VehicleData({turnState:{reflexCheck:{version:2,futureMeaning:"retain for review"}}});
+assert.deepEqual(new VehicleData(futureReflex.toObject()).turnState.reflexCheck,{version:2,futureMeaning:"retain for review"});
 // Validate replacement semantics against the installed v14 model rather than
 // assuming an ObjectField update replaces its previous object.
 const transient=new VehicleData({turnState:{crash:{kind:"roll",damage:"1d6"},firePenalty:null}});

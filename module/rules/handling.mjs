@@ -44,6 +44,11 @@ export function reflexBonus(roll, skill = 0) {
   return roll + skill >= 6 ? 2 : roll + skill === 5 ? 1 : 0;
 }
 
+export function reflexResult(roll, modifier = 0) {
+  const handlingBonus=reflexBonus(roll,modifier);
+  return {die:roll,modifier,total:roll+modifier,handlingBonus};
+}
+
 export function recoverHandling({ handling, handlingClass, skill = 0, reflex = 0 }) {
   [handling, handlingClass, skill, reflex].forEach(value => finite(value, "Handling value", { integer: true }));
   return Math.max(-6,Math.min(handlingClass + reflex, handling + Math.max(1, handlingClass + skill)));

@@ -109,3 +109,19 @@ Raw task evidence: `field-delivery-live-results.json` and
 object keys, supported per-field writers, retention and DOM/AT projections remain
 separate acceptance work. The tested broad delivery reinforces the public-mode
 restriction; none of these results authorizes exposing existing private game data.
+
+## Reflex evidence in the public alpha
+
+New encounter setup writes `system.turnState.reflexCheck` on each vehicle. The
+active GM command is its supported writer. The version-one payload records the
+actual die/formula, applied modifier and its components, adjusted total, handling
+bonus, driver UUID and encounter identity, or an explicit no-roll reason. It lives
+inside an existing open object root, not a new declared schema leaf. Owner/GM
+document capability remains broader than this supported writer convention.
+
+This evidence is public: Actor serialization and encounter chat expose it, and
+the sheet renders a checked summary. Normal phase changes retain it; a subsequent
+new encounter replaces it. Exports retain its raw fields. Missing historical data
+stays missing; unsupported formats remain saved and are shown as unreadable,
+without deriving a new roll. It is not private storage, immutable evidence or
+cross-document recovery. The full dynamic writer/retention inventory remains open.

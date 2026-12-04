@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve new encounter reflex dice, modifier components, adjusted totals and
+  handling bonuses separately, and show the saved evidence without inventing
+  historical dice or changing movement-order decisions.
 - Enlarge native checkbox label targets and keep checkbox glyphs at their normal
   size in control grids, preserving text wrapping and keyboard interaction.
 - Stack record labels above their inputs in narrow sheets, keeping enlarged text

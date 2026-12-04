@@ -3,7 +3,7 @@
   <div class="ba-danger" data-record-conflicts role="status" aria-live="polite"></div>
   <p class="ba-profile">{{localize profileLabel}}</p>
   {{#unless editable}}<section class="ba-panel" tabindex="0" aria-label="{{localize 'BA.ReadOnly.Label'}}"><h2>{{name}}</h2>{{#each groups}}<h3>{{label}}</h3><dl class="ba-readonly-values">{{#each fields}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/each}}</dl>{{/each}}<h3>{{localize 'BA.Notes'}}</h3><div class="ba-readonly-notes">{{notes}}</div></section>{{/unless}}
-  <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
+  <header class="ba-banner"><p class="ba-kicker">BALLISTIC ASPHALT</p>{{#if vehicle}}<strong>{{phaseLabel}}</strong><span>{{spent}} inches moved · {{pending}} attacks awaiting phase end</span><span>{{reflexEvidence}}</span>{{/if}}{{#if burning}}<strong class="ba-danger">ON FIRE</strong>{{/if}}{{#if destroyed}}<strong class="ba-danger">DESTROYED</strong>{{/if}}</header>
   {{#if hardwareStatus}}<p>Equipment state: {{hardwareStatus}}. Configure it on the vehicle sheet between encounters.</p>{{/if}}
   {{#if wornArmorItem}}<p>This armor is worn. Its current protection is tracked on the character sheet; removing it preserves that condition.</p>{{/if}}
   {{#if personalFullLoad}}<p>This kit occupies the character's full carrying allowance, including a reduced allowance from worn armor.</p>{{/if}}
