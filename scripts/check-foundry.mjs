@@ -200,3 +200,33 @@ const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[
 assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
 console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; both templates compile and user text is escaped.");
 console.log("This check does not replace a licensed, multiplayer browser smoke test.");
+// Check the serialized projection against installed public scalar cleaning,
+// without constructing or mutating Token documents.
+globalThis.CONFIG??={};CONFIG.Token??={};
+const {projectTokenPosition}=await import("../module/rules/token-position.mjs");
+const {captureTokenPosition,verifyTokenPosition}=await import("../module/services/token-position.mjs");
+const tokenClass=foundry.documents.BaseToken,tokenSchema=tokenClass.schema;
+let projectionChecks=0;
+for(const grid of [{size:100,distance:15,width:.5,height:1},{size:83,distance:12,width:.37,height:1.13}]) {
+  const geometry={scale:grid.size*15/grid.distance,offsetX:grid.width*grid.size/2,offsetY:grid.height*grid.size/2};
+  const counter={constructor:tokenClass},projection=captureTokenPosition(counter,geometry);
+  for(const pixel of [-101.51,-1.5,-.5,0,.5,1.5,403.49])for(const rotation of [-721.25,-360,-.1,0,.1,359.999,360,721.25]) {
+    const pose={x:(pixel+geometry.offsetX)/geometry.scale,y:(pixel+geometry.offsetY)/geometry.scale,rotation};
+    const projected=projectTokenPosition(pose,projection);
+    verifyTokenPosition(counter,pose,projection,projected.patch);
+    for(const key of ["x","y","rotation"])assert.equal(tokenSchema.getField(key).clean(projected.raw[key],{migrate:false})||0,projected.patch[key]);
+    assert.deepEqual(projectTokenPosition(projected.preview,projection).patch,projected.patch);
+    projectionChecks++;
+  }
+}
+console.log(`Installed Token scalar cleaning matches ${projectionChecks} projected positions, including signed half-pixel ties, fractional dimensions, alternate grids and wrapped angles.`);
+for(const options of [{choices:[0]},{readonly:true},{gmOnly:true},{validate:()=>false}]) {
+  const constrained=new foundry.data.fields.NumberField({required:true,integer:true,nullable:false,...options});
+  const counter={constructor:{schema:{getField:key=>key==="x"?constrained:tokenSchema.getField(key)}}};
+  assert.throws(()=>captureTokenPosition(counter,{scale:100,offsetX:25,offsetY:50}),/schema is unsupported/);
+}
+console.log("Installed validation-only Token constraints reject projection admission.");
+assert.equal(tokenSchema.getField("rotation").clean(-1e-20,{migrate:false}),360);
+assert.equal(tokenSchema.getField("rotation").clean(360,{migrate:false}),0);
+assert.throws(()=>projectTokenPosition({x:0,y:0,rotation:-1e-20},{version:1,kind:"integer-pixel-position",scale:100,offsetX:0,offsetY:0}),/cannot be projected stably/);
+console.log("The native non-idempotent tiny-negative-angle boundary rejects projection.");
