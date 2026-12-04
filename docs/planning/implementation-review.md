@@ -361,3 +361,10 @@ banner without replacing native events or changing global bindings. Both reviewe
 approved this bounded follow-up and independently passed thirty focused tests.
 The earlier archive remains unaccepted as the completed keyboard slice; fresh
 archive/native-keyboard and asynchronous checks are required before integration.
+
+The `eb39d6b` archive's native-toggle probe caught the restore helper reopening a
+closed disclosure when its summary held focus. A focused summary now preserves
+its own disclosure state; hidden outer disclosures can still reveal it. Both
+reviewers approved the correction and independently passed thirty-one focused
+tests. Fresh archive checks remain required. Probe timing now follows native
+events and the original action handler's completion rather than fixed delays.

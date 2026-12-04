@@ -36,7 +36,7 @@ export function restoreRecordFocus(root,pending) {
     ??root.querySelector(".ba-banner");
   if(!target)return;
   let revealed=false;
-  for(let ancestor=target.parentElement;ancestor&&ancestor!==root;ancestor=ancestor.parentElement)if(ancestor.tagName==="DETAILS"&&!ancestor.open){ancestor.open=true;revealed=true;}
+  for(let ancestor=target.parentElement;ancestor&&ancestor!==root;ancestor=ancestor.parentElement)if(ancestor.tagName==="DETAILS"&&!ancestor.open&&!(target.tagName==="SUMMARY"&&target.parentElement===ancestor)){ancestor.open=true;revealed=true;}
   if(target.matches(".ba-banner"))target.tabIndex=-1;
   target.focus({preventScroll:true});
   if(fallback||revealed)target.scrollIntoView({block:"nearest"});

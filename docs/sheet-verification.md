@@ -178,7 +178,7 @@ disclosures and scrolls into view; a newer connected user focus choice wins.
 Native disabled semantics preserve observer summaries. Existing text-selection
 restoration remains separate.
 
-Nine focused helper tests and the earlier lifecycle/draft suite pass. Independent
+Ten focused helper tests and the earlier lifecycle/draft suite pass. Independent
 accessibility and engineering review approved the source after correcting native
 fieldset handling and adding identity to the read-only region. Actual identified
 archive keyboard/observer/delayed-render and layout regressions remain required;
@@ -193,6 +193,13 @@ state. The source now sets Foundry's supported `data-keyboard-focus` marker on
 explicit disclosure/read-only regions and banner fallback. New exact-archive
 verification is required for that correction; the earlier archive is not accepted
 as the completed keyboard slice.
+
+The next native-toggle probe exposed the restore helper opening the focused
+summary's own closed disclosure. Restoration now preserves that owning disclosure
+and only opens hidden outer disclosures when necessary. An explicit regression
+test covers that distinction. Keyboard probes now wait for native toggle events,
+the original conflict handler's completion, saved state and expected focus rather
+than a fixed settle delay. Fresh exact-archive checks remain pending.
 
 Persistent associated save-error recovery, noncanvas target selection and retaining
 an unsubmitted magazine feed choice remain separate known UI work. This increment

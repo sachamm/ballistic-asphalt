@@ -66,6 +66,11 @@ test("an observer disclosure remains focusable inside a disabled fieldset",()=>{
   restoreRecordFocus(root,{selector:"#summary",expected:dom.body});assert.equal(dom.activeElement,summary);assert.equal(summary.scrolls,0);
 });
 
+test("restoring a summary preserves its closed disclosure while revealing a hidden outer disclosure",()=>{
+  const {root,dom,element}=fixture(),outer=element({tagName:"DETAILS",open:false}),own=element({tagName:"DETAILS",open:false,parentElement:outer}),summary=element({tagName:"SUMMARY",parentElement:own});root.querySelector=()=>summary;
+  restoreRecordFocus(root,{selector:"#summary",expected:dom.body});assert.equal(dom.activeElement,summary);assert.equal(own.open,false);assert.equal(outer.open,true);
+});
+
 test("an unavailable action falls back to a focusable visible record banner",()=>{
   const {root,dom,element}=fixture(),disabled=element({disabled:true}),banner=element({matches:s=>s===".ba-banner"});root.querySelector=s=>s==="#disabled"?disabled:s===".ba-banner"?banner:null;
   restoreRecordFocus(root,{selector:"#disabled",expected:dom.body});assert.equal(dom.activeElement,banner);assert.equal(banner.tabIndex,-1);assert.equal(banner.scrolls,1);
