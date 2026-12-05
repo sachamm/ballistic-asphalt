@@ -9,6 +9,8 @@ import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,gren
 import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {itemActionLabels} from "./item-labels.mjs";
+import {deploymentLinkContext} from "./deployment-links.mjs";
+import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
@@ -247,6 +249,7 @@ function recordSheet(Base) {
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
+        deployEquipmentLink: function(event,target) {return this._command("deployEquipmentLink",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
@@ -948,6 +951,9 @@ function recordSheet(Base) {
       const tripDm=trip?damageModifier(trip.mass):null,tripDmLabel=tripDm===1/3?"1/3":tripDm===2/3?"2/3":String(tripDm);
       const tripStatus=tripError||(trip?`GM-recorded departure mass: ${trip.mass} lb; ordinary collision damage modifier ${tripDmLabel}.`:'No departure mass recorded. Ordinary collisions use the legacy design estimate with full magazines.');
       const equipmentLabels=itemActionLabels(document.items?.contents.filter(item=>item.type==="weapon")??[],{noun:"Weapon",fallback:"Unnamed weapon"});
+      const linkLabelItems=document.items?.contents.filter(item=>item.type==="weapon"||LINK_KINDS.includes(item.system.kind)||deploymentMechanism(item))??[];
+      const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo");
+      const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
@@ -998,12 +1004,13 @@ function recordSheet(Base) {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
           const aimingAid=AIMING_KINDS.includes(item.system.kind);
           const explicitLink=LINK_KINDS.includes(item.system.kind);
+          const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:item.name,weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
-            explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
-            linkSummary:(item.system.linkMembers??[]).map(id=>document.items.get(id)?.name??"Missing item").join(", ")||"Choose weapons or other links",
+            ...deployment,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
+            linkSummary:(item.system.linkMembers??[]).map(id=>linkLabels.get(id)?.label??"Missing installed item").join(", ")||"Choose supported equipment or other links",
             linkAimChoices:explicitLink?document.items.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!DROPPED_KINDS.includes(other.system.kind)).map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.linkAimedWeapon})):[],
-            linkChoices:explicitLink?document.items.filter(other=>other.id!==item.id&&other.system.location!=="cargo"&&(other.type==="weapon"||LINK_KINDS.includes(other.system.kind))).map(other=>({value:other.id,label:other.name,checked:(item.system.linkMembers??[]).includes(other.id)})):[],
+            linkChoices:explicitLink?linkableItems.filter(other=>other.id!==item.id&&(item.system.kind!=="smartLink"||!deploymentMechanism(other))).map(other=>({value:other.id,label:linkLabels.get(other.id).label,checked:(item.system.linkMembers??[]).includes(other.id)})):[],
             aimingAid,aimingNeedsWeapon:["singleComputer","neuralAim"].includes(item.system.kind),aimingSummary:member?`Assigned: ${game.actors.get(member.actorId)?.name??"Missing crew"}${item.system.aimingMount?`, ${item.system.aimingMount}`:""}`:"Choose an aiming assignment",
             aimingPeople:aimingAid?(document.system.crew??[]).filter(member=>crewPosition(member)).map(person=>({value:person.actorId,label:`${game.actors.get(person.actorId)?.name??"Missing crew"} · ${person.role}`,selected:person.actorId===(item.system.kind==="aimingComputer"||item.system.kind==="vehicleComputer"?member?.actorId:item.system.assignedCrew)})):[],
             aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.assignedWeapon})):[],
