@@ -1831,3 +1831,23 @@ hidden behind an unchanged-dimensions claim. Recorded restoration passes. Earlie
 incomplete cleanup and measurement harnesses, separate repair and superseded
 small-viewport evidence stay retained. Full sequential keyboard, AT/human rounds,
 complete P3, source conformance and durable recovery remain open.
+
+## Contextual weapon and spare names
+
+Independent engineering and accessibility review approved the view helper and
+scoped template wiring, including normalized/fallback visible names, duplicate
+ordinals, literal generated-label collisions and ordinal-first long spare options.
+Document IDs, eligibility and routing attributes remain unchanged. The thirteen
+new helper tests bring the suite to 2,063 passing tests. String uniqueness is
+bounded to each supplied collection, without a universal page/spoken-name claim.
+
+The [native comparison](../item-labels-verification.md) distinguishes eight
+GM/owner setup/encounter naming frames and thirteen canceled correct-ID payloads
+from actual gameplay. Additional long-layout, read-only, held-render and
+rename/removal cases use the owner only. Native reorder remains untested; the
+surviving-control identity checks do not establish disappearing-spare safety.
+The inspected screenshot shows the spare ordinal before truncation, without
+claiming full-name visibility or focus-ring measurement. The ordinary 72-cell
+matrix and cleanup pass. Earlier incomplete body/header bounds evidence remains
+retained as a corrected harness issue. Existing grenade arrays match before/after.
+Component actions, sequential keyboard, human/AT and complete P3 remain open.
