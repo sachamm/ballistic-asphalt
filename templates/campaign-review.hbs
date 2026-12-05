@@ -1,0 +1,60 @@
+<section class="record-body ba-campaign-review-body">
+  <h2>Campaign record review</h2>
+  <p>Inspect a declared campaign record and keep a copy for review. This screen cannot change the record, settle an action or resume play.</p>
+  <p>These candidate records are public data. Existing character sheets still use the alpha campaign workflow.</p>
+  <div class="ba-controls">
+    <div>
+      <label for="{{ids.storage}}">Storage account</label>
+      <select id="{{ids.storage}}" data-review-choice="storageUserUuid" aria-describedby="{{ids.storageError}}" {{#if errors.storageUserUuid}}aria-invalid="true"{{/if}}>
+        <option value="">Choose a GM storage account</option>
+        {{#each choices}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      <p id="{{ids.storageError}}" data-review-field-error>{{errors.storageUserUuid}}</p>
+    </div>
+    <div>
+      <label for="{{ids.namespace}}">Declared namespace</label>
+      <input id="{{ids.namespace}}" type="text" autocomplete="off" spellcheck="false" data-review-choice="namespaceId" value="{{choice.namespaceId}}" aria-describedby="{{ids.namespaceHelp}} {{ids.namespaceError}}" {{#if errors.namespaceId}}aria-invalid="true"{{/if}}>
+      <p id="{{ids.namespaceHelp}}">Enter the record's declared identifier: 1–64 letters, numbers, underscores or hyphens, beginning with a letter or number.</p>
+      <p id="{{ids.namespaceError}}" data-review-field-error>{{errors.namespaceId}}</p>
+    </div>
+  </div>
+  <div class="ba-buttons"><button type="button" data-action="reviewRecord">Review saved record</button></div>
+  <section data-review-result>
+    {{#if hasOutcome}}<h3 id="{{ids.result}}" tabindex="-1" data-review-heading data-keyboard-focus="true">{{#if review}}Reviewed record{{else}}Review needs attention{{/if}}</h3>{{/if}}
+    {{#if review}}
+    <p>This snapshot reflects the loaded data when you pressed Review. Review again after changes. It does not establish that outstanding writes have stopped or that an uncertain action may be replayed.</p>
+    <dl class="ba-readonly-values"><dt>World</dt><dd>{{review.worldId}}</dd><dt>Storage identity</dt><dd>{{review.storageUserUuid}}</dd><dt>Namespace</dt><dd>{{review.namespaceId}}</dd></dl>
+    {{#if review.supported}}
+    <p>Saved mode: public, paused. Recorded revision: {{review.revision}}. Declared history remains unverified.</p>
+    {{#each review.entries}}
+    <section class="ba-panel">
+      <h4>{{name}}</h4>
+      <p>{{actorUuid}} — {{relationshipText}}</p>
+      <dl class="ba-readonly-values"><dt>Recorded funds (dollars)</dt><dd>{{state.resources.fundsDollars}}</dd><dt>General skill points</dt><dd>{{state.resources.general}}</dd><dt>Recorded available months</dt><dd>{{state.resources.availableMonths}}</dd><dt>Recorded prestige</dt><dd>{{state.resources.prestige}}</dd><dt>Saved clock</dt><dd>Turn {{state.resources.clock.turn}}, phase {{state.resources.clock.phase}}</dd><dt>Calendar identifier</dt><dd>{{calendarId}}</dd></dl>
+      <p>Saved settlements: {{receipts.length}}.</p>
+      {{#if pending}}<p><strong>Saved intent awaiting settlement.</strong> Action {{pending.intent.id}}, declared work {{pending.intent.periodId}}. This intent has not credited its planned resource change.</p>{{else}}<p>No saved intent awaiting settlement.</p>{{/if}}
+      <details><summary data-keyboard-focus="true">Recorded skills and points</summary>
+        <dl class="ba-readonly-values">{{#each skills}}<dt>{{label}}</dt><dd>{{#if untrained}}Untrained{{else}}Level {{level}}{{/if}}; {{points}} specific points</dd>{{/each}}</dl>
+      </details>
+      <details><summary data-keyboard-focus="true">Declared work ({{work.periods.length}})</summary>
+        <p>These are retained claims, not independently verified employment.</p>
+        <ul>{{#each work.periods}}<li>{{id}}: {{years}} years, {{site}}, {{work}}; status {{status}}, income {{income}}, level award {{levelAward}}, net-income accounting {{expenses}}. Declared interval {{interval.start}} to {{interval.end}}.</li>{{else}}<li>No declared work is recorded.</li>{{/each}}</ul>
+      </details>
+      <details><summary data-keyboard-focus="true">Recorded settlements ({{receipts.length}})</summary>
+        <ul>{{#each receipts}}<li>Action {{intent.id}}, declared work {{intent.periodId}}: recorded funds {{plan.before.fundsDollars}} to {{plan.after.fundsDollars}} dollars, Mechanic level {{plan.before.level}} to {{plan.after.level}}.</li>{{else}}<li>No settlement receipt is recorded.</li>{{/each}}</ul>
+      </details>
+    </section>
+    {{else}}<p>No character record is declared in this store.</p>{{/each}}
+    {{else}}<p>The structured record could not be displayed. Its saved value has not been changed.</p>{{/if}}
+    {{#if review.hasText}}
+    <details><summary data-keyboard-focus="true">Reviewed text preview</summary>
+      <label for="{{ids.raw}}">Read-only saved text</label>
+      <textarea id="{{ids.raw}}" rows="8" readonly>{{review.rawPreview}}</textarea>
+      {{#if review.truncated}}<p>The preview shows only the beginning of the text, up to 4,096 characters. The download preserves the complete reviewed text.</p>{{/if}}
+    </details>
+    <p id="{{ids.downloadHelp}}">{{#if review.jsonDownload}}The .json download preserves unusual text characters. Parsing that JSON string recovers the complete reviewed text.{{else}}The .txt download contains the complete reviewed text as UTF-8, preserving its line endings.{{/if}}</p>
+    <div class="ba-buttons"><button type="button" data-action="downloadReview" aria-describedby="{{ids.downloadHelp}}">Download reviewed record</button></div>
+    {{/if}}
+    {{/if}}
+  </section>
+</section>

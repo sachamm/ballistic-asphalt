@@ -3,6 +3,7 @@ import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/dat
 import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
 import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
+import {CampaignReview} from "./module/sheets/campaign-review.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
@@ -10,6 +11,7 @@ export const SYSTEM_ID = "ballistic-asphalt";
 Hooks.once("init", () => {
   registerGameplay();
   game.settings.registerMenu(SYSTEM_ID,"practice",{name:"Practice duel",label:"Create practice scene",hint:"Create two original vehicles, drivers and an arena in this world.",icon:"fa-solid fa-car-burst",type:PracticeSetup,restricted:true});
+  game.settings.registerMenu(SYSTEM_ID,"campaignReview",{name:"Campaign record review",label:"Review declared campaign record",hint:"Read a declared public campaign record and download the reviewed text. This does not change or resume play.",icon:"fa-solid fa-file-lines",type:CampaignReview,restricted:true});
   Object.assign(CONFIG.Actor.dataModels, { vehicle: VehicleData, driver: DriverData });
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 

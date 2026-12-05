@@ -195,10 +195,14 @@ const handlebars=require("handlebars");
 const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");
 handlebars.precompile(template);
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
+const campaignReviewTemplate=await readFile(fileURLToPath(new URL("../templates/campaign-review.hbs",import.meta.url)),"utf8");
+handlebars.precompile(campaignReviewTemplate);
+const campaignReviewHTML=handlebars.compile(campaignReviewTemplate)({ids:{},choices:[{uuid:"User.test",label:"<unsafe account>"}],choice:{namespaceId:'"><script>bad()</script>'},review:{hasText:true,rawPreview:"</textarea><script>bad()</script>",entries:[]}});
+assert(!campaignReviewHTML.includes("<script>")&&!campaignReviewHTML.includes("<unsafe account>"));
 handlebars.registerHelper("localize",key=>key);
 const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
 assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
-console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; both templates compile and user text is escaped.");
+console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; three templates compile and user text is escaped.");
 console.log("This check does not replace a licensed, multiplayer browser smoke test.");
 // Check the serialized projection against installed public scalar cleaning,
 // without constructing or mutating Token documents.
