@@ -25,8 +25,10 @@ function observe() {
 function injectAfterCapture(f,stage,inject) {
   let calls=0;
   if(stage.endsWith("gather-return")) {
-    const original=f.obstacle.toObject;f.obstacle.toObject=function(...args){const result=original.apply(this,args);if(++calls===(stage.startsWith("final")?2:1))queueMicrotask(inject);return result;};
-    return ()=>f.obstacle.toObject=original;
+    const original=f.obstacle.toObject,resolve=fromUuid;let injected=false;
+    globalThis.fromUuid=async function(uuid,...args){if(uuid===f.source.uuid)calls++;return resolve(uuid,...args);};
+    f.obstacle.toObject=function(...args){const result=original.apply(this,args);if(!injected&&calls===(stage.startsWith("final")?2:1)){injected=true;queueMicrotask(inject);}return result;};
+    return ()=>{f.obstacle.toObject=original;globalThis.fromUuid=resolve;};
   }
   const schema=f.source.constructor.schema,rotation=schema.getField("rotation"),field=Object.assign(Object.create(Object.getPrototypeOf(rotation)),rotation,{validate(value){const result=rotation.validate(value);if(++calls===(stage.startsWith("final")?2:1))queueMicrotask(inject);return result;}});
   const original=f.source.constructor;f.source.constructor={schema:{getField:key=>key==="rotation"?field:schema.getField(key)}};return ()=>f.source.constructor=original;

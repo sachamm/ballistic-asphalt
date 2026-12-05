@@ -360,6 +360,12 @@ function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
 }
+function movementSceneInputs(token,geometry,state) {
+  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))});
+}
+function verifyMovementScene(token,geometry,readSet) {
+  if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
+}
 // Separate live admission/snapshot gathering from pure calculation. The context
 // retains document references for the existing adapter; it is not a durable plan.
 export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
@@ -375,18 +381,20 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
     if(entry)participants.push(entry);
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
-  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,wheelDisabled:own.wheelDisabled,zones:roadZones(token.parent,geometry.scale,orderState).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
+  const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
+  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
-  return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet};
+  return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
 export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
-  const {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet}=await gatherVehicleMove(actor,payload,user,state);
+  const {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet}=await gatherVehicleMove(actor,payload,user,state);
   verifyTokenGeometry(token,sourceGeometry);
   verifyMoveParticipants(actor,participantReadSet);
   verifyOwnMovement(actor,ownInputReadSet);
+  verifyMovementScene(token,geometry,sceneInputReadSet);
   const plan=planVehicleMove(snapshot,payload);
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
-  return {token,geometry,local,sourceGeometry,participantReadSet,ownInputReadSet,...plan};
+  return {token,geometry,local,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,...plan};
 }
 export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
   clearPreview();
@@ -404,6 +412,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     verifyTokenGeometry(prepared.token,prepared.sourceGeometry);
     verifyMoveParticipants(actor,prepared.participantReadSet);
     verifyOwnMovement(actor,prepared.ownInputReadSet);
+    verifyMovementScene(prepared.token,prepared.geometry,prepared.sceneInputReadSet);
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
     return result;
@@ -853,6 +862,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(initialMove)verifyTokenGeometry(initialMove.token,initialMove.sourceGeometry);
   if(initialMove)verifyMoveParticipants(actor,initialMove.participantReadSet);
   if(initialMove)verifyOwnMovement(actor,initialMove.ownInputReadSet);
+  if(initialMove)verifyMovementScene(initialMove.token,initialMove.geometry,initialMove.sceneInputReadSet);
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=action==="move"?null:localState(actor,state);
@@ -883,11 +893,12 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
     verifyTokenGeometry(token,sourceGeometry);
     verifyMoveParticipants(actor,participantReadSet);
     verifyOwnMovement(actor,ownInputReadSet);
+    verifyMovementScene(token,geometry,sceneInputReadSet);
     await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
