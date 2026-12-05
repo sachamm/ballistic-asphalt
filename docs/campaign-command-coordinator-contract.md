@@ -1,5 +1,8 @@
 # Checked Mechanic request coordinator candidate
 
+Implementation and actual-archive observations are recorded in
+[verification](campaign-command-coordinator-verification.md).
+
 Task #8 links this bounded component to P2. Compose the existing verified native
 selection, requester admission and guarded writer for one Mechanic-stage request.
 Keep it unregistered: no native hook, menu, administrative adoption, new Actor

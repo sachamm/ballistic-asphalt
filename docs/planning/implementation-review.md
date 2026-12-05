@@ -2312,3 +2312,19 @@ diagnostics, canceled payloads, two actual legacy commands, 52 unchanged-data
 windows, 20 notes cases and 16 layout cells. Computed contrast and browser geometry
 do not replace human/AT acceptance or establish global AAA conformance. The typed
 personal-fall source obligation remains open.
+
+## Whole-request Mechanic coordination
+
+Engineering and semantic reviewers approved the prepared 39-case lifecycle policy.
+Source inspection added four separately prepared constructor identity cases and
+two initial-subject drift cases, then reviewed all 45 implementations. A private
+writer-selection assertion rejects stale/equivalent token construction without
+refreshing a wrapper or closing a healthy writer. Independent 180-test review
+passes; the full suite reaches 3,347. Native harness review required phase labels
+from submitted text and assertions of actual return identities before synthetic
+faults. The [native record](../campaign-command-coordinator-verification.md)
+distinguishes seventeen cases, twenty adapter calls, two cancellations, eighteen
+native requests/hooks, nineteen control windows and 68 client observations.
+Initial failures, retained pending effects and already-started verified commit
+remain distinct. Whole-operation local drain is not global quiescence or durable
+recovery. Production hook provenance, administration/adoption and P2 remain open.
