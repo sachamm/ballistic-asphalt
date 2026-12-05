@@ -29,3 +29,18 @@ export const PERSONAL_INJURY_INPUT_CASES=Object.freeze([
  {case:"request-failure-retains-notification",expected:"notified"},
  {case:"ownership-loss-hides-error",expected:"unavailable"}
 ].map(Object.freeze));
+export const PERSONAL_INJURY_KIND_READOUT_CASES=Object.freeze([
+ {case:"kind-readout-all-five-labels",expected:"current-label"},
+ {case:"kind-readout-initial-cache-and-notes-scroll",expected:"seeded-current"},
+ {case:"kind-readout-follows-current-projection",expected:"current-label"},
+ {case:"kind-readout-keeps-newer-held-choice",expected:"current-label"},
+ {case:"kind-readout-readonly-or-unsupported-projection",expected:"authoritative-label"},
+ {case:"kind-readout-unknown-or-empty-choice",expected:"choose-prompt"}
+].map(Object.freeze));
+export const PERSONAL_INJURY_KIND_LABELS=Object.freeze([
+ {value:"ordinary",label:"Ordinary injury"},
+ {value:"impact",label:"Fall / collision"},
+ {value:"environmentalFire",label:"One turn of oil / building fire"},
+ {value:"vehicleFire",label:"One turn of vehicle fire"},
+ {value:"flamethrower",label:"Flame-weapon hit"}
+].map(Object.freeze));

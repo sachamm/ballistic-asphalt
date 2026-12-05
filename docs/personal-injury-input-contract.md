@@ -55,3 +55,30 @@ programmatic string assignment and inspect associated help/errors after rerender
 Healthy zero and positive commands need separate payload/protection observations;
 temporary Actor/message changes and cleanup must be recorded accurately. No human
 or AT round is inferred from browser automation.
+
+## Readable current injury kind
+
+The first passing narrow/enlarged archive replay exposed a separate visual limit:
+the native chooser truncates its selected text. Add a wrapping, nonfocusable,
+non-live paragraph, `Selected injury kind: …`, below it. Keep the native label,
+five values and complete option labels unchanged. Do not add a second live region
+or duplicate the selected value in `aria-describedby`.
+
+Seed both selected option and readout together in replacement HTML from the
+current permitted action draft, so the complete note height exists before scroll
+restoration. With no prior choice, retain the existing Ordinary injury default.
+Unknown/empty retained choices need a neutral choose prompt and blank placeholder,
+with no automatic ordinary fallback. Read-only/unsupported replacement uses its
+authoritative rendered default instead of the quarantined action draft.
+Keep that true default separate from cached seed markup: loss of ownership,
+supported rules or editability during held base rendering must restore the
+authoritative choice/readout, while retaining the quarantined draft for later.
+
+After each early/final action-control projection and genuine kind input/change,
+refresh the readout from the actual current selected option using text content.
+A current option must never be inferred from a stale payload or old context.
+Missing/unknown selection shows a neutral prompt without changing the select.
+Kind edits leave injury errors/incomplete latches untouched. Freeze all five
+labels, initial/current cache, notes-scroll retention, held-render changes,
+read-only/unsupported and unknown-choice cases before implementing this refinement;
+then repeat exact-archive layout, error visibility and contrast checks.
