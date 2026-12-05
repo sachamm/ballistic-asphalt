@@ -257,6 +257,14 @@ test("unnamed action text selection waits until its cached value has been restor
   await sheet._onRender({},{});assert.equal(input.value,"Cached query");assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);
 });
 
+test("focused text scroll offsets restore after value and selection projection",async()=>{
+  const {sheet,input}=renderFixture(),dom={activeElement:input};Object.assign(input,{type:"text",id:"scrolled-action",scrollTop:0,scrollLeft:0,setSelectionRange(start,end,direction){this.selectionStart=start;this.selectionEnd=end;this.selectionDirection=direction;this.scrollTop=this.scrollLeft=0;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=s=>s==="#scrolled-action"?input:null;sheet._recordSelection={selector:"#scrolled-action",start:2,end:6,direction:"backward",scrollTop:15,scrollLeft:8};await sheet._onRender({},{});assert.deepEqual([input.selectionStart,input.selectionEnd,input.scrollTop,input.scrollLeft],[2,6,15,8]);
+});
+
+test("newer focused text scrolling during held rendering wins over consumed restoration",async()=>{
+  const {sheet,input}=renderFixture(),dom={activeElement:input};Object.assign(input,{type:"text",id:"scrolled-action",scrollTop:0,scrollLeft:0,setSelectionRange(){this.scrollTop=this.scrollLeft=0;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=s=>s==="#scrolled-action"?input:null;sheet._recordSelection={selector:"#scrolled-action",start:2,end:6,scrollTop:15,scrollLeft:8};let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(input.scrollTop,15);input.scrollTop=30;input.scrollLeft=16;release();await rendering;assert.deepEqual([input.scrollTop,input.scrollLeft],[30,16]);
+});
+
 test("movement feedback binds once, deduplicates status text and removes its hook on close",async()=>{
   const previous=globalThis.Hooks,registered=new Map(),removed=[];let sequence=0,writes=0,value="";
   globalThis.Hooks={on:(event,callback)=>{const id=++sequence;registered.set(id,{event,callback});return id;},off:(event,id)=>{removed.push({event,id});registered.delete(id);}};

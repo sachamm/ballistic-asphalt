@@ -400,7 +400,7 @@ function recordSheet(Base) {
       super._preSyncPartState(partId,newElement,priorElement,state);
       const focus=priorElement.ownerDocument.activeElement;
       if(priorElement.contains(focus)&&["resolveRecordDraft","restoreRecordField","retryRecordSave"].includes(focus.dataset.action))state.recordFocusField=focus.dataset.field;
-      if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection};
+      if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection,scrollTop:focus.scrollTop,scrollLeft:focus.scrollLeft};
     }
 
     _syncPartState(partId,newElement,priorElement,state) {
@@ -424,7 +424,10 @@ function recordSheet(Base) {
       if(namedOnly&&!input?.name)return;
       if(deferIfInactive&&input&&this.element.ownerDocument.activeElement!==input)return;
       this._recordSelection=null;
-      if(input&&this.element.ownerDocument.activeElement===input)try{input.setSelectionRange(selection.start,selection.end,selection.direction);}catch{/* Number/select controls do not expose text selection. */}
+      if(input&&this.element.ownerDocument.activeElement===input)try{
+        input.setSelectionRange(selection.start,selection.end,selection.direction);
+        for(const axis of ["scrollTop","scrollLeft"])if(Number.isFinite(selection[axis]))input[axis]=selection[axis];
+      }catch{/* Number/select controls do not expose text selection. */}
     }
 
     _processFormData(event,form,formData) {
