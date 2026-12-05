@@ -22,7 +22,8 @@ automatic-fire and legacy weapon-linked controls include the displayed weapon
 context where applicable. Names remain escaped text. Visible weapon names use the
 same normalization/fallback and display the distinguishing ordinal. Duplicate
 spare options put their ordinal first, before long names and remaining rounds.
-Option values and control IDs remain document IDs. Rename, reorder or removal
+Option values remain document IDs; control IDs retain their existing
+application/item-based identities. Rename, reorder or removal
 can change presentation ordinals without changing those identities.
 
 The spare list retains its existing compatibility, storage and positive-rounds
