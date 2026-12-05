@@ -1,5 +1,9 @@
 # Reviewed plan execution
 
+<!-- github-backlog-index -->
+GitHub issues now track ownership and execution status. The [linked issue index](../.github/BACKLOG_ISSUES.md) maps these original entries to their issues, including any work owned by a related repository. Original scope, completion evidence and generated inventories are preserved below; use the linked issue before creating another task.
+<!-- /github-backlog-index -->
+
 Started December 3, 2026, from `b8db0d0`, with the reviewed plan at `b0b4dab`.
 The [reviewed plan](implementation-plan.md) and its frozen review snapshots remain
 the acceptance criteria. This record separates delivered work from remaining gates.
