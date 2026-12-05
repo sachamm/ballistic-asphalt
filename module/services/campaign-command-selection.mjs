@@ -22,3 +22,13 @@ export function assertCommandStoreSelectionCurrent(selection){
   let next;try{next=capture(previous.choice).snapshot;}catch{fail("command-selection-stale","The selected command-store context or records are no longer supported.");}
   if(previous.text!==next.text||!equalDependencies(previous,next))fail("command-selection-stale","A used command-store selection dependency changed.");return selection;
 }
+// Expected-byte advancement only; equal current data cannot prove write causation.
+export async function advanceCommandStoreSelection(selection,expectedText){
+  const previous=selections.get(selection);if(!previous)fail("command-selection-token","Only the locally retained original command-store selection can advance.");
+  let captured;try{captured=capture(previous.choice);}catch{fail("command-selection-stale","The expected command-store context or records are no longer supported.");}
+  if(typeof expectedText!=="string"||captured.snapshot.text!==expectedText||!equalDependencies(previous,captured.snapshot))fail("command-selection-stale","The expected text or another used selection dependency differs.");
+  const verified=await admitCommandStore(captured.selection.store,storeContext(captured.selection.store.store));
+  let next;try{next=capture(previous.choice).snapshot;}catch{fail("command-selection-stale","The expected context changed while verifying the new request digests.");}
+  if(next.text!==expectedText||!equalDependencies(captured.snapshot,next))fail("command-selection-stale","The expected text or a used dependency changed during advancement.");
+  const advanced=Object.freeze({...captured.selection,store:verified});selections.set(advanced,captured.snapshot);return advanced;
+}
