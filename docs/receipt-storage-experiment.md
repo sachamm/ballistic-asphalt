@@ -55,6 +55,12 @@ runtime configuration or generated evidence is committed.
 
 ## Limits before runtime integration
 
+The later [replay-state inspection](replay-state-inspection.md) rejects conflicting
+known receipt placement/prefixes and target values before nonterminal replay,
+then checks fresh suffix targets. Its native old/new comparison remains separate
+from the interruption cases above. It does not repair the write-barrier or
+durable-uncertainty limits below.
+
 The [encoding correction](receipt-encoding-verification.md) rejects lossy sparse
 arrays, unsupported properties/prototypes, accessors and cycles before new intent
 is saved. Its committed modules have isolated native rejection/control/reload

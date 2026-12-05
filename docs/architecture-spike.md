@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [replay-state inspector](replay-state-inspection.md) now checks complete
+effect-target snapshots against receipt-prefix progress before experimental
+replay. It rejects known history/value conflicts before target writes and checks
+fresh suffix targets. Sequential snapshots and later drift still require the
+separate barrier; no production recovery path is enabled.
+
 The [native creation audit](native-creation-audit.md) rules out using supplied
 root JournalEntry IDs alone for create-once storage. Embedded single-entry guard
 observations remain conditional on call topology and parent lifetime: same-batch

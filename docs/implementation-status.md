@@ -267,3 +267,11 @@ batch and reuse after deletion or parent replacement. Three isolated probes,
 including two authenticated GM users, have independent artifact review. Client
 overlap does not prove server critical-section concurrency. No production store,
 immutable history, durable deduplication or recovery guarantee is selected.
+
+[Replay-state inspection](replay-state-inspection.md) now checks every effect
+target against known receipt-prefix progress before experimental replay, then
+checks fresh suffix targets and advances its own receipt expectations. The 57
+new tests and native GM/owner old/new comparison retain both conflicts and valid
+prefix controls, exact reloads and restoration. Runtime bytes remain unchanged;
+sequential-read freshness, late writers, durable uncertainty and complete recovery
+remain open. The prototype is still excluded from gameplay.

@@ -1766,3 +1766,32 @@ retain their recorded scope, including User IDs/names/roles rather than complete
 User/credential equality. The earlier single-create cancellation wrapper does
 not establish native null/array semantics. These observations constrain future
 storage design without selecting production recovery or closing P0/P1/P2.
+
+## Replay receipt-prefix and target-value inspection
+
+Both independent reviewers checked the literal four-prefix A/B/A fixture before
+implementation. The hash/absence record and five old-replayer counterexamples
+remain separate from source-derived game oracles. They then approved the pure
+inspector and nonterminal integration: exact effect-target records, unique/right-
+target known markers, a global prefix and the value reached by that prefix on
+every target. Opaque unrelated markers remain outside the ambiguous legacy
+namespace. Frozen results describe consistency rather than permission to resume.
+
+The [recorded comparison](../replay-state-inspection.md) identifies source
+`16a8853`, 57 new focused tests and 2,023 passing tests. Existing terminal/ordinary
+recovery gates precede target reads; fresh suffix checks advance acknowledged
+own receipts and stop on changed history. Journal pause failures escape once.
+Independent enumeration additionally checked 768 marker/value combinations.
+Sequential snapshots, later acknowledged-target drift, generic-store response
+assumptions and erased-history rollback remain explicit limits.
+
+Native comparisons use unmodified transient modules and actual GM/owner document
+APIs for five negative states plus four prefix controls per audience/version.
+Candidate conflicts preserve exact Actor/embedded-Item sources with zero target
+write calls; journal status saves remain expected. Prefix controls complete only
+their suffixes. Full Actor sources and journal text agree with retained results
+after both reloads; full Actor/Journal sources agree between clients. Original-
+state checks pass. The first harness's unsupported HTTP call and interrupted cleanup
+remain incomplete evidence, with a separate manual-removal/later-absence record.
+No held native race, network fault, storage immutability, fencing, privacy or
+production-recovery acceptance follows. Runtime archive bytes are unchanged.
