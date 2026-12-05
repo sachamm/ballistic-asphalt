@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,210 tests plus source, installed
+GM/player regressions. The current source passes 3,269 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -499,6 +499,15 @@ now checks a separately supplied trusted hook subject, current Driver permission
 and complete selected-store freshness before/after hashing. Sixty-five new tests
 and 27 native zero-write windows include three actual callback/author comparisons
 and six held-hash cases. Retained diagnostics distinguish author normalization,
-fixture rescue and encounter-only bookkeeping. The token remains unregistered
-and unused by writers; full guarded command admission, adoption, routing and
-durable recovery remain open.
+fixture rescue and encounter-only bookkeeping. Token issuance remains unregistered;
+the guarded writer integration below adds no production command admission.
+Adoption, routing and durable recovery remain open.
+
+The [eligibility-guarded writer](campaign-eligible-writer-verification.md) now
+rechecks the original requester token after asynchronous derivation and through
+post-write hash/selection advancement inside local drain accounting. Fifty-nine
+new tests and fourteen native scenarios distinguish zero-callback refusal,
+post-write uncertainty, same-role subject replacement, current token advancement
+and declared/guarded interoperability. Its 58 client observations retain exact
+saved text and bounded cleanup evidence. Production admission, administrative
+adoption, all-writer routing, durable recovery and conversion remain open.

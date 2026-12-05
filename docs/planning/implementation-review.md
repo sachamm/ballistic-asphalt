@@ -2277,3 +2277,20 @@ requested GM authorship by the owner is normalized to owner. Failed fixture and
 author assumptions remain retained diagnostics, including the exact guarded
 User rescue and original-world checks. Eligibility is not writer authorization,
 transition legality, administrative adoption or durable recovery.
+
+## Eligibility-guarded writer and post-write identity
+
+Engineering and semantic reviewers approved 59 prepared cases and full rebound
+texts before source. Review added same-role default-owner replacement after the
+hash await, strict current ownership/Actor capture and declared-to-guarded session
+interoperability. Independent source review ran 386 focused regressions; the full
+suite passes 3,269. The [native record](../campaign-eligible-writer-verification.md)
+retains fourteen scenarios, thirteen adapter calls, five deliberate User-update
+injections and 58 individual client observations. Permission checks before and
+after post-write hashing stay inside registered local accounting; uncertain callbacks
+close the local session, while applied pending effects remain in readback.
+Prepared harness review tightened native return-value
+proofs before the first complete passing execution. Explicit temporary requester
+IDs in this writer probe are separate from earlier authenticated-hook observations.
+Production admission, administrative adoption, durable closure and global fencing
+remain open.

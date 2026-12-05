@@ -1,5 +1,8 @@
 # Eligibility-guarded complete-request writer candidate
 
+Implementation and scoped archive evidence are recorded in the
+[verification record](campaign-eligible-writer-verification.md).
+
 Extend the unregistered [native writer](campaign-command-writer-contract.md) with
 the separately prepared [requester eligibility](campaign-request-admission-contract.md)
 token. Register no production hook, handler, administrative selection or active
