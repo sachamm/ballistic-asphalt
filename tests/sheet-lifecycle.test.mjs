@@ -2,6 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {movementInputView} from "../module/sheets/movement-inputs.mjs";
+import {attackNumberGroup,attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
+import {PERSONAL_INJURY_INPUT_CASES} from "./fixtures/personal-injury-inputs.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};this.events=[];}
@@ -404,7 +406,7 @@ test("closing during creation does not cancel the request or repopulate local tr
 
 function attachAttackInputs({sheet,dom}) {
   const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
-  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","difficulty","distance","angle","drift","skid","road","pedestrianSpeed","exitSquareX","exitSquareY"]) {
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","difficulty","distance","angle","drift","skid","road","pedestrianSpeed","exitSquareX","exitSquareY","injuryAmount"]) {
     notices[key]={id:`action-error-${key}`,isConnected:true,ownerDocument:dom,textContent:""};attributes[key]=new Map([["aria-describedby",notices[key].id]]);const input=new EventTarget();
     Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay","difficulty"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
   }
@@ -631,6 +633,61 @@ test("an older source-field error cannot suppress a different action's save fail
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
 async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+
+async function withInjuryInputs(run) {return withActionFeedback(async f=>{
+  const {sheet,dom}=f;sheet.document.type="driver";sheet.document.testUserPermission=()=>true;sheet._usesSceneTarget=()=>false;
+  const inputs=attachAttackInputs(f),{numbers}=inputs;numbers.injuryAmount.value="1";numbers.injuryAmount.validationMessage="Enter a whole number of zero or more.";
+  numbers.personalInjuryKind=Object.assign(new EventTarget(),{dataset:{input:"personalInjuryKind"},value:"impact",type:"select-one",tagName:"SELECT",options:["ordinary","impact","environmentalFire","vehicleFire","flamethrower"].map(value=>({value})),matches:()=>false});
+  numbers.bypassBodyArmor=Object.assign(new EventTarget(),{dataset:{input:"bypassBodyArmor"},checked:false,type:"checkbox",matches:()=>false});
+  await sheet._onRender({},{});return run({...f,...inputs,apply:()=>BallisticActorSheet.DEFAULT_OPTIONS.actions.injurePerson.call(sheet)});
+});}
+for(const c of PERSONAL_INJURY_INPUT_CASES)test(`prepared personal injury input: ${c.case}`,()=>withInjuryInputs(async f=>{
+  const {sheet,numbers,notices,attributes,dom,messages,errors,edit,apply}=f,input=numbers.injuryAmount;
+  if(c.case==="injurePerson-only-consumes-injuryAmount"){
+    assert.deepEqual(attackNumberGroup("injurePerson"),["injuryAmount"]);for(const action of ["firstAid","recoverPerson","skipMovement","adjudicateMedical"])assert.deepEqual(attackNumberGroup(action),[]);const copy=attackNumberGroup("injurePerson");copy.length=0;assert.deepEqual(attackNumberGroup("injurePerson"),["injuryAmount"]);return;
+  }
+  if(c.case==="kind-and-aim-do-not-hide-required-amount"){
+    for(const kind of ["ordinary","impact","environmentalFire","vehicleFire","flamethrower"])assert.deepEqual(attackNumberKeys("injurePerson",{kind,hasAim:false,targetType:"ground"}),["injuryAmount"]);return;
+  }
+  if(["blank-amount","native-incomplete-amount","negative-amount","fractional-amount","current-associated-error-focus","replaced-incomplete-control"].includes(c.case)){
+    input.value=c.case==="negative-amount"?"-1":c.case==="fractional-amount"?"0.5":"";input.validity={valid:["blank-amount","current-associated-error-focus"].includes(c.case),badInput:["native-incomplete-amount","replaced-incomplete-control"].includes(c.case)};
+    let current=input;if(c.case==="replaced-incomplete-control"){edit("injuryAmount");input.isConnected=false;current=Object.assign(new EventTarget(),input,{isConnected:true,validity:{valid:true,badInput:false},focus:()=>{dom.activeElement=current;}});numbers.injuryAmount=current;await sheet._onRender({},{});}
+    await apply();assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.deepEqual(errors,[]);assert.equal(dom.activeElement,current);assert.equal(attributes.injuryAmount.get("aria-invalid"),"true");assert.equal(notices.injuryAmount.textContent,sheet._lastActionRequest.error);assert.match(notices.injuryAmount.textContent,/Incoming damage before protection/);await sheet._onRender({},{});assert.equal(notices.injuryAmount.textContent,sheet._lastActionRequest.error);return;
+  }
+  if(["explicit-zero","positive-amount","kind-and-bypass-payload-preserved","payload-amount-replaced-by-validated-control"].includes(c.case)){
+    input.value=c.case==="explicit-zero"?"0":"5";
+    if(c.case==="kind-and-bypass-payload-preserved"){for(const kind of ["ordinary","impact","environmentalFire","vehicleFire","flamethrower"]){numbers.personalInjuryKind.value=kind;numbers.bypassBodyArmor.checked=true;await apply();const payload=[...messages.values()].at(-1).command.payload;assert.equal(payload.amount,5);assert.equal(payload.kind,kind);assert.equal(payload.bypassArmor,true);}return;}
+    if(c.case==="payload-amount-replaced-by-validated-control")await sheet._command("injurePerson",{amount:99,kind:"impact",bypassArmor:false});else await apply();assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.payload.amount,Number(input.value));assert.deepEqual(sheet.events,["submit","saved"]);return;
+  }
+  if(c.case==="missing-control"||c.case==="disabled-control"){
+    if(c.case==="missing-control")delete numbers.injuryAmount;else input.disabled=true;await apply();assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.match(errors[0],/Incoming damage before protection: this control is unavailable/);return;
+  }
+  if(c.case==="edit-clears-only-injury-error"){
+    sheet._attackInputErrors=new Map([["difficulty","Original sibling error"]]);input.value="";await apply();input.value="5";edit("injuryAmount");assert.equal(notices.injuryAmount.textContent,"");assert.equal(attributes.injuryAmount.has("aria-invalid"),false);assert.equal(notices.difficulty.textContent,"Original sibling error");assert.deepEqual(sheet.events,[]);return;
+  }
+  if(c.case==="invalid-injury-does-not-block-unrelated-action"||c.case==="invalid-injury-does-not-block-close"){
+    input.value="";await apply();const error=notices.injuryAmount.textContent;if(c.case.endsWith("action")){await sheet._command("skipMovement");assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.action,"skipMovement");assert.equal(notices.injuryAmount.textContent,error);}else{await sheet.close();assert.equal(sheet.rendered,false);assert.deepEqual(sheet.events,["submit","saved","closed"]);}return;
+  }
+  if(c.case==="draft-during-held-render"){
+    input.value="2";edit("injuryAmount");numbers.speed.value="12.5";edit("speed");input.value="1";let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(input.value,"2");input.value="5";edit("injuryAmount");await apply();release();await rendering;assert.equal([...messages.values()][0].command.payload.amount,5);assert.equal(input.value,"5");assert.equal(numbers.speed.value,"12.5");assert(!sheet.events.includes("autosave"));return;
+  }
+  if(c.case==="amount-during-held-save"||c.case==="programmatic-amount-change-during-held-save"){
+    input.value="5";let release;sheet.submit=()=>new Promise(resolve=>{release=resolve;});const operation=apply();assert.equal(messages.size,0);input.value="9";if(c.case==="amount-during-held-save")edit("injuryAmount");release();await operation;assert.equal([...messages.values()][0].command.payload.amount,5);if(c.case==="amount-during-held-save")assert.equal(sheet._controlValues.get("injuryAmount"),"9");return;
+  }
+  if(c.case==="older-injury-error-does-not-refocus-newer-action"){
+    input.value="";const refresh=sheet._refreshActionFeedback.bind(sheet);let newer,oldError;sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.action==="injurePerson"&&sheet._lastActionRequest.stage==="not-sent"&&!newer){oldError=sheet._lastActionRequest.error;newer=sheet._command("skipMovement");dom.activeElement=numbers.personalInjuryKind;}};await apply();await newer;assert.equal(sheet._lastActionRequest.action,"skipMovement");assert.equal(messages.size,1);assert.equal(dom.activeElement,numbers.personalInjuryKind);assert.deepEqual(errors,[oldError]);return;
+  }
+  if(["hidden-error-fallback","disconnected-error-fallback","unassociated-error-fallback"].includes(c.case)){
+    input.value="";if(c.case.startsWith("hidden"))notices.injuryAmount.hidden=true;if(c.case.startsWith("disconnected"))notices.injuryAmount.isConnected=false;if(c.case.startsWith("unassociated"))attributes.injuryAmount.set("aria-describedby","other-help");await apply();assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[sheet._lastActionRequest.error]);return;
+  }
+  if(c.case==="save-failure-retains-notification"||c.case==="request-failure-retains-notification"){
+    const error=Object.assign(new Error(`Original injury ${c.case} failure`),{code:"injury-input",field:"injuryAmount"});if(c.case.startsWith("save"))sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await apply();assert.deepEqual(errors,[error.message]);return;
+  }
+  if(c.case==="ownership-loss-hides-error"){
+    input.value="";await apply();sheet.document.testUserPermission=()=>false;await sheet._onRender({},{});assert.equal(notices.injuryAmount.textContent,"");assert.equal(attributes.injuryAmount.has("aria-invalid"),false);return;
+  }
+  assert.fail(`Unimplemented prepared injury-input case: ${c.case}`);
+}));
 
 for(const failure of ["blank","incomplete","range","step"])test(`hazard ${failure} rejects before saving or requesting and focuses its explanation`,()=>withSpeedInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{
   const input=numbers.difficulty;input.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"21":"0.5";input.validity={valid:failure==="blank",badInput:failure==="incomplete"};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.equal(dom.activeElement,input);assert.match(notices.difficulty.textContent,/Hazard difficulty/);assert.equal(attributes.difficulty.get("aria-invalid"),"true");assert.deepEqual(errors,[]);

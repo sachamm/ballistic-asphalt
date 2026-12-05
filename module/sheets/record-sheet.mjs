@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
-const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input"};
+const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",injurePerson:"injury-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
@@ -170,7 +170,7 @@ function recordSheet(Base) {
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
-        injurePerson: function() {return this._command("injurePerson",{amount:this._input("injuryAmount",true),bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
+        injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
@@ -678,7 +678,7 @@ function recordSheet(Base) {
       for(const key of keys) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
-        const missing=["driver-input","hazard-input"].includes(LOCAL_INPUT_CODES[action])&&(!input||input.matches(":disabled"));
+        const missing=["driver-input","hazard-input","injury-input"].includes(LOCAL_INPUT_CODES[action])&&(!input||input.matches(":disabled"));
         const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}))||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
@@ -882,10 +882,11 @@ function recordSheet(Base) {
       try {
         const numericKeys=this._validateAttackInputs(action,payload,{request});
         this._validateReloadInput(action,payload);
-        // Convert driver numbers only after their current controls and retained
+        // Convert action numbers only after their current controls and retained
         // incomplete-entry intent have passed local admission, before any await.
         if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}
         if(action==="disembark"){const {exitX,exitY,...rest}=payload;payload={...rest,...(numericKeys.length?{exitX:this._input("exitSquareX",true),exitY:this._input("exitSquareY",true)}:{})};}
+        if(action==="injurePerson"){const {amount,...rest}=payload;payload={...rest,amount:this._input("injuryAmount",true)};}
         const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter(undefined,{request}):undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
@@ -936,6 +937,7 @@ function recordSheet(Base) {
         portableFireHelpId: `${this.id}-portable-fire-help`,
         grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
         driverPaceHelpId:`${this.id}-driver-pace-help`,driverExitHelpId:`${this.id}-driver-exit-help`,
+        personalInjuryHelpId:`${this.id}-personal-injury-help`,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),

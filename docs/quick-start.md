@@ -150,6 +150,13 @@ other vehicle. A collision labeled head-on can still involve another body face.
 A ramplate helps only when its installed front face participates; a packed spare
 does not help.
 
+For a personal fall, the GM decides the incoming damage. On the character sheet,
+use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
+damage before protection** before choosing **Apply personal damage**. The selected
+kind applies the existing protection rules; fall height is not calculated here.
+Enter the full incoming amount before armor or other protection. Blank or
+incomplete damage blocks this action; enter `0` explicitly for zero damage.
+
 Road markers are native Foundry drawings. Mines and spikes test contact, oil
 increases maneuver difficulty, smoke/paint affect firing lines, and paint contact
 temporarily hinders aiming. The GM can inspect or remove a marker with Foundry's

@@ -15,19 +15,20 @@ export const ATTACK_NUMBERS={
   grenadeDelay:{label:"Grenade timer (seconds)"},
   speed:{label:"New speed (mph)"},
   difficulty:{label:"Hazard difficulty"},
+  injuryAmount:{label:"Incoming damage before protection"},
   pedestrianSpeed:{label:"Running speed (mph)"},
   exitSquareX:{label:"Exit square X (tabletop inches)"},
   exitSquareY:{label:"Exit square Y (tabletop inches)"}
 };
 
-const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
+const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
 export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false}={}) {
   if(action==="pedestrianPace")return pace==="run"?["pedestrianSpeed"]:[];
   if(action==="disembark")return exitAutomatic?[]:attackNumberGroup(action);
   if(action==="move")return movementNumberKeys(kind);
-  if(["throwGrenade","setGrenadeTimer","speed","hazard"].includes(action))return attackNumberGroup(action);
+  if(["throwGrenade","setGrenadeTimer","speed","hazard","injurePerson"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];
   return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:[])];
