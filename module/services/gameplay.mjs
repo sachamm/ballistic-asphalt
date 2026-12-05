@@ -26,6 +26,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
 import {weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
@@ -812,6 +813,31 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="configureTurret")return configureTurret(actor,payload,state);
   if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
   if(action==="configureLink")return configureLink(actor,payload,state);
+  if(action==="deployEquipmentLink") {
+    payload={itemId:payload.itemId,person:payload.person,phase:payload.phase,raised:payload.raised};
+    requireEncounter(actor,state);
+    if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+    const leader=game.users.activeGM,requester=game.users.get(user.id),requesterRole=requester?.role,requesterGM=requester?.isGM,person=crewActor(actor,payload.person,"driver");
+    const encounterInputs=value=>JSON.stringify({id:value.id,active:value.active,turn:value.turn,phase:value.phase,participants:value.participants,rules:value.rules}),expectedEncounter=encounterInputs(state);
+    const prepare=()=>{
+      if(!primaryGM()||game.users.activeGM!==leader||game.user!==leader)throw new Error("The active GM changed while preparing this action.");
+      if(!requester||game.users.get(user.id)!==requester||requester.role!==requesterRole||requester.isGM!==requesterGM)throw new Error("The requesting user changed while preparing this action.");
+      if(foundry.utils.fromUuidSync(actor.uuid)!==actor)throw new Error("The acting vehicle changed; refresh and try again.");
+      owned(actor,requester);const current=encounter();validateEncounterRules(current.rules);
+      if(encounterInputs(current)!==expectedEncounter)throw new Error("The encounter changed while preparing this action; refresh and try again.");
+      requireEncounter(actor,current);assertSupportedRecord(actor);assertSupportedRecord(person);
+      if(crewActor(actor,payload.person,"driver")!==person)throw new Error("The selected crew member changed; refresh and try again.");
+      if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
+      const plan=prepareLinkedDeployment(actor,payload,current,person);
+      for(const dependency of plan.dependencies)assertSupportedRecord(actor.items.get(dependency.id));
+      return plan;
+    };
+    const first=prepare(),signature=plan=>JSON.stringify({design:plan.design,dependencies:plan.dependencies}),expectedInputs=signature(first),references=first.dependencies.map(input=>actor.items.get(input.id));
+    await refreshHandlingEquipment(actor);
+    const plan=prepare();
+    if(signature(plan)!==expectedInputs||references.some(item=>actor.items.get(item.id)!==item))throw new Error("Linked mechanism inputs changed while preparing this action; refresh and try again.");
+    return startLinkedDeployment(actor,plan,person,state);
+  }
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
