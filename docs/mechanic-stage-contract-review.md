@@ -52,3 +52,8 @@ source-only slice. The worksheet and pilot remain unchanged: 356 unfrozen
 candidates, sixteen partial mappings, four typed open obligations, eight groups
 and seventeen facets; verified totals/coverage remain null and denominators
 unfrozen. This approval supplies no final inventory allocation or profile claim.
+
+The later [pure stage planner](mechanic-stage-planner.md) implements these frozen
+expectations and technical representation checks. Its identified archive and
+component evidence remain separate from this source-preparation snapshot; no
+current campaign command or stored character is converted.

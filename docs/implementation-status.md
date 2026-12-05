@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,383 tests plus source, installed
+GM/player regressions. The current source passes 2,424 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -46,6 +46,12 @@ now has bounded source/design approval and frozen preimplementation expectations
 Its net-income and learning settlement remains distinct from ordinary points and
 continuing employment. Runtime, authenticated work/payment history, numeric and
 recovery gates remain open; no inventory status or denominator changes.
+
+Its [pure completed-stage planner](mechanic-stage-planner.md) now passes the
+frozen outcomes and actual-archive Node/GM/owner component replay. It preserves
+unrelated resources and distinguishes history review from numeric admission.
+Authoritative work/payment history, exact campaign storage, accessible commands
+and durable recovery remain separate; the current alpha workflow is unchanged.
 The independently reviewed reconciliation extends selected source facts in 26
 existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.

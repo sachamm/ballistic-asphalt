@@ -2044,3 +2044,15 @@ ordinary plan/error-code agreement. Result reduction precedes positive-credit
 bound checks. Separate parent/child baseline scopes and absent mutation counters
 are explicit. No legacy campaign, global registry, Mechanic planner, UI or
 recovery activation follows; inventory source-fact counts and statuses remain unchanged.
+
+## Pure completed Mechanic stage planner
+
+Engineering and semantic review approve the unused candidate and forty-one new
+cases against frozen source/policy expectations. The full suite passes 2,424.
+The [actual-archive component record](../mechanic-stage-planner.md) checks thirty-two
+unique inputs across Node/GM/owner, including history refusals, refusal field identifiers
+and positive-credit limits, with the ordinary/money controls retained. Distinct
+baseline scopes, absent attempt instrumentation and source-projection versus
+full-plan characterization are explicit. Actor/work-history authority, overlap
+and duplicate detection, exact storage, conversion, UI and recovery remain open;
+no inventory source-fact count, status, denominator or profile is promoted.

@@ -1641,3 +1641,14 @@ and character creation remain separate operations. Candidate numeric admission,
 training attestation and completion-time accounting are explicit application
 policy. No command imports the new module, no saved character is converted and
 no certified Classic profile or full workflow is claimed.
+
+## Completed Mechanic learning stage candidate
+
+Classic PDF/printed pages 38, 39, 41 and 42 support the reviewed full-time
+[stage settlement contract](mechanic-stage-contract-review.md). The original
+[pure planner](mechanic-stage-planner.md) implements the four additional-period
+and net-income transitions, separate from creation, ordinary point advancement
+and continuing +3 employment. Whole-period attestation, net accounting and
+technical numeric admission are explicit application policy. The module is
+unused by current commands and introduces no saved-character conversion or
+certified Classic profile.
