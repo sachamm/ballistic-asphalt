@@ -276,3 +276,12 @@ tire-fire eligibility links the existing page-31 candidate. Source review covers
 the policy and bounded pilot only. Engineering checks enforce typed references,
 hash reconciliation and provisional/null claim limits; they cannot establish
 source truth, equivalence, complete grouping or denominators.
+
+The [construction/departure precision reconciliation](mass-precision-audit.md)
+links five existing candidates without changing their known effects or evidence.
+It retains page 52's nearest-whole instruction and its original-build/refit scope,
+stage and half-tie questions, rather than inferring a universal mass rule. The
+trip-mass values facet now also references `construction.rounding` at page 52;
+eight groups, seventeen facets and null owners remain provisional. The inventory
+hash is refreshed in the pilot, with no policy revision, new candidate, partial
+mapping, completed contract, frozen denominator or coverage credit.

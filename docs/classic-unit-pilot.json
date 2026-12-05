@@ -7,7 +7,7 @@
   "policySha256": "30759c0a6e6f41f941bda961292970b03a1b7be8374170397521807906bbf74f",
   "profileId": "classic-2014",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
-  "inventorySha256": "312def154b4f2d4e7e8816687377938f28e0d6a69edfc7270146ae7dc4dc5034",
+  "inventorySha256": "8e234585e5b7f85c6b6b9527e5eef335126f7b15ce17b9744275d2c5097cdb14",
   "denominatorFrozen": false,
   "fullSourceEnumeration": false,
   "totalProcedureCount": null,
@@ -19,7 +19,7 @@
     "author": "Codex, 2026-12-04",
     "independentRulesChecker": "Independent motion/oracle source reviewer, 2026-12-04",
     "independentStructureChecker": "Independent engine/sheets reviewer, 2026-12-04",
-    "scope": "Policy and eight-group pilot boundaries only; no final classifications, complete contracts, equivalent procedures, frozen denominators or coverage credit."
+    "scope": "Policy and eight-group pilot boundaries only; no final classifications, complete contracts, equivalent procedures, frozen denominators or coverage credit. The trip-mass values facet additionally links the existing construction.rounding candidate for bounded source-scope/stage reconciliation, with no proposed owner or final grouping decision."
   },
   "groups": [
     {
@@ -29,6 +29,10 @@
         {
           "kind": "candidate",
           "id": "collision.mass-modifier"
+        },
+        {
+          "kind": "candidate",
+          "id": "construction.rounding"
         }
       ],
       "facets": [
@@ -48,7 +52,7 @@
           "coverageObligations": [
             "Determine and retain the trip-start modifier; preserve later-use obligations."
           ],
-          "ownerQuestion": "Is this a distinct lifecycle unit after trip boundaries, loaded mass and family applicability are contracted?",
+          "ownerQuestion": "Is this a distinct lifecycle unit after trip boundaries, loaded mass, construction/refit rounding and family applicability are contracted?",
           "limits": "The application's GM recording command is implementation policy, not a source-defined operation."
         },
         {
@@ -57,17 +61,23 @@
             {
               "kind": "candidate",
               "id": "collision.mass-modifier"
+            },
+            {
+              "kind": "candidate",
+              "id": "construction.rounding"
             }
           ],
           "disposition": "supporting-obligation",
           "pdfPages": [
-            19
+            19,
+            52
           ],
           "proposedOwner": null,
           "coverageObligations": [
-            "Retain all mass bands, extensions, units and boundaries."
+            "Retain all mass bands, extensions, units and boundaries.",
+            "Reconcile fractional inputs and page-52 original-build/refit applicability, rounding stage and half ties before selecting a departure-weight or DM policy."
           ],
-          "ownerQuestion": "Which complete trip-mass contract owns these supporting values?",
+          "ownerQuestion": "Which complete trip/load contract owns these values and their construction-rounding interaction, without dropping either source obligation?",
           "limits": "Existing numeric fixtures do not certify trip/load lifecycle or family eligibility."
         }
       ]

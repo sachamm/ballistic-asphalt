@@ -1,5 +1,20 @@
 # Rule sources and provenance
 
+## Construction precision and departure mass, December 4, 2026
+
+The [bounded reconciliation](mass-precision-audit.md) links existing page-19
+trip-start damage-modifier and pages 48–52 construction obligations. The selected
+source and independently checked 112.5-pound tire intermediate are unchanged.
+Page 52's nearest-whole-dollar/pound paragraph lies under Modifying Vehicles;
+scope, stage order, half ties and downstream quantities remain contract questions.
+Neither exact fraction representation nor the legacy helper's Number thresholds
+selects those policies. Legacy collision fallback receives the rounded aggregate
+design weight, while current performance uses the pre-round total; these are
+alpha characterizations, not new source approvals. Five existing records gain
+review links/questions and the provisional trip facet retains its rounding
+obligation. IDs, known effects, evidence, sixteen partial mappings and all null/
+unfrozen coverage claims remain unchanged. No runtime mechanic is changed.
+
 ## Vault audit boundary
 
 A selected original-page recheck on December 4, 2026 uses the Classic PDF SHA-256

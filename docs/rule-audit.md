@@ -711,3 +711,15 @@ recomputed both hashes, all installed bytes and the native traces. The seeded
 legacy case is current-state characterization, not an observed old-world migration.
 These observations do not certify moving-vehicle crash dice, complete paired
 immobilization, batch hazards, recovery, all equipment/family workflows or AT.
+
+## Construction rounding and trip weights
+
+The [precision reconciliation](mass-precision-audit.md) joins existing source
+obligations at pages 19, 48, 49, 50 and 52. Fractional construction intermediates
+and the page-52 nearest-whole instruction must be considered together. Placement
+under Modifying Vehicles, original-build applicability, stage order, half ties
+and the values consumed by load/performance/trip procedures remain unresolved.
+The existing 112.5-pound tire fixture is explicitly intermediate. Scalar threshold
+behavior is not a certified fractional DM rule; ordinary legacy collision fallback
+already consumes a rounded aggregate design weight. Current performance uses the
+pre-round aggregate. No arithmetic, runtime, profile or source policy changes.

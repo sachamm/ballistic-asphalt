@@ -2666,7 +2666,8 @@
       ],
       "unresolved": [
         "Trip boundary selection, initial loaded-mass accounting, other load changes, family eligibility and the separately recorded pedestrian one-fifth modifier need complete lifecycle contracts.",
-        "Extension samples derive from the instruction; they are not printed examples."
+        "Extension samples derive from the instruction; they are not printed examples.",
+        "Reconcile page-52 construction/refit rounding with fractional quantities, confirmed departure weight and the printed adjacent integer DM ranges; scalar threshold behavior and integer-only recording policy do not select the source rounding stage or half-tie rule."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "partially-mapped",
@@ -2736,12 +2737,16 @@
       "enumerationReview": {
         "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
         "status": "bounded-locator-and-content-review",
-        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved. Subsequent bounded mass-precision reconciliation (pages 19, 48, 49, 50, 52) adds review links and unresolved scope/stage questions only; no rounding choice, source/runtime evidence expansion, complete contract, mapping or denominator approval.",
         "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
       },
       "relatedProcedureIds": [
         "collision.temporary-speed",
-        "collision.ram-dice"
+        "collision.ram-dice",
+        "construction.rounding",
+        "construction.loaded-design",
+        "construction.tire-values",
+        "construction.armor-values"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -15698,7 +15703,8 @@
         "A design must fit available spaces, legal total weight and funds, with enough power for its intended performance. Body/frame mass and tire mass count toward load; ammunition needs both funding and weight allowance."
       ],
       "unresolved": [
-        "This umbrella is not complete design validation; cargo, installed versus carried gear, fractional rounding, family eligibility and recorded design versions need contracts."
+        "This umbrella is not complete design validation; cargo, installed versus carried gear, fractional rounding, family eligibility and recorded design versions need contracts.",
+        "Distinguish raw/intermediate quantities, completed-design load and actual departure load when reconciling construction.rounding and collision.mass-modifier; maximum-load capacity is distinct from actual weight."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -15707,7 +15713,7 @@
       "enumerationReview": {
         "author": "Codex original-page car design/service pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval. Subsequent bounded mass-precision reconciliation (pages 19, 48, 49, 50, 52) adds review links and unresolved scope/stage questions only; no rounding choice, source/runtime evidence expansion, complete contract, mapping or denominator approval.",
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
@@ -15719,7 +15725,9 @@
         "construction.weapon-facing-space",
         "construction.crew-passenger-space",
         "construction.cargo",
-        "construction.electric-performance"
+        "construction.electric-performance",
+        "construction.rounding",
+        "collision.mass-modifier"
       ],
       "enumerationKind": "umbrella-candidate"
     },
@@ -16071,7 +16079,8 @@
         "Metal costs two-and-a-half times normal plastic and weighs five times as much. Polishing metal for laser reflection adds ten percent to armor cost without added weight. All armor sections/accessories use one consistent type, except a consistent metal type may layer over a consistent nonmetal type."
       ],
       "unresolved": [
-        "Layer/material rounding, accessory inclusion, polished-metal damage protection, family eligibility and separate repair multipliers need contracts."
+        "Layer/material rounding, accessory inclusion, polished-metal damage protection, family eligibility and separate repair multipliers need contracts.",
+        "Reflective material weight factors can yield fractional intermediate armor quantities; reconcile page-52 applicability and rounding stages with completed and departure load, without treating representability as source precision approval."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -16080,7 +16089,7 @@
       "enumerationReview": {
         "author": "Codex original-page car design/service pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval. Subsequent bounded mass-precision reconciliation (pages 19, 48, 49, 50, 52) adds review links and unresolved scope/stage questions only; no rounding choice, source/runtime evidence expansion, complete contract, mapping or denominator approval.",
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
@@ -16088,7 +16097,10 @@
         "damage.metal-armor",
         "construction.layered-armor-notation",
         "construction.armor-protection-types",
-        "campaign.repair-prices"
+        "campaign.repair-prices",
+        "construction.rounding",
+        "construction.loaded-design",
+        "collision.mass-modifier"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -16578,7 +16590,8 @@
         "Off-road modification adds twenty percent to price and fifteen pounds, applies after steel reinforcement, and cannot combine with radial. Off-road tires on every wheel give plus one off-road HC and prevent normal off-road terrain tire damage, with no highway benefit. Fireproofing doubles final modified price without extra weight."
       ],
       "unresolved": [
-        "Percentage bases, cost/weight rounding stages, destroyed/steel DP, family tire mass, complete sets and all equipment interactions need contracts."
+        "Percentage bases, cost/weight rounding stages, destroyed/steel DP, family tire mass, complete sets and all equipment interactions need contracts.",
+        "The checked 112.5-pound steel-reinforced solid-tire result is an unrounded intermediate, not an approved final installed mass; page-52 scope, stage and half-tie treatment remain unresolved for downstream loads."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -16587,7 +16600,7 @@
       "enumerationReview": {
         "author": "Codex original-page car design/service pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval. Subsequent bounded mass-precision reconciliation (pages 19, 48, 49, 50, 52) adds review links and unresolved scope/stage questions only; no rounding choice, source/runtime evidence expansion, complete contract, mapping or denominator approval.",
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
@@ -16595,7 +16608,8 @@
         "construction.rounding",
         "terrain.offroad-handling-class",
         "terrain.offroad-turn-damage",
-        "handling.tire-wheel-loss"
+        "handling.tire-wheel-loss",
+        "collision.mass-modifier"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -17072,7 +17086,8 @@
         "Fractional dollar/pound results from the preceding construction/modification instructions round to the nearest whole number."
       ],
       "unresolved": [
-        "Half ties, per-component versus aggregate rounding, intermediate percentage stages, performance-input weight and rule-specific rounding exceptions require complete contracts."
+        "Half ties, per-component versus aggregate rounding, intermediate percentage stages, performance-input weight and rule-specific rounding exceptions require complete contracts.",
+        "The page-52 paragraph is under Modifying Vehicles and refers backward; its applicability to original construction versus modification, and its relationship to confirmed trip weight and performance inputs, require explicit reconciliation rather than an inferred universal rule."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -17081,14 +17096,16 @@
       "enumerationReview": {
         "author": "Codex original-page car design/service pass, 2026-12-04",
         "status": "bounded-locator-and-content-review",
-        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval.",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete construction/energy/service contracts, fixture/runtime mapping, family eligibility, rounding/energy interpretation, chapter/book enumeration or denominator approval. Subsequent bounded mass-precision reconciliation (pages 19, 48, 49, 50, 52) adds review links and unresolved scope/stage questions only; no rounding choice, source/runtime evidence expansion, complete contract, mapping or denominator approval.",
         "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
       },
       "relatedProcedureIds": [
         "construction.loaded-design",
         "construction.electric-performance",
         "construction.tire-values",
-        "campaign.vehicle-refit"
+        "campaign.vehicle-refit",
+        "collision.mass-modifier",
+        "construction.armor-values"
       ],
       "enumerationKind": "procedure-candidate"
     },

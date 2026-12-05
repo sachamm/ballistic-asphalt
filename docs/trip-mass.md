@@ -15,6 +15,13 @@ and record versioning are application policies. They do not certify the GM's mas
 assessment. Construction's full-magazine design estimate is separate from a
 confirmed departure mass, especially when starting with partial ammunition.
 
+The [construction-precision reconciliation](mass-precision-audit.md) retains the
+page-52 nearest-whole instruction under Modifying Vehicles and its unresolved
+scope/stage/tie questions. The positive integer recording guard does not settle
+those source questions. Legacy design fallback receives the construction helper's
+rounded aggregate weight; its performance calculation uses the pre-round total.
+These existing alpha choices are not source-precision approval.
+
 An authenticated GM may record a new departure mass between encounters, provided
 no maneuver/crash is pending for that vehicle. The command validates supported
 Actor rules and any existing trip metadata first. A positive safe-integer mass
