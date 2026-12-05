@@ -105,3 +105,6 @@ Initial native palette measurements found inherited read-only textarea text at
 4.09:1 and weak unfocused dark field boundaries. The screen now explicitly uses
 the existing button foreground/background/edge palette for its three fields;
 fresh native contrast and interaction verification is required for that change.
+Expanding native focus checks to the raw textarea also exposed a two-pixel
+label gap under its six-pixel ring. Its label/textarea now use the same explicit
+eight-pixel grid gap as the choice controls; the final archive must recheck this.

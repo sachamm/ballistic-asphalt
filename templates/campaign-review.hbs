@@ -48,8 +48,10 @@
     {{else}}<p>The structured record could not be displayed. Its saved value has not been changed.</p>{{/if}}
     {{#if review.hasText}}
     <details><summary data-keyboard-focus="true">Reviewed text preview</summary>
-      <label for="{{ids.raw}}">Read-only saved text</label>
-      <textarea id="{{ids.raw}}" rows="8" readonly>{{review.rawPreview}}</textarea>
+      <div class="ba-campaign-raw-field">
+        <label for="{{ids.raw}}">Read-only saved text</label>
+        <textarea id="{{ids.raw}}" rows="8" readonly>{{review.rawPreview}}</textarea>
+      </div>
       {{#if review.truncated}}<p>The preview shows only the beginning of the text, up to 4,096 characters. The download preserves the complete reviewed text.</p>{{/if}}
     </details>
     <p id="{{ids.downloadHelp}}">{{#if review.jsonDownload}}The .json download preserves unusual text characters. Parsing that JSON string recovers the complete reviewed text.{{else}}The .txt download contains the complete reviewed text as UTF-8, preserving its line endings.{{/if}}</p>
