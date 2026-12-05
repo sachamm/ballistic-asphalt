@@ -30,6 +30,10 @@ core and external prose checks. Neither those results nor agent review substitut
 for the plan's remaining human/AT/gameplay evidence.
 
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
+The first [point-based advancement settlement contract](skill-advancement-contract-review.md)
+now has independent bounded source/design review and frozen preimplementation
+expectations. Runtime, numeric representation, training/payment storage and final
+unit allocation remain pending; no inventory status or denominator changes.
 The independently reviewed reconciliation extends selected source facts in 26
 existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.

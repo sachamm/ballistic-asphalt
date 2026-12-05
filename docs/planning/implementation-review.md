@@ -1986,3 +1986,14 @@ from global quiescence: eight direct document cases, sixteen target reload
 observations, explicit callback restoration and scoped baseline cleanup.
 Durable uncertainty, other writers, handoff, private storage and production
 recovery remain unimplemented by this helper.
+
+## Point-based skill advancement settlement contract
+
+Independent source review approved a complete bounded settlement operation from
+Classic pages 38–39 and 41–42, with creation, Mechanic learning and awards retained
+as separate obligations. The [review record](../skill-advancement-contract-review.md)
+freezes thirteen cost rows, six deliberate allocations and six source-context
+refusals before a new planner. Engineering additionally checked a separate full
+acquisition accounting case and thirteen policy refusals. Training attestation,
+outstanding-cost settlement and whole-count admission are explicit application
+policy. No alpha code, inventory status, denominator or runtime profile changes.
