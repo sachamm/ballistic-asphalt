@@ -1851,3 +1851,25 @@ claiming full-name visibility or focus-ring measurement. The ordinary 72-cell
 matrix and cleanup pass. Earlier incomplete body/header bounds evidence remains
 retained as a corrected harness issue. Existing grenade arrays match before/after.
 Component actions, sequential keyboard, human/AT and complete P3 remain open.
+
+## Explicit reload choices and focused text scrolling
+
+Independent engineering and accessibility review confirmed native spare-ID
+substitution when the selected clip became empty/incompatible. Both approved an
+explicit blank choice, lost-ID cache clearing, current display-list admission
+before saving and a pinned payload. They identified and approved corrections for
+empty initial error markup and stale DOM choices returning without new input.
+Errors/associations now seed before core part restoration; invalid current choices
+clear while different valid choices survive stale payload rejection.
+
+The [native verification](../reload-choice-verification.md) additionally exposed
+focused notes losing internal scroll despite stable body/focus/caret geometry.
+The reviewed correction captures finite text offsets and restores them after
+selection under the existing consumption/newer-focus guards. Twenty-six new
+lifecycle tests bring the suite to 2,089 passing tests. Native checks distinguish
+twenty canceled payload captures, twelve no-request rejection windows, thirty-two
+narrow retained-error notes renders and two held newer-scroll cases from gameplay.
+Initial HTML, read-only hiding, measured envelope/notice visibility and restoration
+have retained observations; horizontal text scrolling remains unit-only. Earlier
+incomplete harness/fixture diagnostics and the actual scroll failure are preserved.
+Full keyboard/AT/human, post-save fencing, source and recovery gates remain open.

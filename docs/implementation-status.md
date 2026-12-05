@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,063 tests plus source, installed
+GM/player regressions. The current source passes 2,089 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -289,6 +289,14 @@ human/AT, source conformance and recovery gates remain open.
 covered repeated controls while retaining document IDs and eligibility. Thirteen
 new helper tests, native GM/owner rendered names and canceled payload captures,
 owner replacement/long-choice checks and a fresh ordinary matrix have bounded
-evidence. Grenade names remain compatible. Component actions, disappearing spare
-choices, full keyboard/AT/human workflows and complete cockpit acceptance remain
+evidence. Grenade names remain compatible. Component actions, post-save dependency
+changes, full keyboard/AT/human workflows and complete cockpit acceptance remain
 open.
+
+[Explicit reload choices](reload-choice-verification.md) prevent a lost or stale
+spare from silently selecting another clip. Per-row admission, correction and
+seeded errors retain independent draft choices. Native before/after captures,
+rejection windows, repeated narrow error/notes renders and held newer scrolling
+have bounded evidence; the probe also exposed and corrected focused text's
+internal-scroll reset. The ordinary matrix passes. Post-save dependency changes,
+full legal-action explanations, human/AT and complete cockpit gates stay open.

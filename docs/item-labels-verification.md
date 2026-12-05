@@ -29,8 +29,9 @@ can change presentation ordinals without changing those identities.
 The spare list retains its existing compatibility, storage and positive-rounds
 filter. Existing grenade labeling is unchanged. Explicit component fire-link and
 other component actions still need separate work. Selection when a chosen spare
-disappears is also outside this increment; stable-ID retention is demonstrated
-for surviving choices only.
+disappears is outside this increment and addressed by the
+[subsequent correction](reload-choice-verification.md); stable-ID retention here
+is demonstrated for surviving choices only.
 
 All 2,063 tests, source checker, installed-core checker and external prose checker
 pass. Independent engineering and accessibility reviewers approved the helper,
