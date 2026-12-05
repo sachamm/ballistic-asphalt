@@ -41,6 +41,14 @@ Independent review, exact-archive GM/owner commands and bounded contrast checks
 pass. Damage remains GM-adjudicated; the personal height-to-damage source contract,
 complete protection conformance and human/AT acceptance remain open.
 
+The [portable-kit advance help](portable-medical-kit-help-verification.md) now
+explains current position/bulk and the existing two-second change before activation.
+Distinct labels and full-row name targets pass the identified-archive checks,
+including 32 layout cells, 64 focus observations, sixteen notes replacements and
+two real between-encounter changes. A native target-width diagnostic was corrected
+and rerun. Source rules, timed combat completion, broader equipment task #9 and
+human/AT acceptance remain open; no inventory status changes.
+
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)
 now has independent bounded source/design review and frozen preimplementation

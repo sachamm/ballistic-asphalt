@@ -1,7 +1,7 @@
 # Explain portable medical-kit changes before activation
 
 This bounded part of equipment task #9 also records the source audit begun with
-the open vehicle-communications question. Classic 2014 pages 45–47 were checked
+the open vehicle-communications question. Classic 2014 pages 46–47 were checked
 against the hash-verified PDF and fresh high-resolution renders. The selected p46
 tools/medical values and seventeen implemented p47 hand-weapon row projections
 match the current code. Low-resolution visual readings initially suggested rifle

@@ -1670,3 +1670,21 @@ page 11, section 8; and equipment-specific Compendium/Catalogue treatments.
 The central external library retains the bounded source audit and printing hashes.
 Those contextual procedures are not silently adopted into Classic 2014, extrapolated
 beyond their stated ranges or promoted to a certified inventory mapping here.
+
+## Portable-kit advance explanation and bounded equipment audit
+
+The [advance-help contract](portable-medical-kit-help-contract.md) records a bounded
+reread of the hash-verified Classic 2014 pp. 46–47 and applicable official errata.
+Fresh high-resolution renders confirm the selected p46 personal-gear values and
+seventeen implemented p47 hand-weapon scalar rows; no numeric change follows.
+Earlier low-resolution rifle/Gauss readings were resolved and retracted, not treated
+as conflicting sources. The central external audit retains the PDF/render hashes,
+interpretations, errata applicability and independent checks.
+
+The existing p46 portable kit workflow remains two seconds, three GE worn and five
+GE carried. UI help now states current saved mode/bulk and existing timing before
+activation, with protection conditional on position and condition. The
+[native record](portable-medical-kit-help-verification.md) verifies this bounded
+presentation and two between-encounter changes; it does not certify all kit
+interactions. The bounded radio search leaves `equipment.vehicle-communications`
+open. No new source inventory mapping, denominator or certified profile follows.
