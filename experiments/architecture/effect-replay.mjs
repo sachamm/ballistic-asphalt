@@ -57,6 +57,39 @@ export function prepareReplay(input) {
   const plan=copy({version:1,id,profile:"legacy-alpha-unverified",effects:effects.map((effect,index)=>({...effect,id:`${id}:${index}`})),random,initial,result});
   admitPlan(id,plan);return plan;
 }
+const validReceipts=receipts=>Array.isArray(receipts)&&receipts.every(id=>typeof id==="string"&&id)&&new Set(receipts).size===receipts.length;
+function admitRecord(record) {
+  if(record===null)return;
+  fields(record,["value","receipts"],[],"target record fields");
+}
+export function inspectReplayState(id,journal,records) {
+  validateReplayJournal(id,journal);canonical(records);
+  const {plan}=journal,targets=[...new Set(plan.effects.map(effect=>effect.target))];
+  fields(records,targets,[],"inspection target set");
+  const result=(status,acknowledged,reason=null)=>Object.freeze({status,acknowledged,total:plan.effects.length,reason});
+  // Check every shape before interpreting content, even if an earlier target
+  // already supplies a conflict. No malformed later record is silently ignored.
+  for(const target of targets)admitRecord(records[target]);
+  if(targets.some(target=>records[target]===null))return result("conflict",null,"missing-target");
+  if(targets.some(target=>!validReceipts(records[target].receipts)))return result("conflict",null,"invalid-receipts");
+  const effects=new Map(plan.effects.map(effect=>[effect.id,effect])),seen=new Set();
+  for(const target of targets)for(const receipt of records[target].receipts){
+    const effect=effects.get(receipt);if(!effect)continue;
+    if(effect.target!==target)return result("conflict",null,"wrong-target");
+    seen.add(receipt);
+  }
+  let acknowledged=0;
+  while(acknowledged<plan.effects.length&&seen.has(plan.effects[acknowledged].id))acknowledged++;
+  if(seen.size!==acknowledged)return result("conflict",null,"non-prefix");
+  const expected=new Map(targets.map(target=>[target,plan.initial[target]]));
+  for(const effect of plan.effects.slice(0,acknowledged))expected.set(effect.target,effect.after);
+  if(targets.some(target=>canonical(records[target].value)!==canonical(expected.get(target))))return result("conflict",null,"state-mismatch");
+  return result(acknowledged===plan.effects.length?"applied":acknowledged?"partial":"ready",acknowledged);
+}
+function snapshotRecord(record) {
+  if(record===undefined||record===null)return null;
+  canonical(record);admitRecord(record);return copy(record);
+}
 export async function replayEffects(store,id,{reconcile=false}={}) {
   const journal=await store.load(id);
   if(!journal)throw new Error("Unsupported or missing spike journal; no writes attempted.");
@@ -64,20 +97,34 @@ export async function replayEffects(store,id,{reconcile=false}={}) {
   if(journal.status==="complete"||journal.status==="blocked")return journal;
   if(journal.status==="recovery-required"&&!reconcile)return journal;
   const plan=journal.plan;
-  let acknowledged=false;
-  for(const effect of plan.effects) {
-    const record=await store.read(effect.target);
-    if(record?.receipts.includes(effect.id)){acknowledged=true;continue;}
-    if(!record||canonical(record.value)!==canonical(effect.before)) {
-      journal.status=acknowledged?"recovery-required":"blocked";
-      journal.reason=`Expected prior state differs at ${effect.id}; explicit inspection required.`;
-      await store.save(id,journal);return journal;
+  const records=Object.fromEntries([...new Set(plan.effects.map(effect=>effect.target))].map(target=>[target,null]));
+  // Each result is validated/copied before the next await. These are sequential
+  // observations, not an atomic snapshot or a drained-writer barrier.
+  for(const target of Object.keys(records))records[target]=snapshotRecord(await store.read(target));
+  const inspection=inspectReplayState(id,journal,records),known=new Set(plan.effects.map(effect=>effect.id));
+  let acknowledged=Object.values(records).some(record=>Array.isArray(record?.receipts)&&record.receipts.some(receipt=>known.has(receipt)));
+  const pause=async(reason,uncertain=acknowledged||journal.status==="recovery-required")=>{
+    journal.status=uncertain?"recovery-required":"blocked";journal.reason=reason;
+    await store.save(id,journal);return journal;
+  };
+  if(inspection.status==="conflict")return pause(`Replay inspection found ${inspection.reason}; explicit inspection required.`);
+  const expectedReceipts=new Map(Object.keys(records).map(target=>[target,new Set(records[target].receipts.filter(receipt=>known.has(receipt)))]));
+  for(const effect of plan.effects.slice(inspection.acknowledged)) {
+    let record;
+    try {
+      record=snapshotRecord(await store.read(effect.target));
+      if(record&&!validReceipts(record.receipts))throw new Error("Invalid experiment receipts during fresh target read.");
+    }catch(error){return pause(`Uncertain target read at ${effect.id}: ${error.message}`,true);}
+    if(record){
+      const present=new Set(record.receipts.filter(receipt=>known.has(receipt))),expected=expectedReceipts.get(effect.target);
+      if(present.size!==expected.size||[...present].some(receipt=>!expected.has(receipt)))return pause(`Unexpected receipt history at ${effect.id}; explicit inspection required.`,true);
     }
+    if(!record||canonical(record.value)!==canonical(effect.before))return pause(`Expected prior state differs at ${effect.id}; explicit inspection required.`);
     try {
       // This single-target write is an assumption of the experiment's store.
       // The receipt must be inseparable from the changed target fields.
       await store.write(effect.target,copy(effect.after),effect.id);
-      acknowledged=true;
+      acknowledged=true;expectedReceipts.get(effect.target).add(effect.id);
     } catch(error) {
       journal.status="recovery-required";journal.reason=`Uncertain write at ${effect.id}: ${error.message}`;
       await store.save(id,journal);return journal;
