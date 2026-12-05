@@ -2148,3 +2148,18 @@ The original encounter value is restored; its native Setting modified-time chang
 is separately recorded rather than hidden behind a full-source restoration claim.
 Administrative choice origin, limited readset, local socket/reference observation,
 lifecycle/history and actual authority/recovery remain distinct gates.
+
+## Bounded local native User-store writer
+
+Engineering and semantic review approved thirty-five prepared writer cases and
+seven expected-text advancement cases, then separately approved implementation.
+Forty-four new tests bring the suite to 2,647. The
+[native record](../campaign-user-writer-verification.md) retains nine scenarios,
+eighteen paired read states, exact-archive/source identities and both twenty-field
+cleanup comparisons with an explicit encounter Setting modified-time exception.
+Prepared-harness review fixed reload-sensitive fixture tracking and failure-path
+callback cleanup before execution. The retained initial diagnostic separately
+exposes a setup-call measurement error; source did not require a product fix.
+Native acknowledgment, permanent uncertainty closure and held local drains remain
+bounded observations, separate from authority, CAS/fencing, durable recovery and
+human/AT acceptance.

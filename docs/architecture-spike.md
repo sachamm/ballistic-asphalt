@@ -114,6 +114,15 @@ Actor gameplay data, persistent controller registration, command admission and
 write fencing are not supplied. Test context restoration discloses native Setting
 bookkeeping instead of claiming complete metadata identity.
 
+The [bounded local writer](campaign-user-writer-verification.md) now shares the
+unchanged local drain and derives each native User update from admitted pure
+operations. Expected-text advancement preserves other used dependencies; exact
+native-reference completion and readback checks precede acknowledgment. Nine
+native scenarios show permanent local closure for uncertain callbacks and drain
+waiting through native/response holds. Physical-flag session reservation applies
+only to this loaded game/module realm. It supplies neither a registered command
+path nor CAS, all-writer exclusion, safe handoff or production recovery.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

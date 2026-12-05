@@ -88,7 +88,7 @@ from measured adapter calls, inspect both clients after interruption, retain raw
 unknown data and restore the isolated context with explicit bookkeeping limits.
 No registered caller or current alpha authority changes in this candidate.
 
-## Implemented adapter, awaiting native verification
+## Implemented adapter
 
 `module/services/campaign-user-writer.mjs` exports
 `createPausedUserStoreWriter(selection)`. The frozen session provides
@@ -103,3 +103,5 @@ Forty-four focused tests exercise the thirty-five prepared writer cases, seven
 expected-text advancement cases, shared ledger identity/bounds and refusal to
 refresh an existing session through a new genuine selection. These are adapter
 and policy checks, separate from native persistence and rule-source approval.
+The [native verification record](campaign-user-writer-verification.md) documents
+the exact-archive cases, retained diagnostic and remaining activation gates.

@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,603 tests plus source, installed
+GM/player regressions. The current source passes 2,647 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -432,3 +432,11 @@ local same-object freshness checks. Twenty-one measured native windows make no
 writes; restored-value, unused-field and lifecycle limitations remain explicit.
 This registers no controller, admits no command and converts no authority. The
 native test restores the original encounter value with disclosed Setting bookkeeping.
+
+The [bounded local User-store writer](campaign-user-writer-verification.md) now
+derives native prepare/commit writes, advances expected selection after checked
+completion and closes permanently on uncertain callbacks. Nine native scenarios
+cover cancellation, applied-then-thrown response, readback/dependency conflicts,
+held drains and zero-write preflight refusals, with both-client reloads. This
+unregistered adapter supplies local accounting only. Command admission, safe
+handoff, all-writer routing, adoption/conversion and accessible recovery remain open.
