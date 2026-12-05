@@ -71,3 +71,35 @@ Use existing boarding/equipment/gameplay regressions, required source/core/prose
 checks and actual identified-archive native review. No new wording-mirror unit
 suite is needed for static help. Report measured contrast and source/AT limits;
 do not infer full AAA or whole-Foundry narrow-screen conformance.
+
+## Prepared correction: harness state visibility
+
+The first passing `07eaa13` archive preserves the help, native control behavior,
+32-cell layout and notes/routing checks. Independent review of its actual dark
+unchecked screenshot found the Core checkbox square difficult to distinguish
+from the surrounding surface. The earlier contrast analysis explicitly excluded
+that glyph and cannot establish its visibility. Retain that passing evidence and
+the preceding unfocused-Tab harness diagnostic separately; neither establishes a
+passed checkbox boundary/state contrast gate.
+
+Before integrating this slice, add original CSS scoped only to the existing
+`boardingHarness` input. Keep its checkbox type, label, checked/disabled properties,
+keyboard/click behavior, descriptions and existing focus styles. No listener,
+replacement control, ARIA role or saved/default value changes. Suppress both Core
+FontAwesome pseudo graphics and their transitions; do not copy font assets.
+
+Use an opaque two-pixel frame and a CSS check shape, visible by shape as well as
+color. The frame and check use the existing tested theme palette. Size the box
+for enlarged text without shrinking its associated label target below 44px.
+Disabled presentation remains explicit, readable and natively disabled. Preserve
+the normal dual focus ring; forced colors may use system colors and their visible
+outline instead of a shadow. Do not set `forced-color-adjust:none`.
+
+Before source, independently approve this bounded correction. On its fresh
+identified archive, repeat the full reflow/keyboard/retention/routing checks and
+measure checked/unchecked, enabled/disabled, hover/focus and forced-colors styles.
+Appearance-only state fixtures must be labeled synthetic DOM states, separate
+from actual owner/observer controls and native Space request captures. Assert
+opaque boundary/check colors, contrast against their adjacent surfaces, check
+geometry and normal/forced focus visibility; computed graphics are not raster
+pixel, screen-reader or global AAA certification. Retain actual screenshots.
