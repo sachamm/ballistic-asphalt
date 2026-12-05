@@ -178,6 +178,14 @@ before retrying; cross-document updates are not an atomic database transaction.
 Original project material uses GPL-3.0-only; see LICENSE. This is a development build; live browser
 and multiplayer verification are recorded separately in development.md.
 
+## Portable medical kits
+
+Portable medical kits show their current position and bulk beside **Wear medical
+kit** or **Carry medical kit by hand**. During an encounter, changing position
+takes two seconds (ten phases) and other character actions wait. Position and
+bulk update only if the change succeeds; protection still depends on position
+and condition. Between encounters, the change is recorded without advancing phases.
+
 ## Temporary personal effects
 
 Driver sheets show remaining unconsciousness, controls-disabled stun, blindness
