@@ -2,7 +2,7 @@
 // Read-only inspection of public declared data. No producer selection or adoption.
 import {decodeUserStore,viewUserStore} from "../data-models/campaign-user-store.mjs";
 export const CAMPAIGN_RAW_PREVIEW_LIMIT=4096;
-const ID="ballistic-asphalt",FLAG="campaignUserStoreCandidate";
+const ID="ballistic-asphalt",FLAGS=Object.freeze({settlement:"campaignUserStoreCandidate",commands:"campaignCommandStoreCandidate"});
 export class CampaignReviewRejection extends Error {
   constructor(code,message,field=null){super(message);this.code=code;this.field=field;}
 }
@@ -29,26 +29,36 @@ export function campaignReviewChoices() {
   const game=assertCampaignReviewContext();
   return Object.freeze([...game.users].map(row=>Array.isArray(row)?row[1]:row).filter(user=>gm(user,game)).map(user=>Object.freeze({uuid:user.uuid,label:`${typeof user.name==="string"?user.name:user.id} (${user.id})`})).sort((a,b)=>a.uuid<b.uuid?-1:a.uuid>b.uuid?1:0));
 }
-function rawView(text,storageId) {
+export function rawView(text,storageId,prefix="campaign-review") {
   let preview=text.slice(0,CAMPAIGN_RAW_PREVIEW_LIMIT);
   if(preview.length<text.length&&/[\uD800-\uDBFF]$/.test(preview)&&/^[\uDC00-\uDFFF]/.test(text.slice(preview.length)))preview=preview.slice(0,-1);
   const json=!text.isWellFormed();
-  return {rawText:text,rawPreview:preview,truncated:preview.length<text.length,download:Object.freeze({text:json?JSON.stringify(text):text,mime:json?"application/json":"text/plain;charset=utf-8",filename:`campaign-review-${storageId}.${json?"json":"txt"}`,format:json?"json-string":"utf8-text"})};
+  return {rawText:text,rawPreview:preview,truncated:preview.length<text.length,download:Object.freeze({text:json?JSON.stringify(text):text,mime:json?"application/json":"text/plain;charset=utf-8",filename:`${prefix}-${storageId}.${json?"json":"txt"}`,format:json?"json-string":"utf8-text"})};
 }
-export function readCampaignReview(declaredChoice) {
+// Internal captured source only: no authority token or sender authentication.
+export function captureCampaignReviewSource(declaredChoice,recordKind) {
+  if(typeof recordKind!=="string"||!Object.hasOwn(FLAGS,recordKind))fail("review-choice","Choose a supported record kind.","recordKind");
   const game=assertCampaignReviewContext(),choice=choiceCopy(declaredChoice),user=game.users.get(choice.storageUserUuid.slice(5));
   if(!gm(user,game))fail("review-storage","The chosen storage account is unavailable or is no longer a GM.","storageUserUuid");
-  const base={worldId:game.world.id,...choice,rawText:null,rawPreview:null,truncated:false,download:null,entries:Object.freeze([])};
-  let raw;try{raw=user.getFlag(ID,FLAG);}catch{fail("review-unavailable","The saved record could not be read. Its stored value has not been changed.");}
+  const controller=game.user,base={worldId:game.world.id,...choice,rawText:null,rawPreview:null,truncated:false,download:null,entries:Object.freeze([])};
+  let raw;try{raw=user.getFlag(ID,FLAGS[recordKind]);}catch{fail("review-unavailable","The saved record could not be read. Its stored value has not been changed.");}
+  return Object.freeze({game,controller,choice,user,base,raw});
+}
+// Captured display projection, not ownership or request admission.
+export function projectCampaignReviewStore(store,game,context){
+  const current=viewUserStore(store,context);
+  const entries=Object.freeze(current.entries.map((entry,i)=>{
+    const actor=game.actors.get(entry.actorUuid.slice(6)),relationship=!actor?"missing":!canonical(actor,"Actor",game.actors)?"unavailable":actor.type!=="driver"?"nondriver":"driver",saved=store.entries[i].settlement;
+    return Object.freeze({...entry,name:typeof actor?.name==="string"?actor.name:entry.actorUuid,relationship,pending:saved.pending,receipts:saved.receipts});
+  }));return Object.freeze({current,entries});
+}
+export function readCampaignReview(declaredChoice) {
+  const {game,choice,user,base,raw}=captureCampaignReviewSource(declaredChoice,"settlement");
   if(raw===undefined)return Object.freeze({...base,status:"missing",message:"This account has no declared campaign record. No record was created."});
   if(typeof raw!=="string")return Object.freeze({...base,status:"nontext",message:"The saved value is not text. It remains unchanged and cannot be downloaded from this screen."});
   const captured={...base,...rawView(raw,user.id)};let store;
   try{store=decodeUserStore(raw,{worldId:game.world.id,...choice});}
   catch(error){return Object.freeze({...captured,status:"unsupported",message:`This saved text needs review. ${error.message}`});}
-  const current=viewUserStore(store,{worldId:game.world.id,...choice});
-  const entries=Object.freeze(current.entries.map((entry,i)=>{
-    const actor=game.actors.get(entry.actorUuid.slice(6)),relationship=!actor?"missing":!canonical(actor,"Actor",game.actors)?"unavailable":actor.type!=="driver"?"nondriver":"driver",saved=store.entries[i].settlement;
-    return Object.freeze({...entry,name:typeof actor?.name==="string"?actor.name:entry.actorUuid,relationship,pending:saved.pending,receipts:saved.receipts});
-  }));
+  const {entries}=projectCampaignReviewStore(store,game,{worldId:game.world.id,...choice});
   return Object.freeze({...captured,status:"supported",message:`Reviewed ${entries.length} declared character record${entries.length===1?"":"s"}.`,revision:store.revision,informationMode:store.informationMode,recordStatus:store.status,entries});
 }

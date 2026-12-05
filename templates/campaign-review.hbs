@@ -4,6 +4,15 @@
   <p>These candidate records are public data. Existing character sheets still use the alpha campaign workflow.</p>
   <div class="ba-controls">
     <div>
+      <label for="{{ids.kind}}">Record kind</label>
+      <select id="{{ids.kind}}" data-review-choice="recordKind" aria-describedby="{{ids.kindHelp}} {{ids.kindError}}" {{#if errors.recordKind}}aria-invalid="true"{{/if}}>
+        {{#if invalidKind}}<option value="" selected>Choose a record kind</option>{{/if}}
+        {{#each recordKinds}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      <p id="{{ids.kindHelp}}">Choose which saved record to inspect. Reviewing does not apply its changes.</p>
+      <p id="{{ids.kindError}}" data-review-field-error>{{errors.recordKind}}</p>
+    </div>
+    <div>
       <label for="{{ids.storage}}">Storage account</label>
       <select id="{{ids.storage}}" data-review-choice="storageUserUuid" aria-describedby="{{ids.storageError}}" {{#if errors.storageUserUuid}}aria-invalid="true"{{/if}}>
         <option value="">Choose a GM storage account</option>
@@ -20,12 +29,35 @@
   </div>
   <div class="ba-buttons"><button type="button" data-action="reviewRecord">Review saved record</button></div>
   <section data-review-result>
-    {{#if hasOutcome}}<h3 id="{{ids.result}}" tabindex="-1" data-review-heading data-keyboard-focus="true">{{#if review}}Reviewed record{{else}}Review needs attention{{/if}}</h3>{{/if}}
+    {{#if hasOutcome}}<h3 id="{{ids.result}}" tabindex="-1" data-review-heading data-keyboard-focus="true">{{#if review}}Reviewed record: {{review.recordLabel}}{{else}}Review needs attention{{/if}}</h3>{{/if}}
     {{#if review}}
     <p>This snapshot reflects the loaded data when you pressed Review. Review again after changes. It does not establish that outstanding writes have stopped or that an uncertain action may be replayed.</p>
     <dl class="ba-readonly-values"><dt>World</dt><dd>{{review.worldId}}</dd><dt>Storage identity</dt><dd>{{review.storageUserUuid}}</dd><dt>Namespace</dt><dd>{{review.namespaceId}}</dd></dl>
     {{#if review.supported}}
     <p>Saved mode: public, paused. Recorded revision: {{review.revision}}. Declared history remains unverified.</p>
+    {{#if review.commandHistory}}
+    <p>The saved request details match their recorded checksums. This checks consistency of the saved details; it does not authenticate the recorded requester or verify past work.</p>
+    <details><summary data-keyboard-focus="true">Saved request history ({{review.requests.length}})</summary>
+      <ol>{{#each review.requests}}<li>
+        <details><summary data-keyboard-focus="true">Request {{binding.request.id}} — {{#if pending}}awaiting settlement{{else}}recorded settlement{{/if}}</summary>
+          <dl class="ba-readonly-values">
+            <dt>Recorded action and version</dt><dd>{{binding.request.action}}, version {{binding.request.version}}</dd>
+            <dt>Recorded requester</dt><dd>{{#if requesterName}}{{requesterName}} — {{/if}}{{binding.requesterId}}</dd>
+            <dt>Original world</dt><dd>{{binding.request.worldId}}</dd>
+            <dt>Original namespace</dt><dd>{{binding.request.namespaceId}}</dd>
+            <dt>Original storage identity</dt><dd>{{binding.request.storageUserUuid}}</dd>
+            <dt>Character identity</dt><dd>{{binding.request.actorUuid}}</dd>
+            <dt>Calendar identifier</dt><dd>{{binding.request.calendarId}}</dd>
+            <dt>Original expected record revision</dt><dd>{{binding.request.expectedStoreRevision}}</dd>
+            <dt>Original expected character revision</dt><dd>{{binding.request.payload.expectedStateRevision}}</dd>
+            <dt>Original expected work revision</dt><dd>{{binding.request.payload.expectedWorkRevision}}</dd>
+            <dt>Declared work identifier</dt><dd>{{binding.request.payload.periodId}}</dd>
+            <dt>Recorded request checksum</dt><dd>{{digest}}</dd>
+          </dl>
+        </details>
+      </li>{{else}}<li>No saved request is recorded.</li>{{/each}}</ol>
+    </details>
+    {{/if}}
     {{#each review.entries}}
     <section class="ba-panel">
       <h4>{{name}}</h4>
