@@ -1944,3 +1944,20 @@ actual authenticated requester/GM-resolution observations; ChatMessage effects
 remain expected. Component-only nonstring cases, scoped restoration, unchanged
 timed functions and absent keyboard/AT/complete payload/recovery guarantees are
 explicit. Both reviewers approved source and bounded native evidence.
+
+## Hazard bounds and movement-waiver permission
+
+Independent engineering and accessibility review approved moving existing hazard
+scalar bounds and GM-waiver permission checks ahead of shared handling refresh.
+Encounter/phase priority and original post-refresh consumer checks remain.
+Twenty-six focused cases bring the passing suite to 2,213. Working payload or
+requester-flag changes are adapter observations, not canonical User/handoff proof.
+
+The [native evidence](../phase-preflight-verification.md) retains five baseline
+failures with an unwanted derived Actor update and a healthy GM control.
+Eleven candidate refusals retain exact fixture sources and zero traced target
+updates or GM service rolls; a GM waiver and two explicit zero hazards remain
+healthy. Their two Actor pre-update attempts per control are not promoted to
+physical database-write counts. Actual identities, role assertions and scoped
+restoration pass. UI coercion, other known actions, late writes, complete command
+schemas, privacy, rules/AT and durable recovery remain separate gates.
