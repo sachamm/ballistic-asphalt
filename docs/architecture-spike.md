@@ -123,6 +123,13 @@ waiting through native/response holds. Physical-flag session reservation applies
 only to this loaded game/module realm. It supplies neither a registered command
 path nor CAS, all-writer exclusion, safe handoff or production recovery.
 
+The [read-only campaign review menu](campaign-review-verification.md) is now
+registered independently of that writer. It keeps explicit GM choices, captured
+raw-text export and current-context guards without adopting storage or admitting
+actions. Native zero-write windows, exact downloads, supersession checks and
+bounded layout/contrast evidence support inspection. Existing authority, safe
+handoff, durable recovery and human/AT gates remain unchanged.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

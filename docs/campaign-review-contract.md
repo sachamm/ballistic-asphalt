@@ -92,7 +92,7 @@ restores the original context. UI access restriction is separate from public
 underlying delivery. An inspector's zero writes does not establish a write barrier,
 quiescence or a safe authority transfer.
 
-## Source implementation, awaiting native UI verification
+## Source implementation and native verification
 
 The registered settings menu uses `module/sheets/campaign-review.mjs` and the
 read-only `module/services/campaign-review.mjs`. Forty-four adapter tests and
@@ -104,10 +104,13 @@ Installed-core validation now compiles all three templates and checks escaping.
 Initial native palette measurements found inherited read-only textarea text at
 4.09:1 and weak unfocused dark field boundaries. The screen now explicitly uses
 the existing button foreground/background/edge palette for its three fields;
-fresh native contrast and interaction verification is required for that change.
+the final native record verifies that palette under its exact archive.
 Expanding native focus checks to the raw textarea also exposed a two-pixel
 label gap under its six-pixel ring. Its label/textarea now use the same explicit
-eight-pixel grid gap as the choice controls; the final archive must recheck this.
+eight-pixel grid gap as the choice controls; the final archive rechecks this in
+all sixteen measured layout cells.
 Expanded text sampling also found pale inherited definition-list labels/values
 in the light app theme. Scoped `dl`/`dt`/`dd` color inheritance now follows this
 screen's readable body color instead of those core element overrides.
+The [native verification record](campaign-review-verification.md) retains the
+passing archive, measured scope, diagnostic artifacts and remaining acceptance gates.

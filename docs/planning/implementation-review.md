@@ -2163,3 +2163,19 @@ exposes a setup-call measurement error; source did not require a product fix.
 Native acknowledgment, permanent uncertainty closure and held local drains remain
 bounded observations, separate from authority, CAS/fencing, durable recovery and
 human/AT acceptance.
+
+## Read-only campaign record review
+
+Engineering and semantic review approved the read/UI policy and source. Review
+reproduced and corrected stale exports during a held base render, same-target
+focus loss, asynchronous access failure, unavailable selected accounts and noisy
+typing announcements. Seventy new tests bring the suite to 2,717. The
+[native record](../campaign-review-verification.md) retains forty-eight zero-write
+windows, eleven exact downloads, sixteen layout cells and strict original-world
+cleanup. Expanded native sampling corrected field contrast, raw-label ring
+clearance and light definition-list colors before acceptance. Both reviewers
+independently verified final artifacts and contrast bounds; failed/intermediate
+observations remain separate. App-theme/forced-text measurements and a natively
+dismissed core resolution notice do not supply global accessibility, whole-Foundry
+320px, browser zoom, complete Tab, human or AT acceptance. No writer activation,
+authority conversion or recovery-barrier claim follows from this read-only tool.

@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,647 tests plus source, installed
+GM/player regressions. The current source passes 2,717 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -440,3 +440,12 @@ cover cancellation, applied-then-thrown response, readback/dependency conflicts,
 held drains and zero-write preflight refusals, with both-client reloads. This
 unregistered adapter supplies local accounting only. Command admission, safe
 handoff, all-writer routing, adoption/conversion and accessible recovery remain open.
+
+The [read-only campaign review screen](campaign-review-verification.md) now lets
+a GM inspect declared intent/receipts and preserve reviewed text, including
+unsupported data and deleted-account snapshots. Seventy new adapter/lifecycle
+tests, forty-eight native zero-write windows, eleven exact downloads and sixteen
+scoped layout cells support this registered inspection tool. Measured contrast,
+focus, error association and announcement-node behavior remain distinct from
+human/AT, whole-Foundry narrow-screen and formal accessibility acceptance. This
+does not register the candidate writer or convert campaign authority.
