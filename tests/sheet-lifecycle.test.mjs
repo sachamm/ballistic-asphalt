@@ -406,6 +406,85 @@ function attachAttackInputs({sheet,dom}) {
   return{numbers,notices,attributes,edit};
 }
 
+async function withReloadInputs(run) {return withActionFeedback(async f=>{
+  const {sheet,dom}=f,inputs=new Map(),notices=new Map(),attrs=new Map(),items=[];
+  sheet.document.type="driver";sheet.document.testUserPermission=()=>true;
+  for(const id of ["first","second"]){
+    items.push({id,type:"weapon",system:{personalProfile:"original"}});
+    const attributes=new Map([["aria-describedby","existing-help"]]),input=new EventTarget();attrs.set(id,attributes);
+    Object.assign(input,{dataset:{input:`personalSpare_${id}`,reloadSpare:id},type:"select-one",tagName:"SELECT",value:"",isConnected:true,ownerDocument:dom,options:[{value:""},{value:"clip-one"},{value:"clip-two"}],matches:selector=>selector===":disabled"?Boolean(input.disabled):false,getAttribute:k=>attributes.get(k)??null,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k),focus:()=>{dom.activeElement=input;}});inputs.set(id,input);
+    notices.set(id,{dataset:{reloadError:id},id:"",textContent:"",isConnected:true,ownerDocument:dom});
+  }
+  for(const id of ["clip-one","clip-two"])items.push({id,type:"component",system:{kind:"personalClip",personalProfile:"original",ammunition:{value:8}}});
+  sheet.document.items={contents:items,get:id=>items.find(item=>item.id===id)};
+  const query=sheet.element.querySelector;
+  sheet.element.querySelector=s=>s.startsWith('[data-input="personalSpare_')?inputs.get(s.slice('[data-input="personalSpare_'.length,-2)):query(s);
+  sheet.element.querySelectorAll=s=>s==="[data-input]"||s==="[data-reload-spare]"?[...inputs.values()]:s==="[data-reload-error]"?[...notices.values()]:[];
+  const choose=(id,value)=>{const input=inputs.get(id);input.value=value;input.dispatchEvent(new Event("input"));};
+  await sheet._onRender({},{});return run({...f,inputs,notices,attrs,items,choose});
+});}
+
+test("reload requires an explicit spare before saving and focuses its associated row error",()=>withReloadInputs(async({sheet,inputs,notices,attrs,dom,messages,errors})=>{
+  await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.deepEqual(errors,[]);assert.equal(dom.activeElement,inputs.get("first"));assert.match(notices.get("first").textContent,/choose an available spare/);assert.equal(attrs.get("first").get("aria-invalid"),"true");assert.equal(attrs.get("first").get("aria-describedby"),"existing-help action-sheet-reload-first-error");assert.equal(notices.get("second").textContent,"");
+  await sheet._onRender({},{});assert.match(notices.get("first").textContent,/choose an available spare/);await sheet.close();assert.equal(sheet.rendered,false);
+}));
+
+test("a genuine spare correction clears only that row and requests its exact selected ID",()=>withReloadInputs(async({sheet,inputs,notices,choose,messages})=>{
+  for(const itemId of ["first","second"])await sheet._command("reloadPersonal",{itemId,clipId:""});choose("first","clip-two");assert.equal(notices.get("first").textContent,"");assert.match(notices.get("second").textContent,/choose an available spare/);
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.reloadPersonal.call(sheet,null,{dataset:{itemId:"first"}});assert.equal([...messages.values()][0].command.payload.clipId,"clip-two");assert.equal(inputs.get("second").value,"");
+}));
+
+for(const reason of ["empty","stored","incompatible","deleted","disabled option","payload mismatch","missing control","disabled control"])test(`reload rejects ${reason} without saving or sending`,()=>withReloadInputs(async({sheet,inputs,items,choose,messages})=>{
+  choose("first","clip-two");const input=inputs.get("first"),clip=items.find(item=>item.id==="clip-two");let clipId="clip-two";
+  if(reason==="empty")clip.system.ammunition.value=0;if(reason==="stored")clip.system.storedIn="original-pack";if(reason==="incompatible")clip.system.personalProfile="other";if(reason==="deleted")items.splice(items.indexOf(clip),1);if(reason==="disabled option")input.options.at(-1).disabled=true;if(reason==="payload mismatch")clipId="clip-one";if(reason==="missing control")inputs.delete("first");if(reason==="disabled control")input.disabled=true;
+  await sheet._command("reloadPersonal",{itemId:"first",clipId});assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.equal(sheet._lastActionRequest.stage,"not-sent");
+}));
+
+test("lost spare clears its cached identity and cannot return automatically after eligibility returns",()=>withReloadInputs(async({sheet,inputs,choose})=>{
+  choose("first","clip-two");const input=inputs.get("first");input.value="";input.options=[{value:""},{value:"clip-one"}];await sheet._onRender({},{});assert.equal(input.value,"");assert.equal(sheet._controlValues.get("personalSpare_first"),"");
+  input.options.push({value:"clip-two"});await sheet._onRender({},{});assert.equal(input.value,"");choose("first","clip-two");await sheet._onRender({},{});assert.equal(input.value,"clip-two");
+}));
+
+test("no eligible spare leaves a selectable blank without blocking unrelated record close",()=>withReloadInputs(async({sheet,inputs,choose,messages})=>{
+  choose("first","clip-two");const input=inputs.get("first");input.value="";input.options=[{value:""}];await sheet._onRender({},{});assert.equal(input.value,"");await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);await sheet.close();assert.equal(sheet.rendered,false);
+}));
+
+test("a stale rendered spare is cleared on rejection and needs a new choice after eligibility returns",()=>withReloadInputs(async({sheet,inputs,items,choose,messages})=>{
+  choose("first","clip-two");const clip=items.find(item=>item.id==="clip-two");clip.system.ammunition.value=0;await sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-two"});assert.equal(inputs.get("first").value,"");assert.equal(sheet._controlValues.get("personalSpare_first"),"");clip.system.ammunition.value=8;await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.equal(messages.size,0);choose("first","clip-two");await sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-two"});assert.equal(messages.size,1);
+}));
+
+test("a mismatched payload preserves a different currently eligible spare choice",()=>withReloadInputs(async({sheet,inputs,choose,messages})=>{
+  choose("first","clip-one");await sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-two"});assert.equal(inputs.get("first").value,"clip-one");assert.equal(sheet._controlValues.get("personalSpare_first"),"clip-one");assert.equal(messages.size,0);
+}));
+
+test("reload errors focus the current replacement selector after rejection feedback",()=>withReloadInputs(async({sheet,inputs,dom,errors})=>{
+  const old=inputs.get("first"),refresh=sheet._refreshActionFeedback.bind(sheet);let replacement;sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.stage!=="not-sent")return;replacement=Object.assign(new EventTarget(),old,{isConnected:true,focus:()=>{dom.activeElement=replacement;}});old.isConnected=false;inputs.set("first",replacement);};await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.equal(dom.activeElement,replacement);assert.deepEqual(errors,[]);
+}));
+
+test("a reload notice removed during rejection retains notification fallback",()=>withReloadInputs(async({sheet,notices,errors})=>{
+  const refresh=sheet._refreshActionFeedback.bind(sheet);sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.stage==="not-sent")notices.delete("first");};await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.deepEqual(errors,[sheet._lastActionRequest.error]);
+}));
+
+test("spare input during held rendering preserves correction and sibling choice",()=>withReloadInputs(async({sheet,inputs,choose,messages})=>{
+  choose("first","clip-one");choose("second","clip-two");let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});choose("first","clip-two");await sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-two"});release();await rendering;assert.equal(inputs.get("first").value,"clip-two");assert.equal(inputs.get("second").value,"clip-two");assert.equal([...messages.values()][0].command.payload.clipId,"clip-two");
+}));
+
+test("spare payload stays pinned while a newer selection is made during saving",()=>withReloadInputs(async({sheet,choose,messages})=>{
+  choose("first","clip-two");let release;sheet.submit=()=>new Promise(resolve=>{release=resolve;});const command=sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-two"});choose("first","clip-one");release();await command;assert.equal([...messages.values()][0].command.payload.clipId,"clip-two");assert.equal(sheet._controlValues.get("personalSpare_first"),"clip-one");
+}));
+
+test("unrelated action ignores blank spare and its previous row error",()=>withReloadInputs(async({sheet,messages,notices})=>{
+  await sheet._command("reloadPersonal",{itemId:"first",clipId:""});await sheet._command("skipMovement");assert.equal(messages.size,1);assert.match(notices.get("first").textContent,/choose an available spare/);
+}));
+
+for(const loss of ["owner","rules","editability"])test(`reload ${loss} loss hides row errors and retains notification fallback`,()=>withReloadInputs(async({sheet,notices,errors})=>{
+  await sheet._command("reloadPersonal",{itemId:"first",clipId:""});if(loss==="owner")sheet.document.testUserPermission=()=>false;if(loss==="rules")sheet.document.system.rules=null;if(loss==="editability")sheet.isEditable=false;await sheet._onRender({},{});assert.equal(notices.get("first").textContent,"");await sheet._command("reloadPersonal",{itemId:"first",clipId:""});assert.equal(errors.length,1);assert.deepEqual(sheet.events,[]);
+}));
+
+for(const stage of ["save","create"])test(`foreign ${stage} spare-like errors retain notification fallback`,()=>withReloadInputs(async({sheet,choose,errors})=>{
+  choose("first","clip-one");const error=Object.assign(new Error(`Original spare ${stage} fault`),{code:"spare-input",itemId:"first"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("reloadPersonal",{itemId:"first",clipId:"clip-one"});assert.deepEqual(errors,[error.message]);
+}));
+
 test("an invalid relevant attack number focuses its persistent associated error before saving or requesting",async()=>withActionFeedback(async f=>{
   const {sheet,dom,messages,status}=f,{numbers,notices,attributes}=attachAttackInputs(f);await sheet._onRender({},{});
   numbers.personalTire.value="0";numbers.personalTire.validity={valid:false,badInput:false};await sheet._command("personalAttack",{targetType:"tire"});
