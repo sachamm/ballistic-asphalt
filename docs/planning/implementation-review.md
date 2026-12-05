@@ -2404,3 +2404,26 @@ records 32 layout cells, eight notes replacements, eight canceled GM/owner
 requests, actual observer restrictions and 64 synthetic appearance states.
 Computed contrast, emulated forced colors and strict unchanged world baselines
 remain distinct from timed gameplay, global AAA and human/AT acceptance.
+
+## Ordinary deployment-mechanism links
+
+Both reviewers approved the prepared source/application contract before code.
+Review qualified weapon-only nesting language, synthetic two-turret tests, exact
+deadline convention, quantity/guard-overlap policies, mixed guard positions and
+local checkpoint exclusions. Engineering review reproduced mutable request intent
+across handling refresh; a private copy and mixed-pair regression correct it.
+UI review preserved stale saved-aim recovery, visible-name prefixes, distinct
+labels, native fieldset legends and contextual help without loosening services.
+All 3,506 tests and required source/core/prose checks pass.
+
+Prepared harness review added source projection/seed checks, actual viewport and
+control hit samples, early turret-position assertions, full refusal snapshots,
+relative handling checks and long active member coverage. A build-fixture failure
+and later JSON-key-order/viewport diagnostic were preserved; both reviewers
+approved bounded corrections before the full fresh run. Both approved the
+[final artifacts](../nonweapon-link-verification.md), including 24 native requests,
+64 layout cells, sixteen notes cases, both saved-source reloads and strict cleanup.
+Computed contrast and synthetic appearance states remain distinct from human/AT,
+full visual unobscuration, source conformance and durable recovery. The historical
+lab's separate before/after comparison retains its original twenty fields per
+client without issuing gameplay commands there.

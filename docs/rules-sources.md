@@ -1719,3 +1719,21 @@ alone grants no protection, and configured pre-seated crew remain supported.
 The [native UI record](safety-seat-help-verification.md) verifies advance help,
 associations, visibility and canceled request routing, without changing or
 certifying the timed service. No source mapping or certified profile is promoted.
+
+## Ordinary links of deployment mechanisms
+
+Classic p57 permits one firing action to activate multiple equipment pieces.
+Page 58 supplies the existing one-turn concealed-turret and one-second retractable
+guard operations. Page 33's weapon nesting/aiming conditions remain distinct from
+the bounded nonweapon graph policies. Both independent reviewers checked original
+renders before the [prepared contract](nonweapon-link-contract.md) was frozen.
+The application retains its exact phase-stamp-plus-five endpoint convention.
+
+Ordinary links now support installed guard actuators and concealed turrets under
+one requested direction, preserving their separate timers and individual controls.
+Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
+preflight policy are explicit application integrity choices. Smart/mixed weapon
+and mechanism groups remain unsupported here, not source-forbidden. The
+[verification record](nonweapon-link-verification.md) separates real timed starts
+from synthetic layout positions and canceled weapon UI routing. This subset
+changes no printing reconciliation, canonical inventory mapping or certified profile.

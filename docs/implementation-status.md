@@ -65,6 +65,14 @@ and 64 separately labeled synthetic appearance states, with strict world cleanup
 Timed boarding, the complete cockpit and human/AT acceptance remain open; issue #11
 and all source inventory gates remain open.
 
+The [ordinary mechanism-link workflow](nonweapon-link-verification.md) now starts
+installed guard actuators and concealed turrets with one crew action and their
+existing five-phase timers. Seventy-three new tests and independently reviewed
+native GM/owner starts, configurations, completion, refusals, reloads and scoped
+UI checks pass. Mixed weapon/mechanism graphs, smart mechanism links, other
+equipment, full source conformance and durable recovery remain open. This partial
+result leaves broader issue #11 open and changes no inventory status.
+
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)
 now has independent bounded source/design review and frozen preimplementation
