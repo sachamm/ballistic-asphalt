@@ -1997,3 +1997,14 @@ refusals before a new planner. Engineering additionally checked a separate full
 acquisition accounting case and thirteen policy refusals. Training attestation,
 outstanding-cost settlement and whole-count admission are explicit application
 policy. No alpha code, inventory status, denominator or runtime profile changes.
+
+## Exact point-based advancement planner
+
+Source, engineering and accessibility review approved the unused pure candidate
+and 77 focused tests, including frozen b4 source/policy expectations and deterministic
+field ordering. The [actual-archive component replay](../skill-advancement-planner.md)
+checks 42 distinct inputs in Node/GM/owner, exact serialized agreement and unchanged
+captured world baselines. No mutation-attempt instrumentation or saved settlement
+is implied. The suite passes 2,328 tests. Authority/training provenance, field-level
+UI, legacy conversion, document/readset binding, global numeric registry and
+recovery remain separate; inventory statuses and denominators are unchanged.

@@ -1630,3 +1630,14 @@ selected further-aimed-fire restriction. The adapter fixtures check those branch
 without certifying an ordinary crash speed basis, physical start, wear sequence or
 full procedure. T-stop and controlled-skid instructions remain separate. This
 source-review increment changes no runtime mechanic or profile certification.
+
+## Point-based ordinary skill settlement candidate
+
+Classic PDF/printed pages 38–39 and 41–42 support the independently checked
+[settlement contract](skill-advancement-contract-review.md). The original pure
+[planner](skill-advancement-planner.md) implements its point bands, controller
+allocation, Running restriction and new-skill acquisition costs. Mechanic learning
+and character creation remain separate operations. Candidate numeric admission,
+training attestation and completion-time accounting are explicit application
+policy. No command imports the new module, no saved character is converted and
+no certified Classic profile or full workflow is claimed.

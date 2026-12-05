@@ -25,15 +25,21 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,251 tests plus source, installed
+GM/player regressions. The current source passes 2,328 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)
 now has independent bounded source/design review and frozen preimplementation
-expectations. Runtime, numeric representation, training/payment storage and final
+expectations. Runtime activation, registry selection, training/payment storage and final
 unit allocation remain pending; no inventory status or denominator changes.
+
+Its [exact pure settlement planner](skill-advancement-planner.md) now passes the
+frozen source/policy cases and actual-archive Node/GM/owner component replay.
+The unused packaged module returns immutable chosen costs/state without changing
+the existing campaign workflow. Authority/training provenance, saved settlement,
+legacy conversion, accessible UI and recovery remain separate integration work.
 The independently reviewed reconciliation extends selected source facts in 26
 existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.

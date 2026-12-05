@@ -74,3 +74,8 @@ archive or native gameplay verification is claimed by this source-only slice.
 The worksheet remains 356 unfrozen candidates, sixteen partial mappings and four
 typed open obligations, with no verified total or coverage percentage. P1 source
 contract progress does not complete runtime conformance, P2, P3 or P8 acceptance.
+
+The later [pure planner](skill-advancement-planner.md) implements these frozen
+expectations with bounded exact dollar text and immutable plans. Its component
+and actual-archive browser evidence remain separate from this source review;
+existing campaign commands and saved records still use the legacy workflow.
