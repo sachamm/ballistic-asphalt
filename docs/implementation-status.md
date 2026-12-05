@@ -404,3 +404,9 @@ recognizes matching retries after reload. Native cancellation and an exception
 after native update fulfillment preserve distinct inspection outcomes. This is
 one public Journal candidate, without active authority, requester authentication,
 writer fencing, conversion, production recovery or UI acceptance.
+
+The [registry-pointer editing audit](registry-selection-audit.md) now distinguishes
+ordinary world settings from another GM User's flag under actual authenticated
+requests, including a temporary role-1 settings delegate. It supports the tested
+editing boundary while preserving public-delivery and broader GM-role limits.
+Trusted pointer selection/adoption and complete authority routing remain open.

@@ -2098,3 +2098,14 @@ snapshot/work regressions retained. Post-response synthetic exception is distinc
 from actual lost acknowledgment; one complete payload is distinct from CAS,
 disk durability, all-writer fencing or production recovery. Public declared
 history, current Actor authority and remaining source/UI/AT gates stay explicit.
+
+## Registry-pointer native permission audit
+
+Engineering and semantic review checked five permission expectations against
+installed core before probing. The [native audit](../registry-selection-audit.md)
+records five scoped authenticated requests/acknowledgments, nine three-client
+read frames, public delivery and eighteen-field original-world cleanup. A
+temporary role-1 settings delegate can edit the ordinary world Setting but is
+denied another inactive GM User's flag. Existing permissions are preserved;
+assistant-GM and self-User flag limits prevent a universal full-GM-only claim.
+Trusted selector/adoption, history authentication and writer fencing remain open.

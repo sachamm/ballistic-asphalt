@@ -85,6 +85,13 @@ retain distinct observed outcomes. The fixed candidate reconstructs its history
 before returning a match; it supplies no authenticated registry, current authority,
 CAS, private storage or old-writer barrier. Existing Actor services remain active.
 
+The [native registry-pointer audit](registry-selection-audit.md) confirms that a
+role-1 player explicitly granted settings permission can edit a custom world
+Setting, while the server refuses its update to a different inactive GM User's
+flag. A current-GM User flag is therefore an option for a future selected pointer,
+within a trusted administration boundary that also includes assistant GMs.
+The public-data audit supplies no selector, failover, content authentication or fence.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and
