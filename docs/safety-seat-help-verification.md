@@ -40,7 +40,8 @@ The fixture Scene was viewed, never activated; the original encounter stayed act
 
 - Both clients receive static seat/door help before all five controls, with stable
   per-sheet description IDs, unchanged visible names and native checkbox semantics.
-  Sixty GM and eight owner initial render seeds retain exact text/associations.
+  Of sixty GM and eight owner initial render seeds, 59 GM and all eight owner
+  active seeds retain exact text/associations; one detached inactive GM seed omits it.
 - Actual observer ownership disables all five controls; its native checkbox is
   separately recorded as disabled. Unsupported-profile views remain disabled.
   A seeded 25-phase pending display retains progress, then is cleared by complete
@@ -59,7 +60,9 @@ The 32 GM layout cells combine actual 1280/320px viewport widths, dark/light app
 themes, 14/28px forced text, default/expanded spacing and checked/unchecked states.
 Every cell uses 1.5 line height; expanded spacing adds .12em letters, .16em words
 and 2em paragraph margins. Word ranges, full six-pixel focus rings, clipping and
-hit points pass. Label/button targets measure at least 202.40625 by 44px.
+hit points pass. The harness awaits and dismisses one Core minimum-resolution
+notice using its normal control before the 320px hit/visibility checks.
+Label/button targets measure at least 202.40625 by 44px.
 
 The 160 focus observations include 32 native entry Tabs from a programmatically
 focused side select, followed by 128 native transitions through the four buttons.
