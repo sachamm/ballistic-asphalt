@@ -241,6 +241,14 @@ explicit. Clean-source warm Node batches and transient browser checks have
 separate records. Runtime bytes remain identical; no legacy conversion, universal
 registry, source-precision or complete-procedure claim follows.
 
+[Construction/departure precision reconciliation](mass-precision-audit.md)
+connects five existing candidates and the provisional trip facet. It preserves
+the page-52 instruction under Modifying Vehicles while retaining unresolved
+applicability, stage and half-tie questions. Canonical external pointers now pin
+the reviewed metadata; IDs, known effects/evidence, sixteen partial mappings and
+all unfrozen/null coverage claims remain unchanged. Only the packaged departure
+note changes; no runtime rounding policy is selected.
+
 Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated
 users and test doubles do not supply those results. Automated checks may improve

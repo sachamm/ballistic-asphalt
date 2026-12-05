@@ -1696,3 +1696,25 @@ the existing runtime identity rather than freshly fingerprinting served files.
 This supplies no installed integration, persistence behavior, universal registry,
 legacy conversion, source-wide precision or complete procedure/profile credit.
 Keep the candidate outside runtime pending source-specific evaluation.
+
+## Construction precision and departure-mass review links
+
+Independent source review rechecked selected Classic pages 19, 48, 49, 50 and 52
+and the source hash. The [bounded reconciliation](../mass-precision-audit.md)
+retains page 52's paragraph under Modifying Vehicles, its backward reference and
+unresolved original-build applicability/stage/half-tie questions. The 112.5-pound
+steel-reinforced solid tire remains an unrounded intermediate. Engineering review
+corrected the audit's runtime description: the helper admits fractional Numbers
+through thresholds, but ordinary legacy collision fallback receives the rounded
+returned aggregate weight; performance currently uses the pre-round total.
+Neither path is promoted to source precision approval.
+
+Both reviewers compared the final metadata: exactly five records append
+unresolved questions/related IDs/review scope; all IDs/order, known effects,
+source locators, implementation/evidence/status and root claims are preserved.
+The pilot adds rounding/page 52 to the trip values facet with eight groups,
+seventeen facets and all owners null. Counts remain 356/16 partial/4 open/0
+undeclared; hashes reconcile and the policy is unchanged. All 1,903 tests and
+required source/prose checks pass. The stable metadata and canonical external
+pointer record remain distinct from later documentation commits and give no
+complete contract, source policy, procedure credit or denominator approval.

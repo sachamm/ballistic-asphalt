@@ -72,3 +72,48 @@ departure load and the retained modifier. Until that reconciliation is approved,
 these records stay pending; existing bounded fixtures/workflows retain their
 original scope. No whole-book absence, completed precision registry, complete
 trip/load procedure, source-conformance or runtime correction is asserted.
+
+## Recorded metadata and publication pointer
+
+Independent source review checked original locators; engineering review checked
+metadata and current implementation paths. Both approved this bounded
+reconciliation. Exactly five existing records append questions, related IDs and review
+scope. All other fields, known effects, source locators, implementation/evidence,
+statuses and 356 identities/order remain unchanged. There are still sixteen
+partial mappings, four typed open obligations and zero undeclared related IDs.
+Verified/total/percentage remain null and enumeration/denominator remain unfrozen.
+
+The pilot retains eight groups, seventeen facets and null proposed owners. Its
+trip-mass values facet adds the existing rounding candidate/page 52 as a review
+obligation, with no fact ownership or final unit decision. Inventory SHA-256 is
+`8e234585e5b7f85c6b6b9527e5eef335126f7b15ce17b9744275d2c5097cdb14`;
+the unchanged unit policy SHA-256 is
+`30759c0a6e6f41f941bda961292970b03a1b7be8374170397521807906bbf74f`.
+
+Stable source `b0c2f15ae56685168ca03a762d2db9a46ec05499` has a verified
+327-entry / 306-file matching source archive, SHA-256
+`74c37e2066ea2fdace259e6688fae61a5298522f8cde496a9bda44b82f7eba64`.
+Its 102-file runtime archive is
+`58fed54106c2a94ac88138d0f2e3fcfc0d3d4f1f661ad5a18d225c60f6b6bd5b`.
+Only the bundled departure-mass note differs from `18d5043`/`e9a5e54`; all other
+101 entries remain byte-identical. Its audit link uses immutable source `830a5f6`
+because the audit document itself is source-only. No executable/runtime behavior,
+rule outcome, model, template, style, version or channel changes. Existing native
+and timing records retain their original source attribution; no new native
+workflow is claimed for this documentation-only package change.
+
+All 1,903 tests pass, including a focused 46-case pilot/construction-oracle check.
+The required check reports six JSON files and 212 JavaScript modules; external
+prose comparison passes for 306 files at this source. Structural checks validate
+references, hashes and claim limits, not source truth or completeness.
+
+The canonical external publication's inventory and source-manifest pointers now
+pin `b0c2f15`, replacing `1eb275e`. The inventory hash is as above; unchanged
+source-manifest SHA-256 is
+`7d271c95e76862b60aae4c6404a60ee4cabf9eb940f809ff6851b5d884520cc8`.
+All other publication/ledger data is preserved. External research records retain
+the source-locator search, guarded metadata change and pointer receipt, including
+prior references and before/after ledger hashes. No sourcebook acquisition,
+section audit, printing reconciliation or runtime approval is advanced by those
+pointers. Full precision, source contracts, grouping and P0/P1/P2/UX/recovery
+acceptance remain open.
