@@ -850,6 +850,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
   if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
+  // Reject these existing scalar/permission failures before derived handling
+  // writes. The consumers below still check again after the refresh await.
+  if(action==="hazard")finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
+  if(action==="skipMovement")requireGM(user);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
   // let preparation or effects silently switch away from the admitted Token.
