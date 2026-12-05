@@ -5,15 +5,30 @@ const unsupported=()=>new Error("This Token's native movement context is unsuppo
 const constrained=()=>new Error("Foundry cannot preserve this planned endpoint because of a native movement constraint. Shorten the move or ask the GM to review scene bounds and walls.");
 const POSITION=["x","y","elevation","width","height","depth","shape","level"];
 
+function verifyInertRegions(token) {
+  const scene=token.parent,regions=scene.regions?.contents,Region=globalThis.foundry?.documents?.RegionDocument;
+  if(!Array.isArray(regions)||scene.regions.size!==regions.length||!(token.attachments?.regions instanceof Set)||token.attachments.regions.size!==0)throw unsupported();
+  for(const region of regions) {
+    if(!Region||region.constructor!==Region||region.parent!==scene||region.behaviors?.size!==0)throw unsupported();
+    for(const method of ["toObject","includedInLevel","_handleEvent"])if(typeof region[method]!=="function"||region[method]!==Region.prototype[method])throw unsupported();
+    const source=region.toObject(true);
+    // Check stored IDs as well as prepared document references: a missing
+    // attachment target can otherwise prepare as null. Even disabled behaviors
+    // and restricted Region geometry remain outside this supported subset.
+    if(!Array.isArray(source.behaviors)||source.behaviors.length||source.attachment?.token!==null||region.attachment?.token!==null||source.restriction?.enabled!==false||region.restriction?.enabled!==false||source._shapeConstraints!==null)throw unsupported();
+  }
+}
+
 export function verifyNativeTokenMovement(token,patch) {
   const object=token.object,Token=globalThis.foundry?.canvas?.placeables?.Token,scene=token.parent;
   if(object&&object.document!==token)throw new Error("Select this vehicle's owned scene token first.");
   if(!globalThis.canvas?.ready||scene!==canvas.scene||!token.rendered||!Token||object?.constructor!==Token||object.document!==token||object.scene!==scene)throw unsupported();
   for(const method of ["createTerrainMovementPath","constrainMovementPath","measureMovementPath","_getMovementCostFunction"])if(typeof object[method]!=="function"||object[method]!==Token.prototype[method])throw unsupported();
   // Private Region checkpoint splitting and continuation history precede the
-  // public constraint APIs. Exclude those contexts rather than guessing them.
+  // public APIs. Admit only inert Regions; native containment still updates.
+  verifyInertRegions(token);
   const source=token.toObject(true),movement=token.movement,action=token.movementAction,config=globalThis.CONFIG?.Token?.movement?.actions?.[action];
-  if(scene.regions?.size!==0||!Array.isArray(source._movementHistory)||source._movementHistory.length||token.combatant?.parent?.started||!["completed","stopped"].includes(movement?.state)||!Array.isArray(movement?.pending?.waypoints)||movement.pending.waypoints.length)throw unsupported();
+  if(!Array.isArray(source._movementHistory)||source._movementHistory.length||token.combatant?.parent?.started||!["completed","stopped"].includes(movement?.state)||!Array.isArray(movement?.pending?.waypoints)||movement.pending.waypoints.length)throw unsupported();
   if(action!=="walk"||!config||config.teleport!==false||config.measure!==true||config.walls!=="move"||config.deriveTerrainDifficulty!==null||typeof config.getCostFunction!=="function")throw unsupported();
   if(!POSITION.slice(0,7).every(key=>Number.isFinite(source[key]))||![source.x,source.y,patch.x,patch.y].every(Number.isInteger)||!Object.values(globalThis.CONST?.TOKEN_SHAPES??{}).includes(source.shape)||source.width<=0||source.height<=0||source.depth<0||typeof source.level!=="string"||!/^[A-Za-z0-9]{16}$/.test(source.level)||!scene.levels?.has(source.level))throw unsupported();
   const origin=Object.fromEntries(POSITION.map(key=>[key,source[key]]));origin.action=action;

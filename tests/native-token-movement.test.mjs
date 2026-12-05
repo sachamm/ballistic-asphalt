@@ -4,7 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {verifyNativeTokenMovement} from "../module/services/native-token-movement.mjs";
 import {prepareVehicleMove,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
 async function fixture(){const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=10;const counter=token(car,150,500,0);canvas.scene=scene;await command("start");return{car,counter,payload:{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)},patch:{x:150,y:400,rotation:0}};}
@@ -16,8 +16,8 @@ test("native query copies the default straight chord and uses saved dimensions, 
 
 for(const [name,change]of [
   ["unready canvas",()=>{canvas.ready=false;}],["different scene",()=>{canvas.scene={id:"other"};}],["unrendered Token",t=>{t.rendered=false;}],
-  ["any native Region",()=>{scene.regions.push({id:"region"});}],["recorded history",t=>{t._movementHistory.push({x:150,y:500});}],["active native combat",t=>{t.combatant={parent:{started:true}};}],
-  ["hidden native Region",()=>{scene.regions.push({id:"region",hidden:true});}],["inert native Region",()=>{scene.regions.push({id:"region",behaviors:[]});}],
+  ["untyped Region",()=>{scene.regions.push({id:"region"});}],["recorded history",t=>{t._movementHistory.push({x:150,y:500});}],["active native combat",t=>{t.combatant={parent:{started:true}};}],
+  ["untyped hidden Region",()=>{scene.regions.push({id:"region",hidden:true});}],["untyped inert Region",()=>{scene.regions.push({id:"region",behaviors:[]});}],
   ["paused movement",t=>{t.movement.state="paused";}],["pending continuation",t=>{t.movement.pending.waypoints.push({x:1,y:2});}],
   ["nonwalking action",t=>{t.movementAction="fly";}],["teleport action",()=>{CONFIG.Token.movement.actions.walk.teleport=true;}],["nonmeasured action",()=>{CONFIG.Token.movement.actions.walk.measure=false;}],["changed wall mode",()=>{CONFIG.Token.movement.actions.walk.walls=null;}],["custom terrain derivation",()=>{CONFIG.Token.movement.actions.walk.deriveTerrainDifficulty=()=>1;}],["missing cost factory",()=>{delete CONFIG.Token.movement.actions.walk.getCostFunction;}],
   ["nonfinite native height",t=>{t.height=Infinity;}],["missing native level",t=>{delete t.level;}],["noninteger patch",(t,p)=>{p.x=.5;}],
@@ -54,4 +54,50 @@ test("Preview rechecks native constraints before creating a graphic",async()=>{
 
 test("unchanged native admission preserves prepared pose and allowance",async()=>{
   const {car,counter,payload}=await fixture(),before=worldSnapshot(),plan=await prepareVehicleMove(car,payload,gm);assert.deepEqual(worldSnapshot(),before);await command("move",car,payload);assert.equal(counter.y,plan.tokenPatch.y);assert.equal(counter.x,plan.tokenPatch.x);assert.equal(counter.rotation,plan.tokenPatch.rotation);assert.equal(car.system.turnState.spent,1);
+});
+
+for(const hidden of [false,true])test(`a typed ${hidden?"hidden":"visible"} inert Region permits unchanged movement without modifying Region source`,async()=>{
+  const {car,counter,payload}=await fixture(),region=new RegionDocument({hidden});scene.regions.push(region);const before=region.toObject();await prepareVehicleMove(car,payload,gm);assert.deepEqual(region.toObject(),before);await command("move",car,payload);assert.equal(counter.y,400);assert.equal(car.system.turnState.spent,1);assert.deepEqual(region.toObject(),before);
+});
+
+for(const [name,change]of [
+  ["prepared behavior",r=>{r.behaviors.push({id:"behavior"});}],
+  ["stored behavior hidden by preparation",r=>{r.source.behaviors.push({_id:"behavior",disabled:false});}],
+  ["stored disabled behavior",r=>{r.source.behaviors.push({_id:"behavior",disabled:true});}],
+  ["missing behavior source",r=>{delete r.source.behaviors;}],
+  ["missing prepared collection",r=>{delete r.behaviors;}],
+  ["unresolved stored attachment",r=>{r.source.attachment.token="missingToken0000";}],
+  ["prepared attachment",r=>{r.attachment.token={id:"attached"};}],
+  ["missing stored attachment",r=>{delete r.source.attachment;}],
+  ["missing prepared attachment",r=>{delete r.attachment;}],
+  ["stored restriction",r=>{r.source.restriction.enabled=true;}],
+  ["prepared restriction",r=>{r.restriction.enabled=true;}],
+  ["stored shape constraints",r=>{r.source._shapeConstraints=[];}],
+  ["wrong parent",r=>{r.parent={id:"foreign"};}],
+  ["unknown class",r=>{r.constructor=class CustomRegion{};}],
+  ["missing attachment set",(r,t)=>{delete t.attachments;}],
+  ["nonempty attachment set",(r,t)=>{t.attachments.regions.add(r);}],
+  ["fake attachment set",(r,t)=>{t.attachments.regions={size:0};}]
+])test(`inert admission rejects ${name} before queries or writes`,async()=>{
+  const {car,counter,payload}=await fixture(),region=new RegionDocument();scene.regions.push(region);change(region,counter);const before=worldSnapshot();await withQueries(async calls=>{await assert.rejects(command("move",car,payload),/unsupported/);assert.deepEqual(calls,[]);assert.deepEqual(worldSnapshot(),before);assert.equal(counter.y,500);});
+});
+
+for(const method of ["toObject","includedInLevel","_handleEvent"])test(`instance Region ${method} override rejects without invocation`,async()=>{
+  const {counter,patch}=await fixture(),region=new RegionDocument();scene.regions.push(region);let calls=0;region[method]=()=>{calls++;};assert.throws(()=>verifyNativeTokenMovement(counter,patch),/unsupported/);assert.equal(calls,0);
+});
+
+test("all Regions must be inert, not just the first one",async()=>{
+  const {counter,patch}=await fixture(),first=new RegionDocument(),second=new RegionDocument();scene.regions.push(first,second);second.source.behaviors.push({disabled:true});assert.throws(()=>verifyNativeTokenMovement(counter,patch),/unsupported/);
+});
+
+test("ordinary membership in an inert Region is distinct from attachment and remains allowed",async()=>{
+  const {counter,patch}=await fixture(),region=new RegionDocument();scene.regions.push(region);counter.regions=new Set([region]);verifyNativeTokenMovement(counter,patch);assert.equal(counter.regions.has(region),true);
+});
+
+test("a Region becoming noninert during handling refresh blocks allowance and Token updates",async()=>{
+  const {car,counter,payload}=await fixture(),region=new RegionDocument();scene.regions.push(region);Object.assign(car.system,{equipmentHandling:-1,handlingClass:3,handling:3});const original=car.update;let writes=0;car.update=async function(patch){writes++;const result=await original.call(this,patch);region.source.behaviors.push({disabled:true});return result;};try{await assert.rejects(command("move",car,payload),/unsupported/);assert.equal(writes,1);assert.equal(counter.y,500);assert.equal(car.system.turnState.spent,0);}finally{car.update=original;}
+});
+
+test("Preview consumer rechecks inertness before drawing",async()=>{
+  const {car,counter,payload}=await fixture(),region=new RegionDocument();scene.regions.push(region);const Token=foundry.canvas.placeables.Token,original=Token.prototype.constrainMovementPath;Token.prototype.constrainMovementPath=function(path,options){region.source.restriction.enabled=true;return original.call(this,path,options);};try{await assert.rejects(previewMove(car,payload,gm),/unsupported/);assert.equal(counter.y,500);assert.equal(car.system.turnState.spent,0);}finally{Token.prototype.constrainMovementPath=original;}
 });
