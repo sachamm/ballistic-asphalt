@@ -3,6 +3,7 @@
 import {selectPausedCommandStore,assertCommandStoreSelectionCurrent,advanceCommandStoreSelection} from "./campaign-command-selection.mjs";
 import {prepareCommandStoreMechanic,commitCommandStoreMechanic,encodeCommandStore} from "./campaign-command-store.mjs";
 import {LocalWriteDrain} from "./local-write-drain.mjs";
+import {assertCampaignRequestAdmissionCurrent,advanceCampaignRequestAdmission} from "./campaign-request-admission.mjs";
 export const COMMAND_WRITER_SESSION_LIMIT=16;
 const registries=new WeakMap(),associations=new WeakMap(),FLAG_PATH="flags.ballistic-asphalt.campaignCommandStoreCandidate";
 export class CommandStoreWriterRejection extends Error {
@@ -22,21 +23,24 @@ export function createPausedCommandStoreWriter(selected){
   if(registry.size>=COMMAND_WRITER_SESSION_LIMIT)fail("command-writer-capacity","The local writer registry is full; retained sessions cannot be reset.");
   const choice=Object.freeze({storageUserUuid:selected.storageUserUuid,namespaceId:selected.namespaceId}),drain=new LocalWriteDrain();let selection=selected,busy=false,sequence=0;
   const fresh=()=>{try{return assertCommandStoreSelectionCurrent(selection);}catch(error){drain.drain();throw error;}};
-  const result=(transition,current)=>Object.freeze({disposition:transition.disposition,plan:transition.plan,binding:transition.binding,digest:transition.digest,selection:current});
-  async function operate(binding,transition){
+  const guard=admission=>{try{return assertCampaignRequestAdmissionCurrent(admission,selection);}catch(error){if(error?.code==="request-admission-stale")drain.drain();throw error;}};
+  const result=(transition,current,admission)=>Object.freeze({disposition:transition.disposition,plan:transition.plan,binding:transition.binding,digest:transition.digest,selection:current,...(admission?{admission}:{})});
+  async function operate(input,transition,eligible=false){
     if(drain.snapshot().admission!=="open")fail("command-writer-closed","Local write admission is closed; inspect before reconciliation.");
     if(busy)fail("command-writer-busy","A local command-store operation is already in flight.");busy=true;
     try{
+      const admission=eligible?guard(input):undefined,binding=eligible?admission.binding:input;
       const context={worldId:selection.worldId,namespaceId:selection.namespaceId,storageUserUuid:selection.storageUserUuid};
       // The transition admits/copies caller binding synchronously before yielding.
       const next=await transition(selection.store,binding,context),text=await encodeCommandStore(next.store,context);
       if(drain.snapshot().admission!=="open")fail("command-writer-closed","Local admission closed while verifying the candidate write.");
-      fresh();if(text===selection.sourceText)return result(next,selection);
-      const user=game.users.get(selection.storageUserUuid.slice(5));fresh();
+      fresh();if(eligible)guard(admission);if(text===selection.sourceText)return result(next,selection,admission);
+      const user=game.users.get(selection.storageUserUuid.slice(5));fresh();if(eligible)guard(admission);
       const pending=drain.run(`write-${sequence+1}`,async()=>{
         const updated=await user.update({[FLAG_PATH]:text});
         if(updated!==user)fail("command-writer-result","Native completion did not return the exact selected User reference.");
-        const advanced=await advanceCommandStoreSelection(selection,text);selection=advanced;associations.set(advanced,session);return result(next,advanced);
+        const advanced=eligible?await advanceCampaignRequestAdmission(admission,text):{selection:await advanceCommandStoreSelection(selection,text)};
+        selection=advanced.selection;associations.set(selection,session);return result(next,selection,advanced.admission);
       });
       sequence++;return await pending;
     }finally{busy=false;}
@@ -44,6 +48,8 @@ export function createPausedCommandStoreWriter(selected){
   const session=Object.freeze({
     prepare:binding=>operate(binding,prepareCommandStoreMechanic),
     commit:binding=>operate(binding,(store,request,context)=>commitCommandStoreMechanic(store,request,store.store.revision,context)),
+    prepareEligible:admission=>operate(admission,prepareCommandStoreMechanic,true),
+    commitEligible:admission=>operate(admission,(store,request,context)=>commitCommandStoreMechanic(store,request,store.store.revision,context),true),
     inspect:()=>selectPausedCommandStore(choice),snapshot:()=>drain.snapshot(),drain:()=>drain.drain()
   });
   registry.set(selected.storageUserUuid,{worldId:selected.worldId,namespaceId:selected.namespaceId,session});associations.set(selected,session);return session;
