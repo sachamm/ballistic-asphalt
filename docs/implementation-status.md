@@ -29,7 +29,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,403 tests plus source, installed
+GM/player regressions. The current source passes 3,433 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -48,6 +48,14 @@ including 32 layout cells, 64 focus observations, sixteen notes replacements and
 two real between-encounter changes. A native target-width diagnostic was corrected
 and rerun. Source rules, timed combat completion, broader equipment task #9 and
 human/AT acceptance remain open; no inventory status changes.
+
+The [selected vehicle-weapon numeric oracle](vehicle-weapon-values-verification.md)
+now checks 25 existing base entries, sixteen printed loaded/magazine totals and
+four infrared derivations. Thirty new tests and read-only installed Node/GM/owner
+component replay pass without a numeric correction. Source omissions, pod/mine/
+projected-spike damage scope and a retained fixture newline distinction are explicit.
+This adds no production mechanic or inventory promotion; weapon operations,
+unsupported grenade launchers and full catalogue/source conformance remain open.
 
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)

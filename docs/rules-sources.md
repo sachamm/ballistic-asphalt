@@ -1688,3 +1688,21 @@ activation, with protection conditional on position and condition. The
 presentation and two between-encounter changes; it does not certify all kit
 interactions. The bounded radio search leaves `equipment.vehicle-communications`
 open. No new source inventory mapping, denominator or certified profile follows.
+
+## Selected vehicle-weapon values and loaded magazines
+
+Original Classic 2014 pp55–56 support the selected listed aim/damage/DP/price/
+weight/space/ammunition values and the four infrared price derivations. Page 57
+supports magazine interior space, including turret feeds. The
+[prepared numeric contract](vehicle-weapon-values-contract.md) distinguishes
+printed facts, omitted fields, scoped damage and application encodings before
+tests. Twenty-five base rows, sixteen printed loaded/magazine pairs and four IR
+variants now pass the [bounded comparisons](vehicle-weapon-values-verification.md)
+and installed component replay; no numeric correction was found.
+
+Independent source review also confirms that flamethrower smoke emission/alignment
+is absent from current firing code, while its origin/current-shot timing remain
+contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
+cases, searchlights and universal-turret elevation retain separate implementation
+obligations. These numeric checks certify none of those workflows or a complete
+catalogue/profile. Source inventory status and denominator remain unchanged.
