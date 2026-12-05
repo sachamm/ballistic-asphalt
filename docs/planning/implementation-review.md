@@ -2008,3 +2008,16 @@ captured world baselines. No mutation-attempt instrumentation or saved settlemen
 is implied. The suite passes 2,328 tests. Authority/training provenance, field-level
 UI, legacy conversion, document/readset binding, global numeric registry and
 recovery remain separate; inventory statuses and denominators are unchanged.
+
+## Synthetic skill-settlement receipts
+
+Engineering and accessibility review approved the outside-runtime wrapper and
+nine focused cases; all 2,337 tests pass. The [native record](../skill-settlement-receipt.md)
+retains five synthetic public Actor-note/Journal pairs and twenty two-document
+client reload frames. Ordinary retries preserve recorded uncertainty; explicit
+reconciliation writes only missing-receipt targets and leaves the conflict
+blocked. Cancellation hook counts are distinguished from update calls. Separate
+supervisor process/file-order evidence supports the controlled restart claim;
+the native harness alone records two phases. No real campaign schema, source
+profile, authority, private storage, crash atomicity, barrier/fencing, human/AT or
+production recovery gate is promoted.

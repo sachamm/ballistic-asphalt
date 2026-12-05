@@ -63,6 +63,13 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
+the immutable source-checked candidate to one opaque public notes-state effect.
+Native interruption/cancellation/conflict cases, both-client readbacks and
+supervisor-observed controlled replacement retain explicit receipt/status
+boundaries. This is not real campaign storage or production recovery; the store
+and authority-barrier limits below remain.
+
 The [local outstanding-write experiment](local-write-drain.md) closes callback
 admission and waits for registered returned promises, retaining uncertainty
 without retry. Native held-update/response and cancellation observations support

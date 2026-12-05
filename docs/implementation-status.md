@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,328 tests plus source, installed
+GM/player regressions. The current source passes 2,337 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -356,3 +356,10 @@ Eight direct native document probes distinguish held writes, held responses,
 applied-then-rejected callbacks and fulfilled cancellation. It remains outside
 runtime; no durable pause, global quiescence, handoff, fencing or replay authority
 is established. P0/P2 recovery gates remain open.
+
+The [synthetic settlement receipt experiment](skill-settlement-receipt.md) now
+pairs a canonical advancement tuple with one receipt in disposable Actor notes.
+Five native cases, both-client readbacks, supervisor-observed controlled restart
+and explicit reconciliation preserve the recorded uncertainty/conflict boundaries.
+This adds no real campaign storage, command activation, production barrier,
+privacy, migration or accessible recovery workflow; P0/P2 gates stay open.
