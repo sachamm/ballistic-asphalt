@@ -1873,3 +1873,31 @@ Initial HTML, read-only hiding, measured envelope/notice visibility and restorat
 have retained observations; horizontal text scrolling remains unit-only. Earlier
 incomplete harness/fixture diagnostics and the actual scroll failure are preserved.
 Full keyboard/AT/human, post-save fencing, source and recovery gates remain open.
+
+## Native movement constraints before allowance
+
+Independent native-motion and engineering review traced installed 14.370's
+default API movement, including private Region splitting, inferred straight
+chord, action defaults and origin/history bridge. Both approved a bounded guard
+that rejects constrained/changed native endpoints before initial handling refresh
+and ordinary allowance writes, with separate preparation/Preview checks. Review
+identified and corrected level membership, native shape/integer source admission,
+strict Region counts and returned-origin checks. Forty-seven focused adapter
+tests bring the passing suite to 2,136; native-shaped stubs are explicitly separate
+from the installed-core evidence.
+
+The [verification record](../native-movement-verification.md) preserves actual
+GM/owner old wall/bounds endpoint mismatches and initial candidate refusals,
+Preview, post-refresh wall changes and consecutive valid requests. All native
+Regions, history, this Token's started core combat, pending movement and unsupported Token/action contexts
+are deliberately excluded. Public query callbacks/global overrides, later native
+hooks and the post-Actor-await gap remain outside the guarantee. The candidate
+does not trim movement, bypass native constraints or provide rollback.
+
+Artifact review caught a broad harness replacement that corrupted encounter
+history instead of the standalone query options; the diagnostic is retained and
+the corrected fixture reruns. The expanded native-hook patch assertion has its
+own retained diagnostic. Fresh 5,600-sample performance evidence includes the new
+queries in full Preview; old timings are not relabeled. Scoped cleanup is not a
+full Scene metadata or native descriptor audit. No full parity, rule-source,
+human/AT, privacy or recovery acceptance follows.

@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,089 tests plus source, installed
+GM/player regressions. The current source passes 2,136 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -300,3 +300,13 @@ rejection windows, repeated narrow error/notes renders and held newer scrolling
 have bounded evidence; the probe also exposed and corrected focused text's
 internal-scroll reset. The ordinary matrix passes. Post-save dependency changes,
 full legal-action explanations, human/AT and complete cockpit gates stay open.
+
+[Native movement admission](native-movement-verification.md) now rejects ordinary
+endpoints constrained by Foundry before allowance writes. Actual wall/bounds
+substitutions are reproduced and blocked; clear controls, Preview, refreshed-wall
+changes, consecutive moves, inherited scalar/UI checks and fresh browser timings
+have bounded evidence. The first guard deliberately excludes all native Regions,
+history, this Token's started core combat, pending movement and unsupported
+Token contexts. Later hooks,
+post-allowance changes, other adapters, full geometry parity and recovery remain
+open; the new compatibility limits are explicit.
