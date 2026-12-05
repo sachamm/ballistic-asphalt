@@ -2231,3 +2231,18 @@ injected updates. Restored ownership values remain accepted, native role cycles
 replace User references and original-world cleanup discloses one Setting timestamp
 change. None of this supplies authenticated request admission, historical adoption,
 a native writer, CAS/fencing, durable recovery or human/AT acceptance.
+
+## Complete-request native writer and verified advancement
+
+Engineering and semantic reviewers approved sixty writer and thirteen advancement
+cases before implementation, then separately approved seventy-six source tests
+and 284 focused writer/selector/v1/drain regressions. Original request bindings
+survive both writes; final freshness follows awaited encoding, and post-write
+digest/recapture stays inside registered local accounting. The
+[native record](../campaign-command-writer-verification.md) retains thirteen fault
+scenarios and fifty-two client reload observations. It distinguishes ten adapter
+calls, two deliberate Actor injections, pre-registration closure and five sticky
+uncertain callbacks. Cleanup discloses one encounter Setting timestamp change.
+Local callback closure/verified expected text do not establish authenticated
+admission, administrative adoption, global quiescence, CAS/fencing, durable
+recovery or human/AT acceptance. No active campaign authority is converted.

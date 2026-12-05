@@ -1,5 +1,9 @@
 # Bounded identity-retaining native writer candidate
 
+Implementation and actual-archive fault observations are recorded in
+[verification](campaign-command-writer-verification.md). The adapter remains
+unregistered; admission and authority gates below remain open.
+
 This prepares an unregistered adapter for the [verified v2 selection](campaign-command-selection-verification.md)
 and [complete request store](campaign-command-store-verification.md). It adds no
 command admission, administrative adoption, authority conversion or active writer.

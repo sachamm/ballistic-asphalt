@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,930 tests plus source, installed
+GM/player regressions. The current source passes 3,006 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -477,3 +477,11 @@ hashing. Eighty-eight new tests preserve the existing v1 adapters; twenty-two
 native zero-write windows and six held-hash scenarios distinguish deliberate
 injections, restored-value limits and a disclosed Setting timestamp change.
 It registers no caller/writer and performs no adoption or authority conversion.
+
+The [bounded complete-request native writer](campaign-command-writer-verification.md)
+now preserves original identity through prepare/commit and verifies expected-text
+advancement inside local callback accounting. Seventy-six new tests and thirteen
+native scenarios cover hashing, drains, cancellation, uncertain responses and
+zero-write preflight refusals, with twenty-six paired reload states.
+It remains unregistered; authenticated admission, lifecycle/adoption, durable
+recovery, routing and authority conversion remain open.
