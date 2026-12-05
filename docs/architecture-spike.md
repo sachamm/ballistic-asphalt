@@ -71,6 +71,13 @@ This supports one proposed editing boundary, not active campaign authority,
 privacy, a trusted registry or a write barrier. Current Actor readers/writers
 remain unchanged.
 
+The [declared work register](campaign-work-verification.md) adds a separately
+paused public history candidate. Matching IDs preserve data, fresh IDs cannot
+conceal retained interval overlap, and exact raw decoding refuses unsupported
+history. Native storage does not establish actual work, trusted selection or
+status settlement. It remains separate from the resource snapshot and any active
+action ledger; no revision or paused label supplies a write fence.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

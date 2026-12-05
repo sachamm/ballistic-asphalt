@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,444 tests plus source, installed
+GM/player regressions. The current source passes 2,471 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -389,3 +389,11 @@ Journal edit denial for an Actor owner, alongside GM updates, storage separation
 and preserved unknown records. A trusted registry, live authority routing,
 authenticated work history, admission/recovery and accessible projections remain
 open; no current Actor or campaign command is converted.
+
+The [declared work register](campaign-work-verification.md) now retains bounded
+public paused history with exact text, matching retries and interval-overlap
+refusals, including paid/incomplete claims. Seventeen prepared data-policy cases
+agree across Node/GM/owner; native Journal storage and raw preservation pass.
+Declared labels remain unverified. Trusted selection, authenticated actual work,
+status settlement, command admission, writer fencing and accessible recovery
+remain open; existing alpha authority is unchanged.

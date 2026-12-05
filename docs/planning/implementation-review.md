@@ -2069,3 +2069,17 @@ public delivery, explicit creation versus admission, binding consistency and
 paused-data versus write-barrier limits stay distinct. No actual campaign
 registry/authority, source profile, migration, privacy, UI or recovery activation
 is promoted.
+
+## Declared public work register
+
+Engineering and semantic reviewers approved the prepared retained baseline,
+seven interval cases and ten registration boundaries before implementation.
+Both approved the candidate source and independently passed 47 work/snapshot
+tests; engineering additionally checked 400 generated overlap histories against
+an independent all-pairs predicate. Twenty-seven new tests bring the full suite
+to 2,471. The [native record](../campaign-work-verification.md) checks seventeen
+prepared cases across Node/GM/owner, twenty full work-register reload frames,
+raw-history preservation and original-world cleanup, plus prior snapshot and
+configured-permission regressions on the exact archive. Issuer metadata, actual
+chronology, source eligibility, trusted selection, settlement transitions,
+cross-writer atomicity and durable recovery remain separate open obligations.
