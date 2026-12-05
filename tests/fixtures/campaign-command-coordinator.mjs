@@ -50,6 +50,8 @@ export const COMMAND_COORDINATOR_CASES=Object.freeze([
  {case:"permission-loss-after-prepare-write",calls:1,saved:"pending",admission:"closed",uncertain:"write-1"},
  {case:"subject-replaced-after-prepare-write",calls:1,saved:"pending",admission:"closed",uncertain:"write-1"},
  {case:"selection-stale-during-admission",calls:0,saved:"initial",admission:"closed"}
+ ,{case:"subject-role-stale-during-initial-admission",calls:0,saved:"initial",admission:"open"}
+ ,{case:"subject-reference-stale-during-initial-admission",calls:0,saved:"initial",admission:"open"}
 ].map(Object.freeze));
 export const COORDINATOR_CONSTRUCTION_CASES=Object.freeze([
  {case:"new-wrapper-rejects-stale-original-writer-alias",expected:"command-writer-selection"},

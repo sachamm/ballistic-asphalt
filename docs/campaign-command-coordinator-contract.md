@@ -72,6 +72,14 @@ automatic normalization. No outcome labels a saved pending/settled effect as
 confirmed absent. Inspection/reconciliation is a separate caller operation; the
 coordinator does not inspect, retry, reinitialize, adopt or resume automatically.
 
+A default-OWNER subject's role or same-role native reference can change during
+initial admission hashing while the selected-store readset stays current. Pin
+these separately: the original resolve refuses with `request-admission-stale`,
+and the wrapper may stay open when its retained selection/writer remain current
+and no successful prepare or native callback occurred for this resolve. A later
+explicit resolve makes a new admission; it is never automatic resumption. This
+zero-callback statement excludes changes by external writers.
+
 ## Prepared verification
 
 Reuse independently checked full initial/pending/settled envelope texts, original
