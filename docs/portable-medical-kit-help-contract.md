@@ -51,10 +51,11 @@ changing service admission, timing, capacity, protection, saves or permissions.
    validation is added. Read-only/unsupported views must not gain action controls.
 6. Preserve saved/malformed source values; missing mode uses neutral unrecorded
    copy, as does any other unrecognized mode; never silently assign carried/worn.
-   Describe protection as remaining unchanged until completion, without implying
-   that hand-carried equipment provides worn-kit interception. No data is normalized by
+   Describe protection as depending on current position and condition, without
+   implying that hand-carried equipment provides worn-kit interception. No data is normalized by
    rendering the help. Actual bulk remains the existing row projection.
-7. Help occupies a full row in the wrapping equipment list. Test both app themes,
+7. Help and the kit-name button each occupy a full row in the wrapping equipment
+   list, preventing the name target from shrinking beside the bulk summary. Test both app themes,
    actual 1280/320px viewports, forced 14/28px text and expanded spacing. Check
    word reflow, keyboard focus/target visibility and computed text/focus contrast;
    long help may scroll vertically. No whole-Foundry or global AAA claim follows.
