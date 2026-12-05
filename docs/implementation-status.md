@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,842 tests plus source, installed
+GM/player regressions. The current source passes 2,930 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -470,3 +470,10 @@ strict matching, full-history verification, separate commit guards, the sixty-fo
 commit and total-text headroom. It has no native storage caller or command
 admission. Selection/adoption, v1 conversion, archive, routing and recovery remain
 separate gates; current alpha authority is unchanged.
+
+The [read-only verified native selector](campaign-command-selection-verification.md)
+now checks the separate v2 flag and recaptures used native dependencies after
+hashing. Eighty-eight new tests preserve the existing v1 adapters; twenty-two
+native zero-write windows and six held-hash scenarios distinguish deliberate
+injections, restored-value limits and a disclosed Setting timestamp change.
+It registers no caller/writer and performs no adoption or authority conversion.

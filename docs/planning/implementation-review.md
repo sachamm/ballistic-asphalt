@@ -2217,3 +2217,17 @@ cleanup. Harness review corrected adapted error literals before execution.
 Structural hash syntax remains distinct from verified service admission, and
 both remain separate from authenticated durable command admission, native storage,
 adoption/conversion, archival deduplication, recovery and human/AT acceptance.
+
+## Verified native campaign selection after hashing
+
+Engineering and semantic reviewers approved eighty-four cases/five full text
+literals before source and separately approved the implementation/extraction.
+Eighty-eight new tests plus ninety-eight existing v1 selector/writer tests pass.
+V2 tokens remain private and separate; complete digest verification and exact
+native recapture precede token issuance. The
+[native record](../campaign-command-selection-verification.md) distinguishes
+twenty-two zero-write windows from six held-hash windows containing five deliberate
+injected updates. Restored ownership values remain accepted, native role cycles
+replace User references and original-world cleanup discloses one Setting timestamp
+change. None of this supplies authenticated request admission, historical adoption,
+a native writer, CAS/fencing, durable recovery or human/AT acceptance.

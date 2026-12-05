@@ -1,5 +1,9 @@
 # Read-only verified campaign selection candidate
 
+Implementation and actual-archive observations are recorded in
+[verification](campaign-command-selection-verification.md). Native write/admission
+and authority gates remain open.
+
 This prepares native selection of the [identity-retaining command store](campaign-command-store-verification.md).
 It registers no caller or writer, initializes/adopts no data, admits no command,
 persists no controller choice and supplies no historical provenance. The caller
