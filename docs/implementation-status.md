@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,006 tests plus source, installed
+GM/player regressions. The current source passes 3,145 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -485,3 +485,11 @@ native scenarios cover hashing, drains, cancellation, uncertain responses and
 zero-write preflight refusals, with twenty-six paired reload states.
 It remains unregistered; authenticated admission, lifecycle/adoption, durable
 recovery, routing and authority conversion remain open.
+
+The [complete-request review screen](campaign-command-review-verification.md)
+now inspects either fixed public record kind, verifies full request history and
+guards asynchronous reads, rendering, focus and captured downloads. The 209 focused
+review checks and final archive's 105 zero-write windows, 26 exact downloads,
+32 layout cells and 224 focus observations include native clipping/readability
+corrections. Scoped contrast and independent review supply no human/AT or formal
+AAA certification. No writer, command admission or authority conversion is activated.

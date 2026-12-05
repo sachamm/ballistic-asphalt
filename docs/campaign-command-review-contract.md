@@ -1,5 +1,8 @@
 # Read-only complete-request review screen
 
+Implementation and scoped native evidence are recorded in the
+[verification record](campaign-command-review-verification.md).
+
 Extend the existing [campaign review screen](campaign-review-contract.md) to
 inspect the separate complete-request flag. This adds no command submission,
 writer, adoption, settlement, replay, resume or recovery-complete control. Candidate

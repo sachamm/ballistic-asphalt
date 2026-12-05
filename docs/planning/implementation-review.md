@@ -2246,3 +2246,18 @@ uncertain callbacks. Cleanup discloses one encounter Setting timestamp change.
 Local callback closure/verified expected text do not establish authenticated
 admission, administrative adoption, global quiescence, CAS/fencing, durable
 recovery or human/AT acceptance. No active campaign authority is converted.
+
+## Complete-request review and asynchronous context
+
+Engineering and accessibility reviewers approved the 71 read cases, 43 UI
+obligations and twelve context cells before source, then separately reviewed the
+implementation. Review found and corrected falsy verification rejection handling;
+eleven regressions ensure unsupported raw preservation and context-loss priority.
+Native inspection found and fixed nested-scroll clipping and narrow metadata
+label fragmentation. Independent review approved both scoped CSS changes and
+the prepared replay harness, including correction of an unnecessarily strict
+equal-label/value-width assertion. The [verification record](../campaign-command-review-verification.md)
+distinguishes retained diagnostics from the final 105-window/26-download replay,
+32 layout cells, 224 focus observations, four narrow-window probes and strict
+original-world cleanup. Public captured history remains separate from authenticated
+admission, active authority, recovery, human/AT evidence and AAA certification.
