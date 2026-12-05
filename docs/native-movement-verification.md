@@ -15,7 +15,9 @@ with movement-wall restrictions and no custom terrain derivation. It checks
 integer source/target positions, finite dimensions, native shape membership and
 a valid existing scene-level identity.
 
-Every native Region is excluded, including hidden or inert Regions. Native
+At this candidate, every native Region is excluded, including hidden or inert
+Regions. The [subsequent inert-Region increment](inert-regions-verification.md)
+relaxes that policy for checked annotations. Native
 recorded history, a started core combat involving this Token,
 paused/ongoing/pending movement and
 unsupported Token/action configuration also reject. These are new compatibility

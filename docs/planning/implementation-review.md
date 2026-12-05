@@ -1901,3 +1901,27 @@ own retained diagnostic. Fresh 5,600-sample performance evidence includes the ne
 queries in full Preview; old timings are not relabeled. Scoped cleanup is not a
 full Scene metadata or native descriptor audit. No full parity, rule-source,
 human/AT, privacy or recovery acceptance follows.
+
+## Inert annotation Region compatibility
+
+Independent motion and engineering review approved a narrow relaxation of the
+all-Region refusal: stock current-scene documents with no prepared/persisted
+behaviors, attachments or restrictions, null shape constraints and an empty Token
+attachment Set. Ordinary membership remains distinct. Instance method replacements
+refuse before invocation; global provider authenticity and later writes remain
+outside the assurance. Twenty-six new adapter tests bring the passing suite to
+2,162. Installed review confirms zero behavior loops add no checkpoint/effect,
+while native containment still changes. Restricted geometry is excluded because
+moving light sources can cause additional constraint work/writes.
+
+The [native record](../inert-regions-verification.md) distinguishes sixteen
+accepted annotation moves, six unsupported controls, both-client membership and
+sixteen owner-only reloads. Region DTOs remain unchanged. Fourteen separate
+Preview windows retain captured sources and expected graphics/status/pose, without
+separate per-window attempt/dice counters. The eight shared base cases are repeat
+controls. A missing-level restricted fixture remains an incomplete diagnostic;
+the corrected fixture passes. Targeted warm preparation adds 1,200 samples across
+0/10/100 annotation Regions; a separate standard run refreshes 5,600 samples.
+These are source-bound measurements, not isolated-cost or speedup evidence.
+Cleanup, package notices, raw metadata cases and absent broader guarantees retain
+their stated scope; full Region automation, parity, privacy and recovery stay open.

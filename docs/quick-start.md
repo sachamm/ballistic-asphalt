@@ -2,11 +2,12 @@
 
 Ordinary vehicle movement now checks Foundry's native wall/bounds constraints
 before spending allowance. This path requires the Token's scene to be viewed and
-uses the standard native `walk` action. Native Regions (including inert ones),
+uses the standard native `walk` action. Annotation Regions are allowed when they
+have no behaviors, attachments or restrictions. Other Region configurations,
 movement history/pending movement, started core combat involving this Token and
-unsupported Token configuration currently stop the action for GM review. System Drawing hazards
-remain supported. Shorten a constrained move or review the Token/scene setup
-before trying again.
+unsupported Token configuration stop the action for GM review. System Drawing
+hazards remain supported. Shorten a constrained move or review the Token/scene
+setup before trying again.
 
 Ballistic Asphalt is an independent Classic vehicle-combat implementation for
 Foundry v14. The first implementation supports a car duel and construction

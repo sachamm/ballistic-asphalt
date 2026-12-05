@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,136 tests plus source, installed
+GM/player regressions. The current source passes 2,162 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -305,8 +305,15 @@ full legal-action explanations, human/AT and complete cockpit gates stay open.
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
 substitutions are reproduced and blocked; clear controls, Preview, refreshed-wall
 changes, consecutive moves, inherited scalar/UI checks and fresh browser timings
-have bounded evidence. The first guard deliberately excludes all native Regions,
-history, this Token's started core combat, pending movement and unsupported
-Token contexts. Later hooks,
+have bounded evidence. The initial guard excluded all native Regions; the
+annotation-only relaxation below follows it. History, this Token's started core
+combat, pending movement and unsupported Token contexts still reject. Later hooks,
 post-allowance changes, other adapters, full geometry parity and recovery remain
 open; the new compatibility limits are explicit.
+
+[Inert annotation Regions](inert-regions-verification.md) now pass that native
+gate when prepared/stored behavior, attachment and restriction checks agree.
+Real entry/exit/crossing, both-client membership and owner reload observations,
+unsupported controls, Preview and fresh preparation/standard timings have bounded
+evidence. Native containment updates remain expected. Region automation, later
+write races, full source/keyboard/human/AT and recovery gates remain open.
