@@ -1,6 +1,7 @@
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
+import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
@@ -394,6 +395,7 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   verifyMovementScene(token,geometry,sceneInputReadSet);
   const plan=planVehicleMove(snapshot,payload);
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
+  verifyNativeTokenMovement(token,plan.tokenPatch);
   return {token,geometry,local,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,...plan};
 }
 export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
@@ -413,6 +415,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     verifyMoveParticipants(actor,prepared.participantReadSet);
     verifyOwnMovement(actor,prepared.ownInputReadSet);
     verifyMovementScene(prepared.token,prepared.geometry,prepared.sceneInputReadSet);
+    verifyNativeTokenMovement(prepared.token,prepared.tokenPatch);
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
     return result;
@@ -863,6 +866,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(initialMove)verifyMoveParticipants(actor,initialMove.participantReadSet);
   if(initialMove)verifyOwnMovement(actor,initialMove.ownInputReadSet);
   if(initialMove)verifyMovementScene(initialMove.token,initialMove.geometry,initialMove.sceneInputReadSet);
+  if(initialMove)verifyNativeTokenMovement(initialMove.token,initialMove.tokenPatch);
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=action==="move"?null:localState(actor,state);
@@ -899,6 +903,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyMoveParticipants(actor,participantReadSet);
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
+    verifyNativeTokenMovement(token,tokenPatch);
     await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);

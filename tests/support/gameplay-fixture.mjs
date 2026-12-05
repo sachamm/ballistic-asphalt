@@ -16,7 +16,7 @@ export function mergeValue(current,value){
 export function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
 export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
 export class Collection extends Array {
-  get contents(){return [...this];} get(id){return this.find(item=>item.id===id);}
+  get contents(){return [...this];} get size(){return this.length;} get(id){return this.find(item=>item.id===id);}
 }
 // Narrow doubles for the public stock Token scalar-cleaning API. Installed-core
 // equivalence is checked separately; these are not source-rule oracles.
@@ -32,6 +32,15 @@ export class AngleField {
 }
 const positionFields={x:new NumberField(),y:new NumberField(),rotation:new AngleField()};
 class TokenDocument {static schema={getField:key=>positionFields[key]};}
+// Native-boundary adapter: ordinary calls preserve their supplied path. Focused
+// tests inject explicit constraints; this stub is not evidence about Foundry.
+class Token {
+  constructor(document){this.document=document;this.scene=document.parent;}
+  createTerrainMovementPath(path){return path.map(point=>({...point}));}
+  constrainMovementPath(path){return this.constraint??[path.map(point=>({...point})),false];}
+  measureMovementPath(){return {cost:0};}
+  _getMovementCostFunction(){return cost=>cost;}
+}
 export class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
@@ -44,9 +53,13 @@ export class Document {
 }
 export function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
 export function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}
-export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,toObject(){return{x:this.x,y:this.y,rotation:this.rotation,width:this.width,height:this.height};},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,positionFields[path]?.clean(value)??value);return this;}};data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
+export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,elevation:0,depth:1,shape:4,level:"defaultLevel0000",_movementHistory:[],rendered:true,movementAction:"walk",movement:{state:"completed",pending:{waypoints:[]}},toObject(){return Object.fromEntries(["x","y","rotation","width","height","elevation","depth","shape","level","_movementHistory"].map(key=>[key,structuredClone(this[key])]));},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,positionFields[path]?.clean(value)??value);return this;}};data.object=new Token(data);data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 export async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
-export function command(action,actor,payload={}){return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);}
+export function command(action,actor,payload={}){
+  // The native movement adapter requires its synthetic scene to be viewed.
+  if(action==="move"&&!canvas.scene)canvas.scene=scene;
+  return execute({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(encounter()),...payload}},gm);
+}
 export async function retractableGuards(actor,{raised=true}={}) {
   const guards=[];
   for(const corner of ["front-left","front-right"]) {
@@ -74,12 +87,13 @@ export function roadDrawing(data) {
 
 export function resetGameplay(){
   documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
-  globalThis.foundry={data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
+  globalThis.foundry={canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
-  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection()};
+  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]])};
   scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
   scene.deleteEmbeddedDocuments=async(type,ids)=>{for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);};
-  globalThis.canvas={scene:null};globalThis.CONFIG={Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
+  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
   globalThis.fromUuid=async uuid=>documents.get(uuid);
   hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
   globalThis.ui={notifications:{error:()=>{}}};

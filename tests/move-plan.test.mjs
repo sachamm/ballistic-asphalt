@@ -62,7 +62,7 @@ test("a budget change during derived refresh cannot commit the earlier admitted 
 });
 
 test("movement geometry uses saved Token source rather than interpolated display properties",async()=>{
-  const {car,counter,payload}=await fixture(),source={x:counter.x,y:counter.y,width:counter.width,height:counter.height,rotation:counter.rotation};counter.toObject=()=>structuredClone(source);
+  const {car,counter,payload}=await fixture(),source=counter.toObject();counter.toObject=()=>structuredClone(source);
   Object.assign(counter,{x:800,y:800,rotation:90,width:1,height:2});
   const plan=await prepareVehicleMove(car,payload,gm);assert.deepEqual(plan.geometry.pose,{x:0.25,y:4.5,rotation:0});assert.equal(plan.geometry.width,0.5);assert.equal(plan.geometry.length,1);assert.deepEqual(plan.preview,{x:0.25,y:3.5,rotation:0});
   await command("move",car,payload);assert.equal(counter.x,0);assert.equal(counter.y,300);assert.equal(counter.rotation,0);
