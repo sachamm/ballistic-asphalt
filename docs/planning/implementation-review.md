@@ -1795,3 +1795,39 @@ state checks pass. The first harness's unsupported HTTP call and interrupted cle
 remain incomplete evidence, with a separate manual-removal/later-absence record.
 No held native race, network fault, storage immutability, fencing, privacy or
 production-recovery acceptance follows. Runtime archive bytes are unchanged.
+
+## Driver input intent and visible keyboard focus
+
+Independent accessibility and engineering review identified running-speed blank
+coercion and unfinished exit entries becoming automatic-placement intent. Both
+approved relevant-only numeric admission, explicit zero, genuinely blank paired
+automatic placement, retained unused drafts and quiet-error guards. The
+[recorded verification](../driver-input-verification.md) adds 27 focused tests;
+all 2,050 tests and required source/core checks pass. Actual keyboard captures
+cancel fixture request creation, establishing UI admission and payload formation
+without executing game commands or supplying source-rule outcomes.
+
+Visual review challenged an outline-width-only assertion. Native measurement
+found transparent initial focus. The inherited core transition is removed; a
+two-tone candidate then underwent stricter pixel and clearance checks. Its
+conservative raster deficits and fractional scroll clipping remain diagnostic
+evidence, not formal conformance failures. Larger bands exposed a measured label
+overlap; the final source adds gap and scroll buffers without lowering contrast
+or area thresholds. Existing resource tracks and checkbox flex behavior remain.
+
+Both reviewers approved final source/archive attribution and independently
+checked ninety focus pairs/180 PNG hashes, stable immediate/settled styles,
+strict clipping/label/neighbor clearance, forty-eight narrow error renders,
+twenty rejected input windows, twelve canceled payload controls, pace transitions
+and held action/close evidence. Forced-color remapping, programmatic keyboard-
+modality focus, temporary banner tabindex and measured-surface limitations remain
+explicit. The two-color palette is no general all-background or WCAG guarantee.
+
+The final ordinary 72-cell matrix and populated sixteen-cell/48-observation
+matrix have independent checks. Long magazine/link/seat/checkbox controls retain
+drafts and resource-column behavior without measured overflow or source changes.
+The new selector can stack formerly inline labels; this layout change is not
+hidden behind an unchanged-dimensions claim. Recorded restoration passes. Earlier
+incomplete cleanup and measurement harnesses, separate repair and superseded
+small-viewport evidence stay retained. Full sequential keyboard, AT/human rounds,
+complete P3, source conformance and durable recovery remain open.

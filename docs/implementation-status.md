@@ -275,3 +275,12 @@ new tests and native GM/owner old/new comparison retain both conflicts and valid
 prefix controls, exact reloads and restoration. Runtime bytes remain unchanged;
 sequential-read freshness, late writers, durable uncertainty and complete recovery
 remain open. The prototype is still excluded from gameplay.
+
+[Driver input intent and immediate focus](driver-input-verification.md) reject
+consumed unfinished running/exit numbers before saving or requesting actions,
+preserve genuine blank-pair automatic placement and retain unused drafts. The
+27 new tests, native canceled-request captures, held renders, narrow errors and
+ordinary/populated matrices have separate evidence. Pixel review exposed
+transparent initial focus and insufficient clearance; the final stronger two-tone
+rings and label gaps pass measured native/raster checks. Full sequential keyboard,
+human/AT, source conformance and recovery gates remain open.
