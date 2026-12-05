@@ -63,6 +63,14 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [paused public campaign snapshot](campaign-state-verification.md) now has a
+closed exact codec and native Journal storage/permission observations. An actual
+Actor owner cannot update the Journal configured for observer access through the
+tested authenticated request, while GM declaration and public readback work.
+This supports one proposed editing boundary, not active campaign authority,
+privacy, a trusted registry or a write barrier. Current Actor readers/writers
+remain unchanged.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

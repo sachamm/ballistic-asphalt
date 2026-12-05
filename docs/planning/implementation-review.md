@@ -2056,3 +2056,16 @@ baseline scopes, absent attempt instrumentation and source-projection versus
 full-plan characterization are explicit. Actor/work-history authority, overlap
 and duplicate detection, exact storage, conversion, UI and recovery remain open;
 no inventory source-fact count, status, denominator or profile is promoted.
+
+## Paused public campaign snapshot candidate
+
+Engineering and semantic review approved the exact record/codec after correcting
+negative-zero metadata normalization. Twenty tests bring the suite to 2,444.
+The [native record](../campaign-state-verification.md) retains one actual owner
+request and server error acknowledgment, complete unchanged Journal readback,
+allowed Actor/storage separation, GM declaration, four untouched unsupported
+raw records and sixteen paired-document reload frames. Configured ownership,
+public delivery, explicit creation versus admission, binding consistency and
+paused-data versus write-barrier limits stay distinct. No actual campaign
+registry/authority, source profile, migration, privacy, UI or recovery activation
+is promoted.

@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,424 tests plus source, installed
+GM/player regressions. The current source passes 2,444 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -381,3 +381,11 @@ checked positive credit and the ordinary planner's existing debit. Frozen
 ordinary cases and actual-archive Node/GM/owner component replay retain identical
 plans/error codes. It adds no current campaign activation, schema conversion,
 global currency policy or Mechanic workflow; those integration gates stay open.
+
+The [paused public campaign snapshot candidate](campaign-state-verification.md)
+now admits explicit exact records without default filling or silent raw-text
+normalization. Native socket request/acknowledgment evidence confirms the tested
+Journal edit denial for an Actor owner, alongside GM updates, storage separation
+and preserved unknown records. A trusted registry, live authority routing,
+authenticated work history, admission/recovery and accessible projections remain
+open; no current Actor or campaign command is converted.
