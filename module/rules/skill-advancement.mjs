@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Candidate ordinary settlement planner. No command, model or sheet imports it.
 import {SKILLS} from "./characters.mjs";
-export const ADVANCEMENT_DOMAIN=Object.freeze({version:1,maxMoneyDigits:38,maxMoneyDecimals:18,maxMoneyComponent:"9223372036854775807"});
-const maximum=BigInt(ADVANCEMENT_DOMAIN.maxMoneyComponent),skills=new Set(Object.keys(SKILLS));
+import {DOLLAR_TEXT_DOMAIN,DollarTextRejection,admitDollarText,subtractDollarText} from "./dollar-text.mjs";
+export const ADVANCEMENT_DOMAIN=Object.freeze({version:1,maxMoneyDigits:DOLLAR_TEXT_DOMAIN.maxDigits,maxMoneyDecimals:DOLLAR_TEXT_DOMAIN.maxDecimals,maxMoneyComponent:DOLLAR_TEXT_DOMAIN.maxComponent});
+const skills=new Set(Object.keys(SKILLS));
 export class AdvancementRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
@@ -19,21 +20,13 @@ function count(value,min=0) {
   if(!Number.isSafeInteger(value)||Object.is(value,-0)||value<min)fail("advancement-number","A supported whole-count advancement value is required.");
   return value;
 }
-function gcd(a,b){while(b){const remainder=a%b;a=b;b=remainder;}return a;}
-function money(text) {
-  if(typeof text!=="string"||text.length>40||!/^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$/.test(text))fail("advancement-money","Use canonical nonnegative plain dollar text.");
-  const [whole,fraction=""]=text.split(".");
-  if(whole.length+fraction.length>ADVANCEMENT_DOMAIN.maxMoneyDigits||fraction.length>ADVANCEMENT_DOMAIN.maxMoneyDecimals)fail("advancement-money","The dollar text exceeds this planner's representation bounds.");
-  const coefficient=BigInt(whole+fraction),scale=10n**BigInt(fraction.length),common=gcd(coefficient,scale);
-  if(coefficient/common>maximum||scale/common>maximum)fail("advancement-money","The exact dollar value exceeds this planner's reduced-component bounds.");
-  return {coefficient,scale,decimals:fraction.length};
-}
-function moneyAfter(balance,dollars) {
-  const coefficient=balance.coefficient-BigInt(dollars)*balance.scale;
-  if(coefficient<0n)fail("insufficient-acquisition-funds","New skill acquisition requires an outstanding $1,000 payment.");
-  if(!balance.decimals)return coefficient.toString();
-  const text=coefficient.toString().padStart(balance.decimals+1,"0"),whole=text.slice(0,-balance.decimals),fraction=text.slice(-balance.decimals).replace(/0+$/,"");
-  return fraction?`${whole}.${fraction}`:whole;
+function moneyAfter(text,learning) {
+  try{admitDollarText(text);return learning?subtractDollarText(text,"1000"):text;}
+  catch(error){
+    if(!(error instanceof DollarTextRejection))throw error;
+    if(error.code==="dollar-text-negative")fail("insufficient-acquisition-funds","New skill acquisition requires an outstanding $1,000 payment.");
+    fail("advancement-money",error.message);
+  }
 }
 function trainingCopy(value) {
   if(value===null)return null;
@@ -64,7 +57,7 @@ export function planPointAdvancement(input) {
   if(value.specificSpent>value.specific)fail("insufficient-specific","The chosen matching-point allocation exceeds the balance.");
   // Avoid even a transient unsafe Number sum at the representation boundary.
   if(BigInt(value.generalSpent)+BigInt(value.specificSpent)!==BigInt(points))fail("incorrect-point-total","Choose eligible points equal to this level's cost.");
-  const balance=money(value.fundsDollars),fundsDollars=learning?moneyAfter(balance,1000):value.fundsDollars;
+  const fundsDollars=moneyAfter(value.fundsDollars,learning);
   const before=Object.freeze({level:value.level,general:value.general,specific:value.specific,fundsDollars:value.fundsDollars,availableMonths:value.availableMonths,training});
   const after=Object.freeze({level,general:value.general-value.generalSpent,specific:value.specific-value.specificSpent,fundsDollars,availableMonths:value.availableMonths,training:learning?Object.freeze({...training,status:"consumed",money:"settled",points:"settled"}):null});
   const costs=Object.freeze({general:value.generalSpent,specific:value.specificSpent,points,acquisitionDollars:learning?"1000":"0",completedTrainingMonths:learning?3:0});
