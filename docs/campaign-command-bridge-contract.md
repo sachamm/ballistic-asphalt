@@ -1,5 +1,8 @@
 # Explicit native campaign request bridge candidate
 
+Implementation and actual server-hook observations are recorded in
+[verification](campaign-command-bridge-verification.md).
+
 Task #44 is a bounded child of P2 tracking #35. Connect a deliberately attached
 candidate to Foundry's native `createChatMessage(message, options, userId)` hook
 and the checked coordinator. Importing the module and ordinary system startup
