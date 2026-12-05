@@ -1706,3 +1706,16 @@ contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
 cases, searchlights and universal-turret elevation retain separate implementation
 obligations. These numeric checks certify none of those workflows or a complete
 catalogue/profile. Source inventory status and denominator remain unchanged.
+
+## Seat and door advance help
+
+Original Classic pp45 and 59 support the existing one-second normal boarding,
+separate door operation, five-second harnessed entry, three-second harnessed exit,
+and conditional individual impact-seat reduction. Both independent reviewers
+checked the original rendered pages. The [prepared UI contract](safety-seat-help-contract.md)
+distinguishes those numeric mechanics from current application admission and
+pending-action restrictions. Exit reads saved harness state; the entry checkbox
+alone grants no protection, and configured pre-seated crew remain supported.
+The [native UI record](safety-seat-help-verification.md) verifies advance help,
+associations, visibility and canceled request routing, without changing or
+certifying the timed service. No source mapping or certified profile is promoted.

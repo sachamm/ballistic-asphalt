@@ -2384,3 +2384,23 @@ fields per client. Artifact review identified one CRLF newline in the captured
 worktree fixture relative to Git/source-ZIP LF bytes; both identities and normalized
 equality are disclosed. No numeric defect or production change follows. Complete
 equipment operations, saved gameplay, UI and human/AT gates remain separate.
+
+## Safety-seat advance help and checkbox visibility
+
+Engineering and accessibility reviewers independently checked original Classic
+pp45/59 and approved the timing/protection/admission wording before source.
+They reviewed static help associations, native semantics and the narrow notes
+diagnostic. The first complete passing archive excluded the Core checkbox glyph
+from contrast analysis; screenshot review found the dark unchecked square hard
+to see. Both reviewers required and approved a scoped visibility policy before CSS.
+
+Review corrected the forced-color cascade, font scaling and minimum box size.
+Prepared harness review added system-color references, visible focused-state
+equality and independent media restoration. A hidden unchecked pseudo-color
+comparison stopped postprocessing without a visible defect; both reviewers
+verified the preserved diagnostic and approved the corrected absence check.
+The [fresh evidence](../safety-seat-help-verification.md) binds that checker and
+records 32 layout cells, eight notes replacements, eight canceled GM/owner
+requests, actual observer restrictions and 64 synthetic appearance states.
+Computed contrast, emulated forced colors and strict unchanged world baselines
+remain distinct from timed gameplay, global AAA and human/AT acceptance.

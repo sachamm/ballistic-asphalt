@@ -57,6 +57,14 @@ projected-spike damage scope and a retained fixture newline distinction are expl
 This adds no production mechanic or inventory promotion; weapon operations,
 unsupported grenade launchers and full catalogue/source conformance remain open.
 
+The [seat/door advance help](safety-seat-help-verification.md) now explains existing
+timing, harness protection and pending-action limits before activation. The native
+checkbox has a visible frame/check and forced-color focus. Exact-archive checks
+pass 32 layout cells, eight notes replacements, eight canceled GM/owner requests
+and 64 separately labeled synthetic appearance states, with strict world cleanup.
+Timed boarding, the complete cockpit and human/AT acceptance remain open; issue #11
+and all source inventory gates remain open.
+
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)
 now has independent bounded source/design review and frozen preimplementation
