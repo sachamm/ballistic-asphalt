@@ -63,8 +63,8 @@ function capture(declaredChoice) {
   const selection=Object.freeze({worldId:context.worldId,namespaceId:choice.namespaceId,controllerUserUuid:context.controller.uuid,storageUserUuid:storage.uuid,sourceText:text,store,current:viewUserStore(store,binding)});
   return {selection,snapshot:{choice,game,socket:context.socket,controller:context.controller.ref,storage,actors,users:usedUsers,text,signature}};
 }
-function equalSnapshot(a,b) {
-  return a.game===b.game&&a.socket===b.socket&&a.controller===b.controller&&a.storage===b.storage&&a.text===b.text&&a.signature===b.signature&&a.actors.length===b.actors.length&&a.actors.every((row,i)=>row.ref===b.actors[i].ref)&&a.users.length===b.users.length&&a.users.every((row,i)=>row.ref===b.users[i].ref);
+function equalDependencies(a,b) {
+  return a.game===b.game&&a.socket===b.socket&&a.controller===b.controller&&a.storage===b.storage&&a.signature===b.signature&&a.actors.length===b.actors.length&&a.actors.every((row,i)=>row.ref===b.actors[i].ref)&&a.users.length===b.users.length&&a.users.every((row,i)=>row.ref===b.users[i].ref);
 }
 export function selectPausedUserStore(choice) {
   const {selection,snapshot}=capture(choice);selections.set(selection,snapshot);return selection;
@@ -72,5 +72,12 @@ export function selectPausedUserStore(choice) {
 export function assertUserStoreSelectionCurrent(selection) {
   const previous=selections.get(selection);if(!previous)fail("user-selection-token","Only the locally retained original selection can be checked.");
   let next;try{next=capture(previous.choice).snapshot;}catch{fail("user-selection-stale","The selected store context or records are no longer supported; select again.");}
-  if(!equalSnapshot(previous,next))fail("user-selection-stale","An observed selection dependency changed; select again.");return selection;
+  if(previous.text!==next.text||!equalDependencies(previous,next))fail("user-selection-stale","An observed selection dependency changed; select again.");return selection;
+}
+// Expected readset advancement only: this cannot authenticate who wrote bytes.
+export function advanceUserStoreSelection(selection,expectedText) {
+  const previous=selections.get(selection);if(!previous)fail("user-selection-token","Only the locally retained original selection can be advanced.");
+  let next;try{next=capture(previous.choice);}catch{fail("user-selection-stale","The selected store context or records are no longer supported.");}
+  if(typeof expectedText!=="string"||next.snapshot.text!==expectedText||!equalDependencies(previous,next.snapshot))fail("user-selection-stale","The expected text or another selected dependency differs.");
+  selections.set(next.selection,next.snapshot);return next.selection;
 }
