@@ -78,6 +78,13 @@ history. Native storage does not establish actual work, trusted selection or
 status settlement. It remains separate from the resource snapshot and any active
 action ledger; no revision or paused label supplies a write fence.
 
+The [paused settlement chain](campaign-settlement-verification.md) now links
+declared work and exact resources to retained intent/receipts in one canonical
+Journal text. Native cancellation, post-response exception and both-client reload
+retain distinct observed outcomes. The fixed candidate reconstructs its history
+before returning a match; it supplies no authenticated registry, current authority,
+CAS, private storage or old-writer barrier. Existing Actor services remain active.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

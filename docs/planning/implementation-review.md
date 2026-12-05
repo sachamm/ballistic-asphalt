@@ -2083,3 +2083,18 @@ raw-history preservation and original-world cleanup, plus prior snapshot and
 configured-permission regressions on the exact archive. Issuer metadata, actual
 chronology, source eligibility, trusted selection, settlement transitions,
 cross-writer atomicity and durable recovery remain separate open obligations.
+
+## Paused settlement intent and receipt chain
+
+Engineering and semantic review approved the literal initial/pending/committed
+fixtures and sixteen operation / nine chain boundaries before implementation.
+Both approved source; independent checks retain exact typed-plan admission,
+full-chain validation before matching, safe revisions, four-stage capacity and
+unrelated-pending preservation. Thirty-two new tests bring the suite to 2,503.
+The [actual-archive record](../campaign-settlement-verification.md) covers eight
+cross-engine component vectors, three separate Journal scenarios, thirty-two
+reload frames, three exact refused raw records and complete cleanup, with prior
+snapshot/work regressions retained. Post-response synthetic exception is distinct
+from actual lost acknowledgment; one complete payload is distinct from CAS,
+disk durability, all-writer fencing or production recovery. Public declared
+history, current Actor authority and remaining source/UI/AT gates stay explicit.

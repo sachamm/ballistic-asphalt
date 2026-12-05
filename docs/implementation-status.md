@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,471 tests plus source, installed
+GM/player regressions. The current source passes 2,503 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -397,3 +397,10 @@ agree across Node/GM/owner; native Journal storage and raw preservation pass.
 Declared labels remain unverified. Trusted selection, authenticated actual work,
 status settlement, command admission, writer fencing and accessible recovery
 remain open; existing alpha authority is unchanged.
+
+The [paused settlement chain](campaign-settlement-verification.md) now records
+Mechanic intent before its resource effect, retains the linked receipt and
+recognizes matching retries after reload. Native cancellation and an exception
+after native update fulfillment preserve distinct inspection outcomes. This is
+one public Journal candidate, without active authority, requester authentication,
+writer fencing, conversion, production recovery or UI acceptance.
