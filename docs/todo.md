@@ -1,5 +1,9 @@
 # Active TODO list
 
+<!-- github-backlog-index -->
+GitHub issues now track ownership and execution status. The [linked issue index](../.github/BACKLOG_ISSUES.md) maps these original entries to their issues, including any work owned by a related repository. Original scope, completion evidence and generated inventories are preserved below; use the linked issue before creating another task.
+<!-- /github-backlog-index -->
+
 Updated December 3, 2026. The [roadmap](roadmap.md) records delivered milestones;
 this checklist tracks remaining work. Complete items after implementing and
 checking their behavior. The installed 0.1.1 candidate is separate from this branch.

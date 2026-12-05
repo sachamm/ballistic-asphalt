@@ -1,0 +1,665 @@
+{
+  "schemaVersion": 1,
+  "issues": [
+    {
+      "id": "3002f60082ba4625eabd",
+      "title": "Audit remaining Classic equipment and gate special actions",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 9,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/9",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 34,
+          "end": 35,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Classic data coverage",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L34-L35"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "98888eaf59853af91479",
+      "title": "Track mixed grenade ammunition in exact load order and resolve each round's effect as part of the remaining equipment work",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 10,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/10",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 38,
+          "end": 39,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Classic data coverage",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L38-L39"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "c56c40647fb738ee6900",
+      "title": "Complete linked equipment, aiming aids and their crew/weapon assignments, dependency destruction, wheel protection, roll cages, seats and aerodynamic aids",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 11,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/11",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 40,
+          "end": 41,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Classic data coverage",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L40-L41"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "66af4b885ccd3b9a706f",
+      "title": "Complete advanced maneuvers, jumping/falling, terrain and obstacles with sourced rules, deterministic checks and scene controls",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 12,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/12",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 79,
+          "end": 80,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L79-L80"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "9e400679659f5a7105e6",
+      "title": "Add terrain-region detection and the remaining water, ditch, debris and obstacle workflows; road-condition selection does not cover these",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 13,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/13",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 91,
+          "end": 92,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L91-L92"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "06ae1d23fac8ff8855e8",
+      "title": "Finish cycle/trike handling, damage, sidecars and firing arcs; construction support alone does not establish complete gameplay support",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 14,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/14",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 93,
+          "end": 94,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L93-L94"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "0f30997782f904ae0635",
+      "title": "Implement pedestrians, personal equipment, grenades and associated skills",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 15,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/15",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 99,
+          "end": 99,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L99-L99"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "4be3af9b320467af5aa6",
+      "title": "Complete carried/medical gear, blades and grenade flight/fuses; ordinary firearms and body armor do not cover these",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 16,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/16",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 110,
+          "end": 111,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L110-L111"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "69075e1154df446709d0",
+      "title": "Complete explosive/status grenade payloads, moving-vehicle throws, in-flight solid-object history, retrieval and launcher ammunition/load order",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 17,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/17",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 118,
+          "end": 119,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L118-L119"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "daa845e15a8b4292dbfb",
+      "title": "Finish concussion/flash/irritant/foam payloads, exposed riders and grenade interactions with buildings and other destructible scene objects",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 18,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/18",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 122,
+          "end": 123,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L122-L123"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "867941d62796367dcac2",
+      "title": "Connect automatic payload exposure before exposing the remaining status grenades; live-test the new saved-effect controls and clocks",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 19,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/19",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 128,
+          "end": 129,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L128-L129"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "49cd3053ab015b627897",
+      "title": "Add backpacks and vests, remaining gas/vision gear and tripod workflows",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 20,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/20",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 136,
+          "end": 136,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L136-L136"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "dc542e7ce44d03e99c8b",
+      "title": "Complete grenade/mine burst interactions and multi-person area sweeps with defender casualty selection; direct projectile bursts do not complete these",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 21,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/21",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 161,
+          "end": 162,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L161-L162"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "6e352d27939274c4a947",
+      "title": "Extend collision geometry and conforming movement beyond GM positioning",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 22,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/22",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 180,
+          "end": 180,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L180-L180"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "89e0e765bf573327a978",
+      "title": "Extend paid modifications to remaining accessories, armor and other part categories after verifying their installation procedures and original profiles",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 23,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/23",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 185,
+          "end": 186,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Remaining Classic workflows",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L185-L186"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "ede8f24097181d90b3dd",
+      "title": "Finish the remaining reference acquisitions, including original Pocket Box, first Compendium, exact Crash City, Boat Wars, Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 24,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/24",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 198,
+          "end": 200,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L198-L200"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "b565b070df990aa47e5f",
+      "title": "Audit acquired scans for completeness and printed/PDF page mappings; verify numeric data and filtering decisions against rendered pages before implementation",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 25,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/25",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 207,
+          "end": 208,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L207-L208"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "d161127cad419eec7e25",
+      "title": "Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then audit the other owned supplements for additional mechanics and equipment",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 26,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/26",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 209,
+          "end": 211,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L209-L211"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "a84ad8d29ce8d4587530",
+      "title": "Add data from all classic sourcebooks, publication by publication: neutral AI-assisted names, independently written descriptions, verified fields, original examples/art, page references, errata decisions and focused tests",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 27,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/27",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 212,
+          "end": 215,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L212-L215"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "2ca9c28fe180f177fc77",
+      "title": "Cover trucks/trailers, gasoline engines/racing, boats, hovercraft, aircraft, military vehicles and other sourcebook families after implementing their rules",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 28,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/28",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 216,
+          "end": 217,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L216-L217"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "b7dce9bea0b4a609b79a",
+      "title": "Audit guides, atlases, scenarios and magazines for unique mechanics",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 29,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/29",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 218,
+          "end": 220,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "All classic sourcebooks",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L218-L220"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "7f8b331286ad242d8351",
+      "title": "Finish browser firing checks for the remaining new weapon families before preparing a release candidate",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 30,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/30",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 231,
+          "end": 232,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Verification and release follow-up",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L231-L232"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "f5ad6af153c8fa650f99",
+      "title": "Verify supported saved-data upgrades using disposable worlds",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 31,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/31",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 233,
+          "end": 233,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Verification and release follow-up",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L233-L233"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "9a9579e6af325e364a92",
+      "title": "Prepare hosting/update channels and release automation when requested, following the release policy",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 32,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/32",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/todo.md",
+          "start": 237,
+          "end": 238,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Verification and release follow-up",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L237-L238"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "ec33f579afe47f4c574c",
+      "title": "P0 Baseline and architecture completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 33,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/33",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 12,
+          "end": 12,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L12-L12"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "616ecd4381e4f96418d9",
+      "title": "P1 Inventory and profiles completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 34,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/34",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 13,
+          "end": 13,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L13-L13"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "d856eb460c90d89725ae",
+      "title": "P2 Command recovery completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 35,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/35",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 14,
+          "end": 14,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L14-L14"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "3ac071329a6c81108a38",
+      "title": "P3 Accessible cockpit completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 36,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/36",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 15,
+          "end": 15,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L15-L15"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "8fdaf6f5e2322c3fadef",
+      "title": "P4 Complete Classic completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 37,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/37",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 16,
+          "end": 16,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L16-L16"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "99e3802199883823395c",
+      "title": "P5 Designer/catalogue completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 38,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/38",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 17,
+          "end": 17,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L17-L17"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "dd8b2e4c8c2e74f6d4cf",
+      "title": "P6 Compendium/catalogues completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 39,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/39",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 18,
+          "end": 18,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L18-L18"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "f0960afa2f9b7a3e4276",
+      "title": "P7 Families/bibliography completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 40,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/40",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 19,
+          "end": 19,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L19-L19"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    },
+    {
+      "id": "62d2834c77448cfe60f3",
+      "title": "P8 Verification/release completion gates",
+      "repository": "sachamm/ballistic-asphalt",
+      "issue": 41,
+      "url": "https://github.com/sachamm/ballistic-asphalt/issues/41",
+      "sources": [
+        {
+          "project": "ballistic-asphalt",
+          "file": "docs/implementation-status.md",
+          "start": 20,
+          "end": 20,
+          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
+          "section": "Reviewed implementation plan",
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/implementation-status.md#L20-L20"
+        }
+      ],
+      "aliases": [],
+      "unmergedSource": false
+    }
+  ]
+}
