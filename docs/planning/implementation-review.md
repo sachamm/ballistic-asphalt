@@ -2202,3 +2202,18 @@ retains thirty-five agreeing Node/GM/owner vectors, zero observed native writes
 and strict twenty-field original-world comparisons in both clients. The declared
 binding remains separate from authenticated admission, new-version persistence,
 writer activation, historical provenance, recovery and human/AT acceptance.
+
+## Identity-retaining campaign command store
+
+Engineering and semantic reviewers approved the versioned contract and frozen
+fixtures before implementation, then approved source separately. Sixty-one cases,
+three full canonical texts and seventy independent hashes cover immutable original
+preconditions, separate commit guards, store-wide bare-ID collisions, total-envelope
+headroom and the sixty-fourth action. Sixty-four focused tests and independent
+rehashed-order/held-commit mutation probes pass. The
+[native record](../campaign-command-store-verification.md) retains thirty-one
+Node/GM/owner component vectors, zero measured writes and strict original-world
+cleanup. Harness review corrected adapted error literals before execution.
+Structural hash syntax remains distinct from verified service admission, and
+both remain separate from authenticated durable command admission, native storage,
+adoption/conversion, archival deduplication, recovery and human/AT acceptance.

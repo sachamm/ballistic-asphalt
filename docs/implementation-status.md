@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,778 tests plus source, installed
+GM/player regressions. The current source passes 2,842 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -462,3 +462,11 @@ retained matching and domain-separated hashing. Sixty-one new tests and thirty-f
 Node/GM/owner component vectors pass without native writes. This has no registered
 caller or authentication; separately versioned persistence, admission, routing,
 adoption and recovery gates remain open.
+
+The [identity-retaining command store](campaign-command-store-verification.md)
+now pairs complete original requests and verified digests with the bounded
+settlement chain. Sixty-four new tests and thirty-one Node/GM/owner vectors cover
+strict matching, full-history verification, separate commit guards, the sixty-fourth
+commit and total-text headroom. It has no native storage caller or command
+admission. Selection/adoption, v1 conversion, archive, routing and recovery remain
+separate gates; current alpha authority is unchanged.

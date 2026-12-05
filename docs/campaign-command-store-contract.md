@@ -1,5 +1,9 @@
 # Identity-retaining campaign command store candidate
 
+The separately reviewed implementation and actual-archive component checks are
+recorded in [verification](campaign-command-store-verification.md). Native
+admission and persistence integration remain open.
+
 This prepares a separately versioned, public/paused data candidate around the
 existing User-store settlement engine. It registers no writer, selector, Chat
 handler or UI. Version-one readers/writers keep their current contract and refuse
@@ -11,14 +15,14 @@ authority conversion, adoption, safe handoff and recovery remain separate gates.
 The exact envelope is `{version:2, kind, store, requests}` with kind
 `public-campaign-command-store-candidate`. `store` is the complete existing v1
 User-store value, admitted against explicit world/namespace/storage-User context.
-Its entries, settlement derivation, globally unique bare action IDs, one-pending
+Its entries, settlement derivation, store-wide unique bare action IDs, one-pending
 limit and maximum sixteen Actors/four stages each remain unchanged. `requests`
 is a dense ordinary array of at most sixty-four own-data records containing
 exactly `{binding, digest}`. Binding uses the complete canonical request contract;
 digest is the domain-separated `sha256-v1:` value, recomputed before verified
 admission. Caller-supplied hashes never replace canonical equality or rehashing.
 
-This candidate preserves v1's stricter global bare-ID collision policy across
+This candidate preserves v1's stricter store-wide bare-ID collision policy across
 Actors and requesters. It does not activate requester-scoped collisions merely
 because the logical request codec permits distinct keys. Each retained request
 maps one-to-one to an existing pending intent or receipt, with all five nested
