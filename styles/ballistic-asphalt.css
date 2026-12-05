@@ -86,7 +86,8 @@
 .ballistic-asphalt .ba-list li[data-equipment-link] > .ba-item { flex-basis: 100%; }
 .ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment,.ballistic-asphalt .ba-link-issue { flex: 1 1 100%; min-width: 0; }
 .ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment { display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; }
-.ballistic-asphalt .ba-link-config:empty { display: none; }
+.ballistic-asphalt fieldset.ba-link-config { min-inline-size: 0; }
+.ballistic-asphalt .ba-link-config legend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .ballistic-asphalt .ba-link-config button,.ballistic-asphalt .ba-linked-deployment button { max-width: 100%; }
 .ballistic-asphalt .ba-kit-change { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; justify-items: start; }
 .ballistic-asphalt .ba-kit-change p { margin: 0; }
