@@ -1,5 +1,11 @@
 # Public recovery write-barrier audit
 
+The later [native supplied-ID creation audit](native-creation-audit.md) separates
+root JournalEntry replacement, embedded single-entry/batch behavior, two-GM
+client overlap and parent replacement. Supplied IDs do not add a universal
+create-once or retained-history guarantee. Its exact topology and fault limits
+remain separate from the update/batch observations below.
+
 December 4, 2026, Foundry 14.370. This bounded API/storage investigation follows
 the [persisted receipt experiment](receipt-storage-experiment.md); it does not
 activate that experiment or complete P2. The source checkout is

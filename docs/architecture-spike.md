@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [native creation audit](native-creation-audit.md) rules out using supplied
+root JournalEntry IDs alone for create-once storage. Embedded single-entry guard
+observations remain conditional on call topology and parent lifetime: same-batch
+duplicates and parent replacement lose distinct/history assumptions. Preserve
+these constraints before selecting a recovery journal or creation receipt path.
+
 The [command-intent binding experiment](command-intent-experiment.md) copies
 inert command data before asynchronous hashing and compares exact canonical
 content within requester/world/encounter namespaces. It remains outside runtime.

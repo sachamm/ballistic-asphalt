@@ -1745,3 +1745,24 @@ real dependency capture, action execution, persistent duplicate suppression,
 immutable storage, write fencing, handoff/recovery, privacy, complete version
 semantics and full plan acceptance. Keep the candidate outside runtime until
 those production contracts and tests exist.
+
+## Native supplied-ID creation boundaries
+
+Independent engineering and motion reviewers inspected all three task harnesses,
+raw records, clean logs and restoration assertions in the
+[native creation audit](../native-creation-audit.md). Root JournalEntry creation
+can replace an existing ID. Tested embedded single-entry duplicates reject, but
+fresh duplicate IDs within one batch return two entries with one saved child.
+Deletion permits reuse; replacing the root parent empties its exposed page
+collection and permits the former page ID to be created again. No physical
+sublevel purge claim follows.
+
+The final probe uses two distinct authenticated role-4 users and holds both
+original client `_preCreate` methods after their non-false results, before
+release. Later hooks and checks still follow. Reviewers retain the distinction from
+simultaneous server critical-section execution and the immediate empty-parent
+snapshot from the later serialized replacement object. Cleanup comparisons
+retain their recorded scope, including User IDs/names/roles rather than complete
+User/credential equality. The earlier single-create cancellation wrapper does
+not establish native null/array semantics. These observations constrain future
+storage design without selecting production recovery or closing P0/P1/P2.

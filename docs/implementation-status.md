@@ -260,3 +260,10 @@ Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated
 users and test doubles do not supply those results. Automated checks may improve
 the implementation while these evidence gates remain open.
+
+The [native supplied-ID creation audit](native-creation-audit.md) distinguishes
+root replacement from embedded single-entry rejection, duplicate IDs in one
+batch and reuse after deletion or parent replacement. Three isolated probes,
+including two authenticated GM users, have independent artifact review. Client
+overlap does not prove server critical-section concurrency. No production store,
+immutable history, durable deduplication or recovery guarantee is selected.
