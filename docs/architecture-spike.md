@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [exact quantity experiment](exact-quantity-experiment.md) evaluates a bounded
+versioned rational/unit record outside runtime. Literal boundary/round-trip tests,
+warm Node batch measurements and transient browser checks support retaining it
+as a candidate. Source-wide precision, per-procedure rounding, registry selection
+and legacy conversion remain open; existing Number-backed data is unchanged.
+
 The subsequent [write-barrier investigation](recovery-write-barriers.md) traces
 the installed public update path and tests stale payloads plus batch preflight.
 Database serialization is not an expected-state comparison; tested cancellation

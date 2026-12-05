@@ -1670,3 +1670,29 @@ values remain reported without an isolated-cost or speedup conclusion.
 Normalized equality does not add canonical scene-document identity/revisions,
 full hazard/control dependencies, native constraints, ABA/during-write fencing,
 atomicity, privacy, recovery, source conformance or complete plan/UX acceptance.
+
+## Bounded exact quantity representation candidate
+
+Independent engineering and motion review clarified constructor grammar/digit
+limits, raw versus canonical bounds, symmetric numerator range, return types,
+frozen data descriptors and cross-unit equality before implementation. Both then
+approved the isolated candidate and its 84 literal boundary/round-trip cases;
+all 1,903 tests pass. The motion reviewer rechecked the exact Classic source and
+page-19 positive scalar example before implementation. It establishes the chosen
+numeric relationship only, without global rounding or fractional mass-band rules.
+
+The [recorded experiment](../exact-quantity-experiment.md) pins source `18d5043`,
+326 source entries / 305 files and byte-identical 102-file runtime output. Both
+reviewers replayed five complete component cases and recomputed 1,000 measured
+batch ranks/fingerprints/hashes. Samples are 1,000-iteration warm Node batches,
+not individual-call percentiles or a game-action budget. The precommit dirty
+preflight at HEAD `2f5a33b` remains explicitly incomplete, distinct from the
+healthy `18d5043` measurement.
+
+Both reviewers checked 28 transient browser result rows and unchanged captured
+Actor/current-Scene/encounter/pause/selection snapshots, with no page errors. The
+candidate's exact data-URL bytes are source-bound; the optional probe declares
+the existing runtime identity rather than freshly fingerprinting served files.
+This supplies no installed integration, persistence behavior, universal registry,
+legacy conversion, source-wide precision or complete procedure/profile credit.
+Keep the candidate outside runtime pending source-specific evaluation.

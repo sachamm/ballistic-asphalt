@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,819 tests plus source, installed
+GM/player regressions. The current source passes 1,903 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -233,6 +233,13 @@ have separate evidence. Native chat-cleanup failure and corrected task-harness
 sequencing remain recorded. Higher full-preview p95 is reported without an
 isolated-cost or speedup claim. Identity/revisions, full hazard/control read sets,
 during-write races and complete gates remain open.
+
+The [exact quantity representation experiment](exact-quantity-experiment.md)
+adds a bounded canonical rational/unit candidate outside runtime. Its 84 focused
+cases distinguish constructor/import policy from source legality and keep rounding
+explicit. Clean-source warm Node batches and transient browser checks have
+separate records. Runtime bytes remain identical; no legacy conversion, universal
+registry, source-precision or complete-procedure claim follows.
 
 Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated
