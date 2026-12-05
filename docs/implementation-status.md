@@ -40,6 +40,12 @@ frozen source/policy cases and actual-archive Node/GM/owner component replay.
 The unused packaged module returns immutable chosen costs/state without changing
 the existing campaign workflow. Authority/training provenance, saved settlement,
 legacy conversion, accessible UI and recovery remain separate integration work.
+
+The separate [Mechanic full-time stage contract](mechanic-stage-contract-review.md)
+now has bounded source/design approval and frozen preimplementation expectations.
+Its net-income and learning settlement remains distinct from ordinary points and
+continuing employment. Runtime, authenticated work/payment history, numeric and
+recovery gates remain open; no inventory status or denominator changes.
 The independently reviewed reconciliation extends selected source facts in 26
 existing records. Four former dangling IDs are
 aliases to existing records; four are now typed open source/workflow obligations.

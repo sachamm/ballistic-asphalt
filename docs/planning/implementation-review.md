@@ -2021,3 +2021,14 @@ supervisor process/file-order evidence supports the controlled restart claim;
 the native harness alone records two phases. No real campaign schema, source
 profile, authority, private storage, crash atomicity, barrier/fencing, human/AT or
 production recovery gate is promoted.
+
+## Completed Mechanic learning stage contract
+
+Final independent source review checked original Classic pages 38, 39, 41 and 42
+against the selected PDF checksum. The [bounded review](../mechanic-stage-contract-review.md)
+freezes four additional-period/rate/derived-total rows before a new planner.
+Engineering/semantic review also checks four cash outcomes and eighteen separate
+application review contexts. Completion-time income, actual-interval attestation,
+net-expense accounting and representation limits remain application policy;
+creation and continuing +3 employment remain distinct obligations. No code,
+workflow, inventory status, numeric registry or profile promotion follows.
