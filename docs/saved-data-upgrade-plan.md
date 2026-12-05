@@ -13,7 +13,7 @@ Use these immutable source identities for the first internal regression case:
 | Input | Identity | Purpose |
 | --- | --- | --- |
 | Historical baseline | `b8db0d06c7b27bfedd15984e4921b2449152cff8` | Pre-plan alpha with four document models and no `system.rules` field in their schemas. |
-| Initial target | `8e4294ac0b318559c9a14d9815e511a0785bc691` | Integrated source observed when preparing this plan. |
+| Initial target | `fef50129fc33e27d86c33ff27aa8e1a70087217f` | Integrated source including the bounded linked-deployment workflow. |
 | Foundry | `14.370` | Hold the core build constant to isolate system changes. Record the actual installed build again during execution. |
 
 Both source commits identify themselves as version `0.1.1`. A version string or
@@ -23,6 +23,12 @@ archives in separate evidence directories. Build from clean, separate task-owned
 checkouts; do not reuse or modify another owner's baseline worktree. If the
 target advances, pin and review the new commit and its changed schemas/services
 before running; results for the initial target do not cover a later archive.
+
+The target's [linked-deployment workflow](nonweapon-link-contract.md) uses existing
+guard/turret pending fields with separate Item and crew writes. It adds no atomic
+recovery guarantee. Baseline-created U3 fixtures below exercise only operations
+that baseline could produce; new grouped actions require separate target-created
+probes and must not be counted as historical upgrade coverage.
 
 The GitHub Releases listing returned no published releases on December 5. This
 baseline is a proposed internal regression input, not a declaration that it is
