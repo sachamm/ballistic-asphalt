@@ -78,3 +78,7 @@ The added dispatcher branches are outside the existing benchmark's timed
 gather/prepare/Preview functions. No fresh timing claim follows. Other known-action
 admission, UI intent, full payload/read-set schemas, later writes, privacy,
 durable recovery, source conformance and keyboard/human/AT gates remain open.
+
+The later [UI difficulty correction](hazard-input-verification.md) addresses blank
+and incomplete entry intent separately, with canceled payloads and native sheet
+evidence; this resolver record remains tied to its identified source archive.

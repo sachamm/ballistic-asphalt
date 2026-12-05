@@ -1961,3 +1961,16 @@ healthy. Their two Actor pre-update attempts per control are not promoted to
 physical database-write counts. Actual identities, role assertions and scoped
 restoration pass. UI coercion, other known actions, late writes, complete command
 schemas, privacy, rules/AT and durable recovery remain separate gates.
+
+## Explicit hazard difficulty intent
+
+Engineering and accessibility source review approved required, action-scoped
+hazard validation and seeded errors. Sixteen additional tests bring the passing
+suite to 2,229. The [packaged comparison](../hazard-input-verification.md) retains
+four baseline blank/unfinished zero substitutions, fourteen instrumented local
+refusals and six explicit 0/1/20 controls. Unrelated actions, error layout,
+replacement text state, newer drafts, close and actual owner-loss behavior have
+bounded evidence; the ordinary 72-cell matrix passes. One-pixel observed body/top
+displacement and a nonexistent magazine option explain retained harness diagnostics.
+CSS, source-rule conformance, late dependency guarantees and human/AT gates are
+unchanged.

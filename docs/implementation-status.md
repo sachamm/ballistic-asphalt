@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,213 tests plus source, installed
+GM/player regressions. The current source passes 2,229 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -332,3 +332,10 @@ updates; eleven candidate refusals preserve fixture sources and three healthy
 controls retain their behavior. UI difficulty intent, other phase-action
 admission, canonical authority changes and complete read-set/recovery gates
 remain open.
+
+[Explicit hazard difficulty](hazard-input-verification.md) now retains blank and
+unfinished entry intent before requests while accepting explicit zero. Packaged
+GM/owner guards, canceled payload controls, seeded errors, narrow replacement
+renders, newer drafts, close and owner-loss checks pass; the ordinary matrix
+also passes. This raises the passing suite to 2,229 tests. Complete cockpit,
+source conformance, late dependency changes and human/AT gates remain open.
