@@ -2261,3 +2261,19 @@ distinguishes retained diagnostics from the final 105-window/26-download replay,
 32 layout cells, 224 focus observations, four narrow-window probes and strict
 original-world cleanup. Public captured history remains separate from authenticated
 admission, active authority, recovery, human/AT evidence and AAA certification.
+
+## Native requester eligibility after hashing
+
+Engineering and semantic reviewers approved 65 prepared eligibility/freshness
+cases before source and separately approved the read-only adapter. Related
+214- and 290-test subsets pass; the full suite reaches 3,210. The subject's exact
+canonical User reference/role is checked separately from default ownership, with
+strict request copying and unchanged original preconditions. Pre-execution review
+narrowed Setting normalization, strengthened partial cleanup/job joining and
+required native ownership readbacks. The [native record](../campaign-request-admission-verification.md)
+separates 27 zero-write windows from three deliberate held-hash injections and
+fixture/message writes. Actual GM-as-owner authorship uses the GM hook principal;
+requested GM authorship by the owner is normalized to owner. Failed fixture and
+author assumptions remain retained diagnostics, including the exact guarded
+User rescue and original-world checks. Eligibility is not writer authorization,
+transition legality, administrative adoption or durable recovery.

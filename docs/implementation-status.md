@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,145 tests plus source, installed
+GM/player regressions. The current source passes 3,210 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -493,3 +493,12 @@ review checks and final archive's 105 zero-write windows, 26 exact downloads,
 32 layout cells and 224 focus observations include native clipping/readability
 corrections. Scoped contrast and independent review supply no human/AT or formal
 AAA certification. No writer, command admission or authority conversion is activated.
+
+The [native requester eligibility candidate](campaign-request-admission-verification.md)
+now checks a separately supplied trusted hook subject, current Driver permission
+and complete selected-store freshness before/after hashing. Sixty-five new tests
+and 27 native zero-write windows include three actual callback/author comparisons
+and six held-hash cases. Retained diagnostics distinguish author normalization,
+fixture rescue and encounter-only bookkeeping. The token remains unregistered
+and unused by writers; full guarded command admission, adoption, routing and
+durable recovery remain open.

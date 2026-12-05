@@ -1,5 +1,8 @@
 # Native campaign requester eligibility candidate
 
+The implementation and bounded actual-hook evidence are recorded in the
+[verification record](campaign-request-admission-verification.md).
+
 Prepare an unregistered, read-only native eligibility adapter for the existing
 complete-request candidate. A trusted Foundry `createChatMessage` callback must
 supply its authenticated third argument, `userId`. The adapter never obtains a
