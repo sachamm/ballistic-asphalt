@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,162 tests plus source, installed
+GM/player regressions. The current source passes 2,187 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -317,3 +317,10 @@ Real entry/exit/crossing, both-client membership and owner reload observations,
 unsupported controls, Preview and fresh preparation/standard timings have bounded
 evidence. Native containment updates remain expected. Region automation, later
 write races, full source/keyboard/human/AT and recovery gates remain open.
+
+[Unknown command admission](unknown-command-verification.md) now rejects unsupported
+remaining encounter actions before shared handling refresh. Native old requests
+reproduce one unwanted derived update; fourteen corrected refusals preserve exact
+fixture sources, while two known moves retain normal behavior. Twenty-five new
+tests cover membership/non-coercion and priority boundaries. Supported-action
+payload admission, complete schemas/read sets and recovery remain separate work.

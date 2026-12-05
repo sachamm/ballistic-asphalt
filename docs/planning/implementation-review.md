@@ -1925,3 +1925,22 @@ the corrected fixture passes. Targeted warm preparation adds 1,200 samples acros
 These are source-bound measurements, not isolated-cost or speedup evidence.
 Cleanup, package notices, raw metadata cases and absent broader guarantees retain
 their stated scope; full Region automation, parity, privacy and recovery stay open.
+
+## Unknown commands before handling refresh
+
+Independent engineering and accessibility review approved exact recognition of
+the eleven remaining encounter actions before shared preparation. Earlier
+handlers return; ownership/rules validation remains earlier. Unknown requests no
+longer refresh stale handling before their error. Strict name membership and a
+generic nonstring error avoid prototype lookup/coercion without claiming a
+general request-data sandbox. Twenty-five additional tests bring the suite to
+2,187 passing tests.
+
+The [native comparison](../unknown-command-verification.md) retains four baseline
+requests with an unwanted derived Actor write, fourteen candidate unknown-name
+refusals with exact fixture source equality/zero traced target updates or GM
+service rolls, and two healthy movement controls with expected updates. These are
+actual authenticated requester/GM-resolution observations; ChatMessage effects
+remain expected. Component-only nonstring cases, scoped restoration, unchanged
+timed functions and absent keyboard/AT/complete payload/recovery guarantees are
+explicit. Both reviewers approved source and bounded native evidence.
