@@ -1,5 +1,10 @@
 # Read-only paused public campaign selection candidate
 
+The subsequent [delegated replacement audit](registry-writer-audit.md) shows that
+the proposed ownership rule cannot authenticate Journal writers. This remains an
+unimplemented read-only diagnostic proposal; Journal authority activation on
+that rule is excluded pending a stronger tested storage design.
+
 The [native editing audit](registry-selection-audit.md) supports an option for a
 selected pointer under the actual resolving GM User. This prepares strict data
 records and a read-only resolver. It introduces no command admission, mutation,

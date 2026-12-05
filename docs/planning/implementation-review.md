@@ -2109,3 +2109,17 @@ temporary role-1 settings delegate can edit the ordinary world Setting but is
 denied another inactive GM User's flag. Existing permissions are preserved;
 assistant-GM and self-User flag limits prevent a universal full-GM-only claim.
 Trusted selector/adoption, history authentication and writer fencing remain open.
+
+## Delegated creation and replacement boundary
+
+The prepared read-only selector contract has independent engineering/semantic
+review (seventeen codec / thirty-six selection cases), with no implementation or
+authority claim. Adjacent writer-origin review prompted the
+[native create/update/delete audit](../registry-writer-audit.md): the role-1 Journal
+creator replaces a GM Journal despite update/delete denial, while its stored
+ownership passes the proposed read guard. No active authority was built on that
+assumption. Four server denials, the successful replacement, six read frames and
+both eighteen-field cleanup comparisons remain separate observations. Preserved
+partial/readiness diagnostics are excluded from the accepted matrix. Storage
+selection must account for creation/replacement before authority activation;
+private storage, CAS, all-writer fencing and production recovery remain open.

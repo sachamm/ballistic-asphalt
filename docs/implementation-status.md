@@ -410,3 +410,10 @@ ordinary world settings from another GM User's flag under actual authenticated
 requests, including a temporary role-1 settings delegate. It supports the tested
 editing boundary while preserving public-delivery and broader GM-role limits.
 Trusted pointer selection/adoption and complete authority routing remain open.
+
+The [delegated writer audit](registry-writer-audit.md) found that a role-1 Journal
+creator can replace a GM Journal while retaining policy-looking ownership.
+Journal ownership alone is therefore excluded as the campaign authority boundary.
+Prepared selection fixtures remain read-only/unimplemented. A stronger tested
+storage domain, full writer-origin checks and existing recovery gates are required
+before activating the candidate resource/work/receipt records.

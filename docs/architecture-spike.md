@@ -92,6 +92,13 @@ flag. A current-GM User flag is therefore an option for a future selected pointe
 within a trusted administration boundary that also includes assistant GMs.
 The public-data audit supplies no selector, failover, content authentication or fence.
 
+The [delegated Journal writer audit](registry-writer-audit.md) now shows that
+`JOURNAL_CREATE` can replace a GM Journal at a supplied existing ID while stored
+ownership still passes the proposed observer/no-non-GM-owner check. Ownership-only
+Journal authority is excluded. The read-only proposal remains unimplemented;
+evaluate another storage domain's create/update/delete boundaries before activating
+resources. Other-GM User controls are bounded evidence, not an all-writer proof.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

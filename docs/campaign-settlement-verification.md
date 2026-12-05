@@ -102,3 +102,9 @@ complete reader/writer routing, legacy conversion, private storage, archive,
 production recovery or UI/AT evidence is established. Semantic changes require
 a new record version and preservation of unavailable old semantics for review.
 No inventory status, denominator or certified profile is promoted.
+
+The later [writer-capability audit](registry-writer-audit.md) rules out treating
+the tested Journal ownership policy as exclusive authority: a delegated creator
+can replace the Journal while retaining policy-looking ownership. The historical
+single-flag observations above still hold for declared data; they do not authorize
+activating this storage as protected campaign state.
