@@ -8,6 +8,7 @@
 .ballistic-asphalt .ba-campaign-review-body :is(.ba-controls > div,.ba-campaign-raw-field) { display: grid; gap: 8px; min-width: 0; }
 .ballistic-asphalt .ba-campaign-review-body .ba-controls :is(label,p) { margin: 0; }
 .ballistic-asphalt .ba-campaign-review-body :is(h2,h3,h4,summary,dt,dd,li,p) { overflow-wrap: anywhere; }
+.ballistic-asphalt.campaign-review .ba-campaign-review-body :is(dl,dt,dd) { color: inherit; }
 .ballistic-asphalt .ba-campaign-review-body summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; }
 .ballistic-asphalt .ba-campaign-review-body [data-review-field-error]:empty { display: none; }
 .ballistic-asphalt .ba-campaign-review-body [data-review-field-error]:not(:empty) { border-inline-start: 3px solid currentColor; padding-inline-start: 0.5rem; }

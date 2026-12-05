@@ -108,3 +108,6 @@ fresh native contrast and interaction verification is required for that change.
 Expanding native focus checks to the raw textarea also exposed a two-pixel
 label gap under its six-pixel ring. Its label/textarea now use the same explicit
 eight-pixel grid gap as the choice controls; the final archive must recheck this.
+Expanded text sampling also found pale inherited definition-list labels/values
+in the light app theme. Scoped `dl`/`dt`/`dd` color inheritance now follows this
+screen's readable body color instead of those core element overrides.
