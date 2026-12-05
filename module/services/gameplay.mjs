@@ -838,6 +838,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const consequences=await updateTires(actor,tires,state);
     return `${actor.name}: ${tires[index].label} wheel ${present?"replacement recorded by GM; fit a tire separately":"assembly destroyed"}.${consequences.length?` ${consequences.join("; ")}.`:""}`;
   }
+  // Every earlier dispatcher branch returns. Unknown requests must not reach
+  // the shared handling refresh used by the remaining encounter actions.
+  if(!["collision","crash","move","attack","speed","hazard","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
