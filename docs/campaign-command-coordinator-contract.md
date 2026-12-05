@@ -14,6 +14,11 @@ another factory call cannot create a second wrapper or reopen a closed session.
 Follow the writer factory's existing opaque-alias policy: an already associated
 original selection may retrieve that same coordinator after advancement. Retrieval
 does not refresh its retained selection or reopen admission. A clone still refuses.
+For a new wrapper around an existing writer, the supplied selection must also be
+that writer's exact current opaque selection, checked by a private assertion-only
+association. An independently reread equivalent selection refuses without closing
+the healthy writer. The writer-returned advanced selection can initialize it.
+An unknown/counterfeit writer cannot satisfy this check through supplied methods.
 It retains its own current selection; callers cannot redirect it with later
 choices. External use of the underlying writer can stale that retained selection;
 the coordinator must refuse and close rather than silently reselect.
@@ -85,3 +90,10 @@ injections. Record both clients' saved text/reload and original-world cleanup.
 Prepared policy/source/artifacts need independent engineering and semantic review;
 required checks and Repository CI precede PR integration. No rules inventory,
 profile, production command, durable recovery or human/AT gate closes here.
+
+Initial source inspection identified the new-wrapper/existing-writer identity
+edge before final implementation. Four separately prepared construction cases
+pin stale old alias, equivalent reread, exact advanced token and counterfeit
+writer behavior. These extend the original 39 lifecycle cases. The fixture's
+explicit const aliases preserve its previously reviewed values while matching
+the repository's static named-export check.

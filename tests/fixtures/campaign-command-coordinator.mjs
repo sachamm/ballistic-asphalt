@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Prepared orchestration policy over already independently checked full texts.
-export {
-  ELIGIBLE_WRITER_INITIAL as COORDINATOR_INITIAL,
-  ELIGIBLE_WRITER_PENDING as COORDINATOR_PENDING,
-  ELIGIBLE_WRITER_SETTLED as COORDINATOR_SETTLED,
-  ELIGIBLE_WRITER_PENDING_TEXT as COORDINATOR_PENDING_TEXT,
-  ELIGIBLE_WRITER_SETTLED_TEXT as COORDINATOR_SETTLED_TEXT,
-  ELIGIBLE_WRITER_REQUEST as COORDINATOR_REQUEST,
-  ELIGIBLE_WRITER_SUBJECT as COORDINATOR_SUBJECT,
-  ELIGIBLE_WRITER_BINDING as COORDINATOR_BINDING,
-  ELIGIBLE_WRITER_DIGEST as COORDINATOR_DIGEST
-} from "./campaign-eligible-writer.mjs";
+import {ELIGIBLE_WRITER_INITIAL,ELIGIBLE_WRITER_PENDING,ELIGIBLE_WRITER_SETTLED,ELIGIBLE_WRITER_PENDING_TEXT,ELIGIBLE_WRITER_SETTLED_TEXT,ELIGIBLE_WRITER_REQUEST,ELIGIBLE_WRITER_SUBJECT,ELIGIBLE_WRITER_BINDING,ELIGIBLE_WRITER_DIGEST} from "./campaign-eligible-writer.mjs";
+export const COORDINATOR_INITIAL=ELIGIBLE_WRITER_INITIAL;
+export const COORDINATOR_PENDING=ELIGIBLE_WRITER_PENDING;
+export const COORDINATOR_SETTLED=ELIGIBLE_WRITER_SETTLED;
+export const COORDINATOR_PENDING_TEXT=ELIGIBLE_WRITER_PENDING_TEXT;
+export const COORDINATOR_SETTLED_TEXT=ELIGIBLE_WRITER_SETTLED_TEXT;
+export const COORDINATOR_REQUEST=ELIGIBLE_WRITER_REQUEST;
+export const COORDINATOR_SUBJECT=ELIGIBLE_WRITER_SUBJECT;
+export const COORDINATOR_BINDING=ELIGIBLE_WRITER_BINDING;
+export const COORDINATOR_DIGEST=ELIGIBLE_WRITER_DIGEST;
 export const COMMAND_COORDINATOR_CASES=Object.freeze([
  {case:"healthy-original-owner-two-writes",calls:2,saved:"settled",admission:"open"},
  {case:"matching-pending-one-write",calls:1,saved:"settled",admission:"open"},
@@ -51,4 +50,10 @@ export const COMMAND_COORDINATOR_CASES=Object.freeze([
  {case:"permission-loss-after-prepare-write",calls:1,saved:"pending",admission:"closed",uncertain:"write-1"},
  {case:"subject-replaced-after-prepare-write",calls:1,saved:"pending",admission:"closed",uncertain:"write-1"},
  {case:"selection-stale-during-admission",calls:0,saved:"initial",admission:"closed"}
+].map(Object.freeze));
+export const COORDINATOR_CONSTRUCTION_CASES=Object.freeze([
+ {case:"new-wrapper-rejects-stale-original-writer-alias",expected:"command-writer-selection"},
+ {case:"new-wrapper-rejects-equivalent-reread-token",expected:"command-writer-selection"},
+ {case:"new-wrapper-accepts-exact-advanced-writer-token",expected:"settled"},
+ {case:"selection-assertion-rejects-counterfeit-writer-without-inspection",expected:"command-writer-selection"}
 ].map(Object.freeze));
