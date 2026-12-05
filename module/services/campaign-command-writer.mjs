@@ -5,11 +5,17 @@ import {prepareCommandStoreMechanic,commitCommandStoreMechanic,encodeCommandStor
 import {LocalWriteDrain} from "./local-write-drain.mjs";
 import {assertCampaignRequestAdmissionCurrent,advanceCampaignRequestAdmission} from "./campaign-request-admission.mjs";
 export const COMMAND_WRITER_SESSION_LIMIT=16;
-const registries=new WeakMap(),associations=new WeakMap(),FLAG_PATH="flags.ballistic-asphalt.campaignCommandStoreCandidate";
+const registries=new WeakMap(),associations=new WeakMap(),currentSelections=new WeakMap(),FLAG_PATH="flags.ballistic-asphalt.campaignCommandStoreCandidate";
 export class CommandStoreWriterRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
 const fail=(code,message)=>{throw new CommandStoreWriterRejection(code,message);};
+// Assertion only: never expose/rebase the private current token from an alias.
+export function assertCommandStoreWriterSelectionCurrent(session,selected){
+  const current=currentSelections.get(session);
+  if(!current||current()!==selected)fail("command-writer-selection","A new coordinator requires the writer's exact current selection.");
+  return assertCommandStoreSelectionCurrent(selected);
+}
 export function createPausedCommandStoreWriter(selected){
   const associated=associations.get(selected);if(associated)return associated;
   assertCommandStoreSelectionCurrent(selected);
@@ -52,5 +58,6 @@ export function createPausedCommandStoreWriter(selected){
     commitEligible:admission=>operate(admission,(store,request,context)=>commitCommandStoreMechanic(store,request,store.store.revision,context),true),
     inspect:()=>selectPausedCommandStore(choice),snapshot:()=>drain.snapshot(),drain:()=>drain.drain()
   });
+  currentSelections.set(session,()=>selection);
   registry.set(selected.storageUserUuid,{worldId:selected.worldId,namespaceId:selected.namespaceId,session});associations.set(selected,session);return session;
 }
