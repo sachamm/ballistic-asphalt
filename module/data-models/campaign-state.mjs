@@ -20,12 +20,13 @@ function fields(value,names,field=null) {
 function integer(value,field,min=0) {
   if(!Number.isSafeInteger(value)||Object.is(value,-0)||value<min)fail("campaign-number","Unsupported whole-count campaign value.",field);
 }
-function bindingCopy(value) {
+export function admitCampaignBinding(value) {
   const data=fields(value,["worldId","namespaceId","actorUuid"],"binding");
   for(const key of ["worldId","namespaceId"])if(typeof data[key]!=="string"||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(data[key]))fail("campaign-identity","Unsupported declared campaign identity.",`binding.${key}`);
   if(typeof data.actorUuid!=="string"||!/^Actor\.[A-Za-z0-9]{16}$/.test(data.actorUuid))fail("campaign-identity","An explicit world Actor UUID is required.","binding.actorUuid");
   return Object.freeze({worldId:data.worldId,namespaceId:data.namespaceId,actorUuid:data.actorUuid});
 }
+
 function rulesCopy(value) {
   const data=fields(value,rulesKeys,"rules"),expected=legacyContext();
   for(const key of rulesKeys)if(!Object.is(data[key],expected[key]))fail("campaign-rules","Unsupported campaign rules context; retain the raw record for review.",`rules.${key}`);
@@ -54,10 +55,10 @@ function resourcesCopy(value) {
   return Object.freeze({fundsDollars:data.fundsDollars,general:data.general,availableMonths:data.availableMonths,prestige:data.prestige,clock:Object.freeze({turn:clock.turn,phase:clock.phase}),skills:skillRows(data.skills,"level",-1),skillPoints:skillRows(data.skillPoints,"points",0)});
 }
 export function admitCampaignState(input,expectedBinding) {
-  const expected=bindingCopy(expectedBinding),data=fields(input,["version","kind","definitionVersion","binding","rules","informationMode","status","revision","resources"]);
+  const expected=admitCampaignBinding(expectedBinding),data=fields(input,["version","kind","definitionVersion","binding","rules","informationMode","status","revision","resources"]);
   if(data.version!==1||data.kind!=="campaign-state-candidate")fail("campaign-version","Unsupported campaign record format; retain raw data for review.");
   if(data.definitionVersion!==1)fail("campaign-definition","Unsupported campaign skill definition version.","definitionVersion");
-  const binding=bindingCopy(data.binding);
+  const binding=admitCampaignBinding(data.binding);
   for(const key of ["worldId","namespaceId","actorUuid"])if(binding[key]!==expected[key])fail("campaign-binding","The snapshot differs from the expected declared binding.",`binding.${key}`);
   const rules=rulesCopy(data.rules);
   if(data.informationMode!=="public")fail("campaign-mode","This candidate admits public information only.","informationMode");
