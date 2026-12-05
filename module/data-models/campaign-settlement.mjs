@@ -16,7 +16,7 @@ function fields(value,names,field=null) {
 }
 function integer(value,field){if(!Number.isSafeInteger(value)||Object.is(value,-0)||value<0)fail("settlement-number","A safe nonnegative whole revision is required.",field);}
 function identifier(value,field){if(typeof value!=="string"||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value))fail("settlement-identity","A bounded explicit action or period identifier is required.",field);}
-function intentCopy(value) {
+export function admitSettlementIntent(value) {
   const d=fields(value,["id","requesterId","periodId","expectedStateRevision","expectedWorkRevision"],"intent");
   identifier(d.id,"intent.id");identifier(d.periodId,"intent.periodId");
   if(typeof d.requesterId!=="string"||!/^[A-Za-z0-9]{16}$/.test(d.requesterId))fail("settlement-identity","An explicit declared requester identifier is required.","intent.requesterId");
@@ -55,13 +55,13 @@ function inspect(input,expectedContext) {
   if(data.version!==1||data.kind!=="campaign-settlement-candidate")fail("settlement-version","Unsupported settlement semantics; preserve raw history for review.");
   const initialData=fields(data.initial,["state","work"],"initial"),initial=Object.freeze({state:admitCampaignState(initialData.state,context.binding),work:admitWorkRegistry(initialData.work,context)}),receipts=[],ids=new Set();let current=initial;
   for(const value of dense(data.receipts,"receipts",CAMPAIGN_SETTLEMENT_LIMITS.maxReceipts)){
-    const row=fields(value,["intent","plan"],"receipt"),intent=intentCopy(row.intent);
+    const row=fields(value,["intent","plan"],"receipt"),intent=admitSettlementIntent(row.intent);
     if(ids.has(intent.id))fail("settlement-id-reuse","Duplicate action identity in retained history.","intent.id");ids.add(intent.id);
     const derived=step(current,intent,context);requirePlan(row.plan,derived.plan);receipts.push(Object.freeze({intent,plan:derived.plan}));current=derived.current;
   }
   let pending=null;
   if(data.pending!==null){
-    const row=fields(data.pending,["intent","plan"],"pending"),intent=intentCopy(row.intent);
+    const row=fields(data.pending,["intent","plan"],"pending"),intent=admitSettlementIntent(row.intent);
     if(ids.has(intent.id))fail("settlement-id-reuse","A settled action cannot also be pending.","intent.id");
     if(receipts.length===CAMPAIGN_SETTLEMENT_LIMITS.maxReceipts)fail("settlement-capacity","No new intent can be retained at capacity.","pending");
     const derived=step(current,intent,context);requirePlan(row.plan,derived.plan);pending=Object.freeze({intent,plan:derived.plan});
@@ -77,7 +77,7 @@ function matching(record,intent) {
   return row?{disposition:receipt?"settled":"pending",record,plan:row.plan}:null;
 }
 export function prepareMechanicSettlement(input,declaredIntent,context) {
-  const admitted=inspect(input,context),intent=intentCopy(declaredIntent),known=matching(admitted.record,intent);
+  const admitted=inspect(input,context),intent=admitSettlementIntent(declaredIntent),known=matching(admitted.record,intent);
   if(known)return Object.freeze(known);
   if(admitted.record.pending)fail("settlement-pending","Resolve the retained pending intent before admitting another.","pending");
   if(admitted.record.receipts.length===CAMPAIGN_SETTLEMENT_LIMITS.maxReceipts)fail("settlement-capacity","Preserve retained receipts; this candidate has no pruning.","receipts");
@@ -85,7 +85,7 @@ export function prepareMechanicSettlement(input,declaredIntent,context) {
   return Object.freeze({disposition:"prepared",record,plan});
 }
 export function commitMechanicSettlement(input,declaredIntent,context) {
-  const {record}=inspect(input,context),intent=intentCopy(declaredIntent),known=matching(record,intent);
+  const {record}=inspect(input,context),intent=admitSettlementIntent(declaredIntent),known=matching(record,intent);
   if(!known)fail("settlement-no-pending","Commit requires the exact retained pending action.","intent.id");
   if(known.disposition==="settled")return Object.freeze(known);
   return Object.freeze({disposition:"settled",record:Object.freeze({...record,receipts:Object.freeze([...record.receipts,record.pending]),pending:null}),plan:known.plan});
