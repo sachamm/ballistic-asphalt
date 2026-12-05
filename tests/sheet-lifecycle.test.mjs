@@ -220,6 +220,7 @@ const targetFixture=()=>{const t=id=>({isVisible:true,actor:{type:"vehicle"},doc
 
 test("token-targeted sheet commands reject ambiguous selection before submitting pending record fields",async()=>{
   const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="Local";input.dispatchEvent(new Event("input"));const {state,a,b}=targetFixture();state.targeted=[a,b];sheet._sceneTargetState=()=>state;
+  const query=sheet.element.querySelector;sheet.element.querySelector=selector=>['[data-input="exitSquareX"]','[data-input="exitSquareY"]'].includes(selector)?{value:"",validity:{badInput:false,valid:true},matches:()=>false}:query(selector);
   const errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
   try{for(const action of ["personalAttack","meleeAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"])await sheet._command(action);assert.equal(errors.length,9);assert(errors.every(message=>message.includes("Choose one visible")));assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");}
   finally{globalThis.ui=prior;}
@@ -395,7 +396,7 @@ test("closing during creation does not cancel the request or repopulate local tr
 
 function attachAttackInputs({sheet,dom}) {
   const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
-  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","distance","angle","drift","skid","road"]) {
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","distance","angle","drift","skid","road","pedestrianSpeed","exitSquareX","exitSquareY"]) {
     notices[key]={id:`action-error-${key}`,isConnected:true,ownerDocument:dom,textContent:""};attributes[key]=new Map([["aria-describedby",notices[key].id]]);const input=new EventTarget();
     Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
   }
@@ -543,6 +544,66 @@ test("an older source-field error cannot suppress a different action's save fail
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
 async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+async function withDriverInputs(run) {return withActionFeedback(async f=>{
+  const {sheet,dom}=f;sheet.document.type="driver";sheet.document.testUserPermission=()=>true;sheet._usesSceneTarget=()=>false;
+  const inputs=attachAttackInputs(f),{numbers}=inputs;
+  numbers.pedestrianSpeed.value="12.5";numbers.exitSquareX.value="";numbers.exitSquareY.value="";
+  numbers.pedestrianPace=Object.assign(new EventTarget(),{dataset:{input:"pedestrianPace"},value:"run",type:"select-one",tagName:"SELECT",options:["run","sprint","stationary","crawl","rest"].map(value=>({value})),ownerDocument:dom,matches:()=>false});
+  numbers.boardingSide=Object.assign(new EventTarget(),{dataset:{input:"boardingSide"},value:"left",type:"select-one",tagName:"SELECT",options:[{value:"left"},{value:"right"}],matches:()=>false});
+  numbers.boardingHarness=Object.assign(new EventTarget(),{dataset:{input:"boardingHarness"},checked:true,type:"checkbox",matches:()=>false});game.user.targets={first:()=>undefined};
+  const pace=value=>{numbers.pedestrianPace.value=value;inputs.edit("pedestrianPace");};
+  await sheet._onRender({},{});return run({...f,...inputs,pace});
+});}
+for(const failure of ["blank","incomplete","range","step"])test(`driver running speed ${failure} rejects before save/request`,()=>withDriverInputs(async({sheet,numbers,messages,errors,dom,notices,attributes})=>{
+  numbers.pedestrianSpeed.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"27.5":"1";
+  numbers.pedestrianSpeed.validity={valid:failure==="blank",badInput:failure==="incomplete"};
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);
+  assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.equal(dom.activeElement,numbers.pedestrianSpeed);assert.equal(attributes.pedestrianSpeed.get("aria-invalid"),"true");assert.equal(notices.pedestrianSpeed.textContent,sheet._lastActionRequest.error);
+}));
+test("driver running zero is explicit, and other paces preserve incomplete intent without sending speed",()=>withDriverInputs(async({sheet,numbers,edit,pace,messages,notices})=>{
+  numbers.pedestrianSpeed.value="";numbers.pedestrianSpeed.validity={valid:false,badInput:true};edit("pedestrianSpeed");
+  numbers.pedestrianSpeed.validity={valid:true,badInput:false};await sheet._onRender({},{});
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);assert.equal(messages.size,0);assert.match(notices.pedestrianSpeed.textContent,/previous entry was incomplete/);
+  pace("sprint");await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);
+  assert.equal(messages.size,1);assert.equal(Object.hasOwn([...messages.values()][0].command.payload,"speed"),false);assert(sheet._attackBadInputs.has("pedestrianSpeed"));assert.equal(notices.pedestrianSpeed.textContent,"");
+  pace("run");await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);assert.equal(messages.size,1);
+  numbers.pedestrianSpeed.value="0";edit("pedestrianSpeed");await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);assert.equal([...messages.values()].at(-1).command.payload.speed,0);assert(!sheet._attackBadInputs.has("pedestrianSpeed"));
+}));
+for(const [x,y,badX,badY]of [["0.125","",false,false],["","0.375",false,false],["","",true,true],["","",true,false],["0","0.125",false,false],["0.25","0.125",false,false]])test(`driver exit pair ${JSON.stringify([x,y,badX,badY])} rejects before save/request`,()=>withDriverInputs(async({sheet,numbers,edit,messages,errors,notices,dom})=>{
+  for(const [key,value,bad]of [["exitSquareX",x,badX],["exitSquareY",y,badY]]){numbers[key].value=value;numbers[key].validity={valid:!bad&&!["0","0.25"].includes(value),badInput:bad};edit(key);}
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.disembark.call(sheet);
+  assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert(notices.exitSquareX.textContent);assert(notices.exitSquareY.textContent);assert([numbers.exitSquareX,numbers.exitSquareY].includes(dom.activeElement));
+}));
+for(const coordinates of [["",""],["0.125","0.375"]])test(`driver exit accepted UI coordinates ${JSON.stringify(coordinates)} retain optionality and values`,()=>withDriverInputs(async({sheet,numbers,messages})=>{
+  [numbers.exitSquareX.value,numbers.exitSquareY.value]=coordinates;
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.disembark.call(sheet);assert.equal(messages.size,1);
+  const payload=[...messages.values()][0].command.payload;
+  if(coordinates[0]===""){assert(!Object.hasOwn(payload,"exitX"));assert(!Object.hasOwn(payload,"exitY"));}
+  else {assert.equal(payload.exitX,.125);assert.equal(payload.exitY,.375);}
+}));
+test("driver incomplete exit intent survives replacement and unrelated boarding actions until genuinely cleared",()=>withDriverInputs(async({sheet,numbers,edit,messages,notices})=>{
+  for(const key of ["exitSquareX","exitSquareY"]){numbers[key].value="";numbers[key].validity={valid:false,badInput:true};edit(key);numbers[key].validity={valid:true,badInput:false};}
+  await sheet._onRender({},{});await BallisticActorSheet.DEFAULT_OPTIONS.actions.disembark.call(sheet);assert.equal(messages.size,0);const error=notices.exitSquareX.textContent;
+  for(const action of ["openDoor","closeDoor","board","startVehicle","stopVehicle"]){await BallisticActorSheet.DEFAULT_OPTIONS.actions[action].call(sheet);const payload=[...messages.values()].at(-1).command.payload;assert(!Object.hasOwn(payload,"exitX"));assert(!Object.hasOwn(payload,"exitY"));}
+  assert.equal(notices.exitSquareX.textContent,error);assert(sheet._attackBadInputs.has("exitSquareX"));assert(sheet._attackBadInputs.has("exitSquareY"));
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.disembark.call(sheet);assert.equal(messages.size,5);
+  edit("exitSquareX");edit("exitSquareY");await BallisticActorSheet.DEFAULT_OPTIONS.actions.disembark.call(sheet);assert.equal(messages.size,6);assert.equal(notices.exitSquareX.textContent,"");assert(!Object.hasOwn([...messages.values()].at(-1).command.payload,"exitX"));
+}));
+test("driver numeric draft changes during held rendering preserve pace and coordinate siblings",()=>withDriverInputs(async({sheet,numbers,edit,pace,messages})=>{
+  numbers.pedestrianSpeed.value="10";edit("pedestrianSpeed");numbers.exitSquareX.value="0.125";edit("exitSquareX");numbers.exitSquareY.value="0.375";edit("exitSquareY");
+  let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});
+  pace("run");numbers.pedestrianSpeed.value="2.5";edit("pedestrianSpeed");await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);release();await rendering;
+  assert.equal([...messages.values()][0].command.payload.speed,2.5);assert.equal(numbers.exitSquareX.value,"0.125");assert.equal(numbers.exitSquareY.value,"0.375");assert(!sheet.events.includes("autosave"));
+}));
+for(const stage of ["save","create"])test(`driver foreign ${stage} input-shaped failure retains notification fallback`,()=>withDriverInputs(async({sheet,errors})=>{
+  const error=Object.assign(new Error("Original foreign driver error"),{code:"driver-input",field:"pedestrianSpeed"});
+  if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);assert.deepEqual(errors,[error.message]);
+}));
+test("invalid driver action drafts do not block unrelated record close",()=>withDriverInputs(async({sheet,numbers,edit})=>{
+  numbers.pedestrianSpeed.value="";numbers.pedestrianSpeed.validity={valid:false,badInput:true};edit("pedestrianSpeed");
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);await sheet.close();assert.equal(sheet.rendered,false);assert(sheet.events.includes("saved"));
+}));
 async function withMovementInputs(run) {return withActionFeedback(async f=>{
   const {sheet,dom}=f;sheet.document.type="vehicle";sheet.document.testUserPermission=()=>true;sheet._usesSceneSource=()=>false;sheet._tokenUuid=()=>undefined;const inputs=attachAttackInputs(f),{numbers,attributes}=inputs;
   for(const [key,value]of Object.entries({distance:"1",angle:"15",drift:"0.25",skid:"0.25",road:"0"})){

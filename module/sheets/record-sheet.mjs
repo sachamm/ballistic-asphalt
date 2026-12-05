@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
+const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
@@ -167,7 +168,7 @@ function recordSheet(Base) {
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},
-        pedestrianPace: function() {return this._command("pedestrianPace",{pace:this._input("pedestrianPace"),speed:this._input("pedestrianSpeed",true)});},
+        pedestrianPace: function() {return this._command("pedestrianPace",{pace:this._input("pedestrianPace")});},
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
@@ -610,9 +611,10 @@ function recordSheet(Base) {
         if(Object.hasOwn(ATTACK_NUMBERS,key)) {
           this._attackInputErrors?.delete(key);this._attackBadInputs??=new Set();
           if(event.target.validity.badInput)this._attackBadInputs.add(key);else this._attackBadInputs.delete(key);
+          if(["exitSquareX","exitSquareY"].includes(key))for(const field of attackNumberGroup("disembark"))this._attackInputErrors?.delete(field);
         }
-        else if(["targetType","personalTarget","maneuver"].includes(key)) {
-          for(const field of attackNumberGroup(key==="maneuver"?"move":key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
+        else if(["targetType","personalTarget","maneuver","pedestrianPace"].includes(key)) {
+          for(const field of attackNumberGroup(key==="pedestrianPace"?"pedestrianPace":key==="maneuver"?"move":key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
         } else return;
         this._controlValues??=new Map();this._controlValues.set(key,event.target.value);
         this._recordSelection=null;
@@ -620,20 +622,25 @@ function recordSheet(Base) {
       },options);
     }
     _validateAttackInputs(action,payload,{request}={}) {
-      const group=attackNumberGroup(action);if(!group.length)return;
+      const group=attackNumberGroup(action);if(!group.length)return [];
       this._attackInputErrors??=new Map();
       this._attackBadInputs??=new Set();
       for(const key of group)this._attackInputErrors.delete(key);
       const hasAim=action==="personalAttack"||action==="attack"&&this._usesSceneTarget("attack",{...payload,targetType:"body"});
+      const exitAutomatic=action==="disembark"&&group.every(key=>{const input=this.element?.querySelector(`[data-input="${key}"]`);return input&&!input.matches(":disabled")&&input.value.trim()===""&&!input.validity.badInput&&!this._attackBadInputs.has(key);});
+      const keys=attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind,pace:payload.pace,exitAutomatic});
       let first;
-      for(const key of attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind})) {
+      for(const key of keys) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
-        const message=attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)})||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
+        const missing=LOCAL_INPUT_CODES[action]==="driver-input"&&(!input||input.matches(":disabled"));
+        const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}))||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
+      if(first&&action==="disembark")for(const key of group)if(!this._attackInputErrors.has(key))this._attackInputErrors.set(key,"Exit square: complete both coordinates, or clear both to use automatic placement.");
       this._refreshAttackErrors();
-      if(first){const error=new Error(first.message);if(["throwGrenade","setGrenadeTimer","speed","move"].includes(action)){Object.assign(error,{code:action==="move"?"movement-input":action==="speed"?"speed-input":"grenade-input",field:first.key});if(!request&&this.rendered&&!this._closing&&this._actionControlsWritable())error.fieldPresented=this._showAssociatedInputError(first.input,this.element.querySelector(`[data-attack-error="${first.key}"]`));}else first.input.focus();throw error;}
+      if(first){const error=new Error(first.message);if(LOCAL_INPUT_CODES[action]){Object.assign(error,{code:LOCAL_INPUT_CODES[action],field:first.key});if(!request&&this.rendered&&!this._closing&&this._actionControlsWritable())error.fieldPresented=this._showAssociatedInputError(first.input,this.element.querySelector(`[data-attack-error="${first.key}"]`));}else first.input.focus();throw error;}
+      return keys;
     }
     _focusErrorControl(target) {
       if(!target||target.isConnected===false||target.matches?.(":disabled"))return false;
@@ -652,7 +659,7 @@ function recordSheet(Base) {
       if(this._usesSceneSource(action)&&["source-unavailable","source-changed"].includes(error.code)&&this._sourceErrorKind===error.code&&this._sourceError===error.message){
         input=this.element.querySelector("[data-scene-source]");notice=this.element.querySelector("[data-scene-source-status]");target=input?.matches?.(":disabled")||input?.disabled?notice:input;
         if(!notice?.textContent.includes(error.message))return false;
-      }else if(["throwGrenade","setGrenadeTimer","speed","move"].includes(action)&&error.code===(action==="move"?"movement-input":action==="speed"?"speed-input":"grenade-input")&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
+      }else if(LOCAL_INPUT_CODES[action]&&error.code===LOCAL_INPUT_CODES[action]&&attackNumberGroup(action).includes(error.field)&&this._attackInputErrors?.get(error.field)===error.message){
         input=this.element.querySelector(`[data-input="${error.field}"]`);notice=this.element.querySelector(`[data-attack-error="${error.field}"]`);target=input;
         if(notice?.textContent!==error.message)return false;
       }else return false;
@@ -808,7 +815,7 @@ function recordSheet(Base) {
     }
     _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
-    _boardingInput() {const x=this._input("exitSquareX"),y=this._input("exitSquareY");return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked,exitX:x===""?undefined:Number(x),exitY:y===""?undefined:Number(y)};}
+    _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
       if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
@@ -823,7 +830,11 @@ function recordSheet(Base) {
       this._refreshActionFeedback();
       let creating=false;
       try {
-        this._validateAttackInputs(action,payload,{request});
+        const numericKeys=this._validateAttackInputs(action,payload,{request});
+        // Convert driver numbers only after their current controls and retained
+        // incomplete-entry intent have passed local admission, before any await.
+        if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}
+        if(action==="disembark"){const {exitX,exitY,...rest}=payload;payload={...rest,...(numericKeys.length?{exitX:this._input("exitSquareX",true),exitY:this._input("exitSquareY",true)}:{})};}
         const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter(undefined,{request}):undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
@@ -872,6 +883,7 @@ function recordSheet(Base) {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
         grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
+        driverPaceHelpId:`${this.id}-driver-pace-help`,driverExitHelpId:`${this.id}-driver-exit-help`,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),

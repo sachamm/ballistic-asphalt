@@ -18,6 +18,23 @@ for(const [action,options,expected]of [
 
 const input=(value,validity={valid:true,badInput:false})=>({value,validity,validationMessage:"Value is outside the allowed range.",matches:()=>false});
 
+for(const pace of ["run","sprint","stationary","crawl","rest"])test(`driver pace ${pace} consumes only its relevant numeric entry`,()=>{
+  assert.deepEqual(attackNumberGroup("pedestrianPace"),["pedestrianSpeed"]);
+  assert.deepEqual(attackNumberKeys("pedestrianPace",{pace}),pace==="run"?["pedestrianSpeed"]:[]);
+});
+test("only explicit disembark coordinates consume the pair",()=>{
+  assert.deepEqual(attackNumberGroup("disembark"),["exitSquareX","exitSquareY"]);
+  assert.deepEqual(attackNumberKeys("disembark",{exitAutomatic:true}),[]);
+  assert.deepEqual(attackNumberKeys("disembark"),["exitSquareX","exitSquareY"]);
+  for(const action of ["door","board","startVehicle","stopVehicle"])assert.deepEqual(attackNumberKeys(action),[]);
+});
+for(const key of ["pedestrianSpeed","exitSquareX","exitSquareY"])test(`${key} never coerces a required blank or incomplete entry`,()=>{
+  assert.match(attackNumberError(input(""),key),/enter a value/);
+  assert.match(attackNumberError(input("",{valid:false,badInput:true}),key),/enter a number/);
+  assert.match(attackNumberError(input(""),key,{incomplete:true}),/previous entry was incomplete/);
+  assert.match(attackNumberError(input("0",{valid:false,badInput:false}),key),/outside/);
+});
+
 test("speed has its own required numeric group without attack/aiming dependence",()=>{
   assert.deepEqual(attackNumberGroup("speed"),["speed"]);assert.deepEqual(attackNumberKeys("speed",{hasAim:false,targetType:"ground"}),["speed"]);assert.match(attackNumberError(input(""),"speed"),/enter a value/);assert.match(attackNumberError(input(""),"speed",{incomplete:true}),/previous entry was incomplete/);
   for(const value of ["0","2.5","-2.5","300","-300"])assert.equal(attackNumberError(input(value),"speed"),null);
