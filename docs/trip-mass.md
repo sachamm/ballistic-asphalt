@@ -15,7 +15,7 @@ and record versioning are application policies. They do not certify the GM's mas
 assessment. Construction's full-magazine design estimate is separate from a
 confirmed departure mass, especially when starting with partial ammunition.
 
-The [construction-precision reconciliation](mass-precision-audit.md) retains the
+The [construction-precision reconciliation](https://github.com/sachamm/ballistic-asphalt/blob/830a5f6fe99baa59805e8cff8e02f950043f93ba/docs/mass-precision-audit.md) retains the
 page-52 nearest-whole instruction under Modifying Vehicles and its unresolved
 scope/stage/tie questions. The positive integer recording guard does not settle
 those source questions. Legacy design fallback receives the construction helper's
