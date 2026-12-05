@@ -64,6 +64,9 @@ state and conditions use the strict generic copier without this exception.
 
 ## Evidence boundaries
 
+See the [identified archive and recorded checks](movement-own-input-verification.md)
+for source, native compatibility, fresh-input, regression and measurement evidence.
+
 Queued post-capture changes are exercised by focused in-memory adapters. They
 are not acknowledged native server writes. An update acknowledged while a later
 participant lookup is held occurs before this own frame is captured and must be

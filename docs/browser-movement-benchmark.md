@@ -1,5 +1,9 @@
 # P0 browser movement measurement
 
+The [own-input checkpoint rerun](movement-own-input-verification.md#fresh-measurements)
+records archive `6f3fda4`, including structural snapshot admission and native Item
+DTO compatibility, with four retained-input groups and 5,600 samples.
+
 The [movement-order checkpoint rerun](movement-participant-verification.md#fresh-regressions-and-browser-benchmark)
 records archive `1cc172a`, including its additional participant checks and
 detached conditions, with four retained-input groups and 5,600 samples.

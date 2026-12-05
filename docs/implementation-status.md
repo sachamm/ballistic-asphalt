@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,354 tests plus source, installed
+GM/player regressions. The current source passes 1,722 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -214,6 +214,16 @@ Do not derive a percentage from checked TODO boxes or count the existing tests a
 independently checked procedures. Publication/section and procedure denominators
 are not frozen yet. The external library's known acquisition gaps remain separate
 unresolved-source buckets. New fixtures explicitly label alpha characterization.
+
+[Own movement-input checkpoints](movement-own-input-verification.md) now compare
+the normalized vehicle frame at gathering and ordinary consumers. Strict
+structural copying retains unusual primitive/own-key distinctions; narrow native
+Item DTO compatibility preserves canonical metadata without invoking aliases.
+The first archive's native admission failure is retained and corrected before
+integration. Unit post-capture rejections, twelve actual native fresh-capture
+controls, geometry/participant/prepared/projection regressions and fresh
+5,600-sample measurements remain distinct evidence. Full read sets, later control
+dependencies, during-write races, native constraints and complete gates stay open.
 
 Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated

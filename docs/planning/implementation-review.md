@@ -1610,3 +1610,35 @@ archive attribution: its timed paths are unchanged, while this Move write merge
 is outside its measurement. No new write-latency or speedup claim is added.
 Own-state changes after capture, during-write races, wider read sets, native
 constraints, atomicity, recovery and source-conformance/full gates remain open.
+
+## Own normalized movement input checkpoints
+
+Independent engineering and motion review approved the synchronous own frame,
+detached expected copy and gathering/ordinary-consumer checks. Strict structural
+admission preserves primitive/own-key distinctions without callbacks; the separate
+native Item DTO adapter recognizes exact reserved compatibility shapes while
+retaining canonical metadata. Installed native checks cover eight Item/embedded
+ActiveEffect combinations with zero shim callback calls. This is structural
+compatibility, not callback provenance, effect execution or arbitrary native-API
+input certification. The suite passes 1,722 tests, including 140 own-input and 42
+shim cases. Pure formulas and normalized snapshot fields are unchanged.
+
+The [identified evidence record](../movement-own-input-verification.md) retains
+the first archive's failed native preparation and its compatibility diagnosis;
+it was corrected before main integration. The in-memory before/after probe is
+explicitly not an acknowledged native race. Independent review found its stale
+destructured export omitted encounter state; the original artifacts remain
+superseded, and a corrected live-export rerun includes Actor/Token/encounter state
+with the same outcomes. Snapshot claims are limited to captured documents.
+
+Both reviewers matched the corrected 102-file runtime and 317-entry / 296-file
+source archive. Twelve actual native fresh-capture controls, including a disabled
+embedded Item effect, retain acknowledged canonical inputs, expected budgets and
+Token patches with zero dice. They occur before own capture, not after it. The
+four fresh movement regressions pass exact rejection/control/write-window,
+contact/oil/path/render/log and both-client cleanup reviews. The new 5,600-sample
+benchmark has four matching retained-input replays, recomputed ranks and 408
+matching served-file observations; its p95 table is independently checked. No
+uniform speedup, native post-capture own-race reproduction, complete read set,
+durable revision, during-write fence, native constraint, privacy/recovery/source
+conformance, full UX/AT or complete-plan acceptance is implied.
