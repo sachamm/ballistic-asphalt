@@ -2190,3 +2190,15 @@ resolver calls, including nullish defaults and pre-dice skill/post-dice wound
 timing. Ten independent value checks, existing targeted regressions and the full
 2,717 tests pass. No rule outcome, Actor authority, persistence boundary, complete
 writer-origin audit or recovery capability is promoted by this consolidation.
+
+## Canonical declared campaign request identity
+
+Engineering and semantic reviewers approved the prepared closed-data contract,
+logical key and twelve independent digest literals, then separately approved the
+implementation. Review corrected a namespace case that had only exercised a
+foreign subject. Sixty-one focused tests and independent descriptor/malformed-data
+probes pass. The [native component record](../campaign-request-verification.md)
+retains thirty-five agreeing Node/GM/owner vectors, zero observed native writes
+and strict twenty-field original-world comparisons in both clients. The declared
+binding remains separate from authenticated admission, new-version persistence,
+writer activation, historical provenance, recovery and human/AT acceptance.

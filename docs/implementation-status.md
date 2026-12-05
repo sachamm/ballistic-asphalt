@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,717 tests plus source, installed
+GM/player regressions. The current source passes 2,778 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -455,3 +455,10 @@ personal/vehicle accounts, helper awards and multi-document purchase/service
 effects. Three direct Mechanic reads now use the shared legacy skill resolver;
 existing behavior and the 2,717-test suite are preserved. Complete Actor-aware
 read sets, writer routing, conversion and recovery remain open.
+
+The [canonical campaign request candidate](campaign-request-verification.md) now
+binds complete declared request bytes and original preconditions, with strict
+retained matching and domain-separated hashing. Sixty-one new tests and thirty-five
+Node/GM/owner component vectors pass without native writes. This has no registered
+caller or authentication; separately versioned persistence, admission, routing,
+adoption and recovery gates remain open.

@@ -1,5 +1,9 @@
 # Canonical campaign request identity candidate
 
+The pure implementation and bounded actual-archive replay are recorded in the
+[component verification](campaign-request-verification.md). Persistence and native
+admission gates below remain open.
+
 This prepares a pure request codec, declared-subject binding and deterministic
 digest for one candidate Mechanic-stage command. It registers no Chat handler,
 authenticates no sender, authorizes no Actor access and activates no writer.
