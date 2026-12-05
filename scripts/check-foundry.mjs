@@ -230,7 +230,7 @@ assert.equal(tokenSchema.getField("rotation").clean(-1e-20,{migrate:false}),360)
 assert.equal(tokenSchema.getField("rotation").clean(360,{migrate:false}),0);
 assert.throws(()=>projectTokenPosition({x:0,y:0,rotation:-1e-20},{version:1,kind:"integer-pixel-position",scale:100,offsetX:0,offsetY:0}),/cannot be projected stably/);
 console.log("The native non-idempotent tiny-negative-angle boundary rejects projection.");
-const {copyMovementData,sameMovementData}=await import("../module/services/movement-snapshot.mjs");
+const {copyMovementData,copyMovementItemData,sameMovementData}=await import("../module/services/movement-snapshot.mjs");
 for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
   const raw=new Model({}).toObject(),copied=copyMovementData(raw);
   assert(sameMovementData(raw,copied));
@@ -238,3 +238,21 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 const ownDataModel=new VehicleData({turnState:{future:{equals:"saved",toJSON:"saved",values:[null,0,false,"text"]}}});
 assert(sameMovementData(ownDataModel.turnState,copyMovementData(ownDataModel.turnState)));
 console.log("Four native system-model source trees and plain extended turn data pass movement working-data admission without changing their values.");
+// Exercise actual document DTOs, whose nonenumerable compatibility shims are
+// absent from the standalone system-model checks above.
+CONFIG.Item={dataModels:{weapon:WeaponData,component:ComponentData}};
+CONFIG.ActiveEffect={dataModels:{base:foundry.data.ActiveEffectTypeDataModel}};
+globalThis.game={model:{Item:{weapon:{},component:{}},ActiveEffect:{base:{}}},system:{id:manifest.id,version:manifest.version,documentTypes:{Item:{weapon:{},component:{}},ActiveEffect:{base:{}}}},modules:new Map(),release,user:{id:"FixtureUser00001",isGM:true}};
+let itemSourceCases=0;
+for(const start of [null,{combat:null,combatant:null,initiative:0,time:0,round:0,turn:0}])for(const changes of [[],[{key:"system.handling",type:"add",value:"0"}]])for(const exportSource of [null,{worldId:"fixture",coreVersion:release.version,systemId:manifest.id,systemVersion:manifest.version}]) {
+  const item=new foundry.documents.BaseItem({name:"Original source DTO fixture",type:"component",_stats:{exportSource},effects:[{name:"Original disabled DTO effect",type:"base",disabled:true,system:{changes},start,duration:{value:1,units:"rounds"}}]}),raw=item.toObject();
+  let getters=0,setters=0;
+  const instrument=value=>{if(!value||typeof value!=="object")return;for(const key of Reflect.ownKeys(value)){const descriptor=Object.getOwnPropertyDescriptor(value,key);if(!descriptor.enumerable&&typeof descriptor.get==="function"){const get=descriptor.get,set=descriptor.set;Object.defineProperty(value,key,{...descriptor,get(){getters++;return get.call(this);},set:set?function(next){setters++;return set.call(this,next);}:undefined});}else if(Object.hasOwn(descriptor,"value"))instrument(descriptor.value);}};
+  instrument(raw);const before=Object.getOwnPropertyDescriptor(raw.flags,"exportSource"),copied=copyMovementItemData(raw);
+  assert(sameMovementData(copied,foundry.utils.deepClone(raw)));
+  assert.deepEqual(JSON.parse(JSON.stringify(copied)),JSON.parse(JSON.stringify(raw)));
+  assert.deepEqual(Object.getOwnPropertyDescriptor(raw.flags,"exportSource"),before);assert.equal(getters,0);assert.equal(setters,0);
+  assert.equal(Object.hasOwn(copied.flags,"exportSource"),false);assert.equal(Object.hasOwn(copied.effects[0],"changes"),false);
+  assert.deepEqual(copied._stats.exportSource,exportSource);itemSourceCases++;
+}
+console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSourceCases} canonical-source cases with zero compatibility getter/setter calls. No effect execution claim.`);

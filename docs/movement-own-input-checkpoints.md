@@ -48,6 +48,20 @@ refresh. Normal Foundry APIs and Item `toObject()` remain upstream read boundari
 descriptor-only copying does not certify their internal handling of arbitrary
 extension data or raw stored representations.
 
+The Item DTO adapter has a narrow Foundry 14 compatibility exception. Native
+`toObject()` adds nonenumerable configurable accessors alongside canonical source
+data. Only reserved aliases at their exact Item/embedded ActiveEffect paths are
+omitted: flags `exportSource`, effect `changes`, change `mode`, and duration
+`seconds`, `rounds`, `turns`, `combat`, `startTime`, `startRound`, `startTurn`.
+Each requires its native getter/setter descriptor shape and corresponding own
+data fields in `_stats.exportSource`, `system.changes`, change `type`, duration
+`value`/`units`, or effect `start`. Nullable start is admitted only for the three
+start aliases. All canonical fields are copied and compared normally. No getter
+or setter is invoked, and the source DTO is not changed. This recognizes a
+reserved structural shape; it does not authenticate callback provenance or
+certify ActiveEffect execution. Other accessors remain unsupported. Raw local
+state and conditions use the strict generic copier without this exception.
+
 ## Evidence boundaries
 
 Queued post-capture changes are exercised by focused in-memory adapters. They
