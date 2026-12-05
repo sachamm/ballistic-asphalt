@@ -7,6 +7,7 @@ import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {characterSkill} from "../rules/characters.mjs";
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -48,7 +49,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       cost=stats.tireCost;if(service.funds<cost)throw new Error(`A new matching tire requires $${cost}.`);
     }
   }
-  const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
   service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt});
   if(attempt.success) {

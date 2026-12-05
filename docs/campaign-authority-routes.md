@@ -1,0 +1,100 @@
+# Active campaign authority routes
+
+This is a bounded source audit at `c5c087d`, before any candidate authority
+conversion. It traces the current Driver campaign and vehicle-service fields,
+their named services and their skill-dependent consumers. It is not a complete
+runtime writer-origin inventory, migration, source-conformance signoff or proof
+of a single writer. Imports, supported macros, external modules and direct native
+document changes retain the broad ownership boundary in
+[the delivery record](data-visibility.md).
+
+## Distinct stores and meanings
+
+| Store | Current meaning / access |
+| --- | --- |
+| Driver `system.driving`, `system.gunnery`, `system.mechanic` | Three active scalar skill fields. Character services and permitted record fields write them. The pure `characterSkill` resolver reads them. |
+| Driver `system.campaign.skills` | Other skill levels, read through `characterSkill`; starting allocation and improvement write the array. |
+| Driver `system.campaign.general`, `skillPoints`, `funds`, `months`, `prestige`, `log` | Number-based personal resources and legacy history. Named writers below and native owner/GM updates can change them. |
+| Vehicle `system.service.funds`, `minutes`, `log`, `salvaged`, `replacements` | A separate vehicle service budget, work record and stock/replacement state. It is not the Driver's personal cash account. |
+| World encounter Setting | Current encounter identity, turn/phase and activity. Driver campaign months do not supply a campaign calendar or completed-work intervals. |
+| Candidate User-store resource/work/settlement entries | Explicit public/paused declarations, separate from all active Actor stores above. The review menu reads these; the bounded writer has no registered caller. |
+
+The candidate store admits Driver entries only. It cannot silently adopt vehicle
+service balances or reinterpret the legacy generic month bank as authenticated
+completed employment. Its exact dollar strings and retained settlement records
+do not automatically change combat skill reads, legacy Number balances or Item
+effects. Those need explicit conversion and complete procedure routing.
+
+## Observed named writers
+
+| Path | Saved fields and persistence boundaries |
+| --- | --- |
+| Native Actor creation, model defaults, copy/import and practice setup | Driver and vehicle schemas supply initial resources. `gameplay.createPractice` creates default Drivers; imported/duplicated documents can carry existing values/history. These are distinct from authenticated advancement. |
+| `characters.characterAction`: `startingSkills` | Core scalar levels plus whole campaign skills/log in one Actor update. Requires GM and the existing new-character guards. |
+| `recordCampaign`, `campaignTransaction`, `improveSkill` | Whole Driver campaign; improvement may also update a core scalar skill. Awards/transactions require GM; the surrounding function checks requester ownership. These remain legacy Alpha arithmetic/training behavior. |
+| `medical.medicalAction`: first aid | Updates patient medical state, then may add two Paramedic-specific points/history to the helper's whole campaign. Distinct Actor effects are not one transaction. |
+| `personal-equipment.personalEquipment` | Paid personal equipment/clip purchases and refill debit Driver funds/log before the subsequent Item create/update. Setup grants are separate paths without the paid debit. Recharge records a GM note/history entry. |
+| `personal-blades.addArmorSpikes` with `paid` | Driver funds/log update precedes armor Item mutation; the setup variant is distinct. |
+| `portable-extinguishers.refillPortableExtinguisher` | Driver funds/log debit precedes Item charges update. |
+| `personal-vision` cleaning | Item paint state changes, then Driver history records the GM note; no cash debit is inferred. |
+| `maintenance.performService` and `inventory-service.inventoryService` | Clone/save whole vehicle service state; may separately update tires, handling, embedded Items, removal/replacement state and derived construction. Mechanic choice refers to a Driver, while costs use the vehicle account. |
+| `purchases.purchaseWeapon` | Saves paid vehicle stock/service state before attempting installation through inventory service. A failed installation can leave paid stock; it is not a failed purchase with an automatic refund. |
+| `inventory-service.transferInventory` | Saves source and destination vehicle service containers separately. This transfers stock, not personal cash or an implicit merged fund pool. |
+| Record-sheet form / native document APIs | Permitted core skill fields and vehicle service funds can save outside the GM command queue. Ownership also allows broader native edits, imports and unsupported macros. UI locks are not a server-side per-field authority boundary. |
+
+These rows identify observed code paths, not authenticated historical causation.
+Whole-container saves and multi-document sequences can overwrite external edits
+or stop after partial effects. Current local message-ID suppression supplies no
+durable receipt for these effects. A candidate-store receipt cannot make an
+unrouted legacy debit, helper award, stock creation or form save recoverable.
+The observed campaign/service log appenders provide no active journal bound or
+compaction policy here. Number-to-exact-dollar conversion and safe count bounds
+also require explicit review rather than presumed lossless adoption.
+
+## Skill-dependent read routes
+
+`module/rules/characters.mjs` remains the pure fifteen-key resolver. It chooses
+the three scalar fields or the campaign skill array and retains legacy missing
+value defaults. Indirect consumers still matter to conversion:
+
+- Vehicle driving uses `vehicles.drivingAbility` (Driving/Cyclist choice);
+  vehicle fire uses `vehicleGunnery`.
+- Personal fire and blade attacks use `personalGunnery`; grenade placement uses
+  `grenadeSkill` (Handgunner).
+- Pedestrian pace, movement precedence/target speed, melee budget and sheet speed
+  projections use pedestrian helpers that depend on Running.
+- Skill checks/advancement, first aid, martial-arts attacks and skill-list display
+  call `characterSkill` with their selected key.
+- At the `c5c087d` audit baseline, inventory installation/tire work, ordinary
+  service and weapon purchase read the Driver's Mechanic scalar directly.
+
+The service callers include `gameplay`, `characters`, `medical`, `melee`,
+`personal-combat`, `grenades`, `pedestrians`, `maintenance`, `inventory-service`
+and `purchases`; record-sheet presentation is another consumer. Pure helpers take
+system data, not Actor identity or a protected-store token. Future admission must
+bind the actual Actor and every used resource/permission/profile dependency before
+preparing that data. Replacing only the advancement service leaves these combat,
+service, movement and display paths on the legacy values.
+
+## First consolidation
+
+The three direct Mechanic reads now call existing
+`characterSkill(person.system, "mechanic")`. Their position in argument evaluation
+is preserved, including skill reads before asynchronous dice, wound reads after
+dice, nullish fallback to -1, permission/profile checks, plans, update order and
+failure paths.
+This introduces no new rule, source profile, Actor-aware projection, readset,
+fencing or recovery claim. Existing behavioral tests and installed/native service
+evidence remain separate from a future candidate-store conversion.
+
+Independent source review checked ten legacy values and evaluation ordering;
+332 relevant existing tests passed at the baseline and the full 2,717 pass after
+the three substitutions. Source, installed-core and external prose checks pass.
+This refactor adds no new native workflow or source-conformance claim. It does
+not resolve the earlier read's exposure to changes during an awaited roll.
+
+Before conversion, resolve every account and indirect reader above, the editable
+fields/native update boundary, authenticated action identity and complete read
+sets, uncertain Item creation/deletion and cross-Actor effects, trusted storage
+adoption/lifecycle, safe handoff, legacy export/conversion and archive policy.
+Private workflows and complete human/AT acceptance remain separate open gates.

@@ -2179,3 +2179,14 @@ observations remain separate. App-theme/forced-text measurements and a natively
 dismissed core resolution notice do not supply global accessibility, whole-Foundry
 320px, browser zoom, complete Tab, human or AT acceptance. No writer activation,
 authority conversion or recovery-barrier claim follows from this read-only tool.
+
+## Active campaign route audit and Mechanic read consolidation
+
+Engineering and semantic reviewers independently checked the
+[bounded route map](../campaign-authority-routes.md): personal Driver resources,
+vehicle service budgets, first-aid skill awards, indirect combat/movement skill
+readers and separate debit/Item effects. They approved three in-place Mechanic
+resolver calls, including nullish defaults and pre-dice skill/post-dice wound
+timing. Ten independent value checks, existing targeted regressions and the full
+2,717 tests pass. No rule outcome, Actor authority, persistence boundary, complete
+writer-origin audit or recovery capability is promoted by this consolidation.

@@ -449,3 +449,9 @@ scoped layout cells support this registered inspection tool. Measured contrast,
 focus, error association and announcement-node behavior remain distinct from
 human/AT, whole-Foundry narrow-screen and formal accessibility acceptance. This
 does not register the candidate writer or convert campaign authority.
+
+The [active campaign route audit](campaign-authority-routes.md) records separate
+personal/vehicle accounts, helper awards and multi-document purchase/service
+effects. Three direct Mechanic reads now use the shared legacy skill resolver;
+existing behavior and the 2,717-test suite are preserved. Complete Actor-aware
+read sets, writer routing, conversion and recovery remain open.

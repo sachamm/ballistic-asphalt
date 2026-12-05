@@ -8,6 +8,7 @@ import {serviceDifficulty,maintenanceRequirements} from "../rules/maintenance.mj
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {characterSkill} from "../rules/characters.mjs";
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign equipment purchases.");
@@ -26,7 +27,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const difficulty=serviceDifficulty({action:"repair",type:part.type,kind:part.system.kind,repairClass:part.system.repairClass});
-  maintenanceRequirements({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,wounded:person.system.health.value===2});
+  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools:payload.tools,wounded:person.system.health.value===2});
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[],replacements:[]});
   if((service.funds??0)<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
   part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;

@@ -130,6 +130,12 @@ actions. Native zero-write windows, exact downloads, supersession checks and
 bounded layout/contrast evidence support inspection. Existing authority, safe
 handoff, durable recovery and human/AT gates remain unchanged.
 
+The [active campaign route audit](campaign-authority-routes.md) separates Driver
+resources from vehicle service accounts and traces indirect skill reads, medical
+awards, paid stock and Item effects. Three Mechanic reads now use the existing
+pure skill resolver in place, preserving legacy values and evaluation timing.
+The bounded map does not establish complete writer origins or activate conversion.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

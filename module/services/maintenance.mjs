@@ -9,6 +9,7 @@ import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {characterSkill} from "../rules/characters.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
@@ -65,7 +66,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     if(service.funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
-  const attempt=maintenanceAttempt({skill:person.system.mechanic??-1,difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
   const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
