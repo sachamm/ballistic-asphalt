@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,229 tests plus source, installed
+GM/player regressions. The current source passes 2,251 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -339,3 +339,10 @@ GM/owner guards, canceled payload controls, seeded errors, narrow replacement
 renders, newer drafts, close and owner-loss checks pass; the ordinary matrix
 also passes. This raises the passing suite to 2,229 tests. Complete cockpit,
 source conformance, late dependency changes and human/AT gates remain open.
+
+The [local outstanding-write experiment](local-write-drain.md) now tracks accepted
+callbacks before invocation and waits for their returned promises after closure.
+Eight direct native document probes distinguish held writes, held responses,
+applied-then-rejected callbacks and fulfilled cancellation. It remains outside
+runtime; no durable pause, global quiescence, handoff, fencing or replay authority
+is established. P0/P2 recovery gates remain open.

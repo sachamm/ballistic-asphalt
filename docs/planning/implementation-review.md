@@ -1974,3 +1974,15 @@ bounded evidence; the ordinary 72-cell matrix passes. One-pixel observed body/to
 displacement and a nonexistent magazine option explain retained harness diagnostics.
 CSS, source-rule conformance, late dependency guarantees and human/AT gates are
 unchanged.
+
+## Local outstanding-write accounting
+
+Independent source review found and corrected a decorated-native-Promise
+assimilation gap before commit. Both reviewers approved the fresh wrapper and
+22 focused cases; the full suite passes 2,251 tests. The candidate remains outside
+runtime registration and packaging. The [native record](../local-write-drain.md)
+distinguishes callback fulfillment from persistence, and local promise settlement
+from global quiescence: eight direct document cases, sixteen target reload
+observations, explicit callback restoration and scoped baseline cleanup.
+Durable uncertainty, other writers, handoff, private storage and production
+recovery remain unimplemented by this helper.

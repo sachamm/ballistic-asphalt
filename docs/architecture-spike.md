@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [local outstanding-write experiment](local-write-drain.md) closes callback
+admission and waits for registered returned promises, retaining uncertainty
+without retry. Native held-update/response and cancellation observations support
+that narrow accounting role. It has no persistent/global barrier or permission
+to reopen; the production manual handoff decision remains open.
+
 The [replay-state inspector](replay-state-inspection.md) now checks complete
 effect-target snapshots against receipt-prefix progress before experimental
 replay. It rejects known history/value conflicts before target writes and checks
