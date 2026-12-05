@@ -4,6 +4,7 @@
 .ballistic-asphalt.campaign-review .ba-campaign-review-status { padding: 0.7rem 1rem; margin: 0; color: var(--color-form-label, var(--color-text-primary)); }
 .ballistic-asphalt .ba-campaign-review-body { max-height: calc(100dvh - 5rem); }
 .ballistic-asphalt .ba-campaign-review-body :is(input,select,textarea) { width: 100%; min-width: 0; }
+.ballistic-asphalt.campaign-review .ba-campaign-review-body :is(input,select,textarea) { color: var(--ba-button-text); background: var(--ba-button-bg); border: 1px solid var(--ba-button-edge); }
 .ballistic-asphalt .ba-campaign-review-body .ba-controls > div { display: grid; gap: 8px; min-width: 0; }
 .ballistic-asphalt .ba-campaign-review-body .ba-controls :is(label,p) { margin: 0; }
 .ballistic-asphalt .ba-campaign-review-body :is(h2,h3,h4,summary,dt,dd,li,p) { overflow-wrap: anywhere; }

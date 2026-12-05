@@ -101,3 +101,7 @@ fixture has forty-two read cases and twenty-four UI obligations, including five
 lifecycle/announcement obligations added during independent source review.
 The tests do not supply native keyboard, layout, download-byte or AT acceptance.
 Installed-core validation now compiles all three templates and checks escaping.
+Initial native palette measurements found inherited read-only textarea text at
+4.09:1 and weak unfocused dark field boundaries. The screen now explicitly uses
+the existing button foreground/background/edge palette for its three fields;
+fresh native contrast and interaction verification is required for that change.
