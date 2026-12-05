@@ -2344,3 +2344,25 @@ distinguishes nineteen scenarios, 23 actual messages/callbacks, 21 scoped attemp
 Full fixture DTOs and original-world cleanup pass with one disclosed encounter
 timestamp change. Actual native subject evidence does not authorize production
 adoption, Actor mirrors, global quiescence, durable recovery or private storage.
+
+## Portable medical-kit advance help
+
+Both engineering and accessibility reviewers approved the prepared policy before
+source. Independent source checks confirmed the bounded Classic p46/p47 values;
+fresh renders resolved earlier low-resolution readings without a rule correction.
+The kit help uses saved position/bulk, contextual timing, escaped distinct labels
+and stable item associations while retaining the existing service and permissions.
+
+Prepared native review corrected operation setup/restoration with full replacement,
+disabled-fieldset assertions, exact initial HTML seeds and the asynchronous Core
+resolution notice. A first native run found a compressed name target; both
+reviewers approved a scoped full-row CSS correction before a new archive run.
+Artifact review then found that returned embedded-document order had removed a
+duplicate from the stress case. Identity-based selection and explicit duplicate/
+ordinal assertions were independently approved before the complete final rerun.
+The [retained evidence](../portable-medical-kit-help-verification.md) distinguishes
+all three runs, 32 layout cells, 64 focus samples, sixteen notes replacements,
+154 seeded views, two canceled requests and two real between-encounter changes.
+Both clients' original-world baselines restore with only disclosed encounter
+timestamp bookkeeping. Timed combat completion, full source/protection conformance,
+broader equipment work and human/AT gates remain open.
