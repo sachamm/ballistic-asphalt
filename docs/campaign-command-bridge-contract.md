@@ -81,6 +81,12 @@ The 1,025th scoped attempt closes/drains before processing it; it is not an
 admitted attempt and does not increment the bounded settlement/refusal counters.
 Capacity closure remains visible in snapshot metadata. No automatic rollover or
 discard of unresolved work is permitted.
+Publish the retained drain promise before invoking native teardown, so even
+reentry from `Hooks.off` returns the same promise and detaches once. An injected
+teardown exception still closes the coordinator and joins registered jobs before
+the retained promise rejects with that original value. The bridge stays closed;
+if removal failed, attached remains true and its retained callback is inert.
+Automatic paths handle that rejection without replacing the request outcome.
 Every canonical present scoped attempt counts, including malformed/unauthorized
 input. Unrelated or noncanonical callbacks do not count. Test the capacity event
 with a first job still held and ensure drain waits for it. This intentional local
@@ -108,3 +114,9 @@ clients, record all callback IDs, native writes and temporary documents, and
 restore original-world state with disclosed bookkeeping exceptions only.
 Independent source/artifact review, required checks and Repository CI precede
 integration. The parent P2/production/privacy/recovery and human/AT gates stay open.
+
+Source review reproduced teardown reentry before the retained drain was published.
+Three additional regression cases separately pin descriptor-triggered drain,
+throwing teardown while admission is held, and one-detach/same-promise reentry.
+The missing-subject case must omit the third hook argument rather than pass an
+unknown ID. These corrections are separate from the original 53-case preparation.

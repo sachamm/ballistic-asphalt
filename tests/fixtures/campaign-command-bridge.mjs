@@ -78,3 +78,8 @@ export const COMMAND_BRIDGE_CASES=Object.freeze([
  {case:"completion-order-counts-are-explicit",calls:2,expected:"older-finishes-last"},
  {case:"foreign-messages-do-not-consume-attempt-capacity",calls:0,expected:"capacity-unchanged"}
 ].map(Object.freeze));
+export const BRIDGE_TEARDOWN_REVIEW_CASES=Object.freeze([
+ {case:"descriptor-trap-drain-joins-current-job",calls:0,expected:"handled-closed"},
+ {case:"throwing-off-joins-held-job-before-rejecting",calls:0,expected:"original-error-closed-attached"},
+ {case:"off-reentry-reuses-published-drain",calls:0,expected:"one-detach-same-promise"}
+].map(Object.freeze));
