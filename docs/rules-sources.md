@@ -1652,3 +1652,21 @@ and continuing +3 employment. Whole-period attestation, net accounting and
 technical numeric admission are explicit application policy. The module is
 unused by current commands and introduces no saved-character conversion or
 certified Classic profile.
+
+## Explicit GM personal-fall amount
+
+A bounded reread of Classic 2014 pages 16, 40 and 46 distinguishes vehicle
+height-based falling, Climbing and personal fall/collision protection. Those
+selected pages do not supply a generic personal height-to-damage formula.
+The [injury form](personal-injury-input-verification.md) therefore clarifies the
+existing GM-adjudicated incoming amount and matching protection choice, without
+introducing a formula, profile or new protection outcome. Numeric admission and
+the readable current choice are UI policy. The typed `movement.falling-damage`
+obligation remains open.
+
+Older material does contain contextual personal-fall outcomes: Sunday Drivers
+second edition (1982), printed pages 7 and 11; Truck Stop (1983), unpaginated PDF
+page 11, section 8; and equipment-specific Compendium/Catalogue treatments.
+The central external library retains the bounded source audit and printing hashes.
+Those contextual procedures are not silently adopted into Classic 2014, extrapolated
+beyond their stated ranges or promoted to a certified inventory mapping here.

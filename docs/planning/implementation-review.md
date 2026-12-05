@@ -2294,3 +2294,21 @@ proofs before the first complete passing execution. Explicit temporary requester
 IDs in this writer probe are separate from earlier authenticated-hook observations.
 Production admission, administrative adoption, durable closure and global fencing
 remain open.
+
+## Explicit personal injury and readable kind
+
+Engineering and accessibility reviewers approved 27 prepared input cases before
+source, then separately reviewed validation, payload capture and persistent errors.
+Review added initial invalid-state seeding. A strict native notice-bound failure
+led to an 8px error scroll margin and explicit field palette/border, without
+relaxing geometry assertions. The first passing matrix exposed native selected-text
+truncation; six readout cases and five labels were frozen before refinement.
+Both reviewers approved the current-option readout, separate authoritative default,
+unknown prompt, held-render lifecycle and preservation of numeric error intent.
+The 33 cases and full 3,302-test suite pass. Independent harness review corrected
+synthetic cache timing and linked notes observations to exact initial HTML seeds.
+The [native record](../personal-injury-input-verification.md) separates retained
+diagnostics, canceled payloads, two actual legacy commands, 52 unchanged-data
+windows, 20 notes cases and 16 layout cells. Computed contrast and browser geometry
+do not replace human/AT acceptance or establish global AAA conformance. The typed
+personal-fall source obligation remains open.
