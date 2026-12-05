@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
-const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input"};
+const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
@@ -678,7 +678,7 @@ function recordSheet(Base) {
       for(const key of keys) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
-        const missing=LOCAL_INPUT_CODES[action]==="driver-input"&&(!input||input.matches(":disabled"));
+        const missing=["driver-input","hazard-input"].includes(LOCAL_INPUT_CODES[action])&&(!input||input.matches(":disabled"));
         const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}))||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }

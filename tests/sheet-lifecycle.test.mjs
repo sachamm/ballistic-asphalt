@@ -404,9 +404,9 @@ test("closing during creation does not cancel the request or repopulate local tr
 
 function attachAttackInputs({sheet,dom}) {
   const numbers={},notices={},attributes={},root=Object.assign(new EventTarget(),sheet.element),query=root.querySelector;
-  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","distance","angle","drift","skid","road","pedestrianSpeed","exitSquareX","exitSquareY"]) {
+  for(const key of ["modifier","tire","groundX","groundY","personalModifier","personalTire","grenadeX","grenadeY","grenadeModifier","grenadeDelay","speed","difficulty","distance","angle","drift","skid","road","pedestrianSpeed","exitSquareX","exitSquareY"]) {
     notices[key]={id:`action-error-${key}`,isConnected:true,ownerDocument:dom,textContent:""};attributes[key]=new Map([["aria-describedby",notices[key].id]]);const input=new EventTarget();
-    Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
+    Object.assign(input,{dataset:{input:key},isConnected:true,ownerDocument:dom,type:"number",tagName:"INPUT",value:["tire","personalTire","grenadeDelay","difficulty"].includes(key)?"1":"0.5",validity:{valid:true,badInput:false},validationMessage:"Value must be at least one.",matches:selector=>selector===":disabled"?Boolean(input.disabled):selector.includes("[data-input]"),getAttribute:attribute=>attributes[key].get(attribute)??null,setAttribute:(k,v)=>attributes[key].set(k,v),removeAttribute:k=>attributes[key].delete(k),focus:()=>{dom.activeElement=input;}});numbers[key]=input;
   }
   root.querySelector=s=>s==='[data-attack-error]'?notices.modifier:s.startsWith('[data-input="')?numbers[s.slice(13,-2)]:s.startsWith('[data-attack-error="')?notices[s.slice(20,-2)]:query(s);
   root.querySelectorAll=s=>s==='[data-input]'?Object.values(numbers):[];sheet.element=root;
@@ -631,6 +631,38 @@ test("an older source-field error cannot suppress a different action's save fail
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
 async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+
+for(const failure of ["blank","incomplete","range","step"])test(`hazard ${failure} rejects before saving or requesting and focuses its explanation`,()=>withSpeedInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{
+  const input=numbers.difficulty;input.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"21":"0.5";input.validity={valid:failure==="blank",badInput:failure==="incomplete"};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.equal(dom.activeElement,input);assert.match(notices.difficulty.textContent,/Hazard difficulty/);assert.equal(attributes.difficulty.get("aria-invalid"),"true");assert.deepEqual(errors,[]);
+}));
+
+test("unfinished hazard intent survives replacement and unrelated validation until genuine correction",()=>withSpeedInputs(async({sheet,numbers,notices,edit,messages})=>{
+  numbers.difficulty.value="";numbers.difficulty.validity={valid:false,badInput:true};edit("difficulty");numbers.difficulty.validity={valid:true,badInput:false};await sheet._onRender({},{});edit("maneuver");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal(messages.size,0);assert.match(notices.difficulty.textContent,/previous entry was incomplete/);sheet._validateAttackInputs("setGrenadeTimer",{});assert(sheet._attackBadInputs.has("difficulty"));assert.match(notices.difficulty.textContent,/previous entry was incomplete/);numbers.difficulty.value="0";edit("difficulty");assert.equal(notices.difficulty.textContent,"");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal([...messages.values()][0].command.payload.difficulty,0);
+}));
+
+for(const value of ["0","1","20"])test(`explicit hazard ${value} retains its literal payload`,()=>withSpeedInputs(async({sheet,numbers,messages})=>{
+  numbers.difficulty.value=value;await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal([...messages.values()][0].command.payload.difficulty,Number(value));
+}));
+
+test("hazard input during held rendering keeps its value and sibling speed draft",()=>withSpeedInputs(async({sheet,numbers,edit,messages})=>{
+  numbers.speed.value="12.5";edit("speed");let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});numbers.difficulty.value="3";edit("difficulty");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);release();await rendering;assert.equal([...messages.values()][0].command.payload.difficulty,3);assert.equal(numbers.difficulty.value,"3");assert.equal(numbers.speed.value,"12.5");
+}));
+
+test("unused invalid hazard remains independent and does not block record close",()=>withSpeedInputs(async({sheet,numbers,edit,notices})=>{
+  numbers.difficulty.value="";numbers.difficulty.validity={valid:false,badInput:true};edit("difficulty");numbers.difficulty.validity={valid:true,badInput:false};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);sheet._validateAttackInputs("speed",{});assert.match(notices.difficulty.textContent,/previous entry was incomplete/);await sheet.close();assert.equal(sheet.rendered,false);
+}));
+
+for(const missing of ["absent","disabled"])test(`${missing} hazard control rejects before saving and retains notification fallback`,()=>withSpeedInputs(async({sheet,numbers,messages,errors})=>{
+  if(missing==="absent")delete numbers.difficulty;else numbers.difficulty.disabled=true;await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.match(errors[0],/Hazard difficulty: this control is unavailable/);
+}));
+
+for(const stage of ["save","create"])test(`foreign ${stage} hazard-shaped failures keep notifications`,()=>withSpeedInputs(async({sheet,errors})=>{
+  const error=Object.assign(new Error(`Original hazard ${stage} failure`),{code:"hazard-input",field:"difficulty"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.deepEqual(errors,[error.message]);
+}));
+
+test("hazard ownership loss hides retained local errors on replacement",()=>withSpeedInputs(async({sheet,numbers,notices,attributes})=>{
+  numbers.difficulty.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.match(notices.difficulty.textContent,/Hazard difficulty/);sheet.document.testUserPermission=()=>false;await sheet._onRender({},{});assert.equal(notices.difficulty.textContent,"");assert.equal(attributes.difficulty.has("aria-invalid"),false);
+}));
 async function withDriverInputs(run) {return withActionFeedback(async f=>{
   const {sheet,dom}=f;sheet.document.type="driver";sheet.document.testUserPermission=()=>true;sheet._usesSceneTarget=()=>false;
   const inputs=attachAttackInputs(f),{numbers}=inputs;

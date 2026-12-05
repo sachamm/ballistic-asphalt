@@ -18,6 +18,13 @@ for(const [action,options,expected]of [
 
 const input=(value,validity={valid:true,badInput:false})=>({value,validity,validationMessage:"Value is outside the allowed range.",matches:()=>false});
 
+test("hazard consumes its own required difficulty regardless of aiming options",()=>{
+  assert.deepEqual(attackNumberGroup("hazard"),["difficulty"]);assert.deepEqual(attackNumberKeys("hazard",{hasAim:false,targetType:"ground"}),["difficulty"]);
+  assert.match(attackNumberError(input(""),"difficulty"),/enter a value/);assert.match(attackNumberError(input(""),"difficulty",{incomplete:true}),/previous entry was incomplete/);assert.match(attackNumberError(input("",{valid:false,badInput:true}),"difficulty"),/enter a number/);
+  for(const value of ["0","1","20"])assert.equal(attackNumberError(input(value),"difficulty"),null);
+  for(const value of ["-1","0.5","21"])assert.match(attackNumberError(input(value,{valid:false,badInput:false}),"difficulty"),/outside the allowed range/);
+});
+
 for(const pace of ["run","sprint","stationary","crawl","rest"])test(`driver pace ${pace} consumes only its relevant numeric entry`,()=>{
   assert.deepEqual(attackNumberGroup("pedestrianPace"),["pedestrianSpeed"]);
   assert.deepEqual(attackNumberKeys("pedestrianPace",{pace}),pace==="run"?["pedestrianSpeed"]:[]);
