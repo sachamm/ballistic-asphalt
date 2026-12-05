@@ -178,6 +178,16 @@ before retrying; cross-document updates are not an atomic database transaction.
 Original project material uses GPL-3.0-only; see LICENSE. This is a development build; live browser
 and multiplayer verification are recorded separately in development.md.
 
+## Vehicle doors and impact seats
+
+During an encounter, target an owned, stopped vehicle with the person's reserved
+crew position. Open its door separately before entering or leaving where needed.
+The impact-seat harness checkbox affects entry; exit uses the seat's saved harness
+state. A usable assigned seat with an engaged harness halves the occupant's
+collision/roll injury share, with five-second entry and three-second exit. Without
+the harness, each takes one second and the seat supplies no reduction. Ordinary
+seats take one second. The sheet explains phase counts and separate door timing.
+
 ## Portable medical kits
 
 Portable medical kits show their current position and bulk beside **Wear medical

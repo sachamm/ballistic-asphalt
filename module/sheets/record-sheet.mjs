@@ -953,6 +953,7 @@ function recordSheet(Base) {
         portableFireHelpId: `${this.id}-portable-fire-help`,
         grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
         driverPaceHelpId:`${this.id}-driver-pace-help`,driverExitHelpId:`${this.id}-driver-exit-help`,
+        boardingSeatHelpId:`${this.id}-boarding-seat-help`,boardingDoorHelpId:`${this.id}-boarding-door-help`,
         personalInjuryHelpId:`${this.id}-personal-injury-help`,
         personalInjuryKinds:injuryKind.options,personalInjuryKindSummary:injuryKind.summary,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
