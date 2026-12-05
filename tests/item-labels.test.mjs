@@ -5,19 +5,19 @@ import {itemActionLabels} from "../module/sheets/item-labels.mjs";
 const item=(id,name)=>({id,name});
 test("distinct item names need no visible numbering and leave source rows unchanged",()=>{
   const rows=[item("a","Front gun"),item("b","Rear gun")],before=structuredClone(rows),labels=itemActionLabels(rows,{noun:"Weapon"});
-  assert.deepEqual([...labels],[['a',{ordinal:"",label:"Front gun"}],['b',{ordinal:"",label:"Rear gun"}]]);assert.deepEqual(rows,before);assert(Object.isFrozen(labels.get("a")));
+  assert.deepEqual([...labels],[['a',{name:"Front gun",ordinal:"",label:"Front gun"}],['b',{name:"Rear gun",ordinal:"",label:"Rear gun"}]]);assert.deepEqual(rows,before);assert(Object.isFrozen(labels.get("a")));
 });
 test("duplicate names number only matching items in the supplied row order",()=>{
   const labels=itemActionLabels([item("a","Gun"),item("other","Other"),item("b","Gun")],{noun:"Weapon"});
-  assert.deepEqual(labels.get("a"),{ordinal:"Weapon 1 of 2",label:"Gun · Weapon 1 of 2"});assert.deepEqual(labels.get("b"),{ordinal:"Weapon 2 of 2",label:"Gun · Weapon 2 of 2"});assert.deepEqual(labels.get("other"),{ordinal:"",label:"Other"});
+  assert.deepEqual(labels.get("a"),{name:"Gun",ordinal:"Weapon 1 of 2",label:"Gun · Weapon 1 of 2"});assert.deepEqual(labels.get("b"),{name:"Gun",ordinal:"Weapon 2 of 2",label:"Gun · Weapon 2 of 2"});assert.deepEqual(labels.get("other"),{name:"Other",ordinal:"",label:"Other"});
 });
 test("rendered whitespace is normalized for name matching",()=>{
   const labels=itemActionLabels([item("a","  Spare\n clip\t"),item("b","Spare clip")],{noun:"Spare"});
-  assert.equal(labels.get("a").label,"Spare clip · Spare 1 of 2");assert.equal(labels.get("b").ordinal,"Spare 2 of 2");
+  assert.equal(labels.get("a").name,"Spare clip");assert.equal(labels.get("a").label,"Spare clip · Spare 1 of 2");assert.equal(labels.get("b").ordinal,"Spare 2 of 2");
 });
 test("empty names share an explicit fallback and markup remains literal text",()=>{
   const literal='<b>Original</b> & "name"',labels=itemActionLabels([item("a"," "),item("b",null),item("c",literal)],{noun:"Weapon",fallback:"Unnamed weapon"});
-  assert.equal(labels.get("a").label,"Unnamed weapon · Weapon 1 of 2");assert.equal(labels.get("b").label,"Unnamed weapon · Weapon 2 of 2");assert.equal(labels.get("c").label,literal);
+  assert.equal(labels.get("a").name,"Unnamed weapon");assert.equal(labels.get("a").label,"Unnamed weapon · Weapon 1 of 2");assert.equal(labels.get("b").label,"Unnamed weapon · Weapon 2 of 2");assert.equal(labels.get("c").name,literal);assert.equal(labels.get("c").label,literal);
 });
 test("literal ordinal-like names cannot collide with generated duplicate labels",()=>{
   const rows=[item("a","Gun"),item("b","Gun"),item("c","Gun · Weapon 1 of 2"),item("d","Gun · Weapon 1 of 4")],labels=itemActionLabels(rows,{noun:"Weapon"});

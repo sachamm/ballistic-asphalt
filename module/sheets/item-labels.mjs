@@ -15,5 +15,5 @@ export function itemActionLabels(items,{noun="Item",fallback="Unnamed item"}={})
   if(new Set(labels.map(row=>row.label)).size!==rows.length)labels=rows.map((row,index)=>{
     const ordinal=`${noun} ${index+1} of ${rows.length}`;return {ordinal,label:`${row.name} · ${ordinal}`};
   });
-  return new Map(rows.map((row,index)=>[row.id,Object.freeze(labels[index])]));
+  return new Map(rows.map((row,index)=>[row.id,Object.freeze({name:row.name,...labels[index]})]));
 }
