@@ -2032,3 +2032,15 @@ application review contexts. Completion-time income, actual-interval attestation
 net-expense accounting and representation limits remain application policy;
 creation and continuing +3 employment remain distinct obligations. No code,
 workflow, inventory status, numeric registry or profile promotion follows.
+
+## Shared exact-dollar settlement arithmetic
+
+Independent engineering and semantic review approved the shared canonical dollar
+helper and ordinary-candidate extraction. Forty-six new tests bring the passing
+suite to 2,383; all prior ordinary and synthetic receipt tests remain. The
+[actual-archive replay](../dollar-text-verification.md) checks twenty-two money
+vectors and forty-two ordinary vectors in Node/GM/owner, plus exact prior-artifact
+ordinary plan/error-code agreement. Result reduction precedes positive-credit
+bound checks. Separate parent/child baseline scopes and absent mutation counters
+are explicit. No legacy campaign, global registry, Mechanic planner, UI or
+recovery activation follows; inventory source-fact counts and statuses remain unchanged.

@@ -96,3 +96,7 @@ archive/migration and registry gates remain open. No inventory status, procedure
 denominator or certified profile changes.
 
 Independent reviewers approved the bounded component artifacts and final wording.
+
+The later [shared-dollar extraction](dollar-text-verification.md) preserves the
+ordinary candidate's domain and complete tested plans/error codes. Its identified
+archive and component results are separate from this historical source snapshot.

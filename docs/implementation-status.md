@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,337 tests plus source, installed
+GM/player regressions. The current source passes 2,383 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -369,3 +369,9 @@ Five native cases, both-client readbacks, supervisor-observed controlled restart
 and explicit reconciliation preserve the recorded uncertainty/conflict boundaries.
 This adds no real campaign storage, command activation, production barrier,
 privacy, migration or accessible recovery workflow; P0/P2 gates stay open.
+
+The [shared exact-dollar candidate](dollar-text-verification.md) now supports
+checked positive credit and the ordinary planner's existing debit. Frozen
+ordinary cases and actual-archive Node/GM/owner component replay retain identical
+plans/error codes. It adds no current campaign activation, schema conversion,
+global currency policy or Mechanic workflow; those integration gates stay open.
