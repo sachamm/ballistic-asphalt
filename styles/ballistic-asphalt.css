@@ -31,6 +31,8 @@
 .ballistic-asphalt .record-body label:has(> :is(input:not([type="checkbox"]),select,textarea)) { display: grid; gap: max(8px, 0.3rem); }
 .ballistic-asphalt .ba-attack-field { min-width: 0; }
 .ballistic-asphalt .record-body .ba-attack-field [data-attack-error] { color: inherit; }
+.ballistic-asphalt .record-body [data-attack-error="injuryAmount"] { scroll-margin-block: 8px; }
+.ballistic-asphalt .record-body :is([data-input="injuryAmount"],[data-input="personalInjuryKind"]) { min-width: 0; color: var(--ba-button-text); background: var(--ba-button-bg); border: 1px solid var(--ba-button-edge); }
 .ballistic-asphalt .record-body [data-reload-error] { color: inherit; }
 .ballistic-asphalt :is([data-attack-error],[data-reload-error]):empty { display: none; }
 .ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
