@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 .ballistic-asphalt.campaign-review { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); }
-.ballistic-asphalt.campaign-review .window-content { padding: 0; min-width: 0; }
+.ballistic-asphalt.campaign-review .window-content { padding: 0; min-width: 0; display: block; overflow: auto; }
+.ballistic-asphalt.campaign-review .ba-campaign-review-body { max-height: none; overflow: visible; }
 .ballistic-asphalt.campaign-review .ba-campaign-review-status { padding: 0.7rem 1rem; margin: 0; color: var(--color-form-label, var(--color-text-primary)); }
 .ballistic-asphalt .ba-campaign-review-body { max-height: calc(100dvh - 5rem); }
 .ballistic-asphalt .ba-campaign-review-body :is(input,select,textarea) { width: 100%; min-width: 0; }

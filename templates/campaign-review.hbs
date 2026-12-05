@@ -38,9 +38,11 @@
     {{#if review.commandHistory}}
     <p>The saved request details match their recorded checksums. This checks consistency of the saved details; it does not authenticate the recorded requester or verify past work.</p>
     <details><summary data-keyboard-focus="true">Saved request history ({{review.requests.length}})</summary>
+      <p>These revisions belong to the original request. Preparing and settling it can advance the saved record without changing that request.</p>
       <ol>{{#each review.requests}}<li>
-        <details><summary data-keyboard-focus="true">Request {{binding.request.id}} — {{#if pending}}awaiting settlement{{else}}recorded settlement{{/if}}</summary>
+        <details><summary data-keyboard-focus="true">Request {{number}} — {{#if pending}}awaiting settlement{{else}}recorded settlement{{/if}}</summary>
           <dl class="ba-readonly-values">
+            <dt>Request identifier</dt><dd>{{binding.request.id}}</dd>
             <dt>Recorded action and version</dt><dd>{{binding.request.action}}, version {{binding.request.version}}</dd>
             <dt>Recorded requester</dt><dd>{{#if requesterName}}{{requesterName}} — {{/if}}{{binding.requesterId}}</dd>
             <dt>Original world</dt><dd>{{binding.request.worldId}}</dd>

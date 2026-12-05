@@ -25,7 +25,7 @@ async function readCommandReview(choice){
   const captured={...base,...rawView(raw,user.id,"campaign-command-review")},context={worldId:base.worldId,...choice};let data;
   try{data=decodeCommandStoreData(raw,context);}catch(error){return finish({...captured,status:"unsupported",message:`This saved text needs review. ${error.message}`});}
   // Names/relationships describe the same captured review, not later live state.
-  const {entries}=projectCampaignReviewStore(data.store,game,context),pending=new Set(data.store.entries.flatMap(e=>e.settlement.pending?[e.settlement.pending.intent.id]:[])),requests=Object.freeze(data.requests.map(row=>Object.freeze({...row,requesterName:requesterName(row.binding.requesterId,game),pending:pending.has(row.binding.request.id)})));
+  const {entries}=projectCampaignReviewStore(data.store,game,context),pending=new Set(data.store.entries.flatMap(e=>e.settlement.pending?[e.settlement.pending.intent.id]:[])),requests=Object.freeze(data.requests.map((row,i)=>Object.freeze({...row,number:i+1,requesterName:requesterName(row.binding.requesterId,game),pending:pending.has(row.binding.request.id)})));
   let verified=false;try{await admitCommandStore(data,context);verified=true;}catch{}
   assertCapturedAccess(source);
   if(!verified)return finish({...captured,status:"unsupported",message:"The saved request checks could not be completed. Keep this text for review."});
