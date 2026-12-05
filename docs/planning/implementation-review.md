@@ -1642,3 +1642,31 @@ matching served-file observations; its p95 table is independently checked. No
 uniform speedup, native post-capture own-race reproduction, complete read set,
 durable revision, during-write fence, native constraint, privacy/recovery/source
 conformance, full UX/AT or complete-plan acceptance is implied.
+
+## Normalized movement scene input checkpoints
+
+Independent engineering and motion source review approved the existing obstacle/
+effective-zone frame, detached expectation and gathering/ordinary-consumer checks.
+All 1,819 tests pass, including 97 new scene cases. Planner fields, inclusion/order
+and pure formulas are unchanged. Updated own-input test injection identifies the
+source lookup stage once, rather than counting new obstacle verification reads.
+
+The [identified record](../movement-scene-input-verification.md) distinguishes
+queued in-memory return-gap rejection from sixteen actual native fresh-before-
+capture controls. Both reviewers matched 102 runtime files and 320 source entries
+(299 files), reconstructed acknowledged normalized arrays, replayed all sixteen
+native plans and the exact old/new adapter comparison, and checked authenticated
+requests, budgets/patches/paths, no dice and two-client cleanup. Successful native
+controls retain ordinary writes. They are not native post-capture race evidence.
+
+All five fresh regressions pass bounded independent checks. The first geometry
+run's two native chat-cleanup page errors remain a failed retained result; task-
+only geometry/Token fixture sequencing now records bounded chat settling and a
+post-cleanup observation. Accepted reruns are clean, without a runtime chat-fix
+claim. The new benchmark has four exact retained-input replays, 5,600 recomputed
+sample ranks and 408 matching served-file observations. Higher full-preview p95
+values remain reported without an isolated-cost or speedup conclusion.
+
+Normalized equality does not add canonical scene-document identity/revisions,
+full hazard/control dependencies, native constraints, ABA/during-write fencing,
+atomicity, privacy, recovery, source conformance or complete plan/UX acceptance.

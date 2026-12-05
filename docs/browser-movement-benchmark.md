@@ -1,5 +1,10 @@
 # P0 browser movement measurement
 
+The [scene-input checkpoint rerun](movement-scene-input-verification.md#scene-reread-measurements)
+records archive `e9a5e54`, including normalized obstacle/zone copying and rereads,
+with four retained-input groups and 5,600 samples. Added work and higher observed
+full-preview p95 remain explicit; there is no speedup or isolated-cost claim.
+
 The [own-input checkpoint rerun](movement-own-input-verification.md#fresh-measurements)
 records archive `6f3fda4`, including structural snapshot admission and native Item
 DTO compatibility, with four retained-input groups and 5,600 samples.

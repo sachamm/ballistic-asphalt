@@ -1,5 +1,8 @@
 # Normalized movement scene input checkpoints
 
+See the [identified archive and recorded checks](movement-scene-input-verification.md)
+for unit, native fresh-capture, regression and performance evidence.
+
 Ordinary movement captures the existing normalized obstacle and road-zone arrays
 after awaited participants and the own vehicle frame. The same synchronous scene
 frame supplies the planner snapshot and a separate closed expected copy in the

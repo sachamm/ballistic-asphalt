@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,722 tests plus source, installed
+GM/player regressions. The current source passes 1,819 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -224,6 +224,15 @@ integration. Unit post-capture rejections, twelve actual native fresh-capture
 controls, geometry/participant/prepared/projection regressions and fresh
 5,600-sample measurements remain distinct evidence. Full read sets, later control
 dependencies, during-write races, native constraints and complete gates stay open.
+
+[Movement scene-input checkpoints](movement-scene-input-verification.md) now
+compare the existing normalized scene-obstacle and effective-zone frame at
+gathering and ordinary consumers. Unit post-capture rejections, sixteen actual
+native fresh-capture controls, five fresh regressions and new 5,600-sample timings
+have separate evidence. Native chat-cleanup failure and corrected task-harness
+sequencing remain recorded. Higher full-preview p95 is reported without an
+isolated-cost or speedup claim. Identity/revisions, full hazard/control read sets,
+during-write races and complete gates remain open.
 
 Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated
