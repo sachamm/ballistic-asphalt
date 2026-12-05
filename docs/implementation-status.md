@@ -29,7 +29,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,347 tests plus source, installed
+GM/player regressions. The current source passes 3,403 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -531,3 +531,11 @@ seventeen native scenarios distinguish initial refusal, retained pending effects
 verified settlement and local closure. The 68 client observations preserve exact
 saved text; this unregistered component supplies no production hook, adoption,
 authority conversion or durable recovery.
+
+The [explicit native Chat bridge](campaign-command-bridge-verification.md) now
+connects actual server-delivered callback subjects to checked candidate writes.
+Fifty-six new tests and nineteen native scenarios distinguish author normalization,
+duplicate/refused jobs, pending/settled data and local teardown. The 76 client
+observations compare full fixture text/Actor/message sources. Attachment stays
+explicit; startup, administrative adoption, Actor authority, global quiescence,
+durable recovery and production activation remain open.

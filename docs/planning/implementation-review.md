@@ -2328,3 +2328,19 @@ native requests/hooks, nineteen control windows and 68 client observations.
 Initial failures, retained pending effects and already-started verified commit
 remain distinct. Whole-operation local drain is not global quiescence or durable
 recovery. Production hook provenance, administration/adoption and P2 remain open.
+
+## Explicit native-hook campaign bridge
+
+Engineering and semantic reviewers approved 53 prepared transport/lifecycle cases
+and the complete GM binding/digest. Source review reproduced teardown reentry
+before retained-promise publication; three separately prepared regressions now
+cover one-detach/same-promise behavior, descriptor-triggered drain and throwing
+teardown. The missing-subject test now omits the native argument. All 56 new tests
+pass; independent 236- and 160-test subsets and the full 3,403-test suite pass.
+Harness review added actual listener-count restoration and bounded post-cleanup
+error observation. The [native record](../campaign-command-bridge-verification.md)
+distinguishes nineteen scenarios, 23 actual messages/callbacks, 21 scoped attempts,
+22 User-adapter calls, GM-side request accounting and 76 client observations.
+Full fixture DTOs and original-world cleanup pass with one disclosed encounter
+timestamp change. Actual native subject evidence does not authorize production
+adoption, Actor mirrors, global quiescence, durable recovery or private storage.
