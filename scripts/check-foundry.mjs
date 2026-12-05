@@ -230,3 +230,11 @@ assert.equal(tokenSchema.getField("rotation").clean(-1e-20,{migrate:false}),360)
 assert.equal(tokenSchema.getField("rotation").clean(360,{migrate:false}),0);
 assert.throws(()=>projectTokenPosition({x:0,y:0,rotation:-1e-20},{version:1,kind:"integer-pixel-position",scale:100,offsetX:0,offsetY:0}),/cannot be projected stably/);
 console.log("The native non-idempotent tiny-negative-angle boundary rejects projection.");
+const {copyMovementData,sameMovementData}=await import("../module/services/movement-snapshot.mjs");
+for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
+  const raw=new Model({}).toObject(),copied=copyMovementData(raw);
+  assert(sameMovementData(raw,copied));
+}
+const ownDataModel=new VehicleData({turnState:{future:{equals:"saved",toJSON:"saved",values:[null,0,false,"text"]}}});
+assert(sameMovementData(ownDataModel.turnState,copyMovementData(ownDataModel.turnState)));
+console.log("Four native system-model source trees and plain extended turn data pass movement working-data admission without changing their values.");

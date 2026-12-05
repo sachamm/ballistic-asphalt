@@ -1,6 +1,7 @@
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
+import {copyMovementData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
@@ -348,6 +349,17 @@ function verifyMoveParticipants(actor,readSet) {
     if(!same)throw new Error("Another participant changed while preparing movement; preview again.");
   }
 }
+function ownMovementInputs(actor,state) {
+  const savedLocal=copyMovementData(actor.system.turnState);
+  if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
+  const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
+  const driver=vehicleDriver(actor,state);
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>item.toObject()),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor)});
+}
+function verifyOwnMovement(actor,readSet) {
+  for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
+  if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
+}
 // Separate live admission/snapshot gathering from pure calculation. The context
 // retains document references for the existing adapter; it is not a durable plan.
 export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
@@ -362,18 +374,19 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
     participantReadSet.records.push({uuid,document:other??null,entry:entry?{...entry}:null});
     if(entry)participants.push(entry);
   }
-  const driver=vehicleDriver(actor,state),local=localState(actor,state);
-  const snapshot={speed:actor.system.speed,body:actor.system.design.body,phase:state.phase,stamp:phaseStamp(state),local,geometry,conditions:clone(actor.system.conditions),items:actor.items.contents.map(item=>item.toObject()),participants,driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor),zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
+  const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
+  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,wheelDisabled:own.wheelDisabled,zones:roadZones(token.parent,geometry.scale,orderState).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))};
   snapshot.positionProjection=positionProjection;
-  return {token,geometry,local,snapshot,sourceGeometry,participantReadSet};
+  return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet};
 }
 export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
-  const {token,geometry,local,snapshot,sourceGeometry,participantReadSet}=await gatherVehicleMove(actor,payload,user,state);
+  const {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet}=await gatherVehicleMove(actor,payload,user,state);
   verifyTokenGeometry(token,sourceGeometry);
   verifyMoveParticipants(actor,participantReadSet);
+  verifyOwnMovement(actor,ownInputReadSet);
   const plan=planVehicleMove(snapshot,payload);
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
-  return {token,geometry,local,sourceGeometry,participantReadSet,...plan};
+  return {token,geometry,local,sourceGeometry,participantReadSet,ownInputReadSet,...plan};
 }
 export async function previewMove(actor, payload, user = game.user,{origin,isCurrent=()=>true}={}) {
   clearPreview();
@@ -390,6 +403,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     if(!prepared.token.testUserPermission(user,"OWNER"))throw new Error("Select this vehicle's owned scene token first.");
     verifyTokenGeometry(prepared.token,prepared.sourceGeometry);
     verifyMoveParticipants(actor,prepared.participantReadSet);
+    verifyOwnMovement(actor,prepared.ownInputReadSet);
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
     return result;
@@ -838,9 +852,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   readmit?.();
   if(initialMove)verifyTokenGeometry(initialMove.token,initialMove.sourceGeometry);
   if(initialMove)verifyMoveParticipants(actor,initialMove.participantReadSet);
+  if(initialMove)verifyOwnMovement(actor,initialMove.ownInputReadSet);
   await refreshHandlingEquipment(actor);
   readmit?.();
-  const local=localState(actor,state);
+  const local=action==="move"?null:localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
     if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
@@ -868,10 +883,11 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
     verifyTokenGeometry(token,sourceGeometry);
     verifyMoveParticipants(actor,participantReadSet);
+    verifyOwnMovement(actor,ownInputReadSet);
     await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
