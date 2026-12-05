@@ -29,7 +29,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,302 tests plus source, installed
+GM/player regressions. The current source passes 3,347 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -523,3 +523,11 @@ post-write uncertainty, same-role subject replacement, current token advancement
 and declared/guarded interoperability. Its 58 client observations retain exact
 saved text and bounded cleanup evidence. Production admission, administrative
 adoption, all-writer routing, durable recovery and conversion remain open.
+
+The [checked Mechanic coordinator](campaign-command-coordinator-verification.md)
+now composes requester admission and both guarded writes while retaining original
+identity and one whole-operation busy/drain lifetime. Forty-five new tests and
+seventeen native scenarios distinguish initial refusal, retained pending effects,
+verified settlement and local closure. The 68 client observations preserve exact
+saved text; this unregistered component supplies no production hook, adoption,
+authority conversion or durable recovery.
