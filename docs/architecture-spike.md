@@ -106,6 +106,14 @@ Actual other-GM User flag observations include an exact-limit record and owner
 write denials, without selecting a native controller, introducing a writer or
 claiming User lifecycle provenance, CAS, privacy or recovery barriers.
 
+The [native read-only selector](campaign-user-selection-verification.md) now
+binds explicit GM choices to canonical storage/Actor documents and retains local
+used-dependency snapshots. Native zero-write windows and changed/restored records
+show its observed freshness scope. Choice origin remains a caller obligation;
+Actor gameplay data, persistent controller registration, command admission and
+write fencing are not supplied. Test context restoration discloses native Setting
+bookkeeping instead of claiming complete metadata identity.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

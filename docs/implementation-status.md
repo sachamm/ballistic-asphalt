@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,549 tests plus source, installed
+GM/player regressions. The current source passes 2,603 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -425,3 +425,10 @@ owner write denial, cancellation/post-response distinctions, matching retries an
 exact-limit text after both-client reload. This adds no native writer or selected
 controller. User lifecycle/history provenance, admission, full authority routing,
 barriers/recovery, conversion, archive and UI/AT gates remain open.
+
+The [read-only User-store selector](campaign-user-selection-verification.md)
+now validates explicit GM choices and complete native Actor relationships, with
+local same-object freshness checks. Twenty-one measured native windows make no
+writes; restored-value, unused-field and lifecycle limitations remain explicit.
+This registers no controller, admits no command and converts no authority. The
+native test restores the original encounter value with disclosed Setting bookkeeping.

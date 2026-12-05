@@ -67,3 +67,6 @@ Native evidence should use disposable GM-selected storage and real Actors,
 both-client reloads, explicit actual controller/owner identities and zero writes
 from the adapter. Current gameplay, source profile, authority conversion, recovery,
 archive and human/AT gates remain unchanged.
+
+The [bounded native verification](campaign-user-selection-verification.md) records
+actual compatibility, zero-write observation windows and explicit restoration limits.

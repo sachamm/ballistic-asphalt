@@ -2136,3 +2136,15 @@ twenty-field cleanup scopes pass. Inactive other-GM User storage experiments
 remain separate from actual controller selection, native writing/admission,
 User lifecycle/history authentication, active authority, fencing, recovery and
 human/AT acceptance. Existing Actor services remain active.
+
+## Read-only native User-store selection
+
+Engineering and semantic review approved fifty-one prepared cases and the three
+valid 1/2/0-Actor roots, then independently approved source. Fifty-four tests bring
+the suite to 2,603. The [native record](../campaign-user-selection-verification.md)
+retains twenty-one zero-write windows, six client read frames, complete-store
+identity/type guards, changed/restored dependencies and explicit reselection.
+The original encounter value is restored; its native Setting modified-time change
+is separately recorded rather than hidden behind a full-source restoration claim.
+Administrative choice origin, limited readset, local socket/reference observation,
+lifecycle/history and actual authority/recovery remain distinct gates.
