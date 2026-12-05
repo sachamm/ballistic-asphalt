@@ -1,20 +1,27 @@
 name: Source and rules checks
-on:
-  pull_request:
+"on":
+  pull_request: null
   push:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '24.22.3'
+          node-version: 24.22.3
           package-manager-cache: false
-      - run: node scripts/check.mjs
+      - run: npm run check
       - run: node --test tests/*.test.mjs
+    name: Repository CI
+    timeout-minutes: 15
+concurrency:
+  group: source-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
