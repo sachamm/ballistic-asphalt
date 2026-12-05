@@ -80,3 +80,6 @@ with disposable controller/Actor records. No original User flags should be chang
 merely for harness convenience. Native write admission, full reader/writer routing,
 barrier/recovery, manual adoption, archive/conversion and accessible projections
 remain separate required work. Existing alpha Actor authority stays active.
+
+The [bounded implementation/native record](campaign-user-store-verification.md)
+retains exact-limit storage and explicit authority/lifecycle limits.

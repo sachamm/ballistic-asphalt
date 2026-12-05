@@ -2123,3 +2123,16 @@ both eighteen-field cleanup comparisons remain separate observations. Preserved
 partial/readiness diagnostics are excluded from the accepted matrix. Storage
 selection must account for creation/replacement before authority activation;
 private storage, CAS, all-writer fencing and production recovery remain open.
+
+## Public User-store candidate
+
+Engineering and semantic review approved complete literal roots, thirty-six
+operation boundaries and four exact text-headroom fixtures before implementation.
+Both approved the pure source; forty-six new tests bring the suite to 2,549.
+The [native record](../campaign-user-store-verification.md) compares fifteen
+component inputs, three small User flag scenarios, exact-limit storage and four
+preserved unsupported raw states in forty-four client read frames. Both
+twenty-field cleanup scopes pass. Inactive other-GM User storage experiments
+remain separate from actual controller selection, native writing/admission,
+User lifecycle/history authentication, active authority, fencing, recovery and
+human/AT acceptance. Existing Actor services remain active.

@@ -99,6 +99,13 @@ Journal authority is excluded. The read-only proposal remains unimplemented;
 evaluate another storage domain's create/update/delete boundaries before activating
 resources. Other-GM User controls are bounded evidence, not an all-writer proof.
 
+The [public User-store candidate](campaign-user-store-verification.md) now embeds
+all selected Actor data/settlement histories in one typed root. Global ID checks,
+one pending action and prospective revision/text headroom avoid local dead ends.
+Actual other-GM User flag observations include an exact-limit record and owner
+write denials, without selecting a native controller, introducing a writer or
+claiming User lifecycle provenance, CAS, privacy or recovery barriers.
+
 The [synthetic advancement receipt probe](skill-settlement-receipt.md) connects
 the immutable source-checked candidate to one opaque public notes-state effect.
 Native interruption/cancellation/conflict cases, both-client readbacks and

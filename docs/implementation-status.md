@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 2,503 tests plus source, installed
+GM/player regressions. The current source passes 2,549 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -417,3 +417,11 @@ Journal ownership alone is therefore excluded as the campaign authority boundary
 Prepared selection fixtures remain read-only/unimplemented. A stronger tested
 storage domain, full writer-origin checks and existing recovery gates are required
 before activating the candidate resource/work/receipt records.
+
+The [paused public User-store candidate](campaign-user-store-verification.md)
+now keeps complete Actor settlement records together with global action identity,
+one pending intent and reserved commit headroom. Actual GM User flag tests retain
+owner write denial, cancellation/post-response distinctions, matching retries and
+exact-limit text after both-client reload. This adds no native writer or selected
+controller. User lifecycle/history provenance, admission, full authority routing,
+barriers/recovery, conversion, archive and UI/AT gates remain open.
