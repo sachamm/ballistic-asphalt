@@ -2,8 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {movementInputView} from "../module/sheets/movement-inputs.mjs";
-import {attackNumberGroup,attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
-import {PERSONAL_INJURY_INPUT_CASES} from "./fixtures/personal-injury-inputs.mjs";
+import {attackNumberGroup,attackNumberKeys,personalInjuryKindView,PERSONAL_INJURY_KINDS} from "../module/sheets/attack-inputs.mjs";
+import {PERSONAL_INJURY_INPUT_CASES,PERSONAL_INJURY_KIND_READOUT_CASES,PERSONAL_INJURY_KIND_LABELS} from "./fixtures/personal-injury-inputs.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};this.events=[];}
@@ -687,6 +687,51 @@ for(const c of PERSONAL_INJURY_INPUT_CASES)test(`prepared personal injury input:
     input.value="";await apply();sheet.document.testUserPermission=()=>false;await sheet._onRender({},{});assert.equal(notices.injuryAmount.textContent,"");assert.equal(attributes.injuryAmount.has("aria-invalid"),false);return;
   }
   assert.fail(`Unimplemented prepared injury-input case: ${c.case}`);
+}));
+
+for(const c of PERSONAL_INJURY_KIND_READOUT_CASES)test(`prepared personal injury readout: ${c.case}`,()=>withInjuryInputs(async({sheet,numbers,notices,attributes,edit,apply,messages})=>{
+  const select=numbers.personalInjuryKind,note={textContent:""},query=sheet.element.querySelector;
+  sheet.element.querySelector=selector=>selector==="[data-personal-injury-kind-label]"?note:query(selector);
+  select.options=PERSONAL_INJURY_KIND_LABELS.map(({value,label})=>({value,textContent:label}));
+  select.matches=selector=>selector===":disabled"&&Boolean(select.disabled);
+  Object.defineProperty(select,"selectedOptions",{get:()=>select.options.filter(option=>option.value===select.value)});
+  const choose=(value,event="input")=>{select.value=value;select.dispatchEvent(new Event(event));};
+  const expect=value=>{assert.equal(select.value,value);assert.equal(note.textContent,`Selected injury kind: ${PERSONAL_INJURY_KIND_LABELS.find(row=>row.value===value).label}`);};
+  if(c.case==="kind-readout-all-five-labels"){
+    assert.deepEqual(PERSONAL_INJURY_KINDS,PERSONAL_INJURY_KIND_LABELS);
+    numbers.injuryAmount.value="";numbers.injuryAmount.validity={valid:false,badInput:true};edit("injuryAmount");await apply();const error=notices.injuryAmount.textContent;
+    for(const row of PERSONAL_INJURY_KIND_LABELS){choose(row.value);expect(row.value);choose(row.value,"change");expect(row.value);assert.equal(sheet._controlValues.get("personalInjuryKind"),row.value);assert.equal(notices.injuryAmount.textContent,error);assert.equal(attributes.injuryAmount.get("aria-invalid"),"true");assert(sheet._attackBadInputs.has("injuryAmount"));}
+    assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);return;
+  }
+  if(c.case==="kind-readout-initial-cache-and-notes-scroll"){
+    // Native archive tests cover actual scroll geometry; these assert the seed
+    // supplying its height is already complete before any render projection.
+    for(const row of PERSONAL_INJURY_KIND_LABELS){const view=personalInjuryKindView(row.value);assert.equal(view.summary,`Selected injury kind: ${row.label}`);assert.deepEqual(view.options.filter(option=>option.selected).map(option=>option.value),[row.value]);assert.equal(view.options.length,5);}
+    assert.equal(personalInjuryKindView().summary,"Selected injury kind: Ordinary injury");return;
+  }
+  if(c.case==="kind-readout-follows-current-projection"){
+    sheet._controlValues=new Map([["personalInjuryKind","environmentalFire"]]);select.value="ordinary";await sheet._onRender({},{});expect("environmentalFire");
+    // The actual selected option text is used as text, including markup-looking
+    // content, rather than interpolated as HTML or read from an old context.
+    select.options.find(option=>option.value==="impact").textContent="  <Original & label>  ";choose("impact","change");assert.equal(note.textContent,"Selected injury kind: <Original & label>");return;
+  }
+  if(c.case==="kind-readout-keeps-newer-held-choice"){
+    sheet._controlValues=new Map([["personalInjuryKind","vehicleFire"]]);select.value="ordinary";let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});
+    try{expect("vehicleFire");choose("flamethrower","change");expect("flamethrower");}finally{release();await rendering;}expect("flamethrower");assert.equal(sheet._controlValues.get("personalInjuryKind"),"flamethrower");return;
+  }
+  if(c.case==="kind-readout-readonly-or-unsupported-projection"){
+    for(const loss of ["disabled","owner","rules","editability"]){
+      select.disabled=false;sheet.document.testUserPermission=()=>true;sheet.isEditable=true;const rules=sheet.document.system.rules;sheet._rulesSupported=true;
+      sheet._controlValues=new Map([["personalInjuryKind","vehicleFire"]]);select.value="vehicleFire";let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});
+      try{expect("vehicleFire");if(loss==="disabled")select.disabled=true;if(loss==="owner")sheet.document.testUserPermission=()=>false;if(loss==="rules")sheet.document.system.rules=null;if(loss==="editability")sheet.isEditable=false;sheet._rememberControls();}finally{release();await rendering;}
+      expect("ordinary");assert.equal(sheet._controlValues.get("personalInjuryKind"),"vehicleFire");await sheet._onRender({},{});expect("ordinary");sheet.document.system.rules=rules;
+    }return;
+  }
+  if(c.case==="kind-readout-unknown-or-empty-choice"){
+    for(const value of ["","unknown",null]){const view=personalInjuryKindView(value);assert.equal(view.summary,"Choose an injury kind.");assert.deepEqual(view.options.filter(option=>option.selected),[{value:"",label:"Choose an injury kind",selected:true}]);select.value=value;sheet._refreshPersonalInjuryKind();assert.equal(select.value,value);assert.equal(note.textContent,"Choose an injury kind.");}
+    return;
+  }
+  assert.fail(`Unimplemented prepared injury readout case: ${c.case}`);
 }));
 
 for(const failure of ["blank","incomplete","range","step"])test(`hazard ${failure} rejects before saving or requesting and focuses its explanation`,()=>withSpeedInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{

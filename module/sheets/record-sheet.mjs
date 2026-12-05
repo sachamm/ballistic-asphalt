@@ -5,7 +5,7 @@ const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
-import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels} from "./attack-inputs.mjs";
+import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
 import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {itemActionLabels} from "./item-labels.mjs";
@@ -310,7 +310,9 @@ function recordSheet(Base) {
       const writable=this._actionControlsWritable();
       for(const input of this.element.querySelectorAll("[data-input]")){
         if(!input.id)input.id=`${this.id}-action-${input.dataset.input}`;
-        if(!rendered.has(input))rendered.set(input,input.type==="checkbox"?input.checked:input.value);
+        // This choice is an action draft, not saved Actor state. Its seeded
+        // cached option must never become the unavailable view's true default.
+        if(!rendered.has(input))rendered.set(input,input.dataset.input==="personalInjuryKind"?PERSONAL_INJURY_DEFAULT:input.type==="checkbox"?input.checked:input.value);
         const available=writable&&!input.matches(":disabled"),value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
         if(available&&input.dataset.reloadSpare&&value!==undefined&&![...input.options].some(option=>option.value===value)){
           input.value="";this._controlValues.set(input.dataset.input,"");continue;
@@ -319,9 +321,19 @@ function recordSheet(Base) {
       }
       this._detailsState??=new Map();
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+      this._refreshPersonalInjuryKind();
+    }
+    _refreshPersonalInjuryKind() {
+      const select=this.element?.querySelector('[data-input="personalInjuryKind"]'),note=this.element?.querySelector('[data-personal-injury-kind-label]');if(!select||!note)return;
+      const option=select.selectedOptions?.[0],label=option?.textContent?.trim();
+      const text=label&&PERSONAL_INJURY_KINDS.some(row=>row.value===option.value)?`Selected injury kind: ${label}`:"Choose an injury kind.";
+      if(note.textContent!==text)note.textContent=text;
     }
     _bindActionControlDrafts(options) {
-      for(const input of this.element.querySelectorAll("[data-input]"))input.addEventListener("input",()=>{this._recordSelection=null;this._rememberControls();},options);
+      for(const input of this.element.querySelectorAll("[data-input]")){
+        const remember=()=>{this._recordSelection=null;this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
+      }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
     }
 
@@ -913,6 +925,7 @@ function recordSheet(Base) {
       this._rulesSupported=true;try{validateRulesContext(document.system.rules);}catch{this._rulesSupported=false;}
       const vehicle=document.documentName==="Actor"&&document.type==="vehicle";
       const state=encounter();
+      const injuryKind=personalInjuryKindView(this._actionControlsWritable()?this._controlValues?.get("personalInjuryKind"):undefined);
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle&&this._rulesSupported?designFor(document):null;
       const source=document.getFlag?.("ballistic-asphalt","source");
@@ -938,6 +951,7 @@ function recordSheet(Base) {
         grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
         driverPaceHelpId:`${this.id}-driver-pace-help`,driverExitHelpId:`${this.id}-driver-exit-help`,
         personalInjuryHelpId:`${this.id}-personal-injury-help`,
+        personalInjuryKinds:injuryKind.options,personalInjuryKindSummary:injuryKind.summary,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),

@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UI admission for existing consumed numeric controls, not combat eligibility.
 import {MOVEMENT_NUMBERS,movementNumberKeys} from "./movement-inputs.mjs";
+export const PERSONAL_INJURY_DEFAULT="ordinary";
+export const PERSONAL_INJURY_KINDS=Object.freeze([
+  {value:"ordinary",label:"Ordinary injury"},
+  {value:"impact",label:"Fall / collision"},
+  {value:"environmentalFire",label:"One turn of oil / building fire"},
+  {value:"vehicleFire",label:"One turn of vehicle fire"},
+  {value:"flamethrower",label:"Flame-weapon hit"}
+].map(Object.freeze));
+export function personalInjuryKindView(value=PERSONAL_INJURY_DEFAULT){
+  const chosen=PERSONAL_INJURY_KINDS.find(option=>option.value===value);
+  return {options:[...(chosen?[]:[{value:"",label:"Choose an injury kind",selected:true}]),...PERSONAL_INJURY_KINDS.map(option=>({...option,selected:option===chosen}))],summary:chosen?`Selected injury kind: ${chosen.label}`:"Choose an injury kind."};
+}
 export const ATTACK_NUMBERS={
   ...MOVEMENT_NUMBERS,
   modifier:{label:"Additional attack modifier",blankZero:true},
