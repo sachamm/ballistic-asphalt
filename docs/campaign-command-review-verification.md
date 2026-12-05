@@ -26,7 +26,8 @@ These checks supply no human or screen-reader participation.
 ## Exact archive and workflow
 
 The final tested source is `78ba45315d437f0243d72c0b33bf7ed2983b6509`.
-Its archive runs in the reserved isolated `complete-plan` Foundry 14.370 world,
+Its archive runs in Foundry 14.370 world `ba-p0-lab` in the reserved isolated
+`complete-plan` runtime,
 using Node 24.22.3 and Chromium 159.0.8154.6. All 125 installed files match the
 archive, and both clients serve those exact bytes: 250 responses. The actual
 clients are the original role-4 active GM and role-1 owner. Two temporary GM

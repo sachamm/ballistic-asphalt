@@ -26,8 +26,9 @@ implementations are unchanged. No rule-source outcome or inventory count changes
 
 ## Actual archive matrix
 
-The identified clean ZIP runs in the reserved isolated `complete-plan` world on
-Foundry 14.370 / Node 24.22.3 / Chromium 159.0.8154.6. All 126 installed files and
+The identified clean ZIP runs in world `ba-p0-lab` in the reserved isolated
+`complete-plan` runtime on Foundry 14.370 / Node 24.22.3 / Chromium 159.0.8154.6.
+All 126 installed files and
 252 served GM/owner responses match the archive. Fourteen temporary GM storage
 Users supply independent scenarios, alongside one initial setup storage User,
 one temporary role-1 requester and two temporary Drivers. Both Drivers have only

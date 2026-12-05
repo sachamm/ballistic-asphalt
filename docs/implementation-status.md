@@ -25,9 +25,17 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 3,269 tests plus source, installed
+GM/player regressions. The current source passes 3,302 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
+
+The [explicit personal injury form](personal-injury-input-verification.md) now
+requires a deliberate incoming amount before saving/requesting, preserves zero,
+and retains associated errors through replacement. Its wrapping current-kind
+label survives narrow/enlarged layouts and notes focus/scroll restoration.
+Independent review, exact-archive GM/owner commands and bounded contrast checks
+pass. Damage remains GM-adjudicated; the personal height-to-damage source contract,
+complete protection conformance and human/AT acceptance remain open.
 
 The worksheet contains 356 unfrozen candidates and sixteen partial mappings.
 The first [point-based advancement settlement contract](skill-advancement-contract-review.md)

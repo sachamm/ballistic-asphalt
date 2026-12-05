@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UI admission for existing consumed numeric controls, not combat eligibility.
 import {MOVEMENT_NUMBERS,movementNumberKeys} from "./movement-inputs.mjs";
+export const PERSONAL_INJURY_DEFAULT="ordinary";
+export const PERSONAL_INJURY_KINDS=Object.freeze([
+  {value:"ordinary",label:"Ordinary injury"},
+  {value:"impact",label:"Fall / collision"},
+  {value:"environmentalFire",label:"One turn of oil / building fire"},
+  {value:"vehicleFire",label:"One turn of vehicle fire"},
+  {value:"flamethrower",label:"Flame-weapon hit"}
+].map(Object.freeze));
+export function personalInjuryKindView(value=PERSONAL_INJURY_DEFAULT){
+  const chosen=PERSONAL_INJURY_KINDS.find(option=>option.value===value);
+  return {options:[...(chosen?[]:[{value:"",label:"Choose an injury kind",selected:true}]),...PERSONAL_INJURY_KINDS.map(option=>({...option,selected:option===chosen}))],summary:chosen?`Selected injury kind: ${chosen.label}`:"Choose an injury kind."};
+}
 export const ATTACK_NUMBERS={
   ...MOVEMENT_NUMBERS,
   modifier:{label:"Additional attack modifier",blankZero:true},
@@ -15,19 +27,20 @@ export const ATTACK_NUMBERS={
   grenadeDelay:{label:"Grenade timer (seconds)"},
   speed:{label:"New speed (mph)"},
   difficulty:{label:"Hazard difficulty"},
+  injuryAmount:{label:"Incoming damage before protection"},
   pedestrianSpeed:{label:"Running speed (mph)"},
   exitSquareX:{label:"Exit square X (tabletop inches)"},
   exitSquareY:{label:"Exit square Y (tabletop inches)"}
 };
 
-const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
+const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
 export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false}={}) {
   if(action==="pedestrianPace")return pace==="run"?["pedestrianSpeed"]:[];
   if(action==="disembark")return exitAutomatic?[]:attackNumberGroup(action);
   if(action==="move")return movementNumberKeys(kind);
-  if(["throwGrenade","setGrenadeTimer","speed","hazard"].includes(action))return attackNumberGroup(action);
+  if(["throwGrenade","setGrenadeTimer","speed","hazard","injurePerson"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];
   return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:[])];
