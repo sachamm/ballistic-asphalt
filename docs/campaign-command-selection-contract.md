@@ -20,7 +20,8 @@ creation, inferred selection or copying. Existing v1 selection and advancement
 behavior stays intact on `campaignUserStoreCandidate`.
 
 Extract the duplicated native read mechanics into an internal capture factory
-whose fixed flag/decoder/view/error policy is supplied by each trusted adapter.
+whose fixed flag/decoder/entry projection/view/error policy is supplied by each
+trusted adapter.
 The capture utility issues no selection token or authentication claim. The v1
 adapter retains its own WeakMap and error class/codes; the new v2 adapter has a
 separate WeakMap/error class and `command-selection-*` native guard codes. This
