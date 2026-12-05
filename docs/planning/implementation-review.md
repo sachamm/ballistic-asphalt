@@ -2366,3 +2366,21 @@ all three runs, 32 layout cells, 64 focus samples, sixteen notes replacements,
 Both clients' original-world baselines restore with only disclosed encounter
 timestamp bookkeeping. Timed combat completion, full source/protection conformance,
 broader equipment work and human/AT gates remain open.
+
+## Selected vehicle-weapon numeric oracle
+
+The engineering reviewer independently transcribed original pp55–56 and checked
+p57 magazine relationships; both reviewers approved the prepared original fixture
+before comparison tests. Review preserved omitted source fields as null, pod and
+mine damage scopes, projected-spike target scope, disposable-load meaning and
+the pod's p56 continuation. All five exported records and nested expectations are
+deeply frozen. The prepared baseline was committed before thirty comparison tests.
+Independent 62-test and thirty-test subsets pass, alongside the full 3,433 tests.
+
+The [component evidence](../vehicle-weapon-values-verification.md) separately
+records 29 value vectors and 32 magazine subcases per installed Node/GM/owner
+engine, exact source/runtime/archive bindings and twenty strict unchanged world
+fields per client. Artifact review identified one CRLF newline in the captured
+worktree fixture relative to Git/source-ZIP LF bytes; both identities and normalized
+equality are disclosed. No numeric defect or production change follows. Complete
+equipment operations, saved gameplay, UI and human/AT gates remain separate.
