@@ -25,7 +25,7 @@ not establish that every expected rule agrees with the selected source.
 
 The [independent implementation review](planning/implementation-review.md) records
 limited source, engineering and accessibility approvals, corrections and actual
-GM/player regressions. The current source passes 1,903 tests plus source, installed
+GM/player regressions. The current source passes 1,966 tests plus source, installed
 core and external prose checks. Neither those results nor agent review substitutes
 for the plan's remaining human/AT/gameplay evidence.
 
@@ -248,6 +248,13 @@ applicability, stage and half-tie questions. Canonical external pointers now pin
 the reviewed metadata; IDs, known effects/evidence, sixteen partial mappings and
 all unfrozen/null coverage claims remain unchanged. Only the packaged departure
 note changes; no runtime rounding policy is selected.
+
+[Immutable intent binding](command-intent-experiment.md) now has an isolated
+candidate with strict closed copies, scoped identities, verified digests and
+exact-content comparison. Its 63 tests and source-bound Node/browser component
+cases keep requester labels separate from authentication and binding separate
+from execution/storage. Runtime bytes are unchanged. Actual command schemas,
+complete rules/read sets, durable deduplication and recovery remain open.
 
 Human observations, NVDA outcomes, independent rule-referee signatures and
 ordinary-play results must record actual participants and environments. Simulated

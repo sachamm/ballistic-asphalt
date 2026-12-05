@@ -145,3 +145,94 @@ retrieval, complete dependency capture/revalidation, immutable intended effects,
 named randomness, storage/receipts, durable uncertainty, handoff, archival and
 recovery tests before runtime integration. P1 source/profile contracts and the
 plan's other gates remain open.
+
+## Recorded candidate and checks
+
+Source `45f57d5b7325971576239cbd54a2f46b6c4ea6f0` implements this isolated contract.
+Both independent engineering and motion reviewers approved the clarified
+contract and implementation. All 1,966 tests pass, including 63 intent tests.
+The required check reports six JSON files and 215 JavaScript modules; the
+external prose comparison passes for 310 files at this source.
+
+Focused tests cover every specified command-tree/UTF-8/identifier boundary and
+saved round-trip closure, both copied operands during a held digest, identity
+and content changes, Unicode/lone-surrogate/escaping behavior, safe literal keys,
+unsupported shapes, zero supplied getter/coercion calls and crypto failures.
+A deliberately constant fake digest in one unit test verifies the exact-text
+collision guard. That is an injected branch test, not an actual SHA-256 collision.
+A separate test admits a self-consistent declared `gm` requester, explicitly
+demonstrating that record consistency cannot authenticate its author.
+
+Before candidate code existed, a separate Node `createHash` call hashed manually
+written canonical binding text: 445 UTF-8 bytes, SHA-256
+`fc99a98c36b33aeb176c36c470deaa5f15ba5a2231f13c5e238009365970e9e1`.
+The pinned original fixture and external receipt retain that text and namespace
+key. It is an independently computed transport digest, not a game-rule,
+authenticated-hook, complete read-set or durable-deduplication oracle.
+
+The matching source archive has 331 entries / 310 files, SHA-256
+`8acfccb4fbe1f774d39d22413afa4ba3f3fa8d38496ed3efd719e552b1fe89ea`.
+The 102-file runtime ZIP remains byte-identical to `b0c2f15`, SHA-256
+`58fed54106c2a94ac88138d0f2e3fcfc0d3d4f1f661ad5a18d225c60f6b6bd5b`.
+The candidate and its encoder dependency remain outside runtime registration.
+No actual command protocol, data model, profile, rule, release/channel or
+deployment changes. Existing gameplay and performance observations retain their
+original archive identities.
+
+## Identified pure replay and browser evaluation
+
+The clean-source Node replay matches helper, existing encoder and fixture bytes
+to Git before import, and records their hashes. Sixteen cases use native Node
+24.22.3 Web Crypto, with independent `createHash` expectations for literal variants.
+They cover the pinned record, JSON admission/matching, changed payload digest and
+same-key conflict, changed requester digest/distinct namespace, claimed root
+author rejection, inert payload author data, preparation/admission/comparison
+caller mutation, unsupported getter/zero calls, tampered digest and frozen output.
+HEAD and working-tree cleanliness are checked again afterward. This supplies
+neither a persistent store nor a native authenticated command request.
+
+The same original task-only case function runs in the existing GM and owner
+Chromium 159.0.8154.6 / Foundry 14.370 `ba-p0-lab` clients. Helper, encoder and case
+files are served temporarily from a unique directory inside the verified task
+Data root. Both clients verify HTTP status and exact bytes for all three files:
+six served-file observations. Candidate imports use the original unmodified
+source and normal relative dependency resolution. All sixteen cases per client
+pass using native browser Web Crypto, with no captured page errors. Both
+independent reviewers replayed the shared case function, recomputed the pinned
+and three variant digest literals, checked source/served hashes and matched all
+sixteen Node and thirty-two browser result rows. The shared hash identifies the
+case function, rather than both complete harnesses. Served response byte equality
+is checked by the harness; raw rows retain status/hash, without byte counts or
+redirect flags.
+
+The requester strings and UUID-shaped labels in these cases are synthetic input,
+not identities obtained from those clients' authenticated hooks. GM/owner labels
+identify the browser environments only. The cases do not execute game actions or
+test requester permissions, storage, replay effects or recovery.
+
+Each before/after snapshot contains Actors, the viewed Scene, encounter, pause,
+targets and controlled Tokens and is exactly unchanged. The three probe files
+and their unique directory are removed through known paths; directory absence
+is recorded as a boolean without retaining the random directory identity. Cleanup
+is a producer observation supported by reviewed paths and independent current
+probe-prefix absence checks, not a persisted effect receipt. No runtime lifecycle
+is registered. This is bounded component
+evaluation and baseline observation, not an update-attempt trace, whole-world
+equality, installed-runtime integration, cache eviction or full browser matrix.
+
+Raw original task records remain outside Git in the isolated runtime:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `command-intent-pinned-oracle.json` | `cfd34bbf7455bbee7b09f4199d6a94d9060aeaed1dc20c332dd5fe98bec3a7cb` |
+| `command-intent-replay-45f57d5.json` | `5d8b7ce3ba1078e31a0aa1dc2cc3fcfc1ab8ae614627e5b8c46e783abbb482c4` |
+| `command-intent-browser-45f57d5.json` | `a721cfa1c6518e72656faa354e1e3a6bf2a5a85727fd8306523101b3e1cd0a38` |
+
+Retain this as an experimental binding building block. It does not establish
+complete production normalization/version semantics, real authentication,
+document identity or permissions, dependency completeness/freshness, authorized
+result retrieval, durable duplicate suppression, immutable storage, named rolls,
+write fencing, quiescence, uncertainty/handoff, privacy, archive/migration,
+source conformance or the full P0/P1/P2/UX and reviewed-plan acceptance gates.
+Inventory identities/counts, source-ledger pointers and denominator claims are
+unchanged.

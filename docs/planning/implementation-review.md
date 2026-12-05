@@ -1718,3 +1718,30 @@ undeclared; hashes reconcile and the policy is unchanged. All 1,903 tests and
 required source/prose checks pass. The stable metadata and canonical external
 pointer record remain distinct from later documentation commits and give no
 complete contract, source policy, procedure credit or denominator approval.
+
+## Immutable command-intent binding candidate
+
+Independent engineering and motion review required consistent command-root
+budgets across construction/import and synchronous copies of both comparison
+operands before either hash starts. The clarified contract also distinguishes
+experimental format/profile labels from full production rules versions and
+requires exact canonical-text comparison in addition to verified digests. Both
+reviewers approved the implementation and 63 focused tests; all 1,966 tests pass.
+The 445-byte transport fixture was pinned with separate Node `createHash` before
+candidate implementation. It supplies no source-rule or authentication oracle.
+
+The [identified evidence](../command-intent-experiment.md) pins `45f57d5`,
+331 source entries / 310 files and byte-identical 102-file runtime output. Both
+reviewers replayed sixteen Node cases and matched thirty-two transient browser
+rows, independent base/variant digest literals, source fingerprints, six served
+observations, unchanged captured baselines and bounded temporary-file cleanup.
+The case-function hash is shared logic rather than a whole-harness fingerprint;
+raw served rows have status/hash, not retained byte counts/redirect flags. Probe
+absence is a bounded observation rather than durable receipt evidence.
+
+Requester and UUID-shaped strings are synthetic bound data. Both reviewers
+verified the explicit separation from authenticated hooks, permission checks,
+real dependency capture, action execution, persistent duplicate suppression,
+immutable storage, write fencing, handoff/recovery, privacy, complete version
+semantics and full plan acceptance. Keep the candidate outside runtime until
+those production contracts and tests exist.

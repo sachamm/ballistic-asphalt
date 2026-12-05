@@ -63,6 +63,12 @@ P0 gates. No whole-engine replacement is selected on the evidence collected here
 
 ## Evidence boundaries and storage decision queue
 
+The [command-intent binding experiment](command-intent-experiment.md) copies
+inert command data before asynchronous hashing and compares exact canonical
+content within requester/world/encounter namespaces. It remains outside runtime.
+Pure/native-crypto component checks do not authenticate requesters, execute
+actions, persist deduplication or establish a drained-write barrier.
+
 The [exact quantity experiment](exact-quantity-experiment.md) evaluates a bounded
 versioned rational/unit record outside runtime. Literal boundary/round-trip tests,
 warm Node batch measurements and transient browser checks support retaining it
