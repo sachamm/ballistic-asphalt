@@ -38,15 +38,15 @@
 .ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
 .ballistic-asphalt .record-body label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: max(8px, 0.5rem); min-width: 2.75rem; min-height: 2.75rem; }
 .ballistic-asphalt .record-body label > input[type="checkbox"] { flex: 0 0 auto; }
-/* Keep this native checkbox's two states visible without font-based graphics. */
-.ballistic-asphalt .record-body [data-input="boardingHarness"] { appearance: none; box-sizing: border-box; width: max(20px,1.25rem,1em); height: max(20px,1.25rem,1em); padding: 0; margin: 0; display: grid; place-content: center; border: 2px solid var(--ba-button-edge); border-radius: 3px; background: var(--ba-button-bg); opacity: 1; }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]::before,
-.ballistic-asphalt .record-body [data-input="boardingHarness"]::after { font: inherit; line-height: normal; transition: none; animation: none; }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]::before { display: none; }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]::after { content: ""; display: none; }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]:checked::after { display: block; box-sizing: border-box; width: 0.35em; height: 0.65em; border: solid var(--ba-button-text); border-width: 0 max(2px,0.12em) max(2px,0.12em) 0; transform: rotate(45deg); }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]:disabled { background: var(--ba-button-disabled-bg); border-color: var(--ba-button-disabled-edge); border-style: dashed; cursor: not-allowed; }
-.ballistic-asphalt .record-body [data-input="boardingHarness"]:checked:disabled::after { border-color: var(--ba-button-disabled-text); }
+/* Keep these native checkbox states visible without font-based graphics. */
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { appearance: none; box-sizing: border-box; width: max(20px,1.25rem,1em); height: max(20px,1.25rem,1em); padding: 0; margin: 0; display: grid; place-content: center; border: 2px solid var(--ba-button-edge); border-radius: 3px; background: var(--ba-button-bg); opacity: 1; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::before,
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::after { font: inherit; line-height: normal; transition: none; animation: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::before { display: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::after { content: ""; display: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked::after { display: block; box-sizing: border-box; width: 0.35em; height: 0.65em; border: solid var(--ba-button-text); border-width: 0 max(2px,0.12em) max(2px,0.12em) 0; transform: rotate(45deg); }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):disabled { background: var(--ba-button-disabled-bg); border-color: var(--ba-button-disabled-edge); border-style: dashed; cursor: not-allowed; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked:disabled::after { border-color: var(--ba-button-disabled-text); }
 .ballistic-asphalt .record-body :is(button,select,input:not([type="checkbox"])) { min-height: 2.75rem; height: auto; }
 .ballistic-asphalt .record-body button { white-space: normal; line-height: 1.3; padding: 0.45rem 0.65rem; background: var(--ba-button-bg); color: var(--ba-button-text); border: 1px solid var(--ba-button-edge); scroll-margin-block: 4px; transition: none; }
 .ballistic-asphalt .record-body button:enabled:hover { background: var(--ba-button-hover); }
@@ -59,11 +59,11 @@
 .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
 .ballistic-asphalt .record-body .ba-banner:focus { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }
 @media (forced-colors: active) {
-  .ballistic-asphalt .record-body [data-input="boardingHarness"] { background: Canvas; border-color: ButtonText; }
-  .ballistic-asphalt .record-body [data-input="boardingHarness"]:checked::after { border-color: CanvasText; }
-  .ballistic-asphalt .record-body [data-input="boardingHarness"]:disabled,
-  .ballistic-asphalt .record-body [data-input="boardingHarness"]:checked:disabled::after { border-color: GrayText; }
-  .ballistic-asphalt .record-body [data-input="boardingHarness"]:focus-visible { outline-color: Highlight; box-shadow: none; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { background: Canvas; border-color: ButtonText; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked::after { border-color: CanvasText; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):disabled,
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked:disabled::after { border-color: GrayText; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):focus-visible { outline-color: Highlight; box-shadow: none; }
 }
 .ballistic-asphalt .ba-buttons,.ballistic-asphalt .ba-options,.ballistic-asphalt .ba-stats { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.7rem 0; }
 .ballistic-asphalt .ba-buttons button { flex: 1 1 150px; }
@@ -83,6 +83,12 @@
 .ballistic-asphalt .ba-list li > span:first-child,.ballistic-asphalt .ba-list .ba-item { flex: 1; min-width: 0; text-align: start; }
 .ballistic-asphalt .ba-list button { width: auto; }
 .ballistic-asphalt .ba-list li:has(> .ba-kit-change) > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-list li[data-equipment-link] > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment,.ballistic-asphalt .ba-link-issue { flex: 1 1 100%; min-width: 0; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment { display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; }
+.ballistic-asphalt fieldset.ba-link-config { min-inline-size: 0; }
+.ballistic-asphalt .ba-link-config legend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-link-config button,.ballistic-asphalt .ba-linked-deployment button { max-width: 100%; }
 .ballistic-asphalt .ba-kit-change { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; justify-items: start; }
 .ballistic-asphalt .ba-kit-change p { margin: 0; }
 .ballistic-asphalt .ba-kit-change button { max-width: 100%; }

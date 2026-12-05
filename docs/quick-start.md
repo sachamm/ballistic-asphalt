@@ -123,6 +123,15 @@ They expend ammunition/power even if no vehicle crossed their line. An unaimed
 rotating mount or projected-spike effect is not supported; choose another aimed
 type or reconfigure that group.
 
+An ordinary **Weapon trigger link** can also group installed paired shroud
+actuators and concealed turrets. Configure its members between encounters, then
+use **Raise all linked mechanisms** or **Lower all linked mechanisms** with the
+visible firing-crew selection. The row lists current positions and unavailable
+directions. One crew firing action starts all members; positions change after
+five phases and each mechanism completes independently. Individual controls remain.
+This workflow supports one shared direction and mechanism-only ordinary links;
+mixed weapon/mechanism groups and smart mechanism links are not yet supported.
+
 ## Adjudication and persistence
 
 Character sheets include a campaign ledger and skill checks. The GM records
