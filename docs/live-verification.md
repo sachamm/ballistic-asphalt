@@ -644,6 +644,11 @@ remain behavioral/core coverage in this batch; they are not claimed as live hits
 
 ## Temporary personal effects: automated and core checks only
 
+The later [December 7 native effect-clock record](personal-effect-clock-verification.md)
+tests the exposed adjudicated controls, timers, restrictions and reload boundaries.
+The statements below describe this earlier batch; automatic payload exposure is
+still outside both records.
+
 Saved exposure workflows cover actual concussion rolls, later control stun,
 night-optic flash duration, gas protection and severe-gas movement, seated weapon/
 speed/ignition restrictions, and interrupted reloads with unchanged ammunition.

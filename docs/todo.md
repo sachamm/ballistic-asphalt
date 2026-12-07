@@ -130,7 +130,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,
   provide GM-adjudicated exposure and elapsed time, and interrupt unavailable reloads.
 - [ ] Connect automatic payload exposure before exposing the remaining status grenades;
-  live-test the new saved-effect controls and clocks.
+  [native saved-effect controls and clocks](personal-effect-clock-verification.md)
+  now have bounded exposure/time/admission/reload evidence; automatic payloads
+  and source/manual acceptance remain open.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,
