@@ -80,11 +80,25 @@ input is not mechanically interpreted. Inputs/previous plans are never mutated.
 
 Successful results contain exactly `status: planned`, `incomingDamage`, five
 `effects` clocks and `roll` (the actual concussion die used, otherwise null).
+`effects` is the existing keyed object: `unconscious`, `stunned`, `blind`,
+`gasSevere`, `gasMild`. Fixture arrays are only ordered serialization of that
+object, using the fixture's explicit `clockOrder`.
 These are proposals, not authority to apply them or a claim that a scene target
 has been admitted. A roll requirement contains `status: needs-roll`, known
 `incomingDamage` and `formula: 1d6`; no effect clocks are fabricated.
 Unresolved/unsupported results contain only their status and a stable reason.
 A future caller must not partially apply a nonplanned result.
+
+For normalization, missing/null domain, cover, injury exposure and sight/cloud
+classification mean `unknown`; other supplied values must be declared choices.
+Missing/null roll means no die supplied. Missing offset defaults to zero, while
+an explicit null offset is invalid. First classify the domain; unsupported or
+unknown domains are returned without interpreting their other fields. In the
+supported domain, validate all provided field values before distance/daylight/
+obstruction short-circuits or missing-input results. Thus an invalid supplied die
+outside reach and a malformed goggles value in daylight still reject. Relevant
+unknowns follow the stated unresolved/needs-roll rules, rather than validation
+silently supplying an outcome.
 
 The preimplementation fixture contains 49 literal result cases and 14 invalid
 input cases. Its prepared SHA-256 is
