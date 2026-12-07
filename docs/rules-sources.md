@@ -10,6 +10,8 @@ review approved the expectations before comparison tests. All 49 focused tests
 agree with existing values; no runtime numeric correction follows. Unprinted
 durability defaults, operational procedures, other material/family domains,
 communications, catalogue completeness and the source denominator remain open.
+The [verification record](vehicle-component-values-verification.md) identifies
+the actual archive and matching source used for the same forty-nine comparisons.
 
 ## Construction precision and departure mass, December 4, 2026
 
