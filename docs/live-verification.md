@@ -1,5 +1,9 @@
 # Live verification
 
+The [December 7 weapon-family matrix](weapon-family-browser-verification.md)
+adds exact-archive Foundry 14.371 owner/GM evidence for all current vehicle and
+personal weapon profiles. Results below retain their original inputs and limits.
+
 Task: `foundry-verification`, using Foundry 14.370, port 30142, and a separate
 UserData directory under this task's development runtime. The user explicitly
 authorized reuse of the installed server's license on December 2, 2026. License
