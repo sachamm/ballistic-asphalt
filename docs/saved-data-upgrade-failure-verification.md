@@ -98,7 +98,7 @@ All raw artifacts remain outside Git in the original task runtime's
 | `fault-fixture.json`, `fault-immediate.json` | Prepared fixture, unique failed request, boundary witness and every full-source delta. |
 | `fault-reload.json`, `fault-restart.json` | Zero additional GM/owner differences before and after server restart. |
 | `stored-databases.json`, `stored-deltas.json`, `stored-keyed-deltas.json` | Copied stopped rows, retained positional comparison and definitive key-aligned changes. |
-| `restored-gm.json`, `restored-owner.json`, `restored-results.json` | Untouched idle baseline restored under its exact ZIP; zero differences and original missing metadata retained. |
+| `restored-restored-gm.json`, `restored-restored-owner.json`, `restored-results.json` | Untouched idle baseline restored under its exact ZIP; zero differences and original missing metadata retained. |
 | `client-lifecycle.log`, `final-runtime-state.json` | Six completed browser closures; zero task Node processes and zero port30147 listeners at 09:17:13 UTC. |
 
 Complete timed baseline, target timed, pre-fault and partial/restarted target
