@@ -1,0 +1,1190 @@
+{
+  "prepared": "2026-12-07 before implementation",
+  "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+  "pages": [
+    28,
+    35,
+    36
+  ],
+  "clockOrder": [
+    "unconscious",
+    "stunned",
+    "blind",
+    "gasSevere",
+    "gasMild"
+  ],
+  "cases": [
+    {
+      "name": "concussion open die 1",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          3000,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 1
+      }
+    },
+    {
+      "name": "concussion open die 2",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 2
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          3000,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 2
+      }
+    },
+    {
+      "name": "concussion open die 3",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 3
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          300,
+          900,
+          0,
+          0,
+          0
+        ],
+        "roll": 3
+      }
+    },
+    {
+      "name": "concussion open die 4",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          50,
+          650,
+          0,
+          0,
+          0
+        ],
+        "roll": 4
+      }
+    },
+    {
+      "name": "concussion open die 5",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 5
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          150,
+          0,
+          0,
+          0
+        ],
+        "roll": 5
+      }
+    },
+    {
+      "name": "concussion open die 6",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 6
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 6
+      }
+    },
+    {
+      "name": "concussion solid die 1",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 1
+      }
+    },
+    {
+      "name": "concussion solid die 2",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 2
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 2
+      }
+    },
+    {
+      "name": "concussion solid die 3",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 3
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 3
+      }
+    },
+    {
+      "name": "concussion solid die 4",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 4
+      }
+    },
+    {
+      "name": "concussion solid die 5",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 5
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 5
+      }
+    },
+    {
+      "name": "concussion solid die 6",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 6
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 6
+      }
+    },
+    {
+      "name": "concussion opening die 1",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          50,
+          650,
+          0,
+          0,
+          0
+        ],
+        "roll": 1
+      }
+    },
+    {
+      "name": "concussion opening die 2",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 2
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          150,
+          0,
+          0,
+          0
+        ],
+        "roll": 2
+      }
+    },
+    {
+      "name": "concussion opening die 3",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 3
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 3
+      }
+    },
+    {
+      "name": "concussion opening die 4",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 4
+      }
+    },
+    {
+      "name": "concussion opening die 5",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 5
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 5
+      }
+    },
+    {
+      "name": "concussion opening die 6",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "opening",
+        "injuryExposure": "unknown",
+        "roll": 6
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 6
+      }
+    },
+    {
+      "name": "injury exact inner radius",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "cover": "open",
+        "injuryExposure": "exposed",
+        "roll": 6
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 1,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 6
+      }
+    },
+    {
+      "name": "injury just outside inner radius",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.000001,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 6
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 6
+      }
+    },
+    {
+      "name": "blocked injury independent of status",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 0.5,
+        "cover": "solid",
+        "injuryExposure": "blocked",
+        "roll": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          50,
+          0,
+          0,
+          0
+        ],
+        "roll": 1
+      }
+    },
+    {
+      "name": "effects exact outer radius",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 2,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          50,
+          650,
+          0,
+          0,
+          0
+        ],
+        "roll": 4
+      }
+    },
+    {
+      "name": "outside outer radius needs no cover",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 2.000001
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "explicit end-boundary offset",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 4,
+        "phaseOffset": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          51,
+          651,
+          0,
+          0,
+          0
+        ],
+        "roll": 4
+      }
+    },
+    {
+      "name": "offset does not create effects",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "solid",
+        "injuryExposure": "unknown",
+        "roll": 2,
+        "phaseOffset": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": 2
+      }
+    },
+    {
+      "name": "die required",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown"
+      },
+      "expected": {
+        "status": "needs-roll",
+        "incomingDamage": 0,
+        "formula": "1d6"
+      }
+    },
+    {
+      "name": "known injury still waits for die",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 0.5,
+        "cover": "open",
+        "injuryExposure": "exposed"
+      },
+      "expected": {
+        "status": "needs-roll",
+        "incomingDamage": 1,
+        "formula": "1d6"
+      }
+    },
+    {
+      "name": "unknown cover",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "unknown",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "cover"
+      }
+    },
+    {
+      "name": "unknown injury exposure",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 0.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 4
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "injury-exposure"
+      }
+    },
+    {
+      "name": "missing distance",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "distance"
+      }
+    },
+    {
+      "name": "unknown target domain",
+      "method": "concussion",
+      "input": {
+        "domain": "unknown"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "target-domain"
+      }
+    },
+    {
+      "name": "unsupported rider",
+      "method": "concussion",
+      "input": {
+        "domain": "rider"
+      },
+      "expected": {
+        "status": "unsupported",
+        "reason": "target-domain"
+      }
+    },
+    {
+      "name": "unsupported occupant",
+      "method": "concussion",
+      "input": {
+        "domain": "occupant",
+        "cover": "intactVehicle"
+      },
+      "expected": {
+        "status": "unsupported",
+        "reason": "target-domain"
+      }
+    },
+    {
+      "name": "visible night",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "night goggles",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": true,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "daylight needs no sight",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": false
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "wall blocks even unknown cloud",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "blocked",
+        "smokeOrPaint": "unknown"
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "cloud blocks even unknown wall",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "unknown",
+        "smokeOrPaint": "blocked"
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "exact flash radius",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 2,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "outside flash radius",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 2.000001
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "unknown night",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": null,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "night"
+      }
+    },
+    {
+      "name": "unknown wall sight",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "unknown",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "visibility"
+      }
+    },
+    {
+      "name": "unknown smoke paint",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "unknown"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "visibility"
+      }
+    },
+    {
+      "name": "unknown goggles",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": null,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "goggles"
+      }
+    },
+    {
+      "name": "flash end-boundary offset",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear",
+        "phaseOffset": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          6,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "goggles end-boundary offset",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": true,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear",
+        "phaseOffset": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          11,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "blocked offset stays zero",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "blocked",
+        "smokeOrPaint": "clear",
+        "phaseOffset": 1
+      },
+      "expected": {
+        "status": "planned",
+        "incomingDamage": 0,
+        "effects": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "roll": null
+      }
+    },
+    {
+      "name": "flash unknown domain",
+      "method": "flash",
+      "input": {
+        "domain": "unknown"
+      },
+      "expected": {
+        "status": "unresolved",
+        "reason": "target-domain"
+      }
+    },
+    {
+      "name": "flash rider unsupported",
+      "method": "flash",
+      "input": {
+        "domain": "rider"
+      },
+      "expected": {
+        "status": "unsupported",
+        "reason": "target-domain"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "concussion negative distance",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": -1,
+        "cover": "open",
+        "injuryExposure": "unknown"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "concussion nonnumber distance",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": "1",
+        "cover": "open",
+        "injuryExposure": "unknown"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "zero concussion die",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 0
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "large concussion die",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 7
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "fractional concussion die",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "roll": 1.5
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "unknown cover value",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "automatic",
+        "injuryExposure": "unknown"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "invalid injury exposure",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "probably"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "invalid offset",
+      "method": "concussion",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown",
+        "phaseOffset": 2
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "invalid target domain",
+      "method": "concussion",
+      "input": {
+        "domain": "flying",
+        "distance": 1.5,
+        "cover": "open",
+        "injuryExposure": "unknown"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "flash string night",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": "false",
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "flash string goggles",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": "false",
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "flash invalid sight",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "maybe",
+        "smokeOrPaint": "clear"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "flash invalid cloud",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "maybe"
+      },
+      "error": "RangeError"
+    },
+    {
+      "name": "flash negative offset",
+      "method": "flash",
+      "input": {
+        "domain": "onFoot",
+        "distance": 1,
+        "night": true,
+        "goggles": false,
+        "lineOfSight": "clear",
+        "smokeOrPaint": "clear",
+        "phaseOffset": -1
+      },
+      "error": "RangeError"
+    }
+  ]
+}
