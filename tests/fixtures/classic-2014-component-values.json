@@ -1,0 +1,62 @@
+{
+  "source": {
+    "publication": "classic-2014",
+    "sha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+    "pages": [48, 49, 52, 57, 58, 59],
+    "units": {"cost":"dollars", "weight":"pounds", "spaces":"interior spaces"},
+    "scope": "Selected existing component scalar fields and integral construction increments; no operational or profile certification"
+  },
+  "listed": [
+    {"id":"safetySeat","page":59,"fields":{"cost":500,"weight":25,"spaces":0}},
+    {"id":"brakeControl","page":59,"fields":{"cost":1000,"weight":0,"spaces":0}},
+    {"id":"activeSuspension","page":59,"fields":{"cost":4000,"weight":100,"spaces":0}},
+    {"id":"guardActuator","page":58,"fields":{"cost":250,"weight":50,"spaces":1}},
+    {"id":"extinguisher","page":58,"fields":{"cost":300,"weight":150,"spaces":1,"capacity":3}},
+    {"id":"improvedExtinguisher","page":58,"fields":{"cost":500,"weight":200,"spaces":1,"capacity":4}},
+    {"id":"turret1","page":58,"fields":{"cost":1000,"weight":150,"spaces":1,"capacity":1}},
+    {"id":"turret2","page":58,"fields":{"cost":1500,"weight":200,"spaces":2,"capacity":2}},
+    {"id":"turret3","page":58,"fields":{"cost":2500,"weight":300,"spaces":2,"capacity":3}},
+    {"id":"popup1","page":58,"fields":{"cost":2000,"weight":300,"spaces":3,"capacity":1}},
+    {"id":"popup2","page":58,"fields":{"cost":2500,"weight":350,"spaces":4,"capacity":2}},
+    {"id":"popup3","page":58,"fields":{"cost":3500,"weight":450,"spaces":5,"capacity":3}},
+    {"id":"aimComputer","page":58,"fields":{"cost":1000,"weight":0,"spaces":0,"capacity":1}},
+    {"id":"precisionAimComputer","page":58,"fields":{"cost":4000,"weight":0,"spaces":0,"capacity":2}},
+    {"id":"singleComputer","page":58,"fields":{"cost":500,"weight":0,"spaces":0,"capacity":1}},
+    {"id":"precisionSingleComputer","page":58,"fields":{"cost":2500,"weight":0,"spaces":0,"capacity":2}},
+    {"id":"neuralAim","page":57,"fields":{"cost":16000,"weight":100,"spaces":1,"capacity":3}},
+    {"id":"vehicleComputer","page":58,"fields":{"cost":4000,"weight":0,"spaces":0,"capacity":1}},
+    {"id":"weaponLink","page":57,"fields":{"cost":50,"weight":0,"spaces":0}},
+    {"id":"smartLink","page":58,"fields":{"cost":500,"weight":0,"spaces":0}}
+  ],
+  "frames": [
+    {"body":"midsize","plant":"car3","armorType":"plastic","cost":900,"weight":240,"spaces":1},
+    {"body":"midsize","plant":"car3","armorType":"reflective","cost":900,"weight":240,"spaces":1},
+    {"body":"cycleMedium","plant":"cycle2","armorType":"plastic","cost":300,"weight":50,"spaces":1}
+  ],
+  "aerodynamics": [
+    {"material":"plastic","metal":false,"cost":400,"weight":80},
+    {"material":"fireproof","metal":false,"cost":800,"weight":80},
+    {"material":"reflective","metal":false,"cost":440,"weight":88},
+    {"material":"reflectiveFireproof","metal":false,"cost":1000,"weight":88},
+    {"material":"plastic","metal":true,"cost":1000,"weight":400}
+  ],
+  "ramplates": [
+    {"material":"plastic","plastic":10,"metal":0,"cost":240,"weight":40},
+    {"material":"fireproof","plastic":10,"metal":0,"cost":480,"weight":40},
+    {"material":"reflective","plastic":10,"metal":0,"cost":264,"weight":44},
+    {"material":"reflectiveFireproof","plastic":10,"metal":0,"cost":600,"weight":44},
+    {"material":"plastic","plastic":10,"metal":2,"cost":360,"weight":80}
+  ],
+  "guards": [
+    {"material":"plastic","plastic":5,"metal":0,"cost":50,"weight":20},
+    {"material":"plastic","plastic":10,"metal":0,"cost":100,"weight":40},
+    {"material":"plastic","plastic":11,"metal":0,"overweight":true},
+    {"material":"fireproof","plastic":5,"metal":0,"cost":100,"weight":20},
+    {"material":"reflective","plastic":5,"metal":0,"cost":55,"weight":22},
+    {"material":"reflectiveFireproof","plastic":5,"metal":0,"cost":125,"weight":22},
+    {"material":"plastic","plastic":0,"metal":2,"cost":50,"weight":40},
+    {"material":"plastic","plastic":0,"metal":3,"overweight":true},
+    {"material":"plastic","plastic":5,"metal":1,"cost":75,"weight":40},
+    {"material":"plastic","plastic":5,"metal":2,"overweight":true}
+  ]
+}
