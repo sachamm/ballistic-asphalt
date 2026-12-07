@@ -132,7 +132,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Connect automatic payload exposure before exposing the remaining status grenades;
   [native saved-effect controls and clocks](personal-effect-clock-verification.md)
   now have bounded exposure/time/admission/reload evidence; automatic payloads
-  and source/manual acceptance remain open.
+  and source/manual acceptance remain open. The [internal on-foot proposal planner](status-exposure-plan-contract.md)
+  is tested without production adoption or new inventory.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
 - [x] Add portable medical-kit wear/interception, actual +1 medical bonus,

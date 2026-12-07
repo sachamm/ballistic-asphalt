@@ -1319,6 +1319,14 @@ these clocks. Expiry removes the temporary restriction but does not restore inju
 DP. Automatic status-grenade exposure and its inventory presets remain separate
 unimplemented work; these adjudication controls do not claim to implement them.
 
+The [internal on-foot status proposal contract](status-exposure-plan-contract.md)
+adds isolated concussion/flash planning from selected original pp.28,35–36. It
+requires explicit normalized distance, injury exposure, cover, visibility and
+timing inputs; unknown or out-of-domain conditions do not imply immunity. The
+module has deterministic source-based expectations and no production importer,
+presets or world writes. Gas history, scene/occupant classification and automatic
+payload adoption remain unimplemented; this does not certify a Classic profile.
+
 ## Grenade blast and fire payloads
 
 Rendered Classic pp. 28 and 36 supply the implemented fragmentation, needle,

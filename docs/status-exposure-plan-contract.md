@@ -123,3 +123,21 @@ Before runtime production adoption, separately review source/application choices
 authenticated admission, actual geometry/occupants, gas history, persisted state,
 failure boundaries and exact-archive native behavior. Passing this fixture does
 not satisfy those gates, #18/#19/#21, human/AT acceptance or release approval.
+
+## Implementation checkpoint
+
+The source/oracle review approved the fixture at `f0aa773`; the input/result
+clarifications and test harness at `53bca77` were approved before implementation.
+The expected fixture hash above is unchanged. The first focused test run correctly
+failed because no planner module existed; its log remains outside Git in the
+owning task runtime's `evidence/planner-before-implementation.log`.
+
+The [rules module](../module/rules/status-exposure-plan.mjs) now implements only
+these two proposals. Its [test harness](../tests/status-exposure-plan.test.mjs)
+passes all 70 checks: the 63 frozen expected/invalid cases plus input-validation
+and independent-object checks. All 3,576 repository tests, source checks,
+installed-core checks and the external Classic twelve-word prose comparison pass.
+An import search finds only the test importing this module; no gameplay hook,
+preset, payload list, sheet, model or manifest adopts it. Final candidate archive
+identity and matching-source audit are recorded with the task PR, separately from
+the earlier native control/clock input. No automatic native behavior is claimed.
