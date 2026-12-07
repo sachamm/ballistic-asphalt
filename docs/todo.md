@@ -232,8 +232,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   encounter resource locks and reconnects in the disposable task runtime.
 - [x] Live-test burning-oil firing through the GM and next-phase ignition across
   independent clients; verify current saved magazine/service/campaign state after restart.
-- [ ] Finish browser firing checks for the remaining new weapon families before
-  preparing a release candidate.
+- [x] Finish [representative browser firing checks for current weapon families](weapon-family-browser-verification.md):
+  all 29 vehicle presets, 16 ranged personal profiles and blade melee, plus scoped
+  target/power variants. Full release, source and human/AT gates remain separate.
 - [ ] Verify [supported saved-data upgrades](saved-data-upgrade-plan.md) using disposable worlds;
   [bounded internal-alpha archive/load/save/pending/restore evidence](saved-data-upgrade-verification.md)
   and [timed-state/injected-write-failure evidence](saved-data-upgrade-failure-verification.md)
