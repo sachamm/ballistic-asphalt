@@ -236,7 +236,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   preparing a release candidate.
 - [ ] Verify [supported saved-data upgrades](saved-data-upgrade-plan.md) using disposable worlds;
   [bounded internal-alpha archive/load/save/pending/restore evidence](saved-data-upgrade-verification.md)
-  retains public-predecessor, mid-write interruption and broader recovery gaps.
+  and [timed-state/injected-write-failure evidence](saved-data-upgrade-failure-verification.md)
+  retain public-predecessor, crash/network interruption and broader recovery gaps.
 - [x] Serialize and deduplicate GM commands across tabs in the same browser with
   Web Locks and bounded message-ID claims; other browser profiles/devices and
   unsupported origins still require one responding client for the active GM user.

@@ -6,6 +6,10 @@ pair preserved the tested records, saved an owner's change, retained pending dam
 and restored an untouched baseline backup. It does not establish a supported public
 release upgrade, a migration implementation or complete recovery acceptance.
 
+The later [timed-state and failed-write record](saved-data-upgrade-failure-verification.md)
+extends U3/U5 with a baseline timed turret and an injected second-write failure.
+The results and unrun limits below describe this initial execution.
+
 ## Exact inputs and isolation
 
 | Input | Identified value |
