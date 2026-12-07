@@ -8,6 +8,8 @@ Task status and ownership stay in GitHub.
 
 The [December 7 internal-alpha execution record](saved-data-upgrade-verification.md)
 reports the actual archives, Foundry 14.371 observations and remaining limits.
+Its [timed-state and failed-write follow-up](saved-data-upgrade-failure-verification.md)
+records additional U3/U5 boundaries without claiming atomic recovery.
 The unrun statements below describe this plan's original preparation, not that
 later bounded execution.
 
