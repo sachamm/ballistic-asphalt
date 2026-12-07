@@ -118,8 +118,8 @@ No unhandled page error was recorded. Expected validation/admission errors remai
 in `console-errors.log`; server warnings about absent update URLs do not establish
 an update channel or release.
 
-Final task state: all clients closed, world cleanly returned to setup, task server
-stopped and port 30147 free. The working world is the restored baseline copy;
+Final task state: all native clients disconnected, world cleanly returned to setup,
+zero task Node processes and zero listeners on port 30147. The working world is the restored baseline copy;
 target idle/probe/pending worlds, both original baseline backups and both installed
 file sets remain separately retained. Other owners' worktrees/runtimes remain intact.
 
