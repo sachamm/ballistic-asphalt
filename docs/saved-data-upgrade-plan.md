@@ -6,6 +6,11 @@ not been run by this task. Completing this document does not establish a
 supported release upgrade, a migration implementation or recovery acceptance.
 Task status and ownership stay in GitHub.
 
+The [December 7 internal-alpha execution record](saved-data-upgrade-verification.md)
+reports the actual archives, Foundry 14.371 observations and remaining limits.
+The unrun statements below describe this plan's original preparation, not that
+later bounded execution.
+
 ## Exact inputs and existing evidence
 
 Use these immutable source identities for the first internal regression case:
