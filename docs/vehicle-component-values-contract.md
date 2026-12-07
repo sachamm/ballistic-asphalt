@@ -25,6 +25,13 @@ the source, boundaries and literal expectations before comparison tests are adde
 Only necessary numbers, neutral implementation IDs and original explanation are
 recorded. There is no new complete procedure contract or conformance claim.
 
+Author: coordinator/ballistic-asphalt/2026-12-05, 7 December 2026. Independent
+checker `/root/review_upgrade_evidence` read all six complete source pages and
+the identified PDF and approved the selected expectations with no findings before
+comparison-test preparation. The frozen numeric fixture SHA-256 is
+`b5c9dd1fa356d4a4518afa376f11a13c772253a18d5650028dbf4735fc31d0eb`.
+Source approval excludes production corrections and all broader acceptance.
+
 ## Selected assertions
 
 - Twenty listed rows include only explicit cost, weight and interior space.

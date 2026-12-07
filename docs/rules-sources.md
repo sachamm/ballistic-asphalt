@@ -1,5 +1,16 @@
 # Rule sources and provenance
 
+## Selected existing vehicle-component values
+
+The [bounded component contract](vehicle-component-values-contract.md) and frozen
+literal fixture record twenty listed component rows and selected roll-frame,
+aerodynamic, front-reinforcement and car-wheelguard increments from Classic 2014
+pp57–59, with armor inputs independently read on pp48–49/52. Independent source
+review approved the expectations before comparison tests. All 49 focused tests
+agree with existing values; no runtime numeric correction follows. Unprinted
+durability defaults, operational procedures, other material/family domains,
+communications, catalogue completeness and the source denominator remain open.
+
 ## Construction precision and departure mass, December 4, 2026
 
 The [bounded reconciliation](mass-precision-audit.md) links existing page-19
