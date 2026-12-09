@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
+      - name: Test auto-merge gates
+        run: node --test .github/tests/auto-merge.test.cjs
       - run: npm run check
       - run: node --test tests/*.test.mjs
     name: Repository CI
