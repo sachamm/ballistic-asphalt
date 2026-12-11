@@ -129,7 +129,7 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
   state.grenades=(state.grenades??[]).filter(grenade=>!completed.has(grenade.id));return reports;
 }
 
-export async function loadGrenadeLauncher(actor,payload,state,user) {
+export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,recalculate}={}) {
   if(actor?.type!=="vehicle"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this vehicle to load its grenade launcher.");
   if(state.active)throw new Error("Load grenade launcher magazines between encounters.");
   const weapon=actor.items.get(payload.itemId);
@@ -140,6 +140,12 @@ export async function loadGrenadeLauncher(actor,payload,state,user) {
   if(!paid&&actor.system.initialized)throw new Error("Use paid grenade loading to restock an initialized vehicle.");
   const plan=loadGrenadeFeed(weapon.system,{magazineId:payload.magazineId??"",rounds:payload.rounds,mode:paid?"append":(payload.mode??"replace")});
   if(paid&&!plan.addedRounds.length)throw new Error("Specify at least one grenade round to purchase and load.");
+  if(designFor) {
+    const proposed=actor.items.contents.map(item=>item.id===weapon.id?{...item,system:{...item.system,ammunition:plan.ammunition,grenadeRounds:plan.grenadeRounds,magazines:plan.magazines}}:item);
+    const stats=designFor(proposed);
+    if(stats.weight>stats.maxLoad)throw new Error(`Loading these grenades exceeds maximum chassis load (${stats.weight} lb > ${stats.maxLoad} lb).`);
+    if((paid||actor.system.initialized)&&!stats.valid)throw new Error(stats.errors.join(" "));
+  }
   const funds=actor.system.service?.funds??0;
   if(paid&&funds<plan.addedCost)throw new Error(`Loading these grenades requires $${plan.addedCost} from the vehicle's service funds.`);
   await weapon.update({"system.ammunition":plan.ammunition,"system.grenadeRounds":plan.grenadeRounds,"system.magazines":plan.magazines});
@@ -149,6 +155,7 @@ export async function loadGrenadeLauncher(actor,payload,state,user) {
       "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
     });
   }
+  if(actor.system.initialized&&recalculate)await recalculate();
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:""}.`;
 }
 
@@ -175,7 +182,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
   if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body))throw new Error("The target is outside the weapon's firing arc.");
-  const fuse=choice(payload.fuse??"impact",["timer","impact"],"grenade fuse");
+  const fuse=consumed.fuse;
+  if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
   const clouds=(roadZones?.(scene,shape.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const vision=personalVision(gunner,{night:state.nightCombat});

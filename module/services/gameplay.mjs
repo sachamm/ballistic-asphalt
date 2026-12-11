@@ -858,7 +858,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);
   }
-  if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user);
+  if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {

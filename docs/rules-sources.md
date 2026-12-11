@@ -1796,8 +1796,11 @@ and `module/services/grenades.mjs` across both primary and extra magazines,
 respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only the
 eight already-implemented grenade payloads (`smoke`, `paint`, `burningOil`,
 `inert`, `fragmentation`, `needles`, `thermal`, `smokeFire`, Classic p. 36) are
-permitted; unimplemented status grenades remain excluded pending #19. Each fired
-round pops the next recorded payload and resolves through `resolveGrenades` with
-`required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
+permitted; unimplemented status grenades remain excluded pending #19. Each round
+records its fuse (`timer` default or `:impact` at +$50 per Classic p. 34–36) so
+construction and paid reloading include impact-fuse surcharges and firing uses
+the loaded fuse rather than granting free impact fuses. Loading validates
+chassis load limits before persisting. Each fired round pops the next recorded
+payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.

@@ -100,35 +100,35 @@ test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO ord
   // Generic service reload is rejected for mixed grenade launchers
   await assert.rejects(command("service", car, {operation: "reload", target: launcher.id, person: drv.id}), /grenade launcher loading action/);
 
-  // Setup load primary magazine with [smoke, fragmentation]
-  const loadReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke", "fragmentation"]});
-  assert.match(loadReport, /\[smoke, fragmentation\]/);
+  // Setup load primary magazine with [smoke:impact, fragmentation:impact]
+  const loadReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke:impact", "fragmentation:impact"]});
+  assert.match(loadReport, /\[smoke:impact, fragmentation:impact\]/);
   assert.equal(launcher.system.ammunition.value, 2);
-  assert.deepEqual(launcher.system.grenadeRounds, ["smoke", "fragmentation"]);
+  assert.deepEqual(launcher.system.grenadeRounds, ["smoke:impact", "fragmentation:impact"]);
 
-  // Install an extra magazine and paid-load [burningOil] ($75)
+  // Install an extra magazine and paid-load [burningOil:impact] ($75 + $50 impact fuse = $125)
   await command("magazine", car, {itemId: launcher.id, operation: "add"});
   const spareId = launcher.system.magazines[0].id;
-  const paidReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["burningOil"], paid: true});
-  assert.match(paidReport, /\$75 paid/);
-  assert.equal(car.system.service.funds, 425);
-  assert.deepEqual(launcher.system.magazines[0].grenadeRounds, ["burningOil"]);
+  const paidReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["burningOil:impact"], paid: true});
+  assert.match(paidReport, /\$125 paid/);
+  assert.equal(car.system.service.funds, 375);
+  assert.deepEqual(launcher.system.magazines[0].grenadeRounds, ["burningOil:impact"]);
 
   await command("start");
   // Ordinary fireWeapon rejects grenadeLauncher
   await assert.rejects(command("attack", car, {itemId: launcher.id, targetUuid: scene.tokens.contents[1].uuid}), /grenade launcher firing action/);
 
-  // Shot 1: pops "smoke", lands in 5 phases, creates smoke drawing
-  const shot1 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2, fuse: "impact"});
+  // Shot 1: pops "smoke:impact", lands in 5 phases, creates smoke drawing
+  const shot1 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2});
   assert.match(shot1, /launched smoke grenade \(to hit 7/);
-  assert.deepEqual(launcher.system.grenadeRounds, ["fragmentation"]);
+  assert.deepEqual(launcher.system.grenadeRounds, ["fragmentation:impact"]);
   assert.equal(launcher.system.ammunition.value, 1);
 
   await phases(5);
   assert.ok(scene.drawings.some(d => d.getFlag("ballistic-asphalt", "hazard")?.kind === "smoke"));
 
-  // Shot 2: pops "fragmentation", lands in 5 phases, queues blast damage on exposed pedestrian
-  const shot2 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.125, y: 1.125, fuse: "impact", modifier: 10});
+  // Shot 2: pops "fragmentation:impact", lands in 5 phases, queues blast damage on exposed pedestrian
+  const shot2 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.125, y: 1.125, modifier: 10});
   assert.match(shot2, /launched fragmentation grenade/);
   assert.deepEqual(launcher.system.grenadeRounds, []);
   assert.equal(launcher.system.ammunition.value, 0);
@@ -137,9 +137,9 @@ test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO ord
   await command("next"); // resolve pending blast damage
   assert.ok(ped.system.bodyArmor.value < 10);
 
-  // Shot 3: automatically switches to spare magazine and pops "burningOil"
+  // Shot 3: automatically switches to spare magazine and pops "burningOil:impact"
   await phases(4);
-  const shot3 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 3, fuse: "impact", modifier: 10});
+  const shot3 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 3, modifier: 10});
   assert.match(shot3, /launched burningOil grenade/);
   assert.equal(launcher.system.selectedMagazine, spareId);
   assert.equal(launcher.system.magazines[0].ammunition.value, 0);
@@ -179,9 +179,10 @@ test("launcher negates maneuver difficulty and rejects unaimed linked-fire bypas
   const {encounter} = await import("../module/services/gameplay.mjs");
   const st = encounter();
   car.system.turnState.maneuverPhase = `${st.id}:${st.turn}:${st.phase}`;
-  await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 7, fuse: "impact"});
+  await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 7});
   const queued = encounter().grenades.at(-1);
   assert.equal(queued.modifiers.maneuver, -3);
+  assert.equal(queued.fuse, "timer");
 });
 
 test("launcher to-hit 7 governs landing deviation, initialized vehicles require paid loads, and magazineSwitch selects non-empty feeds", async () => {
@@ -206,7 +207,7 @@ test("launcher to-hit 7 governs landing deviation, initialized vehicles require 
   await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke"], paid: true});
   await command("magazine", car, {itemId: launcher.id, operation: "add"});
   const spareId = launcher.system.magazines[0].id;
-  await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["paint"], paid: true});
+  await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["paint:impact"], paid: true});
 
   // Without magazineSwitch, cannot switch away from non-empty primary
   await assert.rejects(command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId}), /magazine selector/);
@@ -214,9 +215,14 @@ test("launcher to-hit 7 governs landing deviation, initialized vehicles require 
   await command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId});
   assert.equal(launcher.system.selectedMagazine, spareId);
 
-  // Fire selected spare ("paint") at range 3 in -> total = 6 + 1 = 7 vs 7 (1d6-3 formula, NOT 1d6+1)
+  // Rejects requesting a free impact fuse on a timer-fused round, and rejects overweight loads
+  await command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: ""});
   await command("start");
-  const fireReport = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2.5, fuse: "impact"});
+  await assert.rejects(command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2.5, fuse: "impact"}), /uses a timer fuse/);
+  await command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId});
+
+  // Fire selected spare ("paint:impact") at range 3 in -> total = 6 + 1 = 7 vs 7 (1d6-3 formula, NOT 1d6+1)
+  const fireReport = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2.5});
   assert.match(fireReport, /launched paint grenade/);
   await phases(5);
   const {encounter} = await import("../module/services/gameplay.mjs");
@@ -224,6 +230,17 @@ test("launcher to-hit 7 governs landing deviation, initialized vehicles require 
   assert.equal(history.landingTotal, 7);
   assert.match(history.landingReport, /total 7 vs 7/);
   assert.match(history.landingReport, /1d6-3/);
+
+  // Overweight chassis load is rejected before mutating weapon or debiting funds
+  await command("end");
+  car.system.armor.front.max = 200; // pushes midsize vehicle near 4,800 lb limit
+  car.system.service.funds = 500;
+  await assert.rejects(
+    command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: Array(10).fill("smoke"), paid: true}),
+    /maximum chassis load/i
+  );
+  assert.equal(car.system.service.funds, 500);
+  assert.equal(launcher.system.magazines[0].ammunition.value, 0);
 });
 
 test("WeaponData schema declares grenadeRounds on both the weapon and extra magazines", async () => {
