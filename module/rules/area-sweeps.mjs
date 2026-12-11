@@ -8,7 +8,7 @@ export const MINE_BURST_RADIUS = 1;
 
 export function areaEffectWeapon(data) {
   if (!data) return false;
-  if (data.areaEffect === true) return true;
+  if (typeof data.areaEffect === "boolean") return data.areaEffect;
   return Object.values(PRESETS).some(preset => preset.system.areaEffect === true && weaponType(preset.system) === weaponType(data));
 }
 
@@ -45,50 +45,30 @@ export function validateSweepCluster(targets) {
   return normalized;
 }
 
+function areAdjacentInCluster(u, v, targets) {
+  const dx = u.x - v.x, dy = u.y - v.y;
+  const distSq = dx * dx + dy * dy;
+  if (distSq <= 1e-16) return true;
+  for (const w of targets) {
+    if (w.id === u.id || w.id === v.id) continue;
+    const uwSq = (u.x - w.x) ** 2 + (u.y - w.y) ** 2;
+    const wvSq = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+    if (uwSq <= 1e-16 || wvSq <= 1e-16) continue;
+    if (uwSq + wvSq <= distSq + 1e-8) return false;
+  }
+  return true;
+}
+
 function isContiguousSelection(targets, selectedSet) {
   if (selectedSet.size <= 1 || selectedSet.size === targets.length) return true;
-  // Find the principal axis (farthest pair in the cluster).
-  let a = targets[0], b = targets[1], maxDist = -1;
-  for (let i = 0; i < targets.length; i++) {
-    for (let j = i + 1; j < targets.length; j++) {
-      const d = Math.hypot(targets[i].x - targets[j].x, targets[i].y - targets[j].y);
-      if (d > maxDist) { maxDist = d; a = targets[i]; b = targets[j]; }
-    }
-  }
-  if (maxDist <= 1e-8) return true;
-  const ux = (b.x - a.x) / maxDist, uy = (b.y - a.y) / maxDist;
-  const projections = targets.map(t => ({
-    id: t.id,
-    along: (t.x - a.x) * ux + (t.y - a.y) * uy,
-    across: Math.abs(-(t.x - a.x) * uy + (t.y - a.y) * ux)
-  }));
-  const maxAcross = Math.max(...projections.map(p => p.across));
-  if (maxAcross <= 0.25 + 1e-8) {
-    // Collinear/line cluster (e.g. Classic p. 28 example): selected victims must form a contiguous slice.
-    projections.sort((p1, p2) => p1.along - p2.along);
-    const indices = projections.map((p, idx) => selectedSet.has(p.id) ? idx : -1).filter(idx => idx >= 0);
-    return indices.at(-1) - indices[0] + 1 === indices.length;
-  }
-  // 2D cluster: selected victims must be connected without skipping over closer unselected victims.
   const selected = targets.filter(t => selectedSet.has(t.id));
   const visited = new Set([selected[0].id]);
   const queue = [selected[0]];
-  // Adjacent threshold is the maximum nearest-neighbor distance within the whole cluster.
-  let maxNearest = 0;
-  for (const t of targets) {
-    let nearest = Infinity;
-    for (const other of targets) {
-      if (other.id === t.id) continue;
-      nearest = Math.min(nearest, Math.hypot(t.x - other.x, t.y - other.y));
-    }
-    if (Number.isFinite(nearest)) maxNearest = Math.max(maxNearest, nearest);
-  }
-  const threshold = Math.max(0.5, maxNearest) + 1e-8;
   while (queue.length) {
     const current = queue.shift();
     for (const next of selected) {
       if (visited.has(next.id)) continue;
-      if (Math.hypot(current.x - next.x, current.y - next.y) <= threshold) {
+      if (areAdjacentInCluster(current, next, targets)) {
         visited.add(next.id);
         queue.push(next);
       }

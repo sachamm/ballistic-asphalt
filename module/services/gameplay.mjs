@@ -247,22 +247,24 @@ function roadZones(scene,scale,state=encounter()) {
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
-function burstCovered(scene,point,target,state,pose) {
+function burstCovered(scene,point,target,state,pose,vehiclePoses) {
   if(["safe","peeking"].includes(target.actor.system.pedestrian?.cover))return true;
   const shape=tokenPose(target);if(pose)shape.pose=pose;const distance=Math.hypot(shape.pose.x-point.x,shape.pose.y-point.y);if(distance<1e-8)return false;
   const path=sweptPoses({...point,rotation:0},shape.pose).slice(1,-1);
   for(const token of scene.tokens.contents)if(token.actor?.type==="vehicle") {
-    const body=tokenPose(token),polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+    const body=tokenPose(token),override=vehiclePoses?.get?.(token.id)??vehiclePoses?.[token.id];
+    if(override)body.pose=override;
+    const polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
     if(path.some(pose=>overlaps(counterCorners(pose,1e-6,1e-6),polygon)))return true;
   }
   return CONFIG.Canvas.polygonBackends.sight.testCollision({x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{type:"sight",mode:"any"});
 }
-async function burstHits(scene,point,radius,state,{primary,pose}={}) {
+async function burstHits(scene,point,radius,state,{primary,pose,vehiclePoses}={}) {
   const hits=[],reports=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
-    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose))continue;
+    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose,vehiclePoses))continue;
     seen.add(token.actor.uuid);const damage=await roll("1d6");
     hits.push({actorUuid:token.actor.uuid,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${token.actor.name}: burst ${rollReport("1d6",damage)}`);
   }
@@ -312,9 +314,10 @@ async function processZones(actor,token,path,state) {
       const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
       const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
       summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
+      const detonation=mine&&effect.consumed?(path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1)):null;
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {
-          const detonation=path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1),damaged=new Set();
+          const damaged=new Set();
           for(const other of token.parent.tokens) {
             if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
             damaged.add(other.actor.uuid);
@@ -331,7 +334,7 @@ async function processZones(actor,token,path,state) {
       if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
       if(effect.consumed){
         if(mine) {
-          const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state);
+          const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation}});
           if(mineBurst.hits.length){state.pending.push(...mineBurst.hits);await saveEncounter(state);summaries.push(...mineBurst.reports);}
         }
         await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");continue;
@@ -870,7 +873,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
-  if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,roll,saveEncounter});
+  if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");

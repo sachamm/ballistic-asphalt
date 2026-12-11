@@ -28,7 +28,7 @@ function ownerKey(actor) {
 export async function areaSweep(actor, payload, state, user, {
   tokenFor, tokenPose, assertMovementComplete, roadZones, localState,
   crewActor, vehicleArc, requireWeaponMount, requireWeaponPower,
-  aimingBonus, ammoUpdate, roll, saveEncounter
+  aimingBonus, ammoUpdate, validateRollFormula, roll, saveEncounter
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this vehicle to perform an area-effect sweep.");
@@ -43,6 +43,9 @@ export async function areaSweep(actor, payload, state, user, {
   if (!areaEffectWeapon(data)) throw new Error("Only area-effect weapons can sweep multiple pedestrians.");
   if ((data.quantity ?? 1) !== 1) throw new Error("Split grouped weapons into individual records before firing.");
   if (data.automatic) throw new Error("Automatic weapons cannot perform manual area-effect sweeps.");
+  validateRollFormula(data.damage);
+  finite(data.toHit, "To hit", {min: 2, integer: true});
+  finite(data.maxRange ?? 1000, "Maximum range", {min: 0});
   const energy = data.kind === "laser";
   requireWeaponPower(actor, data);
   requireWeaponMount(actor.items.contents, data);
@@ -73,11 +76,16 @@ export async function areaSweep(actor, payload, state, user, {
   }
   const clouds = roadZones(source.parent, sourceShape.scale).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
   const targetRecords = [];
+  const seenActors = new Set();
   for (const uuid of targetUuids) {
     const target = await fromUuid(uuid);
     if (!target || target.documentName !== "Token" || target.actor?.type !== "driver" || target.parent.id !== source.parent.id || target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid)) {
       throw new Error("Target participating on-foot pedestrians in the same scene.");
     }
+    if (seenActors.has(target.actor.uuid)) {
+      throw new Error("List each pedestrian actor once in an area-effect sweep.");
+    }
+    seenActors.add(target.actor.uuid);
     const posture = pedestrianTarget(target.actor.system);
     if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
     const second = tokenPose(target).pose;
@@ -159,44 +167,56 @@ export async function areaSweep(actor, payload, state, user, {
   }
 
   const damage = await roll(data.damage);
-  const maxObscured = Math.max(...targetRecords.map(t => t.obscured));
-  const rolledAmount = energy ? beamThroughCloud({distance: maxObscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
-  const perVictimDamage = areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame"});
+  const damageFor = entry => {
+    const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+    return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame"});
+  };
+  const victimDamage = Object.fromEntries(targetRecords.map(entry => [entry.id, damageFor(entry)]));
+  const amounts = Object.values(victimDamage);
+  const uniformDamage = amounts.every(value => value === amounts[0]) ? amounts[0] : null;
 
   if (hits === cluster.length) {
-    if (perVictimDamage > 0) {
-      for (const entry of targetRecords) {
+    let queued = false;
+    for (const entry of targetRecords) {
+      const amount = victimDamage[entry.id];
+      if (amount > 0) {
         state.pending.push({
           actorUuid: entry.actorUuid,
-          amount: perVictimDamage,
+          amount,
           dice: damage.dice,
           laser: energy,
           flamethrower: data.kind === "flame",
           vehicleEffect: "full",
           cause: "area sweep"
         });
+        queued = true;
       }
-      await saveEncounter(state);
     }
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${perVictimDamage} damage queued to all ${cluster.length} targets for phase end.`;
+    if (queued) await saveEncounter(state);
+    const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.`;
   }
 
   const sweepId = foundry.utils.randomID();
   const pendingSweep = {
     id: sweepId,
+    phase: payload.phase,
     attackerUuid: actor.uuid,
     weaponName: weapon.name,
     hits,
-    perVictimDamage,
+    perVictimDamage: uniformDamage ?? Math.max(...amounts),
+    victimDamage,
     dice: damage.dice,
     laser: energy,
     flamethrower: data.kind === "flame",
+    contestedAuthorized: false,
     targets: cluster,
     actors: Object.fromEntries(targetRecords.map(entry => [entry.id, entry.actorUuid]))
   };
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
   await saveEncounter(state);
-  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${perVictimDamage} damage each); awaiting defender casualty selection (sweep ${sweepId}).`;
+  const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).`;
 }
 
 export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {
@@ -207,13 +227,32 @@ export async function selectSweepCasualties(actor, payload, state, user, {saveEn
   const index = sweeps.findIndex(entry => entry.id === payload.sweepId);
   if (index < 0) throw new Error("The requested pending area sweep was not found.");
   const sweep = sweeps[index];
+  if (sweep.phase && sweep.phase !== payload.phase) {
+    throw new Error("The requested pending area sweep belongs to a different phase.");
+  }
+  if (payload.cancel === true) {
+    if (!user.isGM) throw new Error("Only the GM can cancel a pending area sweep.");
+    state.pendingSweeps = sweeps.filter((_, idx) => idx !== index);
+    await saveEncounter(state);
+    return `${sweep.weaponName} area sweep (${sweep.id}): canceled by GM.`;
+  }
   const owners = new Set(sweep.targets.map(t => t.ownerId));
+  if (payload.authorizeContested === true) {
+    if (!user.isGM) throw new Error("Only the GM can confirm multi-owner disagreement for an area sweep.");
+    if (owners.size <= 1) throw new Error("Attacker casualty selection applies only when multiple players' pedestrians cannot agree.");
+    sweep.contestedAuthorized = true;
+    await saveEncounter(state);
+    return `${sweep.weaponName} area sweep (${sweep.id}): GM confirmed multi-owner disagreement; attacker may select casualties.`;
+  }
   const contested = payload.contested === true;
   const chooser = contested ? "attacker" : "defender";
   if (contested) {
     const attacker = await fromUuid(sweep.attackerUuid);
     if (!user.isGM && (!attacker || !attacker.testUserPermission(user, "OWNER"))) {
       throw new Error("Only the attacker or GM can resolve contested multi-owner sweep casualties.");
+    }
+    if (!user.isGM && !sweep.contestedAuthorized) {
+      throw new Error("Only the GM can confirm multi-owner disagreement before the attacker chooses casualties.");
     }
   } else if (!user.isGM) {
     for (const target of sweep.targets) {
@@ -224,11 +263,14 @@ export async function selectSweepCasualties(actor, payload, state, user, {saveEn
     }
   }
   const selected = validateCasualtySelection(sweep.targets, sweep.hits, payload.selectedTargetUuids, {chooser, contested});
-  if (sweep.perVictimDamage > 0) {
-    for (const id of selected) {
+  const queuedAmounts = [];
+  for (const id of selected) {
+    const amount = sweep.victimDamage?.[id] ?? sweep.perVictimDamage ?? 0;
+    queuedAmounts.push(amount);
+    if (amount > 0) {
       state.pending.push({
         actorUuid: sweep.actors[id],
-        amount: sweep.perVictimDamage,
+        amount,
         dice: sweep.dice,
         laser: sweep.laser,
         flamethrower: sweep.flamethrower,
@@ -239,5 +281,7 @@ export async function selectSweepCasualties(actor, payload, state, user, {saveEn
   }
   state.pendingSweeps = sweeps.filter((_, idx) => idx !== index);
   await saveEncounter(state);
-  return `${sweep.weaponName} area sweep (${sweep.id}): ${chooser} selected ${selected.length} adjacent victim${selected.length === 1 ? "" : "s"} (${sweep.perVictimDamage} damage each queued for phase end).`;
+  const uniform = queuedAmounts.every(value => value === queuedAmounts[0]);
+  const summary = uniform ? `${queuedAmounts[0] ?? 0} damage each` : `damage [${queuedAmounts.join(", ")}]`;
+  return `${sweep.weaponName} area sweep (${sweep.id}): ${chooser} selected ${selected.length} adjacent victim${selected.length === 1 ? "" : "s"} (${summary} queued for phase end).`;
 }
