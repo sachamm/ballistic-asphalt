@@ -549,4 +549,21 @@ test("personal weapon attack against a sidecar cycle applies size modifier and w
   // Non-weapon collision damage against the cycle itself spares the sidecar passenger
   await command("damage", cycle, {side: "front", amount: 20, collision: true});
   assert.equal(scRider.system.health.value, 3, "cycle collision via prepareVehicleDamage must not injure the sidecar passenger");
+
+  // Jettison rejects while an occupied sidecar passenger is aboard
+  await cycle.createEmbeddedDocuments("Item", [structuredClone(CYCLE_ACCESSORIES.jettisonJoining)]);
+  await assert.rejects(command("jettisonSidecar", cycle, {}), /Disembark the sidecar passenger/);
+
+  // Personal weapon with vehicleEffect: "none" deals 0 damage to a cycle/sidecar
+  await ped.createEmbeddedDocuments("Item", [{
+    name: "Light pistol", type: "weapon",
+    system: {kind: "personalWeapon", personal: true, ge: 1, damage: "1d6", toHit: 7, maxRange: 20, vehicleEffect: "none", durability: {value: 1, max: 1}, ammunition: {value: 10, max: 10}}
+  }]);
+  const pistol = ped.items.at(-1);
+  await ped.update({"system.lastFired": ""});
+  const sidecarBefore = cycle.system.sidecarArmor.right.value;
+  await command("personalAttack", ped, {itemId: pistol.id, targetUuid: tCycle.uuid, modifier: 10});
+  await command("next");
+  assert.equal(cycle.system.sidecarArmor.right.value, sidecarBefore, "vehicleEffect: none weapon must not damage sidecar armor");
+  assert.equal(scRider.system.health.value, 3, "vehicleEffect: none weapon must not injure sidecar passenger");
 });

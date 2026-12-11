@@ -208,7 +208,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 }
 
 export async function jettisonSidecarAction(actor, payload, state, user, {
-  crewActor, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter
+  crewActor, occupants, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this cycle to jettison its sidecar.");
@@ -219,6 +219,9 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   }
   if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
   if (!actor.system.sidecar?.attached) throw new Error("No sidecar is currently attached to this cycle.");
+  if (actor.system.sidecar?.passengerId && occupants && occupants(actor, state).some(p => p.id === actor.system.sidecar.passengerId)) {
+    throw new Error("Disembark the sidecar passenger before jettisoning the sidecar.");
+  }
   if (!installedWorking(actor.items.contents, "jettisonJoining")) {
     throw new Error("An operational sidecar jettison joining is required.");
   }
