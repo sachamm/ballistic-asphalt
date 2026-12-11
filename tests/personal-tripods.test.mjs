@@ -5,7 +5,7 @@ import {
   TRIPOD_MAX_SPACES, TRIPOD_CARRY_GE, TRIPOD_CARGO_SPACES, TRIPOD_EXTRA_MAGAZINE_GE,
   TRIPOD_GUNSHIELD_GE, TRIPOD_GUNSHIELD_MAX_POINTS,
   eligibleTripodPresets, tripodMountSpec, tripodWeapon, tripodMagazine,
-  tripodCarryBulk, tripodGunnery, tripodShieldInterception
+  tripodCarryBulk, tripodGunnery, tripodShieldInterception, activeTripodShield
 } from "../module/rules/personal-tripods.mjs";
 import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {storageMove} from "../module/rules/personal-storage.mjs";
@@ -58,6 +58,7 @@ test("tripod mount specifications enforce Classic space, cost, bulk, cargo and g
 
   assert.throws(() => tripodMountSpec("cannon"), /tripod weapon preset/);
   assert.throws(() => tripodMountSpec(["rotary", "gun"]), /at most two spaces/);
+  assert.throws(() => tripodWeapon(["gun", "gun"]), /single eligible vehicular weapon/);
   assert.throws(() => tripodMountSpec("gun", {gunshieldArmor: 11}), /Tripod gunshield armor/);
   assert.throws(() => tripodMountSpec("gun", {gunshieldArmor: -1}), /Tripod gunshield armor/);
 });
@@ -223,10 +224,12 @@ test("vehicle tripod operation requires a dedicated three-space tripodGunner rat
   const designPax = designFor(van);
   await command("start");
   await assert.rejects(command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right"}), /normal passenger cannot operate/);
+  await command("end");
 
-  van.system.crew[1].role = "tripodGunner";
+  await command("crew", van, {person: pax.id, role: "tripodGunner"});
   const designTripod = designFor(van);
   assert.equal(designTripod.usedSpaces - designPax.usedSpaces, 2); // passenger 1 space -> tripodGunner 3 spaces
+  await command("start");
   const report = await command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right", modifier: 10});
   assert.match(report, /hit/);
   assert.equal(tripod.system.ammunition.value, 19);
@@ -279,4 +282,94 @@ test("deployed tripod gunshield intercepts weapon hits as vehicular armor before
   assert.match(cannonHit, /tripod gunshield 1d6 1, 1 shield damage \(0 DP left\), 2 overflow/);
   assert.equal(tripod.system.tripodShield.value, 0);
   assert.equal(operator.system.health.value, 1);
+});
+
+test("activeTripodShield fails closed without matching scene poses and setupTripod rejects unpositioned deployment", async () => {
+  const operator = driver("No-scene operator");
+  game.actors.push(operator);
+  canvas.scene = null;
+  await assert.rejects(command("setupTripod", operator, {preset: "gun", gunshieldArmor: 5, initialMode: "laidDown"}), /Place this character on a scene/);
+
+  const unpositioned = {
+    system: {onFoot: true},
+    items: [{type: "weapon", system: {personal: true, kind: "tripodWeapon", wearMode: "laidDown", durability: {value: 3}, tripodShield: {value: 5, max: 5}, storagePose: {}}}]
+  };
+  assert.equal(activeTripodShield(unpositioned, {scene: "s1", x: 1, y: 1, scale: 100}), null);
+  assert.equal(activeTripodShield(unpositioned, null), null);
+});
+
+test("personalAttack rejects tripod weapons and queues real vehicleEffect through advancePhase against gunshields", async () => {
+  const attacker = driver("Attacker");
+  attacker.system.pedestrian = {pace: "stationary"};
+  const defender = driver("Defender");
+  defender.system.pedestrian = {pace: "stationary"};
+  defender.system.health = {value: 3, max: 3};
+  defender.system.bodyArmor = {value: 0, max: 0};
+  game.actors.push(attacker, defender);
+  token(attacker, 0, 400, 0);
+  const defToken = token(defender, 0, 0, 0);
+  canvas.scene = scene;
+
+  await command("setupTripod", attacker, {preset: "gun", initialMode: "laidDown"});
+  const tripod = attacker.items.at(-1);
+  await command("setupPersonal", attacker, {preset: "heavyPistol"});
+  const pistol = attacker.items.at(-1);
+  await command("setupTripod", defender, {preset: "gun", gunshieldArmor: 5, initialMode: "laidDown"});
+  const defShield = defender.items.at(-1);
+
+  await command("start");
+  await assert.rejects(command("personalAttack", attacker, {itemId: tripod.id, targetUuid: defToken.uuid}), /tripod firing action/);
+
+  // Pistol has vehicleEffect: "none"; default fixture Roll returns 3 (intercepted on 1-4) -> 0 shield damage, 0 injury
+  await command("personalAttack", attacker, {itemId: pistol.id, targetUuid: defToken.uuid, modifier: 10});
+  const phaseReport = await command("next");
+  assert.match(phaseReport, /tripod gunshield 1d6 3, 0 shield damage \(5 DP left\), 0 overflow/);
+  assert.equal(defShield.system.tripodShield.value, 5);
+  assert.equal(defender.system.health.value, 3);
+});
+
+test("tripod rocket pods fire full salvos, burst weapons hit nearby pedestrians, and projected spikes preserve restrictions", async () => {
+  const operator = driver("Heavy operator");
+  operator.system.gunnery = 2;
+  operator.system.pedestrian = {pace: "stationary"};
+  const bystander = driver("Bystander");
+  bystander.system.pedestrian = {pace: "stationary"};
+  bystander.system.bodyArmor = {value: 20, max: 20};
+  const foeDriver = driver("Foe driver");
+  const foeCar = vehicle("Foe car", foeDriver);
+  game.actors.push(operator, bystander, foeDriver, foeCar);
+  token(operator, 0, 1000, 0);
+  const carToken = token(foeCar, 0, 0, 0);
+  token(bystander, 100, 150, 0); // exposed near the southern impact point, inside 2-inch burst radius
+  canvas.scene = scene;
+
+  await command("setupTripod", operator, {preset: "rocketPod", initialMode: "laidDown"});
+  const pod = operator.items.at(-1);
+  pod.system.durability.value = 2; // 4 live rockets max per rocketPodSize(2, 6)
+  await command("setupTripod", operator, {preset: "spikeProjector", initialMode: "laidDown"});
+  const spikes = operator.items.at(-1);
+  await command("setupTripod", operator, {preset: "recoilless", initialMode: "laidDown"});
+  const rl = operator.items.at(-1);
+
+  await command("start");
+  // Projected spikes reject vehicle body targets and apply -4 to tire shots
+  await assert.rejects(command("fireTripod", operator, {itemId: spikes.id, targetUuid: carToken.uuid, targetType: "body"}), /Projected spikes cannot target vehicle armor/);
+  const spikeReport = await command("fireTripod", operator, {itemId: spikes.id, targetUuid: carToken.uuid, targetType: "tire", tire: 0, modifier: 12});
+  assert.match(spikeReport, /"other":8/); // modifier 12 - 4 projected-spike penalty
+
+  // Next turn: rocket pod fires full salvo (4 rockets) and empties pod
+  await phases(5);
+  const podReport = await command("fireTripod", operator, {itemId: pod.id, targetUuid: carToken.uuid, modifier: 10});
+  assert.equal(pod.system.rockets, 0);
+  assert.equal(pod.system.ammunition.value, 0);
+  assert.match(podReport, /burst/);
+  await command("next");
+  assert.ok(bystander.system.bodyArmor.value < 20);
+
+  // Next turn: recoilless burst hits nearby pedestrian
+  await phases(4);
+  const beforeArmor = bystander.system.bodyArmor.value;
+  await command("fireTripod", operator, {itemId: rl.id, targetUuid: carToken.uuid, modifier: 10});
+  await command("next");
+  assert.ok(bystander.system.bodyArmor.value < beforeArmor);
 });

@@ -673,7 +673,11 @@ async function advancePhase(user,payload) {
     const hit = state.pending[0], target = await fromUuid(hit.actorUuid);
     if(target) {
       let targetPose=null;
-      if(target.type==="driver"){const token=target.getActiveTokens(false,true).find(t=>t.parent.id===canvas.scene?.id);if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}}
+      if(target.type==="driver") {
+        const activeTokens=target.getActiveTokens(false,true);
+        const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
+        if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
+      }
       summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state));
     }
     state.pending.shift(); await saveEncounter(state);
@@ -786,7 +790,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(["setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine"].includes(action))return tripodEquipment(actor,action,payload,encounter(),user,{tokenPose});
   if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
-  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
@@ -858,7 +862,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
-    const role=choice(payload.role,["driver","gunner","passenger"],"crew role");
+    const role=choice(payload.role,["driver","gunner","tripodGunner","passenger"],"crew role");
     const crew=actor.system.crew.filter(member=>member.actorId!==person.id&&!(role==="driver"&&member.role==="driver")).map(member=>({...member.toObject?.()??member}));
     crew.push({actorId:person.id,role});await actor.update({"system.crew":crew});return `${person.name} assigned as ${role}.`;
   }

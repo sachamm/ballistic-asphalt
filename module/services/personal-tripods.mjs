@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud} from "../rules/combat.mjs";
+import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,pedestrianTarget,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
-import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
+import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
@@ -55,35 +56,47 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
       gunshieldArmor: payload.gunshieldArmor ?? 0,
       wearMode: payload.initialMode ?? "carried"
     });
-    if (item.system.wearMode === "laidDown") item.system.storagePose = initialPose();
+    if (item.system.wearMode === "laidDown") {
+      const pose = initialPose();
+      if (!pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
+      item.system.storagePose = pose;
+    }
     checkCarryLimit(actor, [...actor.items.contents, item]);
     const price = personalLoadedPrice(item);
+    const funds = actor.system.campaign?.funds ?? 0;
+    if (action === "buyTripod" && funds < price) {
+      throw new Error(`Insufficient campaign funds; loaded tripod costs $${price}.`);
+    }
+    await actor.createEmbeddedDocuments("Item", [item]);
     if (action === "buyTripod") {
-      const funds = actor.system.campaign?.funds ?? 0;
-      if (funds < price) throw new Error(`Insufficient campaign funds; loaded tripod costs $${price}.`);
       await actor.update({
         "system.campaign.funds": funds - price,
         "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: item.name, amount: -price}]
       });
     }
-    await actor.createEmbeddedDocuments("Item", [item]);
     return `${actor.name}: ${item.name} added${action === "buyTripod" ? ` for $${price}` : " during loadout setup"}.`;
   }
   if (["setupTripodMagazine", "buyTripodMagazine"].includes(action)) {
     const weapon = actor.items.get(payload.itemId);
     if (!tripodItem(weapon)) throw new Error("Select an owned tripod weapon for the extra magazine.");
     const mag = tripodMagazine(weapon.system.personalProfile, {wearMode: payload.initialMode ?? "carried"});
-    if (mag.system.wearMode === "laidDown") mag.system.storagePose = initialPose();
+    if (mag.system.wearMode === "laidDown") {
+      const pose = initialPose();
+      if (!pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
+      mag.system.storagePose = pose;
+    }
     checkCarryLimit(actor, [...actor.items.contents, mag]);
+    const funds = actor.system.campaign?.funds ?? 0;
+    if (action === "buyTripodMagazine" && funds < mag.system.cost) {
+      throw new Error(`Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`);
+    }
+    await actor.createEmbeddedDocuments("Item", [mag]);
     if (action === "buyTripodMagazine") {
-      const funds = actor.system.campaign?.funds ?? 0;
-      if (funds < mag.system.cost) throw new Error(`Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`);
       await actor.update({
         "system.campaign.funds": funds - mag.system.cost,
         "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: mag.name, amount: -mag.system.cost}]
       });
     }
-    await actor.createEmbeddedDocuments("Item", [mag]);
     return `${actor.name}: ${mag.name} added${action === "buyTripodMagazine" ? ` for $${mag.system.cost}` : " during loadout setup"}.`;
   }
   throw new Error("Unsupported tripod equipment action.");
@@ -159,7 +172,7 @@ export async function reloadTripod(actor, payload, state, user, deps) {
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
-export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete, roadZones, localState, roll, saveEncounter}) {
+export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete, roadZones, localState, roll, saveEncounter, burstHits}) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to fire a tripod weapon.");
   }
@@ -205,7 +218,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       }
     }
   }
-  const availableSupply = energy ? (foot ? battery.system.power.value : carrier.system.power.value) : (data.rocketPod ? data.rockets : data.ammunition.value);
+  const shotCount = data.rocketPod ? rocketPodSize(data.durability.value, data.rockets) : 1;
+  if (data.rocketPod && !shotCount) throw new Error("This pod has no live rockets; replace it.");
+  const availableSupply = energy ? (foot ? battery.system.power.value : carrier.system.power.value) : (data.rocketPod ? shotCount : data.ammunition.value);
   spendShot({
     ammunition: energy ? Math.floor(availableSupply / data.energyCost) : availableSupply,
     lastFired: data.lastFired,
@@ -231,7 +246,11 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     throw new Error("Target an on-foot encounter participant.");
   }
   if (posture.blocked) throw new Error("The pedestrian is fully protected by cover.");
-  const part = choice(payload.targetType ?? "body", person ? ["body", "pedestrian"] : ["body", "tire", "turret"], "target part");
+  const projectedSpikes = data.personalProfile === "spikeProjector";
+  if (projectedSpikes && !person && (payload.targetType ?? "body") !== "tire") {
+    throw new Error("Projected spikes cannot target vehicle armor or turrets; target a tire or pedestrian.");
+  }
+  const part = choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret"], "target part");
   const first = sourceShape.pose;
   const second = tokenPose(target).pose;
   const range = Math.hypot(second.x - first.x, second.y - first.y);
@@ -290,15 +309,11 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     sustained,
     target: person ? "pedestrian" : part,
     visibility: personalImpairment(actor.system).penalty + vision.night + vision.paint - cloudMeasures,
-    other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0)
+    other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
-  const result = attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange});
-  let amount = 0;
-  let damage = null;
-  if (result.hit) {
-    damage = await roll(data.damage);
-    const attenuation = data.infrared && cloudMeasures > 0 ? cloudMeasures * (damage.dice?.length ?? 1) : 0;
-    amount = Math.max(person && attenuation === 0 ? 1 : 0, damage.total - attenuation);
+  const attacks = [];
+  for (let i = 0; i < shotCount; i++) {
+    attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange}));
   }
   const weaponUpdate = {
     "system.lastFired": key,
@@ -306,8 +321,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     "system.sustained": Math.min(2, sustained + 1)
   };
   if (!energy) {
-    if (data.rocketPod) weaponUpdate["system.rockets"] = data.rockets - 1;
-    else weaponUpdate["system.ammunition.value"] = data.ammunition.value - 1;
+    if (data.rocketPod) {
+      weaponUpdate["system.rockets"] = 0;
+      weaponUpdate["system.ammunition.value"] = 0;
+    } else {
+      weaponUpdate["system.ammunition.value"] = data.ammunition.value - 1;
+    }
   }
   await weapon.update(weaponUpdate);
   if (energy) {
@@ -315,24 +334,58 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     else await carrier.update({"system.power.value": carrier.system.power.value - data.energyCost});
   }
   await actor.update({"system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {})});
-  if (result.hit && amount > 0) {
-    state.pending.push({
-      actorUuid: target.actor.uuid,
-      side: part === "turret" ? "top" : side,
-      tire,
-      wheelDamage: tire !== undefined,
-      turret: part === "turret",
-      amount,
-      dice: damage.dice,
-      laser: energy,
-      burst: Boolean(data.burst),
-      flamethrower: data.personalProfile === "flame",
-      fireModifier: data.fireModifier ?? 0,
-      burnDuration: data.burnDuration ?? 0,
-      vehicleEffect: "full",
-      travelHeading: target.rotation
-    });
+  const radius = data.burst ? burstSpecification(data).radius : 0;
+  let totalDamage = 0;
+  const hits = [];
+  const burstReports = [];
+  const damageRolls = [];
+  for (const attack of attacks) {
+    if (!attack.hit) continue;
+    const damage = await roll(data.damage);
+    const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+    const amount = person ? Math.max(1, rolledAmount) : rolledAmount;
+    totalDamage += amount;
+    damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
+    if (amount > 0) {
+      hits.push({
+        actorUuid: target.actor.uuid,
+        side: part === "turret" ? "top" : side,
+        tire,
+        wheelDamage: tire !== undefined,
+        turret: part === "turret",
+        amount,
+        dice: damage.dice,
+        laser: energy,
+        burst: Boolean(data.burst),
+        flamethrower: data.personalProfile === "flame",
+        fireModifier: data.fireModifier ?? 0,
+        burnDuration: data.burnDuration ?? 0,
+        vehicleEffect: "full",
+        travelHeading: target.rotation
+      });
+    }
+    if (radius && burstHits) {
+      let point = second;
+      if (!person) {
+        const shape = tokenPose(target);
+        const heading = Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI;
+        const hitRay = {...first, rotation: heading};
+        const distance = rayIntersection(hitRay, counterCorners(second, shape.length, shape.width));
+        if (Number.isFinite(distance)) point = movementPreview(hitRay, {distance});
+      }
+      const burst = await burstHits(source.parent, point, radius, state, person ? {primary: target.actor.uuid, pose: second} : {});
+      hits.push(...burst.hits);
+      burstReports.push(...burst.reports);
+    }
+  }
+  if (hits.length) {
+    if (data.rocketPod) {
+      const direct = hits.filter(hit => !hit.personalBurst);
+      direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
+    }
+    state.pending.push(...hits);
     await saveEncounter(state);
   }
-  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: 2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit ? "hit" : "miss"}; modifiers ${JSON.stringify(modifiers)}; ${damage ? `${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ` : ""}${amount} damage queued for phase end.`;
+  const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
+  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${summary}; modifiers ${JSON.stringify(modifiers)}; ${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}.`;
 }

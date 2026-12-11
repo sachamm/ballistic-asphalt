@@ -66,6 +66,9 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
 }
 
 export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried"} = {}) {
+  if (Array.isArray(presetKey) || typeof presetKey !== "string") {
+    throw new Error("Choose a single eligible vehicular weapon preset for this tripod record.");
+  }
   choice(wearMode, ["carried", "laidDown"], "tripod position");
   const spec = tripodMountSpec(presetKey, {gunshieldArmor});
   const base = PRESETS[spec.keys[0]];
@@ -160,15 +163,13 @@ export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicle
 }
 
 export function activeTripodShield(person, pose = null) {
-  if (!person || person.system?.onFoot === false) return null;
+  if (!person || person.system?.onFoot === false || !pose?.scene) return null;
   return person.items.find(item => {
     if (!tripodItem(item) || item.system.wearMode !== "laidDown") return false;
     if ((item.system.durability?.value ?? 0) <= 0 || (item.system.tripodShield?.value ?? 0) <= 0) return false;
     const where = item.system.storagePose;
-    if (pose?.scene && where?.scene) {
-      if (where.scene !== pose.scene) return false;
-      if (Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) return false;
-    }
+    if (!where?.scene || where.scene !== pose.scene) return false;
+    if (Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) return false;
     return true;
   }) ?? null;
 }

@@ -31,6 +31,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   }
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
+  if(data?.kind==="tripodWeapon")throw new Error("Use the tripod firing action for tripod-mounted weapons.");
   if(data?.personalMelee)throw new Error("Use the adjacent melee action with this blade.");
   if(data?.storedIn)throw new Error("Retrieve this weapon from its backpack before firing.");
   if(weapon?.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")throw new Error("Choose a supported personal weapon.");
