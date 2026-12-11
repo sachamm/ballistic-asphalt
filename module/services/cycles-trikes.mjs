@@ -12,9 +12,9 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 
 export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
   const sc = actor.system.sidecar;
-  if (!sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
+  if (!actor.system.design.sidecar || !sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
   const side = hit.side ?? "front";
-  const sidecarArmor = structuredClone(sc.armor ?? {});
+  const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
   const armorType = actor.system.design.sidecarArmorType ?? "plastic";
   const armor = penetrateArmor({
@@ -54,7 +54,7 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
       }
     }
   }
-  const update = {"system.sidecar.armor": sidecarArmor};
+  const update = {"system.sidecarArmor": sidecarArmor};
   if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }

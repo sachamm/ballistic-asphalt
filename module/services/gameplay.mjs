@@ -96,7 +96,7 @@ export function designFor(actor,items,{sidecarAttached}={}) {
   const crew = actor.system.crew;
   const hasSidecar = Boolean(actor.system.design.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
-  const scArmor = hasSidecar ? (actor.system.sidecarArmor ?? sc.armor ?? {}) : {};
+  const scArmor = hasSidecar ? (actor.system.sidecarArmor ?? {}) : {};
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
@@ -640,11 +640,13 @@ async function buildVehicle(actor,state) {
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
-    const src = actor.system.sidecarArmor?.[face] ?? actor.system.sidecar?.armor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
+    const src = actor.system.sidecarArmor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
     const max = src.max ?? 0, metalMax = src.metalMax ?? 0;
-    return [face, {value: fresh ? max : Math.min(src.value ?? max, max), max, metal: fresh ? metalMax : Math.min(src.metal ?? metalMax, metalMax), metalMax}];
+    return [face, {value: sidecarFresh ? max : Math.min(src.value ?? 0, max), max, metal: sidecarFresh ? metalMax : Math.min(src.metal ?? 0, metalMax), metalMax}];
   }));
+  const emptySidecarArmor = Object.fromEntries(FACINGS.map(face => [face, {value: 0, max: 0, metal: 0, metalMax: 0}]));
   const sidecarUpdate = actor.system.design.sidecar ? {
     "system.sidecarArmor": builtSidecarArmor,
     "system.sidecar": {
@@ -652,10 +654,10 @@ async function buildVehicle(actor,state) {
       attached: true,
       frame: actor.system.design.sidecar,
       side: actor.system.design.sidecarSide ?? "right",
-      spaces: SIDECAR_FRAMES[actor.system.design.sidecar]?.spaces ?? 2,
-      armor: clone(builtSidecarArmor)
+      spaces: SIDECAR_FRAMES[actor.system.design.sidecar]?.spaces ?? 2
     }
   } : {
+    "system.sidecarArmor": emptySidecarArmor,
     "system.sidecar": {attached: false}
   };
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});

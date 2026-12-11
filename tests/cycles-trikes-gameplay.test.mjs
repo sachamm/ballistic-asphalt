@@ -129,7 +129,8 @@ test("cycle weapon hits use Classic p. 26 exposed location tables and sidecar pa
   const cycle = vehicle("Heavy cycle", cycDrv);
   cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
   cycle.system.tires = [{label: "Tire 1", corner: "front", value: 4, max: 4}, {label: "Tire 2", corner: "rear", value: 4, max: 4}];
-  cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2, armor: Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]))};
+  cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2};
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]));
   await cycle.createEmbeddedDocuments("Item", [{name: "Plant", type: "component", system: {kind: "plant", durability: {value: 4, max: 4}}}]);
   const plant = cycle.items.find(i => i.system.kind === "plant");
 
@@ -165,7 +166,7 @@ test("cycle weapon hits use Classic p. 26 exposed location tables and sidecar pa
   }
 
   assert.equal(plant.system.durability.value, 0, "cycle power plant should absorb 4 DP");
-  assert.equal(cycle.system.sidecar.armor.left.value, 4, "6 excess damage should pass through to opposite-side sidecar left armor (10 -> 4)");
+  assert.equal(cycle.system.sidecarArmor.left.value, 4, "6 excess damage should pass through to opposite-side sidecar left armor (10 -> 4)");
 });
 
 test("trike top targeting rejects rear shots, auto-hits exposed turret, and front/rear 11-12 hits exposed single wheel", async () => {
@@ -285,13 +286,14 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   assert.equal(cycle.system.sidecar.detachedSpeed, 55, "detached sidecar should decelerate by 5 mph at turn end");
   assert.equal(encounter().detachedSidecars[0].speed, 55);
 
-  // Rebuilding between encounters reattaches the sidecar and restores combined attached HC (3)
+  // Rebuilding between encounters reattaches the sidecar, restores combined HC (3), and preserves sidecar damage
   await command("end");
-  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 0, max: f === "front" ? 10 : 0, metal: 0, metalMax: 0}]));
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: f === "front" ? 6 : 0, max: f === "front" ? 10 : 0, metal: 0, metalMax: 0}]));
   await command("build", cycle);
   assert.equal(cycle.system.sidecar.attached, true);
   assert.equal(cycle.system.handlingClass, 3, "rebuilding after jettison recalculates HC for the reattached sidecar");
-  assert.equal(cycle.system.sidecar.armor.front.max, 10, "sidecarArmor design field flows into built sidecar armor");
+  assert.equal(cycle.system.sidecarArmor.front.max, 10, "sidecarArmor design field flows into built sidecar armor");
+  assert.equal(cycle.system.sidecarArmor.front.value, 6, "sidecar armor damage persists across rebuild instead of silently repairing");
 
   // Removing the sidecar from the design and rebuilding clears stale runtime attachment
   await cycle.deleteEmbeddedDocuments("Item", [scGun.id, cycle.items.find(i => i.system.kind === "jettisonJoining").id]);
@@ -340,7 +342,8 @@ test("whole-cycle fire from the sidecar side splits 1-4 cycle / 5-6 sidecar and 
   const cycle = vehicle("Heavy cycle", cycDrv);
   cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
   cycle.system.tires = [{label: "Tire 1", corner: "front", value: 4, max: 4}, {label: "Tire 2", corner: "rear", value: 4, max: 4}];
-  cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2, armor: Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]))};
+  cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2};
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]));
 
   game.actors.push(atkDrv, shooter, cycDrv, cycle);
   // Shooter to the RIGHT of the cycle (facing west 270, firing at right-mounted sidecar side)
@@ -366,7 +369,7 @@ test("whole-cycle fire from the sidecar side splits 1-4 cycle / 5-6 sidecar and 
     globalThis.Roll = OrigRoll;
   }
 
-  assert.equal(cycle.system.sidecar.armor.right.value, 6, "whole-cycle 1d6=5 should route 4 damage to sidecar right armor (10 -> 6)");
+  assert.equal(cycle.system.sidecarArmor.right.value, 6, "whole-cycle 1d6=5 should route 4 damage to sidecar right armor (10 -> 6)");
 });
 
 test("fireWeapon applies exact Classic p. 26-27 size modifiers for cycle front (-3) and light trike top (-5) without double-counting", async () => {
