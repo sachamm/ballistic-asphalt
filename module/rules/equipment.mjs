@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {workingWheelguards,wheelguardProfile} from "./wheelguards.mjs";
+import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
 export const AERO_KINDS=["spoiler","airdam"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
@@ -73,6 +74,7 @@ export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedW
     return {item,weapons,children};
   };
   const tree=collect(rootId),direct=tree.weapons.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind));
+  if(!cycleSidecarLinkAllowed(tree.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");
   const selectedId=direct.length?(aimedWeaponId||tree.item.system.linkAimedWeapon||(direct[0]?.id??direct[0]?._id)):"";
   const selected=direct.find(weapon=>(weapon.id??weapon._id)===selectedId);
   if(direct.length&&!selected)throw new Error("Choose an aimed weapon that belongs to this link.");

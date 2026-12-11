@@ -1828,3 +1828,44 @@ encounter end reject while area-sweep casualty selection remains pending.
 `tests/area-sweeps-and-mine-bursts.test.mjs` covers pure rules, mine bursts,
 saved workflows and schema fields; sheet UI and live Foundry verification remain
 separate.
+
+## Cycle, trike and sidecar gameplay
+
+Classic (2014), pp. 26–27 and 52–54, governs cycle, trike and sidecar gameplay
+in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
+`module/rules/construction.mjs`, `module/rules/vehicles.mjs`,
+`module/rules/equipment.mjs` and `module/services/gameplay.mjs`:
+
+- **Targeting modifiers and trike top/wheel hits:** `cycleTrikeSizeModifier`
+  applies Classic p. 27 size modifiers for cycles, sidecars and trikes (including
+  the additional `-2` slope penalty for trike top shots). Trike top shots are
+  permitted from the front or either side (never from behind) and automatically
+  strike an exposed turret with no extra turret penalty. Weapon hits on a
+  regular trike's front or a reversed trike's rear roll 2d6; 11–12 strikes the
+  exposed single wheel with excess damage lost.
+- **Cycle exposed hit-location tables:** Front/rear weapon hits on a cycle roll
+  2d6 (11–12 hits the exposed tire; 2–10 hits armor, overflowing onto the side
+  table). Side weapon hits roll 2d6 (2–5 driver, 6–7 power plant, 8–10 weapon
+  with reroll if none, 11–12 random tire). Only one cycle component takes damage
+  per attack; excess passes through harmlessly unless a sidecar is mounted on
+  the opposite side, where 1d6 less than or equal to the sidecar's spaces hits
+  the sidecar.
+- **Sidecars, jettison joining and cycle blades:** Medium and heavy cycles may
+  pull a light (2-space, 400 lb max load) or heavy (3-space, 750 lb max load)
+  sidecar with separate load/space limits, combined weight for acceleration and
+  top speed, additive handling class, and front/rear/outward-side weapon arcs
+  (cycle-to-sidecar weapon links require dropped weapons only). Whole-cycle fire
+  from the sidecar's side splits 1–4 cycle / 5–6 sidecar on 1d6, and direct
+  sidecar targeting is blocked from the opposite side. `jettisonSidecar` spends
+  a firing action with an operational `jettisonJoining`, inflicts a D2 hazard,
+  detaches the sidecar, breaks cycle-to-sidecar links, disables detached
+  sidecar vehicular weapons and refreshes cycle HC and speed ratings.
+  `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
+  hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
+  destroy installed `cycleBlades`.
+- **Verification limits:** `tests/cycles-trikes-gameplay.test.mjs` covers pure
+  rules, construction, schema fields and saved encounter workflows; sheet UI,
+  live Foundry verification, dedicated sidecar tire targeting, automated
+  detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
+  jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
+  items.

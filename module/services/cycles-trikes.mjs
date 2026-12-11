@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {penetrateArmor} from "../rules/combat.mjs";
+import {controlsAvailable} from "../rules/personal-effects.mjs";
+import {installedWorking, LINK_KINDS} from "../rules/equipment.mjs";
+import {
+  SIDECAR_FRAMES, isCycleBody, cycleFrontRearLocation, cycleSideLocation,
+  sidecarPassThrough, cycleBladeOutcome
+} from "../rules/cycles-trikes.mjs";
+import {finite} from "../rules/validation.mjs";
+
+const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
+
+export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false}) {
+  const sc = actor.system.sidecar;
+  if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
+  const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
+  if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
+  const side = hit.side ?? "front";
+  const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
+  const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
+  const armorType = actor.system.design.sidecarArmorType ?? "plastic";
+  const armor = penetrateArmor({
+    amount,
+    plastic: face.value ?? 0,
+    metal: face.metal ?? 0,
+    collision: Boolean(hit.collision),
+    laser: Boolean(hit.laser),
+    reflective: armorType.startsWith("reflective"),
+    dice: hit.dice ?? [],
+    burst: Boolean(hit.burst)
+  });
+  sidecarArmor[side] = {...face, value: armor.plastic, metal: armor.metal};
+  let remaining = armor.remaining;
+  const itemUpdates = [];
+  const reports = [];
+  if (remaining > 0) {
+    // Classic p. 26: equal random selection among exposed sidecar interior targets (items and occupied passenger).
+    const pool = actor.items.contents
+      .filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0)
+      .map(item => ({kind: "item", item}));
+    const passenger = sc.passengerId && occupants ? occupants(actor, state).find(p => p.id === sc.passengerId) ?? null : null;
+    if (passenger) pool.push({kind: "passenger", passenger});
+    while (remaining > 0 && pool.length > 0) {
+      const idx = pool.length > 1 && randomIndex ? await randomIndex(pool.length) : 0;
+      const [picked] = pool.splice(idx, 1);
+      if (picked.kind === "item") {
+        const item = picked.item;
+        const loss = Math.min(item.system.durability.value, remaining);
+        const itemUpdate = {_id: item.id, "system.durability.value": item.system.durability.value - loss};
+        if (item.system.rocketPod) itemUpdate["system.rockets"] = Math.max(0, (item.system.rockets ?? 0) - 2 * loss);
+        itemUpdates.push(itemUpdate);
+        remaining -= loss;
+        reports.push(`${item.name} took ${loss} damage`);
+      } else {
+        reports.push(await injurePerson(picked.passenger, remaining, state, {
+          weaponHit: !hit.collision,
+          physicalImpact: Boolean(hit.collision),
+          flamethrower: hit.flamethrower === true,
+          cause: hit.cause ?? "sidecar penetration"
+        }));
+        remaining = 0;
+      }
+    }
+  }
+  const update = {"system.sidecarArmor": sidecarArmor};
+  if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
+    update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+  }
+  await actor.update(update);
+  if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+  if (settleDependents) await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
+  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
+  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+  return `${actor.name} sidecar: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
+}
+
+export async function damageCycleWeaponHit(actor, hit, state, {
+  roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
+}) {
+  const side = hit.side ?? "front";
+  const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
+  if (amount === 0) return `${actor.name} cycle: 0 damage.`;
+  const data = actor.system;
+  let remaining = amount;
+  const parts = [];
+  const update = {};
+
+  if (side === "front" || side === "rear") {
+    const locRoll = await roll("2d6");
+    const loc = cycleFrontRearLocation(locRoll.total, side);
+    const tireIdx = data.tires.findIndex(t => t.corner === side);
+    if (loc.kind === "tire" && tireIdx >= 0) {
+      const {report} = await damageTireDetailed(actor, tireIdx, {...hit, amount, wheelDamage: true}, state);
+      await refreshHandlingEquipment(actor);
+      return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
+    }
+    const armor = penetrateArmor({
+      amount,
+      plastic: data.armor[side].value,
+      metal: data.armor[side].metal,
+      collision: false,
+      laser: Boolean(hit.laser),
+      reflective: data.design.armorType.startsWith("reflective"),
+      dice: hit.dice ?? [],
+      burst: Boolean(hit.burst)
+    });
+    update[`system.armor.${side}.value`] = armor.plastic;
+    update[`system.armor.${side}.metal`] = armor.metal;
+    remaining = armor.remaining;
+    parts.push(`${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
+    if (remaining === 0) {
+      if (hit.fireModifier && !data.design.armorType.toLowerCase().includes("fireproof")) {
+        update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+      }
+      await actor.update(update);
+      await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+      await settleAerodynamics(actor, side, amount);
+      await refreshHandlingEquipment(actor);
+      const hazard = damageHazard(hit.controlAmount ?? amount);
+      const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+      const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+      return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
+    }
+  }
+
+  // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
+  const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0);
+  let loc = null;
+  let sideRoll = null;
+  for (let attempts = 0; attempts < 10; attempts++) {
+    sideRoll = await roll("2d6");
+    const candidate = cycleSideLocation(sideRoll.total, {weaponCount: cycleWeapons.length});
+    if (candidate.kind !== "reroll") { loc = candidate; break; }
+  }
+  loc ??= {kind: "driver"};
+
+  let excess = 0;
+  const itemUpdates = [];
+  if (loc.kind === "driver") {
+    const driverEntry = data.crew.find(m => m.role === "driver") ?? data.crew[0];
+    const aboard = occupants(actor, state).filter(p => p.id !== data.sidecar?.passengerId);
+    const person = aboard.find(p => p.id === driverEntry?.actorId) ?? aboard[0] ?? null;
+    if (person) {
+      const nonArmorGearDp = p => (p.items?.contents ?? [])
+        .filter(i => i.system?.kind !== "personalArmor" && i.id !== p.system?.wornArmor)
+        .reduce((sum, i) => sum + Math.max(0, i.system?.durability?.value ?? 0), 0);
+      const armorBefore = person.system.bodyArmor?.value ?? 0;
+      const healthBefore = Math.max(0, person.system.health?.value ?? 0);
+      const gearDpBefore = nonArmorGearDp(person);
+      parts.push(`side 2d6=${sideRoll.total} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
+      const armorAfter = person.system.bodyArmor?.value ?? 0;
+      const healthAfter = Math.max(0, person.system.health?.value ?? 0);
+      const gearDpAfter = nonArmorGearDp(person);
+      const absorbed = Math.max(0, armorBefore - armorAfter) + Math.max(0, healthBefore - healthAfter) + Math.max(0, gearDpBefore - gearDpAfter);
+      excess = healthAfter > 0 ? 0 : Math.max(0, remaining - absorbed);
+    } else {
+      excess = remaining;
+      parts.push(`side 2d6=${sideRoll.total}: no driver aboard`);
+    }
+  } else if (loc.kind === "plant") {
+    const plant = actor.items.find(i => i.system.kind === "plant");
+    if (plant && plant.system.durability.value > 0) {
+      const loss = Math.min(plant.system.durability.value, remaining);
+      itemUpdates.push({_id: plant.id, "system.durability.value": plant.system.durability.value - loss});
+      excess = remaining - loss;
+      parts.push(`side 2d6=${sideRoll.total} hit power plant (${loss} damage)`);
+    } else {
+      excess = remaining;
+      parts.push(`side 2d6=${sideRoll.total}: power plant already destroyed`);
+    }
+  } else if (loc.kind === "weapon") {
+    const pick = cycleWeapons.length > 1 ? await randomIndex(cycleWeapons.length) : 0;
+    const targetWeapon = cycleWeapons[pick];
+    const loss = Math.min(targetWeapon.system.durability.value, remaining);
+    const weaponUpdate = {_id: targetWeapon.id, "system.durability.value": targetWeapon.system.durability.value - loss};
+    if (targetWeapon.system.rocketPod) weaponUpdate["system.rockets"] = Math.max(0, (targetWeapon.system.rockets ?? 0) - 2 * loss);
+    itemUpdates.push(weaponUpdate);
+    excess = remaining - loss;
+    parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
+  } else if (loc.kind === "tire") {
+    const tirePick = await randomIndex(Math.max(1, data.tires.length));
+    const {report, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
+    excess = tireExcess;
+    parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
+  }
+
+  if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || remaining > 0)) {
+    update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+  }
+  if (Object.keys(update).length) await actor.update(update);
+  if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+  await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  await settleAerodynamics(actor, side, amount);
+  await refreshHandlingEquipment(actor);
+
+  // Classic p. 26: excess passes through harmlessly unless a sidecar is mounted on the opposite side.
+  const sc = data.sidecar;
+  if (excess > 0 && data.design.sidecar && sc?.attached && oppositeSide[side] === sc.side) {
+    const passRoll = await roll("1d6");
+    const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
+    if (sidecarPassThrough(passRoll.total, scSpaces)) {
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard: true, suppressFire: true})}`);
+    } else {
+      parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
+    }
+  } else if (excess > 0) {
+    parts.push(`${excess} excess damage passed through harmlessly`);
+  }
+
+  const hazard = damageHazard(hit.controlAmount ?? amount);
+  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+  return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
+}
+
+export async function jettisonSidecarAction(actor, payload, state, user, {
+  crewActor, occupants, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter
+}) {
+  if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
+    throw new Error("Own this cycle to jettison its sidecar.");
+  }
+  if (!isCycleBody(actor.system.design.body)) throw new Error("Only cycles can jettison a sidecar.");
+  if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) {
+    throw new Error("Use the current encounter phase for an active cycle.");
+  }
+  if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
+  if (!actor.system.sidecar?.attached) throw new Error("No sidecar is currently attached to this cycle.");
+  if (actor.system.sidecar?.passengerId && occupants && occupants(actor, state).some(p => p.id === actor.system.sidecar.passengerId)) {
+    throw new Error("Disembark the sidecar passenger before jettisoning the sidecar.");
+  }
+  if (!installedWorking(actor.items.contents, "jettisonJoining")) {
+    throw new Error("An operational sidecar jettison joining is required.");
+  }
+  const gunner = crewActor(actor, payload.person, "driver");
+  if (!gunner) throw new Error("Choose an eligible crew member.");
+  if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot trigger the jettison joining.");
+  const turnKey = `${state.id}:${state.turn}`;
+  if (gunner.system.lastFired === turnKey) throw new Error("This crew member has already taken a firing action this turn.");
+  if (assertMovementComplete) await assertMovementComplete(state);
+
+  // Break any links (including nested links) that connect cycle weapons to sidecar weapons.
+  const descendantWeapons = (item, seen = new Set()) => {
+    if (!item || seen.has(item.id)) return [];
+    seen.add(item.id);
+    if (item.type === "weapon") return [item];
+    if (!LINK_KINDS.includes(item.system.kind)) return [];
+    return (item.system.linkMembers ?? []).flatMap(id => descendantWeapons(actor.items.get(id), seen));
+  };
+  const linkUpdates = [];
+  for (const item of actor.items.contents) {
+    if (LINK_KINDS.includes(item.system.kind) && Array.isArray(item.system.linkMembers) && item.system.linkMembers.length) {
+      const weapons = descendantWeapons(item);
+      const hasCycle = weapons.some(w => !w.system.onSidecar);
+      const hasSidecar = weapons.some(w => Boolean(w.system.onSidecar));
+      if (hasCycle && hasSidecar) {
+        linkUpdates.push({_id: item.id, "system.linkMembers": []});
+      }
+    }
+  }
+  if (linkUpdates.length) await actor.updateEmbeddedDocuments("Item", linkUpdates);
+
+  const detached = {
+    id: foundry.utils.randomID(),
+    cycleUuid: actor.uuid,
+    frame: actor.system.sidecar.frame ?? actor.system.design.sidecar,
+    side: actor.system.sidecar.side ?? actor.system.design.sidecarSide ?? "right",
+    speed: Math.abs(actor.system.speed),
+    turn: state.turn
+  };
+  await actor.update({
+    "system.sidecar.attached": false,
+    "system.sidecar.detachedSpeed": detached.speed
+  });
+  await refreshInstalledPerformance(actor);
+  state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];
+  await saveEncounter(state);
+  await gunner.update({"system.lastFired": turnKey});
+  const control = await applyControl(actor, 2, 2, state, payload.heading);
+  return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;
+}
+
+export async function cycleBladePassAction(actor, payload, state, user, {
+  tokenFor, tokenPose, localState, assertMovementComplete, roll, applyControl, saveEncounter
+}) {
+  if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
+    throw new Error("Own this cycle to resolve a cycle-blade pass.");
+  }
+  if (!isCycleBody(actor.system.design.body)) throw new Error("Only cycles can use cycle blades.");
+  const phase = `${state.id}:${state.turn}:${state.phase}`;
+  if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== phase) {
+    throw new Error("Use the current encounter phase for an active cycle.");
+  }
+  if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
+  if (!installedWorking(actor.items.contents, "cycleBlades")) {
+    throw new Error("Operational cycle blades are required.");
+  }
+  await assertMovementComplete(state);
+  const local = localState(actor, state);
+  if (!(local.spent > 0 || (local.trace?.length ?? 0) > 1)) {
+    throw new Error("The cycle must move past the pedestrian in the current phase to strike with cycle blades.");
+  }
+  const source = await tokenFor(actor, payload.tokenUuid, user);
+  const target = await fromUuid(payload.targetUuid);
+  if (!target || target.documentName !== "Token" || target.actor?.type !== "driver" || target.parent.id !== source.parent.id || target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid)) {
+    throw new Error("Target a participating on-foot pedestrian in the same scene.");
+  }
+  const passKey = `${phase}:${actor.uuid}:${target.actor.uuid}`;
+  if ((state.cycleBladePasses ?? []).includes(passKey)) {
+    throw new Error("Cycle blades have already been checked against this pedestrian in this phase.");
+  }
+  const first = tokenPose(source).pose;
+  const second = tokenPose(target).pose;
+  const distance = Math.hypot(second.x - first.x, second.y - first.y);
+  if (distance > 0.75 + 1e-8) {
+    throw new Error("The cycle must pass adjacent to the pedestrian to strike with cycle blades.");
+  }
+  const speed = Math.abs(actor.system.speed);
+  if (speed < 20) {
+    throw new Error("Cycle blades require at least 20 mph to inflict damage on an adjacent pass.");
+  }
+  const check = await roll("1d6");
+  state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
+  const outcome = cycleBladeOutcome({speed, die: check.total, ram: false});
+  if (!outcome.hit) {
+    await saveEncounter(state);
+    return `${actor.name} cycle blades -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (miss).`;
+  }
+  state.pending.push({
+    actorUuid: target.actor.uuid,
+    amount: outcome.damage,
+    dice: [],
+    vehicleEffect: "full",
+    cause: "cycle blades"
+  });
+  await saveEncounter(state);
+  const control = await applyControl(actor, outcome.hazard, 2, state, first.rotation);
+  return `${actor.name} cycle blades -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (hit); ${outcome.damage} damage queued for phase end (D2 hazard)${control ? `; ${control}` : ""}.`;
+}

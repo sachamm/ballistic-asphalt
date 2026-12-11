@@ -99,8 +99,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
 - [ ] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
-- [ ] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
-  support alone does not establish complete gameplay support.
+- [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
+  support alone does not establish complete gameplay support (deterministic rules,
+  saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
+  hit-location tables and automated tests added; sheet UI and live Foundry
+  verification remain separate).
 - [x] Select Cyclist/Driver by vehicle configuration, persist untrained handling
   penalties, use trike side/front firing arcs and links, and place reversed-trike wheels correctly.
 - [x] Use square cycle counters and scale vehicle footprints to the scene grid;

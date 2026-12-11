@@ -38,6 +38,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
       service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
+      sidecar: state(),
       doors:state(),
       ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
       conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
@@ -50,11 +51,18 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         armorType: new StringField({initial: "plastic"}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
-        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag()
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag(),
+        sidecar: new StringField({initial: "", blank: true}),
+        sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
+        sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
+        sidecarArmorType: new StringField({initial: "plastic"})
       }),
       crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
       tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag()})),
       armor: new SchemaField(Object.fromEntries(
+        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+      )),
+      sidecarArmor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       notes: text()
@@ -99,7 +107,7 @@ function equipmentFields() {
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
-    storedIn:text(),storagePose:state(),attachedTo:text(),personalMelee:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
+    storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),personalMelee:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
     capacity: count(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),

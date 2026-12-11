@@ -12,7 +12,7 @@ const clone=value=>foundry.utils.deepClone(value??{});
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
 const seatFor=(vehicle,person)=>vehicle.items.find(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person.id&&item.system.durability.value>0);
 function conscious(person) {if(!consciousSystem(person.system))throw new Error("This character cannot act.");}
-function crewMember(vehicle,person) {if(!vehicle.system.crew.some(member=>member.actorId===person.id))throw new Error("Reserve this person's crew position before the encounter.");}
+function crewMember(vehicle,person) {const inSidecar=Boolean(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId===person.id);if(!vehicle.system.crew.some(member=>member.actorId===person.id)&&!inSidecar)throw new Error("Reserve this person's crew position before the encounter.");}
 function available(person,state,{firingAction=true}={}) {
   conscious(person);
   if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud} from "../rules/combat.mjs";
+import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
@@ -312,6 +313,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     maneuver: local.maneuver ?? 0,
     sustained,
     target: person ? "pedestrian" : part,
+    size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
     visibility: personalImpairment(actor.system).penalty + vision.night + vision.paint - cloudMeasures,
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
@@ -351,9 +353,15 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     totalDamage += amount;
     damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
     if (amount > 0) {
+      let hitSidecar = false;
+      if (!person && isCycleBody(target.actor.system.design.body) && target.actor.system.design.sidecar && target.actor.system.sidecar?.attached && tire === undefined && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first))) {
+        hitSidecar = wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
+      }
       hits.push({
         actorUuid: target.actor.uuid,
+        weapon: true,
         side: part === "turret" ? "top" : side,
+        sidecar: hitSidecar,
         tire,
         wheelDamage: tire !== undefined,
         turret: part === "turret",

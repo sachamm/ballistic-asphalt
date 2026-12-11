@@ -40,6 +40,7 @@ export async function areaSweep(actor, payload, state, user, {
   const weapon = actor.items.get(payload.itemId);
   const data = weapon?.system;
   if (weapon?.type !== "weapon" || data.location === "cargo") throw new Error("Choose an installed vehicle weapon.");
+  if (data.onSidecar && !actor.system.sidecar?.attached) throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if (!areaEffectWeapon(data)) throw new Error("Only area-effect weapons can sweep multiple pedestrians.");
   if ((data.quantity ?? 1) !== 1) throw new Error("Split grouped weapons into individual records before firing.");
   if (data.automatic) throw new Error("Automatic weapons cannot perform manual area-effect sweeps.");
@@ -53,6 +54,9 @@ export async function areaSweep(actor, payload, state, user, {
   if (!gunner) throw new Error("Choose an eligible crew member.");
   if (actor.system.crew.find(member => member.actorId === gunner.id)?.role === "passenger") {
     throw new Error("Passengers cannot fire vehicle weapons.");
+  }
+  if (gunner.id === actor.system.sidecar?.passengerId && !data.onSidecar) {
+    throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   }
   if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
   const local = localState(actor, state);
@@ -91,7 +95,7 @@ export async function areaSweep(actor, payload, state, user, {
     const second = tokenPose(target).pose;
     const range = Math.hypot(second.x - first.x, second.y - first.y);
     if (range > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
-    if (!vehicleArc(first, second, data.mount, actor.system.design.body)) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+    if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
     const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
     const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
     if (CONFIG.Canvas.polygonBackends.sight.testCollision(origin, destination, {type: "sight", mode: "any"})) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
+import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
 import {protectedInterior,equipmentHandling,aerodynamicDifficulty,aerodynamicDamage} from "../module/rules/equipment.mjs";
@@ -47,7 +47,7 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment("beam","component").length,0);
   assert.deepEqual(searchEquipment("enhanced","component").map(choice=>choice.value),["improvedExtinguisher"]);
   assert.equal(searchEquipment("does not exist").length,0);
-  assert.equal(searchEquipment().length,Object.keys(PRESETS).length);
+  assert.equal(searchEquipment().length,Object.keys(INSTALLABLE_PRESETS).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{

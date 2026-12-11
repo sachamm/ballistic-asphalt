@@ -4,7 +4,11 @@ import {phaseStamp} from "../rules/hazards.mjs";
 
 export function prepareLinkedDeployment(actor,payload,state,person) {
  if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
- return planLinkedDeployment(actor.items.contents.map(item=>item.toObject(true)),payload.itemId,{design:actor.system.design,encounterId:state.id,stamp:phaseStamp(state),raised:payload.raised});
+ const plan=planLinkedDeployment(actor.items.contents.map(item=>item.toObject(true)),payload.itemId,{design:actor.system.design,encounterId:state.id,stamp:phaseStamp(state),raised:payload.raised});
+ if((!actor.system.design?.sidecar||!actor.system.sidecar?.attached)&&plan.updates.some(u=>actor.items.get(u._id)?.system?.onSidecar)) {
+  throw new Error("Equipment on a detached sidecar cannot be deployed.");
+ }
+ return plan;
 }
 
 // Item and crew persistence are separate calls. Failed intermediate state is
