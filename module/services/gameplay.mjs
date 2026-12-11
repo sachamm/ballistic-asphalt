@@ -574,11 +574,11 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
-      return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";

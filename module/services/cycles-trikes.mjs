@@ -10,15 +10,17 @@ import {finite} from "../rules/validation.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
+export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
+  const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
+  if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
   const side = hit.side ?? "front";
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
   const armorType = actor.system.design.sidecarArmorType ?? "plastic";
   const armor = penetrateArmor({
-    amount: hit.amount,
+    amount,
     plastic: face.value ?? 0,
     metal: face.metal ?? 0,
     collision: Boolean(hit.collision),
@@ -66,16 +68,20 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? hit.amount);
-  const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
-  return `${actor.name} sidecar: ${hit.amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
+  if (settleDependents) await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
+  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
+  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+  return `${actor.name} sidecar: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, randomIndex, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
+  roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
+  if (amount === 0) return `${actor.name} cycle: 0 damage.`;
   const data = actor.system;
   let remaining = amount;
   const parts = [];
@@ -113,7 +119,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       await settleAerodynamics(actor, side, amount);
       await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
-      const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+      const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+      const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
       return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
     }
   }
@@ -194,7 +201,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard: true, suppressFire: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }
@@ -203,7 +210,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
 
   const hazard = damageHazard(hit.controlAmount ?? amount);
-  const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
   return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
 }
 
@@ -231,8 +239,6 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   const turnKey = `${state.id}:${state.turn}`;
   if (gunner.system.lastFired === turnKey) throw new Error("This crew member has already taken a firing action this turn.");
   if (assertMovementComplete) await assertMovementComplete(state);
-
-  await gunner.update({"system.lastFired": turnKey});
 
   // Break any links (including nested links) that connect cycle weapons to sidecar weapons.
   const descendantWeapons = (item, seen = new Set()) => {
@@ -270,6 +276,7 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   await refreshInstalledPerformance(actor);
   state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];
   await saveEncounter(state);
+  await gunner.update({"system.lastFired": turnKey});
   const control = await applyControl(actor, 2, 2, state, payload.heading);
   return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;
 }

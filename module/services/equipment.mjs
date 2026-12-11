@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage} from "../rules/equipment.mjs";
+import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
@@ -76,6 +77,7 @@ export async function configureLink(actor,payload,state) {
   if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
   const proposed=actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,linkMembers:payload.members}}:item);
   const group=inspectEquipmentLink(proposed,link.id,{trike:vehicleFamily(actor.system.design.body)==="trike",aimedWeaponId:payload.aimedWeaponId});
+  if(group.weapons?.length&&!cycleSidecarLinkAllowed(group.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");
   await link.update({"system.linkMembers":[...new Set(payload.members)],"system.linkAimedWeapon":group.aimedWeaponId??""});
   return `${link.name}: ${link.system.linkMembers.length} members configured.`;
 }

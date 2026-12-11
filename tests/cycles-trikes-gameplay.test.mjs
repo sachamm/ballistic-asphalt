@@ -85,6 +85,8 @@ test("cycle/trike targeting size modifiers, hit location tables, sidecar visibil
   assert.equal(cycleTrikeSizeModifier({body: "cycleHeavy", firerArc: "left"}), -2);
   assert.equal(cycleTrikeSizeModifier({body: "trikeLight", firerArc: "front", side: "top"}), -5);
   assert.equal(cycleTrikeSizeModifier({body: "trikeXL", firerArc: "right", side: "right"}), 0);
+  assert.equal(cycleTrikeSizeModifier({body: "cycleHeavy", firerArc: "front", targetType: "tire"}), 0);
+  assert.equal(cycleTrikeSizeModifier({body: "trikeLight", firerArc: "front", side: "top", targetType: "turret"}), 0);
 
   assert.equal(trikeTopTargetable({firerArc: "front"}), true);
   assert.equal(trikeTopTargetable({firerArc: "left"}), true);
@@ -554,16 +556,86 @@ test("personal weapon attack against a sidecar cycle applies size modifier and w
   await cycle.createEmbeddedDocuments("Item", [structuredClone(CYCLE_ACCESSORIES.jettisonJoining)]);
   await assert.rejects(command("jettisonSidecar", cycle, {}), /Disembark the sidecar passenger/);
 
-  // Personal weapon with vehicleEffect: "none" deals 0 damage to a cycle/sidecar
+  // Personal weapon with vehicleEffect: "none" deals 0 damage to both cycle and sidecar (deterministic roll)
   await ped.createEmbeddedDocuments("Item", [{
     name: "Light pistol", type: "weapon",
     system: {kind: "personalWeapon", personal: true, ge: 1, damage: "1d6", toHit: 7, maxRange: 20, vehicleEffect: "none", durability: {value: 1, max: 1}, ammunition: {value: 10, max: 10}}
   }]);
   const pistol = ped.items.at(-1);
   await ped.update({"system.lastFired": ""});
+  const plant = cycle.items.find(i => i.system.kind === "plant");
+  const cycleFrontBefore = cycle.system.armor.front.value;
+  const plantBefore = plant.system.durability.value;
+  const driverBefore = cycDrv.system.health.value;
   const sidecarBefore = cycle.system.sidecarArmor.right.value;
-  await command("personalAttack", ped, {itemId: pistol.id, targetUuid: tCycle.uuid, modifier: 10});
-  await command("next");
+  const pistolRolls = [
+    {total: 12, dice: [6, 6]}, // guaranteed hit
+    {total: 6, dice: [6]} // rolled 6 damage, scaled to 0 by vehicleEffect: "none"
+  ];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { const r = pistolRolls.shift() ?? {total: 6, dice: [6]}; this.total = r.total; this.dice = [{results: r.dice.map(result => ({result}))}]; return this; }
+  };
+  let pistolReport;
+  try {
+    pistolReport = await command("personalAttack", ped, {itemId: pistol.id, targetUuid: tCycle.uuid, modifier: 10});
+    await command("next");
+  } finally {
+    globalThis.Roll = OrigRoll;
+  }
+  assert.match(pistolReport, /0 damage queued/, "vehicleEffect: none at range queues 0 damage");
+  assert.equal(cycle.system.armor.front.value, cycleFrontBefore, "vehicleEffect: none weapon must not damage cycle armor");
+  assert.equal(plant.system.durability.value, plantBefore, "vehicleEffect: none weapon must not damage cycle power plant");
+  assert.equal(cycDrv.system.health.value, driverBefore, "vehicleEffect: none weapon must not injure cycle driver");
   assert.equal(cycle.system.sidecarArmor.right.value, sidecarBefore, "vehicleEffect: none weapon must not damage sidecar armor");
   assert.equal(scRider.system.health.value, 3, "vehicleEffect: none weapon must not injure sidecar passenger");
+});
+
+test("cycle side-table power plant destruction settles dependent equipment and configureLink rejects invalid cycle-sidecar links", async () => {
+  const d1 = driver("Rider");
+  const cycle = vehicle("Settled Cycle", d1);
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) cycle.system.armor[face] = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 0, max: 0, metal: 0, metalMax: 0}]));
+  const tc = {name: "Targeting Computer", type: "component", system: {kind: "targetingComputer", location: "equipment", weight: 5, cost: 1000, spaces: 0, requiresPlant: true, durability: {value: 1, max: 1}}};
+  const link = {name: "Smart Link", type: "component", system: {kind: "smartLink", location: "equipment", weight: 1, cost: 500, spaces: 0, durability: {value: 1, max: 1}, linkMembers: []}};
+  const cGun = {name: "Cycle MG", type: "weapon", system: {kind: "projectile", mount: "front", location: "equipment", onSidecar: false, damage: "1d6", toHit: 7, weight: 150, cost: 1000, spaces: 1, durability: {value: 3, max: 3}, ammunition: {value: 20, max: 20}}};
+  const sGun = {name: "Sidecar MG", type: "weapon", system: {kind: "projectile", mount: "front", location: "equipment", onSidecar: true, damage: "1d6", toHit: 7, weight: 150, cost: 1000, spaces: 1, durability: {value: 3, max: 3}, ammunition: {value: 20, max: 20}}};
+  await cycle.createEmbeddedDocuments("Item", [tc, link, cGun, sGun]);
+  const linkItem = cycle.items.find(i => i.system.kind === "smartLink");
+  const cycleGun = cycle.items.find(i => i.name === "Cycle MG");
+  const sidecarGun = cycle.items.find(i => i.name === "Sidecar MG");
+  await assert.rejects(
+    command("configureLink", cycle, {itemId: linkItem.id, members: [cycleGun.id, sidecarGun.id]}),
+    /cycle weapon cannot be linked to a sidecar weapon/
+  );
+
+  await command("build", cycle, {});
+  game.actors.push(d1, cycle);
+  token(cycle, 0, 0, 0);
+  canvas.scene = scene;
+  await command("start");
+
+  const plant = cycle.items.find(i => i.system.kind === "plant");
+  const computer = cycle.items.find(i => i.system.kind === "targetingComputer");
+  assert.ok(plant.system.durability.value > 0);
+  assert.equal(computer.system.durability.value, 1);
+
+  const OrigRoll = globalThis.Roll;
+  const rolls = [
+    {total: 7, dice: [4, 3]}, // side table 7 -> power plant
+    {total: 6, dice: [6]} // pass-through 1d6=6 > 2 -> misses sidecar
+  ];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { const r = rolls.shift() ?? {total: 6, dice: [6]}; this.total = r.total; this.dice = [{results: r.dice.map(result => ({result}))}]; return this; }
+  };
+  try {
+    await command("damage", cycle, {side: "left", amount: plant.system.durability.value + 5, weapon: true});
+  } finally {
+    globalThis.Roll = OrigRoll;
+  }
+
+  assert.equal(plant.system.durability.value, 0, "side-table hit destroys cycle power plant");
+  assert.equal(computer.system.durability.value, 0, "settleDependents disables targeting computer when cycle power plant is destroyed");
 });
