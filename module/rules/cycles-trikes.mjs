@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice, finite, nonnegative} from "./validation.mjs";
 import {inArc} from "./geometry.mjs";
+import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight} from "./grenade-launcher.mjs";
 
 // Classic Car Wars (2014) pp. 26-27, 52-54: cycles, sidecars, and trikes.
 export const SIDECAR_FRAMES = {
@@ -65,8 +66,30 @@ export function sidecarConstruction({
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", {min: 1, integer: true});
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", {min: 0, integer: true});
-    weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const magazines = data.magazines ?? [];
+    const launcher = data.kind === "grenadeLauncher";
+    let launcherFeeds = null;
+    if (launcher) {
+      try { launcherFeeds = grenadeLauncherFeeds(data); } catch (error) { errors.push(error.message); }
+    }
+    for (const magazine of magazines) {
+      const rounds = finite(magazine.ammunition.max, "Extra magazine capacity", {min: 0, integer: true});
+      if (launcher) {
+        const feedRounds = launcherFeeds?.find(feed => feed.id === magazine.id)?.rounds ?? [];
+        weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
+        cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
+      } else {
+        weight += (15 + rounds * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
+        cost += (50 + rounds * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+      }
+      usedSpaces += count;
+    }
+    if (data.magazineSwitch) cost += 250 * count;
+    const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
+    const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
+    const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + primaryAmmoCost) * count;
     usedSpaces += nonnegative(data.spaces ?? 0, "Sidecar item space") * count;
     if (item.type === "weapon" && data.location !== "cargo") {
       if (!["front", "rear", side].includes(data.mount ?? "front")) {

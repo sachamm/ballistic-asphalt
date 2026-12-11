@@ -10,7 +10,7 @@ import {finite} from "../rules/validation.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl}) {
+export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl, suppressHazard = false}) {
   const sc = actor.system.sidecar;
   if (!sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
   const side = hit.side ?? "front";
@@ -54,15 +54,19 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
       }
     }
   }
-  await actor.update({"system.sidecar.armor": sidecarArmor});
+  const update = {"system.sidecar.armor": sidecarArmor};
+  if (hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
+    update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+  }
+  await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? hit.amount);
+  const hazard = suppressHazard || hit.collision ? 0 : damageHazard(hit.controlAmount ?? hit.amount);
   const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
   return `${actor.name} sidecar: ${hit.amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, damageTireIndex, injurePerson, damageHazard, applyControl
+  roll, damageTireIndex, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -77,6 +81,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     if (loc.kind === "tire") {
       const idx = Math.max(0, data.tires.findIndex(t => t.corner === side));
       const report = await damageTireIndex(actor, idx, {...hit, amount, wheelDamage: true}, state);
+      await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }
     const armor = penetrateArmor({
@@ -94,7 +99,12 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     remaining = armor.remaining;
     parts.push(`${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
     if (remaining === 0) {
+      if (hit.fireModifier && !data.design.armorType.toLowerCase().includes("fireproof")) {
+        update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+      }
       await actor.update(update);
+      await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+      await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
       const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
       return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
@@ -107,11 +117,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   let sideRoll = null;
   for (let attempts = 0; attempts < 10; attempts++) {
     sideRoll = await roll("2d6");
-    const candidate = cycleSideLocation(sideRoll.total, {
-      weaponCount: cycleWeapons.length,
-      weaponPick: sideRoll.dice?.[0] ?? 0,
-      tirePick: sideRoll.dice?.[0] ?? 0
-    });
+    const candidate = cycleSideLocation(sideRoll.total, {weaponCount: cycleWeapons.length});
     if (candidate.kind !== "reroll") { loc = candidate; break; }
   }
   loc ??= {kind: "driver"};
@@ -141,21 +147,27 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       parts.push(`side 2d6=${sideRoll.total}: power plant already destroyed`);
     }
   } else if (loc.kind === "weapon") {
-    const targetWeapon = cycleWeapons[loc.weaponIndex];
+    const pick = cycleWeapons.length > 1 ? ((await roll("1d6")).total - 1) % cycleWeapons.length : 0;
+    const targetWeapon = cycleWeapons[pick];
     const loss = Math.min(targetWeapon.system.durability.value, remaining);
     itemUpdates.push({_id: targetWeapon.id, "system.durability.value": targetWeapon.system.durability.value - loss});
     excess = remaining - loss;
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
-    const idx = Math.min(loc.tireIndex, data.tires.length - 1);
-    const tireBefore = data.tires[idx]?.value ?? 0;
-    const report = await damageTireIndex(actor, idx, {...hit, amount: remaining, wheelDamage: true}, state);
+    const tirePick = ((await roll("1d6")).total - 1) % Math.max(1, data.tires.length);
+    const tireBefore = data.tires[tirePick]?.value ?? 0;
+    const report = await damageTireIndex(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
     excess = Math.max(0, remaining - tireBefore);
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
 
+  if (hit.fireModifier) {
+    update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+  }
   if (Object.keys(update).length) await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+  await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  await refreshHandlingEquipment(actor);
 
   // Classic p. 26: excess passes through harmlessly unless a sidecar is mounted on the opposite side.
   const sc = data.sidecar;
@@ -163,7 +175,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {injurePerson, damageHazard, applyControl})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {injurePerson, damageHazard, applyControl, suppressHazard: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }
@@ -222,7 +234,6 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
     turn: state.turn
   };
   await actor.update({
-    "system.design.sidecar": "",
     "system.sidecar.attached": false,
     "system.sidecar.detachedSpeed": detached.speed
   });
@@ -234,13 +245,14 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
 }
 
 export async function cycleBladePassAction(actor, payload, state, user, {
-  tokenFor, tokenPose, assertMovementComplete, roll, applyControl, saveEncounter
+  tokenFor, tokenPose, localState, assertMovementComplete, roll, applyControl, saveEncounter
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this cycle to resolve a cycle-blade pass.");
   }
   if (!isCycleBody(actor.system.design.body)) throw new Error("Only cycles can use cycle blades.");
-  if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) {
+  const phase = `${state.id}:${state.turn}:${state.phase}`;
+  if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== phase) {
     throw new Error("Use the current encounter phase for an active cycle.");
   }
   if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
@@ -248,10 +260,18 @@ export async function cycleBladePassAction(actor, payload, state, user, {
     throw new Error("Operational cycle blades are required.");
   }
   await assertMovementComplete(state);
+  const local = localState(actor, state);
+  if (!(local.spent > 0 || (local.trace?.length ?? 0) > 1)) {
+    throw new Error("The cycle must move past the pedestrian in the current phase to strike with cycle blades.");
+  }
   const source = await tokenFor(actor, payload.tokenUuid, user);
   const target = await fromUuid(payload.targetUuid);
   if (!target || target.documentName !== "Token" || target.actor?.type !== "driver" || target.parent.id !== source.parent.id || target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid)) {
     throw new Error("Target a participating on-foot pedestrian in the same scene.");
+  }
+  const passKey = `${phase}:${actor.uuid}:${target.actor.uuid}`;
+  if ((state.cycleBladePasses ?? []).includes(passKey)) {
+    throw new Error("Cycle blades have already been checked against this pedestrian in this phase.");
   }
   const first = tokenPose(source).pose;
   const second = tokenPose(target).pose;
@@ -263,9 +283,11 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   if (speed < 20) {
     throw new Error("Cycle blades require at least 20 mph to inflict damage on an adjacent pass.");
   }
+  state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
   const check = await roll("1d6");
   const outcome = cycleBladeOutcome({speed, die: check.total, ram: false});
   if (!outcome.hit) {
+    await saveEncounter(state);
     return `${actor.name} cycle blades -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (miss).`;
   }
   state.pending.push({

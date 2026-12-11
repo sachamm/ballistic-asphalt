@@ -12,7 +12,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {linkedWeapons} from "../module/rules/equipment.mjs";
 import {PRESETS, CYCLE_ACCESSORIES} from "../module/data/equipment.mjs";
-import {encounter} from "../module/services/gameplay.mjs";
+import {encounter, designFor} from "../module/services/gameplay.mjs";
 import {scene, driver, vehicle, token, command, resetGameplay} from "./support/gameplay-fixture.mjs";
 
 beforeEach(() => resetGameplay());
@@ -40,6 +40,20 @@ test("sidecar construction, HC addition, separate loads, firing arcs, and link r
   assert.equal(good.sidecar.spaces, 2);
   assert.equal(good.sidecar.usedSpaces, 0.5);
   assert.equal(good.weight, good.cycleWeight + good.sidecar.weight);
+
+  // Sidecar extra magazines count toward sidecar weight, cost, and space
+  const loadedGun = structuredClone(PRESETS.gun);
+  loadedGun.system.onSidecar = true;
+  loadedGun.system.mount = "front";
+  loadedGun.system.magazines = [
+    {id: "m1", ammunition: {value: 20, max: 20}},
+    {id: "m2", ammunition: {value: 20, max: 20}},
+    {id: "m3", ammunition: {value: 20, max: 20}}
+  ];
+  const overloadedSidecar = sidecarConstruction({body: "cycleHeavy", frame: "heavySidecar", side: "right", items: [loadedGun]});
+  assert.equal(overloadedSidecar.valid, false);
+  assert.ok(overloadedSidecar.errors.some(e => e.includes("maximum load")));
+  assert.ok(overloadedSidecar.errors.some(e => e.includes("interior space")));
 
   // Sidecar weapon on wrong side (left when sidecar is on right) is rejected
   const wrongSideGun = structuredClone(PRESETS.gun);
@@ -245,21 +259,31 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   // Cycle blade adjacent pass at 60 mph: default 1d6 = 3 (hit!) -> 3 damage + D2 hazard
   const bladeReport = await command("cycleBladePass", cycle, {targetUuid: tPed.uuid});
   assert.match(bladeReport, /3 damage queued/);
+  // Repeating cycleBladePass against the same pedestrian in the same phase is rejected
+  await assert.rejects(command("cycleBladePass", cycle, {targetUuid: tPed.uuid}), /already been checked/);
 
   // Jettison sidecar
   const jettisonReport = await command("jettisonSidecar", cycle, {});
   assert.match(jettisonReport, /sidecar jettisoned at 60 mph/);
   assert.equal(cycle.system.sidecar.attached, false);
+  assert.equal(cycle.system.design.sidecar, "heavySidecar", "original sidecar frame preserved for post-encounter recovery");
+  assert.equal(designFor(cycle).valid, true, "cycle design remains valid after jettisoning sidecar");
   assert.equal(cycle.system.handlingClass, 2, "HC drops from 3 to 2 after detaching improved-suspension sidecar");
   assert.equal(link.system.durability.value, 0, "cycle-to-sidecar link broken on jettison");
   assert.equal(encounter().detachedSidecars.length, 1);
 
-  // Detached sidecar vehicular weapon cannot fire even on a fresh turn
+  // Detached sidecar vehicular weapon cannot fire even on a fresh turn (including areaSweep)
   await command("next");
   assert.equal(ped.system.bodyArmor.value, 17, "pedestrian took 3 blade damage at phase end");
   await cycDrv.update({"system.lastFired": ""});
   await cycle.update({"system.speed": 0, "system.turnState.crash": null});
   await assert.rejects(command("attack", cycle, {itemId: scGun.id, targetUuid: tPed.uuid}), /detached sidecar/);
+  await assert.rejects(command("areaSweep", cycle, {itemId: scGun.id, targetUuids: [tPed.uuid, tPed.uuid]}), /detached sidecar/);
+
+  // Advance remaining phases through turn end (phase 5) -> detached sidecar decelerates 60 -> 55 mph
+  for (let i = 0; i < 4; i++) await command("next");
+  assert.equal(cycle.system.sidecar.detachedSpeed, 55, "detached sidecar should decelerate by 5 mph at turn end");
+  assert.equal(encounter().detachedSidecars[0].speed, 55);
 });
 
 test("VehicleData and WeaponData schemas declare sidecar and onSidecar fields", async () => {
@@ -289,4 +313,43 @@ test("VehicleData and WeaponData schemas declare sidecar and onSidecar fields", 
   } finally {
     globalThis.foundry = prevFoundry;
   }
+});
+
+test("whole-cycle fire from the sidecar side splits 1-4 cycle / 5-6 sidecar and direct sidecar targeting damages sidecar armor", async () => {
+  const atkDrv = driver("Shooter");
+  atkDrv.system.gunnery = 4;
+  const shooter = vehicle("Shooter car", atkDrv);
+  const [gun] = await shooter.createEmbeddedDocuments("Item", [structuredClone(PRESETS.gun)]);
+
+  const cycDrv = driver("Cyclist");
+  const cycle = vehicle("Heavy cycle", cycDrv);
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  cycle.system.tires = [{label: "Tire 1", corner: "front", value: 4, max: 4}, {label: "Tire 2", corner: "rear", value: 4, max: 4}];
+  cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2, armor: Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]))};
+
+  game.actors.push(atkDrv, shooter, cycDrv, cycle);
+  // Shooter to the RIGHT of the cycle (facing west 270, firing at right-mounted sidecar side)
+  token(shooter, 400, 500, 270);
+  const tCycle = token(cycle, 200, 500, 0);
+  canvas.scene = scene;
+
+  await command("start");
+  const OrigRoll = globalThis.Roll;
+  const rolls = [
+    {total: 12, dice: [6, 6]}, // to-hit
+    {total: 4, dice: [4]}, // 1d6 damage
+    {total: 5, dice: [5]} // whole-cycle 1d6 split -> 5 hits sidecar!
+  ];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { const r = rolls.shift() ?? {total: 6, dice: [3, 3]}; this.total = r.total; this.dice = [{results: r.dice.map(result => ({result}))}]; return this; }
+  };
+  try {
+    await command("attack", shooter, {itemId: gun.id, targetUuid: tCycle.uuid, modifier: 10});
+    await command("next");
+  } finally {
+    globalThis.Roll = OrigRoll;
+  }
+
+  assert.equal(cycle.system.sidecar.armor.right.value, 6, "whole-cycle 1d6=5 should route 4 damage to sidecar right armor (10 -> 6)");
 });

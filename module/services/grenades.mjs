@@ -169,6 +169,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(actor.system.destroyed)throw new Error("The vehicle is destroyed.");
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(weapon?.type!=="weapon"||data.kind!=="grenadeLauncher"||data.location==="cargo")throw new Error("Choose an installed vehicle grenade launcher.");
+  if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
   requireWeaponMount(actor.items.contents,data);
   const gunner=crewActor(actor,payload.person,"driver");
@@ -185,7 +186,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body))throw new Error("The target is outside the weapon's firing arc.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw new Error("The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});

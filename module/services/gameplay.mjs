@@ -40,7 +40,7 @@ import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
-import {SIDECAR_FRAMES,isCycleBody,isTrikeBody,cycleTrikeSizeModifier,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
+import {SIDECAR_FRAMES,isCycleBody,isTrikeBody,cycleTrikeSizeModifier,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit,detachedSidecarStep} from "../rules/cycles-trikes.mjs";
 import {damageSidecar,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
@@ -104,6 +104,7 @@ export function designFor(actor,items) {
     sidecarArmor: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.max ?? 0])) : {},
     sidecarMetal: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: Boolean(sc.passengerId),
+    sidecarAttached: sc.attached !== false,
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
 }
@@ -566,14 +567,15 @@ async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl});
   if (!hit.collision && !hit.turret && !prepared) {
-    if (isCycleBody(actor.system.design.body)) {
-      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireIndex, injurePerson, damageHazard, applyControl});
+    const hitSide = hit.side ?? "front";
+    if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
+      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireIndex, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
-      if ((hit.side ?? "front") === wheelSide) {
+      if (hitSide === wheelSide) {
         const locRoll = await roll("2d6");
-        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hit.side ?? "front", roll: locRoll.total});
+        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: locRoll.total});
         if (check.wheelHit) {
           const idx = Math.max(0, actor.system.tires.findIndex(t => t.corner === check.tireCorner));
           const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state);
@@ -770,6 +772,18 @@ async function advancePhase(user,payload) {
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
+  if(state.phase===5&&(state.detachedSidecars?.length??0)>0) {
+    const remainingSidecars=[];
+    for(const entry of state.detachedSidecars) {
+      const step=detachedSidecarStep(entry.speed);
+      const nextEntry={...entry,speed:step.nextSpeed,turn:state.turn+1};
+      const cycleActor=entry.cycleUuid?await fromUuid(entry.cycleUuid):null;
+      if(cycleActor?.type==="vehicle")await cycleActor.update({"system.sidecar.detachedSpeed":step.nextSpeed});
+      summaries.push(`Detached sidecar (${entry.id}): decelerated to ${step.nextSpeed} mph${step.crashCheckRequired?"; roll Crash Table 1":""}${step.stopped?" (stopped)":""}`);
+      if(!step.stopped)remainingSidecars.push(nextEntry);
+    }
+    state.detachedSidecars=remainingSidecars;
+  }
   Object.assign(state,nextPhase(state),{movementStarted:false});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
@@ -922,7 +936,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,applyControl,refreshInstalledPerformance,saveEncounter});
-  if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,applyControl,saveEncounter});
+  if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
