@@ -136,13 +136,16 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const aboard = occupants(actor, state);
     const person = aboard.find(p => p.id === driverEntry?.actorId) ?? aboard[0] ?? null;
     if (person) {
+      const nonArmorGearDp = p => (p.items?.contents ?? [])
+        .filter(i => i.system?.kind !== "personalArmor" && i.id !== p.system?.wornArmor)
+        .reduce((sum, i) => sum + Math.max(0, i.system?.durability?.value ?? 0), 0);
       const armorBefore = person.system.bodyArmor?.value ?? 0;
       const healthBefore = Math.max(0, person.system.health?.value ?? 0);
-      const gearDpBefore = (person.items?.contents ?? []).reduce((sum, i) => sum + Math.max(0, i.system?.durability?.value ?? 0), 0);
+      const gearDpBefore = nonArmorGearDp(person);
       parts.push(`side 2d6=${sideRoll.total} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
       const armorAfter = person.system.bodyArmor?.value ?? 0;
       const healthAfter = Math.max(0, person.system.health?.value ?? 0);
-      const gearDpAfter = (person.items?.contents ?? []).reduce((sum, i) => sum + Math.max(0, i.system?.durability?.value ?? 0), 0);
+      const gearDpAfter = nonArmorGearDp(person);
       const absorbed = Math.max(0, armorBefore - armorAfter) + Math.max(0, healthBefore - healthAfter) + Math.max(0, gearDpBefore - gearDpAfter);
       excess = healthAfter > 0 ? 0 : Math.max(0, remaining - absorbed);
     } else {

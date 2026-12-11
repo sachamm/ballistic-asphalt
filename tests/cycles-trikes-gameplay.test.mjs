@@ -402,3 +402,36 @@ test("fireWeapon applies exact Classic p. 26-27 size modifiers for cycle front (
   const trikeTopReport = await command("attack", shooter, {itemId: gun2.id, targetUuid: tTrike.uuid, side: "top"});
   assert.match(trikeTopReport, /"size":-5\b/, "light trike top shot from front should apply exact -5 size modifier (-3 front -2 top)");
 });
+
+test("crew action assigns sidecarPassenger, accounts for sidecar load/space, and penetrating sidecar hits injure the passenger", async () => {
+  const atkDrv = driver("Shooter");
+  atkDrv.system.gunnery = 4;
+  const shooter = vehicle("Shooter car", atkDrv);
+  const [gun] = await shooter.createEmbeddedDocuments("Item", [structuredClone(PRESETS.gun)]);
+
+  const cycDrv = driver("Cyclist");
+  const scRider = driver("Sidecar Rider");
+  scRider.system.health = {value: 3, max: 3};
+  scRider.system.bodyArmor = {value: 0, max: 0};
+  const cycle = vehicle("Passenger bike", cycDrv);
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  for (const face of ["left", "right", "top", "underbody"]) cycle.system.armor[face] = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.armor.front = {value: 5, max: 5, metal: 0, metalMax: 0};
+  cycle.system.armor.rear = {value: 5, max: 5, metal: 0, metalMax: 0};
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 0, max: 0, metal: 0, metalMax: 0}]));
+
+  game.actors.push(atkDrv, shooter, cycDrv, scRider, cycle);
+  await command("crew", cycle, {person: scRider.id, role: "sidecarPassenger"});
+  assert.equal(cycle.system.sidecar.passengerId, scRider.id);
+  assert.equal(cycle.system.crew.some(m => m.actorId === scRider.id), false, "sidecar passenger is not in cycle crew");
+  await command("build", cycle);
+  assert.equal(designFor(cycle).sidecar.usedSpaces, 2, "sidecar passenger uses 2 sidecar spaces");
+
+  token(shooter, 400, 500, 270);
+  const tCycle = token(cycle, 200, 500, 0);
+  canvas.scene = scene;
+  await command("start");
+  await command("attack", shooter, {itemId: gun.id, targetUuid: tCycle.uuid, targetType: "sidecar", modifier: 10});
+  await command("next");
+  assert.ok(scRider.system.health.value < 3, "penetrating sidecar hit should injure the assigned sidecar passenger");
+});

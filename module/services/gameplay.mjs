@@ -950,11 +950,18 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
-    const role=choice(payload.role,["driver","gunner","tripodGunner","passenger"],"crew role");
+    const role=choice(payload.role,["driver","gunner","tripodGunner","passenger","sidecarPassenger"],"crew role");
     const crew=actor.system.crew.filter(member=>member.actorId!==person.id&&!(role==="driver"&&member.role==="driver")).map(member=>({...member.toObject?.()??member}));
-    crew.push({actorId:person.id,role});await actor.update({"system.crew":crew});return `${person.name} assigned as ${role}.`;
+    if(role==="sidecarPassenger") {
+      if(!actor.system.design.sidecar)throw new Error("Attach a sidecar before assigning a sidecar passenger.");
+      await actor.update({"system.crew":crew,"system.sidecar.passengerId":person.id});
+      return `${person.name} assigned as sidecarPassenger.`;
+    }
+    crew.push({actorId:person.id,role});
+    const clearSidecar=actor.system.sidecar?.passengerId===person.id?{"system.sidecar.passengerId":""}:{};
+    await actor.update({"system.crew":crew,...clearSidecar});return `${person.name} assigned as ${role}.`;
   }
-  if(action==="removeCrew") {if(state.active)throw new Error("Assign crew between encounters.");await actor.update({"system.crew":actor.system.crew.filter(member=>member.actorId!==payload.person).map(member=>({...member.toObject?.()??member}))});return "Crew assignment removed.";}
+  if(action==="removeCrew") {if(state.active)throw new Error("Assign crew between encounters.");const clearSidecar=actor.system.sidecar?.passengerId===payload.person?{"system.sidecar.passengerId":""}:{};await actor.update({"system.crew":actor.system.crew.filter(member=>member.actorId!==payload.person).map(member=>({...member.toObject?.()??member})),...clearSidecar});return "Crew assignment removed.";}
   if(action==="damage") {requireGM(user);return damageVehicle(actor,payload,state);}
   if(action==="wheel") {
     requireGM(user);
@@ -1345,7 +1352,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     let hitSidecar=targetingSidecar;
-    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&payload.targetType!=="turret"&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
     hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
