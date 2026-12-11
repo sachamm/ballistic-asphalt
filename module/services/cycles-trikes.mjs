@@ -66,7 +66,7 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment
+  roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -104,6 +104,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       }
       await actor.update(update);
       await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+      await settleAerodynamics(actor, side, amount);
       await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
       const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
@@ -167,6 +168,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   if (Object.keys(update).length) await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
   await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  await settleAerodynamics(actor, side, amount);
   await refreshHandlingEquipment(actor);
 
   // Classic p. 26: excess passes through harmlessly unless a sidecar is mounted on the opposite side.

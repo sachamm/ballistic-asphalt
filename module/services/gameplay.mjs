@@ -519,7 +519,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   const armor = penetrateArmor({amount:exposure.armor,plastic: data.armor[side].value,metal: data.armor[side].metal,laser: hit.laser,reflective: data.design.armorType.startsWith("reflective"),collision: hit.collision,dice: hit.dice ?? [],burst: hit.burst});
   armor.remaining+=exposure.direct;
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
-  const installed = actor.items.contents.filter(item => item.system.location !== "cargo");
+  const installed = actor.items.contents.filter(item => item.system.location !== "cargo" && !item.system.onSidecar);
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
   const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
@@ -574,7 +574,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   if (!hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
-      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
+      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
