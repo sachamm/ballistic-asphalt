@@ -135,6 +135,7 @@ export async function changeTripod(actor, payload, state, user, deps) {
   }
   const mode = choice(payload.mode, ["carried", "laidDown"], "tripod position");
   if (item.system.wearMode === mode) throw new Error("This tripod equipment is already in that position.");
+  if (mode === "laidDown" && !pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
   if (item.system.wearMode === "laidDown") checkReach(item, pose, tripodItem(item) ? "tripod weapon" : "tripod magazine");
   const proposed = actor.items.map(entry => entry.id === item.id ? {id: entry.id, type: entry.type, system: {...entry.system, wearMode: mode}} : entry);
   checkCarryLimit(actor, proposed);
@@ -202,6 +203,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!tripodItem(weapon)) throw new Error("Choose a tripod-mounted vehicular weapon.");
   if ((data.quantity ?? 1) !== 1) throw new Error("Use individual tripod weapon records.");
   if (foot && data.wearMode !== "laidDown") throw new Error("Deploy the tripod weapon before firing.");
+  if (!foot && (data.wearMode !== "carried" || data.storagePose?.scene)) {
+    throw new Error("Pick up this ground-deployed tripod before operating it from a vehicle.");
+  }
   if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage)) throw new Error("Use a whole number or Nd6 damage formula.");
   const energy = (data.energyCost ?? 0) > 0;
   let battery = null;

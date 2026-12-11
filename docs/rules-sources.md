@@ -1765,8 +1765,11 @@ Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod
 magazines, gunshields and vehicle tripod gunners in `module/rules/personal-tripods.mjs`
 and `module/services/personal-tripods.mjs`. Mounting adds ten percent to the
 weapon cost, uses five GE carried and two spaces as vehicle cargo, and holds up
-to two spaces of non-dropped vehicular weapons (or linked weapons within two
-spaces). External tripod magazines use two GE carried, sit outside the tripod's
+to two spaces of non-dropped vehicular weapons (`tripodMountSpec` calculates
+single or linked-weapon specifications within two spaces, while `tripodWeapon`
+and service workflows currently create and fire single-weapon tripod records;
+linked multi-weapon tripod firing remains separate). External tripod magazines
+use two GE carried, sit outside the tripod's
 two-space limit and retain the $50/15 lb magazine hardware cost/weight plus
 loaded rounds. Powered tripod weapons require an operational battery on foot or
 vehicle plant power when operated by a dedicated three-space `tripodGunner`;

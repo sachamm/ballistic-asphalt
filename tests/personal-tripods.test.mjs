@@ -230,6 +230,12 @@ test("vehicle tripod operation requires a dedicated three-space tripodGunner rat
   const designTripod = designFor(van);
   assert.equal(designTripod.usedSpaces - designPax.usedSpaces, 2); // passenger 1 space -> tripodGunner 3 spaces
   await command("start");
+  // Ground-deployed tripod cannot be fired from inside a moving vehicle
+  tripod.system.wearMode = "laidDown";
+  tripod.system.storagePose = {scene: scene.id, x: 0, y: 4, scale: 100};
+  await assert.rejects(command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right"}), /Pick up this ground-deployed tripod/);
+  tripod.system.wearMode = "carried";
+  tripod.system.storagePose = {};
   const report = await command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right", modifier: 10});
   assert.match(report, /hit/);
   assert.equal(tripod.system.ammunition.value, 19);
@@ -289,6 +295,9 @@ test("activeTripodShield fails closed without matching scene poses and setupTrip
   game.actors.push(operator);
   canvas.scene = null;
   await assert.rejects(command("setupTripod", operator, {preset: "gun", gunshieldArmor: 5, initialMode: "laidDown"}), /Place this character on a scene/);
+  await command("setupTripod", operator, {preset: "gun", gunshieldArmor: 5});
+  const carriedTripod = operator.items.at(-1);
+  await assert.rejects(command("changeTripod", operator, {itemId: carriedTripod.id, mode: "laidDown"}), /Place this character on a scene/);
 
   const unpositioned = {
     system: {onFoot: true},
@@ -372,4 +381,42 @@ test("tripod rocket pods fire full salvos, burst weapons hit nearby pedestrians,
   await command("fireTripod", operator, {itemId: rl.id, targetUuid: carToken.uuid, modifier: 10});
   await command("next");
   assert.ok(bystander.system.bodyArmor.value < beforeArmor);
+});
+
+test("data-model schemas declare all tripod fields and permit the tripodGunner crew role", async () => {
+  const prevFoundry = globalThis.foundry;
+  class Field { constructor(opts = {}) { this.opts = opts; } }
+  class SchemaField extends Field { constructor(fields, opts = {}) { super(opts); this.fields = fields; } }
+  class ArrayField extends Field { constructor(element, opts = {}) { super(opts); this.element = element; } }
+  globalThis.foundry = {
+    ...(prevFoundry ?? {}),
+    abstract: {TypeDataModel: class {}},
+    data: {
+      ...(prevFoundry?.data ?? {}),
+      fields: {
+        NumberField: Field, StringField: Field, SchemaField, ArrayField,
+        BooleanField: Field, ObjectField: Field, AnyField: Field
+      }
+    }
+  };
+  try {
+    const {VehicleData, WeaponData, ComponentData} = await import("../module/data-models/records.mjs");
+    const vehicleSchema = VehicleData.defineSchema();
+    const crewRoleField = vehicleSchema.crew.element.fields.role;
+    assert.equal(crewRoleField.opts.choices, undefined);
+
+    const weaponSchema = WeaponData.defineSchema();
+    for (const key of ["tripodShield", "wearMode", "storagePose", "personalProfile", "ammunition", "vehicleEffect", "personal", "ge", "kind"]) {
+      assert.ok(key in weaponSchema, `WeaponData must declare ${key}`);
+    }
+    assert.ok(weaponSchema.wearMode.opts.choices.includes("laidDown"));
+    assert.ok(weaponSchema.wearMode.opts.choices.includes("carried"));
+
+    const componentSchema = ComponentData.defineSchema();
+    for (const key of ["wearMode", "storagePose", "personalProfile", "ammunition", "power", "personal", "ge", "kind"]) {
+      assert.ok(key in componentSchema, `ComponentData must declare ${key}`);
+    }
+  } finally {
+    globalThis.foundry = prevFoundry;
+  }
 });

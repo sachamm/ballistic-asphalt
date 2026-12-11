@@ -17,7 +17,8 @@ const {readTripMass}=await import("../module/rules/trip-mass.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {personalClip}=await import("../module/rules/personal-equipment.mjs");
-for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS),personalClip("heavyPistol","extended"),personalClip("bazooka")]) {
+const {tripodWeapon,tripodMagazine}=await import("../module/rules/personal-tripods.mjs");
+for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS),personalClip("heavyPistol","extended"),personalClip("bazooka"),tripodWeapon("gun",{gunshieldArmor:5}),tripodMagazine("gun")]) {
   const Model=preset.type==="weapon"?WeaponData:ComponentData;
   const record=new Model(preset.system);
   assert.equal(record.validate(),true,`${preset.name} must validate`);
