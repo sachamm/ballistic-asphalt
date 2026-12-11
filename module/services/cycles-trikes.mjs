@@ -10,9 +10,9 @@ import {finite} from "../rules/validation.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {randomIndex, injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
+export async function damageSidecar(actor, hit, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
   const sc = actor.system.sidecar;
-  if (!actor.system.design.sidecar || !sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
+  if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
   const side = hit.side ?? "front";
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -32,11 +32,11 @@ export async function damageSidecar(actor, hit, state, {randomIndex, injurePerso
   const itemUpdates = [];
   const reports = [];
   if (remaining > 0) {
-    // Classic p. 26: equal random selection among exposed sidecar interior targets (items and passenger).
+    // Classic p. 26: equal random selection among exposed sidecar interior targets (items and occupied passenger).
     const pool = actor.items.contents
       .filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0)
       .map(item => ({kind: "item", item}));
-    const passenger = sc.passengerId ? game.actors.get(sc.passengerId) : null;
+    const passenger = sc.passengerId && occupants ? occupants(actor, state).find(p => p.id === sc.passengerId) ?? null : null;
     if (passenger) pool.push({kind: "passenger", passenger});
     while (remaining > 0 && pool.length > 0) {
       const idx = pool.length > 1 && randomIndex ? await randomIndex(pool.length) : 0;
@@ -66,7 +66,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, injurePerso
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  const hazard = suppressHazard || hit.collision ? 0 : damageHazard(hit.controlAmount ?? hit.amount);
+  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? hit.amount);
   const control = hazard ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
   return `${actor.name} sidecar: ${hit.amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
@@ -194,7 +194,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }

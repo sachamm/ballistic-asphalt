@@ -273,7 +273,7 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   assert.equal(cycle.system.sidecar.attached, false);
   assert.equal(cycle.system.design.sidecar, "heavySidecar", "original sidecar frame preserved for post-encounter recovery");
   assert.equal(designFor(cycle).valid, true, "cycle design remains valid after jettisoning sidecar");
-  assert.equal(cycle.system.handlingClass, 2, "HC drops from 3 to 2 after detaching improved-suspension sidecar");
+  assert.equal(cycle.system.handlingClass, -1, "HC drops by 1 while preserving untrained cyclist driverPenalty (0 -> -1)");
   assert.equal(link.system.linkMembers.length, 0, "cycle-to-sidecar link members cleared on jettison");
   assert.equal(encounter().detachedSidecars.length, 1);
 

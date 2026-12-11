@@ -574,7 +574,7 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, injurePerson, damageHazard, applyControl});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, injurePerson, damageHazard, applyControl});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
@@ -673,9 +673,9 @@ async function buildVehicle(actor,state) {
 
 async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
-  const items=operationalItems(actor);
-  const stats=designFor(actor),handlingClass=stats.handlingClass-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":0,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
+  const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
+  const stats=designFor(actor),handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
 }
 
 async function startEncounter(user) {
