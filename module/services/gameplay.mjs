@@ -47,6 +47,7 @@ import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.m
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
+import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades} from "./grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
@@ -90,7 +91,8 @@ function setPreviewFeedback(value) {
 export function designFor(actor,items) {
   const crew = actor.system.crew;
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
-    gunners: crew.filter(member => member.role === "gunner").length,
+    gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
+    tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
     metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
@@ -669,7 +671,11 @@ async function advancePhase(user,payload) {
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
     const hit = state.pending[0], target = await fromUuid(hit.actorUuid);
-    if(target)summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,cause:"weapon hit"}):await damageVehicle(target,hit,state));
+    if(target) {
+      let targetPose=null;
+      if(target.type==="driver"){const token=target.getActiveTokens(false,true).find(t=>t.parent.id===canvas.scene?.id);if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}}
+      summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state));
+    }
     state.pending.shift(); await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
@@ -777,6 +783,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
+  if(["setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine"].includes(action))return tripodEquipment(actor,action,payload,encounter(),user,{tokenPose});
+  if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
+  if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
+  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});

@@ -1758,3 +1758,26 @@ and mechanism groups remain unsupported here, not source-forbidden. The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
+
+## Tripod weapons and gunshields
+
+Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod
+magazines, gunshields and vehicle tripod gunners in `module/rules/personal-tripods.mjs`
+and `module/services/personal-tripods.mjs`. Mounting adds ten percent to the
+weapon cost, uses five GE carried and two spaces as vehicle cargo, and holds up
+to two spaces of non-dropped vehicular weapons (or linked weapons within two
+spaces). External tripod magazines use two GE carried, sit outside the tripod's
+two-space limit and retain the $50/15 lb magazine hardware cost/weight plus
+loaded rounds. Powered tripod weapons require an operational battery on foot or
+vehicle plant power when operated by a dedicated three-space `tripodGunner`;
+normal vehicle passengers cannot operate tripod weapons.
+
+Tripod firing uses Gunner skill with its p. 40 untrained −2 penalty and wounded
+−2 penalty. Optional gunshields add one GE, cost $10 and four pounds per armor
+point up to forty pounds (ten points), intercept incoming weapon hits on 1–4 as
+a vehicular component before personal interception/armor, and apply hand-weapon
+vehicular damage reductions (`none`/`half`/`full`). Classic does not print a
+separate standalone tripod-battery price or capacity table, so battery records
+remain explicit rather than fabricated. `tests/personal-tripods.test.mjs` covers
+pure rules, construction accounting and saved encounter workflows; sheet UI and
+live Foundry verification remain separate.

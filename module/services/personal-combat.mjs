@@ -82,6 +82,6 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   await weapon.update({...(data.personalBeam?(pack?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
-  if(result.hit&&amount>0){state.pending.push({actorUuid:target.actor.uuid,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",amount,dice:damage.dice,laser:Boolean(data.personalBeam),travelHeading:target.rotation});await saveEncounter(state);}
+  if(result.hit&&amount>0){state.pending.push({actorUuid:target.actor.uuid,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:target.rotation});await saveEncounter(state);}
   return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`;
 }

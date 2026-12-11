@@ -3,7 +3,7 @@ import {finite,choice} from "./validation.mjs";
 export const backpackItem=item=>item.system.personal&&item.system.kind==="personalBackpack";
 export const vestItem=item=>item.system.personal&&item.system.kind==="personalVest";
 export const containerItem=item=>backpackItem(item)||vestItem(item);
-export const packable=item=>item.system.personal&&(item.type==="weapon"||["personalClip","personalShell","personalGrenade"].includes(item.system.kind));
+export const packable=item=>item.system.personal&&((item.type==="weapon"&&item.system.kind!=="tripodWeapon")||["personalClip","personalShell","personalGrenade"].includes(item.system.kind));
 export function vestSlot(item) {
   if(!item.system.personal)return null;
   if(["heavyPistol","lightPistol","machinePistol","gaussPistol"].includes(item.system.personalProfile)&&item.type==="weapon")return "pistol";

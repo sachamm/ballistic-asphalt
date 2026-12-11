@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {PRESETS} from "../data/equipment.mjs";
+import {characterSkill} from "./characters.mjs";
+import {choice,finite} from "./validation.mjs";
+
+export const TRIPOD_MAX_SPACES = 2;
+export const TRIPOD_CARRY_GE = 5;
+export const TRIPOD_CARGO_SPACES = 2;
+export const TRIPOD_EXTRA_MAGAZINE_GE = 2;
+export const TRIPOD_GUNSHIELD_GE = 1;
+export const TRIPOD_GUNSHIELD_COST_PER_POINT = 10;
+export const TRIPOD_GUNSHIELD_WEIGHT_PER_POINT = 4;
+export const TRIPOD_GUNSHIELD_MAX_WEIGHT = 40;
+export const TRIPOD_GUNSHIELD_MAX_POINTS = TRIPOD_GUNSHIELD_MAX_WEIGHT / TRIPOD_GUNSHIELD_WEIGHT_PER_POINT;
+
+const DROPPED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint"];
+
+export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
+export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
+export const tripodBatteryItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodBattery");
+
+export function eligibleTripodPresets() {
+  return Object.entries(PRESETS)
+    .filter(([, preset]) => preset.type === "weapon" && !DROPPED_KINDS.includes(preset.system.kind) && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
+    .map(([key]) => key);
+}
+
+export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
+  const keys = Array.isArray(presetKeys) ? presetKeys : [presetKeys];
+  if (!keys.length) throw new Error("Choose at least one vehicular weapon for the tripod.");
+  const eligible = eligibleTripodPresets();
+  const presets = keys.map(key => {
+    const valid = choice(key, eligible, "tripod weapon preset");
+    return PRESETS[valid];
+  });
+  const weaponSpaces = presets.reduce((sum, preset) => sum + (preset.system.spaces ?? 0), 0);
+  if (weaponSpaces > TRIPOD_MAX_SPACES + 1e-9) throw new Error("A tripod mounts at most two spaces of vehicular weapons.");
+  const shieldPoints = finite(gunshieldArmor, "Tripod gunshield armor", {min: 0, max: TRIPOD_GUNSHIELD_MAX_POINTS, integer: true});
+  const weaponCost = presets.reduce((sum, preset) => sum + (preset.system.cost ?? 0), 0);
+  const tripodSurcharge = Math.round(weaponCost * 0.1);
+  const linkCost = keys.length > 1 ? 50 : 0;
+  const shieldCost = shieldPoints * TRIPOD_GUNSHIELD_COST_PER_POINT;
+  const shieldWeight = shieldPoints * TRIPOD_GUNSHIELD_WEIGHT_PER_POINT;
+  const ammoCost = presets.reduce((sum, preset) => sum + (preset.system.ammunition?.max ?? 0) * (preset.system.ammoCost ?? 0), 0);
+  const ammoWeight = presets.reduce((sum, preset) => sum + (preset.system.ammunition?.max ?? 0) * (preset.system.ammoWeight ?? 0), 0);
+  const weaponWeight = presets.reduce((sum, preset) => sum + (preset.system.weight ?? 0), 0);
+  const unloadedCost = weaponCost + tripodSurcharge + linkCost + shieldCost;
+  return {
+    keys,
+    weaponSpaces,
+    weaponCost,
+    tripodSurcharge,
+    linkCost,
+    shieldPoints,
+    shieldCost,
+    shieldWeight,
+    ammoCost,
+    ammoWeight,
+    unloadedCost,
+    loadedCost: unloadedCost + ammoCost,
+    weight: weaponWeight + shieldWeight + ammoWeight,
+    ge: TRIPOD_CARRY_GE + (shieldPoints > 0 ? TRIPOD_GUNSHIELD_GE : 0),
+    cargoSpaces: TRIPOD_CARGO_SPACES,
+    requiresBattery: presets.some(preset => (preset.system.energyCost ?? 0) > 0)
+  };
+}
+
+export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried"} = {}) {
+  choice(wearMode, ["carried", "laidDown"], "tripod position");
+  const spec = tripodMountSpec(presetKey, {gunshieldArmor});
+  const base = PRESETS[spec.keys[0]];
+  const supplemental = base.flags?.["ballistic-asphalt"]?.supplementalSources;
+  const {kind: _baseKind, mount: _baseMount, ...weaponMechanics} = structuredClone(base.system);
+  return {
+    name: `Tripod ${base.name.toLowerCase()}`,
+    type: "weapon",
+    img: base.img,
+    flags: {
+      "ballistic-asphalt": {
+        source: {publication: "classic-2014", page: 46},
+        ...(supplemental ? {supplementalSources: structuredClone(supplemental)} : {})
+      }
+    },
+    system: {
+      ...weaponMechanics,
+      personal: true,
+      kind: "tripodWeapon",
+      personalProfile: spec.keys[0],
+      spaces: TRIPOD_CARGO_SPACES,
+      cost: spec.unloadedCost,
+      weight: (base.system.weight ?? 0) + spec.shieldWeight,
+      ge: wearMode === "laidDown" ? 0 : spec.ge,
+      wearMode,
+      tripodShield: {value: spec.shieldPoints, max: spec.shieldPoints}
+    }
+  };
+}
+
+export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
+  choice(wearMode, ["carried", "laidDown"], "tripod magazine position");
+  const valid = choice(presetKey, eligibleTripodPresets(), "tripod weapon preset");
+  const base = PRESETS[valid];
+  if (base.system.disposable) throw new Error("Disposable weapons cannot use extra tripod magazines.");
+  if ((base.system.energyCost ?? 0) > 0 || !(base.system.ammunition?.max > 0)) throw new Error("This tripod weapon does not use ammunition magazines.");
+  const shots = base.system.ammunition.max;
+  return {
+    name: `Tripod magazine: ${base.name}`,
+    type: "component",
+    img: base.img,
+    flags: {"ballistic-asphalt": {source: {publication: "classic-2014", page: 47}}},
+    system: {
+      personal: true,
+      kind: "tripodMagazine",
+      personalProfile: valid,
+      ge: wearMode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE,
+      wearMode,
+      cost: 50 + shots * (base.system.ammoCost ?? 0),
+      weight: 15 + shots * (base.system.ammoWeight ?? 0),
+      spaces: 1,
+      ammunition: {value: shots, max: shots},
+      durability: {value: 1, max: 1}
+    }
+  };
+}
+
+export function tripodCarryBulk(item) {
+  if (tripodItem(item)) {
+    const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod position");
+    return mode === "laidDown" ? 0 : TRIPOD_CARRY_GE + ((item.system.tripodShield?.max ?? 0) > 0 ? TRIPOD_GUNSHIELD_GE : 0);
+  }
+  if (tripodMagazineItem(item)) {
+    const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod magazine position");
+    return mode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE;
+  }
+  return finite(item.system.ge ?? 0, "Equipment bulk", {min: 0});
+}
+
+export function tripodGunnery(system) {
+  const level = characterSkill(system, "gunnery");
+  return (level < 0 ? -2 : level) - (system.health?.value === 2 ? 2 : 0);
+}
+
+export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicleEffect = "full"}) {
+  finite(amount, "Incoming damage", {min: 0, integer: true});
+  finite(shieldDP, "Tripod gunshield armor", {min: 0, integer: true});
+  finite(die, "Tripod gunshield interception die", {min: 1, max: 6, integer: true});
+  choice(vehicleEffect, ["none", "half", "full"], "vehicle damage effect");
+  if (shieldDP <= 0 || amount <= 0 || die > 4) {
+    return {intercepted: false, effective: amount, shieldDamage: 0, remainingShieldDP: shieldDP, overflow: amount};
+  }
+  const effective = vehicleEffect === "full" ? amount : vehicleEffect === "half" ? Math.floor(amount / 2) : 0;
+  const shieldDamage = Math.min(effective, shieldDP);
+  return {
+    intercepted: true,
+    effective,
+    shieldDamage,
+    remainingShieldDP: shieldDP - shieldDamage,
+    overflow: effective - shieldDamage
+  };
+}
+
+export function activeTripodShield(person, pose = null) {
+  if (!person || person.system?.onFoot === false) return null;
+  return person.items.find(item => {
+    if (!tripodItem(item) || item.system.wearMode !== "laidDown") return false;
+    if ((item.system.durability?.value ?? 0) <= 0 || (item.system.tripodShield?.value ?? 0) <= 0) return false;
+    const where = item.system.storagePose;
+    if (pose?.scene && where?.scene) {
+      if (where.scene !== pose.scene) return false;
+      if (Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) return false;
+    }
+    return true;
+  }) ?? null;
+}

@@ -34,10 +34,11 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={},speed=0 }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={},speed=0 }) {
   choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
-  [crew, gunners, passengers].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
+  [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
+  if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
   const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
   wheels ??= cycle ? 2 : trike ? 3 : 4;
   finite(wheels, "Wheels", { min: 2, max: 6, integer: true }); nonnegative(budget, "Budget");
@@ -59,7 +60,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
   let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + armorPoints * armorCost * costFactor + metalPoints * armorCost * 2.5 + (wheels === 6 ? 100 : 0);
-  let usedSpaces = plantSpaces + crew * 2 + passengers;
+  let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers;
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
   const guardErrors=[],guardCorners=[];
