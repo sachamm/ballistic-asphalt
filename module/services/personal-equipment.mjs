@@ -37,6 +37,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.system.attachedTo||actor.items.some(other=>other.system.attachedTo===item.id))throw new Error("Detach the bayonet before removing either equipment record.");
     if(item.system.storedIn||actor.items.some(other=>other.system.storedIn===item.id))throw new Error("Empty the backpack and retrieve this item before removing its record.");
     if(["personalBackpack","personalVest"].includes(item.system.kind)&&item.system.wearMode!=="carried")throw new Error("Carry this empty container before removing its record.");
+    if(["tripodWeapon","tripodMagazine"].includes(item.system.kind)&&item.system.wearMode!=="carried")throw new Error("Pick up this deployed tripod equipment before removing its record.");
     if(item.id===actor.system.wornArmor)throw new Error("Remove worn armor before removing its loadout record.");
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
     if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");

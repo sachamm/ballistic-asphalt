@@ -143,7 +143,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   saved two-second equipment changes and correct personal/crew damage overflow.
 - [x] Add portable fire extinguishers with finite uses, actual fuel-dependent
   rolls, shared firing actions, adjacent/occupied reach and flat-price refills.
-- [ ] Add backpacks and vests, remaining gas/vision gear and tripod workflows.
+- [x] Add backpacks and vests, remaining gas/vision gear and tripod workflows.
+- [x] Add tripod weapons, external tripod magazines, gunshields (1–4 vehicular-component
+  interception), Gunner-skill (-2 untrained) firing, battery requirement, two-space
+  cargo accounting and three-space vehicle tripod gunners (sheet UI and live checks remain separate).
 - [x] Add separate backpack contents, carried/worn/laid-down positions, saved
   scene reach, firing-action changes and timed access without free ammunition or attacks.
 - [x] Add worn/carried vests, typed slots, separate contents, free worn access,
