@@ -13,7 +13,7 @@ export const TRIPOD_GUNSHIELD_WEIGHT_PER_POINT = 4;
 export const TRIPOD_GUNSHIELD_MAX_WEIGHT = 40;
 export const TRIPOD_GUNSHIELD_MAX_POINTS = TRIPOD_GUNSHIELD_MAX_WEIGHT / TRIPOD_GUNSHIELD_WEIGHT_PER_POINT;
 
-const DROPPED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint"];
+const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "grenadeLauncher"];
 
 export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
 export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
@@ -21,7 +21,7 @@ export const tripodBatteryItem = item => Boolean(item?.system?.personal && item.
 
 export function eligibleTripodPresets() {
   return Object.entries(PRESETS)
-    .filter(([, preset]) => preset.type === "weapon" && !DROPPED_KINDS.includes(preset.system.kind) && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
+    .filter(([, preset]) => preset.type === "weapon" && !EXCLUDED_KINDS.includes(preset.system.kind) && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
     .map(([key]) => key);
 }
 

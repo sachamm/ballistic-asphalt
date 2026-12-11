@@ -1784,3 +1784,23 @@ separate standalone tripod-battery price or capacity table, so battery records
 remain explicit rather than fabricated. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.
+
+## Vehicle grenade launcher mixed load order
+
+Classic (2014), p. 55, governs the vehicle grenade launcher (`grenadeLauncher`
+in `module/data/equipment.mjs`): to hit 7, 2 DP, $1,000, 200 lb unloaded, 2
+spaces, 10-grenade capacity at 4 lb per grenade (240 lb loaded) and $50/15 lb
+extra magazines (55 lb loaded plus exact grenade costs). Exact FIFO mixed load
+order is enforced in `module/rules/grenade-launcher.mjs`, `module/rules/construction.mjs`
+and `module/services/grenades.mjs` across both primary and extra magazines,
+respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only the
+eight already-implemented grenade payloads (`smoke`, `paint`, `burningOil`,
+`inert`, `fragmentation`, `needles`, `thermal`, `smokeFire`, Classic p. 36) are
+permitted; unimplemented status grenades remain excluded pending #19. Each round
+records its fuse (`timer` default or `:impact` at +$50 per Classic p. 34–36) so
+construction and paid reloading include impact-fuse surcharges and firing uses
+the loaded fuse rather than granting free impact fuses. Loading validates
+chassis load limits before persisting. Each fired round pops the next recorded
+payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
+totals, schema fields and saved encounter workflows; sheet UI and live Foundry
+verification remain separate.

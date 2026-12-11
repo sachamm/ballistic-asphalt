@@ -39,6 +39,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
   if(action==="reload") {
+    if(item.system.kind==="grenadeLauncher")throw new Error("Use the grenade launcher loading action to specify mixed grenade types and load order.");
     if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||item.system.ammunition.max<=1)throw new Error("This weapon requires power or launcher replacement, not reloading.");
     if(item.system.durability.value<=0)throw new Error("The weapon is destroyed.");
     feed=magazineFeeds(item.system).find(feed=>feed.id===(item.system.selectedMagazine??""));

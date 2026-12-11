@@ -49,7 +49,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {throwGrenade,setGrenadeTimer,resolveGrenades} from "./grenades.mjs";
+import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
@@ -858,6 +858,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);
   }
+  if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
+  if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
@@ -1173,6 +1175,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
+  if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   requireWeaponPower(actor,data);
@@ -1264,6 +1267,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
 async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   await assertMovementComplete(state);
   const token=await tokenFor(actor,tokenUuid,user),data=weapon.system;
+  if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
@@ -1316,7 +1320,7 @@ async function automaticFire(state) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
     for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.automatic&&item.system.durability.value>0)) {
-      if(weapon.system.mount==="turret")continue;
+      if(weapon.system.mount==="turret"||weapon.system.kind==="grenadeLauncher")continue;
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;
