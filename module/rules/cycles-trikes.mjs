@@ -182,23 +182,21 @@ export function cycleSideLocation(roll, {weaponCount = 0, weaponPick = 0, tirePi
   return {kind: "tire", tireIndex: Math.abs(Math.trunc(tirePick)) % 2};
 }
 
-// Classic p. 26: sidecar visibility, whole-cycle split, and pass-through.
+// Classic p. 26: sidecar visibility, whole-cycle split, and pass-through based on firing arcs.
+function bearingArc(firerBearing) {
+  const normalized = ((finite(firerBearing, "Firer bearing") % 360) + 360) % 360;
+  return normalized < 45 || normalized > 315 ? "front" : normalized < 135 ? "right" : normalized < 225 ? "rear" : "left";
+}
+
 export function sidecarVisible(sidecarSide, firerBearing) {
   choice(sidecarSide, ["left", "right"], "sidecar side");
-  const normalized = ((finite(firerBearing, "Firer bearing") % 360) + 360) % 360;
-  if (normalized <= 1e-8 || Math.abs(normalized - 180) <= 1e-8 || Math.abs(normalized - 360) <= 1e-8) {
-    return true;
-  }
-  return sidecarSide === "right" ? normalized < 180 : normalized > 180;
+  const opposite = sidecarSide === "right" ? "left" : "right";
+  return bearingArc(firerBearing) !== opposite;
 }
 
 export function onSidecarSideStrictly(sidecarSide, firerBearing) {
   choice(sidecarSide, ["left", "right"], "sidecar side");
-  const normalized = ((finite(firerBearing, "Firer bearing") % 360) + 360) % 360;
-  if (normalized <= 1e-8 || Math.abs(normalized - 180) <= 1e-8 || Math.abs(normalized - 360) <= 1e-8) {
-    return false;
-  }
-  return sidecarSide === "right" ? normalized < 180 : normalized > 180;
+  return bearingArc(firerBearing) === sidecarSide;
 }
 
 export function wholeCycleSidecarSplit(die) {

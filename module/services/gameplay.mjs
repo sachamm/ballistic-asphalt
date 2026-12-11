@@ -572,7 +572,7 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, injurePerson, damageHazard, applyControl});
   if (!hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
@@ -944,7 +944,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
-  if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,applyControl,refreshInstalledPerformance,saveEncounter});
+  if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,assertMovementComplete,applyControl,refreshInstalledPerformance,saveEncounter});
   if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {

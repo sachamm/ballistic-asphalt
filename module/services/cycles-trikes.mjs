@@ -10,7 +10,7 @@ import {finite} from "../rules/validation.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
+export async function damageSidecar(actor, hit, state, {randomIndex, injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || !sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
   const side = hit.side ?? "front";
@@ -32,19 +32,25 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
   const itemUpdates = [];
   const reports = [];
   if (remaining > 0) {
-    // Hit sidecar-mounted items first, then sidecar passenger if any.
-    const scItems = actor.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0);
-    for (const item of scItems) {
-      if (remaining <= 0) break;
-      const loss = Math.min(item.system.durability.value, remaining);
-      itemUpdates.push({_id: item.id, "system.durability.value": item.system.durability.value - loss});
-      remaining -= loss;
-      reports.push(`${item.name} took ${loss} damage`);
-    }
-    if (remaining > 0 && sc.passengerId) {
-      const passenger = game.actors.get(sc.passengerId);
-      if (passenger) {
-        reports.push(await injurePerson(passenger, remaining, state, {
+    // Classic p. 26: equal random selection among exposed sidecar interior targets (items and passenger).
+    const pool = actor.items.contents
+      .filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0)
+      .map(item => ({kind: "item", item}));
+    const passenger = sc.passengerId ? game.actors.get(sc.passengerId) : null;
+    if (passenger) pool.push({kind: "passenger", passenger});
+    while (remaining > 0 && pool.length > 0) {
+      const idx = pool.length > 1 && randomIndex ? await randomIndex(pool.length) : 0;
+      const [picked] = pool.splice(idx, 1);
+      if (picked.kind === "item") {
+        const item = picked.item;
+        const loss = Math.min(item.system.durability.value, remaining);
+        const itemUpdate = {_id: item.id, "system.durability.value": item.system.durability.value - loss};
+        if (item.system.rocketPod) itemUpdate["system.rockets"] = Math.max(0, (item.system.rockets ?? 0) - 2 * loss);
+        itemUpdates.push(itemUpdate);
+        remaining -= loss;
+        reports.push(`${item.name} took ${loss} damage`);
+      } else {
+        reports.push(await injurePerson(picked.passenger, remaining, state, {
           weaponHit: !hit.collision,
           physicalImpact: Boolean(hit.collision),
           flamethrower: hit.flamethrower === true,
@@ -158,7 +164,9 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const pick = cycleWeapons.length > 1 ? await randomIndex(cycleWeapons.length) : 0;
     const targetWeapon = cycleWeapons[pick];
     const loss = Math.min(targetWeapon.system.durability.value, remaining);
-    itemUpdates.push({_id: targetWeapon.id, "system.durability.value": targetWeapon.system.durability.value - loss});
+    const weaponUpdate = {_id: targetWeapon.id, "system.durability.value": targetWeapon.system.durability.value - loss};
+    if (targetWeapon.system.rocketPod) weaponUpdate["system.rockets"] = Math.max(0, (targetWeapon.system.rockets ?? 0) - 2 * loss);
+    itemUpdates.push(weaponUpdate);
     excess = remaining - loss;
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
@@ -183,7 +191,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }
@@ -197,7 +205,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 }
 
 export async function jettisonSidecarAction(actor, payload, state, user, {
-  crewActor, applyControl, refreshInstalledPerformance, saveEncounter
+  crewActor, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this cycle to jettison its sidecar.");
@@ -216,16 +224,24 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot trigger the jettison joining.");
   const turnKey = `${state.id}:${state.turn}`;
   if (gunner.system.lastFired === turnKey) throw new Error("This crew member has already taken a firing action this turn.");
+  if (assertMovementComplete) await assertMovementComplete(state);
 
   await gunner.update({"system.lastFired": turnKey});
 
-  // Break any links that connect cycle weapons to sidecar weapons.
+  // Break any links (including nested links) that connect cycle weapons to sidecar weapons.
+  const descendantWeapons = (item, seen = new Set()) => {
+    if (!item || seen.has(item.id)) return [];
+    seen.add(item.id);
+    if (item.type === "weapon") return [item];
+    if (!LINK_KINDS.includes(item.system.kind)) return [];
+    return (item.system.linkMembers ?? []).flatMap(id => descendantWeapons(actor.items.get(id), seen));
+  };
   const linkUpdates = [];
   for (const item of actor.items.contents) {
     if (LINK_KINDS.includes(item.system.kind) && Array.isArray(item.system.linkMembers) && item.system.linkMembers.length) {
-      const members = item.system.linkMembers.map(id => actor.items.get(id)).filter(Boolean);
-      const hasCycle = members.some(m => !m.system.onSidecar);
-      const hasSidecar = members.some(m => Boolean(m.system.onSidecar));
+      const weapons = descendantWeapons(item);
+      const hasCycle = weapons.some(w => !w.system.onSidecar);
+      const hasSidecar = weapons.some(w => Boolean(w.system.onSidecar));
       if (hasCycle && hasSidecar) {
         linkUpdates.push({_id: item.id, "system.linkMembers": [], "system.durability.value": 0});
       }

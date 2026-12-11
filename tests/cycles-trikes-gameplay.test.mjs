@@ -104,8 +104,12 @@ test("cycle/trike targeting size modifiers, hit location tables, sidecar visibil
 
   assert.equal(sidecarVisible("right", 90), true);
   assert.equal(sidecarVisible("right", 0), true);
+  assert.equal(sidecarVisible("right", 20), true);
+  assert.equal(sidecarVisible("right", 340), true);
   assert.equal(sidecarVisible("right", 270), false);
   assert.equal(onSidecarSideStrictly("right", 0), false);
+  assert.equal(onSidecarSideStrictly("right", 20), false);
+  assert.equal(onSidecarSideStrictly("right", 160), false);
   assert.equal(onSidecarSideStrictly("right", 90), true);
   assert.equal(wholeCycleSidecarSplit(4), "cycle");
   assert.equal(wholeCycleSidecarSplit(5), "sidecar");
