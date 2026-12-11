@@ -173,8 +173,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field
   provenance; apply nearby personal burst injuries with wall/vehicle cover.
-- [ ] Complete grenade/mine burst interactions and multi-person area sweeps with
-  defender casualty selection; direct projectile bursts do not complete these.
+- [x] Complete grenade/mine burst interactions and multi-person area sweeps with
+  defender casualty selection; direct projectile bursts do not complete these
+  (mine 1-inch pedestrian bursts and area-effect sweeps with contiguous defender/contested
+  casualty selection implemented; sheet UI and live verification remain separate).
 - [x] Preserve negative character DP, distinguish fatal/rescued/dead casualties,
   record the twenty-turn first-aid window and one rescue chance, award Paramedic
   use points and track natural recovery without healing during first aid.

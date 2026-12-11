@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud} from "../rules/combat.mjs";
+import {ammunitionSupply} from "../rules/ammunition.mjs";
+import {vehicleGunnery} from "../rules/characters.mjs";
+import {personalVision} from "../rules/personal-vision.mjs";
+import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
+import {cloudDistance} from "../rules/hazards.mjs";
+import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {finite} from "../rules/validation.mjs";
+import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
+
+const facing = (source, target) => {
+  const angle = targetBearing(source, target);
+  return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
+};
+
+function ownerKey(actor) {
+  const users = Array.isArray(game.users?.contents) ? game.users.contents : typeof game.users?.[Symbol.iterator] === "function" ? [...game.users] : [];
+  if (users.length) {
+    const nonGmOwners = users.filter(u => !u.isGM && actor.testUserPermission(u, "OWNER")).map(u => u.id).sort();
+    return nonGmOwners.length ? nonGmOwners.join(",") : "gm";
+  }
+  const owners = Object.entries(actor.ownership ?? {}).filter(([id, level]) => id !== "default" && level >= 3).map(([id]) => id).sort();
+  return owners.length ? owners.join(",") : "gm";
+}
+
+export async function areaSweep(actor, payload, state, user, {
+  tokenFor, tokenPose, assertMovementComplete, roadZones, localState,
+  crewActor, vehicleArc, requireWeaponMount, requireWeaponPower,
+  aimingBonus, ammoUpdate, roll, saveEncounter
+}) {
+  if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
+    throw new Error("Own this vehicle to perform an area-effect sweep.");
+  }
+  if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) {
+    throw new Error("Use the current encounter phase for an active vehicle.");
+  }
+  if (actor.system.destroyed) throw new Error("The vehicle is destroyed.");
+  const weapon = actor.items.get(payload.itemId);
+  const data = weapon?.system;
+  if (weapon?.type !== "weapon" || data.location === "cargo") throw new Error("Choose an installed vehicle weapon.");
+  if (!areaEffectWeapon(data)) throw new Error("Only area-effect weapons can sweep multiple pedestrians.");
+  if ((data.quantity ?? 1) !== 1) throw new Error("Split grouped weapons into individual records before firing.");
+  if (data.automatic) throw new Error("Automatic weapons cannot perform manual area-effect sweeps.");
+  const energy = data.kind === "laser";
+  requireWeaponPower(actor, data);
+  requireWeaponMount(actor.items.contents, data);
+  const gunner = crewActor(actor, payload.person, "driver");
+  if (!gunner) throw new Error("Choose an eligible crew member.");
+  if (actor.system.crew.find(member => member.actorId === gunner.id)?.role === "passenger") {
+    throw new Error("Passengers cannot fire vehicle weapons.");
+  }
+  if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
+  const local = localState(actor, state);
+  if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
+  if (local.firePenalty === null) throw new Error("The crash prevents aimed fire this turn.");
+  spendShot({
+    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, data.energyCost)) : ammunitionSupply(data).ammunition.value,
+    lastFired: data.lastFired,
+    crewLastFired: gunner.system.lastFired,
+    turnKey: `${state.id}:${state.turn}`,
+    durability: data.durability.value
+  });
+  await assertMovementComplete(state);
+
+  const source = await tokenFor(actor, payload.tokenUuid, user);
+  const sourceShape = tokenPose(source);
+  const first = sourceShape.pose;
+  const targetUuids = payload.targetUuids;
+  if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
+    throw new Error("An area-effect sweep requires at least two pedestrian targets.");
+  }
+  const clouds = roadZones(source.parent, sourceShape.scale).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
+  const targetRecords = [];
+  for (const uuid of targetUuids) {
+    const target = await fromUuid(uuid);
+    if (!target || target.documentName !== "Token" || target.actor?.type !== "driver" || target.parent.id !== source.parent.id || target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid)) {
+      throw new Error("Target participating on-foot pedestrians in the same scene.");
+    }
+    const posture = pedestrianTarget(target.actor.system);
+    if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
+    const second = tokenPose(target).pose;
+    const range = Math.hypot(second.x - first.x, second.y - first.y);
+    if (range > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
+    if (!vehicleArc(first, second, data.mount, actor.system.design.body)) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+    const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
+    const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
+    if (CONFIG.Canvas.polygonBackends.sight.testCollision(origin, destination, {type: "sight", mode: "any"})) {
+      throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
+    }
+    const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
+    for (const other of source.parent.tokens.contents) {
+      if (other.id !== source.id && other.id !== target.id && other.actor?.type === "vehicle") {
+        const shape = tokenPose(other);
+        const distance = rayIntersection(ray, counterCorners(shape.pose, shape.length, shape.width));
+        if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
+      }
+    }
+    const obscured = cloudDistance(first, second, clouds);
+    if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
+      throw new Error("A smoke or paint cloud blocks this beam weapon.");
+    }
+    targetRecords.push({
+      id: target.uuid,
+      actorUuid: target.actor.uuid,
+      name: target.name ?? target.actor.name,
+      x: second.x,
+      y: second.y,
+      ownerId: ownerKey(target.actor),
+      posture,
+      second,
+      range,
+      obscured,
+      speed: pedestrianSpeed(target.actor.system)
+    });
+  }
+  const cluster = validateSweepCluster(targetRecords);
+  const vision = personalVision(gunner, {night: state.nightCombat});
+  const computer = aimingBonus({items: actor.items.contents, crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
+  const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
+  const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;
+
+  const attacks = [];
+  for (const entry of targetRecords) {
+    const firerArc = facing(entry.second, first);
+    const targetArc = facing(first, entry.second);
+    const relative = effectiveTargetSpeed({
+      firerSpeed: Math.abs(actor.system.speed),
+      targetSpeed: entry.speed,
+      firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
+      targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
+      approaching: Math.abs((first.rotation - entry.second.rotation + 360) % 360) > 90
+    });
+    const modifiers = attackModifiers({
+      range: entry.range,
+      firerSpeed: Math.abs(actor.system.speed),
+      targetSpeed: entry.speed,
+      effectiveSpeed: relative,
+      skill: vehicleGunnery(gunner.system),
+      computer,
+      maneuver: local.maneuver ?? 0,
+      sustained: 0,
+      target: "pedestrian",
+      visibility: personalImpairment(gunner.system).penalty + vision.night + vision.paint - Math.ceil(entry.obscured / 0.5),
+      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
+    });
+    attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
+  }
+
+  const key = `${state.id}:${state.turn}`;
+  await weapon.update({...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0});
+  if (energy) await actor.update({"system.power.value": actor.system.power.value - data.energyCost});
+  await gunner.update({"system.lastFired": key});
+
+  const hits = attacks.filter(a => a.hit).length;
+  if (!hits) {
+    return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.`;
+  }
+
+  const damage = await roll(data.damage);
+  const maxObscured = Math.max(...targetRecords.map(t => t.obscured));
+  const rolledAmount = energy ? beamThroughCloud({distance: maxObscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+  const perVictimDamage = areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame"});
+
+  if (hits === cluster.length) {
+    if (perVictimDamage > 0) {
+      for (const entry of targetRecords) {
+        state.pending.push({
+          actorUuid: entry.actorUuid,
+          amount: perVictimDamage,
+          dice: damage.dice,
+          laser: energy,
+          flamethrower: data.kind === "flame",
+          vehicleEffect: "full",
+          cause: "area sweep"
+        });
+      }
+      await saveEncounter(state);
+    }
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${perVictimDamage} damage queued to all ${cluster.length} targets for phase end.`;
+  }
+
+  const sweepId = foundry.utils.randomID();
+  const pendingSweep = {
+    id: sweepId,
+    attackerUuid: actor.uuid,
+    weaponName: weapon.name,
+    hits,
+    perVictimDamage,
+    dice: damage.dice,
+    laser: energy,
+    flamethrower: data.kind === "flame",
+    targets: cluster,
+    actors: Object.fromEntries(targetRecords.map(entry => [entry.id, entry.actorUuid]))
+  };
+  state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
+  await saveEncounter(state);
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${perVictimDamage} damage each); awaiting defender casualty selection (sweep ${sweepId}).`;
+}
+
+export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {
+  if (!state.active || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) {
+    throw new Error("Use the current encounter phase.");
+  }
+  const sweeps = state.pendingSweeps ?? [];
+  const index = sweeps.findIndex(entry => entry.id === payload.sweepId);
+  if (index < 0) throw new Error("The requested pending area sweep was not found.");
+  const sweep = sweeps[index];
+  const owners = new Set(sweep.targets.map(t => t.ownerId));
+  const contested = payload.contested === true;
+  const chooser = contested ? "attacker" : "defender";
+  if (contested) {
+    const attacker = await fromUuid(sweep.attackerUuid);
+    if (!user.isGM && (!attacker || !attacker.testUserPermission(user, "OWNER"))) {
+      throw new Error("Only the attacker or GM can resolve contested multi-owner sweep casualties.");
+    }
+  } else if (!user.isGM) {
+    for (const target of sweep.targets) {
+      const victim = await fromUuid(sweep.actors[target.id]);
+      if (!victim || !victim.testUserPermission(user, "OWNER")) {
+        throw new Error("Own all swept pedestrians (or ask the GM/attacker on multi-owner disagreement) to select casualties.");
+      }
+    }
+  }
+  const selected = validateCasualtySelection(sweep.targets, sweep.hits, payload.selectedTargetUuids, {chooser, contested});
+  if (sweep.perVictimDamage > 0) {
+    for (const id of selected) {
+      state.pending.push({
+        actorUuid: sweep.actors[id],
+        amount: sweep.perVictimDamage,
+        dice: sweep.dice,
+        laser: sweep.laser,
+        flamethrower: sweep.flamethrower,
+        vehicleEffect: "full",
+        cause: "area sweep"
+      });
+    }
+  }
+  state.pendingSweeps = sweeps.filter((_, idx) => idx !== index);
+  await saveEncounter(state);
+  return `${sweep.weaponName} area sweep (${sweep.id}): ${chooser} selected ${selected.length} adjacent victim${selected.length === 1 ? "" : "s"} (${sweep.perVictimDamage} damage each queued for phase end).`;
+}
