@@ -92,7 +92,7 @@ function setPreviewFeedback(value) {
   Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
 }
 
-export function designFor(actor,items) {
+export function designFor(actor,items,{sidecarAttached}={}) {
   const crew = actor.system.crew;
   const sc = actor.system.sidecar ?? {};
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
@@ -104,7 +104,7 @@ export function designFor(actor,items) {
     sidecarArmor: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.max ?? 0])) : {},
     sidecarMetal: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: Boolean(sc.passengerId),
-    sidecarAttached: sc.attached !== false,
+    sidecarAttached: sidecarAttached ?? (sc.attached !== false),
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
 }
@@ -551,16 +551,21 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   return {actor,side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice};
 }
 
-async function damageTireIndex(actor, index, hit, state) {
+async function damageTireDetailed(actor, index, hit, state) {
   const tireIndex=finite(index,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
   const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
   const intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll);
-  tires[tireIndex].value=Math.max(0,tires[tireIndex].value-intercepted.amount);
+  const before=tires[tireIndex].value;
+  tires[tireIndex].value=Math.max(0,before-intercepted.amount);
+  const excess=Math.max(0,intercepted.amount-before);
   if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
   const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
   const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
-  return `${actor.name}: tire ${tireIndex+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
+  return {report:`${actor.name}: tire ${tireIndex+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
+}
+async function damageTireIndex(actor, index, hit, state) {
+  return (await damageTireDetailed(actor, index, hit, state)).report;
 }
 
 async function damageVehicle(actor, hit, state, prepared) {
@@ -569,7 +574,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   if (!hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
-      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireIndex, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
+      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
@@ -623,7 +628,7 @@ async function damageVehicle(actor, hit, state, prepared) {
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
-  const stats = designFor(actor);
+  const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
   const fresh=!actor.system.initialized&&!plant;

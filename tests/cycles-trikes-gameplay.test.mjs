@@ -284,6 +284,12 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   for (let i = 0; i < 4; i++) await command("next");
   assert.equal(cycle.system.sidecar.detachedSpeed, 55, "detached sidecar should decelerate by 5 mph at turn end");
   assert.equal(encounter().detachedSidecars[0].speed, 55);
+
+  // Rebuilding between encounters reattaches the sidecar and restores combined attached HC (3)
+  await command("end");
+  await command("build", cycle);
+  assert.equal(cycle.system.sidecar.attached, true);
+  assert.equal(cycle.system.handlingClass, 3, "rebuilding after jettison recalculates HC for the reattached sidecar");
 });
 
 test("VehicleData and WeaponData schemas declare sidecar and onSidecar fields", async () => {

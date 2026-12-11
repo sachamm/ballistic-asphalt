@@ -10,7 +10,7 @@ import {finite} from "../rules/validation.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl, suppressHazard = false}) {
+export async function damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl, suppressHazard = false, suppressFire = false}) {
   const sc = actor.system.sidecar;
   if (!sc?.attached) return `${actor.name}: no attached sidecar to damage.`;
   const side = hit.side ?? "front";
@@ -55,7 +55,7 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
     }
   }
   const update = {"system.sidecar.armor": sidecarArmor};
-  if (hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
+  if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
   await actor.update(update);
@@ -66,7 +66,7 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, damageTireIndex, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment
+  roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -80,7 +80,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const loc = cycleFrontRearLocation(locRoll.total, side);
     if (loc.kind === "tire") {
       const idx = Math.max(0, data.tires.findIndex(t => t.corner === side));
-      const report = await damageTireIndex(actor, idx, {...hit, amount, wheelDamage: true}, state);
+      const {report} = await damageTireDetailed(actor, idx, {...hit, amount, wheelDamage: true}, state);
       await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }
@@ -126,14 +126,15 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const itemUpdates = [];
   if (loc.kind === "driver") {
     const driverEntry = data.crew.find(m => m.role === "driver") ?? data.crew[0];
-    const person = driverEntry ? game.actors.get(driverEntry.actorId) : null;
+    const aboard = occupants(actor, state);
+    const person = aboard.find(p => p.id === driverEntry?.actorId) ?? aboard[0] ?? null;
     if (person) {
       const before = (person.system.bodyArmor?.value ?? 0) + (person.system.health?.value ?? 0);
       parts.push(`side 2d6=${sideRoll.total} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
       excess = Math.max(0, remaining - before);
     } else {
       excess = remaining;
-      parts.push(`side 2d6=${sideRoll.total}: no driver seated`);
+      parts.push(`side 2d6=${sideRoll.total}: no driver aboard`);
     }
   } else if (loc.kind === "plant") {
     const plant = actor.items.find(i => i.system.kind === "plant");
@@ -155,9 +156,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
     const tirePick = ((await roll("1d6")).total - 1) % Math.max(1, data.tires.length);
-    const tireBefore = data.tires[tirePick]?.value ?? 0;
-    const report = await damageTireIndex(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
-    excess = Math.max(0, remaining - tireBefore);
+    const {report, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
+    excess = tireExcess;
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
 
@@ -175,7 +175,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {injurePerson, damageHazard, applyControl, suppressHazard: true})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {injurePerson, damageHazard, applyControl, suppressHazard: true, suppressFire: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }
