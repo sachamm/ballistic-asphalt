@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test, beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {
+  GRENADE_LAUNCHER_CAPACITY, GRENADE_LAUNCHER_ROUND_WEIGHT, SUPPORTED_LAUNCHER_GRENADES,
+  validateGrenadeRounds, grenadeRoundsCost, grenadeRoundsWeight,
+  grenadeLauncherFeeds, nextGrenadeRound, consumeGrenadeRound, loadGrenadeFeed
+} from "../module/rules/grenade-launcher.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {eligibleTripodPresets} from "../module/rules/personal-tripods.mjs";
+import {scene, driver, vehicle, token, command, phases, resetGameplay} from "./support/gameplay-fixture.mjs";
+
+beforeEach(() => resetGameplay());
+
+test("grenade launcher rules validate payloads, exact FIFO order, and per-round cost and weight", () => {
+  const tenMixed = ["smoke", "paint", "burningOil", "inert", "fragmentation", "needles", "thermal", "smokeFire", "smoke", "fragmentation"];
+  assert.equal(tenMixed.length, GRENADE_LAUNCHER_CAPACITY);
+  assert.deepEqual(validateGrenadeRounds(tenMixed), tenMixed);
+  assert.equal(grenadeRoundsWeight(tenMixed), 10 * GRENADE_LAUNCHER_ROUND_WEIGHT);
+  assert.equal(grenadeRoundsCost(tenMixed), 20 + 20 + 75 + 5 + 25 + 20 + 100 + 75 + 20 + 25);
+
+  assert.throws(() => validateGrenadeRounds(["concussion"]), /grenade payload/);
+  assert.throws(() => validateGrenadeRounds(["flash"]), /grenade payload/);
+  assert.throws(() => validateGrenadeRounds(Array(11).fill("smoke")), /at most 10/);
+  assert.ok(!eligibleTripodPresets().includes("grenadeLauncher"));
+
+  const data = {
+    ammunition: {value: 2, max: 10},
+    grenadeRounds: ["smoke", "thermal"],
+    magazines: [{id: "m1", ammunition: {value: 2, max: 10}, grenadeRounds: ["fragmentation", "paint"]}],
+    selectedMagazine: "",
+    magazineOrder: ["m1"]
+  };
+  assert.equal(grenadeLauncherFeeds(data).length, 2);
+  assert.equal(nextGrenadeRound(data).round, "smoke");
+
+  const after1 = consumeGrenadeRound(data);
+  assert.equal(after1.round, "smoke");
+  assert.deepEqual(after1.grenadeRounds, ["thermal"]);
+  assert.equal(after1.ammunition.value, 1);
+
+  const after2 = consumeGrenadeRound({...data, ...after1});
+  assert.equal(after2.round, "thermal");
+  assert.deepEqual(after2.grenadeRounds, []);
+  assert.equal(after2.ammunition.value, 0);
+
+  // Automatically continues to extra magazine m1 in exact load order
+  const after3 = consumeGrenadeRound({...data, ...after2});
+  assert.equal(after3.round, "fragmentation");
+  assert.equal(after3.selectedMagazine, "m1");
+  assert.deepEqual(after3.magazines[0].grenadeRounds, ["paint"]);
+  assert.equal(after3.magazines[0].ammunition.value, 1);
+
+  // Fail closed when ammunition.value does not match grenadeRounds.length
+  assert.throws(() => grenadeLauncherFeeds({...data, ammunition: {value: 3, max: 10}}), /exact grenade load order/);
+  assert.equal(SUPPORTED_LAUNCHER_GRENADES.thermal, 100);
+});
+
+test("construction accounts for 240 lb loaded launcher, 55 lb loaded spare magazine, and exact mixed costs", () => {
+  const baseline = construction({});
+  const launcher = structuredClone(PRESETS.grenadeLauncher);
+  const tenRounds = Array(10).fill("fragmentation"); // 10 * $25 = $250, 10 * 4 = 40 lb
+  const loaded = loadGrenadeFeed(launcher.system, {rounds: tenRounds, mode: "replace"});
+  Object.assign(launcher.system, {ammunition: loaded.ammunition, grenadeRounds: loaded.grenadeRounds});
+  const withLauncher = construction({items: [launcher]});
+  assert.equal(withLauncher.weight - baseline.weight, 240);
+  assert.equal(withLauncher.cost - baseline.cost, 1250);
+  assert.equal(withLauncher.usedSpaces - baseline.usedSpaces, 2);
+
+  // Add a full 10-round spare magazine with 10 smoke grenades ($20 each = $200 + $50 hardware = $250, 15 + 40 = 55 lb)
+  launcher.system.magazines = [{id: "spare1", ammunition: {value: 10, max: 10}, grenadeRounds: Array(10).fill("smoke")}];
+  const withSpare = construction({items: [launcher]});
+  assert.equal(withSpare.weight - withLauncher.weight, 55);
+  assert.equal(withSpare.cost - withLauncher.cost, 250);
+  assert.equal(withSpare.usedSpaces - withLauncher.usedSpaces, 1);
+
+  // Out-of-sync launcher produces a construction error
+  launcher.system.ammunition.value = 9;
+  const invalid = construction({items: [launcher]});
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.some(e => /exact grenade load order/.test(e)));
+});
+
+test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO order, and resolves each payload", async () => {
+  const drv = driver("Launcher driver");
+  drv.system.gunnery = 2;
+  const ped = driver("Exposed pedestrian");
+  ped.system.pedestrian = {pace: "stationary"};
+  ped.system.bodyArmor = {value: 10, max: 10};
+  const car = vehicle("Launcher car", drv);
+  car.system.service = {funds: 500, minutes: 0, log: [], salvaged: [], replacements: []};
+  game.actors.push(drv, ped, car);
+  await car.createEmbeddedDocuments("Item", [structuredClone(PRESETS.grenadeLauncher)]);
+  const launcher = car.items.find(item => item.system.kind === "grenadeLauncher");
+  token(car, 0, 500, 0); // facing north at (0.25, 5.5)
+  token(ped, 0, 100, 0); // north of car in front arc
+  canvas.scene = scene;
+
+  // Generic service reload is rejected for mixed grenade launchers
+  await assert.rejects(command("service", car, {operation: "reload", target: launcher.id, person: drv.id}), /grenade launcher loading action/);
+
+  // Setup load primary magazine with [smoke, fragmentation]
+  const loadReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke", "fragmentation"]});
+  assert.match(loadReport, /\[smoke, fragmentation\]/);
+  assert.equal(launcher.system.ammunition.value, 2);
+  assert.deepEqual(launcher.system.grenadeRounds, ["smoke", "fragmentation"]);
+
+  // Install an extra magazine and paid-load [burningOil] ($75)
+  await command("magazine", car, {itemId: launcher.id, operation: "add"});
+  const spareId = launcher.system.magazines[0].id;
+  const paidReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["burningOil"], paid: true});
+  assert.match(paidReport, /\$75 paid/);
+  assert.equal(car.system.service.funds, 425);
+  assert.deepEqual(launcher.system.magazines[0].grenadeRounds, ["burningOil"]);
+
+  await command("start");
+  // Ordinary fireWeapon rejects grenadeLauncher
+  await assert.rejects(command("attack", car, {itemId: launcher.id, targetUuid: scene.tokens.contents[1].uuid}), /grenade launcher firing action/);
+
+  // Shot 1: pops "smoke", lands in 5 phases, creates smoke drawing
+  const shot1 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2, fuse: "impact"});
+  assert.match(shot1, /launched smoke grenade \(to hit 7/);
+  assert.deepEqual(launcher.system.grenadeRounds, ["fragmentation"]);
+  assert.equal(launcher.system.ammunition.value, 1);
+
+  await phases(5);
+  assert.ok(scene.drawings.some(d => d.getFlag("ballistic-asphalt", "hazard")?.kind === "smoke"));
+
+  // Shot 2: pops "fragmentation", lands in 5 phases, queues blast damage on exposed pedestrian
+  const shot2 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.125, y: 1.125, fuse: "impact", modifier: 10});
+  assert.match(shot2, /launched fragmentation grenade/);
+  assert.deepEqual(launcher.system.grenadeRounds, []);
+  assert.equal(launcher.system.ammunition.value, 0);
+
+  await phases(5);
+  await command("next"); // resolve pending blast damage
+  assert.ok(ped.system.bodyArmor.value < 10);
+
+  // Shot 3: automatically switches to spare magazine and pops "burningOil"
+  await phases(4);
+  const shot3 = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 3, fuse: "impact", modifier: 10});
+  assert.match(shot3, /launched burningOil grenade/);
+  assert.equal(launcher.system.selectedMagazine, spareId);
+  assert.equal(launcher.system.magazines[0].ammunition.value, 0);
+  assert.deepEqual(launcher.system.magazines[0].grenadeRounds, []);
+
+  await phases(5);
+  assert.ok(scene.drawings.some(d => ["oil", "burningOil"].includes(d.getFlag("ballistic-asphalt", "hazard")?.kind)));
+});
+
+test("WeaponData schema declares grenadeRounds on both the weapon and extra magazines", async () => {
+  const prevFoundry = globalThis.foundry;
+  class Field { constructor(opts = {}) { this.opts = opts; } }
+  class SchemaField extends Field { constructor(fields, opts = {}) { super(opts); this.fields = fields; } }
+  class ArrayField extends Field { constructor(element, opts = {}) { super(opts); this.element = element; } }
+  globalThis.foundry = {
+    ...(prevFoundry ?? {}),
+    abstract: {TypeDataModel: class {}},
+    data: {
+      ...(prevFoundry?.data ?? {}),
+      fields: {
+        NumberField: Field, StringField: Field, SchemaField, ArrayField,
+        BooleanField: Field, ObjectField: Field, AnyField: Field
+      }
+    }
+  };
+  try {
+    const {WeaponData} = await import("../module/data-models/records.mjs");
+    const schema = WeaponData.defineSchema();
+    assert.ok("grenadeRounds" in schema, "WeaponData must declare grenadeRounds");
+    assert.ok("grenadeRounds" in schema.magazines.element.fields, "WeaponData.magazines must declare grenadeRounds");
+  } finally {
+    globalThis.foundry = prevFoundry;
+  }
+});

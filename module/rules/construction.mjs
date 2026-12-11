@@ -1,6 +1,7 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
+import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -69,10 +70,21 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
     const magazines=data.magazines??[];
+    const launcher = data.kind === "grenadeLauncher";
+    let launcherFeeds = null;
+    if (launcher) {
+      try { launcherFeeds = grenadeLauncherFeeds(data); } catch (error) { guardErrors.push(error.message); }
+    }
     for(const magazine of magazines) {
       const rounds=finite(magazine.ammunition.max,"Extra magazine capacity",{min:0,integer:true});
-      weight+=(15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight"))*count;
-      cost+=(50+rounds*nonnegative(data.ammoCost??0,"Ammunition cost"))*count;
+      if (launcher) {
+        const feedRounds = launcherFeeds?.find(feed => feed.id === magazine.id)?.rounds ?? [];
+        weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
+        cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
+      } else {
+        weight+=(15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight"))*count;
+        cost+=(50+rounds*nonnegative(data.ammoCost??0,"Ammunition cost"))*count;
+      }
       // A packed spare and its attached magazines occupy the same cargo store.
       // Installed magazines still use interior space, including turret feeds.
       if(data.location==="cargo")cargoUsed+=count;else usedSpaces+=count;
@@ -89,8 +101,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     }
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + guard.weight + ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + guard.cost + ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+    const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
+    const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
+    const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;

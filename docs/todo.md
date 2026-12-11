@@ -42,8 +42,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   scope remains open.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
-- [ ] Track mixed grenade ammunition in exact load order and resolve each round's
-  effect as part of the remaining equipment work.
+- [x] Track mixed grenade ammunition in exact load order and resolve each round's
+  effect as part of the remaining equipment work (eight supported payloads on the
+  vehicle grenade launcher; unimplemented status grenades stay excluded until #19,
+  and sheet UI/live verification remain separate).
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
 - [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
