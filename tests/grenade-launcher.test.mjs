@@ -184,6 +184,48 @@ test("launcher negates maneuver difficulty and rejects unaimed linked-fire bypas
   assert.equal(queued.modifiers.maneuver, -3);
 });
 
+test("launcher to-hit 7 governs landing deviation, initialized vehicles require paid loads, and magazineSwitch selects non-empty feeds", async () => {
+  const {grenadeDeviation} = await import("../module/rules/grenades.mjs");
+  // Deterministic total=7: launcher (required=7) hits (1d6-3, min 0), thrown (required=9) misses by 2 (1d6+1)
+  assert.deepEqual(grenadeDeviation({dice: 6, total: 7, required: 7}), {disaster: false, exact: false, formula: "1d6-3", minimum: 0});
+  assert.deepEqual(grenadeDeviation({dice: 6, total: 7, required: 9}), {disaster: false, exact: false, formula: "1d6+1", minimum: 0});
+
+  const drv = driver("Precision driver");
+  drv.system.gunnery = 1; // +1 skill + 6 (2d6 default 3+3) = 7 total at range 1-3.99 (0 range mod)
+  const car = vehicle("Precision car", drv);
+  car.system.initialized = true;
+  car.system.service = {funds: 200, minutes: 0, log: [], salvaged: [], replacements: []};
+  game.actors.push(drv, car);
+  await car.createEmbeddedDocuments("Item", [structuredClone(PRESETS.grenadeLauncher)]);
+  const launcher = car.items.find(item => item.system.kind === "grenadeLauncher");
+  token(car, 0, 500, 0);
+  canvas.scene = scene;
+
+  // Initialized vehicle rejects unpaid restock and requires paid: true
+  await assert.rejects(command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["thermal"]}), /Use paid grenade loading/);
+  await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke"], paid: true});
+  await command("magazine", car, {itemId: launcher.id, operation: "add"});
+  const spareId = launcher.system.magazines[0].id;
+  await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["paint"], paid: true});
+
+  // Without magazineSwitch, cannot switch away from non-empty primary
+  await assert.rejects(command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId}), /magazine selector/);
+  await command("magazine", car, {itemId: launcher.id, operation: "selector"});
+  await command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId});
+  assert.equal(launcher.system.selectedMagazine, spareId);
+
+  // Fire selected spare ("paint") at range 3 in -> total = 6 + 1 = 7 vs 7 (1d6-3 formula, NOT 1d6+1)
+  await command("start");
+  const fireReport = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2.5, fuse: "impact"});
+  assert.match(fireReport, /launched paint grenade/);
+  await phases(5);
+  const {encounter} = await import("../module/services/gameplay.mjs");
+  const history = encounter().grenadeHistory.at(-1);
+  assert.equal(history.landingTotal, 7);
+  assert.match(history.landingReport, /total 7 vs 7/);
+  assert.match(history.landingReport, /1d6-3/);
+});
+
 test("WeaponData schema declares grenadeRounds on both the weapon and extra magazines", async () => {
   const prevFoundry = globalThis.foundry;
   class Field { constructor(opts = {}) { this.opts = opts; } }

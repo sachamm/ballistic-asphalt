@@ -137,6 +137,7 @@ export async function loadGrenadeLauncher(actor,payload,state,user) {
   if(weapon.system.durability.value<=0)throw new Error("The weapon is destroyed.");
   if((weapon.system.quantity??1)!==1)throw new Error("Split grouped launchers into individual records first.");
   const paid=payload.paid===true;
+  if(!paid&&actor.system.initialized)throw new Error("Use paid grenade loading to restock an initialized vehicle.");
   const plan=loadGrenadeFeed(weapon.system,{magazineId:payload.magazineId??"",rounds:payload.rounds,mode:paid?"append":(payload.mode??"replace")});
   if(paid&&!plan.addedRounds.length)throw new Error("Specify at least one grenade round to purchase and load.");
   const funds=actor.system.service?.funds??0;
