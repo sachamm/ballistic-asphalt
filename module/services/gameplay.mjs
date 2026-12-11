@@ -139,14 +139,16 @@ function liveActionAdmission(actor,payload,state,user) {
   return {check,tokenUuid:source?.uuid};
 }
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
-const occupants=(actor,state)=>actor.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
+const sidecarRiderId=actor=>(actor.system.design?.sidecar&&actor.system.sidecar?.attached&&actor.system.sidecar?.passengerId)||"";
+const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>member.actorId),sidecarRiderId(actor)].filter(Boolean))].map(id=>game.actors.get(id)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
-  const person = member ? game.actors.get(member.actorId) : undefined;
+  const scId = sidecarRiderId(actor);
+  const person = member ? game.actors.get(member.actorId) : (id && id === scId ? game.actors.get(scId) : undefined);
   if (!person || person.type !== "driver") throw new Error("Assign an appropriate crew member first.");
   if (!controlsAvailable(person.system)) throw new Error("This crew member cannot act.");
   if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
@@ -573,7 +575,7 @@ async function damageTireIndex(actor, index, hit, state) {
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, injurePerson, damageHazard, applyControl});
-  if (!hit.collision && !hit.turret && !prepared) {
+  if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
       return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
@@ -583,8 +585,8 @@ async function damageVehicle(actor, hit, state, prepared) {
       if (hitSide === wheelSide) {
         const locRoll = await roll("2d6");
         const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: locRoll.total});
-        if (check.wheelHit) {
-          const idx = Math.max(0, actor.system.tires.findIndex(t => t.corner === check.tireCorner));
+        const idx = actor.system.tires.findIndex(t => t.corner === check.tireCorner);
+        if (check.wheelHit && idx >= 0) {
           const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state);
           return `${actor.name} trike (${wheelSide} 2d6=${locRoll.total}): exposed ${wheelSide} wheel hit; ${report}`;
         }
@@ -652,6 +654,7 @@ async function buildVehicle(actor,state) {
     "system.sidecar": {
       ...(actor.system.sidecar ?? {}),
       attached: true,
+      detachedSpeed: 0,
       frame: actor.system.design.sidecar,
       side: actor.system.design.sidecarSide ?? "right",
       spaces: SIDECAR_FRAMES[actor.system.design.sidecar]?.spaces ?? 2
@@ -848,7 +851,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
-  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
+  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[]});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
@@ -1272,6 +1275,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
+  if(gunner&&gunner.id===actor.system.sidecar?.passengerId&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
@@ -1355,7 +1359,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&payload.targetType!=="turret"&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
+    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {

@@ -84,9 +84,9 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   if (side === "front" || side === "rear") {
     const locRoll = await roll("2d6");
     const loc = cycleFrontRearLocation(locRoll.total, side);
-    if (loc.kind === "tire") {
-      const idx = Math.max(0, data.tires.findIndex(t => t.corner === side));
-      const {report} = await damageTireDetailed(actor, idx, {...hit, amount, wheelDamage: true}, state);
+    const tireIdx = data.tires.findIndex(t => t.corner === side);
+    if (loc.kind === "tire" && tireIdx >= 0) {
+      const {report} = await damageTireDetailed(actor, tireIdx, {...hit, amount, wheelDamage: true}, state);
       await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }
@@ -133,7 +133,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const itemUpdates = [];
   if (loc.kind === "driver") {
     const driverEntry = data.crew.find(m => m.role === "driver") ?? data.crew[0];
-    const aboard = occupants(actor, state);
+    const aboard = occupants(actor, state).filter(p => p.id !== data.sidecar?.passengerId);
     const person = aboard.find(p => p.id === driverEntry?.actorId) ?? aboard[0] ?? null;
     if (person) {
       const nonArmorGearDp = p => (p.items?.contents ?? [])
@@ -246,7 +246,7 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
       const hasCycle = weapons.some(w => !w.system.onSidecar);
       const hasSidecar = weapons.some(w => Boolean(w.system.onSidecar));
       if (hasCycle && hasSidecar) {
-        linkUpdates.push({_id: item.id, "system.linkMembers": [], "system.durability.value": 0});
+        linkUpdates.push({_id: item.id, "system.linkMembers": []});
       }
     }
   }
@@ -310,8 +310,8 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   if (speed < 20) {
     throw new Error("Cycle blades require at least 20 mph to inflict damage on an adjacent pass.");
   }
-  state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
   const check = await roll("1d6");
+  state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
   const outcome = cycleBladeOutcome({speed, die: check.total, ram: false});
   if (!outcome.hit) {
     await saveEncounter(state);

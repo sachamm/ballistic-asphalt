@@ -274,7 +274,7 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   assert.equal(cycle.system.design.sidecar, "heavySidecar", "original sidecar frame preserved for post-encounter recovery");
   assert.equal(designFor(cycle).valid, true, "cycle design remains valid after jettisoning sidecar");
   assert.equal(cycle.system.handlingClass, 2, "HC drops from 3 to 2 after detaching improved-suspension sidecar");
-  assert.equal(link.system.durability.value, 0, "cycle-to-sidecar link broken on jettison");
+  assert.equal(link.system.linkMembers.length, 0, "cycle-to-sidecar link members cleared on jettison");
   assert.equal(encounter().detachedSidecars.length, 1);
 
   // Detached sidecar vehicular weapon cannot fire even on a fresh turn (including areaSweep)
@@ -434,4 +434,64 @@ test("crew action assigns sidecarPassenger, accounts for sidecar load/space, and
   await command("attack", shooter, {itemId: gun.id, targetUuid: tCycle.uuid, targetType: "sidecar", modifier: 10});
   await command("next");
   assert.ok(scRider.system.health.value < 3, "penetrating sidecar hit should injure the assigned sidecar passenger");
+});
+
+test("sidecarPassenger can fire sidecar-mounted weapons but not cycle-mounted weapons, and built reversed trike rear 11-12 hits rear wheel", async () => {
+  const cycDrv = driver("Cyclist");
+  const scRider = driver("Sidecar Gunner");
+  scRider.system.gunnery = 3;
+  const cycle = vehicle("Gunner bike", cycDrv);
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "heavySidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  for (const face of ["left", "right", "top", "underbody"]) cycle.system.armor[face] = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.armor.front = {value: 5, max: 5, metal: 0, metalMax: 0};
+  cycle.system.armor.rear = {value: 5, max: 5, metal: 0, metalMax: 0};
+  const scGunData = structuredClone(PRESETS.gun);
+  scGunData.system.onSidecar = true;
+  scGunData.system.mount = "front";
+  const cycGunData = structuredClone(PRESETS.gun);
+  cycGunData.system.onSidecar = false;
+  cycGunData.system.mount = "front";
+  await cycle.createEmbeddedDocuments("Item", [scGunData, cycGunData]);
+  const scGun = cycle.items.find(i => i.system.onSidecar);
+  const cycGun = cycle.items.find(i => !i.system.onSidecar);
+
+  const trkDrv = driver("RevTriker");
+  const revTrike = vehicle("Reversed trike", trkDrv);
+  revTrike.system.design = {body: "trikeMedium", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "resistant", armorType: "plastic", wheels: 3, budget: 0, reversed: true};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) revTrike.system.armor[face] = {value: 5, max: 5, metal: 0, metalMax: 0};
+
+  game.actors.push(cycDrv, scRider, cycle, trkDrv, revTrike);
+  await command("crew", cycle, {person: scRider.id, role: "sidecarPassenger"});
+  await command("build", cycle);
+  await command("build", revTrike);
+  assert.equal(revTrike.system.tires[2].corner, "rear");
+
+  token(cycle, 200, 500, 0);
+  const tTrike = token(revTrike, 200, 300, 0); // cycle directly behind reversed trike
+  canvas.scene = scene;
+
+  await command("start");
+  // Sidecar passenger cannot fire cycle-mounted weapon
+  await assert.rejects(command("attack", cycle, {itemId: cycGun.id, person: scRider.id, targetUuid: tTrike.uuid}), /only fire sidecar-mounted weapons/);
+
+  // Sidecar passenger fires sidecar-mounted weapon at reversed trike's rear -> 2d6=12 hits exposed rear tire (index 2)!
+  const OrigRoll = globalThis.Roll;
+  const rolls = [
+    {total: 12, dice: [6, 6]}, // to-hit
+    {total: 4, dice: [4]}, // 1d6 damage
+    {total: 12, dice: [6, 6]} // reversed trike rear exposed-wheel roll -> 12 hits rear tire!
+  ];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { const r = rolls.shift() ?? {total: 6, dice: [3, 3]}; this.total = r.total; this.dice = [{results: r.dice.map(result => ({result}))}]; return this; }
+  };
+  try {
+    await command("attack", cycle, {itemId: scGun.id, person: scRider.id, targetUuid: tTrike.uuid, modifier: 10});
+    await command("next");
+  } finally {
+    globalThis.Roll = OrigRoll;
+  }
+
+  assert.equal(revTrike.system.tires[0].value, revTrike.system.tires[0].max, "front-left tire should be untouched");
+  assert.equal(revTrike.system.tires[2].value, revTrike.system.tires[2].max - 4, "built reversed trike rear tire (index 2) should take 4 damage");
 });

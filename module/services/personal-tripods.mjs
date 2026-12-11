@@ -355,6 +355,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     if (amount > 0) {
       hits.push({
         actorUuid: target.actor.uuid,
+        weapon: true,
         side: part === "turret" ? "top" : side,
         tire,
         wheelDamage: tire !== undefined,
