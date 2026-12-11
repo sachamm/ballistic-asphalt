@@ -141,7 +141,11 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
   const plan=loadGrenadeFeed(weapon.system,{magazineId:payload.magazineId??"",rounds:payload.rounds,mode:paid?"append":(payload.mode??"replace")});
   if(paid&&!plan.addedRounds.length)throw new Error("Specify at least one grenade round to purchase and load.");
   if(designFor) {
-    const proposed=actor.items.contents.map(item=>item.id===weapon.id?{...item,system:{...item.system,ammunition:plan.ammunition,grenadeRounds:plan.grenadeRounds,magazines:plan.magazines}}:item);
+    const proposed=actor.items.contents.map(item=>{
+      const copy=typeof item.toObject==="function"?item.toObject():{...item,system:{...item.system}};
+      if(item.id===weapon.id)copy.system={...copy.system,ammunition:plan.ammunition,grenadeRounds:plan.grenadeRounds,magazines:plan.magazines};
+      return copy;
+    });
     const stats=designFor(proposed);
     if(stats.weight>stats.maxLoad)throw new Error(`Loading these grenades exceeds maximum chassis load (${stats.weight} lb > ${stats.maxLoad} lb).`);
     if((paid||actor.system.initialized)&&!stats.valid)throw new Error(stats.errors.join(" "));
@@ -159,7 +163,7 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:""}.`;
 }
 
-export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,saveEncounter}) {
+export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate,saveEncounter}) {
   if(actor?.type!=="vehicle"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this vehicle to fire its grenade launcher.");
   if(!state.active||!state.participants.includes(actor.uuid)||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase for an active vehicle.");
   if(actor.system.destroyed)throw new Error("The vehicle is destroyed.");
@@ -219,6 +223,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     "system.lastFired":`${state.id}:${state.turn}`
   });
   await gunner.update({"system.lastFired":`${state.id}:${state.turn}`});
+  if(actor.system.initialized&&recalculate)await recalculate();
   state.grenades=[...(state.grenades??[]),grenade];
   await saveEncounter(state);
   return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade (to hit ${data.toHit}, landing in five phases; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;

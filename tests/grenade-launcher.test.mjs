@@ -222,8 +222,10 @@ test("launcher to-hit 7 governs landing deviation, initialized vehicles require 
   await command("magazine", car, {itemId: launcher.id, operation: "select", magazineId: spareId});
 
   // Fire selected spare ("paint:impact") at range 3 in -> total = 6 + 1 = 7 vs 7 (1d6-3 formula, NOT 1d6+1)
+  car.system.topSpeed = 0; // sentinel to verify refreshInstalledPerformance runs after firing
   const fireReport = await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 2.5});
   assert.match(fireReport, /launched paint grenade/);
+  assert.ok(car.system.topSpeed > 0);
   await phases(5);
   const {encounter} = await import("../module/services/gameplay.mjs");
   const history = encounter().grenadeHistory.at(-1);
