@@ -2,6 +2,7 @@ import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {sidecarConstruction} from "./cycles-trikes.mjs";
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -35,7 +36,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false,conditions={},speed=0 }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, conditions={}, speed=0 }) {
   choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -65,7 +66,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
   const guardErrors=[],guardCorners=[];
-  for (const item of items) {
+  const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
+  const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
+  for (const item of mainItems) {
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
@@ -115,6 +118,27 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors];
+  let sidecarResult = null;
+  if (sidecar) {
+    choice(sidecarArmorType, Object.keys(ARMOR), "sidecar armor type");
+    sidecarResult = sidecarConstruction({
+      body, frame: sidecar, side: sidecarSide, suspension: sidecarSuspension,
+      armorType: sidecarArmorType, armorFactors: ARMOR[sidecarArmorType],
+      armor: sidecarArmor, metal: sidecarMetal, tireCost, tireWeight,
+      items: sidecarItems, passenger: sidecarPassenger
+    });
+    errors.push(...sidecarResult.errors);
+    cost += sidecarResult.cost;
+    handlingClass += sidecarResult.handlingClass;
+  } else if (sidecarItems.length) {
+    errors.push("Attach a sidecar before mounting equipment on a sidecar.");
+  }
+  if (!cycle && items.some(item => (item.system ?? item).kind === "cycleBlades" && (item.system ?? item).location !== "cargo")) {
+    errors.push("Cycle blades can only be installed on cycles.");
+  }
+  if ((!cycle || !sidecar) && items.some(item => (item.system ?? item).kind === "jettisonJoining" && (item.system ?? item).location !== "cargo")) {
+    errors.push("A sidecar jettison joining requires a cycle with an attached sidecar.");
+  }
   if(items.some(item=>(item.system??item).personal&&(item.system??item).location!=="cargo"))errors.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   const actuatedGuards=[];
   for(const item of items.filter(item=>(item.system??item).kind==="guardActuator"&&(item.system??item).location!=="cargo")) {
@@ -147,7 +171,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const turret = turrets[0];
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
-  const stats = performance(power, weight);
+  const totalWeight = weight + (sidecarResult?.weight ?? 0);
+  const stats = performance(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
-  return { weight: Math.round(weight), cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
 }

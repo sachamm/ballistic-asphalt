@@ -40,6 +40,8 @@ import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
+import {SIDECAR_FRAMES,isCycleBody,isTrikeBody,cycleTrikeSizeModifier,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
+import {damageSidecar,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
@@ -92,12 +94,16 @@ function setPreviewFeedback(value) {
 
 export function designFor(actor,items) {
   const crew = actor.system.crew;
+  const sc = actor.system.sidecar ?? {};
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
     metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
+    sidecarArmor: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.max ?? 0])) : {},
+    sidecarMetal: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.metalMax ?? 0])) : {},
+    sidecarPassenger: Boolean(sc.passengerId),
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
 }
@@ -544,17 +550,37 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   return {actor,side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice};
 }
 
+async function damageTireIndex(actor, index, hit, state) {
+  const tireIndex=finite(index,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
+  const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
+  const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
+  const intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll);
+  tires[tireIndex].value=Math.max(0,tires[tireIndex].value-intercepted.amount);
+  if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
+  const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
+  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
+  return `${actor.name}: tire ${tireIndex+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
+}
+
 async function damageVehicle(actor, hit, state, prepared) {
-  if (hit.tire !== undefined) {
-    const index=finite(hit.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
-    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
-    const intercepted=await interceptWheelguard(actor,index,{...hit,amount},roll);
-    tires[index].value=Math.max(0,tires[index].value-intercepted.amount);
-    if(hit.wheelDamage&&actor.system.tires[index].value>0&&!tires[index].value)Object.assign(tires[index],{wheelLost:true,missing:true});
-    const tireReports=await updateTires(actor,tires,state,hit.travelHeading);
-    const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
-    return `${actor.name}: tire ${index+1} took ${intercepted.amount} damage${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`;
+  if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {injurePerson, damageHazard, applyControl});
+  if (!hit.collision && !hit.turret && !prepared) {
+    if (isCycleBody(actor.system.design.body)) {
+      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireIndex, injurePerson, damageHazard, applyControl});
+    }
+    if (isTrikeBody(actor.system.design.body)) {
+      const wheelSide = actor.system.design.reversed ? "rear" : "front";
+      if ((hit.side ?? "front") === wheelSide) {
+        const locRoll = await roll("2d6");
+        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hit.side ?? "front", roll: locRoll.total});
+        if (check.wheelHit) {
+          const idx = Math.max(0, actor.system.tires.findIndex(t => t.corner === check.tireCorner));
+          const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state);
+          return `${actor.name} trike (${wheelSide} 2d6=${locRoll.total}): exposed ${wheelSide} wheel hit; ${report}`;
+        }
+      }
+    }
   }
   if(prepared&&prepared.actor!==actor)throw new Error("Prepared damage target differs.");
   const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice}=prepared??await prepareVehicleDamage(actor,hit,state);
@@ -605,7 +631,26 @@ async function buildVehicle(actor,state) {
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires});
+  const sidecarUpdate = actor.system.design.sidecar ? {
+    "system.sidecar": {
+      ...(actor.system.sidecar ?? {}),
+      attached: true,
+      frame: actor.system.design.sidecar,
+      side: actor.system.design.sidecarSide ?? "right",
+      spaces: SIDECAR_FRAMES[actor.system.design.sidecar]?.spaces ?? 2,
+      armor: Object.fromEntries(FACINGS.map(face => {
+        const prev = actor.system.sidecar?.armor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
+        return [face, {value: fresh ? prev.max : Math.min(prev.value ?? 0, prev.max ?? 0), max: prev.max ?? 0, metal: fresh ? (prev.metalMax ?? 0) : Math.min(prev.metal ?? 0, prev.metalMax ?? 0), metalMax: prev.metalMax ?? 0}];
+      })),
+      tire: {
+        value: fresh ? stats.tireDP : Math.min(actor.system.sidecar?.tire?.value ?? stats.tireDP, stats.tireDP),
+        max: stats.tireDP,
+        missing: fresh ? false : Boolean(actor.system.sidecar?.tire?.missing),
+        wheelLost: fresh ? false : Boolean(actor.system.sidecar?.tire?.wheelLost)
+      }
+    }
+  } : {};
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
@@ -876,6 +921,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
+  if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,applyControl,refreshInstalledPerformance,saveEncounter});
+  if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,applyControl,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
@@ -1160,6 +1207,10 @@ async function resolveCrash(actor,payload,state,user) {
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,crash.damage);
     else await damageVehicle(actor,{side,amount:(await roll(crash.damage)).total,collision:true,cause:"roll"},state);
   }
+  if(crash.kind==="roll"&&isCycleBody(actor.system.design.body)) {
+    const bladeUpdates=actor.items.contents.filter(i=>i.system.kind==="cycleBlades"&&i.system.location!=="cargo"&&i.system.durability.value>0).map(i=>({_id:i.id,"system.durability.value":0}));
+    if(bladeUpdates.length)await actor.updateEmbeddedDocuments("Item",bladeUpdates);
+  }
   if(crash.ignition&&!crash.started&&(await roll("1d6")).total>=4)await actor.update({"system.burning":true});
   if(crash.kind==="vault"&&!next) {
     const dice=vault.dice;
@@ -1192,6 +1243,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
   if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
+  if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   requireWeaponPower(actor,data);
@@ -1219,17 +1271,28 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const obscured=cloudDistance(first,impact,clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
-  const arc=vehicleArc(first,impact,data.mount,actor.system.design.body);
+  const arc=vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
   if(CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
+  const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
+  const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
+  const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  if(targetingSidecar) {
+    if(!targetIsCycle||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
+    if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
+  }
   const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
-  if(["top","underbody"].includes(side)&&payload.targetType!=="turret")throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
+  const firerArc=facing(second,first),targetArc=facing(first,second);
+  const trikeTopShot=targetIsTrike&&side==="top"&&payload.targetType!=="turret";
+  if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
+  if(["top","underbody"].includes(side)&&payload.targetType!=="turret"&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
-  const visible=sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90;
+  const visible=trikeTopShot||(sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
   if(!ground&&!pedestrian&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
+  const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const obstruction of source.parent.tokens.contents)if(obstruction.id!==source.id&&obstruction.id!==target.id&&obstruction.actor?.type==="vehicle") {
     const shape=tokenPose(obstruction),distance=rayIntersection(firingRay,counterCorners(shape.pose,shape.length,shape.width));
@@ -1237,13 +1300,13 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
   const sustained=data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!pedestrian&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
-  const firerArc=facing(second,first),targetArc=facing(first,second);
+  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
   const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":payload.targetType??"body",visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   beforeEffect?.(ground?null:target.actor);
   const attacks=[];
@@ -1258,7 +1321,11 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const result=await roll(data.damage);
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
-    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret",amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
+    let hitSidecar=targetingSidecar;
+    if(!hitSidecar&&targetIsCycle&&target.actor.system.sidecar?.attached&&tire===undefined&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+      hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
+    }
+    hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {
@@ -1284,6 +1351,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   await assertMovementComplete(state);
   const token=await tokenFor(actor,tokenUuid,user),data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
+  if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
@@ -1337,6 +1405,7 @@ async function automaticFire(state) {
     const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
     for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.automatic&&item.system.durability.value>0)) {
       if(weapon.system.mount==="turret"||weapon.system.kind==="grenadeLauncher")continue;
+      if(weapon.system.onSidecar&&!actor.system.sidecar?.attached)continue;
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;

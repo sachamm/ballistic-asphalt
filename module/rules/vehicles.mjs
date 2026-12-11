@@ -2,6 +2,7 @@
 import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
+import {sidecarArc} from "./cycles-trikes.mjs";
 
 export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
@@ -14,7 +15,8 @@ export function drivingAbility(design,person) {
   const level=characterSkill(person,key);
   return {key,skill:Math.max(0,level)-(person.health.value===2?2:0),penalty:level<0?(key==="cyclist"?3:2):0};
 }
-export function vehicleArc(source,target,mount,body) {
+export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right"}={}) {
+  if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
   const family=vehicleFamily(body);
   if(family==="cycle"&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));

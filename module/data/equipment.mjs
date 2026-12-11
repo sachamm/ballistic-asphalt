@@ -52,6 +52,11 @@ export const PRESETS = {
   ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
 };
 
+export const CYCLE_ACCESSORIES = {
+  jettisonJoining: {name: "Sidecar jettison joining",type: "component",flags: reference(53),system: {kind: "jettisonJoining",cost: 300,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  cycleBlades: {name: "Cycle blades",type: "component",flags: reference(53),system: {kind: "cycleBlades",cost: 50,weight: 20,spaces: 0,durability: {value: 1,max: 1}}}
+};
+
 for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   const preset = structuredClone(PRESETS[key]);
   preset.name = `Infrared ${preset.name.toLowerCase()}`;
