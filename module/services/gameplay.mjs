@@ -80,7 +80,7 @@ const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.sy
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
-const ruleDocuments=actor=>[actor,...(actor.items?.contents??[]),...(actor.system.crew??[]).flatMap(member=>{const person=game.actors.get(member.actorId);return person?[person,...person.items.contents]:[];})];
+const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
 let commands = Promise.resolve();
 let previewGeneration=0;
 let previewFeedback=null;

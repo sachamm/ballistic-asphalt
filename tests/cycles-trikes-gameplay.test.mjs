@@ -638,4 +638,12 @@ test("cycle side-table power plant destruction settles dependent equipment and c
 
   assert.equal(plant.system.durability.value, 0, "side-table hit destroys cycle power plant");
   assert.equal(computer.system.durability.value, 0, "settleDependents disables targeting computer when cycle power plant is destroyed");
+
+  // Sidecar passenger with unsupported rules.schemaVersion is rejected by startEncounter via ruleDocuments
+  await command("end");
+  const badRider = driver("Unsupported Rider");
+  game.actors.push(badRider);
+  await command("crew", cycle, {person: badRider.id, role: "sidecarPassenger"});
+  badRider.system.rules = {edition: "classic-2014", schemaVersion: 99};
+  await assert.rejects(command("start"), /schema|unsupported|rules/i);
 });
