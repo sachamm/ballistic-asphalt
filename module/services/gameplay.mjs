@@ -24,7 +24,7 @@ import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
 import {purchaseWeapon} from "./purchases.mjs";
@@ -670,8 +670,9 @@ async function buildVehicle(actor,state) {
 
 async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
+  const items=operationalItems(actor);
   const stats=designFor(actor),handlingClass=stats.handlingClass-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":0,"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":0,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
 }
 
 async function startEncounter(user) {
@@ -1325,7 +1326,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
-  const computer=computerOverride??aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
+  const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});

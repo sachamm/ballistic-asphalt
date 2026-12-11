@@ -7,8 +7,14 @@ import {wheelguardConstruction} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 
+export function operationalItems(actor) {
+  const detachedSidecar = !actor.system.design?.sidecar || actor.system.sidecar?.attached === false;
+  return detachedSidecar ? actor.items.contents.filter(item => !item.system.onSidecar) : actor.items.contents;
+}
+
 export async function refreshHandlingEquipment(actor) {
-  const active=installedWorking(actor.items.contents,"activeSuspension"),bonus=equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design);
+  const items=operationalItems(actor);
+  const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
   if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});

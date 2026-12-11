@@ -115,7 +115,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
   }
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
-  handlingClass+=equipmentHandling(items.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
+  const activeItems = sidecarAttached ? items : mainItems;
+  handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors];
   let sidecarResult = null;
