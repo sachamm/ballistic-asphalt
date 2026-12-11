@@ -62,6 +62,9 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       armor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
+      sidecarArmor: new SchemaField(Object.fromEntries(
+        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+      )),
       notes: text()
     };
   }

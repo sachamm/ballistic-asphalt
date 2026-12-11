@@ -287,9 +287,17 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
 
   // Rebuilding between encounters reattaches the sidecar and restores combined attached HC (3)
   await command("end");
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 0, max: f === "front" ? 10 : 0, metal: 0, metalMax: 0}]));
   await command("build", cycle);
   assert.equal(cycle.system.sidecar.attached, true);
   assert.equal(cycle.system.handlingClass, 3, "rebuilding after jettison recalculates HC for the reattached sidecar");
+  assert.equal(cycle.system.sidecar.armor.front.max, 10, "sidecarArmor design field flows into built sidecar armor");
+
+  // Removing the sidecar from the design and rebuilding clears stale runtime attachment
+  await cycle.deleteEmbeddedDocuments("Item", [scGun.id, cycle.items.find(i => i.system.kind === "jettisonJoining").id]);
+  await cycle.update({"system.design.sidecar": ""});
+  await command("build", cycle);
+  assert.equal(cycle.system.sidecar.attached, false, "clearing design.sidecar resets stale sidecar attachment on rebuild");
 });
 
 test("VehicleData and WeaponData schemas declare sidecar and onSidecar fields", async () => {
@@ -312,6 +320,7 @@ test("VehicleData and WeaponData schemas declare sidecar and onSidecar fields", 
     const {VehicleData, WeaponData} = await import("../module/data-models/records.mjs");
     const vSchema = VehicleData.defineSchema();
     assert.ok("sidecar" in vSchema, "VehicleData must declare sidecar state");
+    assert.ok("sidecarArmor" in vSchema, "VehicleData must declare sidecarArmor");
     assert.ok("sidecar" in vSchema.design.fields, "VehicleData.design must declare sidecar");
     assert.ok("sidecarSide" in vSchema.design.fields, "VehicleData.design must declare sidecarSide");
     const wSchema = WeaponData.defineSchema();
@@ -358,4 +367,31 @@ test("whole-cycle fire from the sidecar side splits 1-4 cycle / 5-6 sidecar and 
   }
 
   assert.equal(cycle.system.sidecar.armor.right.value, 6, "whole-cycle 1d6=5 should route 4 damage to sidecar right armor (10 -> 6)");
+});
+
+test("fireWeapon applies exact Classic p. 26-27 size modifiers for cycle front (-3) and light trike top (-5) without double-counting", async () => {
+  const atkDrv = driver("Marksman");
+  const shooter = vehicle("Marksman car", atkDrv);
+  const [gun1, gun2] = await shooter.createEmbeddedDocuments("Item", [structuredClone(PRESETS.gun), structuredClone(PRESETS.gun)]);
+
+  const cycDrv = driver("Cyclist");
+  const cycle = vehicle("Light cycle", cycDrv);
+  cycle.system.design = {body: "cycleLight", chassis: "standard", suspension: "heavy", plant: "cycle2", tire: "standard", armorType: "plastic", wheels: 2, budget: 0};
+
+  const trkDrv = driver("Triker");
+  const trike = vehicle("Light trike", trkDrv);
+  trike.system.design = {body: "trikeLight", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "resistant", armorType: "plastic", wheels: 3, budget: 0, reversed: false};
+
+  game.actors.push(atkDrv, shooter, cycDrv, cycle, trkDrv, trike);
+  token(shooter, 200, 300, 180); // facing south
+  const tCycle = token(cycle, 140, 500, 0); // facing north -> shooter in cycle's front arc
+  const tTrike = token(trike, 260, 500, 0); // facing north -> shooter in trike's front arc
+  canvas.scene = scene;
+
+  await command("start");
+  const cycleReport = await command("attack", shooter, {itemId: gun1.id, targetUuid: tCycle.uuid});
+  assert.match(cycleReport, /"size":-3\b/, "cycle front shot should apply exact -3 size modifier");
+  await atkDrv.update({"system.lastFired": ""});
+  const trikeTopReport = await command("attack", shooter, {itemId: gun2.id, targetUuid: tTrike.uuid, side: "top"});
+  assert.match(trikeTopReport, /"size":-5\b/, "light trike top shot from front should apply exact -5 size modifier (-3 front -2 top)");
 });

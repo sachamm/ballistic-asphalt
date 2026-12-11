@@ -66,7 +66,7 @@ export async function damageSidecar(actor, hit, state, {injurePerson, damageHaza
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
+  roll, randomIndex, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -149,20 +149,20 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       parts.push(`side 2d6=${sideRoll.total}: power plant already destroyed`);
     }
   } else if (loc.kind === "weapon") {
-    const pick = cycleWeapons.length > 1 ? ((await roll("1d6")).total - 1) % cycleWeapons.length : 0;
+    const pick = cycleWeapons.length > 1 ? await randomIndex(cycleWeapons.length) : 0;
     const targetWeapon = cycleWeapons[pick];
     const loss = Math.min(targetWeapon.system.durability.value, remaining);
     itemUpdates.push({_id: targetWeapon.id, "system.durability.value": targetWeapon.system.durability.value - loss});
     excess = remaining - loss;
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
-    const tirePick = ((await roll("1d6")).total - 1) % Math.max(1, data.tires.length);
+    const tirePick = await randomIndex(Math.max(1, data.tires.length));
     const {report, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
     excess = tireExcess;
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
 
-  if (hit.fireModifier) {
+  if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
   if (Object.keys(update).length) await actor.update(update);
@@ -173,7 +173,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 
   // Classic p. 26: excess passes through harmlessly unless a sidecar is mounted on the opposite side.
   const sc = data.sidecar;
-  if (excess > 0 && sc?.attached && oppositeSide[side] === sc.side) {
+  if (excess > 0 && data.design.sidecar && sc?.attached && oppositeSide[side] === sc.side) {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {

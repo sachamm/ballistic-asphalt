@@ -1864,5 +1864,8 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
   destroy installed `cycleBlades`.
 - **Verification limits:** `tests/cycles-trikes-gameplay.test.mjs` covers pure
-  rules, construction, schema fields and saved encounter workflows; sheet UI
-  and live Foundry verification remain separate.
+  rules, construction, schema fields and saved encounter workflows; sheet UI,
+  live Foundry verification, dedicated sidecar tire targeting, automated
+  detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
+  jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
+  items.

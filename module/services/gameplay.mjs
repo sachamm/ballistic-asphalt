@@ -94,17 +94,19 @@ function setPreviewFeedback(value) {
 
 export function designFor(actor,items,{sidecarAttached}={}) {
   const crew = actor.system.crew;
-  const sc = actor.system.sidecar ?? {};
+  const hasSidecar = Boolean(actor.system.design.sidecar);
+  const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
+  const scArmor = hasSidecar ? (actor.system.sidecarArmor ?? sc.armor ?? {}) : {};
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
     metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
-    sidecarArmor: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.max ?? 0])) : {},
-    sidecarMetal: sc.armor ? Object.fromEntries(FACINGS.map(face => [face, sc.armor[face]?.metalMax ?? 0])) : {},
-    sidecarPassenger: Boolean(sc.passengerId),
-    sidecarAttached: sidecarAttached ?? (sc.attached !== false),
+    sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
+    sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
+    sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
+    sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
 }
@@ -574,7 +576,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   if (!hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
-      return damageCycleWeaponHit(actor, hit, state, {roll, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
@@ -638,25 +640,24 @@ async function buildVehicle(actor,state) {
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
+    const src = actor.system.sidecarArmor?.[face] ?? actor.system.sidecar?.armor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
+    const max = src.max ?? 0, metalMax = src.metalMax ?? 0;
+    return [face, {value: fresh ? max : Math.min(src.value ?? max, max), max, metal: fresh ? metalMax : Math.min(src.metal ?? metalMax, metalMax), metalMax}];
+  }));
   const sidecarUpdate = actor.system.design.sidecar ? {
+    "system.sidecarArmor": builtSidecarArmor,
     "system.sidecar": {
       ...(actor.system.sidecar ?? {}),
       attached: true,
       frame: actor.system.design.sidecar,
       side: actor.system.design.sidecarSide ?? "right",
       spaces: SIDECAR_FRAMES[actor.system.design.sidecar]?.spaces ?? 2,
-      armor: Object.fromEntries(FACINGS.map(face => {
-        const prev = actor.system.sidecar?.armor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
-        return [face, {value: fresh ? prev.max : Math.min(prev.value ?? 0, prev.max ?? 0), max: prev.max ?? 0, metal: fresh ? (prev.metalMax ?? 0) : Math.min(prev.metal ?? 0, prev.metalMax ?? 0), metalMax: prev.metalMax ?? 0}];
-      })),
-      tire: {
-        value: fresh ? stats.tireDP : Math.min(actor.system.sidecar?.tire?.value ?? stats.tireDP, stats.tireDP),
-        max: stats.tireDP,
-        missing: fresh ? false : Boolean(actor.system.sidecar?.tire?.missing),
-        wheelLost: fresh ? false : Boolean(actor.system.sidecar?.tire?.wheelLost)
-      }
+      armor: clone(builtSidecarArmor)
     }
-  } : {};
+  } : {
+    "system.sidecar": {attached: false}
+  };
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -1298,7 +1299,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
   if(targetingSidecar) {
-    if(!targetIsCycle||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
+    if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
   const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
@@ -1341,7 +1342,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     let hitSidecar=targetingSidecar;
-    if(!hitSidecar&&targetIsCycle&&target.actor.system.sidecar?.attached&&tire===undefined&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
     hits.push({actorUuid:target.actor.uuid,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
