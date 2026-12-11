@@ -1804,3 +1804,27 @@ chassis load limits before persisting. Each fired round pops the next recorded
 payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.
+
+## Mine pedestrian bursts and multi-person area sweeps
+
+Classic (2014), pp. 28 and 32, governs mine pedestrian bursts and area-effect
+weapon sweeps in `module/rules/area-sweeps.mjs`, `module/services/area-sweeps.mjs`
+and `module/services/gameplay.mjs`. When a mine or improved mine detonates in
+`processZones`, exposed pedestrians within its one-inch burst radius take 1d6
+burst damage queued for phase end, respecting wall and vehicle cover via
+`burstHits`.
+
+Area-effect sweeps (`areaSweep` and `selectSweepCasualties`) require an
+area-effect weapon (Classic pp. 55–56: machine gun, vulcan machine gun, lasers
+and infrared lasers, flamethrower, or spike gun) and at least two exposed
+pedestrians standing within one inch of one another. The attacker rolls one 2d6
+to-hit roll per intended victim to determine the hit count, rolls damage once,
+and inflicts half damage rounded up (`Math.ceil(rolled / 2)`), except
+flamethrowers which inflict full rolled damage against all hit targets. When
+some but not all targets are hit, the sweep is held in `state.pendingSweeps`
+until the defender selects contiguous adjacent casualties (or the attacker/GM
+selects on multi-owner disagreement via `contested: true`). Phase advance and
+encounter end reject while area-sweep casualty selection remains pending.
+`tests/area-sweeps-and-mine-bursts.test.mjs` covers pure rules, mine bursts,
+saved workflows and schema fields; sheet UI and live Foundry verification remain
+separate.

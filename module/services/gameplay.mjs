@@ -38,6 +38,8 @@ import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,re
 import {boardingAction,finishBoarding,finishIgnition} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
+import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
@@ -245,22 +247,25 @@ function roadZones(scene,scale,state=encounter()) {
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
-function burstCovered(scene,point,target,state,pose) {
+function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVehicle=false) {
   if(["safe","peeking"].includes(target.actor.system.pedestrian?.cover))return true;
   const shape=tokenPose(target);if(pose)shape.pose=pose;const distance=Math.hypot(shape.pose.x-point.x,shape.pose.y-point.y);if(distance<1e-8)return false;
   const path=sweptPoses({...point,rotation:0},shape.pose).slice(1,-1);
   for(const token of scene.tokens.contents)if(token.actor?.type==="vehicle") {
-    const body=tokenPose(token),polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+    const body=tokenPose(token),override=vehiclePoses?.get?.(token.id)??vehiclePoses?.[token.id];
+    if(override)body.pose=override;
+    const polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+    if(ignoreOriginVehicle&&overlaps(counterCorners({...point,rotation:0},1e-6,1e-6),polygon))continue;
     if(path.some(pose=>overlaps(counterCorners(pose,1e-6,1e-6),polygon)))return true;
   }
   return CONFIG.Canvas.polygonBackends.sight.testCollision({x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{type:"sight",mode:"any"});
 }
-async function burstHits(scene,point,radius,state,{primary,pose}={}) {
+async function burstHits(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false}={}) {
   const hits=[],reports=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
-    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose))continue;
+    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle))continue;
     seen.add(token.actor.uuid);const damage=await roll("1d6");
     hits.push({actorUuid:token.actor.uuid,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${token.actor.name}: burst ${rollReport("1d6",damage)}`);
   }
@@ -310,9 +315,10 @@ async function processZones(actor,token,path,state) {
       const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
       const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
       summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
+      const detonation=mine&&effect.consumed?(path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1)):null;
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {
-          const detonation=path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1),damaged=new Set();
+          const damaged=new Set();
           for(const other of token.parent.tokens) {
             if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
             damaged.add(other.actor.uuid);
@@ -327,7 +333,13 @@ async function processZones(actor,token,path,state) {
       }
       if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation,{road:false}));
       if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
-      if(effect.consumed){await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");continue;}
+      if(effect.consumed){
+        if(mine) {
+          const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
+          if(mineBurst.hits.length){state.pending.push(...mineBurst.hits);await saveEncounter(state);summaries.push(...mineBurst.reports);}
+        }
+        await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");continue;
+      }
       contacts[actor.uuid]={kind:zone.data.kind,stamp};
     }
     const next=checked.filter(uuid=>uuid!==actor.uuid);if(current)next.push(actor.uuid);
@@ -617,7 +629,7 @@ async function startEncounter(user) {
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:encounter().nightCombat??false};
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:encounter().nightCombat??false};
   const reflexReports=[];
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
@@ -666,6 +678,7 @@ async function advancePhase(user,payload) {
   requireGM(user);
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
+  if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
   await assertMovementComplete(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
@@ -767,11 +780,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
-  if(action==="end") {requireGM(user);const state=encounter();if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
+  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
-  for(const uuid of [payload.destinationUuid,payload.targetUuid].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
+  if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
+  for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
+  if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
@@ -860,6 +875,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
+  if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
