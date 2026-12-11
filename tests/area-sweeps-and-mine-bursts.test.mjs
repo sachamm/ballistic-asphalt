@@ -277,10 +277,10 @@ test("infrared area sweep applies smoke attenuation per selected victim", async 
   const tClear = token(clear, 0, 200, 0);
   const tSmoked = token(smoked, 80, 200, 0);
   // Smoke cloud covering firing line to tSmoked (0.5" along path) but not tClear
-  scene.drawings.push(roadDrawing({
+  roadDrawing({
     x: 40, y: 300, rotation: 0, shape: {width: 80, height: 50},
     flags: {"ballistic-asphalt": {hazard: {kind: "smoke", placedTurn: 1, expiresTurn: 5, checked: [], contacts: {}}}}
-  }));
+  });
   canvas.scene = scene;
 
   await command("start");
@@ -304,16 +304,40 @@ test("mine burst evaluates triggering vehicle cover at detonation pose rather th
   // At detonation pose (front wheels at 450 -> car center around y=500), car does NOT block mine (450) to ped (390)
   token(car, 0, 500, 0);
   token(ped, 0, 390, 0);
-  scene.drawings.push(roadDrawing({
+  roadDrawing({
     x: -25, y: 425, rotation: 0, shape: {width: 50, height: 50},
     flags: {"ballistic-asphalt": {hazard: {kind: "mine", placedTurn: 1, expiresTurn: 99, checked: [], contacts: {}}}}
-  }));
+  });
   canvas.scene = scene;
 
   await command("start");
   await command("move", car, {kind: "straight", distance: 1});
   await command("next");
-  assert.ok(ped.system.bodyArmor.value < 20, "bystander should take mine burst damage using detonation pose for cover");
+  assert.ok(ped.system.bodyArmor.value < 20, "bystander ahead should take mine burst damage using detonation pose for cover");
+});
+
+test("direct-contact mine detonating under a vehicle does not self-shield bystanders beside the vehicle", async () => {
+  const drv = driver("Driver"), sidePed = driver("Side Bystander");
+  sidePed.system.pedestrian = {pace: "stationary"};
+  sidePed.system.bodyArmor = {value: 20, max: 20};
+  const car = vehicle("OverMine", drv);
+  car.system.speed = 30;
+  game.actors.push(drv, sidePed, car);
+  // Car token at (0, 500) covers x=0..50, y=500..600 (center 25, 550).
+  // Mine centered at (25, 525) lies strictly inside the car footprint at detonation.
+  // Side bystander token at (60, 475) has center (85, 525), 0.6" directly beside the mine.
+  token(car, 0, 500, 0);
+  token(sidePed, 60, 475, 0);
+  roadDrawing({
+    x: 0, y: 500, rotation: 0, shape: {width: 50, height: 50},
+    flags: {"ballistic-asphalt": {hazard: {kind: "mine", placedTurn: 1, expiresTurn: 99, checked: [], contacts: {}}}}
+  });
+  canvas.scene = scene;
+
+  await command("start");
+  await command("move", car, {kind: "straight", distance: 1});
+  await command("next");
+  assert.ok(sidePed.system.bodyArmor.value < 20, "bystander beside the vehicle should not be self-shielded by an under-vehicle mine detonation");
 });
 
 test("contested multi-owner sweep requires GM confirmation before attacker can select casualties, and areaEffect: false disables sweep", async () => {
