@@ -239,6 +239,19 @@ test("vehicle tripod operation requires a dedicated three-space tripodGunner rat
   const report = await command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right", modifier: 10});
   assert.match(report, /hit/);
   assert.equal(tripod.system.ammunition.value, 19);
+
+  // Vehicle tripod beam requires an operational installed plant, not a cargo spare
+  await command("next");
+  await command("end");
+  await command("removePersonal", pax, {itemId: tripod.id});
+  await command("setupTripod", pax, {preset: "lightLaser"});
+  const vanLaser = pax.items.at(-1);
+  van.items.unshift(
+    {id: "cargo-plant", type: "component", system: {kind: "plant", location: "cargo", durability: {value: 10, max: 10}}},
+    {id: "broken-plant", type: "component", system: {kind: "plant", location: "equipment", durability: {value: 0, max: 10}}}
+  );
+  await command("start");
+  await assert.rejects(command("fireTripod", pax, {itemId: vanLaser.id, targetUuid: target.uuid, firingSide: "right"}), /Insufficient vehicle power/);
 });
 
 test("deployed tripod gunshield intercepts weapon hits as vehicular armor before personal injury", async () => {

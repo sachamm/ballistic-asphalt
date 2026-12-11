@@ -2,6 +2,7 @@
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud} from "../rules/combat.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {installedWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -216,8 +217,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         throw new Error("Powered tripod weapons require an operational battery with sufficient power.");
       }
     } else {
-      const plant = carrier.items.find(item => item.system.kind === "plant");
-      if (!plant || plant.system.durability.value <= 0 || carrier.system.power.value < data.energyCost) {
+      if (!installedWorking(carrier.items.contents, "plant") || carrier.system.power.value < data.energyCost) {
         throw new Error("Insufficient vehicle power for this tripod beam weapon.");
       }
     }
