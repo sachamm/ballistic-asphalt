@@ -131,10 +131,10 @@ test("cycle weapon hits use Classic p. 26 exposed location tables and sidecar pa
   const cycDrv = driver("Cyclist");
   cycDrv.system.health = {value: 3, max: 3};
   const cycle = vehicle("Heavy cycle", cycDrv);
-  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "heavySidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
   cycle.system.tires = [{label: "Tire 1", corner: "front", value: 4, max: 4}, {label: "Tire 2", corner: "rear", value: 4, max: 4}];
   cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2};
-  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]));
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: f === "left" || f === "right" ? 10 : 0, max: f === "left" || f === "right" ? 10 : 0, metal: 0, metalMax: 0}]));
   await cycle.createEmbeddedDocuments("Item", [{name: "Plant", type: "component", system: {kind: "plant", durability: {value: 4, max: 4}}}]);
   const plant = cycle.items.find(i => i.system.kind === "plant");
 
@@ -344,10 +344,10 @@ test("whole-cycle fire from the sidecar side splits 1-4 cycle / 5-6 sidecar and 
 
   const cycDrv = driver("Cyclist");
   const cycle = vehicle("Heavy cycle", cycDrv);
-  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "heavySidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
   cycle.system.tires = [{label: "Tire 1", corner: "front", value: 4, max: 4}, {label: "Tire 2", corner: "rear", value: 4, max: 4}];
   cycle.system.sidecar = {attached: true, frame: "lightSidecar", side: "right", spaces: 2};
-  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: 10, max: 10, metal: 0, metalMax: 0}]));
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: f === "left" || f === "right" ? 10 : 0, max: f === "left" || f === "right" ? 10 : 0, metal: 0, metalMax: 0}]));
 
   game.actors.push(atkDrv, shooter, cycDrv, cycle);
   // Shooter to the RIGHT of the cycle (facing west 270, firing at right-mounted sidecar side)
@@ -414,7 +414,7 @@ test("crew action assigns sidecarPassenger, accounts for sidecar load/space, and
   scRider.system.health = {value: 3, max: 3};
   scRider.system.bodyArmor = {value: 0, max: 0};
   const cycle = vehicle("Passenger bike", cycDrv);
-  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "lightSidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "heavySidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
   for (const face of ["left", "right", "top", "underbody"]) cycle.system.armor[face] = {value: 0, max: 0, metal: 0, metalMax: 0};
   cycle.system.armor.front = {value: 5, max: 5, metal: 0, metalMax: 0};
   cycle.system.armor.rear = {value: 5, max: 5, metal: 0, metalMax: 0};
@@ -494,4 +494,59 @@ test("sidecarPassenger can fire sidecar-mounted weapons but not cycle-mounted we
 
   assert.equal(revTrike.system.tires[0].value, revTrike.system.tires[0].max, "front-left tire should be untouched");
   assert.equal(revTrike.system.tires[2].value, revTrike.system.tires[2].max - 4, "built reversed trike rear tire (index 2) should take 4 damage");
+});
+
+test("personal weapon attack against a sidecar cycle applies size modifier and whole-cycle split, and cycle collision spares sidecar passenger", async () => {
+  const ped = driver("Pedestrian Shooter");
+  ped.system.pedestrian = {pace: "stationary"};
+  ped.system.gunnery = 4;
+  await ped.createEmbeddedDocuments("Item", [{
+    name: "Heavy rifle", type: "weapon",
+    system: {kind: "personalWeapon", personal: true, ge: 2, damage: "2d6", toHit: 7, maxRange: 20, vehicleEffect: "full", durability: {value: 2, max: 2}, ammunition: {value: 10, max: 10}}
+  }]);
+  const rifle = ped.items[0];
+
+  const cycDrv = driver("Cyclist");
+  const scRider = driver("Sidecar Rider");
+  scRider.system.health = {value: 3, max: 3};
+  const cycle = vehicle("Sidecar cycle", cycDrv);
+  cycle.system.design = {body: "cycleHeavy", chassis: "standard", suspension: "heavy", plant: "cycle3", tire: "standard", armorType: "plastic", wheels: 2, budget: 0, sidecar: "heavySidecar", sidecarSide: "right", sidecarSuspension: "light", sidecarArmorType: "plastic"};
+  for (const face of ["left", "right", "top", "underbody"]) cycle.system.armor[face] = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.armor.front = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.armor.rear = {value: 0, max: 0, metal: 0, metalMax: 0};
+  cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: f === "left" || f === "right" ? 10 : 0, max: f === "left" || f === "right" ? 10 : 0, metal: 0, metalMax: 0}]));
+
+  game.actors.push(ped, cycDrv, scRider, cycle);
+  await command("crew", cycle, {person: scRider.id, role: "sidecarPassenger"});
+  await command("build", cycle);
+
+  token(ped, 350, 500, 270); // to the right of the cycle (sidecar side)
+  const tCycle = token(cycle, 200, 500, 0);
+  canvas.scene = scene;
+
+  await command("start");
+  const OrigRoll = globalThis.Roll;
+  const rolls = [
+    {total: 12, dice: [6, 6]}, // to-hit
+    {total: 5, dice: [3, 2]}, // 2d6 damage
+    {total: 6, dice: [6]} // whole-cycle 1d6 split -> 6 hits sidecar!
+  ];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { const r = rolls.shift() ?? {total: 6, dice: [3, 3]}; this.total = r.total; this.dice = [{results: r.dice.map(result => ({result}))}]; return this; }
+  };
+  let report;
+  try {
+    report = await command("personalAttack", ped, {itemId: rifle.id, targetUuid: tCycle.uuid, modifier: 10});
+    await command("next");
+  } finally {
+    globalThis.Roll = OrigRoll;
+  }
+
+  assert.match(report, /"size":-2\b/, "personal attack against cycle side applies -2 size modifier");
+  assert.equal(cycle.system.sidecarArmor.right.value, 5, "personal attack whole-cycle split 1d6=6 damages sidecar right armor (10 -> 5)");
+
+  // Non-weapon collision damage against the cycle itself spares the sidecar passenger
+  await command("damage", cycle, {side: "front", amount: 20, collision: true});
+  assert.equal(scRider.system.health.value, 3, "cycle collision via prepareVehicleDamage must not injure the sidecar passenger");
 });

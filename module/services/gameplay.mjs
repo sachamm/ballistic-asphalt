@@ -525,7 +525,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
   const installed = actor.items.contents.filter(item => item.system.location !== "cargo" && !item.system.onSidecar);
   const weapons = mount => installed.filter(item => item.type === "weapon" && item.system.mount === mount).map(itemComponent);
-  const crew = occupants(actor,state).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))}));
+  const crew = occupants(actor,state).filter(person => person.id !== sidecarRiderId(actor)).map(person => ({id: `crew:${person.id}`,value: Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))}));
   const plants = installed.filter(item => item.system.kind === "plant" && item.system.location !== "rearPlant").map(itemComponent);
   const rearPlants = installed.filter(item => item.system.kind === "plant" && item.system.location === "rearPlant").map(itemComponent);
   const cargo = actor.items.contents.filter(item => item.system.location === "cargo").map(itemComponent);
@@ -796,7 +796,7 @@ async function advancePhase(user,payload) {
     }
     state.detachedSidecars=remainingSidecars;
   }
-  Object.assign(state,nextPhase(state),{movementStarted:false});
+  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[]});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));
@@ -851,7 +851,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
-  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[]});clearPreview();return "Encounter ended.";}
+  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
