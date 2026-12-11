@@ -183,7 +183,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),
     computer,
-    maneuver:local.maneuver??0,
+    maneuver:-(local.maneuver??0),
     visibility:personalImpairment(gunner.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)
   };

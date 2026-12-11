@@ -149,6 +149,41 @@ test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO ord
   assert.ok(scene.drawings.some(d => ["oil", "burningOil"].includes(d.getFlag("ballistic-asphalt", "hazard")?.kind)));
 });
 
+test("launcher negates maneuver difficulty and rejects unaimed linked-fire bypasses", async () => {
+  const drv = driver("Linked driver");
+  const foeDrv = driver("Foe driver");
+  const car = vehicle("Linked car", drv);
+  const foe = vehicle("Foe car", foeDrv);
+  game.actors.push(drv, foeDrv, car, foe);
+  const rearLauncher = structuredClone(PRESETS.grenadeLauncher);
+  rearLauncher.system.mount = "rear";
+  await car.createEmbeddedDocuments("Item", [structuredClone(PRESETS.gun), rearLauncher]);
+  const gun = car.items.find(item => item.system.kind === "projectile");
+  const launcher = car.items.find(item => item.system.kind === "grenadeLauncher");
+  await command("loadGrenadeLauncher", car, {itemId: launcher.id, rounds: ["smoke"]});
+  await car.createEmbeddedDocuments("Item", [structuredClone(PRESETS.weaponLink)]);
+  const link = car.items.find(item => item.system.kind === "weaponLink");
+  await command("configureLink", car, {itemId: link.id, members: [gun.id, launcher.id], aimedWeapon: gun.id});
+  token(car, 0, 500, 0);
+  const foeToken = token(foe, 0, 100, 0);
+  canvas.scene = scene;
+
+  await command("start");
+  // Mixed link with unaimed rear grenade launcher must reject without desyncing ammo/grenadeRounds
+  await assert.rejects(command("attack", car, {itemId: link.id, targetUuid: foeToken.uuid}), /grenade launcher firing action/);
+  assert.equal(launcher.system.ammunition.value, 1);
+  assert.deepEqual(launcher.system.grenadeRounds, ["smoke"]);
+
+  // Maneuver difficulty is applied as a negative penalty in launcher modifiers
+  car.system.turnState = {...(car.system.turnState ?? {}), maneuver: 3, maneuverPhase: `${car.system.turnState?.encounter ?? ""}`};
+  const {encounter} = await import("../module/services/gameplay.mjs");
+  const st = encounter();
+  car.system.turnState.maneuverPhase = `${st.id}:${st.turn}:${st.phase}`;
+  await command("fireGrenadeLauncher", car, {itemId: launcher.id, x: 0.25, y: 7, fuse: "impact"});
+  const queued = encounter().grenades.at(-1);
+  assert.equal(queued.modifiers.maneuver, -3);
+});
+
 test("WeaponData schema declares grenadeRounds on both the weapon and extra magazines", async () => {
   const prevFoundry = globalThis.foundry;
   class Field { constructor(opts = {}) { this.opts = opts; } }

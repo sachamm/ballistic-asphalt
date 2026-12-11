@@ -1267,6 +1267,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
 async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   await assertMovementComplete(state);
   const token=await tokenFor(actor,tokenUuid,user),data=weapon.system;
+  if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
