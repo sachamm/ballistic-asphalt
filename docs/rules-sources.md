@@ -1984,3 +1984,50 @@ full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
 rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
+
+## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
+
+Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
+pure deterministic helpers in `module/rules/grenades.mjs`; implementation
+conventions where Classic leaves operational detail open are explicitly
+distinguished below:
+
+- **Moving-vehicle grenade throws (`vehicleVelocityVector`, `vehicleGrenadeThrow`,
+  `vehicleGrenadeLanding`):** Classic p. 35 establishes the `-2` moving-vehicle
+  throw penalty, point-blank (`< 1"`) `+4` and ordinary `-Math.floor(range / 4)`
+  range modifiers, five-inch thrown range, no automatic adjacent-square
+  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Classic
+  pp. 7–8 and 34 establish the 10 mph = 1 inch per turn (5-phase / 1-second)
+  scale. Adding the vehicle's flight-window velocity carry
+  (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
+  `applyVelocity: true`), computing relative throw range and scatter around
+  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
+  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
+  mishaps at `carriedOrigin` are explicit implementation choices for this
+  profile rather than verbatim Classic formulas.
+- **In-flight solid-object history (`grenadeFlightSegment`,
+  `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
+  pp. 34–35 establish five-phase flight, reflected timer-fuse bounces
+  (`1d6 - 1` quarter-inch squares), and impact-fuse detonation at contact.
+  Partitioning flight into `(0, 1]` phase sub-segments, deduplicating
+  multi-edge hits per obstacle ID within a phase, selecting the earliest
+  `(fraction, stamp)` entry, and clamping reflected endpoints behind the
+  thrower to `origin` (matching `module/services/grenades.mjs` and the
+  behind-the-thrower restriction recorded above) are explicit implementation
+  conventions.
+- **Unexploded grenade retrieval (`evaluateGrenadeRetrieval`):** Classic does
+  not specify a dedicated ground-retrieval timing table separate from general
+  equipment access. This profile models retrieval as an on-foot firing action
+  (`actionPhases = 1` default, stationary pace), requires adjacent quarter-inch
+  reach (`<= 0.25"` Chebyshev) unobstructed by solid segments, checks 1 GE
+  carrying capacity, and refuses flying, impact-fused or already-detonated
+  devices. Live-fuse safety classifies whether detonation occurs before
+  retrieval completes (`detonates-during-retrieval`) or at the end of the
+  current turn before a subsequent turn's rethrow action
+  (`detonates-before-rethrow`), refusing unsafe live retrievals by default
+  unless explicitly overridden (`allowUnsafe: true`); inert devices remain
+  classified `inert` and safe.
+- **Verification limits:** `tests/grenades.test.mjs` covers these pure
+  deterministic helpers; wiring into `module/services/grenades.mjs`, persisted
+  encounter state/sheet UI, live Foundry v14 verification, and gated
+  status-grenade inventory (#18/#19) remain separate follow-up work.
