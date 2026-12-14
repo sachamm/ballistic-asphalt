@@ -101,10 +101,15 @@ export function weaponPurchaseQuote(item,original,installed) {
   return {base,ammunition,surcharge,originalMatch,total:roundCurrency(base+ammunition+surcharge)};
 }
 
+function hasDestroyedDurability(item) {
+  const durability=item?.system?.durability;
+  return Boolean(durability&&(durability.max??0)>0&&(durability.value??0)<=0);
+}
+
 export function accessoryDesignKey(item,design=null) {
   const data=item.system??item,kind=data.kind??"accessory";
-  if(kind==="wheelguard")return JSON.stringify([kind,data.guardCorner??"",data.armorType??"plastic",data.guardArmor?.max??0,data.guardMetal?.max??0]);
-  if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.armorType??"plastic",Boolean(data.aeroMetal)]);
+  if(kind==="wheelguard")return JSON.stringify([kind,data.guardCorner??"",data.armorType||design?.armorType||"plastic",data.guardArmor?.max??0,data.guardMetal?.max??0]);
+  if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType??"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
   if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
@@ -264,16 +269,17 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
   } else if(AERO_KINDS.includes(kind)) {
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
-    const aeroFactors=ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")];
-    base=roundCurrency(25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1));
-    weight=roundCurrency(10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1));
+    const aeroFactors=data.aeroMetal?[2.5,5]:ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")];
+    base=roundCurrency(25*armorCost*aeroFactors[0]);
+    weight=roundCurrency(10*armorWeight*aeroFactors[1]);
   } else if(kind==="wheelguard") {
-    const guard=wheelguardConstruction(design,data,ARMOR[armorType]);
+    const guardArmorType=choice(data.armorType||design.armorType||"plastic",Object.keys(ARMOR),"armor type");
+    const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType]);
     if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {
-    const plantKey=choice(data.plant??design.plant,Object.keys(PLANTS),"power plant");
+    const plantKey=choice(data.plant||design.plant,Object.keys(PLANTS),"power plant");
     if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
     const [plantCost,plantWeight]=PLANTS[plantKey];
     base=roundCurrency(plantCost);
@@ -284,11 +290,27 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     weight=tireProfile.weight;
     const key=JSON.stringify([tireProfile.spec.tire,tireProfile.spec.steelbelt,tireProfile.spec.radial,tireProfile.spec.offroad,tireProfile.spec.tireFireproof,tireProfile.spec.cycle]);
     originalMatch=Boolean(originalProfile?.tireSpec&&originalProfile.tireSpec===key);
+  } else if(kind==="ammunition") {
+    const ammoTotal=roundCurrency(finite(data.cost,"Ammunition purchase price",{min:Number.EPSILON}));
+    const {difficulty,batchSize}=installationProcedure(item);
+    return {
+      category:"accessory",
+      kind,
+      base:0,
+      ammunition:ammoTotal,
+      surcharge:0,
+      originalMatch:true,
+      total:ammoTotal,
+      weight:roundCurrency(weight),
+      installDifficulty:difficulty,
+      batchSize,
+      installSupported:true
+    };
   } else {
     if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry restrained impact seats.");
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
-    if(kind==="turret"&&nonnegative(data.capacity??0,"Turret capacity")>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
+    if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {
@@ -342,7 +364,7 @@ export function createPaidModificationStock(quote,item=null) {
   }
   if(!item)throw new Error("Provide the purchased part record.");
   const {difficulty,batchSize}=installationProcedure(item);
-  if((item.system?.durability?.value??0)<=0)throw new Error("A destroyed part cannot be stocked for new installation.");
+  if(hasDestroyedDurability(item))throw new Error("A destroyed part cannot be stocked for new installation.");
   return {
     category:quote.category??(item.type==="weapon"?"weapon":"accessory"),
     paid:true,
@@ -371,7 +393,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
     return {...attempt,difficulty,category:"armor",appliedPoints,installedItem:null,stockRetained:nextRemaining>0,remainingStock};
   }
   if(!stock.item)throw new Error("Paid modification stock is missing its part record.");
-  if((stock.item.system?.durability?.value??0)<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+  if(hasDestroyedDurability(stock.item))throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   const {difficulty}=installationProcedure(stock.item);
   const attempt=maintenanceAttempt({skill,difficulty,tools,wounded,dice});
   if(!attempt.success) {

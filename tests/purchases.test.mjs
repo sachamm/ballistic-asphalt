@@ -236,3 +236,69 @@ test("failed paid installations preserve armor and accessory stock across retrie
   assert.throws(()=>resolvePaidModificationInstall({stock:guardStock,skill:-1,tools:"basic",dice:12,design,originalProfile:profile}),/cannot be attempted/);
   assert.throws(()=>resolvePaidModificationInstall({stock:guardStock,skill:3,tools:"basic",dice:12,design:{...design,suspension:"light"},originalProfile:profile}),/original chassis and suspension/);
 });
+
+test("metal aero, wheelguard material, empty plant, ammunition, 0-capacity turret, durability-free stock, legacy profiles and radio/trike edge cases",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  // Metal aero with non-plastic armorType does not compound plastic multipliers and matches metal original slots.
+  const originalMetalSpoiler=structuredClone(PRESETS.spoiler);
+  originalMetalSpoiler.system.aeroMetal=true;originalMetalSpoiler.system.armorType="plastic";
+  const fireMetalSpoiler=structuredClone(PRESETS.spoiler);
+  fireMetalSpoiler.system.aeroMetal=true;fireMetalSpoiler.system.armorType="fireproof";
+  const emptyProfile=originalVehicleProfile({design,armor});
+  const metalAeroQuote=partPurchaseQuote(fireMetalSpoiler,{design,armor,originalProfile:emptyProfile});
+  assert.equal(metalAeroQuote.base,1000);assert.equal(metalAeroQuote.weight,400);assert.equal(metalAeroQuote.surcharge,100);
+  const metalAeroProfile=originalVehicleProfile({design,armor,items:[originalMetalSpoiler]});
+  assert.equal(accessoryDesignKey(fireMetalSpoiler),accessoryDesignKey(originalMetalSpoiler));
+  assert.equal(partPurchaseQuote(fireMetalSpoiler,{design,armor,originalProfile:metalAeroProfile,installed:[]}).surcharge,0);
+  // Wheelguard material resolves consistently from design.armorType when omitted on the item.
+  const fireDesign=midsizeDesign({armorType:"fireproof"});
+  const explicitFireGuard=structuredClone(PRESETS.wheelguard);
+  explicitFireGuard.system.guardCorner="front-left";explicitFireGuard.system.armorType="fireproof";explicitFireGuard.system.guardArmor={value:5,max:5};
+  const implicitFireGuard=structuredClone(PRESETS.wheelguard);
+  implicitFireGuard.system.guardCorner="front-left";delete implicitFireGuard.system.armorType;implicitFireGuard.system.guardArmor={value:5,max:5};
+  const fireProfile=originalVehicleProfile({design:fireDesign,armor,items:[explicitFireGuard]});
+  const fireGuardQuote=partPurchaseQuote(implicitFireGuard,{design:fireDesign,armor,originalProfile:fireProfile,installed:[]});
+  assert.equal(fireGuardQuote.base,100);assert.equal(fireGuardQuote.surcharge,0);assert.equal(fireGuardQuote.originalMatch,true);
+  // Empty-string system.plant falls back cleanly to design.plant.
+  const emptyPlantField={name:"Power plant",type:"component",system:{kind:"plant",plant:"",cost:0,durability:{value:10,max:10}}};
+  const plantProfile=originalVehicleProfile({design,armor,items:[emptyPlantField]});
+  const emptyPlantQuote=partPurchaseQuote(emptyPlantField,{design,armor,originalProfile:plantProfile,installed:[]});
+  assert.equal(emptyPlantQuote.base,2000);assert.equal(emptyPlantQuote.surcharge,0);assert.equal(emptyPlantQuote.originalMatch,true);
+  // Ammunition components pay normal price with $0 retrofit surcharge and trivial installation.
+  const ammoPack={name:"20mm shells",type:"component",system:{kind:"ammunition",cost:250,weight:25}};
+  const ammoQuote=partPurchaseQuote(ammoPack,{design,armor,originalProfile:emptyProfile});
+  assert.deepEqual({base:ammoQuote.base,ammunition:ammoQuote.ammunition,surcharge:ammoQuote.surcharge,total:ammoQuote.total,originalMatch:ammoQuote.originalMatch,installDifficulty:ammoQuote.installDifficulty},
+    {base:0,ammunition:250,surcharge:0,total:250,originalMatch:true,installDifficulty:"trivial"});
+  // Durability-free magazine and ammunition components stock and install cleanly.
+  const ammoStock=createPaidModificationStock(ammoQuote,ammoPack);
+  const ammoInstall=resolvePaidModificationInstall({stock:ammoStock,skill:-1,tools:"basic",dice:2,design,originalProfile:emptyProfile});
+  assert.equal(ammoInstall.success,true);assert.equal(ammoInstall.difficulty,"trivial");assert.equal(ammoInstall.stockRetained,false);
+  const magItem={name:"Extra magazine",type:"component",system:{kind:"magazine",cost:50,weight:15}};
+  const magQuote=partPurchaseQuote(magItem,{design,armor,originalProfile:emptyProfile});
+  assert.equal(magQuote.installDifficulty,"trivial");
+  const magStock=createPaidModificationStock(magQuote,magItem);
+  const magInstall=resolvePaidModificationInstall({stock:magStock,skill:-1,tools:"basic",dice:2,design,originalProfile:emptyProfile});
+  assert.equal(magInstall.success,true);assert.equal(magInstall.difficulty,"trivial");
+  // Radio components use Hard installation.
+  const radioItem={name:"Vehicle transceiver",type:"component",system:{kind:"radio",cost:200,weight:10,durability:{value:1,max:1}}};
+  assert.deepEqual(installationProcedure(radioItem),{difficulty:"hard",batchSize:1});
+  const radioQuote=partPurchaseQuote(radioItem,{design,armor,originalProfile:emptyProfile});
+  assert.equal(radioQuote.installDifficulty,"hard");assert.equal(radioQuote.total,220);
+  // 0-capacity turrets are rejected even on cycles and subcompacts.
+  const zeroTurret={name:"Zero turret",type:"component",system:{kind:"turret",capacity:0,cost:500,durability:{value:1,max:1}}};
+  assert.throws(()=>partPurchaseQuote(zeroTurret,{design:midsizeDesign({body:"subcompact"}),armor}),/Turret capacity/);
+  assert.throws(()=>partPurchaseQuote(zeroTurret,{design:midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2}),armor:{front:10,rear:10}}),/Turret capacity/);
+  // Legacy profile recording preserves legacy-current origin across sub-records.
+  const legacyProfile=originalVehicleProfile({design,armor,items:[originalMetalSpoiler]},{legacy:true});
+  assert.equal(legacyProfile.origin,"legacy-current");
+  assert.equal(legacyProfile.construction.origin,"legacy-current");
+  assert.equal(legacyProfile.armor.origin,"legacy-current");
+  assert.equal(legacyProfile.weapons.origin,"legacy-current");
+  assert.equal(legacyProfile.accessories.origin,"legacy-current");
+  // Trike tires use cycle: false (matching inventory-service.mjs) and halved small-vehicle tire weight.
+  const trikeDesign=midsizeDesign({body:"trikeMedium",plant:"cycle3",wheels:3});
+  const trikeProfile=originalVehicleProfile({design:trikeDesign,armor});
+  const trikeTire={name:"Rear Left (resistant)",type:"component",tireSpec:{tire:"resistant",steelbelt:false,radial:false,offroad:false,tireFireproof:false,cycle:false},system:{kind:"tire",durability:{value:9,max:9}}};
+  const trikeTireQuote=partPurchaseQuote(trikeTire,{design:trikeDesign,armor,originalProfile:trikeProfile});
+  assert.equal(trikeTireQuote.base,200);assert.equal(trikeTireQuote.weight,25);assert.equal(trikeTireQuote.surcharge,0);assert.equal(trikeTireQuote.originalMatch,true);
+});
