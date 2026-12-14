@@ -1,0 +1,666 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { counterCorners, normalizeAngle, sweptPoses } from "./geometry.mjs";
+import { choice, die, finite, nonnegative } from "./validation.mjs";
+
+const EPSILON = 1e-9;
+
+export const TERRAIN_REGION_KINDS = [
+  "paved",
+  "gravel",
+  "offroad",
+  "water",
+  "ditch",
+  "debris",
+  "obstacle",
+  "rubble",
+  "fixedObstacle"
+];
+
+export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];
+export const SUSPENSION_KINDS = ["light", "standard", "heavy", "offroad"];
+export const WATER_DROPPED_WEAPONS = ["oil", "burningOil", "spikes", "mine", "improvedMine"];
+
+function validPoint(point, label = "Point") {
+  if (!point || typeof point !== "object") throw new RangeError(`${label} must be an object with finite x and y.`);
+  finite(point.x, `${label} x`);
+  finite(point.y, `${label} y`);
+  return { x: point.x, y: point.y };
+}
+
+function validPose(pose, label = "Pose") {
+  if (!pose || typeof pose !== "object") throw new RangeError(`${label} must be an object with finite x, y and rotation.`);
+  finite(pose.x, `${label} x`);
+  finite(pose.y, `${label} y`);
+  finite(pose.rotation, `${label} rotation`);
+  return { x: pose.x, y: pose.y, rotation: pose.rotation };
+}
+
+export function regionPolygon(region) {
+  if (!region || typeof region !== "object") throw new RangeError("Terrain region must be an object.");
+  if (Array.isArray(region.points)) {
+    if (region.points.length < 3) throw new RangeError("Polygon region requires at least 3 points.");
+    return region.points.map((point, index) => validPoint(point, `Polygon point ${index}`));
+  }
+  if (region.pose) {
+    const pose = validPose(region.pose, "Region pose");
+    finite(region.length, "Region length", { min: Number.EPSILON });
+    finite(region.width, "Region width", { min: Number.EPSILON });
+    return counterCorners(pose, region.length, region.width).map(({ x, y }) => ({ x, y }));
+  }
+  if ("x" in region && "y" in region && "width" in region && "height" in region) {
+    finite(region.x, "Region x");
+    finite(region.y, "Region y");
+    finite(region.width, "Region width", { min: Number.EPSILON });
+    finite(region.height, "Region height", { min: Number.EPSILON });
+    const { x, y, width, height } = region;
+    return [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height }
+    ];
+  }
+  throw new RangeError("Terrain region requires points, a pose/length/width box, or x/y/width/height rectangle.");
+}
+
+function cross(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function pointOnSegment(point, a, b) {
+  if (Math.abs(cross(a, b, point)) > EPSILON) return false;
+  return (
+    point.x >= Math.min(a.x, b.x) - EPSILON &&
+    point.x <= Math.max(a.x, b.x) + EPSILON &&
+    point.y >= Math.min(a.y, b.y) - EPSILON &&
+    point.y <= Math.max(a.y, b.y) + EPSILON
+  );
+}
+
+function segmentsIntersect(a, b, c, d) {
+  const o1 = cross(a, b, c);
+  const o2 = cross(a, b, d);
+  const o3 = cross(c, d, a);
+  const o4 = cross(c, d, b);
+  if (((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON)) &&
+      ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON))) {
+    return true;
+  }
+  if (Math.abs(o1) <= EPSILON && pointOnSegment(c, a, b)) return true;
+  if (Math.abs(o2) <= EPSILON && pointOnSegment(d, a, b)) return true;
+  if (Math.abs(o3) <= EPSILON && pointOnSegment(a, c, d)) return true;
+  if (Math.abs(o4) <= EPSILON && pointOnSegment(b, c, d)) return true;
+  return false;
+}
+
+export function pointInPolygon(point, polygon) {
+  validPoint(point);
+  if (!Array.isArray(polygon) || polygon.length < 3) throw new RangeError("Polygon requires at least 3 points.");
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (pointOnSegment(point, a, b)) return true;
+    if ((a.y > point.y) !== (b.y > point.y)) {
+      const intersectX = a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y);
+      if (point.x < intersectX) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function boundingBox(polygon) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of polygon) {
+    if (point.x < minX) minX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y > maxY) maxY = point.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function segmentsProperlyCross(a, b, c, d) {
+  const o1 = cross(a, b, c);
+  const o2 = cross(a, b, d);
+  const o3 = cross(c, d, a);
+  const o4 = cross(c, d, b);
+  return (
+    ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON)) &&
+    ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON))
+  );
+}
+
+function pointStrictlyInPolygon(point, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (pointOnSegment(point, a, b)) return false;
+    if ((a.y > point.y) !== (b.y > point.y)) {
+      const intersectX = a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y);
+      if (point.x < intersectX) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function edgeMidpointsStrictlyInside(source, target) {
+  for (let i = 0; i < source.length; i++) {
+    const a = source[i];
+    const b = source[(i + 1) % source.length];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq <= EPSILON * EPSILON) continue;
+    const splits = [0, 1];
+    for (const vertex of target) {
+      if (pointOnSegment(vertex, a, b)) {
+        const t = ((vertex.x - a.x) * dx + (vertex.y - a.y) * dy) / lengthSq;
+        if (t > EPSILON && t < 1 - EPSILON) splits.push(t);
+      }
+    }
+    splits.sort((u, v) => u - v);
+    for (let k = 1; k < splits.length; k++) {
+      if (splits[k] - splits[k - 1] <= EPSILON) continue;
+      const midT = (splits[k - 1] + splits[k]) / 2;
+      if (pointStrictlyInPolygon({ x: a.x + dx * midT, y: a.y + dy * midT }, target)) return true;
+    }
+  }
+  return false;
+}
+
+function earCentroidShared(source, target) {
+  for (let i = 0; i < source.length; i++) {
+    const prev = source[(i + source.length - 1) % source.length];
+    const curr = source[i];
+    const next = source[(i + 1) % source.length];
+    const centroid = { x: (prev.x + curr.x + next.x) / 3, y: (prev.y + curr.y + next.y) / 3 };
+    if (pointStrictlyInPolygon(centroid, source) && pointStrictlyInPolygon(centroid, target)) return true;
+  }
+  return false;
+}
+
+// Positive-area (strict interior) polygon overlap: ignores zero-area tangent edges and corners.
+export function polygonsOverlapInterior(first, second) {
+  if (!Array.isArray(first) || first.length < 3 || !Array.isArray(second) || second.length < 3) {
+    throw new RangeError("Polygons require at least 3 points.");
+  }
+  const boxA = boundingBox(first);
+  const boxB = boundingBox(second);
+  if (boxA.maxX <= boxB.minX + EPSILON || boxB.maxX <= boxA.minX + EPSILON ||
+      boxA.maxY <= boxB.minY + EPSILON || boxB.maxY <= boxA.minY + EPSILON) {
+    return false;
+  }
+  for (let i = 0; i < first.length; i++) {
+    const a = first[i];
+    const b = first[(i + 1) % first.length];
+    for (let j = 0; j < second.length; j++) {
+      const c = second[j];
+      const d = second[(j + 1) % second.length];
+      if (segmentsProperlyCross(a, b, c, d)) return true;
+    }
+  }
+  for (const point of first) {
+    if (pointStrictlyInPolygon(point, second)) return true;
+  }
+  for (const point of second) {
+    if (pointStrictlyInPolygon(point, first)) return true;
+  }
+  if (edgeMidpointsStrictlyInside(first, second) || edgeMidpointsStrictlyInside(second, first)) {
+    return true;
+  }
+  return earCentroidShared(first, second) || earCentroidShared(second, first);
+}
+
+// Exact simple-polygon overlap test supporting both convex and concave terrain regions.
+export function polygonsIntersect(first, second) {
+  if (!Array.isArray(first) || first.length < 3 || !Array.isArray(second) || second.length < 3) {
+    throw new RangeError("Polygons require at least 3 points.");
+  }
+  const boxA = boundingBox(first);
+  const boxB = boundingBox(second);
+  if (boxA.maxX < boxB.minX - EPSILON || boxB.maxX < boxA.minX - EPSILON ||
+      boxA.maxY < boxB.minY - EPSILON || boxB.maxY < boxA.minY - EPSILON) {
+    return false;
+  }
+  for (let i = 0; i < first.length; i++) {
+    const a = first[i];
+    const b = first[(i + 1) % first.length];
+    for (let j = 0; j < second.length; j++) {
+      const c = second[j];
+      const d = second[(j + 1) % second.length];
+      if (segmentsIntersect(a, b, c, d)) return true;
+    }
+  }
+  return pointInPolygon(first[0], second) || pointInPolygon(second[0], first);
+}
+
+function convexHull(points) {
+  const sorted = points
+    .map(({ x, y }) => ({ x, y }))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const unique = [];
+  for (const point of sorted) {
+    const prev = unique[unique.length - 1];
+    if (!prev || Math.abs(point.x - prev.x) > EPSILON || Math.abs(point.y - prev.y) > EPSILON) {
+      unique.push(point);
+    }
+  }
+  if (unique.length <= 2) return unique;
+  const lower = [];
+  for (const point of unique) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= EPSILON) {
+      lower.pop();
+    }
+    lower.push(point);
+  }
+  const upper = [];
+  for (let index = unique.length - 1; index >= 0; index--) {
+    const point = unique[index];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= EPSILON) {
+      upper.pop();
+    }
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function pointToSegmentDistance(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq <= EPSILON * EPSILON) return Math.hypot(point.x - a.x, point.y - a.y);
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq));
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+function polygonsWithinDistance(first, second, maxDistance) {
+  const boxA = boundingBox(first);
+  const boxB = boundingBox(second);
+  const pad = maxDistance + EPSILON;
+  if (boxA.maxX < boxB.minX - pad || boxB.maxX < boxA.minX - pad ||
+      boxA.maxY < boxB.minY - pad || boxB.maxY < boxA.minY - pad) {
+    return false;
+  }
+  if (polygonsIntersect(first, second)) return true;
+  for (const point of first) {
+    for (let j = 0; j < second.length; j++) {
+      if (pointToSegmentDistance(point, second[j], second[(j + 1) % second.length]) <= pad) return true;
+    }
+  }
+  for (const point of second) {
+    for (let i = 0; i < first.length; i++) {
+      if (pointToSegmentDistance(point, first[i], first[(i + 1) % first.length]) <= pad) return true;
+    }
+  }
+  return false;
+}
+
+function interpolatePose(start, end, t) {
+  const delta = normalizeAngle(end.rotation - start.rotation + 180) - 180;
+  return {
+    x: start.x + (end.x - start.x) * t,
+    y: start.y + (end.y - start.y) * t,
+    rotation: normalizeAngle(start.rotation + delta * t)
+  };
+}
+
+// Finds the earliest contact fraction t in [0, 1] along start -> end for a moving/rotating
+// counter against polygon. Uses convex hull expanded by the exact rotational arc sagitta
+// r * (1 - cos(alpha / 2)) as a conservative culling bound, subdividing left-first.
+function findEarliestContact(start, end, length, width, polygon) {
+  const deltaDeg = normalizeAngle(end.rotation - start.rotation + 180) - 180;
+  const deltaRad = Math.abs(deltaDeg) * Math.PI / 180;
+  const radius = Math.hypot(length / 2, width / 2);
+  const travel = Math.hypot(end.x - start.x, end.y - start.y) + radius * deltaRad;
+
+  function mayContact(t0, t1, foot0, foot1) {
+    const hull = convexHull([...foot0, ...foot1]);
+    const alpha = deltaRad * (t1 - t0);
+    if (hull.length < 3) {
+      const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
+      return sagitta <= EPSILON
+        ? polygonsOverlapInterior(foot0, polygon) || polygonsOverlapInterior(foot1, polygon)
+        : polygonsWithinDistance(foot0, polygon, sagitta) || polygonsWithinDistance(foot1, polygon, sagitta);
+    }
+    if (alpha <= EPSILON) return polygonsOverlapInterior(hull, polygon);
+    const sagitta = radius * (1 - Math.cos(alpha / 2));
+    return polygonsWithinDistance(hull, polygon, sagitta);
+  }
+
+  function search(t0, t1, foot0, foot1, depth) {
+    if (!mayContact(t0, t1, foot0, foot1)) return null;
+    const span = t1 - t0;
+    const alpha = deltaRad * span;
+    const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
+    if (depth >= 18 || (travel * span <= 1e-4 && sagitta <= 1e-7)) {
+      if (polygonsOverlapInterior(foot0, polygon)) return t0;
+      const mid = (t0 + t1) / 2;
+      const footMid = counterCorners(interpolatePose(start, end, mid), length, width);
+      if (polygonsOverlapInterior(footMid, polygon)) return mid;
+      if (polygonsOverlapInterior(foot1, polygon)) return t1;
+      if (alpha <= EPSILON) return mid;
+      return null;
+    }
+    const mid = (t0 + t1) / 2;
+    const footMid = counterCorners(interpolatePose(start, end, mid), length, width);
+    const left = search(t0, mid, foot0, footMid, depth + 1);
+    if (left !== null) return left;
+    return search(mid, t1, footMid, foot1, depth + 1);
+  }
+
+  const footStart = counterCorners(start, length, width);
+  if (polygonsOverlapInterior(footStart, polygon)) return 0;
+  const footEnd = counterCorners(end, length, width);
+  return search(0, 1, footStart, footEnd, 0);
+}
+
+export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.05 } = {}, regions = []) {
+  if (!Array.isArray(path) || path.length === 0) throw new RangeError("Movement path requires at least one pose.");
+  if (!Array.isArray(regions)) throw new RangeError("Regions must be an array.");
+  finite(length, "Length", { min: Number.EPSILON });
+  finite(width, "Width", { min: Number.EPSILON });
+  finite(step, "Sample step", { min: Number.EPSILON });
+
+  const poses = path.map((pose, index) => validPose(pose, `Path pose ${index}`));
+  const samples = [poses[0]];
+  for (let index = 1; index < poses.length; index++) {
+    samples.push(...sweptPoses(poses[index - 1], poses[index], step).slice(1));
+  }
+  const footprints = samples.map(pose => counterCorners(pose, length, width));
+
+  const contacts = [];
+  for (let regionIndex = 0; regionIndex < regions.length; regionIndex++) {
+    const region = regions[regionIndex];
+    if (!region || typeof region !== "object") throw new RangeError(`Terrain region ${regionIndex} must be an object.`);
+    const kind = choice(region.kind, TERRAIN_REGION_KINDS, "terrain region kind");
+    const polygon = regionPolygon(region);
+
+    const startHit = polygonsOverlapInterior(footprints[0], polygon);
+    const startedInside = startHit;
+    let endedInside = startHit;
+    let contactAfterStart = false;
+    let firstContactIndex = startHit ? 0 : -1;
+    let firstContactPose = startHit ? samples[0] : null;
+    let entries = 0;
+    let previousHit = startHit;
+
+    for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
+      const endHit = polygonsOverlapInterior(footprints[sampleIndex], polygon);
+      if (endHit) contactAfterStart = true;
+      if (sampleIndex === footprints.length - 1) endedInside = endHit;
+      if (!previousHit) {
+        const earliestT = findEarliestContact(samples[sampleIndex - 1], samples[sampleIndex], length, width, polygon);
+        if (earliestT !== null) {
+          contactAfterStart = true;
+          entries++;
+          if (firstContactIndex === -1) {
+            firstContactIndex = (sampleIndex - 1) + earliestT;
+            firstContactPose = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT);
+          }
+        }
+      } else if (!endHit && !contactAfterStart) {
+        const afterStart = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], 1e-4);
+        if (findEarliestContact(afterStart, samples[sampleIndex], length, width, polygon) !== null) {
+          contactAfterStart = true;
+        }
+      }
+      previousHit = endHit;
+    }
+
+    if (firstContactIndex !== -1) {
+      contacts.push({
+        id: region.id ?? `region-${regionIndex}`,
+        kind,
+        region,
+        regionIndex,
+        startedInside,
+        endedInside,
+        contactAfterStart,
+        entered: entries > 0,
+        entries,
+        firstContactIndex,
+        firstContactPose
+      });
+    }
+  }
+
+  contacts.sort((a, b) => a.firstContactIndex - b.firstContactIndex || a.regionIndex - b.regionIndex);
+  return contacts.map(({ regionIndex, ...contact }) => contact);
+}
+
+// Classic p. 22: debris and obstacles inflict 1d6 - 3 per tire (1-3 => 0 damage).
+export function debrisTireDamage(roll) {
+  die(roll);
+  return Math.max(0, roll - 3);
+}
+
+// Classic p. 22: once-per-phase debris contact; starting a phase on debris does not re-trigger.
+export function debrisContactResult({ tireRolls = [], startedOnDebris = false, alreadyTriggeredThisPhase = false } = {}) {
+  if (!Array.isArray(tireRolls)) throw new RangeError("Tire rolls must be an array.");
+  if (startedOnDebris || alreadyTriggeredThisPhase) {
+    return { triggered: false, hazard: 0, tireDamage: [] };
+  }
+  return {
+    triggered: true,
+    hazard: 1,
+    tireDamage: tireRolls.map(debrisTireDamage)
+  };
+}
+
+// Classic p. 23: obstacles use debris-style tire damage with a D3 hazard and allow multiple obstacles per phase.
+export function obstacleContactResult({ tireRolls = [], startedOnObstacle = false } = {}) {
+  if (!Array.isArray(tireRolls)) throw new RangeError("Tire rolls must be an array.");
+  if (startedOnObstacle) {
+    return { triggered: false, hazard: 0, tireDamage: [] };
+  }
+  return {
+    triggered: true,
+    hazard: 3,
+    tireDamage: tireRolls.map(debrisTireDamage)
+  };
+}
+
+// Classic pp. 22-23: debris (10+ phase damage) vs obstacle (20+ damage, whole wheel lost, or metal armor lost).
+export function debrisOrObstacleGenerated({ phaseDamage = 0, wholeWheelLost = false, metalArmorLost = 0, hitLocation = "rear" } = {}) {
+  nonnegative(phaseDamage, "Phase damage");
+  nonnegative(metalArmorLost, "Metal armor lost");
+  choice(hitLocation, HIT_LOCATIONS, "hit location");
+
+  const placement = hitLocation === "top" || hitLocation === "underbody" ? "rear" : hitLocation;
+  const obstacleTriggers = [];
+  if (wholeWheelLost) obstacleTriggers.push("whole-wheel-lost");
+  if (phaseDamage >= 20) obstacleTriggers.push("damage-20+");
+  if (metalArmorLost >= 1) obstacleTriggers.push("metal-armor-lost");
+
+  if (obstacleTriggers.length > 0) {
+    return { kind: "obstacle", placement, triggers: obstacleTriggers };
+  }
+  if (phaseDamage >= 10) {
+    return { kind: "debris", placement, triggers: ["damage-10+"] };
+  }
+  return { kind: null, placement: null, triggers: [] };
+}
+
+// Classic p. 22: fixed objects inflict damage equal to damage taken, capped at remaining DP.
+export function fixedObstacleImpact({ collisionType, incomingDamage, objectDp, postBreachSpeed = null }) {
+  choice(collisionType, ["head-on", "sideswipe"], "fixed-obstacle collision type");
+  nonnegative(incomingDamage, "Incoming damage");
+  finite(objectDp, "Object DP", { min: 1 });
+  if (postBreachSpeed !== null) nonnegative(postBreachSpeed, "Post-breach speed");
+
+  const objectDamage = Math.min(incomingDamage, objectDp);
+  const destroyed = incomingDamage >= objectDp;
+  const remainingDp = Math.max(0, objectDp - objectDamage);
+  const stopped = collisionType === "head-on" && !destroyed;
+  const newSpeed = stopped ? 0 : collisionType === "head-on" ? postBreachSpeed : null;
+  return {
+    collisionType,
+    vehicleDamage: objectDamage,
+    objectDamage,
+    remainingDp,
+    destroyed,
+    stopped,
+    newSpeed
+  };
+}
+
+// Classic p. 24: ditch crossing by width and speed. Uncovered 2-4 ft speed gaps
+// (20 <= speed < 25 and 40 < speed < 45, e.g. 20, 22.5, 42.5 mph) return adjudicate.
+export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
+  finite(widthFeet, "Ditch width", { min: Number.EPSILON });
+  nonnegative(speed, "Speed");
+
+  if (widthFeet > 4) {
+    return {
+      outcome: hasRamp ? "jump-required" : "requires-ramp-or-traverse",
+      hazard: 0,
+      impactSpeed: 0,
+      stopped: false,
+      requiresRamp: !hasRamp
+    };
+  }
+  if (widthFeet < 2) {
+    return {
+      outcome: "cross",
+      hazard: speed <= 20 ? 3 : 1,
+      impactSpeed: 0,
+      stopped: false,
+      requiresRamp: false
+    };
+  }
+  if (speed < 20) {
+    return {
+      outcome: "fall-in",
+      hazard: 0,
+      impactSpeed: speed,
+      stopped: true,
+      requiresRamp: false
+    };
+  }
+  if (speed < 25 || (speed > 40 && speed < 45)) {
+    return {
+      outcome: "adjudicate",
+      hazard: 0,
+      impactSpeed: null,
+      stopped: false,
+      requiresRamp: false
+    };
+  }
+  return {
+    outcome: "cross",
+    hazard: speed <= 40 ? 3 : 1,
+    impactSpeed: 0,
+    stopped: false,
+    requiresRamp: false
+  };
+}
+
+// Classic p. 24: water depth limits, deceleration, standing-water hazard, and maneuver difficulty cap.
+// Non-half-foot effective depths are unstated in the printed text and surface adjudicateSpeedLoss.
+export function waterTravelResult({ depthFeet, suspension = "standard" }) {
+  nonnegative(depthFeet, "Water depth");
+  choice(suspension, SUSPENSION_KINDS, "suspension");
+
+  const maxDepthFeet = suspension === "offroad" ? 3 : 1.5;
+  const stalled = depthFeet > maxDepthFeet;
+  const effectiveDepthFeet = suspension === "offroad" ? Math.max(0, depthFeet - 1.5) : depthFeet;
+  const halfFeet = effectiveDepthFeet * 2;
+  const isHalfFootIncrement = Math.abs(halfFeet - Math.round(halfFeet)) <= EPSILON;
+  const speedLossPerTurn = isHalfFootIncrement ? Math.round(halfFeet) * 5 : null;
+  return {
+    depthFeet,
+    maxDepthFeet,
+    stalled,
+    plantDamaged: false,
+    hazard: depthFeet > 0.5 ? 2 : 0,
+    speedLossPerTurn,
+    adjudicateSpeedLoss: !isHalfFootIncrement,
+    maxManeuverDifficulty: depthFeet > 0 ? 3 : Infinity,
+    maneuverDifficultyModifier: 0
+  };
+}
+
+export function waterManeuverAllowed(baseDifficulty, depthFeet) {
+  nonnegative(baseDifficulty, "Maneuver difficulty");
+  nonnegative(depthFeet, "Water depth");
+  return depthFeet <= 0 || baseDifficulty <= 3;
+}
+
+// Classic p. 24: tires deeper than 1 ft cannot be targeted; above 0.5 ft take -2 to hit.
+export function submergedTireTargeting(depthFeet) {
+  nonnegative(depthFeet, "Water depth");
+  if (depthFeet > 1) return { targetable: false, toHitModifier: null };
+  if (depthFeet > 0.5) return { targetable: true, toHitModifier: -2 };
+  return { targetable: true, toHitModifier: 0 };
+}
+
+// Classic p. 24: oil/burning oil ineffective in water; mines and spikes remain active and hidden.
+export function waterDroppedWeaponEffect(kind, depthFeet) {
+  choice(kind, WATER_DROPPED_WEAPONS, "dropped weapon");
+  nonnegative(depthFeet, "Water depth");
+  if (depthFeet <= 0) return { inWater: false, effective: true, hidden: false, dispersed: false };
+  if (kind === "oil") return { inWater: true, effective: false, hidden: false, dispersed: false };
+  if (kind === "burningOil") return { inWater: true, effective: false, hidden: false, dispersed: true };
+  return { inWater: true, effective: true, hidden: true, dispersed: false };
+}
+
+export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "standard", debrisTriggeredThisPhase = false } = {}) {
+  if (!Array.isArray(contacts)) throw new RangeError("Contacts must be an array.");
+  nonnegative(speed, "Speed");
+  choice(suspension, SUSPENSION_KINDS, "suspension");
+
+  const enteredNewDebris = contacts.some(
+    contact => contact.kind === "debris" && contact.entered && !contact.startedInside
+  );
+  const debrisTriggered = !debrisTriggeredThisPhase && enteredNewDebris;
+
+  const obstaclesEntered = contacts.filter(contact => contact.kind === "obstacle" && contact.entered);
+  const waterContacts = contacts
+    .filter(contact => contact.kind === "water" && (contact.entered || contact.contactAfterStart || contact.endedInside))
+    .map(contact => ({
+      id: contact.id,
+      entered: contact.entered,
+      endedInside: contact.endedInside,
+      effect: waterTravelResult({ depthFeet: contact.region?.depthFeet ?? 0, suspension })
+    }));
+  const ditchContacts = contacts
+    .filter(contact => contact.kind === "ditch" && contact.entered)
+    .map(contact => ({
+      id: contact.id,
+      effect: ditchCrossingResult({
+        widthFeet: contact.region?.widthFeet,
+        speed,
+        hasRamp: Boolean(contact.region?.hasRamp)
+      })
+    }));
+  const rubbleBlocked = contacts.some(
+    contact => contact.kind === "rubble" && (contact.entered || contact.contactAfterStart || contact.endedInside)
+  );
+  const fixedObstaclesContacted = contacts.filter(
+    contact => contact.kind === "fixedObstacle" && (contact.entered || contact.contactAfterStart)
+  );
+  const endingSurfaces = contacts.filter(
+    contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
+  );
+
+  return {
+    debrisTriggered,
+    debrisHazard: debrisTriggered ? 1 : 0,
+    obstaclesEntered: obstaclesEntered.map(contact => ({ id: contact.id, hazard: 3, entries: contact.entries })),
+    waterContacts,
+    ditchContacts,
+    rubbleBlocked,
+    fixedObstaclesContacted: fixedObstaclesContacted.map(contact => ({
+      id: contact.id,
+      dp: contact.region?.dp ?? null,
+      entered: contact.entered,
+      startedInside: contact.startedInside,
+      endedInside: contact.endedInside
+    })),
+    endingSurface: endingSurfaces.length > 0 ? endingSurfaces[endingSurfaces.length - 1].kind : null
+  };
+}

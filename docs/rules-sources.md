@@ -1,5 +1,51 @@
 # Rule sources and provenance
 
+## Terrain-region detection and water/ditch/debris/obstacle rules, December 14, 2026
+
+A bounded pure-rules slice in `module/rules/terrain.mjs` (tested in
+`tests/terrain.test.mjs`) implements selected Classic (2014) mechanics from
+printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`:
+
+- Swept terrain-region contact detection (`detectTerrainRegions`,
+  `polygonsOverlapInterior`, `polygonsIntersect`, `pointInPolygon`,
+  `regionPolygon`) across rectangles, oriented boxes and simple convex or
+  concave polygons, using positive-area interior overlap, conservative
+  swept-interval subdivision (accounting for both translation and rotational
+  arc sagitta) and earliest-contact ordering.
+- Debris and loose-obstacle contact/generation (pp. 22–23): `1d6 - 3` tire
+  damage floored at zero, D1 once-per-phase debris cap (no re-trigger when
+  starting on debris), D3 per distinct obstacle entered, 10+ phase damage for
+  debris versus 20+ damage / whole-wheel loss / metal-armor loss for obstacles,
+  and rear placement for top/underbody hits.
+- Fixed-obstacle impact (p. 22): reciprocal damage capped at remaining object
+  DP, stopping on unbroken head-on contact and continuing at supplied
+  post-breach speed or sliding on unbroken sideswipes.
+- Ditch crossing (p. 24): `< 2 ft` (D3 at `<= 20 mph`, D1 above), `2–4 ft`
+  (fall-in below 20 mph, D3 at `25–40 mph`, D1 at `45+ mph`), and `> 4 ft`
+  ramp/traverse warning. Uncovered speed intervals on a 2–4 ft ditch
+  (`20 <= speed < 25` and `40 < speed < 45`, e.g. 20, 22.5 and 42.5 mph) are
+  left unstated by p. 24 and return `outcome: "adjudicate"` rather than a
+  fabricated result.
+- Water travel, submerged tire targeting and dropped weapons in water (p. 24):
+  1.5 ft / 3 ft off-road suspension depth limits with non-damaging stall beyond
+  the limit, D2 hazard above 0.5 ft, 5 mph per half-foot speed loss per turn
+  (counting only depth above 1.5 ft for off-road suspension), D3 maneuver cap
+  with no added maneuver difficulty, `-2` tire targeting above 0.5 ft and no
+  tire targeting above 1 ft, and ineffective/dispersed oil versus hidden
+  mines/spikes. Non-half-foot effective depths return `speedLossPerTurn: null`
+  with `adjudicateSpeedLoss: true` rather than selecting an unstated rounding
+  policy.
+- Rubble vehicle-entry blocking (p. 37) surfaced in `evaluateTerrainContacts`.
+
+Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
+including repeat re-entry to the same obstacle, concurrent damage aggregation,
+non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
+(`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
+Foundry scene-region adapters, gameplay command wiring in
+`module/services/gameplay.mjs`, scene/sheet controls and live Foundry v14
+verification remain deferred to subsequent slices under issue #13.
+
 ## Collision geometry and conforming movement helpers
 
 The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter
@@ -709,8 +755,10 @@ Bank direction is explicitly GM-set relative to the vehicle: inward bends and
 outward drifts receive the reductions. Steep-bank adjustments use two difficulty
 steps. Off-road changes replace the prior terrain adjustment rather than stacking
 it, and survive design recalculation and tire service. A reversed trike's capped
-radial bonus is not removed twice. Terrain detection, water, ditches
-and obstacle contact remain separate outstanding workflows.
+radial bonus is not removed twice. Pure deterministic terrain-region detection
+and water/ditch/debris/obstacle rules are now recorded in the December 14, 2026
+entry above; Foundry scene-region integration, command wiring and UI remain
+separate outstanding workflows.
 
 The p. 23 ordinary-car off-road wear procedure now runs at encounter start and
 subsequent turn beginnings above 10 mph, adding one check beyond each further
