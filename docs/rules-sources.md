@@ -1,5 +1,39 @@
 # Rule sources and provenance
 
+## Collision geometry and conforming movement helpers
+
+The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter
+geometry (`module/rules/geometry.mjs`, tabletop inches, north at rotation zero,
+clockwise-positive angles) to support Classic 2014 vehicle-to-vehicle collision
+categories (`head-on`, `rear-end`, `t-bone`, `sideswipe`, including
+opposite-direction sideswipes and physical contact facings distinct from
+travel-leading ends; Classic pp. 18–21, matching the collision-type contract in
+`module/rules/collision.mjs`).
+
+The following behaviors are deterministic implementation-level geometric
+conventions rather than printed publisher formulas:
+
+- **Contact & swept detection**: oriented bounding-box SAT contact with
+  order-invariant canonical half-plane axis tie-breaking, symmetric
+  clipped-polygon contact-point averaging, exact continuous SAT for
+  non-rotating sweeps, and directional conservative interval advancement with a
+  sampled tail fallback for rotating sweeps.
+- **Impact face & classification**: normalized local-extent face mapping
+  (`front`, `right`, `rear`, `left`) with outward-normal corner tie-breaking
+  and leading/trailing end selection from resolved travel headings (honoring
+  explicit heading overrides as well as negative reverse speeds).
+- **Conforming separation & deflection**: minimum-translation-vector overlap
+  separation (`shareA` defaulting to keep a stationary target fixed and split
+  equally when both move, plus optional `clearance`), optional caller-supplied
+  `pushDistance`, `followThrough`, and `deflectionAngle` with a non-overlapping
+  post-condition guard, and original-pose T-bone lever-arm / yaw-direction sign
+  reporting.
+
+No new source-approved collision damage, speed-table, or involuntary-spin
+formula is introduced. Wiring these helpers into `module/services/gameplay.mjs`,
+fixed-object/barrier and chained-collision geometry, sheet/canvas previews, and
+live Foundry v14 verification remain open under Issue #22.
+
 ## Selected existing vehicle-component values
 
 The [bounded component contract](vehicle-component-values-contract.md) and frozen

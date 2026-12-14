@@ -508,3 +508,34 @@ test("conformCollisionPoses computes T-bone leverArm and yawDirection from origi
   assert.equal(cleared.contact.contact, false);
   assert.equal(shiftedShare.contact.contact, false);
 });
+
+test("exact corner contact resolves equal SAT axes and conforming push independently of argument order", () => {
+  const carA = { x: 0, y: 0, rotation: 0 };
+  const carB = { x: 0.75, y: -0.75, rotation: 90 };
+
+  const contactAB = obbContact(carA, carB);
+  const contactBA = obbContact(carB, carA);
+  assert.equal(contactAB.contact, true);
+  assert.equal(contactBA.contact, true);
+  approx(contactAB.normal.x, -contactBA.normal.x, 1e-12);
+  approx(contactAB.normal.y, -contactBA.normal.y, 1e-12);
+
+  const classAB = classifyCollision(carA, carB, { speedA: 40, speedB: 20 });
+  const classBA = classifyCollision(carB, carA, { speedA: 20, speedB: 40 });
+  assert.equal(classAB.type, classBA.type);
+  assert.equal(classAB.faceA, classBA.faceB);
+  assert.equal(classAB.faceB, classBA.faceA);
+  assert.equal(classAB.rammer, "A");
+  assert.equal(classBA.rammer, "B");
+
+  const conformAB = conformCollisionPoses(carA, carB, { speedA: 40, speedB: 20, pushDistance: 0.5 });
+  const conformBA = conformCollisionPoses(carB, carA, { speedA: 20, speedB: 40, pushDistance: 0.5 });
+  assert.equal(conformAB.deflection.pushed, "B");
+  assert.equal(conformBA.deflection.pushed, "A");
+  approx(conformAB.deflection.axis.x, conformBA.deflection.axis.x, 1e-12);
+  approx(conformAB.deflection.axis.y, conformBA.deflection.axis.y, 1e-12);
+  approx(conformAB.poseA.x, conformBA.poseB.x, 1e-12);
+  approx(conformAB.poseA.y, conformBA.poseB.y, 1e-12);
+  approx(conformAB.poseB.x, conformBA.poseA.x, 1e-12);
+  approx(conformAB.poseB.y, conformBA.poseA.y, 1e-12);
+});

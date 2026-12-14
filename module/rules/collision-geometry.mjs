@@ -106,6 +106,17 @@ function estimateContactPoint(first, second) {
   return { x: (onA.x + onB.x) / 2, y: (onA.y + onB.y) / 2 };
 }
 
+function canonicalAxis(axis) {
+  return axis.x > 1e-12 || (Math.abs(axis.x) <= 1e-12 && axis.y >= 0)
+    ? { x: axis.x, y: axis.y }
+    : { x: -axis.x, y: -axis.y };
+}
+
+function axisBefore(a, b) {
+  if (Math.abs(a.x - b.x) > 1e-12) return a.x < b.x;
+  return a.y < b.y - 1e-12;
+}
+
 /**
  * Oriented bounding-box contact test using the Separating Axis Theorem.
  * Returns contact status, penetration depth, unit normal (from first toward second),
@@ -122,12 +133,14 @@ export function obbContact(firstInput, secondInput, { epsilon = EPSILON } = {}) 
   const centerDelta = sub(second.pose, first.pose);
 
   let minOverlap = Infinity;
+  let bestCanon = null;
   let bestAxis = null;
 
-  for (const axis of [fA, rA, fB, rB]) {
-    const extentA = (first.length / 2) * Math.abs(dot(axis, fA)) + (first.width / 2) * Math.abs(dot(axis, rA));
-    const extentB = (second.length / 2) * Math.abs(dot(axis, fB)) + (second.width / 2) * Math.abs(dot(axis, rB));
-    const signedDist = dot(centerDelta, axis);
+  for (const rawAxis of [fA, rA, fB, rB]) {
+    const canon = canonicalAxis(rawAxis);
+    const extentA = (first.length / 2) * Math.abs(dot(canon, fA)) + (first.width / 2) * Math.abs(dot(canon, rA));
+    const extentB = (second.length / 2) * Math.abs(dot(canon, fB)) + (second.width / 2) * Math.abs(dot(canon, rB));
+    const signedDist = dot(centerDelta, canon);
     const overlap = extentA + extentB - Math.abs(signedDist);
     if (overlap < -epsilon) {
       return {
@@ -140,9 +153,13 @@ export function obbContact(firstInput, secondInput, { epsilon = EPSILON } = {}) 
         contactPoint: null
       };
     }
-    if (overlap < minOverlap) {
+    if (
+      overlap < minOverlap - 1e-12 ||
+      (Math.abs(overlap - minOverlap) <= 1e-12 && (!bestCanon || axisBefore(canon, bestCanon)))
+    ) {
       minOverlap = overlap;
-      bestAxis = signedDist < 0 ? scale(axis, -1) : axis;
+      bestCanon = canon;
+      bestAxis = signedDist < -1e-12 ? scale(canon, -1) : canon;
     }
   }
 
