@@ -102,6 +102,7 @@ test("moving-vehicle grenade throws contribute velocity to relative range, modif
   assert.deepEqual(vehicleVelocityVector(90,30),{x:3,y:0,distance:3});
   assert.deepEqual(vehicleVelocityVector(0,-10),{x:0,y:1,distance:-1});
   assert.deepEqual(vehicleVelocityVector(0,20,2),{x:0,y:-0.8,distance:0.8});
+  assert.equal(Object.is(vehicleVelocityVector(0,-10,0).distance,0),true);
 
   const stationary=vehicleGrenadeThrow({x:0,y:0},{x:0.25,y:0},{rotation:0,speed:0});
   assert.equal(stationary.moving,false);
@@ -215,6 +216,9 @@ test("in-flight solid-object history tracks obstacles across flight phases and r
   const mixedResolved=resolveGrenadeFlightHistory(origin,target,mixedHistory,{distanceDie:1,fuse:"timer"});
   assert.equal(mixedResolved.impact.id,"near-wall");
   assert.deepEqual(mixedResolved.crossedIds,["near-wall","car-1"]);
+  assert.ok(mixedResolved.coverOrigin);
+  assert.throws(()=>resolveGrenadeFlightHistory(origin,target,[{id:"bad",point:{x:1,y:0},normal:{x:-1,y:0},fraction:NaN,stamp:1}]),/Impact fraction/);
+  assert.throws(()=>resolveGrenadeFlightHistory(origin,target,[{id:"bad",point:{x:1,y:0},normal:{x:-1,y:0},fraction:0.2,stamp:NaN}]),/Impact stamp/);
 
   // Empty history leaves target landing unchanged.
   const clear=resolveGrenadeFlightHistory(origin,target,[]);
@@ -266,6 +270,22 @@ test("unexploded grenade retrieval validates reach, obstacles, action cost and f
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{carryRemaining:0}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{carryRemaining:-1}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,status:"flying"},{turn:2,phase:2}).allowed,false);
+  // Real in-flight encounter grenade records omit position until landing.
+  const flyingNoPos=evaluateGrenadeRetrieval({x:1,y:1},{status:"flying",type:"fragmentation",fuse:"timer",detonatesAt:14},{turn:2,phase:2});
+  assert.equal(flyingNoPos.allowed,false);
+  assert.deepEqual(flyingNoPos.reach,{distance:null,maxReach:0.25,withinReach:false,blockedBy:null});
+  // Zero-distance wall bounce (distanceDie === 1) uses coverOrigin so thrower side is unobstructed while far side stays blocked.
+  const wallSeg=[{id:"wall-face",kind:"wall",a:{x:1.25,y:0},b:{x:1.25,y:2}}];
+  const wallHit=recordGrenadeFlightObstacles([],{stamp:3,origin:{x:0,y:1},target:{x:3,y:1},activatedAt:0,landsAt:5,segments:wallSeg});
+  const wallRest=resolveGrenadeFlightHistory({x:0,y:1},{x:3,y:1},wallHit.history,{distanceDie:1,fuse:"timer"});
+  assert.equal(wallRest.impacted,true);
+  assert.deepEqual(wallRest.position,{x:1.25,y:1});
+  assert.ok(wallRest.coverOrigin);
+  const restingGrenade={status:"landed",type:"fragmentation",fuse:"timer",position:wallRest.position,coverOrigin:wallRest.coverOrigin,detonatesAt:14};
+  assert.equal(evaluateGrenadeRetrieval({x:1,y:1},restingGrenade,{turn:2,phase:2},{segments:wallSeg}).allowed,true);
+  const farSide=evaluateGrenadeRetrieval({x:1.5,y:1},restingGrenade,{turn:2,phase:2},{segments:wallSeg});
+  assert.equal(farSide.allowed,false);
+  assert.equal(farSide.reach.blockedBy,"wall-face");
   const impactRetrieval=evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,fuse:"impact"},{turn:2,phase:2});
   assert.equal(impactRetrieval.allowed,false);
   assert.equal(impactRetrieval.safe,false);
