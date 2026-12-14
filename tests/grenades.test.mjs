@@ -109,6 +109,12 @@ test("moving-vehicle grenade throws contribute velocity to relative range, modif
   assert.deepEqual(stationary.modifiers,{range:4,vehicle:0});
   assert.equal(stationary.inRange,true);
 
+  // Mid-range [1", 4") returns positive 0 (not -0) for range modifier.
+  const midRange=vehicleGrenadeThrow({x:0,y:0},{x:0,y:-4},{rotation:0,speed:20});
+  assert.equal(midRange.relativeRange,2);
+  assert.equal(Object.is(midRange.modifiers.range,0),true);
+  assert.deepEqual(midRange.modifiers,{range:0,vehicle:-2});
+
   const forward=vehicleGrenadeThrow({x:0,y:0},{x:0,y:-6},{rotation:0,speed:20});
   assert.equal(forward.moving,true);
   assert.deepEqual(forward.velocity,{x:0,y:-2});
@@ -204,6 +210,12 @@ test("in-flight solid-object history tracks obstacles across flight phases and r
   assert.equal(clampedBounce.bounced,true);
   assert.deepEqual(clampedBounce.position,{x:0,y:0});
 
+  // Mixing per-phase history (stamp 2, fraction 0.3) with fullPath static terrain (stamp 5, fraction 0.1) picks the nearer wall first.
+  const mixedHistory=recordGrenadeFlightObstacles(phase2.history,{stamp:5,origin,target,segments:[{id:"near-wall",kind:"wall",a:{x:0.5,y:-1},b:{x:0.5,y:1}}],fullPath:true}).history;
+  const mixedResolved=resolveGrenadeFlightHistory(origin,target,mixedHistory,{distanceDie:1,fuse:"timer"});
+  assert.equal(mixedResolved.impact.id,"near-wall");
+  assert.deepEqual(mixedResolved.crossedIds,["near-wall","car-1"]);
+
   // Empty history leaves target landing unchanged.
   const clear=resolveGrenadeFlightHistory(origin,target,[]);
   assert.deepEqual(clear,{impacted:false,impact:null,position:{x:5,y:0},bounced:false,crossedIds:[]});
@@ -252,7 +264,11 @@ test("unexploded grenade retrieval validates reach, obstacles, action cost and f
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{controlsReady:false}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{firingActionUsed:true}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{carryRemaining:0}).allowed,false);
+  assert.equal(evaluateGrenadeRetrieval({x:1,y:1},safeGrenade,{turn:2,phase:2},{carryRemaining:-1}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,status:"flying"},{turn:2,phase:2}).allowed,false);
-  assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,fuse:"impact"},{turn:2,phase:2}).allowed,false);
+  const impactRetrieval=evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,fuse:"impact"},{turn:2,phase:2});
+  assert.equal(impactRetrieval.allowed,false);
+  assert.equal(impactRetrieval.safe,false);
+  assert.equal(impactRetrieval.risk,"impact-fuse");
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,detonatesAt:6},{turn:2,phase:2}).allowed,false);
 });

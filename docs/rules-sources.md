@@ -1961,7 +1961,7 @@ distinguished below:
   (`1d6 - 1` quarter-inch squares), and impact-fuse detonation at contact.
   Partitioning flight into `(0, 1]` phase sub-segments, deduplicating
   multi-edge hits per obstacle ID within a phase, selecting the earliest
-  `(stamp, fraction)` entry, and clamping reflected endpoints behind the
+  `(fraction, stamp)` entry, and clamping reflected endpoints behind the
   thrower to `origin` (matching `module/services/grenades.mjs` and the
   behind-the-thrower restriction recorded above) are explicit implementation
   conventions.
