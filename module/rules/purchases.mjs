@@ -108,8 +108,12 @@ function hasDestroyedDurability(item) {
 
 export function accessoryDesignKey(item,design=null) {
   const data=item.system??item,kind=data.kind??"accessory";
-  if(kind==="wheelguard")return JSON.stringify([kind,data.guardCorner??"",data.armorType||design?.armorType||"plastic",data.guardArmor?.max??0,data.guardMetal?.max??0]);
-  if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType??"plastic")]);
+  if(kind==="wheelguard") {
+    const guardPlastic=data.guardArmor?.max??0,guardMetal=data.guardMetal?.max??0;
+    const guardMaterial=guardPlastic===0&&guardMetal>0?"metal":(data.armorType||design?.armorType||"plastic");
+    return JSON.stringify([kind,data.guardCorner??"",guardMaterial,guardPlastic,guardMetal]);
+  }
+  if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
   if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
@@ -170,8 +174,9 @@ export function assertOriginalProfile(design,profile) {
   return record;
 }
 
-export function installationProcedure(target) {
+function resolveInstallationProcedure(target) {
   if(!target||typeof target!=="object")throw new Error("Choose a supported modification target.");
+  if(target.system?.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   if(target.category==="armor"||target.kind==="armor")return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:3};
   if(target.type==="weapon") {
     return {difficulty:serviceDifficulty({action:"repair",type:"weapon",kind:target.system?.kind,repairClass:target.system?.repairClass}),batchSize:1};
@@ -179,31 +184,38 @@ export function installationProcedure(target) {
   if(target.type==="component") {
     const data=target.system??{},kind=data.kind??"accessory";
     if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
-    if(data.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
     if(TRIVIAL_INSTALL_KINDS.includes(kind))return {difficulty:"trivial",batchSize:1};
     if(ARMOR_ACCESSORY_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:1};
     if(HARD_INSTALL_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",type:"component",kind,repairClass:data.repairClass}),batchSize:1};
-    throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
+    return null;
   }
   throw new Error("Choose a supported modification target.");
 }
 
-export function armorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalArmor=null,originalProfile=null,armorType=design?.armorType??"plastic"}) {
+export function installationProcedure(target) {
+  const procedure=resolveInstallationProcedure(target);
+  if(!procedure)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
+  return procedure;
+}
+
+export function armorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalArmor=null,originalProfile=null,armorType}) {
   if(originalProfile)assertOriginalProfile(design,originalProfile);
   const body=choice(design.body,Object.keys(BODIES),"body");
   choice(facing,FACINGS,"armor facing");
   choice(layer,["plastic","metal"],"armor layer");
-  choice(armorType,Object.keys(ARMOR),"armor type");
+  const resolvedArmorType=layer==="metal"
+    ?(armorType===undefined?"metal":choice(armorType,["metal"],"armor type"))
+    :choice(armorType??design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   if(body.startsWith("cycle")&&!["front","rear"].includes(facing))throw new Error("Cycles use front and rear armor facings only.");
-  if(layer==="plastic"&&armorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
+  if(layer==="plastic"&&resolvedArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
   const [,,,,,armorCost,armorWeight]=BODIES[body];
-  const [costFactor,weightFactor]=ARMOR[armorType];
-  const unitCost=layer==="metal"?armorCost*2.5:armorCost*costFactor;
-  const unitWeight=layer==="metal"?armorWeight*5:armorWeight*weightFactor;
+  const [costFactor,weightFactor]=layer==="metal"?[2.5,5]:ARMOR[resolvedArmorType];
+  const unitCost=armorCost*costFactor;
+  const unitWeight=armorWeight*weightFactor;
   const plan=originalArmor??originalProfile?.armor??null;
-  const materialMatches=!plan||layer==="metal"||plan.armorType===armorType;
+  const materialMatches=!plan||layer==="metal"||plan.armorType===resolvedArmorType;
   const originalPoints=plan&&materialMatches?(plan.facings?.[facing]?.[layer]??0):0;
   const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
   const retrofitPoints=points-originalSlotPoints;
@@ -215,7 +227,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
     category:"armor",
     facing,
     layer,
-    armorType,
+    armorType:resolvedArmorType,
     points,
     originalSlotPoints,
     retrofitPoints,
@@ -261,6 +273,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   const [costFactor,weightFactor]=ARMOR[armorType];
   let base=0,weight=nonnegative(data.weight??0,"Accessory weight"),originalMatch=false;
   if(kind==="ramplate") {
+    if(cycle)throw new Error("Cycles cannot carry a reinforced ram face.");
     if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
@@ -268,8 +281,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
   } else if(AERO_KINDS.includes(kind)) {
+    if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
-    const aeroFactors=data.aeroMetal?[2.5,5]:ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")];
+    const aeroFactors=data.aeroMetal?[2.5,5]:ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
     base=roundCurrency(25*armorCost*aeroFactors[0]);
     weight=roundCurrency(10*armorWeight*aeroFactors[1]);
   } else if(kind==="wheelguard") {
@@ -320,13 +334,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     originalMatch=installedCount<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
-  let installDifficulty=null,batchSize=null,installSupported=false;
-  try {
-    const procedure=installationProcedure(item);
-    installDifficulty=procedure.difficulty;batchSize=procedure.batchSize;installSupported=true;
-  } catch {
-    installDifficulty=null;batchSize=null;installSupported=false;
-  }
+  const procedure=resolveInstallationProcedure(item);
+  const installDifficulty=procedure?.difficulty??null,batchSize=procedure?.batchSize??null,installSupported=Boolean(procedure);
   return {
     category:"accessory",
     kind,
@@ -345,6 +354,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
 export function createPaidModificationStock(quote,item=null) {
   if(!quote||typeof quote!=="object")throw new Error("Provide a valid modification quote.");
   if(quote.category==="armor") {
+    choice(quote.facing,FACINGS,"armor facing");
+    choice(quote.layer,["plastic","metal"],"armor layer");
+    finite(quote.points,"Armor modification points",{min:1,integer:true});
+    finite(quote.total,"Armor modification cost",{min:0});
     const {difficulty,batchSize}=installationProcedure({category:"armor"});
     return {
       category:"armor",

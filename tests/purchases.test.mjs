@@ -302,3 +302,57 @@ test("metal aero, wheelguard material, empty plant, ammunition, 0-capacity turre
   const trikeTireQuote=partPurchaseQuote(trikeTire,{design:trikeDesign,armor,originalProfile:trikeProfile});
   assert.equal(trikeTireQuote.base,200);assert.equal(trikeTireQuote.weight,25);assert.equal(trikeTireQuote.surcharge,0);assert.equal(trikeTireQuote.originalMatch,true);
 });
+
+test("cycles reject ramplates and aero, personal weapons reject everywhere, metal armor/wheelguard/aero harden and weapons stock/install by tier",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // Cycles cannot mount ramplates, spoilers, or airdams.
+  const cycle=midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2});
+  const cycleArmor={front:{value:10,max:10,metal:0,metalMax:0},rear:{value:10,max:10,metal:0,metalMax:0}};
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.ramplate),{design:cycle,armor:cycleArmor}),/Cycles cannot carry/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.spoiler),{design:cycle,armor:cycleArmor}),/Cycles cannot carry/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.airdam),{design:cycle,armor:cycleArmor}),/Cycles cannot carry/);
+  // Personal weapons are rejected in partPurchaseQuote, installationProcedure, createPaidModificationStock and resolvePaidModificationInstall.
+  const personalPistol={name:"Handgun",type:"weapon",system:{kind:"personalWeapon",personal:true,cost:200,weight:2,durability:{value:1,max:1},ammunition:{value:6,max:6},ammoCost:5,ammoWeight:0.1}};
+  assert.throws(()=>partPurchaseQuote(personalPistol,{design,armor,originalProfile:profile}),/character loadouts/);
+  assert.throws(()=>installationProcedure(personalPistol),/character loadouts/);
+  assert.throws(()=>createPaidModificationStock({category:"weapon",total:200,surcharge:0,originalMatch:true},personalPistol),/character loadouts/);
+  assert.throws(()=>resolvePaidModificationInstall({stock:{category:"weapon",paid:true,item:personalPistol},skill:3,tools:"basic",dice:12}),/character loadouts/);
+  // Metal armor quotes accept armorType: "metal" and stamp armorType: "metal" even on fireproof vehicles; malformed armor quotes reject at stock creation.
+  const fireDesign=midsizeDesign({armorType:"fireproof"});
+  const metalQuoteImplicit=armorPurchaseQuote({design:fireDesign,facing:"front",layer:"metal",points:2});
+  assert.equal(metalQuoteImplicit.armorType,"metal");assert.equal(metalQuoteImplicit.base,80);
+  const metalQuoteExplicit=armorPurchaseQuote({design:fireDesign,facing:"front",layer:"metal",armorType:"metal",points:2});
+  assert.equal(metalQuoteExplicit.armorType,"metal");assert.equal(metalQuoteExplicit.total,88);
+  assert.throws(()=>createPaidModificationStock({category:"armor",facing:"invalid",layer:"plastic",points:2,total:32}),/armor facing/);
+  // Empty-string armorType on aero falls back to plastic.
+  const blankAero=structuredClone(PRESETS.spoiler);blankAero.system.armorType="";
+  const blankAeroQuote=partPurchaseQuote(blankAero,{design,armor,originalProfile:profile});
+  assert.equal(blankAeroQuote.base,400);assert.equal(blankAeroQuote.weight,80);
+  // Metal-only wheelguards key as "metal" regardless of vehicle plastic armorType.
+  const metalOnlyGuard=structuredClone(PRESETS.wheelguard);
+  metalOnlyGuard.system.guardCorner="front-left";metalOnlyGuard.system.guardArmor={value:0,max:0};metalOnlyGuard.system.guardMetal={value:2,max:2};
+  const metalArmor={...sampleArmor(),front:{value:20,max:20,metal:4,metalMax:4}};
+  const guardKeyPlastic=accessoryDesignKey(metalOnlyGuard,design);
+  const guardKeyFire=accessoryDesignKey({...metalOnlyGuard,system:{...metalOnlyGuard.system,armorType:"fireproof"}},fireDesign);
+  assert.equal(guardKeyPlastic,guardKeyFire);
+  const metalGuardProfile=originalVehicleProfile({design,armor:metalArmor,items:[metalOnlyGuard]});
+  assert.equal(partPurchaseQuote({...metalOnlyGuard,system:{...metalOnlyGuard.system,armorType:"fireproof"}},{design:fireDesign,armor:metalArmor,originalProfile:metalGuardProfile,installed:[]}).surcharge,0);
+  // Weapon quotes, stocking and installation follow Medium (standard) vs Hard (laser/rocket) tiers and retain stock on failure.
+  const gun=structuredClone(PRESETS.gun);
+  const gunQuote=partPurchaseQuote(gun,{design,armor,originalProfile:profile});
+  assert.equal(gunQuote.installDifficulty,"medium");assert.equal(gunQuote.batchSize,1);
+  const gunStock=createPaidModificationStock(gunQuote,gun);
+  const gunFail=resolvePaidModificationInstall({stock:gunStock,skill:0,tools:"basic",dice:6,design,originalProfile:profile});
+  assert.equal(gunFail.success,false);assert.equal(gunFail.stockRetained,true);assert.equal(gunFail.installedItem,null);
+  const gunOk=resolvePaidModificationInstall({stock:gunFail.remainingStock,skill:2,tools:"garage",dice:7,design,originalProfile:profile});
+  assert.equal(gunOk.success,true);assert.equal(gunOk.stockRetained,false);assert.equal(gunOk.installedItem.name,gun.name);
+  const laser=structuredClone(PRESETS.laser);
+  const laserQuote=partPurchaseQuote(laser,{design,armor,originalProfile:profile});
+  assert.equal(laserQuote.installDifficulty,"hard");assert.equal(laserQuote.batchSize,1);
+  const laserStock=createPaidModificationStock(laserQuote,laser);
+  const laserFail=resolvePaidModificationInstall({stock:laserStock,skill:1,tools:"basic",dice:9,design,originalProfile:profile});
+  assert.equal(laserFail.success,false);assert.equal(laserFail.stockRetained,true);
+  const laserOk=resolvePaidModificationInstall({stock:laserFail.remainingStock,skill:3,tools:"basic",dice:7,design,originalProfile:profile});
+  assert.equal(laserOk.success,true);assert.equal(laserOk.difficulty,"hard");assert.equal(laserOk.installedItem.system.kind,"laser");
+});
