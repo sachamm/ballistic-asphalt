@@ -146,9 +146,99 @@ export function obbContact(firstInput, secondInput, { epsilon = EPSILON } = {}) 
   return { contact: true, touching, overlapping, penetration, normal, mtv, contactPoint };
 }
 
+function pointToSegmentDistance(point, segStart, segEnd) {
+  const seg = sub(segEnd, segStart);
+  const lenSq = dot(seg, seg);
+  if (lenSq <= EPSILON) return Math.hypot(point.x - segStart.x, point.y - segStart.y);
+  const t = Math.max(0, Math.min(1, dot(sub(point, segStart), seg) / lenSq));
+  const closest = add(segStart, scale(seg, t));
+  return Math.hypot(point.x - closest.x, point.y - closest.y);
+}
+
+function obbDistance(first, second) {
+  const polyA = counterCorners(first.pose, first.length, first.width);
+  const polyB = counterCorners(second.pose, second.length, second.width);
+  let best = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const aStart = polyA[i], aEnd = polyA[(i + 1) % 4];
+    const bStart = polyB[i], bEnd = polyB[(i + 1) % 4];
+    for (let j = 0; j < 4; j++) {
+      best = Math.min(
+        best,
+        pointToSegmentDistance(polyA[j], bStart, bEnd),
+        pointToSegmentDistance(polyB[j], aStart, aEnd)
+      );
+    }
+  }
+  return best;
+}
+
+function continuousNonRotatingSat(a0, a1, b0, b1) {
+  const fA = forwardVector(a0.pose.rotation);
+  const rA = rightVector(a0.pose.rotation);
+  const fB = forwardVector(b0.pose.rotation);
+  const rB = rightVector(b0.pose.rotation);
+  const d0 = sub(b0.pose, a0.pose);
+  const vRel = sub(sub(b1.pose, b0.pose), sub(a1.pose, a0.pose));
+
+  let tEnter = 0;
+  let tExit = 1;
+
+  for (const axis of [fA, rA, fB, rB]) {
+    const extentA = (a0.length / 2) * Math.abs(dot(axis, fA)) + (a0.width / 2) * Math.abs(dot(axis, rA));
+    const extentB = (b0.length / 2) * Math.abs(dot(axis, fB)) + (b0.width / 2) * Math.abs(dot(axis, rB));
+    const radius = extentA + extentB + EPSILON;
+    const p0 = dot(d0, axis);
+    const pv = dot(vRel, axis);
+
+    if (Math.abs(pv) <= EPSILON) {
+      if (Math.abs(p0) > radius) return null;
+      continue;
+    }
+
+    const t1 = (-radius - p0) / pv;
+    const t2 = (radius - p0) / pv;
+    const lo = Math.min(t1, t2);
+    const hi = Math.max(t1, t2);
+    tEnter = Math.max(tEnter, lo);
+    tExit = Math.min(tExit, hi);
+    if (tEnter > tExit) return null;
+  }
+
+  return { tEnter: Math.max(0, Math.min(1, tEnter)), tExit: Math.max(0, Math.min(1, tExit)) };
+}
+
+function refineContactBracket(a0, a1, b0, b1, lo, hi, hitPoseA, hitPoseB, hitContact, iterations) {
+  let low = lo;
+  let high = hi;
+  let poseA = hitPoseA;
+  let poseB = hitPoseB;
+  let contact = hitContact;
+  for (let iter = 0; iter < iterations; iter++) {
+    const mid = (low + high) / 2;
+    const midA = interpolatePose(a0.pose, a1.pose, mid);
+    const midB = interpolatePose(b0.pose, b1.pose, mid);
+    const midContact = obbContact(
+      { pose: midA, length: a0.length, width: a0.width },
+      { pose: midB, length: b0.length, width: b0.width }
+    );
+    if (midContact.contact) {
+      high = mid;
+      poseA = midA;
+      poseB = midB;
+      contact = midContact;
+    } else {
+      low = mid;
+    }
+  }
+  return { t: high, poseA, poseB, contact };
+}
+
 /**
  * Detect earliest swept OBB contact between two counters moving linearly/rotationally
  * from start to end over t in [0, 1]. Target end pose defaults to target start pose.
+ * Uses exact continuous SAT for non-rotating paths and conservative interval advancement
+ * for rotating paths so contacts occurring between coarse samples are never missed.
  */
 export function detectSweptContact({
   startA,
@@ -185,48 +275,90 @@ export function detectSweptContact({
   const distB = Math.hypot(b1.pose.x - b0.pose.x, b1.pose.y - b0.pose.y);
   const rotA = Math.abs(normalizeAngle(a1.pose.rotation - a0.pose.rotation + 180) - 180);
   const rotB = Math.abs(normalizeAngle(b1.pose.rotation - b0.pose.rotation + 180) - 180);
-  const samples = Math.max(
-    1,
-    Math.ceil(distA / step),
-    Math.ceil(distB / step),
-    Math.ceil(rotA / 5),
-    Math.ceil(rotB / 5)
-  );
 
-  for (let i = 1; i <= samples; i++) {
-    const tHi = i / samples;
-    const poseA = interpolatePose(a0.pose, a1.pose, tHi);
-    const poseB = interpolatePose(b0.pose, b1.pose, tHi);
-    const probe = obbContact({ pose: poseA, length: a0.length, width: a0.width }, { pose: poseB, length: b0.length, width: b0.width });
-    if (probe.contact) {
-      let lo = (i - 1) / samples;
-      let hi = tHi;
-      let hitPoseA = poseA;
-      let hitPoseB = poseB;
-      let hitContact = probe;
-      for (let iter = 0; iter < iterations; iter++) {
-        const mid = (lo + hi) / 2;
-        const midA = interpolatePose(a0.pose, a1.pose, mid);
-        const midB = interpolatePose(b0.pose, b1.pose, mid);
-        const midContact = obbContact({ pose: midA, length: a0.length, width: a0.width }, { pose: midB, length: b0.length, width: b0.width });
-        if (midContact.contact) {
-          hi = mid;
-          hitPoseA = midA;
-          hitPoseB = midB;
-          hitContact = midContact;
-        } else {
-          lo = mid;
-        }
-      }
+  // Exact continuous SAT when neither counter rotates.
+  if (rotA <= EPSILON && rotB <= EPSILON) {
+    const interval = continuousNonRotatingSat(a0, a1, b0, b1);
+    if (!interval) {
       return {
-        hit: true,
-        t: hi,
+        hit: false,
+        t: null,
         initialOverlap: false,
-        poseA: hitPoseA,
-        poseB: hitPoseB,
-        contact: hitContact
+        poseA: a1.pose,
+        poseB: b1.pose,
+        contact: null
       };
     }
+    let t = interval.tEnter;
+    let poseA = interpolatePose(a0.pose, a1.pose, t);
+    let poseB = interpolatePose(b0.pose, b1.pose, t);
+    let contact = obbContact(
+      { pose: poseA, length: a0.length, width: a0.width },
+      { pose: poseB, length: b0.length, width: b0.width }
+    );
+    if (!contact.contact) {
+      // Handle boundary floating-point rounding by nudging inside [tEnter, tExit].
+      t = Math.min(interval.tExit, (interval.tEnter + interval.tExit) / 2);
+      poseA = interpolatePose(a0.pose, a1.pose, t);
+      poseB = interpolatePose(b0.pose, b1.pose, t);
+      contact = obbContact(
+        { pose: poseA, length: a0.length, width: a0.width },
+        { pose: poseB, length: b0.length, width: b0.width }
+      );
+      if (contact.contact) {
+        const refined = refineContactBracket(a0, a1, b0, b1, interval.tEnter, t, poseA, poseB, contact, iterations);
+        return { hit: true, t: refined.t, initialOverlap: false, poseA: refined.poseA, poseB: refined.poseB, contact: refined.contact };
+      }
+      return {
+        hit: false,
+        t: null,
+        initialOverlap: false,
+        poseA: a1.pose,
+        poseB: b1.pose,
+        contact: null
+      };
+    }
+    return { hit: true, t, initialOverlap: false, poseA, poseB, contact };
+  }
+
+  // Conservative interval advancement for rotating paths.
+  const radA = Math.hypot(a0.length / 2, a0.width / 2);
+  const radB = Math.hypot(b0.length / 2, b0.width / 2);
+  const maxClosingSpeed = distA + radians(rotA) * radA + distB + radians(rotB) * radB;
+  if (maxClosingSpeed <= EPSILON) {
+    return {
+      hit: false,
+      t: null,
+      initialOverlap: false,
+      poseA: a1.pose,
+      poseB: b1.pose,
+      contact: null
+    };
+  }
+
+  const minAdvance = 1e-6;
+  const maxSteps = 4096;
+  let t = 0;
+  let prevT = 0;
+
+  for (let count = 0; count < maxSteps; count++) {
+    const poseA = interpolatePose(a0.pose, a1.pose, t);
+    const poseB = interpolatePose(b0.pose, b1.pose, t);
+    const boxA = { pose: poseA, length: a0.length, width: a0.width };
+    const boxB = { pose: poseB, length: b0.length, width: b0.width };
+    const probe = obbContact(boxA, boxB);
+    if (probe.contact) {
+      if (t > prevT) {
+        const refined = refineContactBracket(a0, a1, b0, b1, prevT, t, poseA, poseB, probe, iterations);
+        return { hit: true, t: refined.t, initialOverlap: false, poseA: refined.poseA, poseB: refined.poseB, contact: refined.contact };
+      }
+      return { hit: true, t, initialOverlap: false, poseA, poseB, contact: probe };
+    }
+    if (t >= 1) break;
+    const distance = obbDistance(boxA, boxB);
+    const dt = Math.max(distance / maxClosingSpeed, minAdvance);
+    prevT = t;
+    t = Math.min(1, t + dt);
   }
 
   return {
@@ -272,6 +404,11 @@ function resolveTravelHeading(pose, speed, explicitHeading) {
   return speed < 0 ? normalizeAngle(pose.rotation + 180) : pose.rotation;
 }
 
+function leadingEndFace(pose, travelHeading) {
+  const alignment = dot(forwardVector(pose.rotation), forwardVector(travelHeading));
+  return alignment < -1e-6 ? "rear" : "front";
+}
+
 /**
  * Classify collision type ("head-on" | "rear-end" | "t-bone" | "sideswipe"),
  * physical impact faces, relative travel angle, opposite-direction flag, and rammer.
@@ -299,10 +436,10 @@ export function classifyCollision(firstInput, secondInput, {
   const opposite = relativeHeading > 90 + 1e-6;
 
   const isSide = face => face === "left" || face === "right";
-  const leadingA = speedA < 0 ? "rear" : "front";
-  const trailingA = speedA < 0 ? "front" : "rear";
-  const leadingB = speedB < 0 ? "rear" : "front";
-  const trailingB = speedB < 0 ? "front" : "rear";
+  const leadingA = leadingEndFace(first.pose, headingA);
+  const trailingA = leadingA === "front" ? "rear" : "front";
+  const leadingB = leadingEndFace(second.pose, headingB);
+  const trailingB = leadingB === "front" ? "rear" : "front";
 
   let type;
   let rammer = null;

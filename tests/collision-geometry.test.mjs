@@ -373,3 +373,76 @@ test("oblique 45-degree contact and stationary-target default separation stay de
   approx(stationary.poseB.y, -0.8, 1e-6);
   assert.equal(stationary.contact.overlapping, false);
 });
+
+test("detectSweptContact catches brief grazing contacts between coarse samples for non-rotating and rotating paths", () => {
+  // Non-rotating grazing contact: overlaps only for 0.4 < t < 0.45, entirely between 1/3 and 2/3 samples
+  const grazing = detectSweptContact({
+    startA: { x: 0.455, y: -1.04, rotation: 0 },
+    endA: { x: 0.555, y: -0.94, rotation: 0 },
+    startB: { x: 0, y: 0, rotation: 0 }
+  });
+  assert.equal(grazing.hit, true);
+  assert.equal(grazing.initialOverlap, false);
+  approx(grazing.t, 0.4, 1e-4);
+  assert.equal(grazing.contact.contact, true);
+
+  const resolved = resolveCollisionGeometry({
+    startA: { x: 0.455, y: -1.04, rotation: 0 },
+    endA: { x: 0.555, y: -0.94, rotation: 0 },
+    startB: { x: 0, y: 0, rotation: 0 },
+    speedA: 20,
+    speedB: 0
+  });
+  assert.equal(resolved.hit, true);
+  assert.ok(resolved.classification !== null);
+  assert.equal(resolved.conforming.contact.overlapping, false);
+
+  // Rotating grazing contact: corner sweeps briefly across B's corner during a fast 90-degree turn
+  const rotatingGraze = detectSweptContact({
+    startA: { x: 0.805, y: 0, rotation: 0 },
+    endA: { x: 0.805, y: 0, rotation: 90 },
+    startB: { x: 0, y: 0, rotation: 0 }
+  });
+  // Max reach of A's rear-left corner toward x=0 is at rotation ~63.435 deg (radius = sqrt(0.5^2 + 0.25^2) ≈ 0.5590),
+  // so 0.805 - 0.5590 = 0.246 < 0.25 (B's right edge) -> brief corner clip near t ≈ 0.65..0.75, clear at t=0 and t=1.
+  assert.equal(obbContact({ x: 0.805, y: 0, rotation: 0 }, { x: 0, y: 0, rotation: 0 }).contact, false);
+  assert.equal(obbContact({ x: 0.805, y: 0, rotation: 90 }, { x: 0, y: 0, rotation: 0 }).contact, false);
+  assert.equal(rotatingGraze.hit, true);
+  assert.ok(rotatingGraze.t > 0.5 && rotatingGraze.t < 0.85);
+  assert.equal(rotatingGraze.contact.contact, true);
+});
+
+test("explicit travelHeading overrides leading/trailing face classification and conforming push direction", () => {
+  const carA = { x: 0, y: -1, rotation: 0 };
+  const carB = { x: 0, y: 0, rotation: 0 };
+
+  const positiveSpeedOverride = classifyCollision(carA, carB, {
+    speedA: 10,
+    travelHeadingA: 180,
+    speedB: 0
+  });
+  const negativeSpeedEquivalent = classifyCollision(carA, carB, {
+    speedA: -10,
+    travelHeadingA: 180,
+    speedB: 0
+  });
+
+  assert.equal(positiveSpeedOverride.type, "head-on");
+  assert.equal(positiveSpeedOverride.faceA, "rear");
+  assert.equal(positiveSpeedOverride.faceB, "front");
+  assert.equal(positiveSpeedOverride.rammer, null);
+  assert.equal(positiveSpeedOverride.type, negativeSpeedEquivalent.type);
+  assert.equal(positiveSpeedOverride.rammer, negativeSpeedEquivalent.rammer);
+
+  const conformed = conformCollisionPoses(carA, carB, {
+    speedA: 10,
+    travelHeadingA: 180,
+    speedB: 0,
+    pushDistance: 0.5
+  });
+  assert.equal(conformed.type, "head-on");
+  assert.equal(conformed.deflection.pushed, "B");
+  approx(conformed.poseB.y, 0.5, 1e-6);
+  approx(conformed.poseA.y, -1, 1e-6);
+  assert.equal(conformed.contact.overlapping, false);
+});
