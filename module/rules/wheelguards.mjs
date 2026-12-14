@@ -38,3 +38,10 @@ export function wheelguardPair(items,ids,design) {
   if(family==="cycle"||(family==="trike"&&corners[0].startsWith(design.reversed?"rear":"front")))throw new Error("This wheel location cannot carry a retractable pair.");
   return guards;
 }
+
+export function operationalWheelguardPair(items,actuator,design) {
+  if(!actuator||actuator.system.kind!=="guardActuator"||actuator.system.location==="cargo"||actuator.system.durability.value<=0)throw new Error("Actuator unavailable.");
+  const guards=wheelguardPair(items,actuator.system.guardMembers,design);
+  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheelguard before operating this pair.");
+  return guards;
+}

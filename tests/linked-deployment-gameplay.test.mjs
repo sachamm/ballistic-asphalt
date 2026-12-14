@@ -34,6 +34,11 @@ test("one guard pair and one concealed turret start together and complete indepe
  await f.a.deleteEmbeddedDocuments("Item",[f.guards[0].id]);await phases(5);
  assert.equal(f.guards[1].system.guardRaised,true);assert.equal(f.mechanisms[1].system.turretRaised,false);assert(f.mechanisms.every(i=>Object.keys(pending(i)).length===0));
 });
+test("a wheelguard destroyed mid-deployment cancels its pair while a linked concealed turret still completes",async()=>{
+ const f=await setup({turret:true});await action(f);assert(f.mechanisms.every(i=>pending(i).at===5));
+ f.guards[0].system.durability.value=0;await phases(5);
+ assert(f.guards.every(g=>g.system.guardRaised===true));assert.equal(f.mechanisms[1].system.turretRaised,false);assert(f.mechanisms.every(i=>Object.keys(pending(i)).length===0));
+});
 test("a late-turn start keeps mixed guard positions until its common completion stamp",async()=>{
  const f=await setup();await phases(3);f.guards[0].system.guardRaised=false;await action(f);
  assert(f.mechanisms.every(i=>pending(i).at===8));await phases(4);assert.equal(f.guards[0].system.guardRaised,false);assert(f.guards.slice(1).every(i=>i.system.guardRaised));await command("next");assert(f.guards.every(i=>!i.system.guardRaised));
