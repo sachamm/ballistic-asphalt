@@ -2017,6 +2017,21 @@ test("aiming assignments persist and affect only their supported crew station",a
   assert.equal(JSON.parse(JSON.stringify(aid.toObject())).system.assignedCrew,p.id);
 });
 
+test("assignAiming rejects cargo hardware, cargo or dropped weapons, and clears station-aid weapon fields",async()=>{
+  const p=driver("A"),a=vehicle("A",p);game.actors.push(p,a);
+  const installedGun=await gun(a);
+  await command("preset",a,{preset:"gun"});const cargoGun=a.items.at(-1);cargoGun.system.location="cargo";
+  await command("preset",a,{preset:"mine"});const mine=a.items.at(-1);
+  await command("preset",a,{preset:"aimComputer"});const station=a.items.at(-1);
+  await command("preset",a,{preset:"aimComputer"});const cargoAid=a.items.at(-1);cargoAid.system.location="cargo";
+  await command("preset",a,{preset:"singleComputer"});const single=a.items.at(-1);
+  await assert.rejects(command("assignAiming",a,{itemId:cargoAid.id,person:p.id}),/installed aiming/);
+  await assert.rejects(command("assignAiming",a,{itemId:single.id,person:p.id,weaponId:cargoGun.id}),/installed weapon/);
+  await assert.rejects(command("assignAiming",a,{itemId:single.id,person:p.id,weaponId:mine.id}),/Dropped weapons/);
+  await command("assignAiming",a,{itemId:station.id,person:p.id,weaponId:installedGun.id});
+  assert.equal(station.system.assignedWeapon,"");assert.equal(station.system.aimingWeaponType,"");assert.equal(station.system.aimingMount,"");
+});
+
 test("power-plant destruction permanently disables its aiming aid and suppressant",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);await command("build",a);
   await command("preset",a,{preset:"aimComputer"});await command("preset",a,{preset:"improvedExtinguisher"});

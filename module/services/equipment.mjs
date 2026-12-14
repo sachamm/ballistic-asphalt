@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {AIMING_KINDS,LINK_KINDS,crewPosition,weaponType,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage} from "../rules/equipment.mjs";
+import {LINK_KINDS,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -43,14 +43,9 @@ export async function settleAerodynamics(actor,side,amount) {
 
 export async function assignAiming(actor,payload,state) {
   if(state.active)throw new Error("Configure aiming hardware between encounters.");
-  const aid=actor.items.get(payload.itemId);
-  if(!aid||!AIMING_KINDS.includes(aid.system.kind))throw new Error("Choose installed aiming hardware.");
-  const member=actor.system.crew.find(member=>member.actorId===payload.person),position=crewPosition(member);
-  if(!position)throw new Error("Choose an assigned driver or gunner.");
-  const weapon=actor.items.get(payload.weaponId);
-  if(["singleComputer","neuralAim"].includes(aid.system.kind)&&weapon?.type!=="weapon")throw new Error("Choose an installed weapon for this aiming aid.");
-  await aid.update({"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":weapon?.id??"","system.aimingWeaponType":weapon?weaponType(weapon.system):"","system.aimingMount":weapon?.system.mount??""});
-  return `${aid.name}: assigned to ${position==="driver"?"the driver position":"the selected gunner position"}${["singleComputer","neuralAim"].includes(aid.system.kind)?`, ${weapon.name}`:""}.`;
+  const {aid,position,weapon,update}=planAimingAssignment(actor.items.contents,actor.system.crew,payload);
+  await aid.update(update);
+  return `${aid.name}: assigned to ${position==="driver"?"the driver position":"the selected gunner position"}${weapon?`, ${weapon.name}`:""}.`;
 }
 
 export async function settleDependents(actor,options) {
@@ -60,13 +55,8 @@ export async function settleDependents(actor,options) {
 
 export async function configureSeat(actor,payload,state) {
   if(state.active)throw new Error("Configure pre-seated crew and harnesses between encounters.");
-  const seat=actor.items.get(payload.itemId);
-  if(!seat||seat.system.kind!=="safetySeat"||seat.system.location==="cargo")throw new Error("Choose an installed restrained impact seat.");
-  if(vehicleFamily(actor.system.design.body)==="cycle")throw new Error("Cycles cannot carry restrained impact seats.");
-  if(!actor.system.crew.some(member=>member.actorId===payload.person))throw new Error("Choose a crew member assigned to this vehicle.");
-  if(typeof payload.harness!=="boolean")throw new Error("Choose whether the harness is engaged.");
-  if(actor.items.some(item=>item.id!==seat.id&&item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===payload.person))throw new Error("This occupant already has an assigned impact seat.");
-  await seat.update({"system.assignedCrew":payload.person,"system.seatHarness":payload.harness});
+  const {seat,update}=planSeatAssignment(actor.items.contents,actor.system.crew,actor.system.design,payload);
+  await seat.update(update);
   return `${seat.name}: occupant assigned; harness ${payload.harness?"engaged":"disengaged"}.`;
 }
 
