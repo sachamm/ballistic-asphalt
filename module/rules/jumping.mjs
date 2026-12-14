@@ -57,6 +57,24 @@ export function countMovementPhases({ speed, departure, elapsedPhases }) {
   return count;
 }
 
+export function advancePhaseByDistance({ speed, departure, distanceInches }) {
+  finite(speed, "Speed", { min: Number.EPSILON, max: 300 });
+  finite(distanceInches, "Distance", { min: 0 });
+  const schedule = movementSchedule(speed);
+  const startStamp = phaseStamp(departure);
+  let traveled = 0;
+  let elapsedPhases = 0;
+  while (traveled + 1e-8 < distanceInches) {
+    traveled += schedule[(startStamp + elapsedPhases) % PHASES];
+    elapsedPhases++;
+  }
+  return {
+    elapsedPhases,
+    traveledInches: Math.round(traveled * 1e6) / 1e6,
+    end: stampToTurnPhase(startStamp + elapsedPhases)
+  };
+}
+
 export function vehicleCorners({ family = "car", reversed = false } = {}) {
   choice(family, ["car", "cycle", "trike"], "vehicle family");
   if (family === "cycle") return ["front", "rear"];
@@ -245,7 +263,10 @@ export function edgeDropOutcome({
   }
   choice(initialFacing, FLIP_FACINGS, "initial facing");
   const startIndex = FLIP_FACINGS.indexOf(initialFacing);
-  const landingFacing = FLIP_FACINGS[(startIndex + resolvedMovementPhases) % FLIP_FACINGS.length];
+  const direction = kind === "rear" ? -1 : 1;
+  const landingFacing = FLIP_FACINGS[
+    (((startIndex + direction * resolvedMovementPhases) % FLIP_FACINGS.length) + FLIP_FACINGS.length) % FLIP_FACINGS.length
+  ];
   const settle = landingFacing === "front"
     ? { nextPhaseFacing: "top", secondaryLocation: "top", secondaryDamage: "1d6", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
     : landingFacing === "back"
@@ -284,14 +305,21 @@ export function planAirborneEvent({
         airborne: { ...AIRBORNE_RESTRICTIONS }
       };
     }
-    const fall = departure
-      ? fallPlan({ heightInches: dropHeightInches, speed, departure })
-      : fallProfile(dropHeightInches);
+    if (departure) {
+      const jumpTravel = advancePhaseByDistance({ speed, departure, distanceInches: jump.inches });
+      return {
+        mode: "jumpThenFall",
+        jump: { ...jump, elapsedPhases: jumpTravel.elapsedPhases, end: jumpTravel.end },
+        landing: null,
+        fall: fallPlan({ heightInches: dropHeightInches, speed, departure: jumpTravel.end }),
+        airborne: { ...AIRBORNE_RESTRICTIONS }
+      };
+    }
     return {
       mode: "jumpThenFall",
       jump,
       landing: null,
-      fall,
+      fall: fallProfile(dropHeightInches),
       airborne: { ...AIRBORNE_RESTRICTIONS }
     };
   }

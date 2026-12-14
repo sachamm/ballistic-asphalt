@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   AIRBORNE_RESTRICTIONS,
   FALL_TABLE,
+  advancePhaseByDistance,
   countMovementPhases,
   edgeDropOutcome,
   fallPlan,
@@ -242,17 +243,42 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
   assert.equal(onTop.secondaryDamage, "0");
   assert.equal(onTop.postSettleMode, "roofSlide");
 
-  const onBack = edgeDropOutcome({ kind: "rear", movementPhases: 3 });
-  assert.equal(onBack.landingFacing, "back");
-  assert.equal(onBack.nextPhaseFacing, "underbody");
-  assert.equal(onBack.secondaryLocation, "tires");
-  assert.equal(onBack.secondaryDamage, "1d6");
-  assert.equal(onBack.postSettleMode, "normalDriving");
+  const frontBack = edgeDropOutcome({ kind: "front", movementPhases: 3 });
+  assert.equal(frontBack.landingFacing, "back");
+  assert.equal(frontBack.nextPhaseFacing, "underbody");
+  assert.equal(frontBack.secondaryLocation, "tires");
+  assert.equal(frontBack.secondaryDamage, "1d6");
+  assert.equal(frontBack.postSettleMode, "normalDriving");
 
-  const onWheels = edgeDropOutcome({ kind: "rear", movementPhases: 4 });
-  assert.equal(onWheels.landingFacing, "underbody");
-  assert.equal(onWheels.secondaryDamage, "0");
-  assert.equal(onWheels.postSettleMode, "normalDriving");
+  const frontWheels = edgeDropOutcome({ kind: "front", movementPhases: 4 });
+  assert.equal(frontWheels.landingFacing, "underbody");
+  assert.equal(frontWheels.secondaryDamage, "0");
+  assert.equal(frontWheels.postSettleMode, "normalDriving");
+
+  // Rear drop reverses rotation: underbody -> back -> top -> front -> underbody.
+  const rearFirst = edgeDropOutcome({ kind: "rear", movementPhases: 1 });
+  assert.equal(rearFirst.landingFacing, "back");
+  assert.equal(rearFirst.nextPhaseFacing, "underbody");
+  assert.equal(rearFirst.secondaryLocation, "tires");
+  assert.equal(rearFirst.secondaryDamage, "1d6");
+  assert.equal(rearFirst.postSettleMode, "normalDriving");
+
+  const rearTop = edgeDropOutcome({ kind: "rear", movementPhases: 2 });
+  assert.equal(rearTop.landingFacing, "top");
+  assert.equal(rearTop.secondaryDamage, "0");
+  assert.equal(rearTop.postSettleMode, "roofSlide");
+
+  const rearFront = edgeDropOutcome({ kind: "rear", movementPhases: 3 });
+  assert.equal(rearFront.landingFacing, "front");
+  assert.equal(rearFront.nextPhaseFacing, "top");
+  assert.equal(rearFront.secondaryLocation, "top");
+  assert.equal(rearFront.secondaryDamage, "1d6");
+  assert.equal(rearFront.postSettleMode, "roofSlide");
+
+  const rearWheels = edgeDropOutcome({ kind: "rear", movementPhases: 4 });
+  assert.equal(rearWheels.landingFacing, "underbody");
+  assert.equal(rearWheels.secondaryDamage, "0");
+  assert.equal(rearWheels.postSettleMode, "normalDriving");
 
   assert.throws(() => edgeDropOutcome({ kind: "front", elapsedPhases: 2 }), TypeError);
   assert.throws(() => edgeDropOutcome({ kind: "side" }), TypeError);
@@ -282,8 +308,35 @@ test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fa
   });
   assert.equal(rampIntoDrop.mode, "jumpThenFall");
   assert.equal(rampIntoDrop.jump.feet, 30);
+  assert.equal(rampIntoDrop.jump.elapsedPhases, 2);
+  assert.deepEqual(rampIntoDrop.jump.end, { turn: 2, phase: 3 });
+  assert.deepEqual(rampIntoDrop.fall.departure, { turn: 2, phase: 3 });
   assert.equal(rampIntoDrop.fall.phases, 5);
-  assert.deepEqual(rampIntoDrop.fall.landing, { turn: 3, phase: 1 });
+  assert.deepEqual(rampIntoDrop.fall.landing, { turn: 3, phase: 3 });
+
+  // Jump travel crossing a turn boundary advances fall departure and fall schedule accurately.
+  // At 40 mph (moves phases 1,2,3,5), a 2" jump starting (2,5) spends (2,5) and (3,1) -> fall starts (3,2).
+  const crossTurnDrop = planAirborneEvent({
+    speed: 40,
+    takeoffAngle: 25,
+    dropHeightInches: 0.5,
+    hasGroundAtJumpEnd: false,
+    departure: { turn: 2, phase: 5 }
+  });
+  assert.equal(crossTurnDrop.mode, "jumpThenFall");
+  assert.equal(crossTurnDrop.jump.elapsedPhases, 2);
+  assert.deepEqual(crossTurnDrop.jump.end, { turn: 3, phase: 2 });
+  assert.deepEqual(crossTurnDrop.fall.departure, { turn: 3, phase: 2 });
+  assert.deepEqual(crossTurnDrop.fall.landing, { turn: 3, phase: 5 });
+  assert.deepEqual(crossTurnDrop.fall.impactAssessment, { turn: 3, phase: 5 });
+  assert.equal(crossTurnDrop.fall.forwardInches, 2);
+  assert.equal(crossTurnDrop.fall.movementPhases, 2);
+
+  // Starting on a non-movement phase (phase 4 at 40 mph) skips the zero-move phase before completing the 2" jump.
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 40, departure: { turn: 1, phase: 4 }, distanceInches: 2 }),
+    { elapsedPhases: 3, traveledInches: 2, end: { turn: 2, phase: 2 } }
+  );
 
   const cliffFall = planAirborneEvent({ speed: 20, takeoffAngle: 0, dropHeightInches: 0.75, departure: { turn: 1, phase: 2 } });
   assert.equal(cliffFall.mode, "fall");
