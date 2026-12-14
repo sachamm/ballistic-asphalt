@@ -127,11 +127,13 @@ test("dynamic-cost armor accessories compute Classic prices, original slots and 
 
 test("plants and tires follow construction pricing, original-profile checks and verified installation tiers",()=>{
   const design=midsizeDesign(),armor=sampleArmor();
-  const originalPlant={name:"Power unit",type:"component",system:{kind:"plant",plant:"car3",cost:2000,durability:{value:10,max:10}}};
-  const profile=originalVehicleProfile({design,armor,items:[originalPlant]});
-  // Same plant in vacant slot -> no surcharge, Hard installation.
-  const samePlant=partPurchaseQuote(originalPlant,{design,armor,originalProfile:profile,installed:[]});
-  assert.equal(samePlant.base,2000);assert.equal(samePlant.surcharge,0);assert.equal(samePlant.installDifficulty,"hard");assert.equal(samePlant.installSupported,true);
+  // Gameplay-initialized plant items carry cost: 0 and omit system.plant; canonicalize from design.plant.
+  const gameplayPlant={name:"Power unit",type:"component",system:{kind:"plant",cost:0,durability:{value:10,max:10}}};
+  const profile=originalVehicleProfile({design,armor,items:[gameplayPlant]});
+  // Explicit replacement of the same plant model matches the original slot with no retrofit surcharge.
+  const replacementPlant={name:"Replacement car3",type:"component",system:{kind:"plant",plant:"car3",cost:2000,durability:{value:10,max:10}}};
+  const samePlant=partPurchaseQuote(replacementPlant,{design,armor,originalProfile:profile,installed:[]});
+  assert.equal(samePlant.base,2000);assert.equal(samePlant.surcharge,0);assert.equal(samePlant.originalMatch,true);assert.equal(samePlant.installDifficulty,"hard");assert.equal(samePlant.installSupported,true);
   // Upgraded plant -> 10% retrofit surcharge.
   const upgradedPlant={name:"Upgraded power unit",type:"component",system:{kind:"plant",plant:"car4",cost:3000,durability:{value:12,max:12}}};
   const upgradeQuote=partPurchaseQuote(upgradedPlant,{design,armor,originalProfile:profile,installed:[]});
@@ -143,6 +145,27 @@ test("plants and tires follow construction pricing, original-profile checks and 
   const steelTire={name:"Steelbelt tire",type:"component",system:{kind:"tire",tireSpec:{steelbelt:true},durability:{value:11,max:11}}};
   const steelQuote=partPurchaseQuote(steelTire,{design,armor,originalProfile:profile});
   assert.equal(steelQuote.base,300);assert.equal(steelQuote.surcharge,30);assert.equal(steelQuote.total,330);assert.equal(steelQuote.installDifficulty,"trivial");
+});
+
+test("weapon modification quotes account for extra magazines and grenade-launcher feed weights",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // Standard gun (150 lb) + 20 rounds (50 lb) + 1 extra 20-round magazine (15 + 50 lb) = 265 lb.
+  const gunWithMag=structuredClone(PRESETS.gun);
+  gunWithMag.system.magazines=[{id:"mag1",ammunition:{value:20,max:20}}];
+  const gunQuote=partPurchaseQuote(gunWithMag,{design,armor,originalProfile:profile});
+  assert.equal(gunQuote.weight,265);
+  // Empty grenade-launcher preset (200 lb, 0 loaded rounds) stays 200 lb rather than adding empty capacity weight.
+  const emptyLauncher=structuredClone(PRESETS.grenadeLauncher);
+  const emptyQuote=partPurchaseQuote(emptyLauncher,{design,armor,originalProfile:profile});
+  assert.equal(emptyQuote.weight,200);
+  // Loaded grenade launcher (3 primary rounds = 12 lb) + extra magazine (15 lb + 2 rounds = 8 lb) = 235 lb.
+  const loadedLauncher=structuredClone(PRESETS.grenadeLauncher);
+  loadedLauncher.system.ammunition={value:3,max:10};
+  loadedLauncher.system.grenadeRounds=["smoke","fragmentation","paint"];
+  loadedLauncher.system.magazines=[{id:"mag1",ammunition:{value:2,max:10},grenadeRounds:["inert","smoke"]}];
+  const loadedQuote=partPurchaseQuote(loadedLauncher,{design,armor,originalProfile:profile});
+  assert.equal(loadedQuote.weight,235);
 });
 
 test("prohibited retrofits, invalid vehicle-family constraints and unverified installation tiers reject cleanly",()=>{

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
+import {grenadeLauncherFeeds,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
@@ -49,6 +50,26 @@ function tireUnitProfile(design,spec={}) {
   return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,cycle:design.body.startsWith("cycle")}};
 }
 
+function weaponLoadedWeight(data) {
+  let weight=nonnegative(data.weight??0,"Weapon weight");
+  const ammo=finite(data.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
+  const magazines=data.magazines??[];
+  const launcher=data.kind==="grenadeLauncher";
+  const launcherFeeds=launcher?grenadeLauncherFeeds(data):null;
+  for(const magazine of magazines) {
+    const rounds=finite(magazine.ammunition?.max??0,"Extra magazine capacity",{min:0,integer:true});
+    if(launcher) {
+      const feedRounds=launcherFeeds.find(feed=>feed.id===magazine.id)?.rounds??[];
+      weight+=15+grenadeRoundsWeight(feedRounds,rounds);
+    } else {
+      weight+=15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight");
+    }
+  }
+  const primaryRounds=launcher?(launcherFeeds.find(feed=>feed.id==="")?.rounds??[]):null;
+  weight+=launcher?grenadeRoundsWeight(primaryRounds,ammo):ammo*nonnegative(data.ammoWeight??0,"Ammunition weight");
+  return roundCurrency(weight);
+}
+
 export const weaponDesignKey=item=>JSON.stringify([item.system.mount??"front",weaponType(item.system)]);
 
 export function weaponPlan(items,{legacy=false}={}) {
@@ -71,21 +92,24 @@ export function weaponPurchaseQuote(item,original,installed) {
   return {base,ammunition,surcharge,originalMatch,total:roundCurrency(base+ammunition+surcharge)};
 }
 
-export function accessoryDesignKey(item) {
+export function accessoryDesignKey(item,design=null) {
   const data=item.system??item,kind=data.kind??"accessory";
   if(kind==="wheelguard")return JSON.stringify([kind,data.guardCorner??"",data.armorType??"plastic",data.guardArmor?.max??0,data.guardMetal?.max??0]);
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.armorType??"plastic",Boolean(data.aeroMetal)]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
   if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
-  if(kind==="plant")return JSON.stringify([kind,data.plant??"",data.durability?.max??0,data.cost??0]);
+  if(kind==="plant") {
+    const plantKey=data.plant||design?.plant||"";
+    return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
+  }
   if(kind==="extinguisher")return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0]);
   return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0,data.spaces??0]);
 }
 
-export function accessoryPlan(items,{legacy=false}={}) {
+export function accessoryPlan(items,{legacy=false,design=null}={}) {
   const counts=new Map();
   for(const item of items.filter(item=>item.type==="component"&&item.system.location!=="cargo")) {
-    const key=accessoryDesignKey(item),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
+    const key=accessoryDesignKey(item,design),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
     counts.set(key,(counts.get(key)??0)+quantity);
   }
   return {recorded:true,origin:legacy?"legacy-current":"first-build",slots:[...counts].map(([key,count])=>({key,count}))};
@@ -120,7 +144,7 @@ export function originalVehicleProfile({design,armor={},metal=null,items=[]},{le
     armor:armorPlan(design,armor,{metal,legacy}),
     tireSpec:tireSpecKey(design),
     weapons:weaponPlan(items,{legacy}),
-    accessories:accessoryPlan(items,{legacy})
+    accessories:accessoryPlan(items,{legacy,design})
   };
 }
 
@@ -207,7 +231,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     return {
       category:"weapon",
       ...quote,
-      weight:roundCurrency(nonnegative(item.system.weight??0,"Weapon weight")+finite(item.system.ammunition?.max??0,"Initial ammunition",{min:0,integer:true})*nonnegative(item.system.ammoWeight??0,"Ammunition weight")),
+      weight:weaponLoadedWeight(item.system),
       installDifficulty:difficulty,
       batchSize,
       installSupported:true
@@ -260,8 +284,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   }
   if(kind!=="tire") {
     const plan=originalAccessories??originalProfile?.accessories??{slots:[]};
-    const key=accessoryDesignKey(item),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
-    const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&accessoryDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
+    const key=accessoryDesignKey(item,design),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
+    const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&accessoryDesignKey(other,design)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
     originalMatch=installedCount<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
