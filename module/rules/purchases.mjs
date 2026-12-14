@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
-import {grenadeLauncherFeeds,grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
@@ -34,23 +34,27 @@ function bodyTurretCapacity(body) {
 }
 
 function tireUnitProfile(design,spec={}) {
+  const isCycle=design.body.startsWith("cycle");
+  if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
   const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
   const steelbelt=Boolean(spec.steelbelt??design.steelbelt);
   const radial=Boolean(spec.radial??design.radial);
   const offroad=Boolean(spec.offroad??design.offroad);
   const tireFireproof=Boolean(spec.tireFireproof??design.tireFireproof);
   if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
-  const small=design.body.startsWith("cycle")||design.body.startsWith("trike");
+  const small=isCycle||design.body.startsWith("trike");
   let [cost,weight,dp]=TIRES[tire];
   if(small)weight/=2;
   if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
   if(radial){cost*=2.5;weight*=1.2;dp--;}
   if(offroad){cost*=1.2;weight+=small?2.5:5;}
   if(tireFireproof)cost*=2;
-  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,cycle:design.body.startsWith("cycle")}};
+  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,cycle:isCycle}};
 }
 
-function weaponLoadedWeight(data) {
+function weaponFeedsProfile(data) {
+  let hardwareCost=finite(data.cost,"Weapon purchase price",{min:Number.EPSILON});
+  let ammunitionCost=0;
   let weight=nonnegative(data.weight??0,"Weapon weight");
   const ammo=finite(data.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
   const magazines=data.magazines??[];
@@ -58,16 +62,21 @@ function weaponLoadedWeight(data) {
   const launcherFeeds=launcher?grenadeLauncherFeeds(data):null;
   for(const magazine of magazines) {
     const rounds=finite(magazine.ammunition?.max??0,"Extra magazine capacity",{min:0,integer:true});
+    hardwareCost+=50;
     if(launcher) {
       const feedRounds=launcherFeeds.find(feed=>feed.id===magazine.id)?.rounds??[];
+      ammunitionCost+=grenadeRoundsCost(feedRounds,rounds);
       weight+=15+grenadeRoundsWeight(feedRounds,rounds);
     } else {
+      ammunitionCost+=rounds*finite(data.ammoCost??0,"Ammunition price",{min:0});
       weight+=15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight");
     }
   }
+  if(data.magazineSwitch)hardwareCost+=250;
   const primaryRounds=launcher?(launcherFeeds.find(feed=>feed.id==="")?.rounds??[]):null;
+  ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo):ammo*finite(data.ammoCost??0,"Ammunition price",{min:0});
   weight+=launcher?grenadeRoundsWeight(primaryRounds,ammo):ammo*nonnegative(data.ammoWeight??0,"Ammunition weight");
-  return roundCurrency(weight);
+  return {hardwareCost:roundCurrency(hardwareCost),ammunitionCost:roundCurrency(ammunitionCost),weight:roundCurrency(weight)};
 }
 
 export const weaponDesignKey=item=>JSON.stringify([item.system.mount??"front",weaponType(item.system)]);
@@ -87,7 +96,7 @@ export function weaponPurchaseQuote(item,original,installed) {
   const key=weaponDesignKey(item),originalCount=original.slots.find(slot=>slot.key===key)?.count??0;
   const installedCount=installed.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&weaponDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
   const originalMatch=installedCount<originalCount;
-  const base=finite(item.system.cost,"Weapon purchase price",{min:Number.EPSILON}),ammunition=finite(item.system.ammoCost??0,"Ammunition price",{min:0})*finite(item.system.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
+  const {hardwareCost:base,ammunitionCost:ammunition}=weaponFeedsProfile(item.system);
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
   return {base,ammunition,surcharge,originalMatch,total:roundCurrency(base+ammunition+surcharge)};
 }
@@ -231,7 +240,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     return {
       category:"weapon",
       ...quote,
-      weight:weaponLoadedWeight(item.system),
+      weight:weaponFeedsProfile(item.system).weight,
       installDifficulty:difficulty,
       batchSize,
       installSupported:true
@@ -270,7 +279,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(plantCost);
     weight=roundCurrency(plantWeight);
   } else if(kind==="tire") {
-    const tireProfile=tireUnitProfile(design,data.tireSpec??{});
+    const tireProfile=tireUnitProfile(design,item.tireSpec??data.tireSpec??{});
     base=tireProfile.cost;
     weight=tireProfile.weight;
     const key=JSON.stringify([tireProfile.spec.tire,tireProfile.spec.steelbelt,tireProfile.spec.radial,tireProfile.spec.offroad,tireProfile.spec.tireFireproof,tireProfile.spec.cycle]);

@@ -145,27 +145,37 @@ test("plants and tires follow construction pricing, original-profile checks and 
   const steelTire={name:"Steelbelt tire",type:"component",system:{kind:"tire",tireSpec:{steelbelt:true},durability:{value:11,max:11}}};
   const steelQuote=partPurchaseQuote(steelTire,{design,armor,originalProfile:profile});
   assert.equal(steelQuote.base,300);assert.equal(steelQuote.surcharge,30);assert.equal(steelQuote.total,330);assert.equal(steelQuote.installDifficulty,"trivial");
+  // Inventory-service tire records store tireSpec at the top level; read it rather than substituting design.tire.
+  const salvagedSolidTire={name:"Front Left (solid)",type:"component",tireSpec:{tire:"solid",steelbelt:false,radial:false,offroad:false,tireFireproof:false,cycle:false},system:{kind:"tire",durability:{value:12,max:12}}};
+  const solidQuote=partPurchaseQuote(salvagedSolidTire,{design,armor,originalProfile:profile});
+  assert.equal(solidQuote.base,500);assert.equal(solidQuote.weight,75);assert.equal(solidQuote.originalMatch,false);assert.equal(solidQuote.surcharge,50);assert.equal(solidQuote.total,550);
+  const cycleTire={name:"Front (solid)",type:"component",tireSpec:{tire:"solid",steelbelt:false,radial:false,offroad:false,tireFireproof:false,cycle:true},system:{kind:"tire",durability:{value:12,max:12}}};
+  assert.throws(()=>partPurchaseQuote(cycleTire,{design,armor,originalProfile:profile}),/does not match the vehicle family/);
 });
 
-test("weapon modification quotes account for extra magazines and grenade-launcher feed weights",()=>{
+test("weapon modification quotes account for extra magazines, switches and grenade-launcher feed prices and weights",()=>{
   const design=midsizeDesign(),armor=sampleArmor();
   const profile=originalVehicleProfile({design,armor});
-  // Standard gun (150 lb) + 20 rounds (50 lb) + 1 extra 20-round magazine (15 + 50 lb) = 265 lb.
+  // Standard gun ($1000, 150 lb) + 20 rounds ($500, 50 lb) + 1 extra 20-round magazine ($50 + $500, 15 + 50 lb).
   const gunWithMag=structuredClone(PRESETS.gun);
   gunWithMag.system.magazines=[{id:"mag1",ammunition:{value:20,max:20}}];
   const gunQuote=partPurchaseQuote(gunWithMag,{design,armor,originalProfile:profile});
-  assert.equal(gunQuote.weight,265);
-  // Empty grenade-launcher preset (200 lb, 0 loaded rounds) stays 200 lb rather than adding empty capacity weight.
+  assert.equal(gunQuote.base,1050);assert.equal(gunQuote.ammunition,1000);assert.equal(gunQuote.surcharge,105);assert.equal(gunQuote.total,2155);assert.equal(gunQuote.weight,265);
+  // Adding a $250 magazine switch increases hardware base to $1300 and retrofit surcharge to $130.
+  const gunWithSwitch=structuredClone(gunWithMag);gunWithSwitch.system.magazineSwitch=true;
+  const switchQuote=partPurchaseQuote(gunWithSwitch,{design,armor,originalProfile:profile});
+  assert.equal(switchQuote.base,1300);assert.equal(switchQuote.ammunition,1000);assert.equal(switchQuote.surcharge,130);assert.equal(switchQuote.total,2430);
+  // Empty grenade-launcher preset ($1000, 200 lb, 0 loaded rounds) charges $0 ammo and stays 200 lb.
   const emptyLauncher=structuredClone(PRESETS.grenadeLauncher);
   const emptyQuote=partPurchaseQuote(emptyLauncher,{design,armor,originalProfile:profile});
-  assert.equal(emptyQuote.weight,200);
-  // Loaded grenade launcher (3 primary rounds = 12 lb) + extra magazine (15 lb + 2 rounds = 8 lb) = 235 lb.
+  assert.equal(emptyQuote.base,1000);assert.equal(emptyQuote.ammunition,0);assert.equal(emptyQuote.surcharge,100);assert.equal(emptyQuote.total,1100);assert.equal(emptyQuote.weight,200);
+  // Loaded grenade launcher (smoke $20 + frag $25 + paint $20 = $65, 12 lb) + extra mag ($50, 15 lb; inert $5 + smoke:impact $70 = $75, 8 lb).
   const loadedLauncher=structuredClone(PRESETS.grenadeLauncher);
   loadedLauncher.system.ammunition={value:3,max:10};
   loadedLauncher.system.grenadeRounds=["smoke","fragmentation","paint"];
-  loadedLauncher.system.magazines=[{id:"mag1",ammunition:{value:2,max:10},grenadeRounds:["inert","smoke"]}];
+  loadedLauncher.system.magazines=[{id:"mag1",ammunition:{value:2,max:10},grenadeRounds:["inert","smoke:impact"]}];
   const loadedQuote=partPurchaseQuote(loadedLauncher,{design,armor,originalProfile:profile});
-  assert.equal(loadedQuote.weight,235);
+  assert.equal(loadedQuote.base,1050);assert.equal(loadedQuote.ammunition,140);assert.equal(loadedQuote.surcharge,105);assert.equal(loadedQuote.total,1295);assert.equal(loadedQuote.weight,235);
 });
 
 test("prohibited retrofits, invalid vehicle-family constraints and unverified installation tiers reject cleanly",()=>{
