@@ -4,9 +4,9 @@ import { movementSchedule, PHASES } from "./movement.mjs";
 import { choice, die, finite } from "./validation.mjs";
 
 export const FEET_PER_INCH = 15;
-export const LANDING_SLOPES = ["level", "downward", "upward"];
-export const FLIP_FACINGS = ["underbody", "front", "top", "back"];
-export const EDGE_DROP_KINDS = ["singleCorner", "side", "front", "rear"];
+export const LANDING_SLOPES = Object.freeze(["level", "downward", "upward"]);
+export const FLIP_FACINGS = Object.freeze(["underbody", "front", "top", "back"]);
+export const EDGE_DROP_KINDS = Object.freeze(["singleCorner", "side", "front", "rear"]);
 
 // Classic pp. 15-16: airborne vehicles cannot change speed, maneuver, or start
 // another jump, but weapons may still fire at -2.
@@ -58,12 +58,24 @@ export function countMovementPhases({ speed, departure, elapsedPhases }) {
 }
 
 export function advancePhaseByDistance({ speed, departure, distanceInches }) {
-  finite(speed, "Speed", { min: Number.EPSILON, max: 300 });
+  finite(speed, "Speed", { min: 0, max: 300 });
   finite(distanceInches, "Distance", { min: 0 });
   const schedule = movementSchedule(speed);
   const startStamp = phaseStamp(departure);
-  let traveled = 0;
-  let elapsedPhases = 0;
+  if (distanceInches === 0) {
+    return {
+      elapsedPhases: 0,
+      traveledInches: 0,
+      end: { turn: departure.turn, phase: departure.phase }
+    };
+  }
+  const turnDistance = schedule.reduce((sum, step) => sum + step, 0);
+  if (turnDistance <= 1e-8) {
+    throw new RangeError("Speed has no forward movement to advance the requested distance.");
+  }
+  const fullTurns = Math.floor((distanceInches - 1e-8) / turnDistance);
+  let traveled = fullTurns * turnDistance;
+  let elapsedPhases = fullTurns * PHASES;
   while (traveled + 1e-8 < distanceInches) {
     traveled += schedule[(startStamp + elapsedPhases) % PHASES];
     elapsedPhases++;
@@ -77,6 +89,7 @@ export function advancePhaseByDistance({ speed, departure, distanceInches }) {
 
 export function vehicleCorners({ family = "car", reversed = false } = {}) {
   choice(family, ["car", "cycle", "trike"], "vehicle family");
+  if (typeof reversed !== "boolean") throw new TypeError("reversed must be a boolean.");
   if (family === "cycle") return ["front", "rear"];
   if (family === "trike") {
     return reversed
@@ -121,6 +134,12 @@ export function jumpLanding({ distanceFeet, slope = "level", tires = [] }) {
   if (!Array.isArray(tires)) throw new TypeError("Tires must be an array.");
   const hazard = jumpLandingDifficulty({ distanceFeet, slope });
   const tireChecks = tires.map(tire => {
+    if (!tire || typeof tire !== "object") {
+      throw new TypeError("Each tire entry must be an object.");
+    }
+    if (tire.value !== undefined) {
+      finite(tire.value, "Tire durability", { min: 0, integer: true });
+    }
     const id = tire.id ?? null;
     const corner = tire.corner ?? null;
     if (tire.solid) {
@@ -268,12 +287,12 @@ export function edgeDropOutcome({
     (((startIndex + direction * resolvedMovementPhases) % FLIP_FACINGS.length) + FLIP_FACINGS.length) % FLIP_FACINGS.length
   ];
   const settle = landingFacing === "front"
-    ? { nextPhaseFacing: "top", secondaryLocation: "top", secondaryDamage: "1d6", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
+    ? { nextPhaseFacing: "top", secondaryLocation: "top", secondaryDamage: "1d6", secondaryDamagePerTire: false, postSettleMode: "roofSlide", decelerationPerTurn: 30 }
     : landingFacing === "back"
-      ? { nextPhaseFacing: "underbody", secondaryLocation: "tires", secondaryDamage: "1d6", postSettleMode: "normalDriving", decelerationPerTurn: 0 }
+      ? { nextPhaseFacing: "underbody", secondaryLocation: "tires", secondaryDamage: "1d6", secondaryDamagePerTire: true, postSettleMode: "normalDriving", decelerationPerTurn: 0 }
       : landingFacing === "top"
-        ? { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
-        : { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", postSettleMode: "normalDriving", decelerationPerTurn: 0 };
+        ? { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", secondaryDamagePerTire: false, postSettleMode: "roofSlide", decelerationPerTurn: 30 }
+        : { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", secondaryDamagePerTire: false, postSettleMode: "normalDriving", decelerationPerTurn: 0 };
   return {
     kind,
     fallsOverEdge: true,
@@ -294,12 +313,20 @@ export function planAirborneEvent({
   hasGroundAtJumpEnd = true,
   departure = null
 }) {
+  finite(dropHeightInches, "Fall height", { min: 0 });
+  if (typeof hasGroundAtJumpEnd !== "boolean") {
+    throw new TypeError("hasGroundAtJumpEnd must be a boolean.");
+  }
+  if (departure !== null) phaseStamp(departure);
   const jump = jumpLaunch({ speed, angle: takeoffAngle });
   if (jump.launches) {
     if (hasGroundAtJumpEnd) {
+      const jumpDetails = departure
+        ? { ...jump, ...advancePhaseByDistance({ speed, departure, distanceInches: jump.inches }) }
+        : jump;
       return {
         mode: "jump",
-        jump,
+        jump: jumpDetails,
         landing: jumpLandingDifficulty({ distanceFeet: jump.feet, slope: landingSlope }),
         fall: null,
         airborne: { ...AIRBORNE_RESTRICTIONS }

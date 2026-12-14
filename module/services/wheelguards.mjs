@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {workingWheelguards,wheelguardIntercept,wheelguardPair} from "../rules/wheelguards.mjs";
+import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../rules/wheelguards.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -42,7 +42,7 @@ export async function finishGuardOperations(actor,state,{reset=false}={}) {
     if(reset||operation.encounter!==state.id){await item.update({"system.guardOperation":clearOperation()});continue;}
     if(operation.at>phaseStamp(state))continue;
     let guards;
-    try{if(item.system.location==="cargo"||item.system.durability.value<=0)throw new Error("actuators unavailable");guards=wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);}catch{results.push(`${item.name}: movement cancelled because its pair is unavailable.`);}
+    try{guards=operationalWheelguardPair(actor.items.contents,item,actor.system.design);}catch{results.push(`${item.name}: movement cancelled because its pair is unavailable.`);}
     if(guards){await actor.updateEmbeddedDocuments("Item",guards.map(guard=>({_id:guard.id,"system.guardRaised":operation.raised})));results.push(`${item.name}: ${operation.raised?"raised":"retracted"}.`);}
     await item.update({"system.guardOperation":clearOperation()});
   }

@@ -3,7 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   AIRBORNE_RESTRICTIONS,
+  EDGE_DROP_KINDS,
   FALL_TABLE,
+  FLIP_FACINGS,
+  LANDING_SLOPES,
   advancePhaseByDistance,
   countMovementPhases,
   edgeDropOutcome,
@@ -89,7 +92,9 @@ test("jumpLanding checks each non-solid intact tire and exempts solids and destr
       { id: "fr", corner: "front-right", value: 4, roll: 3 },
       { id: "rl", corner: "rear-left", value: 4, roll: 4 },
       { id: "rr", corner: "rear-right", value: 6, solid: true },
-      { id: "spare", corner: "rear-right", value: 0 }
+      { id: "spare", corner: "rear-right", value: 0 },
+      { id: "lost", corner: "front-left", value: 4, wheelLost: true },
+      { id: "gone", corner: "rear-left", value: 4, missing: true }
     ]
   });
   assert.equal(result.difficulty, 2);
@@ -99,10 +104,14 @@ test("jumpLanding checks each non-solid intact tire and exempts solids and destr
     { id: "fr", corner: "front-right", eligible: true, exemptReason: null, roll: 3, damage: 1 },
     { id: "rl", corner: "rear-left", eligible: true, exemptReason: null, roll: 4, damage: 0 },
     { id: "rr", corner: "rear-right", eligible: false, exemptReason: "solid", roll: null, damage: 0 },
-    { id: "spare", corner: "rear-right", eligible: false, exemptReason: "destroyed", roll: null, damage: 0 }
+    { id: "spare", corner: "rear-right", eligible: false, exemptReason: "destroyed", roll: null, damage: 0 },
+    { id: "lost", corner: "front-left", eligible: false, exemptReason: "destroyed", roll: null, damage: 0 },
+    { id: "gone", corner: "rear-left", eligible: false, exemptReason: "destroyed", roll: null, damage: 0 }
   ]);
 
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: "bad" }), TypeError);
+  assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [null] }), TypeError);
+  assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", value: -1, roll: 4 }] }), RangeError);
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", roll: 7 }] }), RangeError);
 });
 
@@ -236,11 +245,13 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
   assert.equal(scheduledFront.nextPhaseFacing, "top");
   assert.equal(scheduledFront.secondaryLocation, "top");
   assert.equal(scheduledFront.secondaryDamage, "1d6");
+  assert.equal(scheduledFront.secondaryDamagePerTire, false);
   assert.equal(scheduledFront.decelerationPerTurn, 30);
 
   const onTop = edgeDropOutcome({ kind: "front", movementPhases: 2 });
   assert.equal(onTop.landingFacing, "top");
   assert.equal(onTop.secondaryDamage, "0");
+  assert.equal(onTop.secondaryDamagePerTire, false);
   assert.equal(onTop.postSettleMode, "roofSlide");
 
   const frontBack = edgeDropOutcome({ kind: "front", movementPhases: 3 });
@@ -248,11 +259,13 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
   assert.equal(frontBack.nextPhaseFacing, "underbody");
   assert.equal(frontBack.secondaryLocation, "tires");
   assert.equal(frontBack.secondaryDamage, "1d6");
+  assert.equal(frontBack.secondaryDamagePerTire, true);
   assert.equal(frontBack.postSettleMode, "normalDriving");
 
   const frontWheels = edgeDropOutcome({ kind: "front", movementPhases: 4 });
   assert.equal(frontWheels.landingFacing, "underbody");
   assert.equal(frontWheels.secondaryDamage, "0");
+  assert.equal(frontWheels.secondaryDamagePerTire, false);
   assert.equal(frontWheels.postSettleMode, "normalDriving");
 
   // Rear drop reverses rotation: underbody -> back -> top -> front -> underbody.
@@ -261,11 +274,13 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
   assert.equal(rearFirst.nextPhaseFacing, "underbody");
   assert.equal(rearFirst.secondaryLocation, "tires");
   assert.equal(rearFirst.secondaryDamage, "1d6");
+  assert.equal(rearFirst.secondaryDamagePerTire, true);
   assert.equal(rearFirst.postSettleMode, "normalDriving");
 
   const rearTop = edgeDropOutcome({ kind: "rear", movementPhases: 2 });
   assert.equal(rearTop.landingFacing, "top");
   assert.equal(rearTop.secondaryDamage, "0");
+  assert.equal(rearTop.secondaryDamagePerTire, false);
   assert.equal(rearTop.postSettleMode, "roofSlide");
 
   const rearFront = edgeDropOutcome({ kind: "rear", movementPhases: 3 });
@@ -273,11 +288,13 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
   assert.equal(rearFront.nextPhaseFacing, "top");
   assert.equal(rearFront.secondaryLocation, "top");
   assert.equal(rearFront.secondaryDamage, "1d6");
+  assert.equal(rearFront.secondaryDamagePerTire, false);
   assert.equal(rearFront.postSettleMode, "roofSlide");
 
   const rearWheels = edgeDropOutcome({ kind: "rear", movementPhases: 4 });
   assert.equal(rearWheels.landingFacing, "underbody");
   assert.equal(rearWheels.secondaryDamage, "0");
+  assert.equal(rearWheels.secondaryDamagePerTire, false);
   assert.equal(rearWheels.postSettleMode, "normalDriving");
 
   assert.throws(() => edgeDropOutcome({ kind: "front", elapsedPhases: 2 }), TypeError);
@@ -287,15 +304,28 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
 });
 
 test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fall transitions", () => {
+  assert.equal(Object.isFrozen(LANDING_SLOPES), true);
+  assert.equal(Object.isFrozen(FLIP_FACINGS), true);
+  assert.equal(Object.isFrozen(EDGE_DROP_KINDS), true);
+
   assert.deepEqual(vehicleCorners({ family: "car" }), ["front-left", "front-right", "rear-left", "rear-right"]);
   assert.deepEqual(vehicleCorners({ family: "cycle" }), ["front", "rear"]);
   assert.deepEqual(vehicleCorners({ family: "trike" }), ["front", "rear-left", "rear-right"]);
   assert.deepEqual(vehicleCorners({ family: "trike", reversed: true }), ["front-left", "front-right", "rear"]);
   assert.throws(() => vehicleCorners({ family: "boat" }), RangeError);
+  assert.throws(() => vehicleCorners({ family: "trike", reversed: "true" }), TypeError);
 
-  const rampJump = planAirborneEvent({ speed: 40, takeoffAngle: 25, landingSlope: "downward", hasGroundAtJumpEnd: true });
+  const rampJump = planAirborneEvent({
+    speed: 40,
+    takeoffAngle: 25,
+    landingSlope: "downward",
+    hasGroundAtJumpEnd: true,
+    departure: { turn: 1, phase: 1 }
+  });
   assert.equal(rampJump.mode, "jump");
   assert.equal(rampJump.jump.feet, 30);
+  assert.equal(rampJump.jump.elapsedPhases, 2);
+  assert.deepEqual(rampJump.jump.end, { turn: 1, phase: 3 });
   assert.equal(rampJump.landing.difficulty, 1);
   assert.equal(rampJump.fall, null);
 
@@ -338,6 +368,25 @@ test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fa
     { elapsedPhases: 3, traveledInches: 2, end: { turn: 2, phase: 2 } }
   );
 
+  // Zero distance advances 0 phases even at speed 0; positive distance at zero/invalid speed fails closed.
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 0, departure: { turn: 1, phase: 2 }, distanceInches: 0 }),
+    { elapsedPhases: 0, traveledInches: 0, end: { turn: 1, phase: 2 } }
+  );
+  assert.throws(
+    () => advancePhaseByDistance({ speed: 0, departure: { turn: 1, phase: 1 }, distanceInches: 1 }),
+    RangeError
+  );
+  assert.throws(
+    () => advancePhaseByDistance({ speed: Number.EPSILON, departure: { turn: 1, phase: 1 }, distanceInches: 1 }),
+    RangeError
+  );
+  // Multi-turn distance resolves directly without long iteration.
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 20, departure: { turn: 1, phase: 1 }, distanceInches: 20 }),
+    { elapsedPhases: 48, traveledInches: 20, end: { turn: 10, phase: 4 } }
+  );
+
   const cliffFall = planAirborneEvent({ speed: 20, takeoffAngle: 0, dropHeightInches: 0.75, departure: { turn: 1, phase: 2 } });
   assert.equal(cliffFall.mode, "fall");
   assert.equal(cliffFall.fall.damage, "1d6-1");
@@ -346,4 +395,11 @@ test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fa
   const grounded = planAirborneEvent({ speed: 20, takeoffAngle: 10, dropHeightInches: 0 });
   assert.equal(grounded.mode, "grounded");
   assert.equal(grounded.airborne, null);
+
+  // Fail closed on invalid dropHeightInches, non-boolean hasGroundAtJumpEnd, or invalid departure.
+  assert.throws(() => planAirborneEvent({ speed: 20, takeoffAngle: 10, dropHeightInches: -1 }), RangeError);
+  assert.throws(() => planAirborneEvent({ speed: 40, takeoffAngle: 25, dropHeightInches: Number.NaN }), RangeError);
+  assert.throws(() => planAirborneEvent({ speed: 40, takeoffAngle: 25, dropHeightInches: "abc" }), RangeError);
+  assert.throws(() => planAirborneEvent({ speed: 40, takeoffAngle: 25, hasGroundAtJumpEnd: "false" }), TypeError);
+  assert.throws(() => planAirborneEvent({ speed: 20, takeoffAngle: 10, departure: { turn: 0, phase: 1 } }), RangeError);
 });
