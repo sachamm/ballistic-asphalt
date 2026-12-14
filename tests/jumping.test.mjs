@@ -112,6 +112,9 @@ test("jumpLanding checks each non-solid intact tire and exempts solids and destr
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: "bad" }), TypeError);
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [null] }), TypeError);
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", value: -1, roll: 4 }] }), RangeError);
+  assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", solid: "false", roll: 4 }] }), TypeError);
+  assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", wheelLost: 1, roll: 4 }] }), TypeError);
+  assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", missing: "yes", roll: 4 }] }), TypeError);
   assert.throws(() => jumpLanding({ distanceFeet: 15, tires: [{ corner: "front", roll: 7 }] }), RangeError);
 });
 
@@ -339,6 +342,7 @@ test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fa
   assert.equal(rampIntoDrop.mode, "jumpThenFall");
   assert.equal(rampIntoDrop.jump.feet, 30);
   assert.equal(rampIntoDrop.jump.elapsedPhases, 2);
+  assert.equal(rampIntoDrop.jump.traveledInches, 2);
   assert.deepEqual(rampIntoDrop.jump.end, { turn: 2, phase: 3 });
   assert.deepEqual(rampIntoDrop.fall.departure, { turn: 2, phase: 3 });
   assert.equal(rampIntoDrop.fall.phases, 5);
@@ -380,6 +384,19 @@ test("vehicleCorners and planAirborneEvent compose family corners and jump-to-fa
   assert.throws(
     () => advancePhaseByDistance({ speed: Number.EPSILON, departure: { turn: 1, phase: 1 }, distanceInches: 1 }),
     RangeError
+  );
+  // Tiny positive distance (< 1e-8) never produces negative turns/phases or NaN on Turn 1 or Turn 2.
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 20, departure: { turn: 1, phase: 1 }, distanceInches: 1e-9 }),
+    { elapsedPhases: 1, traveledInches: 1, end: { turn: 1, phase: 2 } }
+  );
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 20, departure: { turn: 1, phase: 2 }, distanceInches: 1e-9 }),
+    { elapsedPhases: 2, traveledInches: 1, end: { turn: 1, phase: 4 } }
+  );
+  assert.deepEqual(
+    advancePhaseByDistance({ speed: 20, departure: { turn: 2, phase: 1 }, distanceInches: 1e-9 }),
+    { elapsedPhases: 1, traveledInches: 1, end: { turn: 2, phase: 2 } }
   );
   // Multi-turn distance resolves directly without long iteration.
   assert.deepEqual(

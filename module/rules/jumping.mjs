@@ -73,10 +73,10 @@ export function advancePhaseByDistance({ speed, departure, distanceInches }) {
   if (turnDistance <= 1e-8) {
     throw new RangeError("Speed has no forward movement to advance the requested distance.");
   }
-  const fullTurns = Math.floor((distanceInches - 1e-8) / turnDistance);
+  const fullTurns = Math.max(0, Math.floor((distanceInches - 1e-8) / turnDistance));
   let traveled = fullTurns * turnDistance;
   let elapsedPhases = fullTurns * PHASES;
-  while (traveled + 1e-8 < distanceInches) {
+  while (traveled === 0 || traveled + 1e-8 < distanceInches) {
     traveled += schedule[(startStamp + elapsedPhases) % PHASES];
     elapsedPhases++;
   }
@@ -139,6 +139,11 @@ export function jumpLanding({ distanceFeet, slope = "level", tires = [] }) {
     }
     if (tire.value !== undefined) {
       finite(tire.value, "Tire durability", { min: 0, integer: true });
+    }
+    for (const flag of ["solid", "wheelLost", "missing"]) {
+      if (tire[flag] !== undefined && typeof tire[flag] !== "boolean") {
+        throw new TypeError(`Tire ${flag} must be a boolean.`);
+      }
     }
     const id = tire.id ?? null;
     const corner = tire.corner ?? null;
@@ -336,7 +341,7 @@ export function planAirborneEvent({
       const jumpTravel = advancePhaseByDistance({ speed, departure, distanceInches: jump.inches });
       return {
         mode: "jumpThenFall",
-        jump: { ...jump, elapsedPhases: jumpTravel.elapsedPhases, end: jumpTravel.end },
+        jump: { ...jump, ...jumpTravel },
         landing: null,
         fall: fallPlan({ heightInches: dropHeightInches, speed, departure: jumpTravel.end }),
         airborne: { ...AIRBORNE_RESTRICTIONS }
