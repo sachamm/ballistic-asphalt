@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  obbContact,
+  detectSweptContact,
+  classifyImpactFace,
+  classifyCollision,
+  separateCounters,
+  conformCollisionPoses,
+  resolveCollisionGeometry
+} from "../module/rules/collision-geometry.mjs";
+import { collisionResult } from "../module/rules/collision.mjs";
+
+const approx = (actual, expected, tol = 1e-4, message = "") => {
+  assert.ok(Math.abs(actual - expected) <= tol, `${message} expected ${expected} ± ${tol}, got ${actual}`);
+};
+
+test("obbContact distinguishes separated, flush touching and overlapping counters including rotated and cycle sizes", () => {
+  const carA = { pose: { x: 0, y: 0, rotation: 0 }, length: 1, width: 0.5 };
+
+  // Clearly separated
+  const farB = { pose: { x: 0, y: -1.5, rotation: 0 }, length: 1, width: 0.5 };
+  const sep = obbContact(carA, farB);
+  assert.equal(sep.contact, false);
+  assert.equal(sep.overlapping, false);
+  assert.equal(sep.penetration, 0);
+  assert.equal(sep.normal, null);
+
+  // Flush front-to-rear touching at (0, -0.5)
+  const flushB = { pose: { x: 0, y: -1, rotation: 0 }, length: 1, width: 0.5 };
+  const touch = obbContact(carA, flushB);
+  assert.equal(touch.contact, true);
+  assert.equal(touch.touching, true);
+  assert.equal(touch.overlapping, false);
+  approx(touch.penetration, 0, 1e-8);
+  approx(touch.normal.x, 0, 1e-8);
+  approx(touch.normal.y, -1, 1e-8);
+  approx(touch.contactPoint.x, 0, 1e-6);
+  approx(touch.contactPoint.y, -0.5, 1e-6);
+
+  // Overlapping by 0.2 inches along north-south axis
+  const overlapB = { pose: { x: 0, y: -0.8, rotation: 180 }, length: 1, width: 0.5 };
+  const hit = obbContact(carA, overlapB);
+  assert.equal(hit.contact, true);
+  assert.equal(hit.overlapping, true);
+  approx(hit.penetration, 0.2, 1e-6);
+  approx(hit.mtv.y, -0.2, 1e-6);
+
+  // Narrow cycle counter (width 0.25) parallel to car (width 0.5): touch at x = 0.25 + 0.125 = 0.375
+  const cycleClear = { pose: { x: 0.4, y: 0, rotation: 0 }, length: 1, width: 0.25 };
+  assert.equal(obbContact(carA, cycleClear).contact, false);
+  const cycleTouch = { pose: { x: 0.375, y: 0, rotation: 0 }, length: 1, width: 0.25 };
+  const cycleHit = obbContact(carA, cycleTouch);
+  assert.equal(cycleHit.contact, true);
+  assert.equal(cycleHit.touching, true);
+  approx(cycleHit.contactPoint.x, 0.25, 1e-6);
+
+  // Invalid inputs reject
+  assert.throws(() => obbContact({ x: NaN, y: 0, rotation: 0 }, carA), RangeError);
+  assert.throws(() => obbContact({ x: 0, y: 0, rotation: 0, length: 0, width: 0.5 }, carA), RangeError);
+  assert.throws(() => obbContact(carA, flushB, { epsilon: -1 }), RangeError);
+});
+
+test("detectSweptContact finds earliest contact time for stationary, moving and rotating counters", () => {
+  // Car A moves north from y=2 to y=0 into stationary Car B at y=0 (centers 1 inch apart at y=1 -> t=0.5)
+  const straight = detectSweptContact({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: 0, rotation: 0 },
+    startB: { x: 0, y: 0, rotation: 0 }
+  });
+  assert.equal(straight.hit, true);
+  assert.equal(straight.initialOverlap, false);
+  approx(straight.t, 0.5, 1e-4);
+  approx(straight.poseA.y, 1, 1e-4);
+  assert.ok(straight.contact.penetration <= 1e-3);
+
+  // Head-on closing: A moves north y=2->0, B moves south y=-2->0; centers 1 inch apart at t=0.75
+  const closing = detectSweptContact({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: 0, rotation: 0 },
+    startB: { x: 0, y: -2, rotation: 180 },
+    endB: { x: 0, y: 0, rotation: 180 }
+  });
+  assert.equal(closing.hit, true);
+  approx(closing.t, 0.75, 1e-4);
+  approx(closing.poseA.y, 0.5, 1e-4);
+  approx(closing.poseB.y, -0.5, 1e-4);
+
+  // Rotating swing into adjacent stationary car
+  const swing = detectSweptContact({
+    startA: { x: 0, y: 0, rotation: 0 },
+    endA: { x: 0, y: 0, rotation: 90 },
+    startB: { x: 0.6, y: 0, rotation: 0 }
+  });
+  assert.equal(swing.hit, true);
+  assert.ok(swing.t > 0 && swing.t < 1);
+
+  // Parallel pass with clearance does not hit
+  const miss = detectSweptContact({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: -2, rotation: 0 },
+    startB: { x: 0.75, y: 0, rotation: 0 }
+  });
+  assert.equal(miss.hit, false);
+  assert.equal(miss.t, null);
+  assert.equal(miss.contact, null);
+
+  // Initial overlap returns t=0
+  const initial = detectSweptContact({
+    startA: { x: 0, y: 0.2, rotation: 0 },
+    endA: { x: 0, y: -1, rotation: 0 },
+    startB: { x: 0, y: 0, rotation: 0 }
+  });
+  assert.equal(initial.hit, true);
+  assert.equal(initial.t, 0);
+  assert.equal(initial.initialOverlap, true);
+
+  // Invalid sweep parameters reject
+  assert.throws(() => detectSweptContact({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: 0, rotation: 0 },
+    startB: { x: 0, y: 0, rotation: 0 },
+    step: 0
+  }), RangeError);
+});
+
+test("classifyCollision identifies head-on, rear-end, t-bone, sideswipe and physical reversing facings", () => {
+  // Head-on (north vs south)
+  const headOn = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -1, rotation: 180 },
+    { speedA: 40, speedB: 30 }
+  );
+  assert.equal(headOn.type, "head-on");
+  assert.equal(headOn.faceA, "front");
+  assert.equal(headOn.faceB, "front");
+  assert.equal(headOn.opposite, true);
+  approx(headOn.relativeHeading, 180, 1e-6);
+
+  // Rear-end (north overtaking north)
+  const rearEnd = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -1, rotation: 0 },
+    { speedA: 50, speedB: 20 }
+  );
+  assert.equal(rearEnd.type, "rear-end");
+  assert.equal(rearEnd.faceA, "front");
+  assert.equal(rearEnd.faceB, "rear");
+  assert.equal(rearEnd.rammer, "A");
+  assert.equal(rearEnd.opposite, false);
+  approx(rearEnd.relativeHeading, 0, 1e-6);
+
+  // Reversing into a stationary car's front: physical faceA is "rear", travel heading is 180 (opposing B's front)
+  const reverseHit = classifyCollision(
+    { x: 0, y: -1, rotation: 0 },
+    { x: 0, y: 0, rotation: 0 },
+    { speedA: -10, speedB: 0 }
+  );
+  assert.equal(reverseHit.faceA, "rear");
+  assert.equal(reverseHit.faceB, "front");
+  assert.equal(reverseHit.type, "head-on");
+
+  // T-bone: A heading north hits B heading east on B's right side
+  const tBone = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.75, rotation: 90 },
+    { speedA: 40, speedB: 20 }
+  );
+  assert.equal(tBone.type, "t-bone");
+  assert.equal(tBone.faceA, "front");
+  assert.equal(tBone.faceB, "right");
+  assert.equal(tBone.rammer, "A");
+  approx(tBone.relativeHeading, 90, 1e-6);
+
+  // T-bone with B as rammer: B heading west hits A heading north on A's right side
+  const tBoneB = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0.75, y: 0, rotation: 270 },
+    { speedA: 20, speedB: 40 }
+  );
+  assert.equal(tBoneB.type, "t-bone");
+  assert.equal(tBoneB.faceA, "right");
+  assert.equal(tBoneB.faceB, "front");
+  assert.equal(tBoneB.rammer, "B");
+
+  // Sideswipe same direction
+  const swipeSame = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0.5, y: 0, rotation: 0 },
+    { speedA: 50, speedB: 40 }
+  );
+  assert.equal(swipeSame.type, "sideswipe");
+  assert.equal(swipeSame.faceA, "right");
+  assert.equal(swipeSame.faceB, "left");
+  assert.equal(swipeSame.opposite, false);
+
+  // Sideswipe opposite direction
+  const swipeOpp = classifyCollision(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0.5, y: 0, rotation: 180 },
+    { speedA: 50, speedB: 40 }
+  );
+  assert.equal(swipeOpp.type, "sideswipe");
+  assert.equal(swipeOpp.faceA, "right");
+  assert.equal(swipeOpp.faceB, "right");
+  assert.equal(swipeOpp.opposite, true);
+
+  // Explicit classifyImpactFace corner tie-breaking via outward normal
+  assert.equal(classifyImpactFace({ x: 0, y: 0, rotation: 0 }, { x: 0.25, y: -0.5 }, { x: 0, y: -1 }), "front");
+  assert.equal(classifyImpactFace({ x: 0, y: 0, rotation: 0 }, { x: 0.25, y: -0.5 }, { x: 1, y: 0 }), "right");
+
+  // Rejects separated counters
+  assert.throws(() => classifyCollision({ x: 0, y: 0, rotation: 0 }, { x: 0, y: -3, rotation: 180 }), RangeError);
+});
+
+test("separateCounters respects share weighting and optional clearance", () => {
+  const a = { x: 0, y: 0, rotation: 0 };
+  const b = { x: 0, y: -0.8, rotation: 180 };
+
+  const sym = separateCounters(a, b, { shareA: 0.5 });
+  approx(sym.distance, 0.2, 1e-6);
+  approx(sym.poseA.y, 0.1, 1e-6);
+  approx(sym.poseB.y, -0.9, 1e-6);
+  assert.equal(obbContact(sym.poseA, sym.poseB).overlapping, false);
+
+  const moverOnly = separateCounters(a, b, { shareA: 1, clearance: 0.05 });
+  approx(moverOnly.poseA.y, 0.25, 1e-6);
+  approx(moverOnly.poseB.y, -0.8, 1e-6);
+  assert.equal(obbContact(moverOnly.poseA, moverOnly.poseB).contact, false);
+});
+
+test("conformCollisionPoses produces non-overlapping separation and deflection for every collision type", () => {
+  // Head-on where A has higher post-collision speed: pushes B north along A's travel heading
+  const headOn = conformCollisionPoses(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.9, rotation: 180 },
+    { speedA: 50, speedB: 20, finalSpeedA: 25, finalSpeedB: 0, pushDistance: 0.5, followThrough: true }
+  );
+  assert.equal(headOn.type, "head-on");
+  assert.equal(headOn.deflection.pushed, "B");
+  assert.equal(headOn.contact.overlapping, false);
+  approx(headOn.poseB.y, -1.45, 1e-5);
+  approx(headOn.poseA.y, -0.45, 1e-5);
+
+  // Rear-end pushes struck vehicle B forward
+  const rearEnd = conformCollisionPoses(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.9, rotation: 0 },
+    { speedA: 60, speedB: 20, pushDistance: 0.5 }
+  );
+  assert.equal(rearEnd.type, "rear-end");
+  assert.equal(rearEnd.deflection.pushed, "B");
+  assert.equal(rearEnd.contact.overlapping, false);
+  assert.ok(rearEnd.poseB.y < -1.3);
+
+  // T-bone off-center hits report opposite leverArm and yawDirection signs, and deflection rotation stays non-overlapping
+  const tBoneForward = conformCollisionPoses(
+    { x: 0.3, y: 0, rotation: 0 },
+    { x: 0, y: -0.75, rotation: 90 },
+    { speedA: 40, speedB: 20, pushDistance: 0.25, deflectionAngle: -30 }
+  );
+  assert.equal(tBoneForward.type, "t-bone");
+  assert.equal(tBoneForward.deflection.pushed, "B");
+  assert.ok(tBoneForward.deflection.leverArm > 0, "hitting east-facing car at x=+0.3 hits forward of center");
+  assert.equal(tBoneForward.deflection.yawDirection, -1, "northward push forward of center on east-facing car yaws counter-clockwise");
+  assert.equal(tBoneForward.contact.overlapping, false);
+
+  const tBoneAft = conformCollisionPoses(
+    { x: -0.3, y: 0, rotation: 0 },
+    { x: 0, y: -0.75, rotation: 90 },
+    { speedA: 40, speedB: 20, pushDistance: 0.25, deflectionAngle: 30 }
+  );
+  assert.ok(tBoneAft.deflection.leverArm < 0, "hitting east-facing car at x=-0.3 hits aft of center");
+  assert.equal(tBoneAft.deflection.yawDirection, 1, "northward push aft of center on east-facing car yaws clockwise");
+  assert.equal(tBoneAft.contact.overlapping, false);
+
+  // Centered T-bone has zero lever arm and yaw direction
+  const tBoneCenter = conformCollisionPoses(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.75, rotation: 90 },
+    { speedA: 40, speedB: 20 }
+  );
+  approx(tBoneCenter.deflection.leverArm, 0, 1e-6);
+  assert.equal(tBoneCenter.deflection.yawDirection, 0);
+  assert.equal(tBoneCenter.contact.overlapping, false);
+
+  // Sideswipe pushes both vehicles laterally apart without overlapping
+  const sideswipe = conformCollisionPoses(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0.45, y: 0, rotation: 0 },
+    { speedA: 40, speedB: 30, pushDistance: 0.2 }
+  );
+  assert.equal(sideswipe.type, "sideswipe");
+  assert.equal(sideswipe.deflection.pushed, "both");
+  assert.equal(sideswipe.contact.contact, false);
+  assert.ok(sideswipe.poseB.x - sideswipe.poseA.x >= 0.7 - 1e-6);
+});
+
+test("resolveCollisionGeometry composes swept contact, classification, collisionResult compatibility and conforming poses", () => {
+  // Car A drives north from y=2 to y=-1 into eastbound Car B crossing at y=0
+  const resolved = resolveCollisionGeometry({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: -1, rotation: 0 },
+    startB: { x: -1, y: 0, rotation: 90 },
+    endB: { x: 1, y: 0, rotation: 90 },
+    speedA: 40,
+    speedB: 20,
+    pushDistance: 0.25,
+    clearance: 0.02
+  });
+
+  assert.equal(resolved.hit, true);
+  assert.ok(resolved.t > 0 && resolved.t < 1);
+  assert.equal(resolved.classification.type, "t-bone");
+  assert.equal(resolved.classification.faceA, "front");
+  assert.equal(resolved.classification.faceB, "right");
+  assert.equal(resolved.classification.rammer, "A");
+  assert.equal(resolved.conforming.contact.contact, false);
+
+  // Verify classification feeds cleanly into collisionResult without error
+  const outcome = collisionResult({
+    type: resolved.classification.type,
+    speedA: 40,
+    speedB: 20,
+    weightA: 4000,
+    weightB: 4000,
+    opposite: resolved.classification.opposite,
+    damageRoll: 5
+  });
+  assert.equal(outcome.speed, 40);
+  assert.ok(outcome.damageB > 0);
+
+  // Non-colliding paths return hit: false and end poses
+  const miss = resolveCollisionGeometry({
+    startA: { x: 0, y: 2, rotation: 0 },
+    endA: { x: 0, y: 1, rotation: 0 },
+    startB: { x: 2, y: 0, rotation: 90 },
+    endB: { x: 3, y: 0, rotation: 90 }
+  });
+  assert.equal(miss.hit, false);
+  assert.equal(miss.classification, null);
+  assert.deepEqual(miss.poseA, { x: 0, y: 1, rotation: 0 });
+  assert.deepEqual(miss.poseB, { x: 3, y: 0, rotation: 90 });
+});
+
+test("oblique 45-degree contact and stationary-target default separation stay deterministic and non-overlapping", () => {
+  // Oblique T-bone: A moving north (rot=0) strikes the right side of B angled 45 degrees northeast
+  const oblique = resolveCollisionGeometry({
+    startA: { x: 0, y: 1.5, rotation: 0 },
+    endA: { x: 0, y: -0.5, rotation: 0 },
+    startB: { x: -0.2, y: 0, rotation: 45 },
+    speedA: 40,
+    speedB: 0,
+    pushDistance: 0.25
+  });
+  assert.equal(oblique.hit, true);
+  assert.equal(oblique.classification.type, "t-bone");
+  assert.equal(oblique.classification.faceA, "front");
+  assert.equal(oblique.classification.faceB, "right");
+  approx(oblique.classification.relativeHeading, 45, 1e-6);
+  assert.equal(oblique.conforming.contact.overlapping, false);
+
+  // Stationary target B (speedB=0) keeps its pre-push contact position during overlap separation (shareA defaults to 1)
+  const stationary = conformCollisionPoses(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.8, rotation: 0 },
+    { speedA: 30, speedB: 0, pushDistance: 0 }
+  );
+  approx(stationary.separation.dxB, 0, 1e-8);
+  approx(stationary.separation.dyB, 0, 1e-8);
+  approx(stationary.poseA.y, 0.2, 1e-6);
+  approx(stationary.poseB.y, -0.8, 1e-6);
+  assert.equal(stationary.contact.overlapping, false);
+});

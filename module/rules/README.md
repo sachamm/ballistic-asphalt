@@ -8,6 +8,7 @@ persistence remain in module/services and module/sheets.
 - handling.mjs: reflexes, control, recovery and crash effects.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
+- collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
 
