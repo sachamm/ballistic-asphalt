@@ -356,3 +356,37 @@ test("cycles reject ramplates and aero, personal weapons reject everywhere, meta
   const laserOk=resolvePaidModificationInstall({stock:laserFail.remainingStock,skill:3,tools:"basic",dice:7,design,originalProfile:profile});
   assert.equal(laserOk.success,true);assert.equal(laserOk.difficulty,"hard");assert.equal(laserOk.installedItem.system.kind,"laser");
 });
+
+test("unrecorded nested profiles, armor stock install compatibility, metal-only wheelguard armorType, stacked parts and direct originalArmor body checks",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // Unrecorded nested construction profile returns null without falsely locking body.
+  const unrecorded={recorded:false,construction:{recorded:false,body:"sedan",chassis:"",suspension:""}};
+  assert.equal(assertOriginalProfile(design,unrecorded),null);
+  // Armor stock installation rejects mismatched plastic armorType, cycle side facings, and invalid facing/layer before rolling.
+  const plasticQuote=armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:20,originalProfile:profile});
+  const plasticStock=createPaidModificationStock(plasticQuote);
+  const fireDesign=midsizeDesign({armorType:"fireproof"});
+  assert.throws(()=>resolvePaidModificationInstall({stock:plasticStock,skill:3,tools:"basic",dice:12,design:fireDesign,originalProfile:profile}),/installed armor material/);
+  const sideStock={...plasticStock,facing:"left"};
+  const cycleDesign=midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2});
+  assert.throws(()=>resolvePaidModificationInstall({stock:sideStock,skill:3,tools:"basic",dice:12,design:cycleDesign}),/front and rear armor/);
+  assert.throws(()=>resolvePaidModificationInstall({stock:{...plasticStock,facing:"bogus"},skill:3,tools:"basic",dice:12}),/armor facing/);
+  assert.throws(()=>resolvePaidModificationInstall({stock:{...plasticStock,layer:"ceramic"},skill:3,tools:"basic",dice:12}),/armor layer/);
+  // Metal-only wheelguard explicitly carrying armorType: "metal" quotes cleanly.
+  const metalOnlyGuard=structuredClone(PRESETS.wheelguard);
+  metalOnlyGuard.system.guardCorner="front-left";metalOnlyGuard.system.armorType="metal";
+  metalOnlyGuard.system.guardArmor={value:0,max:0};metalOnlyGuard.system.guardMetal={value:2,max:2};
+  const metalArmor={...sampleArmor(),front:{value:20,max:20,metal:4,metalMax:4}};
+  const metalGuardQuote=partPurchaseQuote(metalOnlyGuard,{design,armor:metalArmor,originalProfile:profile});
+  assert.equal(metalGuardQuote.base,50);assert.equal(metalGuardQuote.weight,40);assert.equal(metalGuardQuote.surcharge,5);
+  // Stacked parts, invalid part quote total, and missing/invalid armorType are rejected in stock creation/installation.
+  const stackedGun=structuredClone(PRESETS.gun);stackedGun.system.quantity=2;
+  assert.throws(()=>createPaidModificationStock({category:"weapon",total:1600,surcharge:100,originalMatch:false},stackedGun),/one separately/);
+  assert.throws(()=>createPaidModificationStock({category:"weapon",total:-10,surcharge:0,originalMatch:true},structuredClone(PRESETS.gun)),/Part modification cost/);
+  assert.throws(()=>createPaidModificationStock({category:"armor",facing:"front",layer:"plastic",points:2,total:32}),/armor type/);
+  assert.throws(()=>resolvePaidModificationInstall({stock:{category:"weapon",paid:true,item:stackedGun},skill:3,tools:"basic",dice:12}),/one separately/);
+  // Direct originalArmor plan without originalProfile still enforces body immutability.
+  const directArmorPlan=armorPlan(design,armor);
+  assert.throws(()=>armorPurchaseQuote({design:midsizeDesign({body:"sedan"}),facing:"front",layer:"plastic",points:2,originalArmor:directArmorPlan}),/original vehicle body/);
+});

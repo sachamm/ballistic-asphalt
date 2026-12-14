@@ -154,7 +154,7 @@ export function tireSpecKey(design) {
 
 export function originalVehicleProfile({design,armor={},metal=null,items=[]},{legacy=false}={}) {
   const body=choice(design.body,Object.keys(BODIES),"body");
-  const constructionRecord={...originalConstruction(design,{},legacy),body};
+  const constructionRecord={recorded:true,...originalConstruction(design,{},legacy),body};
   return {
     recorded:true,
     origin:legacy?"legacy-current":"first-build",
@@ -167,8 +167,9 @@ export function originalVehicleProfile({design,armor={},metal=null,items=[]},{le
 }
 
 export function assertOriginalProfile(design,profile) {
-  if(!profile?.recorded&&!profile?.construction)return null;
-  const record=profile.construction??profile;
+  const record=profile?.construction??profile;
+  if(!record||record.recorded===false||profile?.recorded===false)return null;
+  if(record.recorded!==true&&profile?.recorded!==true&&!record.chassis&&!record.suspension)return null;
   originalConstruction(design,record,true);
   if(record.body&&design.body!==record.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
   return record;
@@ -215,6 +216,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   const unitCost=armorCost*costFactor;
   const unitWeight=armorWeight*weightFactor;
   const plan=originalArmor??originalProfile?.armor??null;
+  if(plan?.body&&body!==plan.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
   const materialMatches=!plan||layer==="metal"||plan.armorType===resolvedArmorType;
   const originalPoints=plan&&materialMatches?(plan.facings?.[facing]?.[layer]??0):0;
   const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
@@ -287,7 +289,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(25*armorCost*aeroFactors[0]);
     weight=roundCurrency(10*armorWeight*aeroFactors[1]);
   } else if(kind==="wheelguard") {
-    const guardArmorType=choice(data.armorType||design.armorType||"plastic",Object.keys(ARMOR),"armor type");
+    const metalOnly=(data.guardArmor?.max??0)===0&&(data.guardMetal?.max??0)>0;
+    const rawGuardType=metalOnly&&data.armorType==="metal"?(design.armorType||"plastic"):(data.armorType||design.armorType||"plastic");
+    const guardArmorType=choice(rawGuardType,Object.keys(ARMOR),"armor type");
     const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType]);
     if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
     base=roundCurrency(guard.cost);
@@ -356,6 +360,9 @@ export function createPaidModificationStock(quote,item=null) {
   if(quote.category==="armor") {
     choice(quote.facing,FACINGS,"armor facing");
     choice(quote.layer,["plastic","metal"],"armor layer");
+    const stockArmorType=quote.layer==="metal"
+      ?(quote.armorType===undefined?"metal":choice(quote.armorType,["metal"],"armor type"))
+      :choice(quote.armorType,Object.keys(ARMOR),"armor type");
     finite(quote.points,"Armor modification points",{min:1,integer:true});
     finite(quote.total,"Armor modification cost",{min:0});
     const {difficulty,batchSize}=installationProcedure({category:"armor"});
@@ -364,7 +371,7 @@ export function createPaidModificationStock(quote,item=null) {
       paid:true,
       facing:quote.facing,
       layer:quote.layer,
-      armorType:quote.armorType,
+      armorType:stockArmorType,
       totalPoints:quote.points,
       remainingPoints:quote.points,
       installedPoints:0,
@@ -376,6 +383,8 @@ export function createPaidModificationStock(quote,item=null) {
     };
   }
   if(!item)throw new Error("Provide the purchased part record.");
+  if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
+  finite(quote.total,"Part modification cost",{min:0});
   const {difficulty,batchSize}=installationProcedure(item);
   if(hasDestroyedDurability(item))throw new Error("A destroyed part cannot be stocked for new installation.");
   return {
@@ -394,6 +403,16 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
   if(design&&originalProfile)assertOriginalProfile(design,originalProfile);
   if(!stock?.paid)throw new Error("Provide a paid modification stock entry.");
   if(stock.category==="armor") {
+    choice(stock.facing,FACINGS,"armor facing");
+    choice(stock.layer,["plastic","metal"],"armor layer");
+    const stockArmorType=stock.layer==="metal"
+      ?(stock.armorType===undefined?"metal":choice(stock.armorType,["metal"],"armor type"))
+      :choice(stock.armorType,Object.keys(ARMOR),"armor type");
+    if(design) {
+      const body=choice(design.body,Object.keys(BODIES),"body");
+      if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
+      if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
+    }
     finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
     const {difficulty,batchSize}=installationProcedure({category:"armor"});
     const attempt=maintenanceAttempt({skill,difficulty,tools,wounded,dice});
@@ -406,6 +425,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
     return {...attempt,difficulty,category:"armor",appliedPoints,installedItem:null,stockRetained:nextRemaining>0,remainingStock};
   }
   if(!stock.item)throw new Error("Paid modification stock is missing its part record.");
+  if((stock.item.system?.quantity??1)!==1)throw new Error("Install one separately recorded part at a time.");
   if(hasDestroyedDurability(stock.item))throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   const {difficulty}=installationProcedure(stock.item);
   const attempt=maintenanceAttempt({skill,difficulty,tools,wounded,dice});
