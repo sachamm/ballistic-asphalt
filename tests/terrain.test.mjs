@@ -84,6 +84,30 @@ test("detectTerrainRegions detects mid-trace crossings, orders contacts chronolo
   );
 });
 
+test("detectTerrainRegions catches brief corner clips between consecutive pose samples", () => {
+  const rubbleTriangle = {
+    id: "rubble-tip",
+    kind: "rubble",
+    points: [
+      { x: 0.003, y: 0.53 },
+      { x: 0.5, y: 1 },
+      { x: -0.5, y: 1 }
+    ]
+  };
+  const path = [
+    { x: 0, y: 0, rotation: 45 },
+    { x: 1, y: 0, rotation: 45 }
+  ];
+  const contacts = detectTerrainRegions(path, {}, [rubbleTriangle]);
+  assert.equal(contacts.length, 1);
+  assert.equal(contacts[0].id, "rubble-tip");
+  assert.equal(contacts[0].startedInside, false);
+  assert.equal(contacts[0].endedInside, false);
+  assert.equal(contacts[0].entered, true);
+  assert.equal(contacts[0].entries, 1);
+  assert.equal(evaluateTerrainContacts(contacts).rubbleBlocked, true);
+});
+
 test("debris and obstacle contact rules apply 1d6-3 tire damage, D1 vs D3 hazards, and distinct repeat rules", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(debrisTireDamage), [0, 0, 0, 1, 2, 3]);
   assert.throws(() => debrisTireDamage(7), /Die/);
@@ -226,6 +250,7 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.equal(shallow.stalled, false);
   assert.equal(shallow.hazard, 0);
   assert.equal(shallow.speedLossPerTurn, 5);
+  assert.equal(shallow.adjudicateSpeedLoss, false);
   assert.equal(shallow.maxManeuverDifficulty, 3);
   assert.equal(shallow.maneuverDifficultyModifier, 0);
 
@@ -233,19 +258,37 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.equal(deepStandard.stalled, false);
   assert.equal(deepStandard.hazard, 2);
   assert.equal(deepStandard.speedLossPerTurn, 15);
+  assert.equal(deepStandard.adjudicateSpeedLoss, false);
 
   const stalledStandard = waterTravelResult({ depthFeet: 2, suspension: "standard" });
   assert.equal(stalledStandard.stalled, true);
   assert.equal(stalledStandard.plantDamaged, false);
 
+  const quarterFoot = waterTravelResult({ depthFeet: 0.25, suspension: "standard" });
+  assert.equal(quarterFoot.speedLossPerTurn, null);
+  assert.equal(quarterFoot.adjudicateSpeedLoss, true);
+  assert.equal(quarterFoot.hazard, 0);
+
+  const threeQuarterFoot = waterTravelResult({ depthFeet: 0.75, suspension: "standard" });
+  assert.equal(threeQuarterFoot.speedLossPerTurn, null);
+  assert.equal(threeQuarterFoot.adjudicateSpeedLoss, true);
+  assert.equal(threeQuarterFoot.hazard, 2);
+
   const offroadShallow = waterTravelResult({ depthFeet: 1.5, suspension: "offroad" });
   assert.equal(offroadShallow.stalled, false);
   assert.equal(offroadShallow.hazard, 2);
   assert.equal(offroadShallow.speedLossPerTurn, 0);
+  assert.equal(offroadShallow.adjudicateSpeedLoss, false);
+
+  const offroadFractional = waterTravelResult({ depthFeet: 1.75, suspension: "offroad" });
+  assert.equal(offroadFractional.stalled, false);
+  assert.equal(offroadFractional.speedLossPerTurn, null);
+  assert.equal(offroadFractional.adjudicateSpeedLoss, true);
 
   const offroadDeep = waterTravelResult({ depthFeet: 2.5, suspension: "offroad" });
   assert.equal(offroadDeep.stalled, false);
   assert.equal(offroadDeep.speedLossPerTurn, 10);
+  assert.equal(offroadDeep.adjudicateSpeedLoss, false);
 
   const offroadStalled = waterTravelResult({ depthFeet: 3.5, suspension: "offroad" });
   assert.equal(offroadStalled.stalled, true);

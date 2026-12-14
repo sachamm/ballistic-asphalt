@@ -143,6 +143,38 @@ export function polygonsIntersect(first, second) {
   return pointInPolygon(first[0], second) || pointInPolygon(second[0], first);
 }
 
+function convexHull(points) {
+  const sorted = points
+    .map(({ x, y }) => ({ x, y }))
+    .sort((a, b) => (Math.abs(a.x - b.x) > EPSILON ? a.x - b.x : a.y - b.y));
+  const unique = [];
+  for (const point of sorted) {
+    const prev = unique[unique.length - 1];
+    if (!prev || Math.abs(point.x - prev.x) > EPSILON || Math.abs(point.y - prev.y) > EPSILON) {
+      unique.push(point);
+    }
+  }
+  if (unique.length <= 2) return unique;
+  const lower = [];
+  for (const point of unique) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= EPSILON) {
+      lower.pop();
+    }
+    lower.push(point);
+  }
+  const upper = [];
+  for (let index = unique.length - 1; index >= 0; index--) {
+    const point = unique[index];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= EPSILON) {
+      upper.pop();
+    }
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
 export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.05 } = {}, regions = []) {
   if (!Array.isArray(path) || path.length === 0) throw new RangeError("Movement path requires at least one pose.");
   if (!Array.isArray(regions)) throw new RangeError("Regions must be an array.");
@@ -156,6 +188,10 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     samples.push(...sweptPoses(poses[index - 1], poses[index], step).slice(1));
   }
   const footprints = samples.map(pose => counterCorners(pose, length, width));
+  const sweptHulls = Array.from(
+    { length: Math.max(0, footprints.length - 1) },
+    (_, index) => convexHull([...footprints[index], ...footprints[index + 1]])
+  );
 
   const contacts = [];
   for (let regionIndex = 0; regionIndex < regions.length; regionIndex++) {
@@ -164,21 +200,32 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     const kind = choice(region.kind, TERRAIN_REGION_KINDS, "terrain region kind");
     const polygon = regionPolygon(region);
 
-    let startedInside = false;
-    let endedInside = false;
-    let firstContactIndex = -1;
+    const startHit = polygonsIntersect(footprints[0], polygon);
+    const startedInside = startHit;
+    let endedInside = startHit;
+    let firstContactIndex = startHit ? 0 : -1;
+    let firstContactPose = startHit ? samples[0] : null;
     let entries = 0;
-    let previousHit = false;
+    let previousHit = startHit;
 
-    for (let sampleIndex = 0; sampleIndex < footprints.length; sampleIndex++) {
-      const hit = polygonsIntersect(footprints[sampleIndex], polygon);
-      if (sampleIndex === 0) startedInside = hit;
-      if (sampleIndex === footprints.length - 1) endedInside = hit;
-      if (hit) {
-        if (firstContactIndex === -1) firstContactIndex = sampleIndex;
-        if (sampleIndex > 0 && !previousHit) entries++;
+    for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
+      const intervalHit = polygonsIntersect(sweptHulls[sampleIndex - 1], polygon);
+      const endHit = intervalHit ? polygonsIntersect(footprints[sampleIndex], polygon) : false;
+      if (sampleIndex === footprints.length - 1) endedInside = endHit;
+      if (!previousHit && (intervalHit || endHit)) {
+        entries++;
+        if (firstContactIndex === -1) {
+          firstContactIndex = endHit ? sampleIndex : sampleIndex - 0.5;
+          firstContactPose = endHit
+            ? samples[sampleIndex]
+            : {
+                x: (samples[sampleIndex - 1].x + samples[sampleIndex].x) / 2,
+                y: (samples[sampleIndex - 1].y + samples[sampleIndex].y) / 2,
+                rotation: samples[sampleIndex].rotation
+              };
+        }
       }
-      previousHit = hit;
+      previousHit = endHit;
     }
 
     if (firstContactIndex !== -1) {
@@ -192,7 +239,7 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
         entered: entries > 0,
         entries,
         firstContactIndex,
-        firstContactPose: samples[firstContactIndex]
+        firstContactPose
       });
     }
   }
@@ -328,6 +375,7 @@ export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
 }
 
 // Classic p. 24: water depth limits, deceleration, standing-water hazard, and maneuver difficulty cap.
+// Non-half-foot effective depths are unstated in the printed text and surface adjudicateSpeedLoss.
 export function waterTravelResult({ depthFeet, suspension = "standard" }) {
   nonnegative(depthFeet, "Water depth");
   choice(suspension, SUSPENSION_KINDS, "suspension");
@@ -335,7 +383,9 @@ export function waterTravelResult({ depthFeet, suspension = "standard" }) {
   const maxDepthFeet = suspension === "offroad" ? 3 : 1.5;
   const stalled = depthFeet > maxDepthFeet;
   const effectiveDepthFeet = suspension === "offroad" ? Math.max(0, depthFeet - 1.5) : depthFeet;
-  const speedLossPerTurn = Math.floor((effectiveDepthFeet + EPSILON) / 0.5) * 5;
+  const halfFeet = effectiveDepthFeet * 2;
+  const isHalfFootIncrement = Math.abs(halfFeet - Math.round(halfFeet)) <= EPSILON;
+  const speedLossPerTurn = isHalfFootIncrement ? Math.round(halfFeet) * 5 : null;
   return {
     depthFeet,
     maxDepthFeet,
@@ -343,6 +393,7 @@ export function waterTravelResult({ depthFeet, suspension = "standard" }) {
     plantDamaged: false,
     hazard: depthFeet > 0.5 ? 2 : 0,
     speedLossPerTurn,
+    adjudicateSpeedLoss: !isHalfFootIncrement,
     maxManeuverDifficulty: depthFeet > 0 ? 3 : Infinity,
     maneuverDifficultyModifier: 0
   };
