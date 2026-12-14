@@ -8,8 +8,9 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`:
 
 - Swept terrain-region contact detection (`detectTerrainRegions`,
-  `polygonsIntersect`, `pointInPolygon`, `regionPolygon`) across rectangles,
-  oriented boxes and simple convex or concave polygons, using conservative
+  `polygonsOverlapInterior`, `polygonsIntersect`, `pointInPolygon`,
+  `regionPolygon`) across rectangles, oriented boxes and simple convex or
+  concave polygons, using positive-area interior overlap, conservative
   swept-interval subdivision (accounting for both translation and rotational
   arc sagitta) and earliest-contact ordering.
 - Debris and loose-obstacle contact/generation (pp. 22–23): `1d6 - 3` tire
@@ -40,9 +41,44 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
 non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
-(`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions. Foundry scene-region adapters, gameplay command
-wiring in `module/services/gameplay.mjs`, scene/sheet controls and live Foundry
-v14 verification remain deferred to subsequent slices under issue #13.
+(`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
+Foundry scene-region adapters, gameplay command wiring in
+`module/services/gameplay.mjs`, scene/sheet controls and live Foundry v14
+verification remain deferred to subsequent slices under issue #13.
+
+## Collision geometry and conforming movement helpers
+
+The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter
+geometry (`module/rules/geometry.mjs`, tabletop inches, north at rotation zero,
+clockwise-positive angles) to support Classic 2014 vehicle-to-vehicle collision
+categories (`head-on`, `rear-end`, `t-bone`, `sideswipe`, including
+opposite-direction sideswipes and physical contact facings distinct from
+travel-leading ends; Classic pp. 18–21, matching the collision-type contract in
+`module/rules/collision.mjs`).
+
+The following behaviors are deterministic implementation-level geometric
+conventions rather than printed publisher formulas:
+
+- **Contact & swept detection**: oriented bounding-box SAT contact with
+  order-invariant canonical half-plane axis tie-breaking, symmetric
+  clipped-polygon contact-point averaging, exact continuous SAT for
+  non-rotating sweeps, and directional conservative interval advancement with a
+  sampled tail fallback for rotating sweeps.
+- **Impact face & classification**: normalized local-extent face mapping
+  (`front`, `right`, `rear`, `left`) with outward-normal corner tie-breaking
+  and leading/trailing end selection from resolved travel headings (honoring
+  explicit heading overrides as well as negative reverse speeds).
+- **Conforming separation & deflection**: minimum-translation-vector overlap
+  separation (`shareA` defaulting to keep a stationary target fixed and split
+  equally when both move, plus optional `clearance`), optional caller-supplied
+  `pushDistance`, `followThrough`, and `deflectionAngle` with a non-overlapping
+  post-condition guard, and original-pose T-bone lever-arm / yaw-direction sign
+  reporting.
+
+No new source-approved collision damage, speed-table, or involuntary-spin
+formula is introduced. Wiring these helpers into `module/services/gameplay.mjs`,
+fixed-object/barrier and chained-collision geometry, sheet/canvas previews, and
+live Foundry v14 verification remain open under Issue #22.
 
 ## Jumping, falling, and edge drops, December 14, 2026
 
