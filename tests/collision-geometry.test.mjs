@@ -446,3 +446,65 @@ test("explicit travelHeading overrides leading/trailing face classification and 
   approx(conformed.poseA.y, -1, 1e-6);
   assert.equal(conformed.contact.overlapping, false);
 });
+
+test("detectSweptContact resolves nearly-parallel and shared-translation rotating paths without exhausting advancement", () => {
+  // Codex finding 1: nearly parallel sliding path with tiny rotation and overlapping endpoint
+  const sliding = detectSweptContact({
+    startA: { x: 0.5001, y: 0.5, rotation: 0 },
+    endA: { x: 0.4999, y: -0.5, rotation: 0.001 },
+    startB: { x: 0, y: 0, rotation: 0 }
+  });
+  assert.equal(sliding.hit, true);
+  assert.ok(sliding.t > 0 && sliding.t <= 1);
+  assert.equal(sliding.contact.contact, true);
+
+  // smm-auto-review finding: shared translation with tiny rotation overlapping by t = 0.5
+  const sharedTranslation = detectSweptContact({
+    startA: { x: 0.5001, y: 0, rotation: 0 },
+    endA: { x: 1.5001, y: 0, rotation: 0.1 },
+    startB: { x: 0, y: 0, rotation: 0 },
+    endB: { x: 1, y: 0, rotation: 0 }
+  });
+  assert.equal(sharedTranslation.hit, true);
+  assert.ok(sharedTranslation.t > 0 && sharedTranslation.t <= 0.5 + 1e-4);
+  assert.equal(sharedTranslation.contact.contact, true);
+});
+
+test("contact point estimation and collision classification are invariant to counter argument order", () => {
+  const carA = { x: -1, y: -0.29903875, rotation: 330 };
+  const carB = { x: 0, y: 0, rotation: 300 };
+
+  const contactAB = obbContact(carA, carB);
+  const contactBA = obbContact(carB, carA);
+  assert.equal(contactAB.contact, true);
+  assert.equal(contactBA.contact, true);
+  approx(contactAB.contactPoint.x, contactBA.contactPoint.x, 1e-12);
+  approx(contactAB.contactPoint.y, contactBA.contactPoint.y, 1e-12);
+
+  const forward = classifyCollision(carA, carB, { speedA: 20, speedB: 0 });
+  const swapped = classifyCollision(carB, carA, { speedA: 0, speedB: 20 });
+  assert.equal(forward.type, swapped.type);
+  assert.equal(forward.faceA, swapped.faceB);
+  assert.equal(forward.faceB, swapped.faceA);
+  assert.equal(
+    forward.rammer,
+    swapped.rammer === "A" ? "B" : swapped.rammer === "B" ? "A" : null
+  );
+});
+
+test("conformCollisionPoses computes T-bone leverArm and yawDirection from original impact geometry independent of clearance", () => {
+  const carA = { x: 0.243, y: 0.86, rotation: 0 };
+  const carB = { x: 0, y: 0, rotation: 45 };
+
+  const flush = conformCollisionPoses(carA, carB, { speedA: 40, speedB: 20, clearance: 0 });
+  const cleared = conformCollisionPoses(carA, carB, { speedA: 40, speedB: 20, clearance: 0.05 });
+  const shiftedShare = conformCollisionPoses(carA, carB, { speedA: 40, speedB: 20, shareA: 0, clearance: 0.1 });
+
+  assert.equal(flush.type, "t-bone");
+  assert.equal(cleared.deflection.yawDirection, flush.deflection.yawDirection);
+  assert.equal(shiftedShare.deflection.yawDirection, flush.deflection.yawDirection);
+  approx(cleared.deflection.leverArm, flush.deflection.leverArm, 1e-12);
+  approx(shiftedShare.deflection.leverArm, flush.deflection.leverArm, 1e-12);
+  assert.equal(cleared.contact.contact, false);
+  assert.equal(shiftedShare.contact.contact, false);
+});

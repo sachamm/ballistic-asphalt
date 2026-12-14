@@ -68,7 +68,7 @@ function clipConvexPolygons(subject, clip, tolerance = CLIP_TOLERANCE) {
   }
   const unique = [];
   for (const point of output) {
-    if (!unique.some(existing => Math.hypot(existing.x - point.x, existing.y - point.y) <= 1e-6)) {
+    if (!unique.some(existing => Math.hypot(existing.x - point.x, existing.y - point.y) <= 1e-12)) {
       unique.push(point);
     }
   }
@@ -84,14 +84,23 @@ function closestPointOnCounter(counter, point) {
   return add(counter.pose, add(scale(f, clampedF), scale(r, clampedR)));
 }
 
+function polygonMean(points) {
+  const sum = points.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
+  return { x: sum.x / points.length, y: sum.y / points.length };
+}
+
 function estimateContactPoint(first, second) {
   const polyA = counterCorners(first.pose, first.length, first.width);
   const polyB = counterCorners(second.pose, second.length, second.width);
-  const clipped = clipConvexPolygons(polyA, polyB);
-  if (clipped.length > 0) {
-    const sum = clipped.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
-    return { x: sum.x / clipped.length, y: sum.y / clipped.length };
+  const clippedAB = clipConvexPolygons(polyA, polyB);
+  const clippedBA = clipConvexPolygons(polyB, polyA);
+  if (clippedAB.length > 0 && clippedBA.length > 0) {
+    const meanAB = polygonMean(clippedAB);
+    const meanBA = polygonMean(clippedBA);
+    return { x: (meanAB.x + meanBA.x) / 2, y: (meanAB.y + meanBA.y) / 2 };
   }
+  if (clippedAB.length > 0) return polygonMean(clippedAB);
+  if (clippedBA.length > 0) return polygonMean(clippedBA);
   const onA = closestPointOnCounter(first, second.pose);
   const onB = closestPointOnCounter(second, first.pose);
   return { x: (onA.x + onB.x) / 2, y: (onA.y + onB.y) / 2 };
@@ -146,31 +155,42 @@ export function obbContact(firstInput, secondInput, { epsilon = EPSILON } = {}) 
   return { contact: true, touching, overlapping, penetration, normal, mtv, contactPoint };
 }
 
-function pointToSegmentDistance(point, segStart, segEnd) {
+function closestPointOnSegment(point, segStart, segEnd) {
   const seg = sub(segEnd, segStart);
   const lenSq = dot(seg, seg);
-  if (lenSq <= EPSILON) return Math.hypot(point.x - segStart.x, point.y - segStart.y);
+  if (lenSq <= EPSILON) return { x: segStart.x, y: segStart.y };
   const t = Math.max(0, Math.min(1, dot(sub(point, segStart), seg) / lenSq));
-  const closest = add(segStart, scale(seg, t));
-  return Math.hypot(point.x - closest.x, point.y - closest.y);
+  return add(segStart, scale(seg, t));
 }
 
-function obbDistance(first, second) {
+function obbClosestPair(first, second) {
   const polyA = counterCorners(first.pose, first.length, first.width);
   const polyB = counterCorners(second.pose, second.length, second.width);
-  let best = Infinity;
+  let bestDistance = Infinity;
+  let bestA = polyA[0];
+  let bestB = polyB[0];
+
   for (let i = 0; i < 4; i++) {
     const aStart = polyA[i], aEnd = polyA[(i + 1) % 4];
     const bStart = polyB[i], bEnd = polyB[(i + 1) % 4];
     for (let j = 0; j < 4; j++) {
-      best = Math.min(
-        best,
-        pointToSegmentDistance(polyA[j], bStart, bEnd),
-        pointToSegmentDistance(polyB[j], aStart, aEnd)
-      );
+      const onB = closestPointOnSegment(polyA[j], bStart, bEnd);
+      const distAB = Math.hypot(onB.x - polyA[j].x, onB.y - polyA[j].y);
+      if (distAB < bestDistance) {
+        bestDistance = distAB;
+        bestA = polyA[j];
+        bestB = onB;
+      }
+      const onA = closestPointOnSegment(polyB[j], aStart, aEnd);
+      const distBA = Math.hypot(polyB[j].x - onA.x, polyB[j].y - onA.y);
+      if (distBA < bestDistance) {
+        bestDistance = distBA;
+        bestA = onA;
+        bestB = polyB[j];
+      }
     }
   }
-  return best;
+  return { distance: bestDistance, pointA: bestA, pointB: bestB };
 }
 
 function continuousNonRotatingSat(a0, a1, b0, b1) {
@@ -271,8 +291,6 @@ export function detectSweptContact({
     };
   }
 
-  const distA = Math.hypot(a1.pose.x - a0.pose.x, a1.pose.y - a0.pose.y);
-  const distB = Math.hypot(b1.pose.x - b0.pose.x, b1.pose.y - b0.pose.y);
   const rotA = Math.abs(normalizeAngle(a1.pose.rotation - a0.pose.rotation + 180) - 180);
   const rotB = Math.abs(normalizeAngle(b1.pose.rotation - b0.pose.rotation + 180) - 180);
 
@@ -321,10 +339,13 @@ export function detectSweptContact({
     return { hit: true, t, initialOverlap: false, poseA, poseB, contact };
   }
 
-  // Conservative interval advancement for rotating paths.
+  // Directional conservative interval advancement for rotating paths using relative translation.
+  const vRel = sub(sub(b1.pose, b0.pose), sub(a1.pose, a0.pose));
+  const relDist = Math.hypot(vRel.x, vRel.y);
   const radA = Math.hypot(a0.length / 2, a0.width / 2);
   const radB = Math.hypot(b0.length / 2, b0.width / 2);
-  const maxClosingSpeed = distA + radians(rotA) * radA + distB + radians(rotB) * radB;
+  const rotSpeedBound = radians(rotA) * radA + radians(rotB) * radB;
+  const maxClosingSpeed = relDist + rotSpeedBound;
   if (maxClosingSpeed <= EPSILON) {
     return {
       hit: false,
@@ -340,6 +361,7 @@ export function detectSweptContact({
   const maxSteps = 4096;
   let t = 0;
   let prevT = 0;
+  let reachedEnd = false;
 
   for (let count = 0; count < maxSteps; count++) {
     const poseA = interpolatePose(a0.pose, a1.pose, t);
@@ -354,11 +376,46 @@ export function detectSweptContact({
       }
       return { hit: true, t, initialOverlap: false, poseA, poseB, contact: probe };
     }
-    if (t >= 1) break;
-    const distance = obbDistance(boxA, boxB);
-    const dt = Math.max(distance / maxClosingSpeed, minAdvance);
+    if (t >= 1) {
+      reachedEnd = true;
+      break;
+    }
+    const { distance, pointA, pointB } = obbClosestPair(boxA, boxB);
+    let directionalSpeed = maxClosingSpeed;
+    if (distance > EPSILON) {
+      const dir = { x: (pointB.x - pointA.x) / distance, y: (pointB.y - pointA.y) / distance };
+      directionalSpeed = Math.max(0, -dot(vRel, dir)) + rotSpeedBound;
+    }
+    const dt = directionalSpeed <= EPSILON ? 1 - t : Math.max(distance / directionalSpeed, minAdvance);
     prevT = t;
     t = Math.min(1, t + dt);
+  }
+
+  // Fallback: if the advancement budget was exhausted before t = 1, resolve the remaining
+  // interval [t, 1] via dense sampling + binary refinement instead of reporting a false miss.
+  if (!reachedEnd) {
+    const remaining = Math.max(0, 1 - t);
+    const tailSamples = Math.max(
+      1,
+      Math.ceil((relDist * remaining) / step),
+      Math.ceil(((rotA + rotB) * remaining) / 5),
+      16
+    );
+    let tailPrev = t;
+    for (let i = 1; i <= tailSamples; i++) {
+      const tailT = i === tailSamples ? 1 : t + (remaining * i) / tailSamples;
+      const poseA = interpolatePose(a0.pose, a1.pose, tailT);
+      const poseB = interpolatePose(b0.pose, b1.pose, tailT);
+      const probe = obbContact(
+        { pose: poseA, length: a0.length, width: a0.width },
+        { pose: poseB, length: b0.length, width: b0.width }
+      );
+      if (probe.contact) {
+        const refined = refineContactBracket(a0, a1, b0, b1, tailPrev, tailT, poseA, poseB, probe, iterations);
+        return { hit: true, t: refined.t, initialOverlap: false, poseA: refined.poseA, poseB: refined.poseB, contact: refined.contact };
+      }
+      tailPrev = tailT;
+    }
   }
 
   return {
@@ -586,7 +643,7 @@ export function conformCollisionPoses(firstInput, secondInput, {
     const toStruck = rammer === "A" ? sub(poseB, poseA) : sub(poseA, poseB);
     if (dot(pushAxis, toStruck) < 0) pushAxis = scale(pushAxis, -1);
 
-    const struckPose = pushed === "B" ? poseB : poseA;
+    const struckPose = pushed === "B" ? second.pose : first.pose;
     const armOffset = sub(classified.contact.contactPoint, struckPose);
     leverArm = dot(armOffset, forwardVector(struckPose.rotation));
     const torque = cross(armOffset, pushAxis);
