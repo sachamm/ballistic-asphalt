@@ -406,7 +406,8 @@ export function fixedObstacleImpact({ collisionType, incomingDamage, objectDp, p
   };
 }
 
-// Classic p. 24: ditch crossing by width and speed. Exact 20 mph on a 2-4 ft ditch is unstated in the printed text.
+// Classic p. 24: ditch crossing by width and speed. Uncovered 2-4 ft speed gaps
+// (20 <= speed < 25 and 40 < speed < 45, e.g. 20, 22.5, 42.5 mph) return adjudicate.
 export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
   finite(widthFeet, "Ditch width", { min: Number.EPSILON });
   nonnegative(speed, "Speed");
@@ -438,7 +439,7 @@ export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
       requiresRamp: false
     };
   }
-  if (speed === 20) {
+  if (speed < 25 || (speed > 40 && speed < 45)) {
     return {
       outcome: "adjudicate",
       hazard: 0,

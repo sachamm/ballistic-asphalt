@@ -21,9 +21,11 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
   DP, stopping on unbroken head-on contact and continuing at supplied
   post-breach speed or sliding on unbroken sideswipes.
 - Ditch crossing (p. 24): `< 2 ft` (D3 at `<= 20 mph`, D1 above), `2–4 ft`
-  (fall-in below 20 mph, D3 through 40 mph, D1 above), and `> 4 ft`
-  ramp/traverse warning. Exact 20 mph on a 2–4 ft ditch is left unstated by
-  p. 24 and returns `outcome: "adjudicate"` rather than a fabricated result.
+  (fall-in below 20 mph, D3 at `25–40 mph`, D1 at `45+ mph`), and `> 4 ft`
+  ramp/traverse warning. Uncovered speed intervals on a 2–4 ft ditch
+  (`20 <= speed < 25` and `40 < speed < 45`, e.g. 20, 22.5 and 42.5 mph) are
+  left unstated by p. 24 and return `outcome: "adjudicate"` rather than a
+  fabricated result.
 - Water travel, submerged tire targeting and dropped weapons in water (p. 24):
   1.5 ft / 3 ft off-road suspension depth limits with non-damaging stall beyond
   the limit, D2 hazard above 0.5 ft, 5 mph per half-foot speed loss per turn
@@ -37,8 +39,8 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
-non-half-foot water rounding, exact 20 mph on 2–4 ft ditches, and
-family-specific exceptions. Foundry scene-region adapters, gameplay command
+non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
+(`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions. Foundry scene-region adapters, gameplay command
 wiring in `module/services/gameplay.mjs`, scene/sheet controls and live Foundry
 v14 verification remain deferred to subsequent slices under issue #13.
 

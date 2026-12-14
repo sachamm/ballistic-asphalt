@@ -289,8 +289,10 @@ test("ditch crossing applies width and speed thresholds and flags exact 20 mph o
     requiresRamp: false
   });
   assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 20 }).outcome, "adjudicate");
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 22.5 }).outcome, "adjudicate");
   assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 25 }).hazard, 3);
   assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 40 }).hazard, 3);
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 42.5 }).outcome, "adjudicate");
   assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 45 }).hazard, 1);
 
   assert.deepEqual(ditchCrossingResult({ widthFeet: 6, speed: 50 }), {
