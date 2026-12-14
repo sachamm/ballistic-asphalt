@@ -116,6 +116,12 @@ test("moving-vehicle grenade throws contribute velocity to relative range, modif
   assert.equal(Object.is(midRange.modifiers.range,0),true);
   assert.deepEqual(midRange.modifiers,{range:0,vehicle:-2});
 
+  // Floating-point boundary at 1" and 4" relative range brackets consistently with inRange epsilon.
+  const boundary1=vehicleGrenadeThrow({x:1.1,y:0},{x:4.1,y:0},{rotation:90,speed:20});
+  assert.equal(boundary1.modifiers.range,0);
+  const boundary4=vehicleGrenadeThrow({x:1.1,y:0},{x:7.1,y:0},{rotation:90,speed:20});
+  assert.equal(boundary4.modifiers.range,-1);
+
   const forward=vehicleGrenadeThrow({x:0,y:0},{x:0,y:-6},{rotation:0,speed:20});
   assert.equal(forward.moving,true);
   assert.deepEqual(forward.velocity,{x:0,y:-2});
@@ -220,6 +226,25 @@ test("in-flight solid-object history tracks obstacles across flight phases and r
   assert.throws(()=>resolveGrenadeFlightHistory(origin,target,[{id:"bad",point:{x:1,y:0},normal:{x:-1,y:0},fraction:NaN,stamp:1}]),/Impact fraction/);
   assert.throws(()=>resolveGrenadeFlightHistory(origin,target,[{id:"bad",point:{x:1,y:0},normal:{x:-1,y:0},fraction:0.2,stamp:NaN}]),/Impact stamp/);
 
+  // Rotated obstacle edge passing through target (final phase and fullPath) clamps fraction <= 1 and resolves cleanly.
+  const targetEdge=[{id:"target-wall",kind:"wall",a:{x:4.7,y:-0.4},b:{x:5.3,y:0.4}}];
+  const finalPhaseHit=recordGrenadeFlightObstacles([],{stamp:5,origin,target,...schedule,segments:targetEdge});
+  assert.equal(finalPhaseHit.recorded.length,1);
+  assert(finalPhaseHit.recorded[0].fraction<=1);
+  assert.equal(resolveGrenadeFlightHistory(origin,target,finalPhaseHit.history,{distanceDie:1,fuse:"timer"}).impact.id,"target-wall");
+  const fullPathTargetHit=recordGrenadeFlightObstacles([],{stamp:5,origin,target,segments:targetEdge,fullPath:true});
+  assert.equal(fullPathTargetHit.recorded.length,1);
+  assert(fullPathTargetHit.recorded[0].fraction<=1);
+  assert.equal(resolveGrenadeFlightHistory(origin,target,fullPathTargetHit.history,{distanceDie:1,fuse:"timer"}).impact.id,"target-wall");
+
+  // Obstacle sitting directly on a phase boundary (x = 1 between phase 1 and phase 2) is recorded once without duplication.
+  const boundarySeg=[{id:"boundary-wall",kind:"wall",a:{x:1,y:-1},b:{x:1,y:1}}];
+  const bPhase1=recordGrenadeFlightObstacles([],{stamp:1,origin,target,...schedule,segments:boundarySeg});
+  const bPhase2=recordGrenadeFlightObstacles(bPhase1.history,{stamp:2,origin,target,...schedule,segments:boundarySeg});
+  assert.equal(bPhase1.recorded.length,1);
+  assert.equal(bPhase2.recorded.length,0);
+  assert.equal(bPhase2.history.length,1);
+
   // Empty history leaves target landing unchanged.
   const clear=resolveGrenadeFlightHistory(origin,target,[]);
   assert.deepEqual(clear,{impacted:false,impact:null,position:{x:5,y:0},bounced:false,crossedIds:[]});
@@ -290,5 +315,10 @@ test("unexploded grenade retrieval validates reach, obstacles, action cost and f
   assert.equal(impactRetrieval.allowed,false);
   assert.equal(impactRetrieval.safe,false);
   assert.equal(impactRetrieval.risk,"impact-fuse");
+  assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,fuse:"impact"},{turn:2,phase:2},{allowUnsafe:true}).allowed,false);
   assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,detonatesAt:6},{turn:2,phase:2}).allowed,false);
+  assert.equal(evaluateGrenadeRetrieval({x:1,y:1},{...safeGrenade,detonatesAt:6},{turn:2,phase:2},{allowUnsafe:true}).allowed,false);
+  const forcedDuring=evaluateGrenadeRetrieval({x:1,y:1},hotGrenade,{turn:2,phase:4},{allowUnsafe:true});
+  assert.equal(forcedDuring.allowed,true);
+  assert.equal(forcedDuring.risk,"detonates-during-retrieval");
 });

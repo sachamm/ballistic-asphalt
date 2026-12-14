@@ -117,7 +117,7 @@ export function vehicleGrenadeThrow(origin,target,{rotation=0,speed=0,maxRange=5
   const relativeRange=Math.hypot(relativeVector.x,relativeVector.y);
   const effectiveRange=applyVelocity?relativeRange:groundRange;
   const moving=Math.abs(speed)>0;
-  const rangeModifier=effectiveRange<1?4:cleanZero(-Math.floor(effectiveRange/4));
+  const rangeModifier=effectiveRange<1-1e-8?4:cleanZero(-Math.floor((effectiveRange+1e-8)/4));
   const vehicleModifier=moving?-2:0;
   return {
     moving,
@@ -173,15 +173,16 @@ export function recordGrenadeFlightObstacles(history,{stamp,origin,target,activa
     if(Math.abs(cross)<1e-10)continue;
     const ax=a.x-seg.start.x,ay=a.y-seg.start.y,t=(ax*ey-ay*ex)/cross,u=(ax*dy-ay*dx)/cross;
     if(t<=1e-8||t>1+1e-8||u<-1e-8||u>1+1e-8)continue;
-    const fraction=seg.startFraction+t*(seg.endFraction-seg.startFraction);
+    const clampedT=Math.min(1,t);
+    const fraction=Math.min(1,seg.startFraction+clampedT*(seg.endFraction-seg.startFraction));
     hits.push({
       id:segment.id,
       kind:segment.kind??"obstacle",
       stamp,
-      point:{x:seg.start.x+t*dx,y:seg.start.y+t*dy},
+      point:{x:seg.start.x+clampedT*dx,y:seg.start.y+clampedT*dy},
       normal:{x:-ey,y:ex},
       fraction,
-      phaseFraction:t
+      phaseFraction:clampedT
     });
   }
   hits.sort((a,b)=>a.fraction-b.fraction);
