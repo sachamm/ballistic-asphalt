@@ -146,7 +146,7 @@ export function polygonsIntersect(first, second) {
 function convexHull(points) {
   const sorted = points
     .map(({ x, y }) => ({ x, y }))
-    .sort((a, b) => (Math.abs(a.x - b.x) > EPSILON ? a.x - b.x : a.y - b.y));
+    .sort((a, b) => a.x - b.x || a.y - b.y);
   const unique = [];
   for (const point of sorted) {
     const prev = unique[unique.length - 1];
@@ -227,6 +227,12 @@ function findEarliestContact(start, end, length, width, polygon) {
   function mayContact(t0, t1, foot0, foot1) {
     const hull = convexHull([...foot0, ...foot1]);
     const alpha = deltaRad * (t1 - t0);
+    if (hull.length < 3) {
+      const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
+      return sagitta <= EPSILON
+        ? polygonsIntersect(foot0, polygon) || polygonsIntersect(foot1, polygon)
+        : polygonsWithinDistance(foot0, polygon, sagitta) || polygonsWithinDistance(foot1, polygon, sagitta);
+    }
     if (alpha <= EPSILON) return polygonsIntersect(hull, polygon);
     const sagitta = radius * (1 - Math.cos(alpha / 2));
     return polygonsWithinDistance(hull, polygon, sagitta);
@@ -378,11 +384,11 @@ export function debrisOrObstacleGenerated({ phaseDamage = 0, wholeWheelLost = fa
 }
 
 // Classic p. 22: fixed objects inflict damage equal to damage taken, capped at remaining DP.
-export function fixedObstacleImpact({ collisionType, incomingDamage, objectDp, postBreachSpeed = 0 }) {
+export function fixedObstacleImpact({ collisionType, incomingDamage, objectDp, postBreachSpeed = null }) {
   choice(collisionType, ["head-on", "sideswipe"], "fixed-obstacle collision type");
   nonnegative(incomingDamage, "Incoming damage");
   finite(objectDp, "Object DP", { min: 1 });
-  nonnegative(postBreachSpeed, "Post-breach speed");
+  if (postBreachSpeed !== null) nonnegative(postBreachSpeed, "Post-breach speed");
 
   const objectDamage = Math.min(incomingDamage, objectDp);
   const destroyed = incomingDamage >= objectDp;
@@ -504,9 +510,10 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
   nonnegative(speed, "Speed");
   choice(suspension, SUSPENSION_KINDS, "suspension");
 
-  const startedOnDebris = contacts.some(contact => contact.kind === "debris" && contact.startedInside);
-  const enteredDebris = contacts.some(contact => contact.kind === "debris" && contact.entered);
-  const debrisTriggered = !debrisTriggeredThisPhase && !startedOnDebris && enteredDebris;
+  const enteredNewDebris = contacts.some(
+    contact => contact.kind === "debris" && contact.entered && !contact.startedInside
+  );
+  const debrisTriggered = !debrisTriggeredThisPhase && enteredNewDebris;
 
   const obstaclesEntered = contacts.filter(contact => contact.kind === "obstacle" && contact.entered);
   const waterContacts = contacts

@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Deterministic special-action readiness gates for Classic equipment presets.
+import {INSTALLABLE_PRESETS, searchEquipment} from "../data/equipment.mjs";
+import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
+import {choice} from "./validation.mjs";
+
+// Blocked until automatic status-grenade payload exposure (#19) is complete.
+export const BLOCKED_STATUS_GRENADES = Object.freeze([
+  "concussion",
+  "flash",
+  "irritant",
+  "foam"
+]);
+
+export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
+  standardFire: "Direct-fire weapon attack resolution",
+  dropHazard: "Dropped road-hazard or cloud deployment",
+  projectSpikes: "Aimed ground or pedestrian projected-spike attack",
+  loadGrenadeLauncher: "Exact FIFO mixed grenade loading for supported payloads",
+  fireGrenadeLauncher: "Vehicle grenade launcher firing for supported payloads",
+  toggleConcealedTurret: "Timed concealed rotating-mount raise/lower action",
+  configureWheelguard: "Wheelguard corner and armor configuration",
+  toggleWheelguardPair: "Timed retractable wheelguard pair raise/lower action",
+  assignAiming: "Aiming hardware crew and weapon assignment",
+  configureLink: "Explicit ordinary or smart weapon trigger link configuration",
+  configureSeat: "Restrained impact seat occupant and harness configuration",
+  jettisonSidecar: "Cycle sidecar jettison release",
+  passive: "Passive construction, handling, protection, or turn-end component effect"
+});
+
+export const GATED_SPECIAL_ACTIONS = Object.freeze({
+  statusGrenadePayload: Object.freeze({
+    blocker: "#19",
+    reason: "Status grenade payloads (concussion, flash, irritant, foam) remain gated until automatic payload exposure is implemented."
+  }),
+  utilityComputerAutopilot: Object.freeze({
+    blocker: "#9",
+    reason: "Non-aiming utility computer actions remain gated until their Classic procedures are implemented."
+  }),
+  communications: Object.freeze({
+    blocker: "#9",
+    reason: "Classic communications and radio actions remain gated until their procedures are implemented."
+  }),
+  ejectionSeat: Object.freeze({
+    blocker: "#9",
+    reason: "Ejection-seat launch and landing actions remain gated until their Classic procedures are implemented."
+  }),
+  sensorScan: Object.freeze({
+    blocker: "#9",
+    reason: "Sensor and radar scanning actions remain gated until their Classic procedures are implemented."
+  })
+});
+
+const DROPPED_WEAPON_KINDS = new Set(["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint"]);
+const DIRECT_WEAPON_KINDS = new Set(["projectile", "laser", "flame"]);
+const PASSIVE_COMPONENT_KINDS = new Set([
+  "rollCage",
+  "brakeControl",
+  "activeSuspension",
+  "spoiler",
+  "airdam",
+  "extinguisher",
+  "ramplate",
+  "cycleBlades"
+]);
+
+function classifyPreset(presetId, preset) {
+  const kind = preset?.system?.kind;
+  const page = preset?.flags?.["ballistic-asphalt"]?.source?.page ?? null;
+  let readyActions = null;
+  let gatedActions = [];
+  let supportedPayloads = null;
+
+  if (preset?.type === "weapon") {
+    if (DIRECT_WEAPON_KINDS.has(kind)) {
+      readyActions = ["standardFire"];
+    } else if (DROPPED_WEAPON_KINDS.has(kind)) {
+      readyActions = ["dropHazard"];
+    } else if (kind === "projectedSpikes") {
+      readyActions = ["projectSpikes"];
+    } else if (kind === "grenadeLauncher") {
+      readyActions = ["loadGrenadeLauncher", "fireGrenadeLauncher"];
+      gatedActions = ["statusGrenadePayload"];
+      supportedPayloads = Object.freeze(Object.keys(SUPPORTED_LAUNCHER_GRENADES));
+    }
+  } else if (preset?.type === "component") {
+    if (PASSIVE_COMPONENT_KINDS.has(kind)) {
+      readyActions = ["passive"];
+    } else if (kind === "safetySeat") {
+      readyActions = ["configureSeat", "passive"];
+    } else if (kind === "wheelguard") {
+      readyActions = ["configureWheelguard", "passive"];
+    } else if (kind === "guardActuator") {
+      readyActions = ["toggleWheelguardPair"];
+    } else if (kind === "turret") {
+      readyActions = preset.system.popUp ? ["toggleConcealedTurret", "passive"] : ["passive"];
+    } else if (["aimingComputer", "singleComputer", "neuralAim"].includes(kind)) {
+      readyActions = ["assignAiming"];
+    } else if (kind === "vehicleComputer") {
+      readyActions = ["assignAiming"];
+      gatedActions = ["utilityComputerAutopilot", "communications"];
+    } else if (["weaponLink", "smartLink"].includes(kind)) {
+      readyActions = ["configureLink"];
+    } else if (kind === "jettisonJoining") {
+      readyActions = ["jettisonSidecar"];
+    }
+  }
+
+  if (!readyActions) return null;
+  return Object.freeze({
+    presetId,
+    type: preset.type,
+    kind,
+    sourcePage: page,
+    readyActions: Object.freeze(readyActions),
+    gatedActions: Object.freeze(gatedActions),
+    supportedPayloads
+  });
+}
+
+const gateEntries = {};
+for (const [presetId, preset] of Object.entries(INSTALLABLE_PRESETS)) {
+  const classified = classifyPreset(presetId, preset);
+  if (classified) gateEntries[presetId] = classified;
+}
+
+export const CLASSIC_EQUIPMENT_GATES = Object.freeze(gateEntries);
+
+export function equipmentGateFor(presetId) {
+  if (typeof presetId !== "string" || !Object.hasOwn(CLASSIC_EQUIPMENT_GATES, presetId)) return null;
+  return CLASSIC_EQUIPMENT_GATES[presetId];
+}
+
+export function isSpecialActionAllowed(presetId, actionId) {
+  if (typeof actionId !== "string" || !actionId.trim()) {
+    return {allowed: false, reason: "Specify a special action identifier.", blocker: "#9"};
+  }
+  const gate = equipmentGateFor(presetId);
+  if (!gate) {
+    return {allowed: false, reason: `Equipment preset "${String(presetId)}" has no approved special-action gate.`, blocker: "#9"};
+  }
+  if (gate.gatedActions.includes(actionId)) {
+    const gated = GATED_SPECIAL_ACTIONS[actionId];
+    return {allowed: false, reason: gated?.reason ?? `Special action "${actionId}" is gated.`, blocker: gated?.blocker ?? "#9"};
+  }
+  if (gate.readyActions.includes(actionId)) {
+    return {allowed: true, reason: "", blocker: null};
+  }
+  if (Object.hasOwn(GATED_SPECIAL_ACTIONS, actionId)) {
+    const gated = GATED_SPECIAL_ACTIONS[actionId];
+    return {allowed: false, reason: gated.reason, blocker: gated.blocker};
+  }
+  return {
+    allowed: false,
+    reason: `Special action "${actionId}" is not enabled for equipment preset "${presetId}".`,
+    blocker: "#9"
+  };
+}
+
+export function assertSpecialActionAllowed(presetId, actionId) {
+  const verdict = isSpecialActionAllowed(presetId, actionId);
+  if (!verdict.allowed) throw new Error(verdict.reason);
+  return verdict;
+}
+
+export function isGrenadePayloadExposed(payload, {context = "launcher"} = {}) {
+  choice(context, ["launcher", "personal"], "grenade payload context");
+  if (typeof payload !== "string" || !payload.trim()) {
+    return {exposed: false, reason: "Specify a grenade payload identifier.", blocker: "#9"};
+  }
+  if (BLOCKED_STATUS_GRENADES.includes(payload)) {
+    return {
+      exposed: false,
+      reason: GATED_SPECIAL_ACTIONS.statusGrenadePayload.reason,
+      blocker: GATED_SPECIAL_ACTIONS.statusGrenadePayload.blocker
+    };
+  }
+  if (context === "launcher") {
+    return Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, payload)
+      ? {exposed: true, reason: "", blocker: null}
+      : {exposed: false, reason: `Grenade payload "${payload}" is not supported for the vehicle grenade launcher.`, blocker: "#9"};
+  }
+  const personalPayloads = new Set(
+    Object.values(PERSONAL_PRESETS)
+      .filter(preset => preset.system?.kind === "personalGrenade")
+      .map(preset => preset.system.grenadeType)
+  );
+  return personalPayloads.has(payload)
+    ? {exposed: true, reason: "", blocker: null}
+    : {exposed: false, reason: `Grenade payload "${payload}" is not exposed in personal grenade inventory.`, blocker: "#9"};
+}
+
+export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPresets = PERSONAL_PRESETS) {
+  const unclassifiedPresets = [];
+  const partiallyGatedPresets = [];
+  const invalidGateEntries = [];
+  const exposedBlockedGrenades = [];
+  const errors = [];
+
+  for (const [presetId, preset] of Object.entries(presets)) {
+    const source = preset?.flags?.["ballistic-asphalt"]?.source;
+    if (!source || source.publication !== "classic-2014" || !Number.isSafeInteger(source.page)) {
+      invalidGateEntries.push(presetId);
+      errors.push(`Preset "${presetId}" is missing a valid classic-2014 page reference.`);
+    }
+    const gate = classifyPreset(presetId, preset);
+    if (!gate) {
+      unclassifiedPresets.push(presetId);
+      errors.push(`Preset "${presetId}" has no explicit special-action readiness classification.`);
+      continue;
+    }
+    for (const actionId of gate.readyActions) {
+      if (!Object.hasOwn(IMPLEMENTED_SPECIAL_ACTIONS, actionId)) {
+        invalidGateEntries.push(presetId);
+        errors.push(`Preset "${presetId}" declares unknown ready action "${actionId}".`);
+      }
+    }
+    for (const actionId of gate.gatedActions) {
+      if (!Object.hasOwn(GATED_SPECIAL_ACTIONS, actionId)) {
+        invalidGateEntries.push(presetId);
+        errors.push(`Preset "${presetId}" declares unknown gated action "${actionId}".`);
+      }
+      if (gate.readyActions.includes(actionId)) {
+        invalidGateEntries.push(presetId);
+        errors.push(`Preset "${presetId}" cannot mark "${actionId}" as both ready and gated.`);
+      }
+    }
+    if (gate.gatedActions.length > 0) partiallyGatedPresets.push(presetId);
+  }
+
+  for (const blocked of BLOCKED_STATUS_GRENADES) {
+    if (Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, blocked)) {
+      exposedBlockedGrenades.push(`launcher:${blocked}`);
+      errors.push(`Blocked status grenade "${blocked}" must not be exposed in SUPPORTED_LAUNCHER_GRENADES.`);
+    }
+  }
+  for (const [key, preset] of Object.entries(personalPresets)) {
+    if (preset?.system?.kind === "personalGrenade" && BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType)) {
+      exposedBlockedGrenades.push(`personal:${key}`);
+      errors.push(`Blocked status grenade "${preset.system.grenadeType}" must not be exposed in PERSONAL_PRESETS (${key}).`);
+    }
+  }
+
+  const totalPresets = Object.keys(presets).length;
+  return {
+    ok: errors.length === 0,
+    totalPresets,
+    readyOnlyCount: totalPresets - unclassifiedPresets.length - partiallyGatedPresets.length,
+    partiallyGatedPresets: partiallyGatedPresets.sort(),
+    unclassifiedPresets: unclassifiedPresets.sort(),
+    exposedBlockedGrenades: exposedBlockedGrenades.sort(),
+    invalidGateEntries: [...new Set(invalidGateEntries)].sort(),
+    errors
+  };
+}
+
+export function searchReadyEquipment(query = "", type = "", {action = ""} = {}) {
+  return searchEquipment(query, type).filter(entry => {
+    const gate = equipmentGateFor(entry.value);
+    if (!gate) return false;
+    return action ? isSpecialActionAllowed(entry.value, action).allowed : true;
+  });
+}

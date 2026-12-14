@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
-import {choice,finite} from "../rules/validation.mjs";
+import {grenadeFuseConfig} from "../rules/grenades.mjs";
+import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
@@ -45,7 +46,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);
-  if(preset.system.kind==="personalGrenade") {preset.system.grenadeDelay=finite(payload.grenadeDelay??1,"Grenade delay",{min:1,max:5,integer:true});if(payload.impactFuse===true){preset.system.grenadeFuse="impact";preset.system.cost+=50;}}
+  if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
   if(["personalBackpack","personalVest","personalPortableMedikit"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");

@@ -234,6 +234,18 @@ test("fixed obstacle impact caps reciprocal damage at object DP and distinguishe
     }
   );
   assert.deepEqual(
+    fixedObstacleImpact({ collisionType: "head-on", incomingDamage: 30, objectDp: 20 }),
+    {
+      collisionType: "head-on",
+      vehicleDamage: 20,
+      objectDamage: 20,
+      remainingDp: 0,
+      destroyed: true,
+      stopped: false,
+      newSpeed: null
+    }
+  );
+  assert.deepEqual(
     fixedObstacleImpact({ collisionType: "sideswipe", incomingDamage: 10, objectDp: 25 }),
     {
       collisionType: "sideswipe",
@@ -381,4 +393,36 @@ test("evaluateTerrainContacts caps debris once per phase while preserving separa
   assert.equal(alreadyTriggered.debrisTriggered, false);
   assert.equal(alreadyTriggered.debrisHazard, 0);
   assert.equal(alreadyTriggered.obstaclesEntered.length, 2);
+});
+
+test("evaluateTerrainContacts triggers on a distinct debris patch even when starting on another, and aggregates water/ditch/fixed-obstacle contacts", () => {
+  const path = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 5, y: 0, rotation: 90 }
+  ];
+  const regions = [
+    { id: "start-debris", kind: "debris", x: -0.5, y: -0.5, width: 1, height: 1 },
+    { id: "new-debris", kind: "debris", x: 1.5, y: -0.5, width: 0.5, height: 1 },
+    { id: "ditch-1", kind: "ditch", x: 2.5, y: -1, width: 0.5, height: 2, widthFeet: 3 },
+    { id: "water-1", kind: "water", x: 3.5, y: -1, width: 1, height: 2, depthFeet: 1 },
+    { id: "wall-1", kind: "fixedObstacle", x: 4.75, y: -1, width: 0.5, height: 2, dp: 20 }
+  ];
+  const contacts = detectTerrainRegions(path, { length: 1, width: 0.5 }, regions);
+  const summary = evaluateTerrainContacts(contacts, { speed: 30, suspension: "standard" });
+
+  assert.equal(summary.debrisTriggered, true);
+  assert.equal(summary.debrisHazard, 1);
+  assert.equal(summary.ditchContacts.length, 1);
+  assert.equal(summary.ditchContacts[0].id, "ditch-1");
+  assert.equal(summary.ditchContacts[0].effect.hazard, 3);
+  assert.equal(summary.waterContacts.length, 1);
+  assert.equal(summary.waterContacts[0].id, "water-1");
+  assert.equal(summary.waterContacts[0].effect.speedLossPerTurn, 10);
+  assert.deepEqual(summary.fixedObstaclesContacted, [{ id: "wall-1", dp: 20 }]);
+
+  // Starting on debris alone without entering a distinct patch does not trigger.
+  const startOnly = detectTerrainRegions(path, { length: 1, width: 0.5 }, [regions[0]]);
+  const startOnlySummary = evaluateTerrainContacts(startOnly, { speed: 30, suspension: "standard" });
+  assert.equal(startOnlySummary.debrisTriggered, false);
+  assert.equal(startOnlySummary.debrisHazard, 0);
 });
