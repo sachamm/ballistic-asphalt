@@ -108,6 +108,46 @@ test("detectTerrainRegions catches brief corner clips between consecutive pose s
   assert.equal(evaluateTerrainContacts(contacts).rubbleBlocked, true);
 });
 
+test("detectTerrainRegions orders earliest contact within a coarse interval even when regions are supplied in reverse order", () => {
+  const regions = [
+    { id: "late-narrow", kind: "obstacle", x: 7.9, y: -1, width: 0.2, height: 2 },
+    { id: "early-long", kind: "water", x: 1, y: -1, width: 11, height: 2, depthFeet: 1 }
+  ];
+  const path = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 10, y: 0, rotation: 90 }
+  ];
+  const contacts = detectTerrainRegions(path, { length: 1, width: 0.5, step: 10 }, regions);
+  assert.deepEqual(contacts.map(c => c.id), ["early-long", "late-narrow"]);
+  assert(contacts[0].firstContactIndex < contacts[1].firstContactIndex);
+  assert.equal(contacts[0].endedInside, true);
+  assert.equal(contacts[1].endedInside, false);
+});
+
+test("detectTerrainRegions catches rotating corner arc contact outside the endpoint convex hull", () => {
+  // Single 5-degree rotation step around origin: front-right corner arcs through ~(0.27157, -0.48862)
+  // at 2.5 deg, bulging outside the chord between 0 deg (0.25, -0.5) and 5 deg (~0.29263, -0.47631).
+  const arcTip = {
+    id: "arc-rubble",
+    kind: "rubble",
+    x: 0.27145,
+    y: -0.58855,
+    width: 0.1,
+    height: 0.1
+  };
+  const path = [
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: 0, rotation: 5 }
+  ];
+  const contacts = detectTerrainRegions(path, { length: 1, width: 0.5 }, [arcTip]);
+  assert.equal(contacts.length, 1);
+  assert.equal(contacts[0].id, "arc-rubble");
+  assert.equal(contacts[0].startedInside, false);
+  assert.equal(contacts[0].endedInside, false);
+  assert.equal(contacts[0].entered, true);
+  assert.equal(evaluateTerrainContacts(contacts).rubbleBlocked, true);
+});
+
 test("debris and obstacle contact rules apply 1d6-3 tire damage, D1 vs D3 hazards, and distinct repeat rules", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(debrisTireDamage), [0, 0, 0, 1, 2, 3]);
   assert.throws(() => debrisTireDamage(7), /Die/);

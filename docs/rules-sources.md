@@ -9,8 +9,9 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 
 - Swept terrain-region contact detection (`detectTerrainRegions`,
   `polygonsIntersect`, `pointInPolygon`, `regionPolygon`) across rectangles,
-  oriented boxes and simple convex or concave polygons, checking both sampled
-  footprints and the convex hull swept between consecutive samples.
+  oriented boxes and simple convex or concave polygons, using conservative
+  swept-interval subdivision (accounting for both translation and rotational
+  arc sagitta) and earliest-contact ordering.
 - Debris and loose-obstacle contact/generation (pp. 22–23): `1d6 - 3` tire
   damage floored at zero, D1 once-per-phase debris cap (no re-trigger when
   starting on debris), D3 per distinct obstacle entered, 10+ phase damage for

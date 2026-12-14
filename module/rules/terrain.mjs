@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { counterCorners, sweptPoses } from "./geometry.mjs";
+import { counterCorners, normalizeAngle, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite, nonnegative } from "./validation.mjs";
 
 const EPSILON = 1e-9;
@@ -175,6 +175,90 @@ function convexHull(points) {
   return lower.concat(upper);
 }
 
+function pointToSegmentDistance(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq <= EPSILON * EPSILON) return Math.hypot(point.x - a.x, point.y - a.y);
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq));
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+function polygonsWithinDistance(first, second, maxDistance) {
+  const boxA = boundingBox(first);
+  const boxB = boundingBox(second);
+  const pad = maxDistance + EPSILON;
+  if (boxA.maxX < boxB.minX - pad || boxB.maxX < boxA.minX - pad ||
+      boxA.maxY < boxB.minY - pad || boxB.maxY < boxA.minY - pad) {
+    return false;
+  }
+  if (polygonsIntersect(first, second)) return true;
+  for (const point of first) {
+    for (let j = 0; j < second.length; j++) {
+      if (pointToSegmentDistance(point, second[j], second[(j + 1) % second.length]) <= pad) return true;
+    }
+  }
+  for (const point of second) {
+    for (let i = 0; i < first.length; i++) {
+      if (pointToSegmentDistance(point, first[i], first[(i + 1) % first.length]) <= pad) return true;
+    }
+  }
+  return false;
+}
+
+function interpolatePose(start, end, t) {
+  const delta = normalizeAngle(end.rotation - start.rotation + 180) - 180;
+  return {
+    x: start.x + (end.x - start.x) * t,
+    y: start.y + (end.y - start.y) * t,
+    rotation: normalizeAngle(start.rotation + delta * t)
+  };
+}
+
+// Finds the earliest contact fraction t in [0, 1] along start -> end for a moving/rotating
+// counter against polygon. Uses convex hull expanded by the exact rotational arc sagitta
+// r * (1 - cos(alpha / 2)) as a conservative culling bound, subdividing left-first.
+function findEarliestContact(start, end, length, width, polygon) {
+  const deltaDeg = normalizeAngle(end.rotation - start.rotation + 180) - 180;
+  const deltaRad = Math.abs(deltaDeg) * Math.PI / 180;
+  const radius = Math.hypot(length / 2, width / 2);
+  const travel = Math.hypot(end.x - start.x, end.y - start.y) + radius * deltaRad;
+
+  function mayContact(t0, t1, foot0, foot1) {
+    const hull = convexHull([...foot0, ...foot1]);
+    const alpha = deltaRad * (t1 - t0);
+    if (alpha <= EPSILON) return polygonsIntersect(hull, polygon);
+    const sagitta = radius * (1 - Math.cos(alpha / 2));
+    return polygonsWithinDistance(hull, polygon, sagitta);
+  }
+
+  function search(t0, t1, foot0, foot1, depth) {
+    if (!mayContact(t0, t1, foot0, foot1)) return null;
+    const span = t1 - t0;
+    const alpha = deltaRad * span;
+    const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
+    if (depth >= 18 || (travel * span <= 1e-4 && sagitta <= 1e-7)) {
+      if (polygonsIntersect(foot0, polygon)) return t0;
+      const mid = (t0 + t1) / 2;
+      const footMid = counterCorners(interpolatePose(start, end, mid), length, width);
+      if (polygonsIntersect(footMid, polygon)) return mid;
+      if (polygonsIntersect(foot1, polygon)) return t1;
+      if (alpha <= EPSILON) return mid;
+      return null;
+    }
+    const mid = (t0 + t1) / 2;
+    const footMid = counterCorners(interpolatePose(start, end, mid), length, width);
+    const left = search(t0, mid, foot0, footMid, depth + 1);
+    if (left !== null) return left;
+    return search(mid, t1, footMid, foot1, depth + 1);
+  }
+
+  const footStart = counterCorners(start, length, width);
+  if (polygonsIntersect(footStart, polygon)) return 0;
+  const footEnd = counterCorners(end, length, width);
+  return search(0, 1, footStart, footEnd, 0);
+}
+
 export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.05 } = {}, regions = []) {
   if (!Array.isArray(path) || path.length === 0) throw new RangeError("Movement path requires at least one pose.");
   if (!Array.isArray(regions)) throw new RangeError("Regions must be an array.");
@@ -188,10 +272,6 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     samples.push(...sweptPoses(poses[index - 1], poses[index], step).slice(1));
   }
   const footprints = samples.map(pose => counterCorners(pose, length, width));
-  const sweptHulls = Array.from(
-    { length: Math.max(0, footprints.length - 1) },
-    (_, index) => convexHull([...footprints[index], ...footprints[index + 1]])
-  );
 
   const contacts = [];
   for (let regionIndex = 0; regionIndex < regions.length; regionIndex++) {
@@ -209,20 +289,16 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     let previousHit = startHit;
 
     for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
-      const intervalHit = polygonsIntersect(sweptHulls[sampleIndex - 1], polygon);
-      const endHit = intervalHit ? polygonsIntersect(footprints[sampleIndex], polygon) : false;
+      const endHit = polygonsIntersect(footprints[sampleIndex], polygon);
       if (sampleIndex === footprints.length - 1) endedInside = endHit;
-      if (!previousHit && (intervalHit || endHit)) {
-        entries++;
-        if (firstContactIndex === -1) {
-          firstContactIndex = endHit ? sampleIndex : sampleIndex - 0.5;
-          firstContactPose = endHit
-            ? samples[sampleIndex]
-            : {
-                x: (samples[sampleIndex - 1].x + samples[sampleIndex].x) / 2,
-                y: (samples[sampleIndex - 1].y + samples[sampleIndex].y) / 2,
-                rotation: samples[sampleIndex].rotation
-              };
+      if (!previousHit) {
+        const earliestT = findEarliestContact(samples[sampleIndex - 1], samples[sampleIndex], length, width, polygon);
+        if (earliestT !== null) {
+          entries++;
+          if (firstContactIndex === -1) {
+            firstContactIndex = (sampleIndex - 1) + earliestT;
+            firstContactPose = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT);
+          }
         }
       }
       previousHit = endHit;
