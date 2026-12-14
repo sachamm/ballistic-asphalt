@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
-import {bladeAvailable} from "../rules/personal-blades.mjs";
-import {personalGunnery} from "../rules/personal-equipment.mjs";
+import {bladeAvailable,bladeTargetAllowed,bladeSkillModifier,bladeDamage} from "../rules/personal-blades.mjs";
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {pedestrianSpeed,pedestrianTarget,resting,normalRunningSpeed} from "../rules/pedestrians.mjs";
@@ -34,16 +33,16 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(held?.system.attachedTo&&!bladeAvailable(held,actor.items.contents))throw new Error("Retrieve the available rifle before using its attached bayonet.");
   if(mode==="carriedWeapon"&&(held?.type!=="weapon"||!held.system.personal))throw new Error("Select a carried hand weapon to use as a club.");
   if(mode==="blade"&&(!held?.system.personalMelee||!bladeAvailable(held,actor.items.contents)))throw new Error("Choose an available retrieved blade or attached bayonet.");
-  if(mode==="blade"&&!person)throw new Error("Use a heavy object for improvised strikes against vehicle armor; blades have no ordinary vehicle effect.");
+  if(mode==="blade"&&!bladeTargetAllowed(person?"pedestrian":"vehicle"))throw new Error("Use a heavy object for improvised strikes against vehicle armor; blades have no ordinary vehicle effect.");
   if(mode==="object"&&(!user.isGM||payload.objectAvailable!==true))throw new Error("The GM must confirm an available rock or other heavy object.");
   if(!person&&(mode==="fist"||previous.vehicles>=1))throw new Error(mode==="fist"?"An object is required to strike vehicle armor.":"Only one improvised strike against a vehicle is allowed per turn.");
   const bearing=targetBearing(second,first),side=person?"front":bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
   const vision=personalVision(actor,{night:state.nightCombat});
-  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:arts.toHit+(mode==="blade"?personalGunnery(actor.system)+(actor.system.health.value===2?2:0):0),other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
   const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};
   let amount=0,result;
-  if(attack.hit){result=await roll("1d6");const spikes=person&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes?1:0;amount=mode==="blade"?Math.max(1,result.total-2+arts.damage+spikes):meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage+spikes});}
+  if(attack.hit){result=await roll("1d6");const spikes=Boolean(person&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes);amount=mode==="blade"?bladeDamage(result.total,{martialDamage:arts.damage,armorSpikes:spikes}):meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage+(spikes?1:0)});}
   if(!person&&held)await held.update({"system.durability.value":0});
   await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary","system.pedestrian.melee":new foundry.data.operators.ForcedReplacement({turn:key,count:previous.count+1,vehicles:previous.vehicles+(person?0:1)})});
   if(amount>0){state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:target.rotation});await saveEncounter(state);}

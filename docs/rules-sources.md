@@ -1870,6 +1870,24 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
   items.
 
+## Pedestrian stairs movement
+
+Classic (2014), p. 44, governs on-foot stair traversal in
+`module/rules/pedestrian-stairs.mjs`, integrated with floor movement and
+sprinting checks in `module/rules/pedestrians.mjs` and phase-advancement
+settling in `module/services/pedestrians.mjs`. Reaching the current floor's
+numbered stair square ends floor movement for that turn; stair movement begins
+on phase 1 of the next turn at one stair square per turn in phase 1, plus one
+additional stair square per turn per positive Running skill level up to five
+(phases `1..N`, matching the Running +2 example of phases 1, 2, 3 and then
+phase 1 of the following turn). Sprinting is prohibited on stairs. Reaching the
+destination floor's numbered square resumes normal floor movement on the next
+turn, while leaving a roof hatch square for an adjacent square requires one
+full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
+rules and floor/sprint interactions; scene stair-square map geometry, saved
+Foundry stair commands, sheet UI, and live Foundry verification remain
+separate.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
@@ -1886,9 +1904,10 @@ distinguished below:
   scale. Adding the vehicle's flight-window velocity carry
   (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
   `applyVelocity: true`), computing relative throw range and scatter around
-  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`), and placing
-  natural 2–3 mishaps at `carriedOrigin` are explicit implementation choices
-  for this profile rather than verbatim Classic formulas.
+  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
+  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
+  mishaps at `carriedOrigin` are explicit implementation choices for this
+  profile rather than verbatim Classic formulas.
 - **In-flight solid-object history (`grenadeFlightSegment`,
   `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
   pp. 34–35 establish five-phase flight, reflected timer-fuse bounces

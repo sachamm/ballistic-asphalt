@@ -3,13 +3,50 @@ import {finite,choice,die} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {characterSkill} from "./characters.mjs";
 const point=value=>{finite(value.x,"Point X");finite(value.y,"Point Y");return value;};
+export const GRENADE_MAX_THROW_RANGE=5;
+export const GRENADE_FLIGHT_PHASES=5;
+export const GRENADE_TIMER_SETTING_PHASES=5;
+export const GRENADE_IMPACT_FUSE_COST=50;
 export function grenadeSkill(system) {
   const level=characterSkill(system,"handgunner");return Math.max(0,level)-(system.health.value===2?2:0);
 }
+export function grenadeRangeModifier(range,{maxRange=GRENADE_MAX_THROW_RANGE}={}) {
+  finite(range,"Grenade range",{min:0});finite(maxRange,"Maximum grenade range",{min:0});
+  if(range>maxRange+1e-8)throw new Error(`Thrown grenades reach at most ${maxRange===5?"five":maxRange} inches.`);
+  if(range<1)return 4;
+  const penalty=Math.floor(range/4);
+  return penalty?-penalty:0;
+}
+export function grenadeFuseConfig({fuse="timer",delay=1,baseCost=0}={}) {
+  choice(fuse,["timer","impact"],"grenade fuse");
+  finite(delay,"Grenade delay",{min:1,max:5,integer:true});
+  finite(baseCost,"Grenade base cost",{min:0});
+  const impactFuseCost=fuse==="impact"?GRENADE_IMPACT_FUSE_COST:0;
+  return {fuse,delay,impactFuseCost,totalCost:baseCost+impactFuseCost};
+}
+export function grenadeTimerSetting(state,{fuse="timer",delay=1,currentDelay=1}={}) {
+  choice(fuse,["timer","impact"],"grenade fuse");
+  finite(delay,"Grenade delay",{min:1,max:5,integer:true});
+  finite(currentDelay,"Current grenade delay",{min:1,max:5,integer:true});
+  if(fuse==="impact")throw new Error("An impact fuse replaces the timer.");
+  const startedAt=phaseStamp(state);
+  return {startedAt,completesAt:startedAt+GRENADE_TIMER_SETTING_PHASES,delay,previous:currentDelay,unchanged:delay===currentDelay};
+}
 export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false}={}) {
   choice(fuse,["timer","impact"],"grenade fuse");finite(delay,"Grenade delay",{min:1,max:5,integer:true});
-  const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:5),stopsAt=activatedAt+delay*5;
+  const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:GRENADE_FLIGHT_PHASES),stopsAt=activatedAt+delay*5;
   return {activatedAt,landsAt,detonatesAt:fuse==="impact"?landsAt:Math.floor(stopsAt/5)*5+4};
+}
+export function grenadePhaseStatus(grenade,state,{endPhase=false}={}) {
+  choice(grenade.status,["flying","landed","detonated"],"grenade status");
+  choice(grenade.fuse,["timer","impact"],"grenade fuse");
+  finite(grenade.landsAt,"Grenade landing phase",{min:0,integer:true});
+  finite(grenade.detonatesAt,"Grenade detonation phase",{min:0,integer:true});
+  const now=phaseStamp(state);
+  const shouldLand=grenade.status==="flying"&&grenade.landsAt<=now;
+  const effectiveStatus=shouldLand?"landed":grenade.status;
+  const shouldDetonate=effectiveStatus==="landed"&&(grenade.fuse==="impact"||Boolean(endPhase)&&grenade.detonatesAt<=now);
+  return {now,shouldLand,shouldDetonate,phasesUntilLanding:Math.max(0,grenade.landsAt-now),phasesUntilDetonation:Math.max(0,grenade.detonatesAt-now)};
 }
 export function grenadeDeviation({dice,total,required=9,fromVehicle=false}) {
   finite(dice,"Landing dice",{min:2,max:12,integer:true});finite(total,"Landing total");finite(required,"Landing threshold",{min:2});
@@ -47,6 +84,12 @@ export function grenadeBounce(impact,{incoming,normal,distanceDie,fuse="timer"})
   if(!magnitude||!size)throw new Error("A bounce needs a flight direction and surface normal.");
   const dx=incoming.x/magnitude,dy=incoming.y/magnitude,nx=normal.x/size,ny=normal.y/size,dot=dx*nx+dy*ny,distance=(distanceDie-1)*0.25;
   return {x:impact.x+(dx-2*dot*nx)*distance,y:impact.y+(dy-2*dot*ny)*distance};
+}
+export function grenadeClampBehindThrower(origin,target,position) {
+  point(origin);point(target);point(position);
+  const flight={x:target.x-origin.x,y:target.y-origin.y};
+  if((position.x-origin.x)*flight.x+(position.y-origin.y)*flight.y<0)return {x:origin.x,y:origin.y};
+  return {x:position.x,y:position.y};
 }
 export function grenadeFirstImpact(origin,target,segments) {
   point(origin);point(target);const dx=target.x-origin.x,dy=target.y-origin.y;let first=null;
@@ -96,7 +139,7 @@ export function vehicleGrenadeLanding(origin,target,{rotation=0,speed=0,dice,tot
   const deviation=grenadeDeviation({dice,total,required,fromVehicle:true});
   if(deviation.disaster)return {disaster:true,insideVehicle:true,exact:false,position:{...throwInfo.carriedOrigin},deviation,throwInfo};
   if(deviation.exact)return {disaster:false,insideVehicle:false,exact:true,position:{x:target.x,y:target.y},deviation,throwInfo};
-  const scatterOrigin=applyVelocity&&throwInfo.relativeRange>=1e-8?throwInfo.carriedOrigin:origin;
+  const scatterOrigin=applyVelocity?throwInfo.carriedOrigin:origin;
   const position=grenadeLanding(scatterOrigin,target,{across,along,acrossSquares,alongSquares});
   return {disaster:false,insideVehicle:false,exact:false,position,deviation,throwInfo};
 }
@@ -156,8 +199,7 @@ export function resolveGrenadeFlightHistory(origin,target,history,{distanceDie=1
   const ordered=[...history].sort((a,b)=>a.stamp-b.stamp||a.fraction-b.fraction);
   const first=ordered[0];
   const incoming={x:target.x-origin.x,y:target.y-origin.y};
-  let position=grenadeBounce(first.point,{incoming,normal:first.normal,distanceDie,fuse});
-  if((position.x-origin.x)*incoming.x+(position.y-origin.y)*incoming.y<0)position={x:origin.x,y:origin.y};
+  const position=grenadeClampBehindThrower(origin,target,grenadeBounce(first.point,{incoming,normal:first.normal,distanceDie,fuse}));
   return {
     impacted:true,
     impact:first,

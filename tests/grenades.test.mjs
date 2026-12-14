@@ -3,13 +3,18 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
   grenadeSkill,
+  grenadeRangeModifier,
+  grenadeFuseConfig,
+  grenadeTimerSetting,
   grenadeSchedule,
+  grenadePhaseStatus,
   grenadeDeviation,
   grenadeDirection,
   grenadeSquares,
   grenadePlacement,
   grenadeLanding,
   grenadeBounce,
+  grenadeClampBehindThrower,
   grenadeFirstImpact,
   vehicleVelocityVector,
   vehicleGrenadeThrow,
@@ -59,6 +64,39 @@ test("flight collision selects the first actual segment and ignores surfaces beh
   const first=grenadeFirstImpact(origin,target,segments);assert.equal(first.id,"wall2");assert.deepEqual(first.point,{x:2,y:0});assert.equal(first.fraction,0.5);
   assert.equal(grenadeFirstImpact(origin,{x:0,y:2},segments),null);
 });
+test("grenade range modifiers enforce the five-inch thrown limit and close bonus",()=>{
+  assert.equal(grenadeRangeModifier(0.25),4);
+  assert.equal(grenadeRangeModifier(0.99),4);
+  assert.equal(grenadeRangeModifier(1),0);
+  assert.equal(grenadeRangeModifier(3.75),0);
+  assert.equal(grenadeRangeModifier(4),-1);
+  assert.equal(grenadeRangeModifier(5),-1);
+  assert.throws(()=>grenadeRangeModifier(5.25),/five inches/);
+  assert.throws(()=>grenadeRangeModifier(-0.25),/Grenade range/);
+});
+test("grenade fuse configuration prices impact fuses and timer setting takes five phases",()=>{
+  assert.deepEqual(grenadeFuseConfig({fuse:"timer",delay:3,baseCost:25}),{fuse:"timer",delay:3,impactFuseCost:0,totalCost:25});
+  assert.deepEqual(grenadeFuseConfig({fuse:"impact",delay:1,baseCost:25}),{fuse:"impact",delay:1,impactFuseCost:50,totalCost:75});
+  assert.throws(()=>grenadeFuseConfig({fuse:"remote"}),/grenade fuse/);
+  assert.deepEqual(grenadeTimerSetting({turn:1,phase:2},{fuse:"timer",delay:4,currentDelay:1}),{startedAt:1,completesAt:6,delay:4,previous:1,unchanged:false});
+  assert.equal(grenadeTimerSetting({turn:1,phase:2},{fuse:"timer",delay:2,currentDelay:2}).unchanged,true);
+  assert.throws(()=>grenadeTimerSetting({turn:1,phase:2},{fuse:"impact",delay:3}),/impact fuse replaces the timer/);
+});
+test("grenade phase status separates flight, impact landing, and phase-end timer detonation",()=>{
+  const timed={status:"flying",fuse:"timer",...grenadeSchedule({turn:1,phase:3},{delay:1,fuse:"timer"})};
+  assert.deepEqual(grenadePhaseStatus(timed,{turn:2,phase:2}),{now:6,shouldLand:false,shouldDetonate:false,phasesUntilLanding:1,phasesUntilDetonation:3});
+  assert.deepEqual(grenadePhaseStatus(timed,{turn:2,phase:3}),{now:7,shouldLand:true,shouldDetonate:false,phasesUntilLanding:0,phasesUntilDetonation:2});
+  const landedTimed={...timed,status:"landed"};
+  assert.equal(grenadePhaseStatus(landedTimed,{turn:2,phase:5},{endPhase:false}).shouldDetonate,false);
+  assert.equal(grenadePhaseStatus(landedTimed,{turn:2,phase:5},{endPhase:true}).shouldDetonate,true);
+  const impact={status:"flying",fuse:"impact",...grenadeSchedule({turn:1,phase:3},{fuse:"impact"})};
+  assert.deepEqual(grenadePhaseStatus(impact,{turn:2,phase:3}),{now:7,shouldLand:true,shouldDetonate:true,phasesUntilLanding:0,phasesUntilDetonation:0});
+});
+test("bounces or scatter behind the thrower clamp to the thrower's feet",()=>{
+  assert.deepEqual(grenadeClampBehindThrower({x:2,y:2},{x:4,y:2},{x:3,y:2}),{x:3,y:2});
+  assert.deepEqual(grenadeClampBehindThrower({x:2,y:2},{x:4,y:2},{x:1,y:2}),{x:2,y:2});
+  assert.deepEqual(grenadeClampBehindThrower({x:2,y:2},{x:4,y:2},{x:2,y:3}),{x:2,y:3});
+});
 test("moving-vehicle grenade throws contribute velocity to relative range, modifiers and scatter",()=>{
   assert.deepEqual(vehicleVelocityVector(0,20),{x:0,y:-2,distance:2});
   assert.deepEqual(vehicleVelocityVector(90,30),{x:3,y:0,distance:3});
@@ -105,6 +143,11 @@ test("moving-vehicle grenade throws contribute velocity to relative range, modif
 
   const shortClamp=vehicleGrenadeLanding({x:0,y:0},{x:3,y:-2},{rotation:0,speed:20,dice:6,total:5,along:-1,alongSquares:20});
   assert.deepEqual(shortClamp.position,{x:0,y:-2});
+
+  // Dropping onto carriedOrigin keeps scatter origin at carriedOrigin instead of falling back to launch origin.
+  const carriedDrop=vehicleGrenadeLanding({x:0,y:0},{x:3,y:0},{rotation:90,speed:30,dice:6,total:5,along:-1,alongSquares:20});
+  assert.equal(carriedDrop.disaster,false);
+  assert.deepEqual(carriedDrop.position,{x:3,y:0});
 });
 test("in-flight solid-object history tracks obstacles across flight phases and resolves earliest deflection",()=>{
   const origin={x:0,y:0},target={x:5,y:0},schedule={activatedAt:0,landsAt:5};
