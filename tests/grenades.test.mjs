@@ -154,6 +154,13 @@ test("in-flight solid-object history tracks obstacles across flight phases and r
   assert.equal(impactDetonation.bounced,false);
   assert.deepEqual(impactDetonation.position,{x:1.5,y:0});
 
+  // Close-obstacle historical bounce clamps to thrower origin instead of landing behind the thrower.
+  const closeWall=recordGrenadeFlightObstacles([],{stamp:1,origin,target,...schedule,segments:[{id:"close-wall",kind:"wall",a:{x:0.25,y:-1},b:{x:0.25,y:1}}]});
+  const clampedBounce=resolveGrenadeFlightHistory(origin,target,closeWall.history,{distanceDie:6,fuse:"timer"});
+  assert.equal(clampedBounce.impacted,true);
+  assert.equal(clampedBounce.bounced,true);
+  assert.deepEqual(clampedBounce.position,{x:0,y:0});
+
   // Empty history leaves target landing unchanged.
   const clear=resolveGrenadeFlightHistory(origin,target,[]);
   assert.deepEqual(clear,{impacted:false,impact:null,position:{x:5,y:0},bounced:false,crossedIds:[]});

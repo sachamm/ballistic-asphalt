@@ -156,7 +156,8 @@ export function resolveGrenadeFlightHistory(origin,target,history,{distanceDie=1
   const ordered=[...history].sort((a,b)=>a.stamp-b.stamp||a.fraction-b.fraction);
   const first=ordered[0];
   const incoming={x:target.x-origin.x,y:target.y-origin.y};
-  const position=grenadeBounce(first.point,{incoming,normal:first.normal,distanceDie,fuse});
+  let position=grenadeBounce(first.point,{incoming,normal:first.normal,distanceDie,fuse});
+  if((position.x-origin.x)*incoming.x+(position.y-origin.y)*incoming.y<0)position={x:origin.x,y:origin.y};
   return {
     impacted:true,
     impact:first,
