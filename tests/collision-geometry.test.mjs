@@ -575,3 +575,30 @@ test("oblique T-bone near front of a longer counter preserves northward pushAxis
   assert.ok(Object.is(zeroShare.dyA, 0));
   assert.throws(() => classifyImpactFace({ x: 0, y: 0, rotation: 0 }, { x: 0.25, y: -0.5 }, { x: NaN, y: 0 }), RangeError);
 });
+
+test("trailing-to-trailing rear-end fallback and symmetric impactAngle are invariant to argument order", () => {
+  const carA = { x: 0, y: 0, rotation: 0 };
+  const carB = { x: 0.7, y: 0.7, rotation: 90 };
+
+  const forward = classifyCollision(carA, carB, { speedA: 40, speedB: 0 });
+  const swapped = classifyCollision(carB, carA, { speedA: 0, speedB: 40 });
+  assert.equal(forward.type, "rear-end");
+  assert.equal(swapped.type, "rear-end");
+  assert.equal(forward.faceA, "rear");
+  assert.equal(forward.faceB, "rear");
+  assert.equal(forward.rammer, "A");
+  assert.equal(swapped.rammer, "B");
+
+  const tied = classifyCollision(carA, carB, { speedA: 30, speedB: 30 });
+  assert.equal(tied.rammer, null);
+
+  // Oblique head-on (rammer === null) produces identical impactAngle regardless of argument order
+  const obliqueA = { x: 0, y: 0, rotation: 0 };
+  const obliqueB = { x: 0.1, y: -0.95, rotation: 150 };
+  const headAB = classifyCollision(obliqueA, obliqueB, { speedA: 40, speedB: 30 });
+  const headBA = classifyCollision(obliqueB, obliqueA, { speedA: 30, speedB: 40 });
+  assert.equal(headAB.type, "head-on");
+  assert.equal(headAB.rammer, null);
+  assert.equal(headBA.rammer, null);
+  approx(headAB.impactAngle, headBA.impactAngle, 1e-12);
+});

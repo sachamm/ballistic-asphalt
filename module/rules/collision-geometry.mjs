@@ -541,14 +541,31 @@ export function classifyCollision(firstInput, secondInput, {
     type = opposite ? "head-on" : "rear-end";
     if (type === "rear-end") {
       const toB = sub(second.pose, first.pose);
-      rammer = dot(forwardVector(headingA), toB) >= 0 ? "A" : "B";
+      const projA = dot(forwardVector(headingA), toB);
+      const projB = dot(forwardVector(headingB), scale(toB, -1));
+      if (projA > projB + 1e-6) {
+        rammer = "A";
+      } else if (projB > projA + 1e-6) {
+        rammer = "B";
+      } else if (Math.abs(speedA) > Math.abs(speedB) + 1e-6) {
+        rammer = "A";
+      } else if (Math.abs(speedB) > Math.abs(speedA) + 1e-6) {
+        rammer = "B";
+      } else {
+        rammer = null;
+      }
     }
   }
 
-  const impactVector = rammer === "B" ? forwardVector(headingB) : forwardVector(headingA);
-  const refNormal = rammer === "B" ? scale(contact.normal, -1) : contact.normal;
-  const clampedDot = Math.max(-1, Math.min(1, Math.abs(dot(impactVector, refNormal))));
-  const impactAngle = Math.acos(clampedDot) * 180 / Math.PI;
+  const headingAngleToNormal = (heading, normalVec) => {
+    const clamped = Math.max(-1, Math.min(1, Math.abs(dot(forwardVector(heading), normalVec))));
+    return Math.acos(clamped) * 180 / Math.PI;
+  };
+  const impactAngle = rammer === "A"
+    ? headingAngleToNormal(headingA, contact.normal)
+    : rammer === "B"
+    ? headingAngleToNormal(headingB, scale(contact.normal, -1))
+    : (headingAngleToNormal(headingA, contact.normal) + headingAngleToNormal(headingB, scale(contact.normal, -1))) / 2;
 
   return {
     type,
