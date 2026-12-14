@@ -1,5 +1,52 @@
 # Rule sources and provenance
 
+## Grenade foam, exposed rider, and destructible-object pure helpers
+
+Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
+`tests/grenade-interactions.test.mjs`) implement a bounded rules slice from the
+selected `classic-2014` PDF (SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`), using
+original wording and without exposing new playable grenade inventory, scene
+integration, or world writes (respecting the #19 admission gate):
+
+- **Foam payloads (`foamGrenadeEffect`, `FOAM_GRENADE`; Classic 2014 pp. 33, 36;
+  `effects.foam-grenade`, `effects.paint-on-windows`)**: Within 0.5 inches of a
+  fire in area mode, extinguishing succeeds only on a d6 roll of 1 and clears
+  fire across a 1-inch square (including burning-oil suppression). Interior
+  vehicle use (`distance === 0`) extinguishes that vehicle's fire only on a 1.
+  Offensive use within 0.5 inches blocks visibility like paint (`-2` to-hit for
+  the remainder of the current turn plus three turns). Missing required dice
+  return `needs-roll` (`1d6`) rather than fabricating outcomes. Area geometry,
+  tire-versus-vehicle fire distinction, offensive duration edge cases, and
+  overlapping fire sources remain open contracts.
+- **Exposed riders (`riderExposureProfile`, `exposedRiderGrenadeEffect`; Classic
+  2014 pp. 28, 33, 35–36, 52; `damage.burst-effect`, `effects.concussion-grenade`,
+  `effects.flechette-grenade`, `effects.flash-grenade`, `effects.tear-gas`,
+  `construction.cycle-armor`)**: `cycle` and `openTop` riders are treated as
+  exposed to pedestrian blast/needle radii and status clouds unless shielded by
+  explicit external solid cover, gas protection, or flash obstruction.
+  `enclosedIntact` occupants are shielded from pedestrian blasts, concussion,
+  flash, and irritant gas. As a bounded interpretation, `enclosedBreached`
+  occupants receive the `+3` opening/breached-armor concussion modifier, take no
+  direct 1-inch concussion injury, and are exposed to irritant gas (unless
+  masked) and night flash when sight and smoke/paint are clear; direct
+  blast-fragment penetration through breached vehicle armor remains an open
+  scene-geometry contract.
+- **Buildings and destructible scene objects (`buildingGrenadeInteraction`,
+  `destructibleObjectGrenadeDamage`; Classic 2014 pp. 22, 28, 36–37;
+  `damage.building-breach`, `damage.building-collapse`, `damage.burst-effect`)**:
+  Only structural blast payloads (`fragmentation`, `thermal`, `smokeFire`) deal
+  structural damage within 0.5 inches using `grenadeBlastDamage(..., "vehicle")`.
+  Building walls require a single hit meeting `wallDp` to breach (smaller hits
+  do not accumulate); the first breach degrades `"solid"` cover to `"opening"`,
+  two breaches allow vehicle passage, and reaching `collapseAt` triggers a
+  collapse requiring `${wallDp}d6` actual collapse dice (`needs-collapse-roll`
+  until valid dice are provided, never a fixed damage value). A shared-wall
+  breach flags `sharedWallBreached` without collapsing adjacent buildings.
+  Non-building destructible scene objects accumulate structural DP damage and
+  lose cover (`"open"`) at 0 DP. Scene geometry, damage allocation, interior
+  trapping/rubble clocks, and Foundry document persistence remain open.
+
 ## Selected existing vehicle-component values
 
 The [bounded component contract](vehicle-component-values-contract.md) and frozen

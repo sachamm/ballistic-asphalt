@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {wheelguardConstruction,wheelguardProfile,wheelguardIntercept,wheelguardPair} from "../module/rules/wheelguards.mjs";
+import {wheelguardConstruction,wheelguardProfile,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../module/rules/wheelguards.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 
@@ -46,4 +46,9 @@ test("retractable actuators charge per complete axle pair and reject crossed axl
   guards[1].system.guardCorner="front-right";
   assert.throws(()=>wheelguardPair(guards,["g0","g1"],{body:"trikeHeavy",reversed:false}),/cannot carry/);
   assert.equal(wheelguardPair(guards,["g0","g1"],{body:"trikeHeavy",reversed:true}).length,2);
+  assert.equal(operationalWheelguardPair(guards,actuator,{body:"midsize"}).length,2);
+  guards[0].system.durability.value=0;
+  assert.throws(()=>operationalWheelguardPair(guards,actuator,{body:"midsize"}),/destroyed wheelguard/);
+  guards[0].system.durability.value=1;actuator.system.durability.value=0;
+  assert.throws(()=>operationalWheelguardPair(guards,actuator,{body:"midsize"}),/Actuator unavailable/);
 });
