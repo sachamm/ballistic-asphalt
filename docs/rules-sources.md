@@ -845,6 +845,22 @@ tools remain available for preparing designs and GM fixtures and are explicitly
 labeled separately. Further accessory, armor and other campaign modification
 categories remain on the TODO list.
 
+Deterministic campaign modification quotes, original-profile checks and
+installation-stock resolution in `module/rules/purchases.mjs` now extend this
+Classic pp. 41, 48 and 52 model to vehicle armor facings, armor-based exterior
+fittings (wheelguards, ramplates, spoilers and airdams), power plants, tires and
+fixed-cost accessories. Original vehicle profiles record immutable body, chassis
+and suspension alongside original armor facings, tire specification and installed
+equipment slots (excluding cargo spares and cosmetic renames). Armor additions
+charge construction unit rates per facing layer and apply the ten-percent
+retrofit surcharge only to points exceeding the original facing count or using a
+changed armor material; paid armor installs in three-point Medium batches and
+retains remaining paid stock across failed attempts. Integral roll frames and
+personal gear remain rejected from vehicle retrofits. Accessories without a
+verified p. 41 installation difficulty still compute p. 52 quotes but report no
+supported installation procedure rather than inventing a threshold. Service/UI
+wiring and unverified accessory installation tiers remain open under issue #23.
+
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
 weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,

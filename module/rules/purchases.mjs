@@ -1,8 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {weaponType} from "./equipment.mjs";
-import {finite} from "./validation.mjs";
+import {AERO_KINDS,weaponType} from "./equipment.mjs";
+import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
+import {wheelguardConstruction} from "./wheelguards.mjs";
+import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
+import {choice,finite,nonnegative} from "./validation.mjs";
+
+const roundCurrency=value=>Math.round(value*100)/100;
+const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
+const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
+const HARD_INSTALL_KINDS=["plant","radio"];
+
+function armorFacingPoints(armor,metal,facing,layer) {
+  const entry=armor?.[facing];
+  if(layer==="metal") {
+    if(metal&&metal[facing]!==undefined)return finite(metal[facing],"Metal armor points",{min:0,integer:true});
+    if(entry&&typeof entry==="object")return finite(entry.metalMax??entry.metal??0,"Metal armor points",{min:0,integer:true});
+    return 0;
+  }
+  if(entry&&typeof entry==="object")return finite(entry.max??entry.plastic??entry.value??0,"Plastic armor points",{min:0,integer:true});
+  return finite(entry??0,"Plastic armor points",{min:0,integer:true});
+}
+
+function vehicleMetalTotal(armor,metal) {
+  return FACINGS.reduce((sum,facing)=>sum+armorFacingPoints(armor,metal,facing,"metal"),0);
+}
+
+function bodyTurretCapacity(body) {
+  if(body==="van")return 3;
+  if(["subcompact","trikeLight"].includes(body)||body.startsWith("cycle"))return 0;
+  if(["compact","trikeMedium"].includes(body))return 1;
+  return 2;
+}
+
+function tireUnitProfile(design,spec={}) {
+  const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
+  const steelbelt=Boolean(spec.steelbelt??design.steelbelt);
+  const radial=Boolean(spec.radial??design.radial);
+  const offroad=Boolean(spec.offroad??design.offroad);
+  const tireFireproof=Boolean(spec.tireFireproof??design.tireFireproof);
+  if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
+  const small=design.body.startsWith("cycle")||design.body.startsWith("trike");
+  let [cost,weight,dp]=TIRES[tire];
+  if(small)weight/=2;
+  if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
+  if(radial){cost*=2.5;weight*=1.2;dp--;}
+  if(offroad){cost*=1.2;weight+=small?2.5:5;}
+  if(tireFireproof)cost*=2;
+  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,cycle:design.body.startsWith("cycle")}};
+}
 
 export const weaponDesignKey=item=>JSON.stringify([item.system.mount??"front",weaponType(item.system)]);
+
 export function weaponPlan(items,{legacy=false}={}) {
   const counts=new Map();
   for(const item of items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo")) {
@@ -19,6 +67,282 @@ export function weaponPurchaseQuote(item,original,installed) {
   const installedCount=installed.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&weaponDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
   const originalMatch=installedCount<originalCount;
   const base=finite(item.system.cost,"Weapon purchase price",{min:Number.EPSILON}),ammunition=finite(item.system.ammoCost??0,"Ammunition price",{min:0})*finite(item.system.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
-  const surcharge=originalMatch?0:Math.round(base*10)/100;
-  return {base,ammunition,surcharge,originalMatch,total:Math.round((base+ammunition+surcharge)*100)/100};
+  const surcharge=originalMatch?0:roundCurrency(base*0.1);
+  return {base,ammunition,surcharge,originalMatch,total:roundCurrency(base+ammunition+surcharge)};
+}
+
+export function accessoryDesignKey(item) {
+  const data=item.system??item,kind=data.kind??"accessory";
+  if(kind==="wheelguard")return JSON.stringify([kind,data.guardCorner??"",data.armorType??"plastic",data.guardArmor?.max??0,data.guardMetal?.max??0]);
+  if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.armorType??"plastic",Boolean(data.aeroMetal)]);
+  if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
+  if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
+  if(kind==="plant")return JSON.stringify([kind,data.plant??"",data.durability?.max??0,data.cost??0]);
+  if(kind==="extinguisher")return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0]);
+  return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0,data.spaces??0]);
+}
+
+export function accessoryPlan(items,{legacy=false}={}) {
+  const counts=new Map();
+  for(const item of items.filter(item=>item.type==="component"&&item.system.location!=="cargo")) {
+    const key=accessoryDesignKey(item),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
+    counts.set(key,(counts.get(key)??0)+quantity);
+  }
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",slots:[...counts].map(([key,count])=>({key,count}))};
+}
+
+export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
+  const body=choice(design.body,Object.keys(BODIES),"body");
+  const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
+  const cycle=body.startsWith("cycle");
+  const facings={};
+  for(const facing of FACINGS) {
+    const plastic=armorFacingPoints(armor,metal,facing,"plastic");
+    const metalPoints=armorFacingPoints(armor,metal,facing,"metal");
+    if(cycle&&!["front","rear"].includes(facing)&&(plastic>0||metalPoints>0))throw new Error("Cycles use front and rear armor facings only.");
+    facings[facing]={plastic,metal:metalPoints};
+  }
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,facings};
+}
+
+export function tireSpecKey(design) {
+  const {spec}=tireUnitProfile(design);
+  return JSON.stringify([spec.tire,spec.steelbelt,spec.radial,spec.offroad,spec.tireFireproof,spec.cycle]);
+}
+
+export function originalVehicleProfile({design,armor={},metal=null,items=[]},{legacy=false}={}) {
+  const body=choice(design.body,Object.keys(BODIES),"body");
+  const constructionRecord={...originalConstruction(design,{},legacy),body};
+  return {
+    recorded:true,
+    origin:legacy?"legacy-current":"first-build",
+    construction:constructionRecord,
+    armor:armorPlan(design,armor,{metal,legacy}),
+    tireSpec:tireSpecKey(design),
+    weapons:weaponPlan(items,{legacy}),
+    accessories:accessoryPlan(items,{legacy})
+  };
+}
+
+export function assertOriginalProfile(design,profile) {
+  if(!profile?.recorded&&!profile?.construction)return null;
+  const record=profile.construction??profile;
+  originalConstruction(design,record,true);
+  if(record.body&&design.body!==record.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
+  return record;
+}
+
+export function installationProcedure(target) {
+  if(!target||typeof target!=="object")throw new Error("Choose a supported modification target.");
+  if(target.category==="armor"||target.kind==="armor")return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:3};
+  if(target.type==="weapon") {
+    return {difficulty:serviceDifficulty({action:"repair",type:"weapon",kind:target.system?.kind,repairClass:target.system?.repairClass}),batchSize:1};
+  }
+  if(target.type==="component") {
+    const data=target.system??{},kind=data.kind??"accessory";
+    if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+    if(data.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
+    if(TRIVIAL_INSTALL_KINDS.includes(kind))return {difficulty:"trivial",batchSize:1};
+    if(ARMOR_ACCESSORY_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:1};
+    if(HARD_INSTALL_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",type:"component",kind,repairClass:data.repairClass}),batchSize:1};
+    throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
+  }
+  throw new Error("Choose a supported modification target.");
+}
+
+export function armorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalArmor=null,originalProfile=null,armorType=design?.armorType??"plastic"}) {
+  if(originalProfile)assertOriginalProfile(design,originalProfile);
+  const body=choice(design.body,Object.keys(BODIES),"body");
+  choice(facing,FACINGS,"armor facing");
+  choice(layer,["plastic","metal"],"armor layer");
+  choice(armorType,Object.keys(ARMOR),"armor type");
+  if(body.startsWith("cycle")&&!["front","rear"].includes(facing))throw new Error("Cycles use front and rear armor facings only.");
+  if(layer==="plastic"&&armorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
+  finite(points,"Armor modification points",{min:1,integer:true});
+  finite(currentArmor,"Current facing armor",{min:0,integer:true});
+  const [,,,,,armorCost,armorWeight]=BODIES[body];
+  const [costFactor,weightFactor]=ARMOR[armorType];
+  const unitCost=layer==="metal"?armorCost*2.5:armorCost*costFactor;
+  const unitWeight=layer==="metal"?armorWeight*5:armorWeight*weightFactor;
+  const plan=originalArmor??originalProfile?.armor??null;
+  const materialMatches=!plan||layer==="metal"||plan.armorType===armorType;
+  const originalPoints=plan&&materialMatches?(plan.facings?.[facing]?.[layer]??0):0;
+  const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
+  const retrofitPoints=points-originalSlotPoints;
+  const originalMatch=retrofitPoints===0;
+  const base=roundCurrency(points*unitCost);
+  const surcharge=roundCurrency(retrofitPoints*unitCost*0.1);
+  const {difficulty,batchSize}=installationProcedure({category:"armor"});
+  return {
+    category:"armor",
+    facing,
+    layer,
+    armorType,
+    points,
+    originalSlotPoints,
+    retrofitPoints,
+    originalMatch,
+    unitCost:roundCurrency(unitCost),
+    unitWeight:roundCurrency(unitWeight),
+    weight:roundCurrency(points*unitWeight),
+    base,
+    surcharge,
+    total:roundCurrency(base+surcharge),
+    difficulty,
+    batchSize,
+    minimumAttempts:Math.ceil(points/batchSize),
+    installDifficulty:difficulty,
+    installSupported:true
+  };
+}
+
+export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[]}={}) {
+  if(originalProfile&&design)assertOriginalProfile(design,originalProfile);
+  if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
+  if(item.system?.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
+  if(item.type==="weapon") {
+    const plan=originalWeapons??originalProfile?.weapons??{slots:[]};
+    const quote=weaponPurchaseQuote(item,plan,installed);
+    const {difficulty,batchSize}=installationProcedure(item);
+    return {
+      category:"weapon",
+      ...quote,
+      weight:roundCurrency(nonnegative(item.system.weight??0,"Weapon weight")+finite(item.system.ammunition?.max??0,"Initial ammunition",{min:0,integer:true})*nonnegative(item.system.ammoWeight??0,"Ammunition weight")),
+      installDifficulty:difficulty,
+      batchSize,
+      installSupported:true
+    };
+  }
+  if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
+  const data=item.system??{},kind=data.kind??"accessory";
+  if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+  const body=choice(design.body,Object.keys(BODIES),"body");
+  const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
+  const cycle=body.startsWith("cycle"),trike=body.startsWith("trike"),small=cycle||trike;
+  const [,,,,,armorCost,armorWeight]=BODIES[body];
+  const [costFactor,weightFactor]=ARMOR[armorType];
+  let base=0,weight=nonnegative(data.weight??0,"Accessory weight"),originalMatch=false;
+  if(kind==="ramplate") {
+    if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
+    const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
+    const frontMetal=armorFacingPoints(armor,metal,"front","metal");
+    if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
+    base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
+    weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
+  } else if(AERO_KINDS.includes(kind)) {
+    if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
+    const aeroFactors=ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")];
+    base=roundCurrency(25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1));
+    weight=roundCurrency(10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1));
+  } else if(kind==="wheelguard") {
+    const guard=wheelguardConstruction(design,data,ARMOR[armorType]);
+    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
+    base=roundCurrency(guard.cost);
+    weight=roundCurrency(guard.weight);
+  } else if(kind==="plant") {
+    const plantKey=choice(data.plant??design.plant,Object.keys(PLANTS),"power plant");
+    if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
+    const [plantCost,plantWeight]=PLANTS[plantKey];
+    base=roundCurrency(plantCost);
+    weight=roundCurrency(plantWeight);
+  } else if(kind==="tire") {
+    const tireProfile=tireUnitProfile(design,data.tireSpec??{});
+    base=tireProfile.cost;
+    weight=tireProfile.weight;
+    const key=JSON.stringify([tireProfile.spec.tire,tireProfile.spec.steelbelt,tireProfile.spec.radial,tireProfile.spec.offroad,tireProfile.spec.tireFireproof,tireProfile.spec.cycle]);
+    originalMatch=Boolean(originalProfile?.tireSpec&&originalProfile.tireSpec===key);
+  } else {
+    if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry restrained impact seats.");
+    if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
+    if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
+    if(kind==="turret"&&nonnegative(data.capacity??0,"Turret capacity")>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
+    base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
+  }
+  if(kind!=="tire") {
+    const plan=originalAccessories??originalProfile?.accessories??{slots:[]};
+    const key=accessoryDesignKey(item),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
+    const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&accessoryDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
+    originalMatch=installedCount<originalCount;
+  }
+  const surcharge=originalMatch?0:roundCurrency(base*0.1);
+  let installDifficulty=null,batchSize=null,installSupported=false;
+  try {
+    const procedure=installationProcedure(item);
+    installDifficulty=procedure.difficulty;batchSize=procedure.batchSize;installSupported=true;
+  } catch {
+    installDifficulty=null;batchSize=null;installSupported=false;
+  }
+  return {
+    category:"accessory",
+    kind,
+    base,
+    ammunition:0,
+    surcharge,
+    originalMatch,
+    total:roundCurrency(base+surcharge),
+    weight:roundCurrency(weight),
+    installDifficulty,
+    batchSize,
+    installSupported
+  };
+}
+
+export function createPaidModificationStock(quote,item=null) {
+  if(!quote||typeof quote!=="object")throw new Error("Provide a valid modification quote.");
+  if(quote.category==="armor") {
+    const {difficulty,batchSize}=installationProcedure({category:"armor"});
+    return {
+      category:"armor",
+      paid:true,
+      facing:quote.facing,
+      layer:quote.layer,
+      armorType:quote.armorType,
+      totalPoints:quote.points,
+      remainingPoints:quote.points,
+      installedPoints:0,
+      purchaseCost:quote.total,
+      retrofitCost:quote.surcharge,
+      originalMatch:quote.originalMatch,
+      difficulty,
+      batchSize
+    };
+  }
+  if(!item)throw new Error("Provide the purchased part record.");
+  const {difficulty,batchSize}=installationProcedure(item);
+  if((item.system?.durability?.value??0)<=0)throw new Error("A destroyed part cannot be stocked for new installation.");
+  return {
+    category:quote.category??(item.type==="weapon"?"weapon":"accessory"),
+    paid:true,
+    item:structuredClone(item),
+    purchaseCost:quote.total,
+    retrofitCost:quote.surcharge,
+    originalMatch:quote.originalMatch,
+    difficulty,
+    batchSize
+  };
+}
+
+export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wounded=false,dice,design=null,originalProfile=null}) {
+  if(design&&originalProfile)assertOriginalProfile(design,originalProfile);
+  if(!stock?.paid)throw new Error("Provide a paid modification stock entry.");
+  if(stock.category==="armor") {
+    finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
+    const {difficulty,batchSize}=installationProcedure({category:"armor"});
+    const attempt=maintenanceAttempt({skill,difficulty,tools,wounded,dice});
+    if(!attempt.success) {
+      return {...attempt,difficulty,category:"armor",appliedPoints:0,installedItem:null,stockRetained:true,remainingStock:structuredClone(stock)};
+    }
+    const appliedPoints=Math.min(stock.remainingPoints,batchSize);
+    const nextRemaining=stock.remainingPoints-appliedPoints;
+    const remainingStock=nextRemaining>0?{...structuredClone(stock),remainingPoints:nextRemaining,installedPoints:(stock.installedPoints??0)+appliedPoints}:null;
+    return {...attempt,difficulty,category:"armor",appliedPoints,installedItem:null,stockRetained:nextRemaining>0,remainingStock};
+  }
+  if(!stock.item)throw new Error("Paid modification stock is missing its part record.");
+  if((stock.item.system?.durability?.value??0)<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+  const {difficulty}=installationProcedure(stock.item);
+  const attempt=maintenanceAttempt({skill,difficulty,tools,wounded,dice});
+  if(!attempt.success) {
+    return {...attempt,difficulty,category:stock.category,appliedPoints:0,installedItem:null,stockRetained:true,remainingStock:structuredClone(stock)};
+  }
+  return {...attempt,difficulty,category:stock.category,appliedPoints:1,installedItem:structuredClone(stock.item),stockRetained:false,remainingStock:null};
 }

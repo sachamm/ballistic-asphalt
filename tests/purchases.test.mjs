@@ -1,8 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {weaponPlan,weaponPurchaseQuote} from "../module/rules/purchases.mjs";
-import {PRESETS} from "../module/data/equipment.mjs";
+import {
+  accessoryDesignKey,
+  accessoryPlan,
+  armorPlan,
+  armorPurchaseQuote,
+  assertOriginalProfile,
+  createPaidModificationStock,
+  installationProcedure,
+  originalVehicleProfile,
+  partPurchaseQuote,
+  resolvePaidModificationInstall,
+  weaponPlan,
+  weaponPurchaseQuote
+} from "../module/rules/purchases.mjs";
+import {CYCLE_ACCESSORIES,PRESETS} from "../module/data/equipment.mjs";
+
+const midsizeDesign=(overrides={})=>({
+  body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",
+  tire:"resistant",armorType:"plastic",wheels:4,
+  steelbelt:false,radial:false,offroad:false,tireFireproof:false,reversed:false,sidecar:"",
+  ...overrides
+});
+
+const sampleArmor=()=>({
+  front:{value:20,max:20,metal:0,metalMax:0},
+  rear:{value:15,max:15,metal:0,metalMax:0},
+  left:{value:15,max:15,metal:0,metalMax:0},
+  right:{value:15,max:15,metal:0,metalMax:0},
+  top:{value:10,max:10,metal:0,metalMax:0},
+  underbody:{value:10,max:10,metal:0,metalMax:0}
+});
 
 test("retrofit quotes distinguish original slots, extra weapons and changed mounts",()=>{
   const gun=structuredClone(PRESETS.gun);gun.system.mount="front";
@@ -19,4 +48,158 @@ test("grouped original weapons retain slot counts while cargo spares do not crea
   const plan=weaponPlan([rocket,cargo],{legacy:true});assert.equal(plan.origin,"legacy-current");assert.equal(plan.slots.length,1);assert.equal(plan.slots[0].count,3);
   const single=structuredClone(PRESETS.miniRocket);assert.equal(weaponPurchaseQuote(single,plan,[]).total,50);assert.equal(weaponPurchaseQuote(single,plan,[rocket]).total,55);
   assert.throws(()=>weaponPurchaseQuote(rocket,plan,[]),/one separately/);
+});
+
+test("original vehicle profile locks body, chassis and suspension and records armor and accessory slots",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const spoiler=structuredClone(PRESETS.spoiler);
+  const cargoSpoiler=structuredClone(PRESETS.spoiler);cargoSpoiler.system.location="cargo";
+  const profile=originalVehicleProfile({design,armor,items:[spoiler,cargoSpoiler]});
+  assert.equal(profile.origin,"first-build");
+  assert.equal(profile.construction.body,"midsize");
+  assert.equal(profile.armor.facings.front.plastic,20);
+  assert.equal(profile.accessories.slots.length,1);
+  assert.equal(profile.accessories.slots[0].count,1);
+  assert.doesNotThrow(()=>assertOriginalProfile(design,profile));
+  assert.throws(()=>assertOriginalProfile({...design,chassis:"heavy"},profile),/original chassis and suspension/);
+  assert.throws(()=>assertOriginalProfile({...design,suspension:"offroad"},profile),/original chassis and suspension/);
+  assert.throws(()=>assertOriginalProfile({...design,body:"sedan"},profile),/original vehicle body/);
+  assert.throws(()=>armorPlan(midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2}),{front:10,left:5}),/front and rear armor/);
+});
+
+test("armor modification quotes split original-slot restoration from retrofit surcharge and handle materials",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // Restoring 5 stripped points back up to original 20 incurs no retrofit surcharge.
+  const restore=armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:15,originalProfile:profile});
+  assert.deepEqual(
+    {base:restore.base,surcharge:restore.surcharge,total:restore.total,originalMatch:restore.originalMatch,originalSlotPoints:restore.originalSlotPoints,retrofitPoints:restore.retrofitPoints,weight:restore.weight,difficulty:restore.difficulty,batchSize:restore.batchSize,minimumAttempts:restore.minimumAttempts},
+    {base:80,surcharge:0,total:80,originalMatch:true,originalSlotPoints:5,retrofitPoints:0,weight:40,difficulty:"medium",batchSize:3,minimumAttempts:2}
+  );
+  // Adding 5 points from 18 to 23 splits 2 original-slot points (0%) and 3 retrofit points (10%).
+  const split=armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:18,originalProfile:profile});
+  assert.equal(split.originalSlotPoints,2);assert.equal(split.retrofitPoints,3);assert.equal(split.originalMatch,false);
+  assert.equal(split.base,80);assert.equal(split.surcharge,4.8);assert.equal(split.total,84.8);
+  // Metal armor uses 2.5x cost ($40/pt on midsize) and 5x weight (40 lb/pt on midsize), with 10% retrofit surcharge.
+  const metal=armorPurchaseQuote({design,facing:"front",layer:"metal",points:4,currentArmor:0,originalProfile:profile});
+  assert.equal(metal.unitCost,40);assert.equal(metal.unitWeight,40);assert.equal(metal.base,160);assert.equal(metal.surcharge,16);assert.equal(metal.total,176);assert.equal(metal.weight,160);
+  // Fireproof plastic armor uses 2x cost ($32/pt) and incurs 10% retrofit when original profile was standard plastic.
+  const fireDesign=midsizeDesign({armorType:"fireproof"});
+  const fire=armorPurchaseQuote({design:fireDesign,facing:"front",layer:"plastic",points:3,currentArmor:0,originalProfile:profile});
+  assert.equal(fire.unitCost,32);assert.equal(fire.originalSlotPoints,0);assert.equal(fire.surcharge,9.6);assert.equal(fire.total,105.6);
+  // Rejects mismatched plastic material, cycle side armor, and changed chassis/suspension.
+  assert.throws(()=>armorPurchaseQuote({design,facing:"front",layer:"plastic",points:2,armorType:"fireproof",originalProfile:profile}),/installed armor material/);
+  assert.throws(()=>armorPurchaseQuote({design:midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2}),facing:"left",points:2}),/front and rear armor/);
+  assert.throws(()=>armorPurchaseQuote({design:{...design,chassis:"heavy"},facing:"front",points:2,originalProfile:profile}),/original chassis and suspension/);
+});
+
+test("dynamic-cost armor accessories compute Classic prices, original slots and verified medium installation",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const ram=structuredClone(PRESETS.ramplate);
+  const spoiler=structuredClone(PRESETS.spoiler);
+  const guard=structuredClone(PRESETS.wheelguard);
+  guard.system.guardCorner="front-left";guard.system.guardArmor={value:10,max:10};guard.system.guardMetal={value:0,max:0};
+  const emptyProfile=originalVehicleProfile({design,armor,items:[]});
+  // Ramplate on 20 plastic front armor (midsize $16/pt, 8 lb/pt): base = 1.5*320 = 480, weight = 80, surcharge = 48.
+  const ramQuote=partPurchaseQuote(ram,{design,armor,originalProfile:emptyProfile});
+  assert.equal(ramQuote.base,480);assert.equal(ramQuote.surcharge,48);assert.equal(ramQuote.total,528);assert.equal(ramQuote.weight,80);
+  assert.equal(ramQuote.installDifficulty,"medium");assert.equal(ramQuote.installSupported,true);
+  // Spoiler on midsize plastic: base = 25*16 = 400, weight = 10*8 = 80; metal spoiler is 2.5x cost, 5x weight.
+  const spoilerQuote=partPurchaseQuote(spoiler,{design,armor,originalProfile:emptyProfile});
+  assert.equal(spoilerQuote.base,400);assert.equal(spoilerQuote.surcharge,40);assert.equal(spoilerQuote.total,440);assert.equal(spoilerQuote.weight,80);assert.equal(spoilerQuote.installDifficulty,"medium");
+  const metalSpoiler=structuredClone(spoiler);metalSpoiler.system.aeroMetal=true;
+  const metalSpoilerQuote=partPurchaseQuote(metalSpoiler,{design,armor,originalProfile:emptyProfile});
+  assert.equal(metalSpoilerQuote.base,1000);assert.equal(metalSpoilerQuote.weight,400);assert.equal(metalSpoilerQuote.total,1100);
+  // Wheelguard (10 plastic on car front-left): base = 10*10 = 100, weight = 40, surcharge = 10.
+  const guardQuote=partPurchaseQuote(guard,{design,armor,originalProfile:emptyProfile});
+  assert.equal(guardQuote.base,100);assert.equal(guardQuote.surcharge,10);assert.equal(guardQuote.total,110);assert.equal(guardQuote.weight,40);assert.equal(guardQuote.installDifficulty,"medium");
+  // Original-slot match ignores cosmetic rename and avoids retrofit surcharge.
+  const fullProfile=originalVehicleProfile({design,armor,items:[ram,spoiler,guard]});
+  const renamedSpoiler=structuredClone(spoiler);renamedSpoiler.name="Custom tail wing";
+  assert.equal(accessoryDesignKey(renamedSpoiler),accessoryDesignKey(spoiler));
+  assert.equal(partPurchaseQuote(renamedSpoiler,{design,armor,originalProfile:fullProfile,installed:[]}).surcharge,0);
+  assert.equal(partPurchaseQuote(ram,{design,armor,originalProfile:fullProfile,installed:[]}).surcharge,0);
+  assert.equal(partPurchaseQuote(guard,{design,armor,originalProfile:fullProfile,installed:[]}).surcharge,0);
+  // Changing wheelguard corner incurs retrofit surcharge.
+  const rearGuard=structuredClone(guard);rearGuard.system.guardCorner="rear-left";
+  assert.equal(partPurchaseQuote(rearGuard,{design,armor,originalProfile:fullProfile,installed:[]}).surcharge,10);
+});
+
+test("plants and tires follow construction pricing, original-profile checks and verified installation tiers",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const originalPlant={name:"Power unit",type:"component",system:{kind:"plant",plant:"car3",cost:2000,durability:{value:10,max:10}}};
+  const profile=originalVehicleProfile({design,armor,items:[originalPlant]});
+  // Same plant in vacant slot -> no surcharge, Hard installation.
+  const samePlant=partPurchaseQuote(originalPlant,{design,armor,originalProfile:profile,installed:[]});
+  assert.equal(samePlant.base,2000);assert.equal(samePlant.surcharge,0);assert.equal(samePlant.installDifficulty,"hard");assert.equal(samePlant.installSupported,true);
+  // Upgraded plant -> 10% retrofit surcharge.
+  const upgradedPlant={name:"Upgraded power unit",type:"component",system:{kind:"plant",plant:"car4",cost:3000,durability:{value:12,max:12}}};
+  const upgradeQuote=partPurchaseQuote(upgradedPlant,{design,armor,originalProfile:profile,installed:[]});
+  assert.equal(upgradeQuote.base,3000);assert.equal(upgradeQuote.surcharge,300);assert.equal(upgradeQuote.total,3300);assert.equal(upgradeQuote.installDifficulty,"hard");
+  // Matching tire -> no surcharge, Trivial installation; steelbelted upgrade -> 10% surcharge.
+  const matchingTire={name:"Matching tire",type:"component",system:{kind:"tire",durability:{value:9,max:9}}};
+  const tireQuote=partPurchaseQuote(matchingTire,{design,armor,originalProfile:profile});
+  assert.equal(tireQuote.base,200);assert.equal(tireQuote.surcharge,0);assert.equal(tireQuote.installDifficulty,"trivial");
+  const steelTire={name:"Steelbelt tire",type:"component",system:{kind:"tire",tireSpec:{steelbelt:true},durability:{value:11,max:11}}};
+  const steelQuote=partPurchaseQuote(steelTire,{design,armor,originalProfile:profile});
+  assert.equal(steelQuote.base,300);assert.equal(steelQuote.surcharge,30);assert.equal(steelQuote.total,330);assert.equal(steelQuote.installDifficulty,"trivial");
+});
+
+test("prohibited retrofits, invalid vehicle-family constraints and unverified installation tiers reject cleanly",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // Integral roll frames cannot be retrofitted.
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.rollCage),{design,armor,originalProfile:profile}),/roll frame cannot be retrofitted/);
+  assert.throws(()=>installationProcedure(structuredClone(PRESETS.rollCage)),/roll frame cannot be retrofitted/);
+  // Personal gear is rejected from vehicle modification.
+  assert.throws(()=>partPurchaseQuote({name:"Carry kit",type:"component",system:{kind:"personalMiniTools",personal:true,cost:100,durability:{value:1,max:1}}},{design,armor}),/character loadouts/);
+  // Vehicle family constraints.
+  const trike=midsizeDesign({body:"trikeMedium",plant:"cycle3",wheels:3,reversed:false});
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.ramplate),{design:trike,armor}),/reversed trikes/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.airdam),{design:trike,armor}),/reversed trikes/);
+  const cycle=midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2});
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.safetySeat),{design:cycle,armor:{front:10,rear:10}}),/Cycles cannot carry/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(CYCLE_ACCESSORIES.cycleBlades),{design,armor}),/only be installed on cycles/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(CYCLE_ACCESSORIES.jettisonJoining),{design:cycle,armor:{front:10,rear:10}}),/attached sidecar/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.turret3),{design,armor}),/Turret capacity/);
+  const metalGuard=structuredClone(PRESETS.wheelguard);
+  metalGuard.system.guardCorner="front-left";metalGuard.system.guardArmor={value:0,max:0};metalGuard.system.guardMetal={value:2,max:2};
+  assert.throws(()=>partPurchaseQuote(metalGuard,{design,armor}),/Metal wheelguards require metal armor/);
+  // Unverified accessory installation categories compute p. 52 quotes without fabricating a difficulty, and reject installation stocking.
+  const extQuote=partPurchaseQuote(structuredClone(PRESETS.extinguisher),{design,armor,originalProfile:profile});
+  assert.equal(extQuote.base,300);assert.equal(extQuote.surcharge,30);assert.equal(extQuote.total,330);
+  assert.equal(extQuote.installDifficulty,null);assert.equal(extQuote.installSupported,false);
+  const compQuote=partPurchaseQuote(structuredClone(PRESETS.aimComputer),{design,armor,originalProfile:profile});
+  assert.equal(compQuote.base,1000);assert.equal(compQuote.surcharge,100);assert.equal(compQuote.installDifficulty,null);assert.equal(compQuote.installSupported,false);
+  assert.throws(()=>installationProcedure(structuredClone(PRESETS.extinguisher)),/no verified installation difficulty/);
+  assert.throws(()=>createPaidModificationStock(extQuote,structuredClone(PRESETS.extinguisher)),/no verified installation difficulty/);
+});
+
+test("failed paid installations preserve armor and accessory stock across retries without double charging",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  // 5-point armor purchase: 1 failed attempt + 2 successful attempts (3 pts then 2 pts).
+  const armorQuote=armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:20,originalProfile:profile});
+  const armorStock=createPaidModificationStock(armorQuote);
+  assert.equal(armorStock.purchaseCost,88);assert.equal(armorStock.remainingPoints,5);
+  const failArmor=resolvePaidModificationInstall({stock:armorStock,skill:0,tools:"basic",dice:6,design,originalProfile:profile});
+  assert.equal(failArmor.success,false);assert.equal(failArmor.minutes,60);assert.equal(failArmor.appliedPoints,0);
+  assert.equal(failArmor.stockRetained,true);assert.equal(failArmor.remainingStock.remainingPoints,5);
+  const firstBatch=resolvePaidModificationInstall({stock:failArmor.remainingStock,skill:3,tools:"basic",dice:6,design,originalProfile:profile});
+  assert.equal(firstBatch.success,true);assert.equal(firstBatch.minutes,30);assert.equal(firstBatch.appliedPoints,3);
+  assert.equal(firstBatch.stockRetained,true);assert.equal(firstBatch.remainingStock.remainingPoints,2);assert.equal(firstBatch.remainingStock.installedPoints,3);
+  const finalBatch=resolvePaidModificationInstall({stock:firstBatch.remainingStock,skill:3,tools:"basic",dice:6,design,originalProfile:profile});
+  assert.equal(finalBatch.success,true);assert.equal(finalBatch.appliedPoints,2);assert.equal(finalBatch.stockRetained,false);assert.equal(finalBatch.remainingStock,null);
+  // Accessory stock (wheelguard): failed attempt retains paid stock, retry installs it.
+  const guard=structuredClone(PRESETS.wheelguard);
+  guard.system.guardCorner="front-left";guard.system.guardArmor={value:10,max:10};guard.system.guardMetal={value:0,max:0};
+  const guardQuote=partPurchaseQuote(guard,{design,armor,originalProfile:profile});
+  const guardStock=createPaidModificationStock(guardQuote,guard);
+  const failGuard=resolvePaidModificationInstall({stock:guardStock,skill:0,tools:"basic",dice:5,design,originalProfile:profile});
+  assert.equal(failGuard.success,false);assert.equal(failGuard.stockRetained,true);assert.equal(failGuard.installedItem,null);assert.equal(failGuard.remainingStock.purchaseCost,110);
+  const okGuard=resolvePaidModificationInstall({stock:failGuard.remainingStock,skill:2,tools:"garage",dice:7,design,originalProfile:profile});
+  assert.equal(okGuard.success,true);assert.equal(okGuard.stockRetained,false);assert.equal(okGuard.remainingStock,null);assert.equal(okGuard.installedItem.system.guardCorner,"front-left");
+  // Untrained mechanic cannot attempt Medium installation; changed chassis/suspension rejects before rolling.
+  assert.throws(()=>resolvePaidModificationInstall({stock:guardStock,skill:-1,tools:"basic",dice:12,design,originalProfile:profile}),/cannot be attempted/);
+  assert.throws(()=>resolvePaidModificationInstall({stock:guardStock,skill:3,tools:"basic",dice:12,design:{...design,suspension:"light"},originalProfile:profile}),/original chassis and suspension/);
 });
