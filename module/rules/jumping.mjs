@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { phaseStamp } from "./hazards.mjs";
+import { movementSchedule, PHASES } from "./movement.mjs";
+import { choice, die, finite } from "./validation.mjs";
+
+export const FEET_PER_INCH = 15;
+export const LANDING_SLOPES = ["level", "downward", "upward"];
+export const FLIP_FACINGS = ["underbody", "front", "top", "back"];
+export const EDGE_DROP_KINDS = ["singleCorner", "side", "front", "rear"];
+
+// Classic pp. 15-16: airborne vehicles cannot change speed, maneuver, or start
+// another jump, but weapons may still fire at -2.
+export const AIRBORNE_RESTRICTIONS = Object.freeze({
+  inFlight: true,
+  canAccelerate: false,
+  canDecelerate: false,
+  canManeuver: false,
+  canJump: false,
+  canFire: true,
+  fireModifier: -2
+});
+
+// Classic p. 16: quarter-inch through four-inch fall timing (in 1/5-turn phases)
+// and collision damage expressions.
+export const FALL_TABLE = Object.freeze([
+  Object.freeze({ heightInches: 0.25, phases: 2, damage: "1d6-2" }),
+  Object.freeze({ heightInches: 0.5, phases: 3, damage: "1d6-1" }),
+  Object.freeze({ heightInches: 0.75, phases: 4, damage: "1d6-1" }),
+  Object.freeze({ heightInches: 1, phases: 5, damage: "1d6" }),
+  Object.freeze({ heightInches: 1.25, phases: 6, damage: "1d6" }),
+  Object.freeze({ heightInches: 1.5, phases: 6, damage: "1d6" }),
+  Object.freeze({ heightInches: 1.75, phases: 7, damage: "1d6" }),
+  Object.freeze({ heightInches: 2, phases: 7, damage: "1d6" }),
+  Object.freeze({ heightInches: 2.25, phases: 7, damage: "1d6" }),
+  Object.freeze({ heightInches: 2.5, phases: 8, damage: "1d6" }),
+  Object.freeze({ heightInches: 2.75, phases: 8, damage: "2d6" }),
+  Object.freeze({ heightInches: 3, phases: 8, damage: "2d6" }),
+  Object.freeze({ heightInches: 3.25, phases: 9, damage: "2d6" }),
+  Object.freeze({ heightInches: 3.5, phases: 9, damage: "3d6" }),
+  Object.freeze({ heightInches: 3.75, phases: 9, damage: "3d6" }),
+  Object.freeze({ heightInches: 4, phases: 10, damage: "3d6" })
+]);
+
+function stampToTurnPhase(stamp) {
+  return { turn: Math.floor(stamp / PHASES) + 1, phase: (stamp % PHASES) + 1 };
+}
+
+export function vehicleCorners({ family = "car", reversed = false } = {}) {
+  choice(family, ["car", "cycle", "trike"], "vehicle family");
+  if (family === "cycle") return ["front", "rear"];
+  if (family === "trike") {
+    return reversed
+      ? ["front-left", "front-right", "rear"]
+      : ["front", "rear-left", "rear-right"];
+  }
+  return ["front-left", "front-right", "rear-left", "rear-right"];
+}
+
+// Classic pp. 15-16: 20-40 deg ramps yield 15 ft per 10 mph above 20 mph;
+// 15-19 deg and 41-45 deg halve that distance; other slopes do not launch.
+export function jumpLaunch({ speed, angle }) {
+  finite(speed, "Takeoff speed", { min: 0, max: 300 });
+  finite(angle, "Takeoff angle", { min: 0, max: 90 });
+  const angleBand = angle >= 20 && angle <= 40
+    ? "optimal"
+    : (angle >= 15 && angle < 20) || (angle > 40 && angle <= 45)
+      ? "reduced"
+      : "none";
+  const factor = angleBand === "optimal" ? 1 : angleBand === "reduced" ? 0.5 : 0;
+  if (factor === 0 || speed <= 20) {
+    return { launches: false, angleBand, factor, speed, angle, feet: 0, inches: 0 };
+  }
+  const feet = ((speed - 20) / 10) * FEET_PER_INCH * factor;
+  const inches = feet / FEET_PER_INCH;
+  return { launches: true, angleBand, factor, speed, angle, feet, inches };
+}
+
+// Classic p. 16: D1 base landing hazard plus +1 per complete 30 ft of flight,
+// modified by -1 on a downward landing slope or +1 on an upward slope.
+export function jumpLandingDifficulty({ distanceFeet, slope = "level" }) {
+  finite(distanceFeet, "Jump distance", { min: 0 });
+  choice(slope, LANDING_SLOPES, "landing slope");
+  const baseDifficulty = 1 + Math.floor(distanceFeet / 30);
+  const slopeModifier = slope === "downward" ? -1 : slope === "upward" ? 1 : 0;
+  const difficulty = Math.max(0, baseDifficulty + slopeModifier);
+  return { baseDifficulty, slopeModifier, difficulty };
+}
+
+// Classic p. 16: check each non-solid intact tire with 1d6; 1-3 deals 1 DP.
+export function jumpLanding({ distanceFeet, slope = "level", tires = [] }) {
+  if (!Array.isArray(tires)) throw new TypeError("Tires must be an array.");
+  const hazard = jumpLandingDifficulty({ distanceFeet, slope });
+  const tireChecks = tires.map(tire => {
+    const id = tire.id ?? null;
+    const corner = tire.corner ?? null;
+    if (tire.solid) {
+      return { id, corner, eligible: false, exemptReason: "solid", roll: null, damage: 0 };
+    }
+    if (tire.wheelLost || tire.missing || tire.value === 0) {
+      return { id, corner, eligible: false, exemptReason: "destroyed", roll: null, damage: 0 };
+    }
+    const roll = die(tire.roll);
+    return { id, corner, eligible: true, exemptReason: null, roll, damage: roll <= 3 ? 1 : 0 };
+  });
+  const totalTireDamage = tireChecks.reduce((sum, entry) => sum + entry.damage, 0);
+  return { ...hazard, tireChecks, totalTireDamage };
+}
+
+export function fallProfile(heightInches) {
+  finite(heightInches, "Fall height", { min: 0.25, max: 4 });
+  if (!Number.isInteger(heightInches * 4)) {
+    throw new RangeError("Fall height must use quarter-inch steps from 0.25 to 4 inches.");
+  }
+  const entry = FALL_TABLE.find(row => row.heightInches === heightInches);
+  if (!entry) throw new RangeError(`Unsupported fall height: ${heightInches}`);
+  return {
+    ...entry,
+    turns: Math.floor(entry.phases / PHASES),
+    remainderPhases: entry.phases % PHASES
+  };
+}
+
+// Classic p. 16: count elapsed phases starting with the phase in which the
+// vehicle completely leaves support; impact damage applies at the start of its
+// first movement phase at or after landing.
+export function fallPlan({ heightInches, speed, departure }) {
+  const profile = fallProfile(heightInches);
+  finite(speed, "Speed", { min: 0, max: 300 });
+  const schedule = movementSchedule(speed);
+  const startStamp = phaseStamp(departure);
+  const landingStamp = startStamp + profile.phases;
+  const landing = stampToTurnPhase(landingStamp);
+
+  let forward = 0;
+  for (let offset = 0; offset < profile.phases; offset++) {
+    forward += schedule[(startStamp + offset) % PHASES];
+  }
+  const forwardInches = Math.round(forward * 1e6) / 1e6;
+
+  let impactStamp = landingStamp;
+  if (speed > 0) {
+    for (let offset = 0; offset < PHASES; offset++) {
+      const candidate = landingStamp + offset;
+      if (schedule[candidate % PHASES] > 0) {
+        impactStamp = candidate;
+        break;
+      }
+    }
+  }
+
+  return {
+    ...profile,
+    speed,
+    departure: { turn: departure.turn, phase: departure.phase },
+    landing,
+    impactAssessment: stampToTurnPhase(impactStamp),
+    forwardInches,
+    airborne: { ...AIRBORNE_RESTRICTIONS }
+  };
+}
+
+// Classic p. 16: single-corner drop, side drop-off, and front/rear end drop-off.
+export function edgeDropOutcome({
+  kind,
+  controlSuccess,
+  landingControlSuccess,
+  fireRoll,
+  elapsedPhases = 0,
+  initialFacing = "underbody"
+}) {
+  choice(kind, EDGE_DROP_KINDS, "edge drop kind");
+  if (kind === "singleCorner") {
+    return {
+      kind,
+      fallsOverEdge: false,
+      handlingClassPenalty: 2,
+      temporary: true,
+      clearsOnGroundReturn: true
+    };
+  }
+  if (kind === "side") {
+    if (typeof controlSuccess !== "boolean") {
+      throw new TypeError("Side edge drop requires a boolean controlSuccess result.");
+    }
+    if (controlSuccess) {
+      return {
+        kind,
+        fallsOverEdge: false,
+        impactLocation: "underbody",
+        decelerationPerTurn: 30,
+        requiresRecovery: true
+      };
+    }
+    if (typeof landingControlSuccess !== "boolean") {
+      throw new TypeError("Failed side edge drop requires a boolean landingControlSuccess result.");
+    }
+    const roll = die(fireRoll);
+    return {
+      kind,
+      fallsOverEdge: true,
+      rollSidePerMovementPhase: true,
+      handlingStatusOnLanding: -6,
+      continuesRolling: !landingControlSuccess,
+      stopsOnLanding: landingControlSuccess,
+      catchesFire: roll >= 4
+    };
+  }
+
+  finite(elapsedPhases, "Elapsed phases", { min: 0, integer: true });
+  choice(initialFacing, FLIP_FACINGS, "initial facing");
+  const startIndex = FLIP_FACINGS.indexOf(initialFacing);
+  const landingFacing = FLIP_FACINGS[(startIndex + elapsedPhases) % FLIP_FACINGS.length];
+  const settle = landingFacing === "front"
+    ? { nextPhaseFacing: "top", secondaryLocation: "top", secondaryDamage: "1d6", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
+    : landingFacing === "back"
+      ? { nextPhaseFacing: "underbody", secondaryLocation: "tires", secondaryDamage: "1d6", postSettleMode: "normalDriving", decelerationPerTurn: 0 }
+      : landingFacing === "top"
+        ? { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
+        : { nextPhaseFacing: null, secondaryLocation: null, secondaryDamage: "0", postSettleMode: "normalDriving", decelerationPerTurn: 0 };
+  return {
+    kind,
+    fallsOverEdge: true,
+    flipsPerPhase: 1,
+    landingFacing,
+    ...settle
+  };
+}
+
+// Classic p. 16: upward slopes use jump rules first; if no solid ground exists
+// at the end of the jump arc, the vehicle falls from there.
+export function planAirborneEvent({
+  speed,
+  takeoffAngle = 0,
+  dropHeightInches = 0,
+  landingSlope = "level",
+  hasGroundAtJumpEnd = true,
+  departure = null
+}) {
+  const jump = jumpLaunch({ speed, angle: takeoffAngle });
+  if (jump.launches) {
+    if (hasGroundAtJumpEnd) {
+      return {
+        mode: "jump",
+        jump,
+        landing: jumpLandingDifficulty({ distanceFeet: jump.feet, slope: landingSlope }),
+        fall: null,
+        airborne: { ...AIRBORNE_RESTRICTIONS }
+      };
+    }
+    const fall = departure
+      ? fallPlan({ heightInches: dropHeightInches, speed, departure })
+      : fallProfile(dropHeightInches);
+    return {
+      mode: "jumpThenFall",
+      jump,
+      landing: null,
+      fall,
+      airborne: { ...AIRBORNE_RESTRICTIONS }
+    };
+  }
+  if (dropHeightInches > 0) {
+    const fall = departure
+      ? fallPlan({ heightInches: dropHeightInches, speed, departure })
+      : fallProfile(dropHeightInches);
+    return {
+      mode: "fall",
+      jump,
+      landing: null,
+      fall,
+      airborne: { ...AIRBORNE_RESTRICTIONS }
+    };
+  }
+  return {
+    mode: "grounded",
+    jump,
+    landing: null,
+    fall: null,
+    airborne: null
+  };
+}
