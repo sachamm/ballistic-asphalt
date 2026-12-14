@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  regionPolygon,
+  pointInPolygon,
+  polygonsIntersect,
+  detectTerrainRegions,
+  debrisTireDamage,
+  debrisContactResult,
+  obstacleContactResult,
+  debrisOrObstacleGenerated,
+  fixedObstacleImpact,
+  ditchCrossingResult,
+  waterTravelResult,
+  waterManeuverAllowed,
+  submergedTireTargeting,
+  waterDroppedWeaponEffect,
+  evaluateTerrainContacts
+} from "../module/rules/terrain.mjs";
+
+test("terrain-region geometry handles rectangles, oriented boxes, and concave polygons accurately", () => {
+  const rect = regionPolygon({ x: 1, y: 2, width: 3, height: 2 });
+  assert.equal(rect.length, 4);
+  assert.equal(pointInPolygon({ x: 2, y: 3 }, rect), true);
+  assert.equal(pointInPolygon({ x: 1, y: 2 }, rect), true);
+  assert.equal(pointInPolygon({ x: 0.5, y: 3 }, rect), false);
+
+  // L-shaped concave polygon: occupies [0..4, 0..1] and [0..1, 1..4], leaving [1..4, 1..4] empty.
+  const lShape = regionPolygon({
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 1 },
+      { x: 1, y: 1 },
+      { x: 1, y: 4 },
+      { x: 0, y: 4 }
+    ]
+  });
+  assert.equal(pointInPolygon({ x: 2.5, y: 2.5 }, lShape), false);
+  assert.equal(pointInPolygon({ x: 0.5, y: 2.5 }, lShape), true);
+
+  const openNotchBox = regionPolygon({ x: 1.5, y: 1.5, width: 1, height: 1 });
+  const legOverlapBox = regionPolygon({ x: 0.5, y: 2, width: 1, height: 1 });
+  assert.equal(polygonsIntersect(openNotchBox, lShape), false);
+  assert.equal(polygonsIntersect(legOverlapBox, lShape), true);
+
+  const orientedBox = regionPolygon({ pose: { x: 0, y: 0, rotation: 45 }, length: 1, width: 0.5 });
+  assert.equal(orientedBox.length, 4);
+  assert.throws(() => regionPolygon({ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }), /at least 3 points/);
+  assert.throws(() => regionPolygon({ x: 0, y: 0, width: 0, height: 1 }), /Region width/);
+});
+
+test("detectTerrainRegions detects mid-trace crossings, orders contacts chronologically, and distinguishes start-inside vs entry", () => {
+  const regions = [
+    { id: "far-water", kind: "water", x: 3, y: -1, width: 2, height: 2, depthFeet: 1 },
+    { id: "start-debris", kind: "debris", x: -0.5, y: -0.5, width: 1, height: 1 },
+    { id: "mid-ditch", kind: "ditch", x: 1.5, y: -1, width: 0.5, height: 2, widthFeet: 3 },
+    { id: "off-track", kind: "obstacle", x: 0, y: 5, width: 1, height: 1 }
+  ];
+  const path = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 4, y: 0, rotation: 90 }
+  ];
+  const contacts = detectTerrainRegions(path, { length: 1, width: 0.5 }, regions);
+  assert.deepEqual(contacts.map(c => c.id), ["start-debris", "mid-ditch", "far-water"]);
+
+  assert.equal(contacts[0].startedInside, true);
+  assert.equal(contacts[0].entered, false);
+  assert.equal(contacts[0].endedInside, false);
+
+  assert.equal(contacts[1].startedInside, false);
+  assert.equal(contacts[1].entered, true);
+  assert.equal(contacts[1].endedInside, false);
+
+  assert.equal(contacts[2].startedInside, false);
+  assert.equal(contacts[2].entered, true);
+  assert.equal(contacts[2].endedInside, true);
+
+  assert.throws(() => detectTerrainRegions([], {}, regions), /at least one pose/);
+  assert.throws(
+    () => detectTerrainRegions(path, {}, [{ kind: "lava", x: 0, y: 0, width: 1, height: 1 }]),
+    /terrain region kind/
+  );
+});
+
+test("debris and obstacle contact rules apply 1d6-3 tire damage, D1 vs D3 hazards, and distinct repeat rules", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(debrisTireDamage), [0, 0, 0, 1, 2, 3]);
+  assert.throws(() => debrisTireDamage(7), /Die/);
+
+  assert.deepEqual(
+    debrisContactResult({ tireRolls: [1, 3, 4, 6] }),
+    { triggered: true, hazard: 1, tireDamage: [0, 0, 1, 3] }
+  );
+  assert.deepEqual(
+    debrisContactResult({ tireRolls: [6, 6], startedOnDebris: true }),
+    { triggered: false, hazard: 0, tireDamage: [] }
+  );
+  assert.deepEqual(
+    debrisContactResult({ tireRolls: [6, 6], alreadyTriggeredThisPhase: true }),
+    { triggered: false, hazard: 0, tireDamage: [] }
+  );
+
+  assert.deepEqual(
+    obstacleContactResult({ tireRolls: [2, 5, 6, 4] }),
+    { triggered: true, hazard: 3, tireDamage: [0, 2, 3, 1] }
+  );
+  assert.deepEqual(
+    obstacleContactResult({ tireRolls: [6], startedOnObstacle: true }),
+    { triggered: false, hazard: 0, tireDamage: [] }
+  );
+});
+
+test("debris and obstacle generation honors damage thresholds, wheel/metal triggers, and placement rules", () => {
+  assert.deepEqual(debrisOrObstacleGenerated({ phaseDamage: 9, hitLocation: "left" }), {
+    kind: null,
+    placement: null,
+    triggers: []
+  });
+  assert.deepEqual(debrisOrObstacleGenerated({ phaseDamage: 10, hitLocation: "left" }), {
+    kind: "debris",
+    placement: "left",
+    triggers: ["damage-10+"]
+  });
+  assert.deepEqual(debrisOrObstacleGenerated({ phaseDamage: 12, hitLocation: "top" }), {
+    kind: "debris",
+    placement: "rear",
+    triggers: ["damage-10+"]
+  });
+  assert.deepEqual(debrisOrObstacleGenerated({ phaseDamage: 20, hitLocation: "underbody" }), {
+    kind: "obstacle",
+    placement: "rear",
+    triggers: ["damage-20+"]
+  });
+  assert.deepEqual(debrisOrObstacleGenerated({ wholeWheelLost: true, hitLocation: "right" }), {
+    kind: "obstacle",
+    placement: "right",
+    triggers: ["whole-wheel-lost"]
+  });
+  assert.deepEqual(debrisOrObstacleGenerated({ metalArmorLost: 1, hitLocation: "front" }), {
+    kind: "obstacle",
+    placement: "front",
+    triggers: ["metal-armor-lost"]
+  });
+});
+
+test("fixed obstacle impact caps reciprocal damage at object DP and distinguishes head-on vs sideswipe", () => {
+  assert.deepEqual(
+    fixedObstacleImpact({ collisionType: "head-on", incomingDamage: 12, objectDp: 20 }),
+    {
+      collisionType: "head-on",
+      vehicleDamage: 12,
+      objectDamage: 12,
+      remainingDp: 8,
+      destroyed: false,
+      stopped: true,
+      newSpeed: 0
+    }
+  );
+  assert.deepEqual(
+    fixedObstacleImpact({ collisionType: "head-on", incomingDamage: 30, objectDp: 20, postBreachSpeed: 25 }),
+    {
+      collisionType: "head-on",
+      vehicleDamage: 20,
+      objectDamage: 20,
+      remainingDp: 0,
+      destroyed: true,
+      stopped: false,
+      newSpeed: 25
+    }
+  );
+  assert.deepEqual(
+    fixedObstacleImpact({ collisionType: "sideswipe", incomingDamage: 10, objectDp: 25 }),
+    {
+      collisionType: "sideswipe",
+      vehicleDamage: 10,
+      objectDamage: 10,
+      remainingDp: 15,
+      destroyed: false,
+      stopped: false,
+      newSpeed: null
+    }
+  );
+});
+
+test("ditch crossing applies width and speed thresholds and flags exact 20 mph on 2-4 ft ditches", () => {
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 20 }), {
+    outcome: "cross",
+    hazard: 3,
+    impactSpeed: 0,
+    stopped: false,
+    requiresRamp: false
+  });
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 25 }), {
+    outcome: "cross",
+    hazard: 1,
+    impactSpeed: 0,
+    stopped: false,
+    requiresRamp: false
+  });
+
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 3, speed: 15 }), {
+    outcome: "fall-in",
+    hazard: 0,
+    impactSpeed: 15,
+    stopped: true,
+    requiresRamp: false
+  });
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 20 }).outcome, "adjudicate");
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 25 }).hazard, 3);
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 40 }).hazard, 3);
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 45 }).hazard, 1);
+
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 6, speed: 50 }), {
+    outcome: "requires-ramp-or-traverse",
+    hazard: 0,
+    impactSpeed: 0,
+    stopped: false,
+    requiresRamp: true
+  });
+  assert.equal(ditchCrossingResult({ widthFeet: 6, speed: 50, hasRamp: true }).outcome, "jump-required");
+});
+
+test("water travel enforces depth limits, off-road suspension offset, D2 hazard, maneuver cap, tire targeting, and dropped weapons", () => {
+  const shallow = waterTravelResult({ depthFeet: 0.5, suspension: "standard" });
+  assert.equal(shallow.stalled, false);
+  assert.equal(shallow.hazard, 0);
+  assert.equal(shallow.speedLossPerTurn, 5);
+  assert.equal(shallow.maxManeuverDifficulty, 3);
+  assert.equal(shallow.maneuverDifficultyModifier, 0);
+
+  const deepStandard = waterTravelResult({ depthFeet: 1.5, suspension: "standard" });
+  assert.equal(deepStandard.stalled, false);
+  assert.equal(deepStandard.hazard, 2);
+  assert.equal(deepStandard.speedLossPerTurn, 15);
+
+  const stalledStandard = waterTravelResult({ depthFeet: 2, suspension: "standard" });
+  assert.equal(stalledStandard.stalled, true);
+  assert.equal(stalledStandard.plantDamaged, false);
+
+  const offroadShallow = waterTravelResult({ depthFeet: 1.5, suspension: "offroad" });
+  assert.equal(offroadShallow.stalled, false);
+  assert.equal(offroadShallow.hazard, 2);
+  assert.equal(offroadShallow.speedLossPerTurn, 0);
+
+  const offroadDeep = waterTravelResult({ depthFeet: 2.5, suspension: "offroad" });
+  assert.equal(offroadDeep.stalled, false);
+  assert.equal(offroadDeep.speedLossPerTurn, 10);
+
+  const offroadStalled = waterTravelResult({ depthFeet: 3.5, suspension: "offroad" });
+  assert.equal(offroadStalled.stalled, true);
+  assert.equal(offroadStalled.plantDamaged, false);
+
+  assert.equal(waterManeuverAllowed(3, 1), true);
+  assert.equal(waterManeuverAllowed(4, 1), false);
+  assert.equal(waterManeuverAllowed(5, 0), true);
+
+  assert.deepEqual(submergedTireTargeting(0.5), { targetable: true, toHitModifier: 0 });
+  assert.deepEqual(submergedTireTargeting(0.75), { targetable: true, toHitModifier: -2 });
+  assert.deepEqual(submergedTireTargeting(1), { targetable: true, toHitModifier: -2 });
+  assert.deepEqual(submergedTireTargeting(1.25), { targetable: false, toHitModifier: null });
+
+  assert.deepEqual(waterDroppedWeaponEffect("oil", 1), { inWater: true, effective: false, hidden: false, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("burningOil", 1), { inWater: true, effective: false, hidden: false, dispersed: true });
+  assert.deepEqual(waterDroppedWeaponEffect("mine", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("spikes", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
+});
+
+test("evaluateTerrainContacts caps debris once per phase while preserving separate checks for multiple obstacles", () => {
+  const regions = [
+    { id: "debris-1", kind: "debris", x: 1, y: -0.5, width: 0.5, height: 1 },
+    { id: "debris-2", kind: "debris", x: 2, y: -0.5, width: 0.5, height: 1 },
+    { id: "obs-1", kind: "obstacle", x: 3, y: -0.5, width: 0.5, height: 1 },
+    { id: "obs-2", kind: "obstacle", x: 4, y: -0.5, width: 0.5, height: 1 },
+    { id: "offroad-end", kind: "offroad", x: 4.5, y: -2, width: 2, height: 4 }
+  ];
+  const path = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 5.5, y: 0, rotation: 90 }
+  ];
+  const contacts = detectTerrainRegions(path, { length: 1, width: 0.5 }, regions);
+  const summary = evaluateTerrainContacts(contacts, { speed: 30, suspension: "standard" });
+
+  assert.equal(summary.debrisTriggered, true);
+  assert.equal(summary.debrisHazard, 1);
+  assert.deepEqual(summary.obstaclesEntered, [
+    { id: "obs-1", hazard: 3, entries: 1 },
+    { id: "obs-2", hazard: 3, entries: 1 }
+  ]);
+  assert.equal(summary.endingSurface, "offroad");
+  assert.equal(summary.rubbleBlocked, false);
+
+  const alreadyTriggered = evaluateTerrainContacts(contacts, {
+    speed: 30,
+    suspension: "standard",
+    debrisTriggeredThisPhase: true
+  });
+  assert.equal(alreadyTriggered.debrisTriggered, false);
+  assert.equal(alreadyTriggered.debrisHazard, 0);
+  assert.equal(alreadyTriggered.obstaclesEntered.length, 2);
+});
