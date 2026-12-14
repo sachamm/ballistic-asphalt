@@ -41,7 +41,14 @@ function validateCollapseRolls(value, count) {
   if (!Array.isArray(value) || value.length !== count) {
     throw new RangeError(`Collapse rolls must be an array of ${count} d6 results.`);
   }
-  return value.map(entry => die(entry));
+  const rolls = [];
+  for (let i = 0; i < count; i += 1) {
+    if (!Object.hasOwn(value, i)) {
+      throw new RangeError(`Collapse roll at index ${i} is missing.`);
+    }
+    rolls.push(die(value[i]));
+  }
+  return rolls;
 }
 
 export function foamGrenadeEffect({

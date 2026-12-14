@@ -320,6 +320,9 @@ test("grenade interaction helpers reject malformed inputs even before short-circ
   assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 3, roll: 0}), RangeError);
   assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 3, collapseRolls: [1, 2]}), RangeError);
   assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 2, collapseRolls: [1, 7]}), RangeError);
+  assert.throws(() => buildingGrenadeInteraction({payload: "smokeFire", distance: 0.5, wallDp: 3, breaches: 1, collapseAt: 2, roll: 6, collapseRolls: new Array(3)}), RangeError);
+  // eslint-disable-next-line no-sparse-arrays
+  assert.throws(() => buildingGrenadeInteraction({payload: "smokeFire", distance: 0.5, wallDp: 3, breaches: 1, collapseAt: 2, roll: 6, collapseRolls: [4, , 5]}), RangeError);
 
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "fragmentation", distance: 0.5, dp: 5, maxDp: 3}), RangeError);
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "needles", distance: 2, dp: 4, roll: 7}), RangeError);
