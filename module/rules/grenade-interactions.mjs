@@ -5,12 +5,12 @@
 import {choice, die, finite} from "./validation.mjs";
 import {GRENADE_BLASTS, grenadeBlastDamage} from "./grenade-payloads.mjs";
 import {addPersonalEffects, concussionEffects, effectDurations, flashEffects, irritantEffects} from "./personal-effects.mjs";
-import {PORTABLE_FIRE_SOURCES, portableExtinguisherSuccess} from "./portable-extinguishers.mjs";
 
 export const FOAM_GRENADE = Object.freeze({
   fireRadius: 0.5,
   offensiveRadius: 0.5,
   areaSize: 1,
+  extinguishThreshold: 1,
   visibilityPenalty: -2,
   visibilityTurns: 3
 });
@@ -36,17 +36,23 @@ function validateBoolean(value, name) {
   return choice(value, [false, true], name);
 }
 
+function validateCollapseRolls(value, count) {
+  if (value == null) return null;
+  if (!Array.isArray(value) || value.length !== count) {
+    throw new RangeError(`Collapse rolls must be an array of ${count} d6 results.`);
+  }
+  return value.map(entry => die(entry));
+}
+
 export function foamGrenadeEffect({
   mode = "area",
   distance = 0,
   firePresent = true,
-  fireSource = "standard",
   roll = null
 } = {}) {
   choice(mode, FOAM_MODES, "foam grenade mode");
   finite(distance, "Foam distance", {min: 0});
   validateBoolean(firePresent, "foam fire presence");
-  choice(fireSource, PORTABLE_FIRE_SOURCES, "foam fire source");
   const actualRoll = roll == null ? null : die(roll);
 
   if (mode === "offensive") {
@@ -92,7 +98,7 @@ export function foamGrenadeEffect({
     };
   }
 
-  const extinguished = portableExtinguisherSuccess(fireSource, actualRoll);
+  const extinguished = actualRoll <= FOAM_GRENADE.extinguishThreshold;
   return {
     status: "resolved",
     mode,
@@ -291,7 +297,8 @@ export function buildingGrenadeInteraction({
   breaches = 0,
   collapseAt = null,
   sharedWall = false,
-  roll = null
+  roll = null,
+  collapseRolls = null
 } = {}) {
   choice(payload, GRENADE_INTERACTION_PAYLOADS, "grenade payload");
   finite(distance, "Building distance", {min: 0});
@@ -300,13 +307,14 @@ export function buildingGrenadeInteraction({
   if (collapseAt !== null) finite(collapseAt, "Building collapse breach threshold", {min: 1, integer: true});
   validateBoolean(sharedWall, "shared wall flag");
   const actualRoll = roll == null ? null : die(roll);
+  const actualCollapseRolls = validateCollapseRolls(collapseRolls, wallDp);
 
   const coverBefore = breaches > 0 ? "opening" : "solid";
+  const wasCollapsed = collapseAt !== null && breaches >= collapseAt;
   const structural = STRUCTURAL_BLAST_PAYLOADS.includes(payload);
   const profile = structural ? GRENADE_BLASTS[payload] : null;
 
   if (!structural || distance > profile.vehicleRadius) {
-    const collapsed = collapseAt !== null && breaches >= collapseAt;
     return {
       status: "resolved",
       payload,
@@ -317,8 +325,10 @@ export function buildingGrenadeInteraction({
       coverAfter: coverBefore,
       coverLost: false,
       vehiclePassable: breaches >= 2,
-      collapsed,
-      collapseDamage: collapsed ? wallDp : 0,
+      collapsed: wasCollapsed,
+      collapseFormula: null,
+      collapseDamage: 0,
+      collapseRolls: null,
       sharedWallBreached: false,
       adjacentCollapsed: false,
       fireModifier: 0,
@@ -336,6 +346,35 @@ export function buildingGrenadeInteraction({
   const breachesAfter = breaches + (breached ? 1 : 0);
   const coverAfter = breachesAfter > 0 ? "opening" : "solid";
   const collapsed = collapseAt !== null && breachesAfter >= collapseAt;
+  const newlyCollapsed = !wasCollapsed && collapsed;
+  const collapseFormula = newlyCollapsed ? `${wallDp}d6` : null;
+
+  if (newlyCollapsed && actualCollapseRolls === null) {
+    return {
+      status: "needs-collapse-roll",
+      payload,
+      damage,
+      breached,
+      breachesAfter,
+      coverBefore,
+      coverAfter,
+      coverLost: coverBefore === "solid" && coverAfter !== "solid",
+      vehiclePassable: breachesAfter >= 2,
+      collapsed: true,
+      collapseFormula,
+      collapseDamage: null,
+      collapseRolls: null,
+      sharedWallBreached: Boolean(sharedWall && breached),
+      adjacentCollapsed: false,
+      fireModifier: profile.fireModifier ?? 0,
+      burnDuration: profile.burnDuration ?? 0,
+      roll: actualRoll
+    };
+  }
+
+  const collapseDamage = newlyCollapsed
+    ? actualCollapseRolls.reduce((sum, value) => sum + value, 0)
+    : 0;
 
   return {
     status: "resolved",
@@ -348,7 +387,9 @@ export function buildingGrenadeInteraction({
     coverLost: coverBefore === "solid" && coverAfter !== "solid",
     vehiclePassable: breachesAfter >= 2,
     collapsed,
-    collapseDamage: collapsed ? wallDp : 0,
+    collapseFormula,
+    collapseDamage,
+    collapseRolls: newlyCollapsed ? [...actualCollapseRolls] : null,
     sharedWallBreached: Boolean(sharedWall && breached),
     adjacentCollapsed: false,
     fireModifier: profile.fireModifier ?? 0,

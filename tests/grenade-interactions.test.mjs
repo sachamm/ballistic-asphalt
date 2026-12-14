@@ -12,47 +12,51 @@ import {
   destructibleObjectGrenadeDamage
 } from "../module/rules/grenade-interactions.mjs";
 
-test("foam grenade area suppression extinguishes fire in a 1-inch square within half an inch", () => {
+test("foam grenade area suppression extinguishes fire in a 1-inch square only on a 1 within half an inch", () => {
   assert.equal(FOAM_GRENADE.fireRadius, 0.5);
   assert.equal(FOAM_GRENADE.areaSize, 1);
+  assert.equal(FOAM_GRENADE.extinguishThreshold, 1);
 
   assert.deepEqual(
-    foamGrenadeEffect({mode: "area", distance: 0.5, firePresent: true, fireSource: "standard", roll: null}),
+    foamGrenadeEffect({mode: "area", distance: 0.5, firePresent: true, roll: null}),
     {status: "needs-roll", mode: "area", areaSize: 1, formula: "1d6"}
   );
 
-  const extinguished = foamGrenadeEffect({mode: "area", distance: 0.5, firePresent: true, fireSource: "standard", roll: 2});
+  const extinguished = foamGrenadeEffect({mode: "area", distance: 0.5, firePresent: true, roll: 1});
   assert.equal(extinguished.status, "resolved");
   assert.equal(extinguished.extinguished, true);
   assert.equal(extinguished.scope, "area");
   assert.equal(extinguished.suppressesBurningOil, true);
   assert.equal(extinguished.areaSize, 1);
   assert.equal(extinguished.painted, false);
-  assert.equal(extinguished.roll, 2);
+  assert.equal(extinguished.roll, 1);
 
-  const gasBurnerFail = foamGrenadeEffect({mode: "area", distance: 0.25, firePresent: true, fireSource: "gas-burner", roll: 2});
-  assert.equal(gasBurnerFail.extinguished, false);
-  assert.equal(gasBurnerFail.scope, "none");
-  assert.equal(gasBurnerFail.suppressesBurningOil, false);
-
-  const gasBurnerSuccess = foamGrenadeEffect({mode: "area", distance: 0.25, firePresent: true, fireSource: "gas-burner", roll: 1});
-  assert.equal(gasBurnerSuccess.extinguished, true);
-  assert.equal(gasBurnerSuccess.scope, "area");
+  const rollTwoFails = foamGrenadeEffect({mode: "area", distance: 0.5, firePresent: true, roll: 2});
+  assert.equal(rollTwoFails.status, "resolved");
+  assert.equal(rollTwoFails.extinguished, false);
+  assert.equal(rollTwoFails.scope, "none");
+  assert.equal(rollTwoFails.suppressesBurningOil, false);
+  assert.equal(rollTwoFails.roll, 2);
 });
 
-test("foam grenade interior suppression only affects that vehicle and requires direct interior reach", () => {
-  const success = foamGrenadeEffect({mode: "interior", distance: 0, firePresent: true, fireSource: "standard", roll: 1});
+test("foam grenade interior suppression only affects that vehicle on a 1 and requires direct interior reach", () => {
+  const success = foamGrenadeEffect({mode: "interior", distance: 0, firePresent: true, roll: 1});
   assert.equal(success.extinguished, true);
   assert.equal(success.scope, "vehicle-interior");
   assert.equal(success.areaSize, 0);
   assert.equal(success.suppressesBurningOil, false);
 
-  const outOfVehicle = foamGrenadeEffect({mode: "interior", distance: 0.25, firePresent: true, fireSource: "standard", roll: 1});
+  const interiorRollTwoFails = foamGrenadeEffect({mode: "interior", distance: 0, firePresent: true, roll: 2});
+  assert.equal(interiorRollTwoFails.extinguished, false);
+  assert.equal(interiorRollTwoFails.scope, "none");
+  assert.equal(interiorRollTwoFails.roll, 2);
+
+  const outOfVehicle = foamGrenadeEffect({mode: "interior", distance: 0.25, firePresent: true, roll: 1});
   assert.equal(outOfVehicle.extinguished, false);
   assert.equal(outOfVehicle.scope, "none");
   assert.equal(outOfVehicle.roll, null);
 
-  const outOfAreaReach = foamGrenadeEffect({mode: "area", distance: 0.6, firePresent: true, fireSource: "standard", roll: null});
+  const outOfAreaReach = foamGrenadeEffect({mode: "area", distance: 0.6, firePresent: true, roll: null});
   assert.equal(outOfAreaReach.status, "resolved");
   assert.equal(outOfAreaReach.extinguished, false);
   assert.equal(outOfAreaReach.roll, null);
@@ -160,7 +164,7 @@ test("exposed riders and breached occupants resolve concussion, flash, and irrit
   assert.equal(riderExposureProfile("enclosedBreached").concussionCover, "opening");
 });
 
-test("building grenade interactions require a single hit meeting wall DP and track breach, cover loss, and collapse", () => {
+test("building grenade interactions require a single hit meeting wall DP and collapse dice when collapsing", () => {
   assert.deepEqual(STRUCTURAL_BLAST_PAYLOADS, ["fragmentation", "thermal", "smokeFire"]);
 
   assert.deepEqual(
@@ -177,6 +181,7 @@ test("building grenade interactions require a single hit meeting wall DP and tra
   assert.equal(insufficient.coverAfter, "solid");
   assert.equal(insufficient.coverLost, false);
   assert.equal(insufficient.collapsed, false);
+  assert.equal(insufficient.collapseFormula, null);
 
   // First breach meets wall DP, degrades solid cover to an opening, and flags a shared wall without collapsing adjacent buildings.
   const firstBreach = buildingGrenadeInteraction({
@@ -196,13 +201,14 @@ test("building grenade interactions require a single hit meeting wall DP and tra
   assert.equal(firstBreach.coverLost, true);
   assert.equal(firstBreach.vehiclePassable, false);
   assert.equal(firstBreach.collapsed, false);
+  assert.equal(firstBreach.collapseFormula, null);
   assert.equal(firstBreach.sharedWallBreached, true);
   assert.equal(firstBreach.adjacentCollapsed, false);
   assert.equal(firstBreach.fireModifier, 2);
   assert.equal(firstBreach.burnDuration, 1);
 
-  // Second breach reaches collapse threshold and vehicle passability.
-  const secondBreach = buildingGrenadeInteraction({
+  // Second breach reaches collapse threshold and requests wallDp d6 collapse dice instead of fabricating fixed damage.
+  const pendingCollapse = buildingGrenadeInteraction({
     payload: "smokeFire",
     distance: 0.5,
     wallDp: 3,
@@ -211,13 +217,49 @@ test("building grenade interactions require a single hit meeting wall DP and tra
     sharedWall: true,
     roll: 6
   });
-  assert.equal(secondBreach.damage, 3);
-  assert.equal(secondBreach.breached, true);
-  assert.equal(secondBreach.breachesAfter, 2);
-  assert.equal(secondBreach.vehiclePassable, true);
-  assert.equal(secondBreach.collapsed, true);
-  assert.equal(secondBreach.collapseDamage, 3);
-  assert.equal(secondBreach.adjacentCollapsed, false);
+  assert.equal(pendingCollapse.status, "needs-collapse-roll");
+  assert.equal(pendingCollapse.damage, 3);
+  assert.equal(pendingCollapse.breached, true);
+  assert.equal(pendingCollapse.breachesAfter, 2);
+  assert.equal(pendingCollapse.vehiclePassable, true);
+  assert.equal(pendingCollapse.collapsed, true);
+  assert.equal(pendingCollapse.collapseFormula, "3d6");
+  assert.equal(pendingCollapse.collapseDamage, null);
+  assert.equal(pendingCollapse.collapseRolls, null);
+  assert.equal(pendingCollapse.adjacentCollapsed, false);
+
+  // Supplying actual 3d6 collapse dice resolves collapse damage from those dice.
+  const inputRolls = [4, 2, 5];
+  const resolvedCollapse = buildingGrenadeInteraction({
+    payload: "smokeFire",
+    distance: 0.5,
+    wallDp: 3,
+    breaches: 1,
+    collapseAt: 2,
+    sharedWall: true,
+    roll: 6,
+    collapseRolls: inputRolls
+  });
+  assert.equal(resolvedCollapse.status, "resolved");
+  assert.equal(resolvedCollapse.collapsed, true);
+  assert.equal(resolvedCollapse.collapseFormula, "3d6");
+  assert.equal(resolvedCollapse.collapseDamage, 11);
+  assert.deepEqual(resolvedCollapse.collapseRolls, [4, 2, 5]);
+  assert.notEqual(resolvedCollapse.collapseRolls, inputRolls);
+
+  // Already-collapsed building does not request another collapse roll on a subsequent hit.
+  const alreadyCollapsed = buildingGrenadeInteraction({
+    payload: "fragmentation",
+    distance: 0.25,
+    wallDp: 3,
+    breaches: 2,
+    collapseAt: 2,
+    roll: 5
+  });
+  assert.equal(alreadyCollapsed.status, "resolved");
+  assert.equal(alreadyCollapsed.collapsed, true);
+  assert.equal(alreadyCollapsed.collapseFormula, null);
+  assert.equal(alreadyCollapsed.collapseDamage, 0);
 
   // Non-structural payloads and out-of-range blasts cannot breach walls.
   const needlesWall = buildingGrenadeInteraction({payload: "needles", distance: 0.25, wallDp: 1, roll: 6});
@@ -276,6 +318,8 @@ test("grenade interaction helpers reject malformed inputs even before short-circ
 
   assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 0}), RangeError);
   assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 3, roll: 0}), RangeError);
+  assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 3, collapseRolls: [1, 2]}), RangeError);
+  assert.throws(() => buildingGrenadeInteraction({payload: "needles", distance: 5, wallDp: 2, collapseRolls: [1, 7]}), RangeError);
 
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "fragmentation", distance: 0.5, dp: 5, maxDp: 3}), RangeError);
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "needles", distance: 2, dp: 4, roll: 7}), RangeError);
