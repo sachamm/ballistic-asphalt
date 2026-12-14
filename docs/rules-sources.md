@@ -1,5 +1,55 @@
 # Rule sources and provenance
 
+## Jumping, falling, and edge drops, December 14, 2026
+
+The pure rules module `module/rules/jumping.mjs` and its behavioral tests in
+`tests/jumping.test.mjs` implement a bounded slice of Classic 2014 (PDF SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`, printed/PDF
+pp. 15–16) corresponding to inventory candidates `terrain.jump-launch`,
+`terrain.jump-landing`, `terrain.fall-flight-and-impact`,
+`terrain.unsupported-corner`, `terrain.side-over-edge` and
+`terrain.end-over-edge`.
+
+Sourced numeric and procedural outcomes from pp. 15–16:
+- Ramp takeoff yields 15 feet (1 tabletop inch) of flight per 10 mph above
+  20 mph on 20–40 degree inclines, half that distance on 15–19 or 41–45 degree
+  inclines, and no jump launch outside 15–45 degrees.
+- Jump landing imposes a D1 base hazard plus +1 per complete 30 feet of flight,
+  modified by -1 on a downward landing slope or +1 on an upward slope; each
+  non-solid tire rolls 1d6 and takes 1 point of damage on 1–3.
+- Upward launches use jump rules first and fall if no solid ground lies at the
+  end of the jump. Airborne vehicles cannot accelerate, decelerate, maneuver or
+  start another jump; weapon fire remains permitted at -2.
+- The 16-row fall table spans quarter-inch through four-inch drops (`0.25"`
+  through `4"`, 2 through 10 elapsed phases, `1d6-2` through `3d6` collision
+  damage), counted from the phase in which the vehicle completely leaves
+  support and assessed at the start of its first movement phase at or after
+  landing.
+- Support corners are four for cars, two for cycles, and three for trikes
+  (single front, or single rear on reversed trikes). Dropping one corner applies
+  temporary all-tires-lost corner consequences (HC -2, handling loss to -6, D6
+  hazard) that clear on ground return. Dropping a lateral side requires a
+  control roll (success: underbody impact and 30 mph/turn deceleration; failure:
+  roll one side per movement phase, landing handling -6, control check at
+  original speed, ignition on 4–6 on 1d6). Dropping the front or rear end flips
+  one facing per movement phase (`underbody`, `front`, `top`, `back`, reversed
+  for rear drops), with front-first landings tipping onto `top` for `1d6`
+  (30 mph/turn roof slide) and rear-first landings tipping onto the tires for
+  `1d6` per tire (normal driving).
+
+Implementation policies and open obligations (distinct from source approval):
+- Linear scaling of intermediate takeoff speeds (`(speed - 20) * 1.5` ft),
+  flooring slope-modified landing difficulty at `0`, skipping already-destroyed
+  or missing tires during jump landing checks, applying the literal Classic
+  p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
+  both front and rear end drops, and failing closed on fall heights outside the
+  16 printed quarter-inch rows (`0.25"`–`4"`) are implementation policies rather
+  than settled source contracts.
+- The `docs/classic-procedures.json` worksheet entries remain unfrozen;
+  independent source-review signoff of the 16-row fall oracle, complete
+  contracts, Foundry service/scene persistence and live Foundry verification
+  remain open.
+
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
 Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
@@ -1950,3 +2000,50 @@ full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
 rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
+
+## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
+
+Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
+pure deterministic helpers in `module/rules/grenades.mjs`; implementation
+conventions where Classic leaves operational detail open are explicitly
+distinguished below:
+
+- **Moving-vehicle grenade throws (`vehicleVelocityVector`, `vehicleGrenadeThrow`,
+  `vehicleGrenadeLanding`):** Classic p. 35 establishes the `-2` moving-vehicle
+  throw penalty, point-blank (`< 1"`) `+4` and ordinary `-Math.floor(range / 4)`
+  range modifiers, five-inch thrown range, no automatic adjacent-square
+  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Classic
+  pp. 7–8 and 34 establish the 10 mph = 1 inch per turn (5-phase / 1-second)
+  scale. Adding the vehicle's flight-window velocity carry
+  (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
+  `applyVelocity: true`), computing relative throw range and scatter around
+  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
+  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
+  mishaps at `carriedOrigin` are explicit implementation choices for this
+  profile rather than verbatim Classic formulas.
+- **In-flight solid-object history (`grenadeFlightSegment`,
+  `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
+  pp. 34–35 establish five-phase flight, reflected timer-fuse bounces
+  (`1d6 - 1` quarter-inch squares), and impact-fuse detonation at contact.
+  Partitioning flight into `(0, 1]` phase sub-segments, deduplicating
+  multi-edge hits per obstacle ID within a phase, selecting the earliest
+  `(fraction, stamp)` entry, and clamping reflected endpoints behind the
+  thrower to `origin` (matching `module/services/grenades.mjs` and the
+  behind-the-thrower restriction recorded above) are explicit implementation
+  conventions.
+- **Unexploded grenade retrieval (`evaluateGrenadeRetrieval`):** Classic does
+  not specify a dedicated ground-retrieval timing table separate from general
+  equipment access. This profile models retrieval as an on-foot firing action
+  (`actionPhases = 1` default, stationary pace), requires adjacent quarter-inch
+  reach (`<= 0.25"` Chebyshev) unobstructed by solid segments, checks 1 GE
+  carrying capacity, and refuses flying, impact-fused or already-detonated
+  devices. Live-fuse safety classifies whether detonation occurs before
+  retrieval completes (`detonates-during-retrieval`) or at the end of the
+  current turn before a subsequent turn's rethrow action
+  (`detonates-before-rethrow`), refusing unsafe live retrievals by default
+  unless explicitly overridden (`allowUnsafe: true`); inert devices remain
+  classified `inert` and safe.
+- **Verification limits:** `tests/grenades.test.mjs` covers these pure
+  deterministic helpers; wiring into `module/services/grenades.mjs`, persisted
+  encounter state/sheet UI, live Foundry v14 verification, and gated
+  status-grenade inventory (#18/#19) remain separate follow-up work.

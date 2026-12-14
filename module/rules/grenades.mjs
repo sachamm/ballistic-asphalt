@@ -102,3 +102,166 @@ export function grenadeFirstImpact(origin,target,segments) {
   }
   return first;
 }
+const cleanZero=value=>Math.abs(value)<1e-12?0:value;
+export function vehicleVelocityVector(rotation,speed,phases=5) {
+  finite(rotation,"Vehicle heading");finite(speed,"Vehicle speed",{min:-300,max:300});finite(phases,"Flight phases",{min:0,integer:true});
+  const rad=rotation*Math.PI/180,distance=cleanZero((speed/10)*(phases/5));
+  return {x:cleanZero(Math.sin(rad)*distance),y:cleanZero(-Math.cos(rad)*distance),distance};
+}
+export function vehicleGrenadeThrow(origin,target,{rotation=0,speed=0,maxRange=5,phases=5,applyVelocity=true}={}) {
+  point(origin);point(target);finite(maxRange,"Grenade max range",{min:0});
+  const velocity=vehicleVelocityVector(rotation,speed,phases);
+  const carriedOrigin=applyVelocity?{x:origin.x+velocity.x,y:origin.y+velocity.y}:{x:origin.x,y:origin.y};
+  const groundRange=Math.hypot(target.x-origin.x,target.y-origin.y);
+  const relativeVector={x:target.x-carriedOrigin.x,y:target.y-carriedOrigin.y};
+  const relativeRange=Math.hypot(relativeVector.x,relativeVector.y);
+  const effectiveRange=applyVelocity?relativeRange:groundRange;
+  const moving=Math.abs(speed)>0;
+  const rangeModifier=effectiveRange<1-1e-8?4:cleanZero(-Math.floor((effectiveRange+1e-8)/4));
+  const vehicleModifier=moving?-2:0;
+  return {
+    moving,
+    velocity:{x:velocity.x,y:velocity.y},
+    carriedOrigin,
+    relativeVector,
+    groundRange,
+    relativeRange,
+    effectiveRange,
+    maxRange,
+    inRange:effectiveRange<=maxRange+1e-8,
+    placementAllowed:false,
+    modifiers:{range:rangeModifier,vehicle:vehicleModifier},
+    totalModifier:rangeModifier+vehicleModifier
+  };
+}
+export function vehicleGrenadeLanding(origin,target,{rotation=0,speed=0,maxRange=5,dice,total,required=9,across=0,along=0,acrossSquares=0,alongSquares=0,phases=5,applyVelocity=true}={}) {
+  const throwInfo=vehicleGrenadeThrow(origin,target,{rotation,speed,maxRange,phases,applyVelocity});
+  const deviation=grenadeDeviation({dice,total,required,fromVehicle:true});
+  if(deviation.disaster)return {disaster:true,insideVehicle:true,exact:false,position:{...throwInfo.carriedOrigin},deviation,throwInfo};
+  if(deviation.exact)return {disaster:false,insideVehicle:false,exact:true,position:{x:target.x,y:target.y},deviation,throwInfo};
+  const scatterOrigin=applyVelocity?throwInfo.carriedOrigin:origin;
+  const position=grenadeLanding(scatterOrigin,target,{across,along,acrossSquares,alongSquares});
+  return {disaster:false,insideVehicle:false,exact:false,position,deviation,throwInfo};
+}
+export function grenadeFlightSegment(origin,target,{activatedAt,landsAt},stamp) {
+  point(origin);point(target);
+  finite(activatedAt,"Activation stamp",{min:0,integer:true});
+  finite(landsAt,"Landing stamp",{min:activatedAt,integer:true});
+  finite(stamp,"Phase stamp",{min:0,integer:true});
+  const duration=landsAt-activatedAt;
+  if(duration===0)return stamp===activatedAt?{start:{x:origin.x,y:origin.y},end:{x:target.x,y:target.y},startFraction:0,endFraction:1,active:true}:{start:null,end:null,startFraction:0,endFraction:0,active:false};
+  const step=stamp-activatedAt;
+  if(step<1||step>duration)return {start:null,end:null,startFraction:0,endFraction:0,active:false};
+  const startFraction=(step-1)/duration,endFraction=step/duration;
+  return {
+    start:{x:origin.x+(target.x-origin.x)*startFraction,y:origin.y+(target.y-origin.y)*startFraction},
+    end:{x:origin.x+(target.x-origin.x)*endFraction,y:origin.y+(target.y-origin.y)*endFraction},
+    startFraction,
+    endFraction,
+    active:true
+  };
+}
+export function recordGrenadeFlightObstacles(history,{stamp,origin,target,activatedAt=0,landsAt=5,segments=[],fullPath=false}) {
+  if(!Array.isArray(history))throw new Error("Flight obstacle history must be an array.");
+  if(!Array.isArray(segments))throw new Error("Obstacle segments must be an array.");
+  point(origin);point(target);finite(stamp,"Phase stamp",{min:0,integer:true});
+  const seg=fullPath?{start:origin,end:target,startFraction:0,endFraction:1,active:true}:grenadeFlightSegment(origin,target,{activatedAt,landsAt},stamp);
+  if(!seg.active)return {history:[...history],recorded:[]};
+  const dx=seg.end.x-seg.start.x,dy=seg.end.y-seg.start.y,hits=[];
+  for(const segment of segments) {
+    const a=point(segment.a),b=point(segment.b),ex=b.x-a.x,ey=b.y-a.y,cross=dx*ey-dy*ex;
+    if(Math.abs(cross)<1e-10)continue;
+    const ax=a.x-seg.start.x,ay=a.y-seg.start.y,t=(ax*ey-ay*ex)/cross,u=(ax*dy-ay*dx)/cross;
+    if(t<=1e-8||t>1+1e-8||u<-1e-8||u>1+1e-8)continue;
+    const clampedT=Math.min(1,t);
+    const fraction=Math.min(1,seg.startFraction+clampedT*(seg.endFraction-seg.startFraction));
+    hits.push({
+      id:segment.id,
+      kind:segment.kind??"obstacle",
+      stamp,
+      point:{x:seg.start.x+clampedT*dx,y:seg.start.y+clampedT*dy},
+      normal:{x:-ey,y:ex},
+      fraction,
+      phaseFraction:clampedT
+    });
+  }
+  hits.sort((a,b)=>a.fraction-b.fraction);
+  const seen=new Set(),recorded=[];
+  for(const hit of hits) {
+    if(hit.id!=null) {
+      if(seen.has(hit.id))continue;
+      seen.add(hit.id);
+    }
+    recorded.push(hit);
+  }
+  return {history:[...history,...recorded],recorded};
+}
+export function resolveGrenadeFlightHistory(origin,target,history,{distanceDie=1,fuse="timer"}={}) {
+  point(origin);point(target);die(distanceDie);choice(fuse,["timer","impact"],"grenade fuse");
+  if(!Array.isArray(history))throw new Error("Flight obstacle history must be an array.");
+  if(!history.length)return {impacted:false,impact:null,position:{x:target.x,y:target.y},bounced:false,crossedIds:[]};
+  for(const entry of history) {
+    finite(entry?.fraction,"Impact fraction",{min:0,max:1});
+    finite(entry?.stamp,"Impact stamp",{min:0,integer:true});
+  }
+  const ordered=[...history].sort((a,b)=>a.fraction-b.fraction||a.stamp-b.stamp);
+  const first=ordered[0];
+  const incoming={x:target.x-origin.x,y:target.y-origin.y};
+  const position=grenadeClampBehindThrower(origin,target,grenadeBounce(first.point,{incoming,normal:first.normal,distanceDie,fuse}));
+  let coverOrigin=null;
+  if(fuse==="impact"||Math.hypot(position.x-first.point.x,position.y-first.point.y)<1e-8) {
+    const dx=origin.x-first.point.x,dy=origin.y-first.point.y,length=Math.hypot(dx,dy)||1;
+    coverOrigin={x:position.x+dx/length*1e-6,y:position.y+dy/length*1e-6};
+  }
+  return {
+    impacted:true,
+    impact:first,
+    position,
+    coverOrigin,
+    bounced:fuse!=="impact",
+    crossedIds:[...new Set(ordered.map(entry=>entry.id).filter(id=>id!=null))]
+  };
+}
+export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=true,controlsReady=true,firingActionUsed=false,segments=[],reach=0.25,actionPhases=1,carryRemaining=Infinity,requiredGe=1,allowUnsafe=false}={}) {
+  point(actorPosition);
+  const hasPosition=grenade.position!=null;
+  if(hasPosition||grenade.status==="landed")point(grenade.position);
+  if(!Array.isArray(segments))throw new Error("Obstacle segments must be an array.");
+  const fuse=choice(grenade.fuse??"timer",["timer","impact"],"grenade fuse");
+  const detonatesAt=finite(grenade.detonatesAt,"Grenade detonation stamp",{min:0,integer:true});
+  finite(reach,"Retrieval reach",{min:0});
+  finite(actionPhases,"Retrieval action phases",{min:1,integer:true});
+  finite(requiredGe,"Grenade bulk",{min:0});
+  if(carryRemaining!==Infinity)finite(carryRemaining,"Remaining carry capacity");
+  const currentStamp=phaseStamp(state);
+  const remainingPhases=detonatesAt-currentStamp;
+  const reachDistance=hasPosition?Math.max(Math.abs(actorPosition.x-grenade.position.x),Math.abs(actorPosition.y-grenade.position.y)):null;
+  const withinReach=hasPosition&&reachDistance<=reach+1e-8;
+  const reachTarget=hasPosition?(grenade.coverOrigin?point(grenade.coverOrigin):grenade.position):null;
+  const blocker=hasPosition&&segments.length?grenadeFirstImpact(actorPosition,reachTarget,segments):null;
+  const inert=grenade.type==="inert";
+  const detonatesBeforeCompletion=!inert&&remainingPhases<=actionPhases;
+  const detonatesThisTurn=!inert&&Math.floor(detonatesAt/5)<=Math.floor(currentStamp/5);
+  const safe=fuse!=="impact"&&(inert||(!detonatesBeforeCompletion&&!detonatesThisTurn));
+  const risk=fuse==="impact"?"impact-fuse":inert?"inert":remainingPhases<=0?"detonated":detonatesBeforeCompletion?"detonates-during-retrieval":detonatesThisTurn?"detonates-before-rethrow":"safe";
+  const reasons=[];
+  if(!onFoot)reasons.push("Only an on-foot character can retrieve an unexploded grenade.");
+  if(!controlsReady)reasons.push("This character cannot operate equipment to retrieve a grenade.");
+  if(firingActionUsed)reasons.push("This character has already used this turn's firing action.");
+  if(grenade.status!=="landed")reasons.push("Only a landed, unexploded grenade can be retrieved.");
+  if(fuse==="impact")reasons.push("An impact-fused grenade detonates on landing and cannot be retrieved.");
+  if(!inert&&remainingPhases<=0)reasons.push("The grenade has already reached its detonation phase.");
+  if(hasPosition&&!withinReach)reasons.push("Move to the same or an adjacent quarter-inch square to retrieve the grenade.");
+  if(blocker)reasons.push("A solid object blocks access to the grenade.");
+  if(carryRemaining<requiredGe)reasons.push("Not enough carrying capacity to retrieve the grenade.");
+  if(!safe&&!allowUnsafe&&remainingPhases>0&&fuse!=="impact")reasons.push("Remaining fuse time is insufficient to retrieve and rethrow the grenade safely.");
+  return {
+    allowed:reasons.length===0,
+    safe,
+    risk,
+    reasons,
+    reach:{distance:reachDistance,maxReach:reach,withinReach,blockedBy:blocker?.id??null},
+    actionCost:{firingAction:true,phases:actionPhases,pace:"stationary",completesAt:currentStamp+actionPhases},
+    fuseCheck:{fuse,inert,currentStamp,detonatesAt,remainingPhases,detonatesBeforeCompletion,detonatesThisTurn,safe,risk}
+  };
+}
