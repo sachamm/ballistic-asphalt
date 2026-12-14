@@ -289,6 +289,7 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     const startHit = polygonsIntersect(footprints[0], polygon);
     const startedInside = startHit;
     let endedInside = startHit;
+    let contactAfterStart = false;
     let firstContactIndex = startHit ? 0 : -1;
     let firstContactPose = startHit ? samples[0] : null;
     let entries = 0;
@@ -296,15 +297,22 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
 
     for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
       const endHit = polygonsIntersect(footprints[sampleIndex], polygon);
+      if (endHit) contactAfterStart = true;
       if (sampleIndex === footprints.length - 1) endedInside = endHit;
       if (!previousHit) {
         const earliestT = findEarliestContact(samples[sampleIndex - 1], samples[sampleIndex], length, width, polygon);
         if (earliestT !== null) {
+          contactAfterStart = true;
           entries++;
           if (firstContactIndex === -1) {
             firstContactIndex = (sampleIndex - 1) + earliestT;
             firstContactPose = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT);
           }
+        }
+      } else if (!endHit && !contactAfterStart) {
+        const afterStart = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], 1e-4);
+        if (findEarliestContact(afterStart, samples[sampleIndex], length, width, polygon) !== null) {
+          contactAfterStart = true;
         }
       }
       previousHit = endHit;
@@ -318,6 +326,7 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
         regionIndex,
         startedInside,
         endedInside,
+        contactAfterStart,
         entered: entries > 0,
         entries,
         firstContactIndex,
@@ -536,10 +545,10 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
       })
     }));
   const rubbleBlocked = contacts.some(
-    contact => contact.kind === "rubble" && (contact.entered || contact.endedInside)
+    contact => contact.kind === "rubble" && (contact.entered || contact.contactAfterStart || contact.endedInside)
   );
   const fixedObstaclesContacted = contacts.filter(
-    contact => contact.kind === "fixedObstacle" && contact.entered
+    contact => contact.kind === "fixedObstacle" && (contact.entered || contact.contactAfterStart)
   );
   const endingSurfaces = contacts.filter(
     contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside

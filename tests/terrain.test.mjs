@@ -446,25 +446,41 @@ test("evaluateTerrainContacts triggers on a distinct debris patch even when star
   assert.equal(startOnlySummary.debrisHazard, 0);
 });
 
-test("evaluateTerrainContacts ignores flush wall and rubble starts when backing away", () => {
-  // Vehicle starts flush against wall and rubble at x = 0.5 (front bumper at x = 0.5) and backs away to x = -2.
-  const backAwayPath = [
-    { x: 0, y: 0, rotation: 90 },
-    { x: -2, y: 0, rotation: 90 }
-  ];
+test("evaluateTerrainContacts distinguishes driving through a flush barrier from backing away", () => {
   const wallAndRubble = [
     { id: "flush-wall", kind: "fixedObstacle", x: 0.5, y: -1, width: 0.5, height: 2, dp: 20 },
     { id: "flush-rubble", kind: "rubble", x: 0.5, y: -1, width: 0.5, height: 2 }
   ];
-  const contacts = detectTerrainRegions(backAwayPath, { length: 1, width: 0.5 }, wallAndRubble);
-  assert.equal(contacts.length, 2);
-  assert.equal(contacts[0].startedInside, true);
-  assert.equal(contacts[0].entered, false);
-  assert.equal(contacts[0].endedInside, false);
 
-  const summary = evaluateTerrainContacts(contacts, { speed: 10 });
-  assert.deepEqual(summary.fixedObstaclesContacted, []);
-  assert.equal(summary.rubbleBlocked, false);
+  // Vehicle starts flush against wall/rubble at x = 0.5 and backs away to x = -1: no collision or rubble block.
+  const backAwayPath = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: -1, y: 0, rotation: 90 }
+  ];
+  const backAwayContacts = detectTerrainRegions(backAwayPath, { length: 1, width: 0.5 }, wallAndRubble);
+  assert.equal(backAwayContacts.length, 2);
+  assert.equal(backAwayContacts[0].startedInside, true);
+  assert.equal(backAwayContacts[0].entered, false);
+  assert.equal(backAwayContacts[0].contactAfterStart, false);
+  assert.equal(backAwayContacts[0].endedInside, false);
+
+  const backAwaySummary = evaluateTerrainContacts(backAwayContacts, { speed: 10 });
+  assert.deepEqual(backAwaySummary.fixedObstaclesContacted, []);
+  assert.equal(backAwaySummary.rubbleBlocked, false);
+
+  // Vehicle starts flush against wall/rubble at x = 0.5 and drives forward through to x = 2: collision and rubble block apply.
+  const driveThroughPath = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 2, y: 0, rotation: 90 }
+  ];
+  for (const step of [0.05, 10]) {
+    const throughContacts = detectTerrainRegions(driveThroughPath, { length: 1, width: 0.5, step }, wallAndRubble);
+    const throughSummary = evaluateTerrainContacts(throughContacts, { speed: 30 });
+    assert.deepEqual(throughSummary.fixedObstaclesContacted, [
+      { id: "flush-wall", dp: 20, entered: false, startedInside: true, endedInside: false }
+    ]);
+    assert.equal(throughSummary.rubbleBlocked, true);
+  }
 
   // Remaining stationary on rubble still reports rubbleBlocked: true.
   const stationaryContacts = detectTerrainRegions([{ x: 0, y: 0, rotation: 90 }], { length: 1, width: 0.5 }, [wallAndRubble[1]]);
