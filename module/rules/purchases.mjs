@@ -7,6 +7,7 @@ import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
+const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
 const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
 const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
 const HARD_INSTALL_KINDS=["plant","radio"];
@@ -34,7 +35,8 @@ function bodyTurretCapacity(body) {
 }
 
 function tireUnitProfile(design,spec={}) {
-  const isCycle=design.body.startsWith("cycle");
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  const isCycle=body.startsWith("cycle");
   if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
   const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
   const steelbelt=Boolean(spec.steelbelt??design.steelbelt);
@@ -42,7 +44,7 @@ function tireUnitProfile(design,spec={}) {
   const offroad=Boolean(spec.offroad??design.offroad);
   const tireFireproof=Boolean(spec.tireFireproof??design.tireFireproof);
   if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
-  const small=isCycle||design.body.startsWith("trike");
+  const small=isCycle||body.startsWith("trike");
   let [cost,weight,dp]=TIRES[tire];
   if(small)weight/=2;
   if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
@@ -93,7 +95,8 @@ export function weaponPlan(items,{legacy=false}={}) {
 export function weaponPurchaseQuote(item,original,installed) {
   if(item.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
   if((item.system.quantity??1)!==1)throw new Error("Buy one separately recorded weapon at a time.");
-  const key=weaponDesignKey(item),originalCount=original.slots.find(slot=>slot.key===key)?.count??0;
+  const plan=activePlan(original);
+  const key=weaponDesignKey(item),originalCount=plan?.slots?.find(slot=>slot.key===key)?.count??0;
   const installedCount=installed.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&weaponDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
   const originalMatch=installedCount<originalCount;
   const {hardwareCost:base,ammunitionCost:ammunition}=weaponFeedsProfile(item.system);
@@ -126,7 +129,7 @@ export function accessoryDesignKey(item,design=null) {
 
 export function accessoryPlan(items,{legacy=false,design=null}={}) {
   const counts=new Map();
-  for(const item of items.filter(item=>item.type==="component"&&item.system.location!=="cargo")) {
+  for(const item of items.filter(item=>item.type==="component"&&item.system.location!=="cargo"&&!item.system.personal&&!["tire","ammunition"].includes(item.system.kind))) {
     const key=accessoryDesignKey(item,design),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
     counts.set(key,(counts.get(key)??0)+quantity);
   }
@@ -200,8 +203,9 @@ export function installationProcedure(target) {
 }
 
 export function armorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalArmor=null,originalProfile=null,armorType}) {
-  if(originalProfile)assertOriginalProfile(design,originalProfile);
-  const body=choice(design.body,Object.keys(BODIES),"body");
+  const profile=activePlan(originalProfile);
+  if(profile)assertOriginalProfile(design,profile);
+  const body=choice(design?.body,Object.keys(BODIES),"body");
   choice(facing,FACINGS,"armor facing");
   choice(layer,["plastic","metal"],"armor layer");
   const resolvedArmorType=layer==="metal"
@@ -215,7 +219,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   const [costFactor,weightFactor]=layer==="metal"?[2.5,5]:ARMOR[resolvedArmorType];
   const unitCost=armorCost*costFactor;
   const unitWeight=armorWeight*weightFactor;
-  const plan=originalArmor??originalProfile?.armor??null;
+  const plan=activePlan(originalArmor)??activePlan(profile?.armor);
   if(plan?.body&&body!==plan.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
   const materialMatches=!plan||layer==="metal"||plan.armorType===resolvedArmorType;
   const originalPoints=plan&&materialMatches?(plan.facings?.[facing]?.[layer]??0):0;
@@ -227,6 +231,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   const {difficulty,batchSize}=installationProcedure({category:"armor"});
   return {
     category:"armor",
+    body,
     facing,
     layer,
     armorType:resolvedArmorType,
@@ -249,11 +254,12 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
 }
 
 export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[]}={}) {
-  if(originalProfile&&design)assertOriginalProfile(design,originalProfile);
+  const profile=activePlan(originalProfile);
+  if(profile&&design)assertOriginalProfile(design,profile);
   if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
   if(item.system?.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   if(item.type==="weapon") {
-    const plan=originalWeapons??originalProfile?.weapons??{slots:[]};
+    const plan=activePlan(originalWeapons)??activePlan(profile?.weapons)??{slots:[]};
     const quote=weaponPurchaseQuote(item,plan,installed);
     const {difficulty,batchSize}=installationProcedure(item);
     return {
@@ -268,7 +274,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
   const data=item.system??{},kind=data.kind??"accessory";
   if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
-  const body=choice(design.body,Object.keys(BODIES),"body");
+  const body=choice(design?.body,Object.keys(BODIES),"body");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const cycle=body.startsWith("cycle"),trike=body.startsWith("trike"),small=cycle||trike;
   const [,,,,,armorCost,armorWeight]=BODIES[body];
@@ -307,7 +313,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=tireProfile.cost;
     weight=tireProfile.weight;
     const key=JSON.stringify([tireProfile.spec.tire,tireProfile.spec.steelbelt,tireProfile.spec.radial,tireProfile.spec.offroad,tireProfile.spec.tireFireproof,tireProfile.spec.cycle]);
-    originalMatch=Boolean(originalProfile?.tireSpec&&originalProfile.tireSpec===key);
+    originalMatch=Boolean(profile?.tireSpec&&profile.tireSpec===key);
   } else if(kind==="ammunition") {
     const ammoTotal=roundCurrency(finite(data.cost,"Ammunition purchase price",{min:Number.EPSILON}));
     const {difficulty,batchSize}=installationProcedure(item);
@@ -332,7 +338,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {
-    const plan=originalAccessories??originalProfile?.accessories??{slots:[]};
+    const plan=activePlan(originalAccessories)??activePlan(profile?.accessories)??{slots:[]};
     const key=accessoryDesignKey(item,design),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
     const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&accessoryDesignKey(other,design)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
     originalMatch=installedCount<originalCount;
@@ -358,6 +364,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
 export function createPaidModificationStock(quote,item=null) {
   if(!quote||typeof quote!=="object")throw new Error("Provide a valid modification quote.");
   if(quote.category==="armor") {
+    const stockBody=quote.body===undefined?undefined:choice(quote.body,Object.keys(BODIES),"body");
     choice(quote.facing,FACINGS,"armor facing");
     choice(quote.layer,["plastic","metal"],"armor layer");
     const stockArmorType=quote.layer==="metal"
@@ -369,6 +376,7 @@ export function createPaidModificationStock(quote,item=null) {
     return {
       category:"armor",
       paid:true,
+      ...(stockBody?{body:stockBody}:{}),
       facing:quote.facing,
       layer:quote.layer,
       armorType:stockArmorType,
@@ -403,6 +411,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
   if(design&&originalProfile)assertOriginalProfile(design,originalProfile);
   if(!stock?.paid)throw new Error("Provide a paid modification stock entry.");
   if(stock.category==="armor") {
+    if(stock.body!==undefined)choice(stock.body,Object.keys(BODIES),"body");
     choice(stock.facing,FACINGS,"armor facing");
     choice(stock.layer,["plastic","metal"],"armor layer");
     const stockArmorType=stock.layer==="metal"
@@ -410,6 +419,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
       :choice(stock.armorType,Object.keys(ARMOR),"armor type");
     if(design) {
       const body=choice(design.body,Object.keys(BODIES),"body");
+      if(stock.body&&body!==stock.body)throw new Error("Armor stock does not match the vehicle body.");
       if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
       if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
     }

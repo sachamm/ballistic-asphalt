@@ -12,6 +12,7 @@ import {
   originalVehicleProfile,
   partPurchaseQuote,
   resolvePaidModificationInstall,
+  tireSpecKey,
   weaponPlan,
   weaponPurchaseQuote
 } from "../module/rules/purchases.mjs";
@@ -368,7 +369,7 @@ test("unrecorded nested profiles, armor stock install compatibility, metal-only 
   const plasticStock=createPaidModificationStock(plasticQuote);
   const fireDesign=midsizeDesign({armorType:"fireproof"});
   assert.throws(()=>resolvePaidModificationInstall({stock:plasticStock,skill:3,tools:"basic",dice:12,design:fireDesign,originalProfile:profile}),/installed armor material/);
-  const sideStock={...plasticStock,facing:"left"};
+  const sideStock={...plasticStock,body:"cycleHeavy",facing:"left"};
   const cycleDesign=midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2});
   assert.throws(()=>resolvePaidModificationInstall({stock:sideStock,skill:3,tools:"basic",dice:12,design:cycleDesign}),/front and rear armor/);
   assert.throws(()=>resolvePaidModificationInstall({stock:{...plasticStock,facing:"bogus"},skill:3,tools:"basic",dice:12}),/armor facing/);
@@ -389,4 +390,45 @@ test("unrecorded nested profiles, armor stock install compatibility, metal-only 
   // Direct originalArmor plan without originalProfile still enforces body immutability.
   const directArmorPlan=armorPlan(design,armor);
   assert.throws(()=>armorPurchaseQuote({design:midsizeDesign({body:"sedan"}),facing:"front",layer:"plastic",points:2,originalArmor:directArmorPlan}),/original vehicle body/);
+});
+
+test("unrecorded profiles/sub-plans never lock body or waive surcharges, accessoryPlan excludes non-slots, tireSpecKey validates body and armor stock checks body",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const gun=structuredClone(PRESETS.gun);
+  const spoiler=structuredClone(PRESETS.spoiler);
+  const tire={name:"Matching tire",type:"component",system:{kind:"tire",durability:{value:9,max:9}}};
+  const unrecordedProfile={
+    recorded:false,
+    construction:{recorded:false,body:"sedan",chassis:"heavy",suspension:"light"},
+    armor:{recorded:true,body:"sedan",armorType:"plastic",facings:{front:{plastic:50,metal:0}}},
+    tireSpec:tireSpecKey(design),
+    weapons:{recorded:true,slots:weaponPlan([gun]).slots},
+    accessories:{recorded:true,slots:accessoryPlan([spoiler]).slots}
+  };
+  // Unrecorded originalProfile neither throws body mismatch nor waives 10% retrofit surcharge.
+  const armorQ=armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:10,originalProfile:unrecordedProfile});
+  assert.equal(armorQ.body,"midsize");assert.equal(armorQ.originalMatch,false);assert.equal(armorQ.surcharge,8);
+  const gunQ=partPurchaseQuote(gun,{design,armor,originalProfile:unrecordedProfile});
+  assert.equal(gunQ.originalMatch,false);assert.equal(gunQ.surcharge,100);
+  const spoilerQ=partPurchaseQuote(spoiler,{design,armor,originalProfile:unrecordedProfile});
+  assert.equal(spoilerQ.originalMatch,false);assert.equal(spoilerQ.surcharge,40);
+  const tireQ=partPurchaseQuote(tire,{design,armor,originalProfile:unrecordedProfile});
+  assert.equal(tireQ.originalMatch,false);assert.equal(tireQ.surcharge,20);
+  // Individual unrecorded sub-plans are also ignored.
+  const unrecordedArmor={recorded:false,body:"sedan",armorType:"plastic",facings:{front:{plastic:50,metal:0}}};
+  assert.equal(armorPurchaseQuote({design,facing:"front",layer:"plastic",points:5,currentArmor:10,originalArmor:unrecordedArmor}).surcharge,8);
+  assert.equal(partPurchaseQuote(gun,{design,armor,originalWeapons:{recorded:false,slots:weaponPlan([gun]).slots}}).surcharge,100);
+  assert.equal(partPurchaseQuote(spoiler,{design,armor,originalAccessories:{recorded:false,slots:accessoryPlan([spoiler]).slots}}).surcharge,40);
+  // Missing/invalid design.body fails cleanly in partPurchaseQuote and tireSpecKey.
+  assert.throws(()=>partPurchaseQuote(spoiler,{armor}),/body/);
+  assert.throws(()=>tireSpecKey({tire:"resistant"}),/body/);
+  // accessoryPlan excludes tire, ammunition, and personal components from slots.
+  const ammoPack={name:"20mm shells",type:"component",system:{kind:"ammunition",cost:250,weight:25}};
+  const personalTool={name:"Mini tools",type:"component",system:{kind:"personalMiniTools",personal:true,cost:100,weight:1}};
+  const filteredPlan=accessoryPlan([spoiler,tire,ammoPack,personalTool],{design});
+  assert.equal(filteredPlan.slots.length,1);assert.equal(filteredPlan.slots[0].key,accessoryDesignKey(spoiler,design));
+  // Armor stock records body and rejects installation onto a different vehicle body.
+  const armorStock=createPaidModificationStock(armorQ);
+  assert.equal(armorStock.body,"midsize");
+  assert.throws(()=>resolvePaidModificationInstall({stock:armorStock,skill:3,tools:"basic",dice:12,design:midsizeDesign({body:"sedan"})}),/does not match the vehicle body/);
 });
