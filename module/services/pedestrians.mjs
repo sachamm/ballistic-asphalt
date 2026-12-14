@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious,personalImpairment} from "../rules/personal-effects.mjs";
 import {choosePace,pedestrianAllowance,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian,resting} from "../rules/pedestrians.mjs";
+import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
@@ -16,7 +17,7 @@ export async function startPedestrian(actor,state) {
 export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
   if(data.encounter!==state.id)return;
-  const next=tickPedestrian(data,Math.max(0,phaseStamp(state)-(data.stamp??phaseStamp(state))));
+  const next=settleStairs(tickPedestrian(data,Math.max(0,phaseStamp(state)-(data.stamp??phaseStamp(state)))),state);
   const stood=Boolean(next.standingUntil&&next.standingUntil<=phaseStamp(state));
   if(stood)Object.assign(next,{standingUntil:null,prone:false,pace:"stationary"});
   await actor.update({"system.pedestrian":replace({...next,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0})});

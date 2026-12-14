@@ -1869,3 +1869,21 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
   jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
   items.
+
+## Pedestrian stairs movement
+
+Classic (2014), p. 44, governs on-foot stair traversal in
+`module/rules/pedestrian-stairs.mjs`, integrated with floor movement and
+sprinting checks in `module/rules/pedestrians.mjs` and phase-advancement
+settling in `module/services/pedestrians.mjs`. Reaching the current floor's
+numbered stair square ends floor movement for that turn; stair movement begins
+on phase 1 of the next turn at one stair square per turn in phase 1, plus one
+additional stair square per turn per positive Running skill level up to five
+(phases `1..N`, matching the Running +2 example of phases 1, 2, 3 and then
+phase 1 of the following turn). Sprinting is prohibited on stairs. Reaching the
+destination floor's numbered square resumes normal floor movement on the next
+turn, while leaving a roof hatch square for an adjacent square requires one
+full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
+rules and floor/sprint interactions; scene stair-square map geometry, saved
+Foundry stair commands, sheet UI, and live Foundry verification remain
+separate.
