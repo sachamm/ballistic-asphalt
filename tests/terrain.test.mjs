@@ -210,7 +210,7 @@ test("debris and obstacle generation honors damage thresholds, wheel/metal trigg
 
 test("fixed obstacle impact caps reciprocal damage at object DP and distinguishes head-on vs sideswipe", () => {
   assert.deepEqual(
-    fixedObstacleImpact({ collisionType: "head-on", incomingDamage: 12, objectDp: 20 }),
+    fixedObstacleImpact({ collisionType: "head-on", incomingDamage: 12, objectDp: 20, postBreachSpeed: 30 }),
     {
       collisionType: "head-on",
       vehicleDamage: 12,
@@ -246,7 +246,7 @@ test("fixed obstacle impact caps reciprocal damage at object DP and distinguishe
     }
   );
   assert.deepEqual(
-    fixedObstacleImpact({ collisionType: "sideswipe", incomingDamage: 10, objectDp: 25 }),
+    fixedObstacleImpact({ collisionType: "sideswipe", incomingDamage: 10, objectDp: 25, postBreachSpeed: 20 }),
     {
       collisionType: "sideswipe",
       vehicleDamage: 10,
@@ -275,6 +275,12 @@ test("ditch crossing applies width and speed thresholds and flags exact 20 mph o
     requiresRamp: false
   });
 
+  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 15 }).outcome, "fall-in");
+  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 20 }).outcome, "adjudicate");
+  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 25 }).hazard, 3);
+  assert.equal(ditchCrossingResult({ widthFeet: 4, speed: 40 }).hazard, 3);
+  assert.equal(ditchCrossingResult({ widthFeet: 4, speed: 45 }).hazard, 1);
+
   assert.deepEqual(ditchCrossingResult({ widthFeet: 3, speed: 15 }), {
     outcome: "fall-in",
     hazard: 0,
@@ -298,6 +304,13 @@ test("ditch crossing applies width and speed thresholds and flags exact 20 mph o
 });
 
 test("water travel enforces depth limits, off-road suspension offset, D2 hazard, maneuver cap, tire targeting, and dropped weapons", () => {
+  const dry = waterTravelResult({ depthFeet: 0, suspension: "standard" });
+  assert.equal(dry.stalled, false);
+  assert.equal(dry.hazard, 0);
+  assert.equal(dry.speedLossPerTurn, 0);
+  assert.equal(dry.adjudicateSpeedLoss, false);
+  assert.equal(dry.maxManeuverDifficulty, Infinity);
+
   const shallow = waterTravelResult({ depthFeet: 0.5, suspension: "standard" });
   assert.equal(shallow.stalled, false);
   assert.equal(shallow.hazard, 0);
@@ -355,9 +368,11 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.deepEqual(submergedTireTargeting(1), { targetable: true, toHitModifier: -2 });
   assert.deepEqual(submergedTireTargeting(1.25), { targetable: false, toHitModifier: null });
 
+  assert.deepEqual(waterDroppedWeaponEffect("oil", 0), { inWater: false, effective: true, hidden: false, dispersed: false });
   assert.deepEqual(waterDroppedWeaponEffect("oil", 1), { inWater: true, effective: false, hidden: false, dispersed: false });
   assert.deepEqual(waterDroppedWeaponEffect("burningOil", 1), { inWater: true, effective: false, hidden: false, dispersed: true });
   assert.deepEqual(waterDroppedWeaponEffect("mine", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("improvedMine", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
   assert.deepEqual(waterDroppedWeaponEffect("spikes", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
 });
 
@@ -418,11 +433,38 @@ test("evaluateTerrainContacts triggers on a distinct debris patch even when star
   assert.equal(summary.waterContacts.length, 1);
   assert.equal(summary.waterContacts[0].id, "water-1");
   assert.equal(summary.waterContacts[0].effect.speedLossPerTurn, 10);
-  assert.deepEqual(summary.fixedObstaclesContacted, [{ id: "wall-1", dp: 20 }]);
+  assert.deepEqual(summary.fixedObstaclesContacted, [
+    { id: "wall-1", dp: 20, entered: true, startedInside: false, endedInside: true }
+  ]);
 
   // Starting on debris alone without entering a distinct patch does not trigger.
   const startOnly = detectTerrainRegions(path, { length: 1, width: 0.5 }, [regions[0]]);
   const startOnlySummary = evaluateTerrainContacts(startOnly, { speed: 30, suspension: "standard" });
   assert.equal(startOnlySummary.debrisTriggered, false);
   assert.equal(startOnlySummary.debrisHazard, 0);
+});
+
+test("evaluateTerrainContacts ignores flush wall and rubble starts when backing away", () => {
+  // Vehicle starts flush against wall and rubble at x = 0.5 (front bumper at x = 0.5) and backs away to x = -2.
+  const backAwayPath = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: -2, y: 0, rotation: 90 }
+  ];
+  const wallAndRubble = [
+    { id: "flush-wall", kind: "fixedObstacle", x: 0.5, y: -1, width: 0.5, height: 2, dp: 20 },
+    { id: "flush-rubble", kind: "rubble", x: 0.5, y: -1, width: 0.5, height: 2 }
+  ];
+  const contacts = detectTerrainRegions(backAwayPath, { length: 1, width: 0.5 }, wallAndRubble);
+  assert.equal(contacts.length, 2);
+  assert.equal(contacts[0].startedInside, true);
+  assert.equal(contacts[0].entered, false);
+  assert.equal(contacts[0].endedInside, false);
+
+  const summary = evaluateTerrainContacts(contacts, { speed: 10 });
+  assert.deepEqual(summary.fixedObstaclesContacted, []);
+  assert.equal(summary.rubbleBlocked, false);
+
+  // Remaining stationary on rubble still reports rubbleBlocked: true.
+  const stationaryContacts = detectTerrainRegions([{ x: 0, y: 0, rotation: 90 }], { length: 1, width: 0.5 }, [wallAndRubble[1]]);
+  assert.equal(evaluateTerrainContacts(stationaryContacts).rubbleBlocked, true);
 });

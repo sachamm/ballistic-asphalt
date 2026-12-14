@@ -534,8 +534,12 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
         hasRamp: Boolean(contact.region?.hasRamp)
       })
     }));
-  const rubbleBlocked = contacts.some(contact => contact.kind === "rubble");
-  const fixedObstaclesContacted = contacts.filter(contact => contact.kind === "fixedObstacle");
+  const rubbleBlocked = contacts.some(
+    contact => contact.kind === "rubble" && (contact.entered || contact.endedInside)
+  );
+  const fixedObstaclesContacted = contacts.filter(
+    contact => contact.kind === "fixedObstacle" && contact.entered
+  );
   const endingSurfaces = contacts.filter(
     contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
   );
@@ -549,7 +553,10 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     rubbleBlocked,
     fixedObstaclesContacted: fixedObstaclesContacted.map(contact => ({
       id: contact.id,
-      dp: contact.region?.dp ?? null
+      dp: contact.region?.dp ?? null,
+      entered: contact.entered,
+      startedInside: contact.startedInside,
+      endedInside: contact.endedInside
     })),
     endingSurface: endingSurfaces.length > 0 ? endingSurfaces[endingSurfaces.length - 1].kind : null
   };
