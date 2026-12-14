@@ -432,3 +432,27 @@ test("unrecorded profiles/sub-plans never lock body or waive surcharges, accesso
   assert.equal(armorStock.body,"midsize");
   assert.throws(()=>resolvePaidModificationInstall({stock:armorStock,skill:3,tools:"basic",dice:12,design:midsizeDesign({body:"sedan"})}),/does not match the vehicle body/);
 });
+
+test("personal items are excluded from weapon plans and installed slot counts, missing design.body fails cleanly, and cycle armor stock rejects side facings",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const gun=structuredClone(PRESETS.gun);
+  const personalGun=structuredClone(PRESETS.gun);personalGun.system.personal=true;
+  const spoiler=structuredClone(PRESETS.spoiler);
+  const personalSpoiler=structuredClone(PRESETS.spoiler);personalSpoiler.system.personal=true;
+  // Personal weapon creates no original weapon slot in weaponPlan / originalVehicleProfile.
+  const personalOnlyProfile=originalVehicleProfile({design,armor,items:[personalGun]});
+  assert.equal(personalOnlyProfile.weapons.slots.length,0);
+  // weaponPurchaseQuote rejects personal weapons directly and ignores personal weapons in installed.
+  const gunProfile=originalVehicleProfile({design,armor,items:[gun]});
+  assert.throws(()=>weaponPurchaseQuote(personalGun,gunProfile.weapons,[]),/character loadouts/);
+  assert.equal(weaponPurchaseQuote(gun,gunProfile.weapons,[personalGun]).surcharge,0);
+  // partPurchaseQuote ignores personal components in installed when counting vacant accessory slots.
+  const spoilerProfile=originalVehicleProfile({design,armor,items:[spoiler]});
+  assert.equal(partPurchaseQuote(spoiler,{design,armor,originalProfile:spoilerProfile,installed:[personalSpoiler]}).surcharge,0);
+  // Missing design fails cleanly with body validation in armorPurchaseQuote, armorPlan, and originalVehicleProfile.
+  assert.throws(()=>armorPurchaseQuote({facing:"front",layer:"plastic",points:2,originalProfile:gunProfile}),/body/);
+  assert.throws(()=>armorPlan(undefined,armor),/body/);
+  assert.throws(()=>originalVehicleProfile({armor}),/body/);
+  // createPaidModificationStock rejects cycle armor quotes on non-front/rear facings.
+  assert.throws(()=>createPaidModificationStock({category:"armor",body:"cycleHeavy",facing:"left",layer:"plastic",armorType:"plastic",points:2,total:24}),/front and rear armor/);
+});
