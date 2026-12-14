@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   AIRBORNE_RESTRICTIONS,
   FALL_TABLE,
+  countMovementPhases,
   edgeDropOutcome,
   fallPlan,
   fallProfile,
@@ -142,6 +143,7 @@ test("fallPlan tracks elapsed phases, forward distance, impact assessment phase,
   const oneInch = fallPlan({ heightInches: 1, speed: 20, departure: { turn: 1, phase: 4 } });
   assert.deepEqual(oneInch.landing, { turn: 2, phase: 4 });
   assert.equal(oneInch.forwardInches, 2);
+  assert.equal(oneInch.movementPhases, 2);
   // movementSchedule(20) moves on phases 1 and 3, so first movement phase at/after (2,4) is (3,1).
   assert.deepEqual(oneInch.impactAssessment, { turn: 3, phase: 1 });
   assert.deepEqual(oneInch.airborne, AIRBORNE_RESTRICTIONS);
@@ -154,12 +156,17 @@ test("fallPlan tracks elapsed phases, forward distance, impact assessment phase,
   assert.deepEqual(fast.landing, { turn: 2, phase: 2 });
   assert.deepEqual(fast.impactAssessment, { turn: 2, phase: 2 });
   assert.equal(fast.forwardInches, 2);
+  assert.equal(fast.movementPhases, 2);
 
   // Zero-speed drop has zero forward travel and assesses at landing.
   const staticDrop = fallPlan({ heightInches: 0.5, speed: 0, departure: { turn: 1, phase: 1 } });
   assert.deepEqual(staticDrop.landing, { turn: 1, phase: 4 });
   assert.deepEqual(staticDrop.impactAssessment, { turn: 1, phase: 4 });
   assert.equal(staticDrop.forwardInches, 0);
+  assert.equal(staticDrop.movementPhases, 0);
+
+  // At 20 mph (moves on phases 1 and 3), phases 1 and 2 contain only 1 movement phase.
+  assert.equal(countMovementPhases({ speed: 20, departure: { turn: 1, phase: 1 }, elapsedPhases: 2 }), 1);
 });
 
 test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
@@ -167,9 +174,23 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
     kind: "singleCorner",
     fallsOverEdge: false,
     handlingClassPenalty: 2,
+    handlingLost: true,
+    handlingStatus: -6,
+    hazardDifficulty: 6,
     temporary: true,
     clearsOnGroundReturn: true
   });
+  assert.deepEqual(edgeDropOutcome({ kind: "singleCorner", previouslySupported: false }), {
+    kind: "singleCorner",
+    fallsOverEdge: false,
+    handlingClassPenalty: 2,
+    handlingLost: false,
+    handlingStatus: null,
+    hazardDifficulty: 0,
+    temporary: true,
+    clearsOnGroundReturn: true
+  });
+  assert.throws(() => edgeDropOutcome({ kind: "singleCorner", previouslySupported: "yes" }), TypeError);
 
   assert.deepEqual(edgeDropOutcome({ kind: "side", controlSuccess: true }), {
     kind: "side",
@@ -200,31 +221,40 @@ test("edgeDropOutcome resolves single-corner, side, and end drop-offs", () => {
     true
   );
 
-  // End drop-off flips underbody -> front -> top -> back -> underbody (1 per phase).
-  const onFront = edgeDropOutcome({ kind: "front", elapsedPhases: 1 });
-  assert.equal(onFront.landingFacing, "front");
-  assert.equal(onFront.nextPhaseFacing, "top");
-  assert.equal(onFront.secondaryLocation, "top");
-  assert.equal(onFront.secondaryDamage, "1d6");
-  assert.equal(onFront.decelerationPerTurn, 30);
+  // End drop-off flips underbody -> front -> top -> back -> underbody (1 per movement phase).
+  // At 20 mph, a 2-phase fall across phases 1 and 2 has only 1 movement phase, landing front-first.
+  const scheduledFront = edgeDropOutcome({
+    kind: "front",
+    speed: 20,
+    departure: { turn: 1, phase: 1 },
+    elapsedPhases: 2
+  });
+  assert.equal(scheduledFront.flipsPerMovementPhase, 1);
+  assert.equal(scheduledFront.movementPhases, 1);
+  assert.equal(scheduledFront.landingFacing, "front");
+  assert.equal(scheduledFront.nextPhaseFacing, "top");
+  assert.equal(scheduledFront.secondaryLocation, "top");
+  assert.equal(scheduledFront.secondaryDamage, "1d6");
+  assert.equal(scheduledFront.decelerationPerTurn, 30);
 
-  const onTop = edgeDropOutcome({ kind: "front", elapsedPhases: 2 });
+  const onTop = edgeDropOutcome({ kind: "front", movementPhases: 2 });
   assert.equal(onTop.landingFacing, "top");
   assert.equal(onTop.secondaryDamage, "0");
   assert.equal(onTop.postSettleMode, "roofSlide");
 
-  const onBack = edgeDropOutcome({ kind: "rear", elapsedPhases: 3 });
+  const onBack = edgeDropOutcome({ kind: "rear", movementPhases: 3 });
   assert.equal(onBack.landingFacing, "back");
   assert.equal(onBack.nextPhaseFacing, "underbody");
   assert.equal(onBack.secondaryLocation, "tires");
   assert.equal(onBack.secondaryDamage, "1d6");
   assert.equal(onBack.postSettleMode, "normalDriving");
 
-  const onWheels = edgeDropOutcome({ kind: "rear", elapsedPhases: 4 });
+  const onWheels = edgeDropOutcome({ kind: "rear", movementPhases: 4 });
   assert.equal(onWheels.landingFacing, "underbody");
   assert.equal(onWheels.secondaryDamage, "0");
   assert.equal(onWheels.postSettleMode, "normalDriving");
 
+  assert.throws(() => edgeDropOutcome({ kind: "front", elapsedPhases: 2 }), TypeError);
   assert.throws(() => edgeDropOutcome({ kind: "side" }), TypeError);
   assert.throws(() => edgeDropOutcome({ kind: "side", controlSuccess: false, landingControlSuccess: true, fireRoll: 7 }), RangeError);
   assert.throws(() => edgeDropOutcome({ kind: "roof" }), RangeError);

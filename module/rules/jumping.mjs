@@ -45,6 +45,18 @@ function stampToTurnPhase(stamp) {
   return { turn: Math.floor(stamp / PHASES) + 1, phase: (stamp % PHASES) + 1 };
 }
 
+export function countMovementPhases({ speed, departure, elapsedPhases }) {
+  finite(speed, "Speed", { min: 0, max: 300 });
+  finite(elapsedPhases, "Elapsed phases", { min: 0, integer: true });
+  const schedule = movementSchedule(speed);
+  const startStamp = phaseStamp(departure);
+  let count = 0;
+  for (let offset = 0; offset < elapsedPhases; offset++) {
+    if (schedule[(startStamp + offset) % PHASES] > 0) count++;
+  }
+  return count;
+}
+
 export function vehicleCorners({ family = "car", reversed = false } = {}) {
   choice(family, ["car", "cycle", "trike"], "vehicle family");
   if (family === "cycle") return ["front", "rear"];
@@ -132,8 +144,11 @@ export function fallPlan({ heightInches, speed, departure }) {
   const landing = stampToTurnPhase(landingStamp);
 
   let forward = 0;
+  let movementPhases = 0;
   for (let offset = 0; offset < profile.phases; offset++) {
-    forward += schedule[(startStamp + offset) % PHASES];
+    const step = schedule[(startStamp + offset) % PHASES];
+    forward += step;
+    if (step > 0) movementPhases++;
   }
   const forwardInches = Math.round(forward * 1e6) / 1e6;
 
@@ -155,6 +170,7 @@ export function fallPlan({ heightInches, speed, departure }) {
     landing,
     impactAssessment: stampToTurnPhase(impactStamp),
     forwardInches,
+    movementPhases,
     airborne: { ...AIRBORNE_RESTRICTIONS }
   };
 }
@@ -162,18 +178,31 @@ export function fallPlan({ heightInches, speed, departure }) {
 // Classic p. 16: single-corner drop, side drop-off, and front/rear end drop-off.
 export function edgeDropOutcome({
   kind,
+  previouslySupported = true,
   controlSuccess,
   landingControlSuccess,
   fireRoll,
-  elapsedPhases = 0,
+  movementPhases,
+  elapsedPhases,
+  speed,
+  departure,
   initialFacing = "underbody"
 }) {
   choice(kind, EDGE_DROP_KINDS, "edge drop kind");
   if (kind === "singleCorner") {
+    if (typeof previouslySupported !== "boolean") {
+      throw new TypeError("Single-corner edge drop requires a boolean previouslySupported flag.");
+    }
+    // Classic p. 16 & tires.mjs: losing all tires on a newly bare corner
+    // reduces HC by 2, drops handling status to -6, and triggers a D6 hazard;
+    // all temporary corner-drop penalties clear once the corner regains support.
     return {
       kind,
       fallsOverEdge: false,
       handlingClassPenalty: 2,
+      handlingLost: previouslySupported,
+      handlingStatus: previouslySupported ? -6 : null,
+      hazardDifficulty: previouslySupported ? 6 : 0,
       temporary: true,
       clearsOnGroundReturn: true
     };
@@ -206,10 +235,17 @@ export function edgeDropOutcome({
     };
   }
 
-  finite(elapsedPhases, "Elapsed phases", { min: 0, integer: true });
+  let resolvedMovementPhases;
+  if (movementPhases !== undefined) {
+    resolvedMovementPhases = finite(movementPhases, "Movement phases", { min: 0, integer: true });
+  } else if (speed !== undefined && departure !== undefined && elapsedPhases !== undefined) {
+    resolvedMovementPhases = countMovementPhases({ speed, departure, elapsedPhases });
+  } else {
+    throw new TypeError("End edge drop requires movementPhases or speed, departure, and elapsedPhases.");
+  }
   choice(initialFacing, FLIP_FACINGS, "initial facing");
   const startIndex = FLIP_FACINGS.indexOf(initialFacing);
-  const landingFacing = FLIP_FACINGS[(startIndex + elapsedPhases) % FLIP_FACINGS.length];
+  const landingFacing = FLIP_FACINGS[(startIndex + resolvedMovementPhases) % FLIP_FACINGS.length];
   const settle = landingFacing === "front"
     ? { nextPhaseFacing: "top", secondaryLocation: "top", secondaryDamage: "1d6", postSettleMode: "roofSlide", decelerationPerTurn: 30 }
     : landingFacing === "back"
@@ -220,7 +256,8 @@ export function edgeDropOutcome({
   return {
     kind,
     fallsOverEdge: true,
-    flipsPerPhase: 1,
+    flipsPerMovementPhase: 1,
+    movementPhases: resolvedMovementPhases,
     landingFacing,
     ...settle
   };

@@ -1,5 +1,53 @@
 # Rule sources and provenance
 
+## Jumping, falling, and edge drops, December 14, 2026
+
+The pure rules module `module/rules/jumping.mjs` and its behavioral tests in
+`tests/jumping.test.mjs` implement a bounded slice of Classic 2014 (PDF SHA-256
+`6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`, printed/PDF
+pp. 15–16) corresponding to inventory candidates `terrain.jump-launch`,
+`terrain.jump-landing`, `terrain.fall-flight-and-impact`,
+`terrain.unsupported-corner`, `terrain.side-over-edge` and
+`terrain.end-over-edge`.
+
+Sourced numeric and procedural outcomes from pp. 15–16:
+- Ramp takeoff yields 15 feet (1 tabletop inch) of flight per 10 mph above
+  20 mph on 20–40 degree inclines, half that distance on 15–19 or 41–45 degree
+  inclines, and no jump launch outside 15–45 degrees.
+- Jump landing imposes a D1 base hazard plus +1 per complete 30 feet of flight,
+  modified by -1 on a downward landing slope or +1 on an upward slope; each
+  non-solid tire rolls 1d6 and takes 1 point of damage on 1–3.
+- Upward launches use jump rules first and fall if no solid ground lies at the
+  end of the jump. Airborne vehicles cannot accelerate, decelerate, maneuver or
+  start another jump; weapon fire remains permitted at -2.
+- The 16-row fall table spans quarter-inch through four-inch drops (`0.25"`
+  through `4"`, 2 through 10 elapsed phases, `1d6-2` through `3d6` collision
+  damage), counted from the phase in which the vehicle completely leaves
+  support and assessed at the start of its first movement phase at or after
+  landing.
+- Support corners are four for cars, two for cycles, and three for trikes
+  (single front, or single rear on reversed trikes). Dropping one corner applies
+  temporary all-tires-lost corner consequences (HC -2, handling loss to -6, D6
+  hazard) that clear on ground return. Dropping a lateral side requires a
+  control roll (success: underbody impact and 30 mph/turn deceleration; failure:
+  roll one side per movement phase, landing handling -6, control check at
+  original speed, ignition on 4–6 on 1d6). Dropping the front or rear end flips
+  one facing per movement phase (`underbody`, `front`, `top`, `back`), with
+  front-first landings tipping onto `top` for `1d6` (30 mph/turn roof slide)
+  and rear-first landings tipping onto the tires for `1d6` per tire (normal
+  driving).
+
+Implementation policies and open obligations (distinct from source approval):
+- Linear scaling of intermediate takeoff speeds (`(speed - 20) * 1.5` ft),
+  flooring slope-modified landing difficulty at `0`, skipping already-destroyed
+  or missing tires during jump landing checks, and failing closed on fall
+  heights outside the 16 printed quarter-inch rows (`0.25"`–`4"`) are
+  implementation policies rather than settled source contracts.
+- The `docs/classic-procedures.json` worksheet entries remain unfrozen;
+  independent source-review signoff of the 16-row fall oracle, complete
+  contracts, Foundry service/scene persistence and live Foundry verification
+  remain open.
+
 ## Selected existing vehicle-component values
 
 The [bounded component contract](vehicle-component-values-contract.md) and frozen
