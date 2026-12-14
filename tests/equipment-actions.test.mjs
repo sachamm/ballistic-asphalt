@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {aimingBonus,weaponType,dependentDestructions} from "../module/rules/equipment.mjs";
+import {aimingBonus,weaponType,dependentDestructions,aerodynamicDamage,planAimingAssignment,planSeatAssignment,protectedCrew} from "../module/rules/equipment.mjs";
 
 const weapon={id:"gun",system:{kind:"projectile",damage:"1d6",toHit:7,mount:"front"}};
 const crew=[{actorId:"a",role:"driver"},{actorId:"b",role:"gunner"}];
@@ -45,4 +45,50 @@ test("plant and front-armor dependencies destroy installed equipment without des
   assert.deepEqual(dependentDestructions([lostPlant,aid,extinguisher,spare,ram]).sort(),[aid.id,"ext"].sort());
   assert.deepEqual(dependentDestructions([plant,ram],{frontArmorLost:true}),["ram"]);
   assert.equal(aimingBonus({items:[lostPlant,aid],crew,personId:"a",weapon,legacy:3}),0);
+  const neural=computer("neuralAim",3,{assignedCrew:"a",assignedWeapon:"gun"});
+  const serialized=[{_id:"p1",system:{kind:"plant",durability:{value:0}}},{_id:"c1",system:{kind:"aimingComputer",requiresPlant:true,durability:{value:1}}},{_id:"n1",system:{kind:"neuralAim",requiresPlant:false,durability:{value:1}}},{_id:"r1",system:{kind:"ramplate",durability:{value:1}}}];
+  assert.deepEqual(dependentDestructions(serialized,{frontArmorLost:true}).sort(),["c1","r1"]);
+  assert.equal(dependentDestructions([lostPlant,neural]).length,0);
+  assert.equal(aerodynamicDamage([{_id:"ad1",system:{kind:"airdam",location:"equipment",durability:{value:1},impactDamage:0}}],{side:"front",amount:5,armorLost:true,metalArmor:false})[0]._id,"ad1");
+});
+
+test("aiming assignment validation rejects cargo hardware, cargo/dropped weapons and clears station weapon fields",()=>{
+  const gun={id:"gun",type:"weapon",system:{kind:"projectile",location:"equipment",mount:"front",damage:"1d6",toHit:7}};
+  const cargoGun={id:"cargoGun",type:"weapon",system:{kind:"projectile",location:"cargo",mount:"front",damage:"1d6",toHit:7}};
+  const mine={id:"mine",type:"weapon",system:{kind:"mine",location:"equipment",mount:"rear",damage:"2d6",toHit:7}};
+  const station={id:"station",type:"component",system:{kind:"aimingComputer",location:"equipment",capacity:2,durability:{value:1}}};
+  const cargoAid={id:"cargoAid",type:"component",system:{kind:"aimingComputer",location:"cargo",capacity:1,durability:{value:1}}};
+  const single={id:"single",type:"component",system:{kind:"singleComputer",location:"equipment",capacity:1,durability:{value:1}}};
+  const neural={id:"neural",type:"component",system:{kind:"neuralAim",location:"equipment",capacity:3,durability:{value:1}}};
+  const items=[gun,cargoGun,mine,station,cargoAid,single,neural];
+  const roster=[...crew,{actorId:"p",role:"passenger"}];
+  assert.throws(()=>planAimingAssignment(items,roster,{itemId:"cargoAid",person:"a"}),/installed aiming/);
+  assert.throws(()=>planAimingAssignment(items,roster,{itemId:"station",person:"p"}),/driver or gunner/);
+  assert.throws(()=>planAimingAssignment(items,roster,{itemId:"single",person:"a",weaponId:"cargoGun"}),/installed weapon/);
+  assert.throws(()=>planAimingAssignment(items,roster,{itemId:"neural",person:"a",weaponId:"mine"}),/Dropped weapons/);
+  const stationPlan=planAimingAssignment(items,roster,{itemId:"station",person:"a",weaponId:"gun"});
+  assert.equal(stationPlan.weapon,null);
+  assert.equal(stationPlan.update["system.assignedWeapon"],"");
+  assert.equal(stationPlan.update["system.aimingWeaponType"],"");
+  assert.equal(stationPlan.update["system.aimingMount"],"");
+  const neuralPlan=planAimingAssignment(items,roster,{itemId:"neural",person:"b",weaponId:"gun"});
+  assert.equal(neuralPlan.update["system.aimingPosition"],"gunner:b");
+  assert.equal(neuralPlan.update["system.assignedWeapon"],"gun");
+  assert.equal(aimingBonus({items:[plant,computer("aimingComputer",2)],crew,personId:"a",weapon:mine,legacy:3}),0);
+  assert.equal(aimingBonus({items:[computer("neuralAim",3,{assignedCrew:"a",assignedWeapon:"gun"})],crew,personId:"a",weapon:{_id:"gun",system:weapon.system}}),3);
+});
+
+test("impact seat assignment validation rejects cargo, sidecar, cycle and duplicate assignments",()=>{
+  const seat={id:"s1",type:"component",system:{kind:"safetySeat",location:"equipment",durability:{value:1},assignedCrew:"",seatHarness:false}};
+  const second={id:"s2",type:"component",system:{kind:"safetySeat",location:"equipment",durability:{value:1},assignedCrew:"a",seatHarness:true}};
+  const cargoSeat={id:"s3",type:"component",system:{kind:"safetySeat",location:"cargo",durability:{value:1}}};
+  const sidecarSeat={id:"s4",type:"component",system:{kind:"safetySeat",location:"equipment",onSidecar:true,durability:{value:1},assignedCrew:"a",seatHarness:true}};
+  const design={body:"midsize"};
+  assert.throws(()=>planSeatAssignment([cargoSeat],crew,design,{itemId:"s3",person:"a",harness:true}),/installed restrained/);
+  assert.throws(()=>planSeatAssignment([seat],crew,{body:"cycleHeavy"},{itemId:"s1",person:"a",harness:true}),/Cycles/);
+  assert.throws(()=>planSeatAssignment([sidecarSeat],crew,design,{itemId:"s4",person:"a",harness:true}),/Sidecars/);
+  assert.throws(()=>planSeatAssignment([seat,second],crew,design,{itemId:"s1",person:"a",harness:true}),/already/);
+  assert.equal(protectedCrew([sidecarSeat],"a"),false);
+  const valid=planSeatAssignment([seat,second],crew,design,{itemId:"s1",person:"b",harness:true});
+  assert.deepEqual(valid.update,{"system.assignedCrew":"b","system.seatHarness":true});
 });

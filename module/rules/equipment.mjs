@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {workingWheelguards,wheelguardProfile} from "./wheelguards.mjs";
 import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
+import {vehicleFamily} from "./vehicles.mjs";
+const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
@@ -17,7 +19,7 @@ export function aerodynamicDamage(items,{side,amount,armorLost,metalArmor}) {
   return items.filter(item=>item.system.kind===(side==="front"?"airdam":side==="rear"?"spoiler":"")&&item.system.location!=="cargo"&&item.system.durability.value>0).map(item=>{
     const cumulative=(item.system.impactDamage??0)+amount;
     const lost=metalArmor&&!item.system.aeroMetal?cumulative>=30:armorLost;
-    return {_id:item.id,"system.impactDamage":cumulative,...(lost?{"system.durability.value":0}:{})};
+    return {_id:itemId(item),"system.impactDamage":cumulative,...(lost?{"system.durability.value":0}:{})};
   });
 }
 
@@ -26,7 +28,7 @@ export function protectedInterior(amount,{cage=false,cause=""}={}) {
 }
 
 export function protectedCrew(items,personId) {
-  return items.some(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.assignedCrew===personId&&item.system.seatHarness===true);
+  return items.some(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0&&item.system.assignedCrew===personId&&item.system.seatHarness===true);
 }
 export const crewPosition=member=>member?.role==="driver"?"driver":member?.role==="gunner"?`gunner:${member.actorId}`:"";
 
@@ -35,7 +37,7 @@ export function weaponType(data) {
 }
 
 export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false}) {
-  if(automatic)return 0;
+  if(automatic||DROPPED_KINDS.includes(weapon?.system?.kind))return 0;
   const aids=items.filter(item=>AIMING_KINDS.includes(item.system.kind)&&item.system.location!=="cargo");
   // Retain explicitly saved pre-assignment overrides on older vehicles until
   // installed aiming hardware becomes authoritative for that vehicle.
@@ -47,15 +49,39 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
     if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||data.aimingMount!==weapon.system.mount))return false;
-    if(data.kind==="neuralAim"&&(data.assignedCrew!==personId||data.assignedWeapon!==weapon.id))return false;
+    if(data.kind==="neuralAim"&&(data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
     return true;
   }).map(item=>item.system.capacity));
+}
+
+export function planAimingAssignment(items,crew,{itemId:aidId,person,weaponId}={}) {
+  const aid=items.find(item=>itemId(item)===aidId);
+  if(!aid||aid.type!=="component"||!AIMING_KINDS.includes(aid.system.kind)||aid.system.location==="cargo")throw new Error("Choose installed aiming hardware.");
+  const member=(crew??[]).find(entry=>entry.actorId===person),position=crewPosition(member);
+  if(!position)throw new Error("Choose an assigned driver or gunner.");
+  const weaponSpecific=["singleComputer","neuralAim"].includes(aid.system.kind);
+  if(!weaponSpecific)return {aid,member,position,weapon:null,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":"","system.aimingWeaponType":"","system.aimingMount":""}};
+  const weapon=items.find(item=>itemId(item)===weaponId);
+  if(!weapon||weapon.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon for this aiming aid.");
+  if(DROPPED_KINDS.includes(weapon.system.kind))throw new Error("Dropped weapons cannot use an aiming aid.");
+  return {aid,member,position,weapon,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":itemId(weapon),"system.aimingWeaponType":weaponType(weapon.system),"system.aimingMount":weapon.system.mount??""}};
+}
+
+export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harness}={}) {
+  const seat=items.find(item=>itemId(item)===seatId);
+  if(!seat||seat.type!=="component"||seat.system.kind!=="safetySeat"||seat.system.location==="cargo")throw new Error("Choose an installed restrained impact seat.");
+  if(vehicleFamily(design?.body??"midsize")==="cycle")throw new Error("Cycles cannot carry restrained impact seats.");
+  if(seat.system.onSidecar)throw new Error("Sidecars cannot carry restrained impact seats.");
+  if(!(crew??[]).some(member=>member.actorId===person))throw new Error("Choose a crew member assigned to this vehicle.");
+  if(typeof harness!=="boolean")throw new Error("Choose whether the harness is engaged.");
+  if(items.some(item=>itemId(item)!==itemId(seat)&&item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person))throw new Error("This occupant already has an assigned impact seat.");
+  return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 
 export function dependentDestructions(items,{frontArmorLost=false}={}) {
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&item.system.kind==="ramplate"))).map(item=>item.id);
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&item.system.kind==="ramplate"))).map(item=>itemId(item));
 }
 
 export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {

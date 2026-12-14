@@ -1,12 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {choice,die,finite} from "./validation.mjs";
+import {characterSkill} from "./characters.mjs";
+import {martialArts} from "./melee.mjs";
 export const BAYONET_RIFLES=["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"];
 export function attachedRifle(blade,items) {
   if(!blade.system.attachedTo)return null;
   const rifle=items.find(item=>item.id===blade.system.attachedTo);
-  if(!blade.system.personalMelee||!rifle?.system.personal||!BAYONET_RIFLES.includes(rifle.system.personalProfile)||rifle.system.attachedTo)throw new Error("Repair the invalid bayonet attachment before using this loadout.");
+  const duplicate=items.some(item=>item!==blade&&!(item.id&&blade.id&&item.id===blade.id)&&item.system?.attachedTo===blade.system.attachedTo);
+  if(!blade.system.personalMelee||blade.system.storedIn||(blade.system.quantity??1)!==1||!rifle?.system.personal||!BAYONET_RIFLES.includes(rifle.system.personalProfile)||rifle.system.attachedTo||(rifle.system.quantity??1)!==1||duplicate)throw new Error("Repair the invalid bayonet attachment before using this loadout.");
   return rifle;
 }
 export function bladeAvailable(blade,items) {
   const rifle=attachedRifle(blade,items);
   return !blade.system.storedIn&&blade.system.durability.value>0&&(!rifle||!rifle.system.storedIn&&rifle.system.durability.value>0);
+}
+export function bladeTargetAllowed(targetType) {
+  return choice(targetType,["pedestrian","vehicle"],"blade target")==="pedestrian";
+}
+export function bladeSkillModifier(system,{includeWound=true}={}) {
+  const martialToHit=martialArts(characterSkill(system,"martialArts")).toHit;
+  const handgunnerLevel=characterSkill(system,"handgunner");
+  const handgunner=handgunnerLevel<0?-2:handgunnerLevel;
+  const woundPenalty=includeWound&&system?.health?.value===2?-2:0;
+  return {martialToHit,handgunner,woundPenalty,total:martialToHit+handgunner+woundPenalty};
+}
+export function bladeDamage(roll,{martialDamage=0,armorSpikes=false}={}) {
+  die(roll);finite(martialDamage,"Martial damage",{min:0,integer:true});
+  return Math.max(1,roll-2+martialDamage+(armorSpikes?1:0));
 }
