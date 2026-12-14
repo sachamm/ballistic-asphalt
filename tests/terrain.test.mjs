@@ -5,6 +5,7 @@ import {
   regionPolygon,
   pointInPolygon,
   polygonsIntersect,
+  polygonsOverlapInterior,
   detectTerrainRegions,
   debrisTireDamage,
   debrisContactResult,
@@ -44,6 +45,14 @@ test("terrain-region geometry handles rectangles, oriented boxes, and concave po
   const legOverlapBox = regionPolygon({ x: 0.5, y: 2, width: 1, height: 1 });
   assert.equal(polygonsIntersect(openNotchBox, lShape), false);
   assert.equal(polygonsIntersect(legOverlapBox, lShape), true);
+
+  // Tangent/shared edge counts as closed-boundary intersection, not positive-area interior overlap.
+  const leftSquare = regionPolygon({ x: 0, y: 0, width: 1, height: 1 });
+  const rightSquare = regionPolygon({ x: 1, y: 0, width: 1, height: 1 });
+  assert.equal(polygonsIntersect(leftSquare, rightSquare), true);
+  assert.equal(polygonsOverlapInterior(leftSquare, rightSquare), false);
+  assert.equal(polygonsOverlapInterior(leftSquare, leftSquare), true);
+  assert.equal(polygonsOverlapInterior(legOverlapBox, lShape), true);
 
   const orientedBox = regionPolygon({ pose: { x: 0, y: 0, rotation: 45 }, length: 1, width: 0.5 });
   assert.equal(orientedBox.length, 4);
@@ -446,43 +455,70 @@ test("evaluateTerrainContacts triggers on a distinct debris patch even when star
   assert.equal(startOnlySummary.debrisHazard, 0);
 });
 
-test("evaluateTerrainContacts distinguishes driving through a flush barrier from backing away", () => {
-  const wallAndRubble = [
+test("evaluateTerrainContacts distinguishes driving through flush boundaries from backing away or sliding parallel", () => {
+  const flushRegions = [
     { id: "flush-wall", kind: "fixedObstacle", x: 0.5, y: -1, width: 0.5, height: 2, dp: 20 },
-    { id: "flush-rubble", kind: "rubble", x: 0.5, y: -1, width: 0.5, height: 2 }
+    { id: "flush-rubble", kind: "rubble", x: 0.5, y: -1, width: 0.5, height: 2 },
+    { id: "flush-water", kind: "water", x: 0.5, y: -1, width: 0.5, height: 2, depthFeet: 1 },
+    { id: "flush-ditch", kind: "ditch", x: 0.5, y: -1, width: 0.5, height: 2, widthFeet: 3 },
+    { id: "flush-obstacle", kind: "obstacle", x: 0.5, y: -1, width: 0.5, height: 2 },
+    { id: "flush-debris", kind: "debris", x: 0.5, y: -1, width: 0.5, height: 2 }
   ];
 
-  // Vehicle starts flush against wall/rubble at x = 0.5 and backs away to x = -1: no collision or rubble block.
+  // Vehicle starts flush against x = 0.5 and backs away to x = -1: zero interior overlap, no triggers.
   const backAwayPath = [
     { x: 0, y: 0, rotation: 90 },
     { x: -1, y: 0, rotation: 90 }
   ];
-  const backAwayContacts = detectTerrainRegions(backAwayPath, { length: 1, width: 0.5 }, wallAndRubble);
-  assert.equal(backAwayContacts.length, 2);
-  assert.equal(backAwayContacts[0].startedInside, true);
-  assert.equal(backAwayContacts[0].entered, false);
-  assert.equal(backAwayContacts[0].contactAfterStart, false);
-  assert.equal(backAwayContacts[0].endedInside, false);
-
+  const backAwayContacts = detectTerrainRegions(backAwayPath, { length: 1, width: 0.5 }, flushRegions);
+  assert.deepEqual(backAwayContacts, []);
   const backAwaySummary = evaluateTerrainContacts(backAwayContacts, { speed: 10 });
   assert.deepEqual(backAwaySummary.fixedObstaclesContacted, []);
   assert.equal(backAwaySummary.rubbleBlocked, false);
+  assert.deepEqual(backAwaySummary.waterContacts, []);
+  assert.deepEqual(backAwaySummary.ditchContacts, []);
+  assert.deepEqual(backAwaySummary.obstaclesEntered, []);
+  assert.equal(backAwaySummary.debrisTriggered, false);
 
-  // Vehicle starts flush against wall/rubble at x = 0.5 and drives forward through to x = 2: collision and rubble block apply.
+  // Vehicle starts flush against x = 0.5 and drives forward through to x = 2: all region types register entry.
   const driveThroughPath = [
     { x: 0, y: 0, rotation: 90 },
     { x: 2, y: 0, rotation: 90 }
   ];
   for (const step of [0.05, 10]) {
-    const throughContacts = detectTerrainRegions(driveThroughPath, { length: 1, width: 0.5, step }, wallAndRubble);
+    const throughContacts = detectTerrainRegions(driveThroughPath, { length: 1, width: 0.5, step }, flushRegions);
+    assert.equal(throughContacts.length, flushRegions.length);
+    for (const contact of throughContacts) {
+      assert.equal(contact.startedInside, false);
+      assert.equal(contact.entered, true);
+      assert.equal(contact.entries, 1);
+    }
     const throughSummary = evaluateTerrainContacts(throughContacts, { speed: 30 });
     assert.deepEqual(throughSummary.fixedObstaclesContacted, [
-      { id: "flush-wall", dp: 20, entered: false, startedInside: true, endedInside: false }
+      { id: "flush-wall", dp: 20, entered: true, startedInside: false, endedInside: false }
     ]);
     assert.equal(throughSummary.rubbleBlocked, true);
+    assert.equal(throughSummary.waterContacts.length, 1);
+    assert.equal(throughSummary.waterContacts[0].id, "flush-water");
+    assert.equal(throughSummary.ditchContacts.length, 1);
+    assert.equal(throughSummary.ditchContacts[0].id, "flush-ditch");
+    assert.deepEqual(throughSummary.obstaclesEntered, [{ id: "flush-obstacle", hazard: 3, entries: 1 }]);
+    assert.equal(throughSummary.debrisTriggered, true);
+    assert.equal(throughSummary.debrisHazard, 1);
   }
 
-  // Remaining stationary on rubble still reports rubbleBlocked: true.
-  const stationaryContacts = detectTerrainRegions([{ x: 0, y: 0, rotation: 90 }], { length: 1, width: 0.5 }, [wallAndRubble[1]]);
+  // Driving parallel along a shared lane/region boundary (y in [-0.25, 0.25] adjacent to y >= 0.25) never enters.
+  const parallelPath = [
+    { x: 0, y: 0, rotation: 90 },
+    { x: 4, y: 0, rotation: 90 }
+  ];
+  const adjacentLaneRegions = [
+    { id: "side-water", kind: "water", x: 0, y: 0.25, width: 4, height: 1, depthFeet: 1 },
+    { id: "side-wall", kind: "fixedObstacle", x: 0, y: -1.25, width: 4, height: 1, dp: 20 }
+  ];
+  assert.deepEqual(detectTerrainRegions(parallelPath, { length: 1, width: 0.5 }, adjacentLaneRegions), []);
+
+  // Remaining stationary strictly inside rubble reports rubbleBlocked: true.
+  const stationaryContacts = detectTerrainRegions([{ x: 0.75, y: 0, rotation: 90 }], { length: 1, width: 0.5 }, [flushRegions[1]]);
   assert.equal(evaluateTerrainContacts(stationaryContacts).rubbleBlocked, true);
 });

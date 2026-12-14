@@ -120,6 +120,99 @@ function boundingBox(polygon) {
   return { minX, minY, maxX, maxY };
 }
 
+function segmentsProperlyCross(a, b, c, d) {
+  const o1 = cross(a, b, c);
+  const o2 = cross(a, b, d);
+  const o3 = cross(c, d, a);
+  const o4 = cross(c, d, b);
+  return (
+    ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON)) &&
+    ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON))
+  );
+}
+
+function pointStrictlyInPolygon(point, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (pointOnSegment(point, a, b)) return false;
+    if ((a.y > point.y) !== (b.y > point.y)) {
+      const intersectX = a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y);
+      if (point.x < intersectX) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function edgeMidpointsStrictlyInside(source, target) {
+  for (let i = 0; i < source.length; i++) {
+    const a = source[i];
+    const b = source[(i + 1) % source.length];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq <= EPSILON * EPSILON) continue;
+    const splits = [0, 1];
+    for (const vertex of target) {
+      if (pointOnSegment(vertex, a, b)) {
+        const t = ((vertex.x - a.x) * dx + (vertex.y - a.y) * dy) / lengthSq;
+        if (t > EPSILON && t < 1 - EPSILON) splits.push(t);
+      }
+    }
+    splits.sort((u, v) => u - v);
+    for (let k = 1; k < splits.length; k++) {
+      if (splits[k] - splits[k - 1] <= EPSILON) continue;
+      const midT = (splits[k - 1] + splits[k]) / 2;
+      if (pointStrictlyInPolygon({ x: a.x + dx * midT, y: a.y + dy * midT }, target)) return true;
+    }
+  }
+  return false;
+}
+
+function earCentroidShared(source, target) {
+  for (let i = 0; i < source.length; i++) {
+    const prev = source[(i + source.length - 1) % source.length];
+    const curr = source[i];
+    const next = source[(i + 1) % source.length];
+    const centroid = { x: (prev.x + curr.x + next.x) / 3, y: (prev.y + curr.y + next.y) / 3 };
+    if (pointStrictlyInPolygon(centroid, source) && pointStrictlyInPolygon(centroid, target)) return true;
+  }
+  return false;
+}
+
+// Positive-area (strict interior) polygon overlap: ignores zero-area tangent edges and corners.
+export function polygonsOverlapInterior(first, second) {
+  if (!Array.isArray(first) || first.length < 3 || !Array.isArray(second) || second.length < 3) {
+    throw new RangeError("Polygons require at least 3 points.");
+  }
+  const boxA = boundingBox(first);
+  const boxB = boundingBox(second);
+  if (boxA.maxX <= boxB.minX + EPSILON || boxB.maxX <= boxA.minX + EPSILON ||
+      boxA.maxY <= boxB.minY + EPSILON || boxB.maxY <= boxA.minY + EPSILON) {
+    return false;
+  }
+  for (let i = 0; i < first.length; i++) {
+    const a = first[i];
+    const b = first[(i + 1) % first.length];
+    for (let j = 0; j < second.length; j++) {
+      const c = second[j];
+      const d = second[(j + 1) % second.length];
+      if (segmentsProperlyCross(a, b, c, d)) return true;
+    }
+  }
+  for (const point of first) {
+    if (pointStrictlyInPolygon(point, second)) return true;
+  }
+  for (const point of second) {
+    if (pointStrictlyInPolygon(point, first)) return true;
+  }
+  if (edgeMidpointsStrictlyInside(first, second) || edgeMidpointsStrictlyInside(second, first)) {
+    return true;
+  }
+  return earCentroidShared(first, second) || earCentroidShared(second, first);
+}
+
 // Exact simple-polygon overlap test supporting both convex and concave terrain regions.
 export function polygonsIntersect(first, second) {
   if (!Array.isArray(first) || first.length < 3 || !Array.isArray(second) || second.length < 3) {
@@ -230,10 +323,10 @@ function findEarliestContact(start, end, length, width, polygon) {
     if (hull.length < 3) {
       const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
       return sagitta <= EPSILON
-        ? polygonsIntersect(foot0, polygon) || polygonsIntersect(foot1, polygon)
+        ? polygonsOverlapInterior(foot0, polygon) || polygonsOverlapInterior(foot1, polygon)
         : polygonsWithinDistance(foot0, polygon, sagitta) || polygonsWithinDistance(foot1, polygon, sagitta);
     }
-    if (alpha <= EPSILON) return polygonsIntersect(hull, polygon);
+    if (alpha <= EPSILON) return polygonsOverlapInterior(hull, polygon);
     const sagitta = radius * (1 - Math.cos(alpha / 2));
     return polygonsWithinDistance(hull, polygon, sagitta);
   }
@@ -244,11 +337,11 @@ function findEarliestContact(start, end, length, width, polygon) {
     const alpha = deltaRad * span;
     const sagitta = alpha <= EPSILON ? 0 : radius * (1 - Math.cos(alpha / 2));
     if (depth >= 18 || (travel * span <= 1e-4 && sagitta <= 1e-7)) {
-      if (polygonsIntersect(foot0, polygon)) return t0;
+      if (polygonsOverlapInterior(foot0, polygon)) return t0;
       const mid = (t0 + t1) / 2;
       const footMid = counterCorners(interpolatePose(start, end, mid), length, width);
-      if (polygonsIntersect(footMid, polygon)) return mid;
-      if (polygonsIntersect(foot1, polygon)) return t1;
+      if (polygonsOverlapInterior(footMid, polygon)) return mid;
+      if (polygonsOverlapInterior(foot1, polygon)) return t1;
       if (alpha <= EPSILON) return mid;
       return null;
     }
@@ -260,7 +353,7 @@ function findEarliestContact(start, end, length, width, polygon) {
   }
 
   const footStart = counterCorners(start, length, width);
-  if (polygonsIntersect(footStart, polygon)) return 0;
+  if (polygonsOverlapInterior(footStart, polygon)) return 0;
   const footEnd = counterCorners(end, length, width);
   return search(0, 1, footStart, footEnd, 0);
 }
@@ -286,7 +379,7 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     const kind = choice(region.kind, TERRAIN_REGION_KINDS, "terrain region kind");
     const polygon = regionPolygon(region);
 
-    const startHit = polygonsIntersect(footprints[0], polygon);
+    const startHit = polygonsOverlapInterior(footprints[0], polygon);
     const startedInside = startHit;
     let endedInside = startHit;
     let contactAfterStart = false;
@@ -296,7 +389,7 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     let previousHit = startHit;
 
     for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
-      const endHit = polygonsIntersect(footprints[sampleIndex], polygon);
+      const endHit = polygonsOverlapInterior(footprints[sampleIndex], polygon);
       if (endHit) contactAfterStart = true;
       if (sampleIndex === footprints.length - 1) endedInside = endHit;
       if (!previousHit) {
@@ -527,7 +620,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
 
   const obstaclesEntered = contacts.filter(contact => contact.kind === "obstacle" && contact.entered);
   const waterContacts = contacts
-    .filter(contact => contact.kind === "water")
+    .filter(contact => contact.kind === "water" && (contact.entered || contact.contactAfterStart || contact.endedInside))
     .map(contact => ({
       id: contact.id,
       entered: contact.entered,
