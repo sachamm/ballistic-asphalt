@@ -409,18 +409,18 @@ export function detectSweptContact({
   }
 
   // Fallback: if the advancement budget was exhausted before t = 1, resolve the remaining
-  // interval [t, 1] via dense sampling + binary refinement instead of reporting a false miss.
+  // interval (prevT, 1] via dense sampling + binary refinement instead of reporting a false miss.
   if (!reachedEnd) {
-    const remaining = Math.max(0, 1 - t);
+    const remaining = Math.max(0, 1 - prevT);
     const tailSamples = Math.max(
       1,
       Math.ceil((relDist * remaining) / step),
       Math.ceil(((rotA + rotB) * remaining) / 5),
       16
     );
-    let tailPrev = t;
+    let tailPrev = prevT;
     for (let i = 1; i <= tailSamples; i++) {
-      const tailT = i === tailSamples ? 1 : t + (remaining * i) / tailSamples;
+      const tailT = i === tailSamples ? 1 : prevT + (remaining * i) / tailSamples;
       const poseA = interpolatePose(a0.pose, a1.pose, tailT);
       const poseB = interpolatePose(b0.pose, b1.pose, tailT);
       const probe = obbContact(
@@ -462,9 +462,12 @@ export function classifyImpactFace(counterInput, contactPoint, outwardNormal = n
   if (Math.abs(uF) > Math.abs(uR) + 1e-6) return uF >= 0 ? "front" : "rear";
   if (Math.abs(uR) > Math.abs(uF) + 1e-6) return uR >= 0 ? "right" : "left";
 
-  if (outwardNormal) {
-    const nF = dot(outwardNormal, f);
-    const nR = dot(outwardNormal, r);
+  if (outwardNormal !== null && outwardNormal !== undefined) {
+    const normalX = finite(outwardNormal?.x, "Outward normal x");
+    const normalY = finite(outwardNormal?.y, "Outward normal y");
+    const validNormal = { x: normalX, y: normalY };
+    const nF = dot(validNormal, f);
+    const nR = dot(validNormal, r);
     if (Math.abs(nF) >= Math.abs(nR)) return nF >= 0 ? "front" : "rear";
     return nR >= 0 ? "right" : "left";
   }
@@ -587,10 +590,10 @@ export function separateCounters(firstInput, secondInput, { shareA = 0.5, cleara
 
   const distance = contact.penetration + clearance;
   const shareB = 1 - shareA;
-  const dxA = -contact.normal.x * distance * shareA;
-  const dyA = -contact.normal.y * distance * shareA;
-  const dxB = contact.normal.x * distance * shareB;
-  const dyB = contact.normal.y * distance * shareB;
+  const dxA = (-contact.normal.x * distance * shareA) || 0;
+  const dyA = (-contact.normal.y * distance * shareA) || 0;
+  const dxB = (contact.normal.x * distance * shareB) || 0;
+  const dyB = (contact.normal.y * distance * shareB) || 0;
 
   return {
     poseA: { x: first.pose.x + dxA, y: first.pose.y + dyA, rotation: first.pose.rotation },
@@ -657,8 +660,8 @@ export function conformCollisionPoses(firstInput, secondInput, {
     pushed = rammer === "A" ? "B" : "A";
     const ramHeading = rammer === "A" ? classified.travelHeadingA : classified.travelHeadingB;
     pushAxis = forwardVector(ramHeading);
-    const toStruck = rammer === "A" ? sub(poseB, poseA) : sub(poseA, poseB);
-    if (dot(pushAxis, toStruck) < 0) pushAxis = scale(pushAxis, -1);
+    const pushNormal = pushed === "B" ? normal : scale(normal, -1);
+    if (dot(pushAxis, pushNormal) < 0) pushAxis = scale(pushAxis, -1);
 
     const struckPose = pushed === "B" ? second.pose : first.pose;
     const armOffset = sub(classified.contact.contactPoint, struckPose);
@@ -670,17 +673,17 @@ export function conformCollisionPoses(firstInput, secondInput, {
     pushed = rammer === "A" ? "B" : "A";
     const ramHeading = rammer === "A" ? classified.travelHeadingA : classified.travelHeadingB;
     pushAxis = forwardVector(ramHeading);
-    const toStruck = rammer === "A" ? sub(poseB, poseA) : sub(poseA, poseB);
-    if (dot(pushAxis, toStruck) < 0) pushAxis = scale(pushAxis, -1);
+    const pushNormal = pushed === "B" ? normal : scale(normal, -1);
+    if (dot(pushAxis, pushNormal) < 0) pushAxis = scale(pushAxis, -1);
   } else if (collisionType === "head-on") {
     if (postSpeedA > postSpeedB + 1e-6) {
       pushed = "B";
       pushAxis = forwardVector(classified.travelHeadingA);
-      if (dot(pushAxis, sub(poseB, poseA)) < 0) pushAxis = scale(pushAxis, -1);
+      if (dot(pushAxis, normal) < 0) pushAxis = scale(pushAxis, -1);
     } else if (postSpeedB > postSpeedA + 1e-6) {
       pushed = "A";
       pushAxis = forwardVector(classified.travelHeadingB);
-      if (dot(pushAxis, sub(poseA, poseB)) < 0) pushAxis = scale(pushAxis, -1);
+      if (dot(pushAxis, scale(normal, -1)) < 0) pushAxis = scale(pushAxis, -1);
     } else if (pushDistance > 0) {
       pushed = "both";
       pushAxis = { x: normal.x, y: normal.y };

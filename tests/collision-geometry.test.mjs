@@ -539,3 +539,39 @@ test("exact corner contact resolves equal SAT axes and conforming push independe
   approx(conformAB.poseB.x, conformBA.poseA.x, 1e-12);
   approx(conformAB.poseB.y, conformBA.poseA.y, 1e-12);
 });
+
+test("oblique T-bone near front of a longer counter preserves northward pushAxis and CCW yawDirection across clearance/share", () => {
+  const carA = { pose: { x: 1.16, y: -0.035, rotation: 0 }, length: 1, width: 0.5 };
+  const busB = { pose: { x: 0, y: 0, rotation: 46 }, length: 2.1, width: 0.5 };
+
+  const base = conformCollisionPoses(carA, busB, { speedA: 40, speedB: 20, pushDistance: 0.5 });
+  const cleared = conformCollisionPoses(carA, busB, { speedA: 40, speedB: 20, pushDistance: 0.5, clearance: 0.05 });
+  const shiftedShare = conformCollisionPoses(carA, busB, { speedA: 40, speedB: 20, pushDistance: 0.5, shareA: 0, clearance: 0.1 });
+
+  assert.equal(base.type, "t-bone");
+  assert.equal(base.faceA, "front");
+  assert.equal(base.faceB, "right");
+  assert.equal(base.rammer, "A");
+  assert.equal(base.deflection.pushed, "B");
+  approx(base.deflection.axis.x, 0, 1e-12);
+  approx(base.deflection.axis.y, -1, 1e-12);
+  assert.ok(base.poseB.y < -0.4, "struck longer counter must be pushed north, not south");
+  assert.equal(base.deflection.yawDirection, -1);
+  assert.equal(cleared.deflection.yawDirection, -1);
+  assert.equal(shiftedShare.deflection.yawDirection, -1);
+  approx(cleared.deflection.axis.y, -1, 1e-12);
+  approx(shiftedShare.deflection.axis.y, -1, 1e-12);
+  assert.equal(base.contact.overlapping, false);
+  assert.equal(cleared.contact.contact, false);
+  assert.equal(shiftedShare.contact.contact, false);
+
+  // P3 hardening: separateCounters normalizes -0 to +0, and classifyImpactFace validates outwardNormal
+  const zeroShare = separateCounters(
+    { x: 0, y: 0, rotation: 0 },
+    { x: 0, y: -0.8, rotation: 180 },
+    { shareA: 0 }
+  );
+  assert.ok(Object.is(zeroShare.dxA, 0));
+  assert.ok(Object.is(zeroShare.dyA, 0));
+  assert.throws(() => classifyImpactFace({ x: 0, y: 0, rotation: 0 }, { x: 0.25, y: -0.5 }, { x: NaN, y: 0 }), RangeError);
+});
