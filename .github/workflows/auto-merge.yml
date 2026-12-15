@@ -487,6 +487,15 @@ jobs:
                 core.info(`Stopping: integration CI has not passed for ${targetBase}@${sha}.`);
                 return false;
               }
+              async function hasBlockingIntegrationCi(sha) {
+                const targetRuns = (await listRuns(sha)).filter(run =>
+                  isCiWorkflow(run) && run.head_sha === sha && run.head_branch === targetBase &&
+                  ['push', 'workflow_dispatch'].includes(run.event)
+                );
+                if (targetRuns.some(run => run.status !== 'completed' && Number(run.run_attempt || 1) > 1)) return true;
+                const latestCompletedTarget = latestRun(targetRuns.filter(run => run.status === 'completed'));
+                return Boolean(latestCompletedTarget && latestCompletedTarget.conclusion !== 'success');
+              }
               async function getUnresolvedThreadCount(pullNumber) {
                 let unresolved = 0;
                 let cursor = null;
@@ -820,6 +829,7 @@ jobs:
               }
               if (!await hasPassingIntegrationCi(baseSha)) return;
               const merged = [];
+              const landedTipsThisRun = [];
               const inspectForBatch = async (pullNumber, { allowReviewDispatch = false, reviewOnly = false } = {}) => {
                 const pr = await resolvePrWithMergeability(github, { owner, repo, pullNumber, sleepImpl });
                 if (pr.state !== 'open' || pr.draft || pr.base.ref !== targetBase) return null;
@@ -1076,7 +1086,7 @@ jobs:
                     continue;
                   }
                   const ciResult = await getLatestPassingCiRun(pr);
-                  const passingCi = ciResult.run;
+                  let passingCi = ciResult.run;
                   const comments = await getComments();
                   if (hasFailureMarker(comments, headSha)) {
                     core.info(`Skipping PR #${pr.number}: isolated batch CI previously failed for ${headSha} targeting ${targetBase}.`);
@@ -1237,6 +1247,28 @@ jobs:
                     const verified = await verifyExactTestedMergeCommit(passingCi, pr.number, headSha, baseSha);
                     if (verified.status === 'ok') testedTreeInfo = verified;
                   }
+                  let midRunTipBlocked = false;
+                  for (const tip of landedTipsThisRun) {
+                    if (await hasBlockingIntegrationCi(tip)) {
+                      core.info(`Stopping: integration CI failed/cancelled or is rerunning on mid-run tip ${targetBase}@${tip}.`);
+                      midRunTipBlocked = true;
+                      break;
+                    }
+                  }
+                  if (midRunTipBlocked) break;
+                  const refreshedCi = await getLatestPassingCiRun(pr);
+                  if (!refreshedCi.run || refreshedCi.failed) {
+                    core.info(`Skipping PR #${pr.number}: newest '${ciWorkflowName}' run is no longer passing before merge.`);
+                    continue;
+                  }
+                  if (
+                    testedTreeInfo &&
+                    (refreshedCi.run.id !== passingCi.id ||
+                      Number(refreshedCi.run.run_attempt || 1) !== Number(passingCi.run_attempt || 1))
+                  ) {
+                    testedTreeInfo = null;
+                  }
+                  passingCi = refreshedCi.run;
                   if (!await hasPassingIntegrationCi(initialBaseSha, { allowDispatch: false })) {
                     core.info(`Stopping: integration CI on ${targetBase}@${initialBaseSha} is no longer passing before merge.`);
                     break;
@@ -1287,14 +1319,10 @@ jobs:
                     try {
                       const { data: landedCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: mergeSha });
                       const landedParents = (landedCommit.parents || []).map(p => p.sha);
-                      if (landedParents.length >= 1 && landedParents[0] === mergedOnto) {
+                      if (landedParents.length === 2 && landedParents[0] === mergedOnto && landedParents[1] === headSha) {
                         landedParentVerified = true;
                         if (testedTreeInfo) {
-                          if (
-                            landedParents.length === 2 &&
-                            landedParents[1] === headSha &&
-                            landedCommit.tree?.sha === testedTreeInfo.testedTreeSha
-                          ) {
+                          if (landedCommit.tree?.sha === testedTreeInfo.testedTreeSha) {
                             if (github.rest.repos?.createCommitStatus) {
                               try {
                                 await github.rest.repos.createCommitStatus({
@@ -1316,7 +1344,7 @@ jobs:
                           }
                         }
                       } else {
-                        core.warning(`PR #${pr.number} landed onto ${landedParents[0] || 'unknown parent'} instead of expected ${mergedOnto}; stopping merge loop until integration CI validates ${mergeSha}.`);
+                        core.warning(`PR #${pr.number} landed with parents [${landedParents.join(', ')}] instead of expected [${mergedOnto}, ${headSha}]; stopping merge loop until integration CI validates ${mergeSha}.`);
                       }
                     } catch (error) {
                       core.warning(`Could not verify landed parent of ${mergeSha} (${error.message}); stopping merge loop until integration CI validates ${mergeSha}.`);
@@ -1325,6 +1353,7 @@ jobs:
                     core.warning(`git.getCommit unavailable to verify landed parent of ${mergeSha}; stopping merge loop until integration CI validates ${mergeSha}.`);
                   }
                   baseSha = mergeSha;
+                  landedTipsThisRun.push(mergeSha);
                   merged.push(pr.number);
                   try {
                     await github.rest.issues.createComment({
