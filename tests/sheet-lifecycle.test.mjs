@@ -53,12 +53,29 @@ test("scene-target hooks bind once across renders and stop with the sheet",async
   const status={textContent:""},sheet=new BallisticActorSheet();sheet.element={querySelector:selector=>selector==="[data-scene-target]"?select:selector==="[data-scene-target-status]"?status:null};
   try{
     for(let i=0;i<10;i++){sheet._controlListeners?.abort();sheet._controlListeners=new AbortController();sheet._bindSceneTargets({signal:sheet._controlListeners.signal});}
-    assert.equal(sequence,8);assert.equal(registered.size,8);
+    assert.equal(sequence,11);assert.equal(registered.size,11);
     select.value=t.document.uuid;select.dispatchEvent(new Event("change"));assert.deepEqual(calls,[{ids:["target"],options:{mode:"replace"}}]);assert.equal(status.textContent,"Target: Target · Vehicle.");
     let refreshes=0;const refresh=sheet._refreshSceneTargets.bind(sheet);sheet._refreshSceneTargets=()=>{refreshes++;refresh();};
     for(const row of registered.values())if(row.event==="targetToken")row.callback({id:"other"});await Promise.resolve();assert.equal(refreshes,0);
     for(const row of registered.values())if(["sightRefresh","visibilityRefresh"].includes(row.event))row.callback();await Promise.resolve();assert.equal(refreshes,1);
-    sheet.isEditable=false;await sheet.close();assert.equal(registered.size,0);assert.equal(removed.length,8);select.dispatchEvent(new Event("change"));assert.equal(calls.length,1);
+    const emit=async event=>{for(const row of registered.values())if(row.event===event)row.callback();await Promise.resolve();};
+    Object.assign(CONST.TOKEN_DISPLAY_MODES,{CONTROL:10,OWNER:40});
+    for(const [event,mode,property] of [["controlToken",10,"controlled"],["updateActor",40,"isOwner"],["updateUser",40,"isOwner"]]){
+      t.document.displayName=mode;t[property]=true;await emit(event);
+      assert.equal(status.textContent,"Target: Target · Vehicle.");
+      t[property]=false;await emit(event);
+      assert.equal(status.textContent,"Target: Vehicle.");
+      assert.equal(select.options[1].textContent,"Vehicle");
+      assert.equal(select.value,t.document.uuid);
+    }
+    let focused=0;status.focus=()=>{focused++;select.ownerDocument.activeElement=status;};
+    select.ownerDocument.activeElement=select;canvas.ready=false;await emit("canvasTearDown");
+    assert.equal(select.disabled,true);assert.equal(focused,1);assert.equal(select.value,"");
+    assert.equal(status.textContent,"Open a scene to choose a target.");
+    await emit("sightRefresh");assert.equal(focused,1);
+    canvas.ready=true;await emit("canvasReady");assert.equal(select.value,t.document.uuid);
+    assert.equal(select.disabled,false);assert.equal(focused,1);
+    sheet.isEditable=false;await sheet.close();assert.equal(registered.size,0);assert.equal(removed.length,11);select.dispatchEvent(new Event("change"));assert.equal(calls.length,1);
   }finally{globalThis.Hooks=previous.Hooks;globalThis.canvas=previous.canvas;globalThis.CONST=previous.CONST;game.user=previous.user;}
 });
 

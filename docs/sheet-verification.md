@@ -447,6 +447,19 @@ above seven does not establish WCAG AAA conformance.
 
 ## Noncanvas scene targets
 
+### Target refresh regression checks (#36)
+
+The sheet lifecycle test simulates token control, Actor ownership and User
+changes. It checks that restricted names disappear from both the options and
+the selected target announcement without changing the selection. During scene
+teardown the disabled chooser ignores stale targets and moves keyboard focus
+to its status only if the chooser had focus. The scene-target tests cover
+inaccessible stale documents and multiple selections. These checks use Node
+fixtures. Native Foundry focus and screen reader behaviour remain unverified
+for this change.
+
+### Existing workflow and live evidence
+
 Vehicle and character sheets provide a labeled native scene-target selector.
 It changes the user's ordinary Foundry target, shared across their open sheets;
 selection itself sends no gameplay command, rolls no dice and changes no Actor/Item

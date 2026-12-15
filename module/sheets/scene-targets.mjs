@@ -29,7 +29,7 @@ export function sceneTokenCandidates({ready,sceneId,tokens=[],isGM=false,display
 }
 
 export function sceneTargetView(snapshot) {
-  const rows=sceneTokenCandidates(snapshot),targets=[...(snapshot.targeted??[])];
+  const rows=sceneTokenCandidates(snapshot),targets=snapshot.ready?[...(snapshot.targeted??[])]:[];
   let value="",status=snapshot.ready?"No target selected.":"Open a scene to choose a target.";
   const options=[{value:"",label:"No target"}];
   if(targets.length>1){value="multiple";options.push({value,label:"Multiple targets — choose one",disabled:true});status="Multiple map targets are selected. Choose one here to replace them.";}
