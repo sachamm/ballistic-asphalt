@@ -528,7 +528,7 @@ function recordSheet(Base) {
 
     _sceneTargetState() {
       const view=globalThis.canvas,user=globalThis.game?.user;
-      return {ready:Boolean(view?.ready&&view.scene&&view.tokens),sceneId:view?.scene?.id,
+      return {ready:Boolean(view?.ready&&view.scene?.id&&view.tokens),sceneId:view?.scene?.id,
         tokens:view?.tokens?.placeables??[],targeted:[...(user?.targets??[])],isGM:Boolean(user?.isGM),
         displayModes:globalThis.CONST?.TOKEN_DISPLAY_MODES??{}};
     }
@@ -595,6 +595,7 @@ function recordSheet(Base) {
 
     _refreshSceneTargets() {
       const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
+      const focused=select.ownerDocument.activeElement===select;
       const view=sceneTargetView(this._sceneTargetState()),signature=JSON.stringify(view.options.map(({value,label,disabled})=>({value,label,disabled})));
       if(select._baTargetSignature!==signature) {
         const dom=select.ownerDocument;
@@ -604,6 +605,7 @@ function recordSheet(Base) {
       select.disabled=view.disabled;select.value=view.value;
       const status=this.element.querySelector("[data-scene-target-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
+      if(focused&&view.disabled)status?.focus();
     }
 
     _bindSceneTargets(options) {
@@ -619,7 +621,7 @@ function recordSheet(Base) {
         if(this._sceneTargetRefreshQueued)return;this._sceneTargetRefreshQueued=true;
         queueMicrotask(()=>{this._sceneTargetRefreshQueued=false;if(!this._closing&&this.rendered)this._refreshSceneTargets();});
       };
-      this._sceneTargetHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken"].map(event=>[event,Hooks.on(event,schedule)]);
+      this._sceneTargetHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken","updateActor","updateUser"].map(event=>[event,Hooks.on(event,schedule)]);
       this._sceneTargetHooks.push(["targetToken",Hooks.on("targetToken",user=>{if(user.id===game.user.id)schedule();})]);
     }
 

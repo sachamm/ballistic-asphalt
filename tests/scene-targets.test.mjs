@@ -64,3 +64,12 @@ test("a target changed during a save is never silently substituted",()=>{
   const a=token("a"),b=token("b"),state=snapshot([a,b],{targeted:[a]}),intended=requireSceneTarget(state);
   state.targeted=[b];assert.throws(()=>requireSceneTarget(state,intended),/target changed while saving/);assert.equal(requireSceneTarget(snapshot([a,b],{targeted:[a]}),intended),intended);
 });
+
+test("a disabled scene chooser ignores stale single and multiple targets during teardown",()=>{
+  const stale={get document(){throw Error("Target document accessed during teardown");}};
+  for(const targeted of [[stale],[stale,stale]]) {
+    const state=snapshot([],{ready:false,targeted});
+    assert.deepEqual(sceneTargetView(state),sceneTargetView(snapshot([],{ready:false})));
+    assert.throws(()=>chooseSceneTarget("",state,()=>assert.fail()),/Open a scene/);
+  }
+});
