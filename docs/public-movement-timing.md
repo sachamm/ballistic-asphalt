@@ -39,3 +39,45 @@ All eight reference cells met the proposed limit for this component. Stress is
 reported separately. The fixed run order and uncontrolled host load preclude
 attributing timing differences to roles. Native delivery, privacy, other
 operations and the full P0 matrix remain open.
+
+## Isolated Chromium and Node rerun
+
+Use `node scripts/benchmark-public-movement.mjs --chromium` from a clean tree.
+Set `BA_PLAYWRIGHT_MODULE` to an external Playwright package directory and
+`PLAYWRIGHT_BROWSERS_PATH` to the matching installed browser cache. Omit
+`--chromium` to run Node. No Foundry instance or application server is needed.
+
+The script launches a fresh headless Chromium process. Playwright supplies
+the page and allowed tracked modules in memory and aborts unexpected page
+requests. The shared sampler uses the page's own clock and JavaScript engine.
+Each cell receives a fresh serialized fixture and checks the projected result
+against Node outside the timer on every call. The page must be visible at
+cell entry. The viewport is 1280 × 900. This measures browser computation only.
+Roles are synthetic. No DOM presentation, real authentication, Foundry APIs,
+network latency or cold browser startup is measured.
+
+Clean commit `9b57ca3ebf700984767ff6b947885a2a05f4518c` ran on the host and
+Node version above with Playwright 1.65.2 and Chromium 159.0.8154.6. Both
+format-2 JSON files retained identical fixtures and projected results. Fixture
+hashes match the original 12/100 and 48/400 inputs. Recomputing nearest ranks
+from all 6,400 retained observations reproduced every recorded median and p95.
+
+| Engine and fixture | Operation | GM cold | GM warm | Owner cold | Owner warm |
+| --- | --- | --- | --- | --- | --- |
+| Chromium 12/100 | Legality | 2.60 / 2.80 | 2.40 / 2.60 | 2.60 / 2.80 | 2.60 / 2.80 |
+| Chromium 12/100 | Preview | 2.60 / 2.80 | 2.50 / 2.70 | 2.60 / 2.80 | 2.50 / 2.70 |
+| Chromium 48/400 | Legality | 11.00 / 11.40 | 10.90 / 11.20 | 10.80 / 11.30 | 6.40 / 6.80 |
+| Chromium 48/400 | Preview | 6.30 / 6.60 | 6.40 / 10.80 | 10.20 / 10.90 | 6.30 / 6.60 |
+| Node 12/100 | Legality | 1.06 / 1.18 | 1.04 / 1.14 | 1.08 / 1.21 | 1.08 / 1.20 |
+| Node 12/100 | Preview | 1.06 / 1.29 | 1.03 / 1.13 | 1.04 / 1.16 | 1.04 / 1.18 |
+| Node 48/400 | Legality | 4.76 / 8.54 | 8.01 / 8.29 | 4.64 / 4.98 | 4.54 / 4.80 |
+| Node 48/400 | Preview | 4.58 / 4.84 | 4.87 / 8.39 | 8.02 / 8.78 | 4.53 / 8.14 |
+
+All 12/100 cells met the proposed 50 ms p95 component budget. Interpret
+Chromium p50 / p95 in ms with its observed 0.1 ms quantization. The raw files
+remain in the worktree's ignored `dist/benchmarks/` directory.
+
+| File | SHA-256 |
+| --- | --- |
+| `public-movement-chromium-9b57ca3ebf700984767ff6b947885a2a05f4518c-1797394794896.json` | `a103ac345ed011be53d070a1ab0d673fe121f8029eac7ecad7b545be2812f765` |
+| `public-movement-node-9b57ca3ebf700984767ff6b947885a2a05f4518c-1797394818983.json` | `2bbf638ded69369afa4c89065ad289c71ca2e0c712a443b40acd44a116030dd0` |
