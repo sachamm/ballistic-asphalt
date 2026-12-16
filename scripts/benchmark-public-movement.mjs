@@ -1,66 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Isolated public Node experiment. No Foundry lifecycle, document or browser APIs.
+// Public Node and Chromium lab. No Foundry runtime.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 import {cpus,release,totalmem} from "node:os";
-import {performance} from "node:perf_hooks";
+import {createRequire} from "node:module";
+import {readFile} from "node:fs/promises";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
-import {planVehicleMove,MovePlanRejection} from "../module/rules/move-plan.mjs";
+import {measure,publicMovement,samples,warmups} from "../experiments/architecture/public-movement.mjs";
 
-const warmups=20,samples=200,limitMs=50;
+
+const limitMs=50;
 const hash=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const pose=({x,y,rotation})=>({x,y,rotation});
-
-// Audience is supplied by this lab, never taken from the action payload.
-// No private inputs. Only the entitled actor gets a prospective route.
-export function publicMovement({snapshot,payload},operation,audience){
-  if(!["legality","preview"].includes(operation))throw new Error("Unknown operation");
-  if(audience!=="gm"&&audience!=="owner")return {available:false};
-  let plan;
-  try {
-    plan=planVehicleMove(snapshot,payload);
-  } catch(error){
-    if(error instanceof MovePlanRejection)return {available:false,reason:error.code};
-    throw error;
-  }
-  const result={available:true,spent:plan.spent,difficulty:plan.difficulty};
-  if(operation==="preview"){
-    result.destination=pose(plan.preview);
-    result.path=plan.path.map(pose);
-  }
-  return result;
-}
-
-function freeze(value){
-  if(value&&typeof value==="object"){
-    for(const entry of Object.values(value))freeze(entry);
-    Object.freeze(value);
-  }
-  return value;
-}
 export function summarize(values){
   assert.equal(values.length,samples);
-  assert(values.every(value=>Number.isFinite(value)&&value>=0));
+  assert(Array.from(values).every(value=>Number.isFinite(value)&&value>=0));
   const ordered=[...values].sort((a,b)=>a-b);
   const rank=p=>ordered[Math.ceil(p*ordered.length)-1];
   return {p50:rank(.5),p95:rank(.95)};
-}
-
-function measure(fixture,mode,operation,audience,expected){
-  const samplesMilliseconds=[];
-  for(let i=-warmups;i<samples;i++){
-    // No application cache. Exclude cloning and output comparison in both modes.
-    const input=mode==="cold"?structuredClone(fixture):fixture;
-    const start=performance.now();
-    const projection=publicMovement(input,operation,audience);
-    const elapsed=performance.now()-start;
-    assert.deepEqual(projection,expected);
-    if(i>=0)samplesMilliseconds.push(elapsed);
-  }
-  return {operation,audience,mode,samplesMilliseconds,...summarize(samplesMilliseconds)};
 }
 
 const root=fileURLToPath(new URL("../",import.meta.url));
@@ -69,10 +28,10 @@ function cleanHead(){
   assert.equal(git("status","--porcelain"),"","Run on a clean worktree");
   return git("rev-parse","HEAD");
 }
-async function main(){
+async function benchmark(run,environment){
   const commit=cleanHead(),hardware=cpus(),runs=[],fixtures=[];
   for(const counts of [{vehicles:12,hazards:100},{vehicles:48,hazards:400}]){
-    const fixture=freeze(movementFixture(counts)),fixtureSha256=hash(fixture);
+    const fixture=movementFixture(counts),fixtureSha256=hash(fixture);
     const projections={};
     for(const operation of ["legality","preview"]){
       const expected=publicMovement(fixture,operation,"gm");
@@ -80,28 +39,99 @@ async function main(){
       assert.deepEqual(publicMovement(fixture,operation,"observer"),{available:false});
       projections[operation]=expected;
       for(const audience of ["gm","owner"])for(const mode of ["cold","warm"]){
-        const cell=measure(fixture,mode,operation,audience,expected);
-        runs.push({...counts,fixtureSha256,...cell});
+        const cell=await run({fixture,mode,operation,audience,expected});
+        runs.push({...counts,fixtureSha256,...cell,...summarize(cell.samplesMilliseconds)});
       }
     }
+    assert.equal(hash(fixture),fixtureSha256);
     fixtures.push({...counts,fixtureSha256,fixture,projections});
   }
   assert.equal(cleanHead(),commit);
   const measured=runs.filter(run=>run.vehicles===12);
   const withinBudget=measured.length===8&&measured.every(run=>run.p95<=limitMs);
   const result={
-    version:1,commit,node:process.version,platform:process.platform,arch:process.arch,os:release(),
-    cpu:hardware[0].model,logicalCpus:hardware.length,memoryBytes:totalmem(),
-    scope:"Node public synthetic projection only. Excludes input cloning, gathering, rendering and transport.",
+    version:2,...environment,commit,node:process.version,platform:process.platform,arch:process.arch,os:release(),
+    cpu:hardware[0]?.model??"unknown",logicalCpus:hardware.length,memoryBytes:totalmem(),
+    scope:"Isolated public synthetic projection only. Excludes input cloning, gathering, rendering and transport.",
     cache:"No application cache. Cold uses a fresh clone, warm reuses frozen input.",
     warmups,samples,percentiles:"nearest rank",limitMs,withinBudget,fixtures,runs
   };
+  return result;
+}
+
+async function save(result){
+  const {runs,withinBudget,commit,engine}=result;
   const directory=new URL("../dist/benchmarks/",import.meta.url);
   await mkdir(directory,{recursive:true});
-  const file=new URL("public-movement-"+commit+"-"+Date.now()+".json",directory);
+  const file=new URL("public-movement-"+engine+"-"+commit+"-"+Date.now()+".json",directory);
   await writeFile(file,JSON.stringify(result)+"\n");
   console.table(runs.map(({vehicles,audience,operation,mode,p50,p95})=>({vehicles,audience,operation,mode,p50,p95})));
   console.log(fileURLToPath(file),{withinBudget});
   if(!withinBudget)process.exitCode=1;
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main();
+
+// Route an in-memory origin to tracked ES modules only. No listener or live URL.
+export const origin="https://movement.invalid/";
+export function allowedModule(url){
+  if(!url.startsWith(origin))return false;
+  const name=url.slice(origin.length);
+  return name==="experiments/architecture/public-movement.mjs"||
+    /^module\/(rules|data)\/[a-z0-9-]+\.mjs$/.test(name);
+}
+
+async function chromiumBenchmark(){
+  const modulePath=process.env.BA_PLAYWRIGHT_MODULE;
+  if(!modulePath)throw new Error("Set BA_PLAYWRIGHT_MODULE to the local Playwright package directory.");
+  const require=createRequire(import.meta.url);
+  const {chromium}=require(modulePath);
+  const playwright=require(modulePath+"/package.json").version;
+  const modules=new Map();
+  for(const name of git("ls-files","module","experiments/architecture").split(/\r?\n/)){
+    const url=origin+name;
+    if(allowedModule(url))modules.set(url,await readFile(new URL("../"+name,import.meta.url)));
+  }
+  const browser=await chromium.launch({headless:true});
+  try {
+    const viewport={width:1280,height:900};
+    const page=await browser.newPage({viewport,serviceWorkers:"block"});
+    const failures=[];
+    page.on("pageerror",error=>failures.push(error.message));
+    await page.route("**/*",route=>{
+      const url=route.request().url();
+      if(url===origin)return route.fulfill({contentType:"text/html",body:"<!doctype html><title>Movement lab</title>"});
+      if(modules.has(url))return route.fulfill({contentType:"text/javascript",body:modules.get(url)});
+      failures.push(url);
+      return route.abort();
+    });
+    await page.goto(origin);
+    const environment=await page.evaluate(async()=>{
+      const lab=await import("/experiments/architecture/public-movement.mjs");
+      window.measureCell=lab.measure;
+      return {userAgent:navigator.userAgent,viewport:{width:innerWidth,height:innerHeight},visibility:document.visibilityState};
+    });
+    assert.deepEqual(environment.viewport,viewport);
+    assert.equal(environment.visibility,"visible");
+    const result=await benchmark(async input=>{
+      const encoded=JSON.stringify(input);
+      return page.evaluate(json=>{
+        if(document.visibilityState!=="visible")throw new Error("Hidden measurement page");
+        const data=JSON.parse(json);
+        const cell=window.measureCell(data);
+        if(JSON.stringify(data)!==json)throw new Error("Browser input changed");
+        return cell;
+      },encoded);
+    },{engine:"chromium",browser:browser.version(),playwright,...environment});
+    assert.deepEqual(failures,[]);
+    return result;
+  } finally {
+    await browser.close();
+  }
+}
+
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  if(process.argv.length>3||process.argv[2]&&process.argv[2]!=="--chromium")throw new Error("Expected optional --chromium");
+  const head=cleanHead();
+  const result=process.argv[2]?await chromiumBenchmark():await benchmark(measure,{engine:"node"});
+  assert.equal(result.commit,head);
+  await save(result);
+}
