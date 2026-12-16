@@ -35,9 +35,31 @@ The local snapshots are `e1e9212c705f21020ab54396c5344e85c24a46c6` and
 `eb43e9e77aa3d1391fe9e401948418e7b6da4a68`. Compare each against
 `b29c7ca` for the complete review scope. The scores are subjective
 assessments of the integration plan. They grant no runtime, migration,
-source, accessibility, human play or release approval. The proposed
-Combat experiment has not run. The original record below applies only to
-its own snapshots.
+source, accessibility, human play or release approval. At the time of
+that review the Combat experiment had not run. The earlier delivery
+record below applies only to its own snapshots.
+
+## Local evidence since the review
+
+On 2026-12-16 the first straight movement comparison ran in separate
+Foundry 14.371 worlds. See #98 at `89fd87b`, `docs/native-tracker-trial.md`,
+and the isolated #33 probe at `3144346`. Both paths reached the same
+positions after A, A, B. Core cleared both histories on a round change
+and on a normal turn change. A wall shortened a move even though the
+call returned false. Undo left the separate test receipt intact.
+
+**Keep the existing guard.** The next native experiment must distinguish
+a completed move, a partial move and an undo after reconnect without
+restoring allowance twice. Check the saved position against the intended
+move and the unresolved obligation. Keep ambiguous outcomes under GM
+review. Use the same acceptance cases before adopting a native phase
+model or retiring the encounter setting.
+
+The #95 characterization at `b9a2318` exercises four orders and an
+interrupted mutual queue in memory. The #34 report at `ece9572` tracks
+356 candidates, four open obligations and 17 provisional option groups.
+No source decision or independent referee approval follows. Native
+simultaneous settlement, human play and accessibility checks remain open.
 
 ## Earlier delivery plan review
 
