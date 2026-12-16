@@ -107,3 +107,34 @@ remain incomplete. No denominator or playable percentage is available.
 Further admission needs P0, source and referee review, signed contracts and
 separate frozen publication, section, procedure and catalogue baselines.
 No rules, runtime or installation changes are made here.
+
+## Evidence preflight
+
+Run `node scripts/check-classic-register.mjs --evidence <packet.json>` with
+an explicit external metadata packet. The command reads no linked artifacts.
+The [synthetic tests](../tests/classic-evidence.test.mjs) show the version 1
+shape. The only successful status is `metadata-only` with an empty admission
+list. No real signatures, approvals or frozen totals are supplied.
+
+* Use `evidenceScope(register, procedure)` to bind the complete register digest,
+  revision, proposed owner and all of its facets, candidate links and variants.
+  The checker reconciles repository inputs first. It rejects known conflict
+  dependencies and operations relying on unchecked entries. Changes to any
+  register input require a reviewed revision before this check can pass again.
+* Supply a canonical author ID and distinct SHA-256 digests of the target
+  printing record, promised options, rendered source audit, dependency proof,
+  contract, independently derived oracle, harness and scenario selection.
+  The proof must address unresolved and unallocated work outside this graph.
+  Scenarios must account for boundary pairs, failures and interactions.
+* Name the source checker, rules and gaming reviewers and referee using
+  canonical lowercase IDs distinct from the author. Each role supplies a
+  separate signed record digest and the same subject from `evidenceDigest`.
+  The subject covers version, scope, author, artifact digests and role-to-ID
+  assignments in that order using UTF-8 JSON.stringify and SHA-256. Preserve
+  nested key order. A change invalidates the previous subjects.
+
+This check compares metadata only. A digest cannot prove the contents,
+identity, actual independence, timing or authenticity of a review. Inspect
+the originals and signed records independently before considering a future
+admission schema. The discovery revision cannot resolve precedence, establish
+printing equivalence, attest a complete procedure or accept coverage claims.

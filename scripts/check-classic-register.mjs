@@ -225,14 +225,77 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   };
 }
 
+// Metadata preflight only. This revision has no authority to authenticate
+// signatures, approve a procedure or freeze a denominator.
+export function evidenceScope(register, procedure) {
+  const facets = register.facets.filter(f => f.owner === procedure);
+  assert(facets.length, "Unknown procedure");
+  return {
+    registerSha256: hash(JSON.stringify(register)), revision: register.revision,
+    procedure, facets: structuredClone(facets)
+  };
+}
+
+export function evidenceDigest({version, scope, author, artifacts, reviews}) {
+  const reviewers = Object.fromEntries(Object.entries(reviews).map(([role, r]) => [role, r.reviewer]));
+  return hash(JSON.stringify({version, scope, author, artifacts, reviewers}));
+}
+
+export function checkEvidence(data, packet) {
+  const {register} = data;
+  const report = reconcile(data);
+  fields(packet, "version scope author artifacts reviews");
+  assert.equal(packet.version, 1);
+  const {scope, author, artifacts, reviews} = packet;
+  const {procedure} = scope;
+  assert.deepEqual(scope, evidenceScope(register, procedure), "Stale scope or variants");
+  for (const conflict of report.conflicts) {
+    assert(!conflict.blocked.includes(procedure), "Unresolved conflict " + conflict.id);
+  }
+  assert(!register.entries.some(e => !e.checked && e.operations.includes(procedure)),
+    "Unchecked catalogue dependency");
+
+  const identity = id => assert(typeof id === "string" && /^[a-z0-9][a-z0-9._-]*$/.test(id),
+    "Expected canonical reviewer or author ID");
+  identity(author);
+  // A locator or other repository pin cannot stand in for an oracle.
+  const used = new Set([scope.registerSha256, footerDigest, register.externalLedgerSha256,
+    ...Object.values(register.pins), JSON.parse(data.files[paths[0]]).source.sha256]);
+  const checkDigest = digest => {
+    assert(typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest), "Invalid evidence digest");
+    assert(!used.has(digest), "Reused evidence or reference digest");
+    used.add(digest);
+  };
+  fields(artifacts, "printing options sourceAudit dependencyProof contract oracle harness scenarios");
+  for (const digest of Object.values(artifacts)) checkDigest(digest);
+  fields(reviews, "sourceChecker rules gaming referee");
+  const subject = evidenceDigest(packet);
+  used.add(subject);
+  for (const review of Object.values(reviews)) {
+    fields(review, "reviewer subject signedRecord");
+    identity(review.reviewer);
+    assert.notEqual(review.reviewer, author, "Review must be independent of author");
+  }
+  for (const review of Object.values(reviews)) {
+    assert.equal(review.subject, subject, "Stale evidence review");
+    checkDigest(review.signedRecord);
+  }
+  return {procedure, subject, status: "metadata-only", admitted: []};
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const data = await loadRegister();
   const args = process.argv.slice(2);
   assert(!args.length || (args.length === 1 && args[0] === "--pins") ||
+    (args.length === 2 && args[0] === "--evidence" && args[1]) ||
     (args[0] === "--ledger" && args[1] &&
       (args.length === 2 || (args.length === 4 && args[2] === "--footers" && args[3]))),
-    "Expected --pins or --ledger <ledger.json> [--footers <observations.json>]");
+    "Expected --pins, --evidence <packet.json> or --ledger <ledger.json> [--footers <observations.json>]");
   if (args[0] === "--pins") console.log(JSON.stringify(inputPins(data.files), null, 2));
+  else if (args[0] === "--evidence") {
+    const packet = JSON.parse(await readFile(args[1], "utf8"));
+    console.log(JSON.stringify(checkEvidence(data, packet), null, 2));
+  }
   else {
     const report = reconcile(data, args.length ? await readFile(args[1]) : undefined,
       args[3] ? await readFile(args[3]) : undefined);
