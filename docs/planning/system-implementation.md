@@ -26,6 +26,13 @@ The [local verification record](trusted-player-verification.md) identifies
 the tested builds and results for permission changes, movement review and
 the separate manual handoff experiment.
 
+The [recovery and upgrade follow-up](recovery-upgrade-verification.md)
+records the next local builds. On the alpha path, pause for a saved movement
+or phase hold and use **Recovery review**. Run **Saved-data preflight**
+before considering any change of version. Keep older chat receipts and
+an offline backup. The separate sequence and archive experiments remain
+outside the Foundry install. Continue to apply the activation gates below.
+
 | Participant | Supported behavior | Check before shipping the workflow |
 | --- | --- | --- |
 | GM | Manage the encounter, inspect unresolved actions and apply authorized corrections. | Recheck GM authority after an interruption. Keep restricted details out of public summaries. |
