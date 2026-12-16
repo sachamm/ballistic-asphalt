@@ -63,8 +63,8 @@ indices, so all 356, four and 17 respectively have matching locators in this
 comparison. The ledger, discovery revision, conflicts and admission state
 remain unchanged. The check establishes page numbering only.
 
-The profile and equipment pins cover existing alpha definitions. Promised Classic
-options, physical printing, complete allocation and oracle approval remain open.
+The profile and equipment pins cover existing alpha definitions. Option enumeration,
+complete allocation and oracle approval remain open.
 The context comparison checks equality of supplied snapshots only. It neither
 authenticates inputs nor supports conversion. Keep installed definitions,
 options, rulings and profile fixed for comparisons.
@@ -108,6 +108,31 @@ Further admission needs P0, source and referee review, signed contracts and
 separate frozen publication, section, procedure and catalogue baselines.
 No rules, runtime or installation changes are made here.
 
+## PDF target revision 1
+
+Sacha selected the existing 2014 PDF with its applicable corrections and
+all documented options tracked separately. The [target](classic-pdf-target-v1.json)
+pins the PDF, manifest, correction artifact, nine matching item IDs and unchanged
+discovery revision. Both local source files matched their SHA-256 pins at
+selection. The nine corrections are already present. No second application,
+future revision or physical printing equivalence is implied.
+
+Run `node scripts/check-classic-register.mjs --target` to check repository
+metadata and list each candidate's open applicability review. The command
+does not load external originals. Nineteen worksheet records mention options
+outside the general applicability field. Their links form 17 provisional
+review groups because three references concern the same named option.
+These groups are discovery leads. Some references may describe choices within
+a procedure and some may contain multiple options. The other 337 candidates
+lack a group and remain open, as do four unresolved obligations. The worksheet
+does not establish a complete option list, defaults or exclusions. No option
+is enabled by this selection. The runtime profile is unchanged.
+
+The PDF target digest is part of every evidence subject. Earlier packets
+without it cannot be reused. Source review, signed precedence for PDF 15
+and 62, independent referee review and human and assistive technology
+evidence remain open. Scope selection grants no approval.
+
 ## Evidence preflight
 
 Run `node scripts/check-classic-register.mjs --evidence <packet.json>` with
@@ -121,8 +146,8 @@ list. No real signatures, approvals or frozen totals are supplied.
   The checker reconciles repository inputs first. It rejects known conflict
   dependencies and operations relying on unchecked entries. Changes to any
   register input require a reviewed revision before this check can pass again.
-* Supply a canonical author ID and distinct SHA-256 digests of the target
-  printing record, promised options, rendered source audit, dependency proof,
+* Supply a canonical author ID and distinct SHA-256 digests of the selected
+  PDF edition record (the `printing` field), enumerated options, rendered source audit, dependency proof,
   contract, independently derived oracle, harness and scenario selection.
   The proof must address unresolved and unallocated work outside this graph.
   Scenarios must account for boundary pairs, failures and interactions.

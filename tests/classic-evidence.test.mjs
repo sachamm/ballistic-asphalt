@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {checkEvidence, evidenceDigest, evidenceScope, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {checkEvidence, checkTarget, evidenceDigest, evidenceScope, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
 
 const data = await loadRegister();
 const synthetic = name => createHash("sha256").update("synthetic:" + name).digest("hex");
@@ -17,6 +17,40 @@ function fixture(procedure = "allowance") {
   const subject = evidenceDigest(packet);
   for (const review of Object.values(reviews)) review.subject = subject;
   return packet;
+}
+
+test("PDF scope leaves candidate options, evidence and unresolved obligations open", () => {
+  const target = checkTarget(data);
+  const {procedures} = JSON.parse(data.files["docs/classic-procedures.json"]);
+  assert.equal(target.corrections, 9);
+  assert.deepEqual(target.applicability.map(a => a.candidate), procedures.map(p => p.id));
+  assert(target.applicability.every(a => a.status === "open"));
+  // Guard against dropping option references outside the generic field.
+  const mentions = procedures.filter(({applicability, ...other}) =>
+    /\boption(?:s|al|ally)?\b/i.test(JSON.stringify(other)));
+  assert.deepEqual(target.applicability.filter(a => a.group).map(a => a.candidate), mentions.map(p => p.id));
+  assert.equal(mentions.length, 19);
+  assert.equal(new Set(target.applicability.map(a => a.group).filter(Boolean)).size, 17);
+  assert.equal(target.unresolvedObligations.length, 4);
+  assert.deepEqual(target.openGates, ["option-enumeration", "option-applicability", "source-check",
+    "classic.curb-hazard", "independent-referee", "human-review", "assistive-technology"]);
+  assert.deepEqual(target.admitted, []);
+});
+
+for (const [name, mutate, error] of [
+  ["other PDF", t => t.pdfSha256 = synthetic("other"), /Wrong PDF/],
+  ["changed correction", t => t.corrections[0].sha256 = synthetic("new"), /Correction scope/],
+  ["missing correction", t => t.corrections[0].alreadyPresent.pop(), /Correction scope/],
+  ["dropped option", t => t.optionReview.pop(), /target revision/],
+  ["automatic selection", t => t.options = "enabled", /target revision/],
+  ["closed gate", t => t.openGates.pop(), /target revision/],
+  ["implied approval", t => t.approved = true, /target revision/]
+]) {
+  test("reject target with " + name, () => {
+    const stale = structuredClone(data);
+    mutate(stale.target);
+    assert.throws(() => checkEvidence(stale, fixture()), error);
+  });
 }
 
 test("synthetic metadata never admits a procedure or changes the discovery report", () => {
@@ -54,6 +88,9 @@ for (const role of ["sourceChecker", "rules", "gaming", "referee"]) {
 
 for (const [name, mutate, error] of [
   ["revision", p => p.scope.revision++, /Stale scope/],
+  ["missing PDF target", p => delete p.scope.targetSha256, /Stale scope/],
+  ["target as oracle", p => p.artifacts.oracle = p.scope.targetSha256, /Reused/],
+  ["correction as oracle", p => p.artifacts.oracle = data.target.corrections[0].sha256, /Reused/],
   ["register", p => p.scope.registerSha256 = synthetic("old"), /Stale scope/],
   ["helper credit", p => p.scope.procedure = "distance", /Unknown procedure/],
   ["facet removed", p => p.scope.facets.pop(), /Stale scope/],

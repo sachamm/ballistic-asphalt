@@ -19,7 +19,8 @@ const hash = data => createHash("sha256").update(data).digest("hex");
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 export async function loadRegister() {
   const files = Object.fromEntries(await Promise.all(paths.map(async path => [path, await read(path)])));
-  return {register: JSON.parse(await read("docs/classic-register-v2.json")), files};
+  const target = JSON.parse(await read("docs/classic-pdf-target-v1.json"));
+  return {register: JSON.parse(await read("docs/classic-register-v2.json")), files, target};
 }
 
 function index(rows) {
@@ -225,13 +226,44 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   };
 }
 
+const targetDigest = "94ec2eeec1220d5a2862dcc079f7b31ea438f9eaf6b1d3a7190b0eb7f4aa6847";
+
+export function checkTarget(data) {
+  const {target, register, files} = data;
+  const report = reconcile(data);
+  const manifest = JSON.parse(files[paths[0]]);
+  const inventory = JSON.parse(files[paths[1]]);
+  assert.equal(target.registerSha256, hash(JSON.stringify(register)), "Wrong discovery revision");
+  assert.equal(target.manifestSha256, register.pins[paths[0]], "Wrong manifest");
+  assert.equal(target.publication, manifest.source.id);
+  assert.equal(target.pdfSha256, manifest.source.sha256, "Wrong PDF");
+  assert.deepEqual(target.corrections, manifest.errataSources.map(({id, sha256, items}) => ({
+    id, sha256, alreadyPresent:items.filter(item => item.status === "selected-pdf-already-matches")
+      .map(item => item.id)
+  })), "Correction scope changed");
+  assert.equal(hash(JSON.stringify(target)), targetDigest, "PDF target revision changed");
+
+  // The worksheet has no complete option IDs. Keep an open review per
+  // candidate even where the only evidence is a generic applicability field.
+  const groups = new Map(target.optionReview.map(row => [row.candidate, row.group]));
+  const applicability = inventory.procedures.map(({id, applicability}) => {
+    assert(applicability.options?.trim(), "Missing applicability for " + id);
+    return {candidate:id, group:groups.get(id) ?? null, status:"open"};
+  });
+  return {
+    id:target.id, targetSha256:targetDigest, corrections:report.counts.matchingCorrections,
+    applicability, unresolvedObligations:report.open, openGates:target.openGates,
+    conflicts:report.conflicts, admitted:[]
+  };
+}
+
 // Metadata preflight only. This revision has no authority to authenticate
 // signatures, approve a procedure or freeze a denominator.
 export function evidenceScope(register, procedure) {
   const facets = register.facets.filter(f => f.owner === procedure);
   assert(facets.length, "Unknown procedure");
   return {
-    registerSha256: hash(JSON.stringify(register)), revision: register.revision,
+    targetSha256:targetDigest, registerSha256: hash(JSON.stringify(register)), revision: register.revision,
     procedure, facets: structuredClone(facets)
   };
 }
@@ -243,7 +275,7 @@ export function evidenceDigest({version, scope, author, artifacts, reviews}) {
 
 export function checkEvidence(data, packet) {
   const {register} = data;
-  const report = reconcile(data);
+  const report = checkTarget(data);
   fields(packet, "version scope author artifacts reviews");
   assert.equal(packet.version, 1);
   const {scope, author, artifacts, reviews} = packet;
@@ -259,7 +291,8 @@ export function checkEvidence(data, packet) {
     "Expected canonical reviewer or author ID");
   identity(author);
   // A locator or other repository pin cannot stand in for an oracle.
-  const used = new Set([scope.registerSha256, footerDigest, register.externalLedgerSha256,
+  const used = new Set([targetDigest, ...data.target.corrections.map(c => c.sha256),
+    scope.registerSha256, footerDigest, register.externalLedgerSha256,
     ...Object.values(register.pins), JSON.parse(data.files[paths[0]]).source.sha256]);
   const checkDigest = digest => {
     assert(typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest), "Invalid evidence digest");
@@ -286,12 +319,13 @@ export function checkEvidence(data, packet) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const data = await loadRegister();
   const args = process.argv.slice(2);
-  assert(!args.length || (args.length === 1 && args[0] === "--pins") ||
+  assert(!args.length || (args.length === 1 && ["--pins", "--target"].includes(args[0])) ||
     (args.length === 2 && args[0] === "--evidence" && args[1]) ||
     (args[0] === "--ledger" && args[1] &&
       (args.length === 2 || (args.length === 4 && args[2] === "--footers" && args[3]))),
-    "Expected --pins, --evidence <packet.json> or --ledger <ledger.json> [--footers <observations.json>]");
+    "Expected --pins, --target, --evidence <packet.json> or --ledger <ledger.json> [--footers <observations.json>]");
   if (args[0] === "--pins") console.log(JSON.stringify(inputPins(data.files), null, 2));
+  else if (args[0] === "--target") console.log(JSON.stringify(checkTarget(data), null, 2));
   else if (args[0] === "--evidence") {
     const packet = JSON.parse(await readFile(args[1], "utf8"));
     console.log(JSON.stringify(checkEvidence(data, packet), null, 2));
