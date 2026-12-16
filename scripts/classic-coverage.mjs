@@ -64,8 +64,8 @@ export function coverage(data) {
       impact:impact(register, checked.conflicts, ownersFor([id]))
     };
   });
-  const obligations = openObligations.map(({id, kind, source, status, affectedCandidateIds, limits}) => ({
-    id, kind, source, status, affectedCandidateIds, limits, pilot:pilotLinks(id), optionReview:openReview(),
+  const obligations = openObligations.map(({id, kind, source, status, affectedCandidateIds, limits, review}) => ({
+    id, kind, source, status, affectedCandidateIds, limits, review, pilot:pilotLinks(id), optionReview:openReview(),
     // Affected candidates give review leads only. Never assign their owners to this obligation.
     affectedCandidateImpact:impact(register, checked.conflicts, ownersFor(affectedCandidateIds))
   }));
@@ -131,10 +131,76 @@ export function focus(report, requested) {
   };
 }
 
+export function markdown({summary, obligations, graph, facets, options, sourceConflicts}) {
+  const {counts, gaps} = summary;
+  const list = values => values.join(", ") || "—";
+  return [
+    "# Classic discovery gaps",
+    "",
+    `**${summary.target}** · ${counts.pdfIndices} PDF indices · ${counts.matchingCorrections} corrections already present`,
+    "",
+    "These counts describe worksheet records. No procedure is admitted. There is no frozen total or conformance percentage.",
+    "",
+    "## Allocation and evidence",
+    "",
+    `Of ${counts.candidates} candidates, ${gaps.unallocated} lack proposed owners and ${counts.partiallyMapped} have partial implementation mappings. These categories overlap.`,
+    `Behavioral evidence lists are empty for ${gaps.withoutBehavioralEvidence} candidates and workflow evidence lists for ${gaps.withoutWorkflowEvidence}. Existing evidence has limited scope.`,
+    "",
+    "| Worksheet scope | Candidates | Partial | No owner | No option lead |",
+    "| --- | ---: | ---: | ---: | ---: |",
+    ...summary.sections.map(s => `| ${s.scopeId} | ${s.candidates} | ${s.partial} | ${s.unallocated} | ${s.withoutOptionLead} |`),
+    "",
+    "## Open obligations",
+    "",
+    "| Obligation | Kind | PDF | Affected candidates |",
+    "| --- | --- | --- | --- |",
+    ...obligations.map(o => `| ${o.id} | ${o.kind} | ${list(o.source.pdfPages)} | ${list(o.affectedCandidateIds)} |`),
+    "",
+    "### Pilot facets awaiting allocation",
+    "",
+    list(summary.unallocatedPilot),
+    "",
+    "## Option and family applicability",
+    "",
+    `All candidate family targets and all candidate and obligation option reviews remain open. ${gaps.withoutOptionLead} candidates have no option lead.`,
+    `Review enumeration, applicability and evidence separately for ${summary.provisionalGroups} provisional groups and ${summary.optionLinks} links. No defaults are established.`,
+    "",
+    "| Provisional group | Candidate IDs |",
+    "| --- | --- |",
+    ...options.map(o => `| ${o.group} | ${list(o.links.map(l => l.candidate))} |`),
+    "",
+    "## Change impact",
+    "",
+    `The graph covers ${summary.proposedProcedures} proposals. Recheck each changed owner and both columns of additional procedures. A dash means no recorded path. ${summary.untypedReferences} worksheet links remain untyped, so impact is incomplete.`,
+    "",
+    "| Proposed owner | Downstream via prerequisites | Additional via interactions |",
+    "| --- | --- | --- |",
+    ...graph.map(n => `| ${n.id} | ${list(n.impact.downstream)} | ${list(n.impact.viaInteractions)} |`),
+    "",
+    ...sourceConflicts.map(c => {
+      const conflict = summary.conflicts.find(r => r.id === c.id);
+      return `**${c.id}** awaits a signed ruling on PDF pages ${list(c.candidates.map(r => r.pdfPage))}. Blocked owners include ${list(conflict.blocked)}.`;
+    }),
+    "",
+    `Catalogue checks remain open for ${list(gaps.uncheckedEntries)}. Review ${summary.proposedVariants} proposed variants separately from options.`,
+    "",
+    "| Owner | Facet | Candidates | Variants awaiting review |",
+    "| --- | --- | --- | --- |",
+    ...facets.map(f => `| ${f.owner} | ${f.id} | ${list(f.candidates)} | ${list(ids(f.variants))} |`),
+    "",
+    "## Remaining gates",
+    "",
+    list(summary.openGates),
+    "",
+    "Independent source and oracle evidence, human review and NVDA testing remain outstanding."
+  ].join("\n");
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const report = coverage(await loadRegister());
-  const view = !args.length ? report.summary :
+  const view = args.length === 1 && args[0] === "--markdown" ? markdown(report) :
+    !args.length ? report.summary :
     args.length === 1 && args[0] === "--all" ? report : focus(report, args);
-  console.log(JSON.stringify(view, null, 2));
+  console.log(typeof view === "string" ? view : JSON.stringify(view, null, 2));
 }

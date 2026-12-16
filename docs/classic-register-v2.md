@@ -172,12 +172,15 @@ are needed. Keep the output outside Git.
 
 ```sh
 node scripts/classic-coverage.mjs
+node scripts/classic-coverage.mjs --markdown
 node scripts/classic-coverage.mjs --all
 node scripts/classic-coverage.mjs movement.phase-order movement.phase-distance movement.reverse-eligibility
 node scripts/classic-coverage.mjs combat.phase-fire-declaration damage.record-resources
 node scripts/classic-coverage.mjs character.temporary-effects
 ```
 
+Use `--markdown` alone for a compact, whole-register report on standard output.
+JSON includes the bounded review record and limits for each obligation.
 The summary always covers the whole worksheet. Its section counts describe
 discovery gaps. A partial mapping can also lack an owner. Missing evidence
 counts refer to empty worksheet lists, and existing evidence keeps its

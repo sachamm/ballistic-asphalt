@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
-import {coverage, focus} from "../scripts/classic-coverage.mjs";
+import {coverage, focus, markdown} from "../scripts/classic-coverage.mjs";
 
 const data = await loadRegister();
 const report = coverage(data);
@@ -14,6 +14,10 @@ test("discovery preserves all worksheet and pilot gaps without procedure credit"
   const {summary, candidates, obligations, pilot} = report;
   assert.deepEqual(ids(candidates), ids(worksheet.procedures));
   assert.deepEqual(ids(obligations), ids(worksheet.openObligations));
+  for (const [i, row] of obligations.entries()) {
+    assert.deepEqual(row.review, worksheet.openObligations[i].review);
+    assert.equal(row.limits, worksheet.openObligations[i].limits);
+  }
   assert.deepEqual(ids(candidates.filter(c => !c.facetIds.length)), baseline.outsideSlice);
   assert.deepEqual(summary.unallocatedPilot, baseline.unresolvedPilot);
   assert.equal(pilot.length, 17);
@@ -104,4 +108,19 @@ test("refuse incomplete queries and changed inputs before reporting", () => {
   const concealed = structuredClone(data);
   concealed.register.facets[0].variants.pop();
   assert.throws(() => coverage(concealed), /Discovery revision/);
+});
+
+test("Markdown summarizes discovery and names outstanding work without conformance credit", () => {
+  const output = markdown(report);
+  assert.match(output, /No procedure is admitted/);
+  assert.match(output, /337 candidates have no option lead/);
+  assert.match(output, /1345 worksheet links remain untyped/);
+  assert.match(output, /PDF pages 15, 62/);
+  assert.match(output, /allowance \| contact-control, contact-followup, curb-contact \| classify-hazard, phase-order/);
+  assert.doesNotMatch(output, /%|undefined/);
+  for (const row of report.obligations) assert(output.includes(row.id));
+  for (const row of report.options) {
+    assert(output.includes("| " + row.group + " | " + row.links.map(l => l.candidate).join(", ") + " |"));
+  }
+  for (const row of report.facets) assert(output.includes("| " + row.owner + " | " + row.id + " |"));
 });
