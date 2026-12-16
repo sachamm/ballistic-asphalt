@@ -3,10 +3,10 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
-import {mkdir,writeFile} from "node:fs/promises";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {cpus,release,totalmem} from "node:os";
 import {createRequire} from "node:module";
-import {readFile} from "node:fs/promises";
+import {join,resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
 import {measure,publicMovement,samples,warmups} from "../experiments/architecture/public-movement.mjs";
@@ -80,11 +80,12 @@ export function allowedModule(url){
 }
 
 async function chromiumBenchmark(){
-  const modulePath=process.env.BA_PLAYWRIGHT_MODULE;
-  if(!modulePath)throw new Error("Set BA_PLAYWRIGHT_MODULE to the local Playwright package directory.");
+  const supplied=process.env.BA_PLAYWRIGHT_MODULE;
+  if(!supplied)throw new Error("Set BA_PLAYWRIGHT_MODULE to the local Playwright package directory.");
+  const modulePath=resolve(supplied);
   const require=createRequire(import.meta.url);
   const {chromium}=require(modulePath);
-  const playwright=require(modulePath+"/package.json").version;
+  const playwright=require(join(modulePath,"package.json")).version;
   const modules=new Map();
   for(const name of git("ls-files","module","experiments/architecture").split(/\r?\n/)){
     const url=origin+name;
@@ -98,7 +99,7 @@ async function chromiumBenchmark(){
     page.on("pageerror",error=>failures.push(error.message));
     await page.route("**/*",route=>{
       const url=route.request().url();
-      if(url===origin)return route.fulfill({contentType:"text/html",body:"<!doctype html><title>Movement lab</title>"});
+      if(url===origin)return route.fulfill({contentType:"text/html",body:"<!doctype html><title>Movement lab</title><link rel='icon' href='data:,'>"});
       if(modules.has(url))return route.fulfill({contentType:"text/javascript",body:modules.get(url)});
       failures.push(url);
       return route.abort();
