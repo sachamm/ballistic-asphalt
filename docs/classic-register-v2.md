@@ -163,3 +163,55 @@ identity, actual independence, timing or authenticity of a review. Inspect
 the originals and signed records independently before considering a future
 admission schema. The discovery revision cannot resolve precedence, establish
 printing equivalence, attest a complete procedure or accept coverage claims.
+
+## Coverage and change review
+
+Run these read-only reports from the repository root. Each invocation checks
+the PDF target and register pins before producing JSON. No external inputs
+are needed. Keep the output outside Git.
+
+```sh
+node scripts/classic-coverage.mjs
+node scripts/classic-coverage.mjs --all
+node scripts/classic-coverage.mjs movement.phase-order movement.phase-distance movement.reverse-eligibility
+node scripts/classic-coverage.mjs combat.phase-fire-declaration damage.record-resources
+node scripts/classic-coverage.mjs character.temporary-effects
+```
+
+The summary always covers the whole worksheet. Its section counts describe
+discovery gaps. A partial mapping can also lack an owner. Missing evidence
+counts refer to empty worksheet lists, and existing evidence keeps its
+original limits. There are no frozen totals. The full view includes all
+356 candidates, four obligations, 17 pilot facets, the proposed graph,
+source conflict, correction IDs and unchecked catalogue entry. Named
+queries select candidate and obligation rows in worksheet order. They
+include the graph and facets reachable for recheck. Select additional
+IDs explicitly to see their worksheet rows. Co-selection adds no edge.
+
+* For movement, compare the two proposed facets on phase order. A change
+  to distance reaches downstream consumers and also reaches phase order
+  through interaction. Recheck the curb conflict in that review. Movement
+  itself has no signed clearance. Only the four listed owners are known
+  blocked by the two competing readings on PDF 15 and 62.
+* For simultaneous resolution, inspect the declaration's open option lead,
+  questions and resource link. The worksheet supplies no proposed owner
+  here. Keep the baseline separate from each eventual option run. Neither
+  the trusted-player assumption nor an alpha result settles these questions.
+* Each graph node lists its prerequisites, direct consumers and declared
+  interactions. Impact starts at proposed owners, follows consumers, then
+  reports additional reach through any bidirectional interaction and its
+  consequences. Recheck the whole union. The 1,345 directed worksheet
+  references remain untyped in both lookup directions. Review them and
+  unknown dependencies separately. An empty result gives no independence
+  guarantee. An obligation may identify affected candidates without
+  acquiring their owners.
+* The provisional option catalogue keeps enumeration, applicability and
+  evidence open by group, with separate reviews for each candidate link.
+  The 24 proposed facet variants are scoped by facet ID. They do not
+  establish 24 options. All candidate and obligation option reviews stay
+  open, including those without leads. Family targets are questions only.
+  Catalogue operations retain separate checks.
+
+Run `node --test tests/classic-coverage.test.mjs` for reconciliation and
+rejection cases. The reports do not sign contracts or establish source,
+independent oracle, workflow, human or NVDA acceptance.
