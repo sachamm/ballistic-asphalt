@@ -60,10 +60,13 @@ a separately reviewed schema, loader, fixture corpus and reproducible diff.
    completeness, signs, units, fractions, exceptions and table alignment. Record
    authority, retrieval date, affected printing, competing readings and precedence.
    OCR, previews, missing text and later reprints cannot resolve a conflict.
-2. Give each obligation a stable ID, locators, one accountable canonical owner
-   (procedure, supporting fact or catalogue entry), variants, consumer links and
-   a review disposition. Preserve many-to-many candidate/facet links and split,
-   alias and supersession history. Allocate every fact, including automatic stages.
+2. Give each obligation a stable ID, locators, variants, consumers and review
+   disposition. Every operational facet, supporting calculation and automatic
+   stage must resolve to exactly one canonical owning procedure, with links to
+   other consumers. A pure catalogue value belongs to its entry. Checking the
+   value never satisfies use, installation or replenishment. Reject a checked
+   entry with orphaned use and reject standalone procedure credit for helpers.
+   Preserve many-to-many candidate/facet links and split, alias and supersession history.
    A duplicate needs independently verified equivalence of eligibility, timing,
    restrictions, choices and outcomes. An exclusion needs a checked reason.
    Unresolved items remain visible and block dependent admission.
@@ -124,6 +127,14 @@ and locale changes through one integration change per contract revision.
 | UX · `module/sheets` · `projectAction` | Prepare role-filtered DTOs before serialization with stable control keys, legal choices, known consequences, reason codes, field associations, next actor and status. Preview and submission use the same planner. | A hidden dependency would leak through a choice, reason, path, count or report. Withhold the action or route to an authorized decision without disclosing the cause. |
 | Data · `module/data-models` | Separate persisted facts from derived totals. Make schema, command, equipment, semantic profile, encodings and replay versions explicit. Route all mutations through owned Foundry document APIs. | Unknown semantics, mixed profiles, incompatible families or unresolved historical actions. Preserve original bytes/values for review and export. |
 
+**Admission boundary.** Both old and new handlers reject mixed flags and refuse
+the other mode. Require a single canonical root and native initiator. Register
+in-flight work synchronously before queueing or hashing. Validate size, depth,
+shape and types before copying or hashing. Accept only bounded inert data, rejecting
+accessors, sparse arrays, ambiguous keys and lossy encodings. Compare canonical
+bytes as well as digests. Test flag edits after enqueue, mutation during hashing,
+duplicate listeners, changed world and a drain while digest calculation is pending.
+
 **Numbers and order.** Keep a versioned registry of bounds, units, intermediate
 precision, rule-specific rounding points and canonical encodings. Use bounded safe
 integers or reduced rationals with checked arithmetic and lossless serialization.
@@ -171,13 +182,47 @@ the resolver owns the intent. An open question suspends dependent work and ident
 the decision owner. Revalidate that owner's answer under the same action and step,
 deduplicate it and persist it once. Treat stale or conflicting answers as conflicts.
 
+**Find the request again.** Reserve an authoritative, non-secret handle for each
+attempt before sending executable intent. Use a stable obligation key (turn or
+work step, subject and entitlement instance) and one serialized claim per obligation.
+A lost reservation reply cannot authorize execution. The resolver must reject late
+submissions to retired reservations. Across tabs and reconnect, query all open
+obligations by authorized subject before enabling controls. A newer success cannot
+hide an older unknown outcome. If discovery fails, keep equivalent submissions
+locked across IDs and clients. Offer “Inspect status” and “Ask GM”. Closing a sheet
+does not cancel a request. Test loss of the first reply, another tab, out-of-order
+results, missing Chat and revoked permission. Suppress inaccessible details.
+
 | Durable boundary | Required action | What the user may do |
 | --- | --- | --- |
-| Before execution | Confirm one resolver, capacity, permission, context and the full dependency set. Persist immutable intent and expected prior values. | A proven rejection before gameplay writes is blocked. Show the reason and allow a corrected new request only once the old identity is terminal and no uncertainty remains. |
+| Before execution | Confirm one resolver, capacity, permission, context and the full dependency set. Persist immutable intent and expected prior values. | Only a proven rejection before any possible draw or gameplay write can release a corrected request. Mark it blocked, explain the reason and retire the old identity first. |
 | Running | Reserve each named conditional roll and domain before drawing. Record its actual result before continuing. Seal the ordered transcript, decisions, absolute writes and intended identities before the first dependent mutation. | Inspect progress. A missing result after a possible draw requires recovery. Never reroll or improvise a result. |
 | Applying | Recheck the acknowledged prefix and untouched suffix, advancing preconditions only for verified own effects. Pair receipt and target patch where supported, read back both and checkpoint. Track stable create markers and retained delete tombstones. | Inspection only. A missing reply, canceled hook, partial batch, conflicting edit or uncertain identity pauses all affected writers and phase advancement. |
 | Complete | Verify all effects and final state, then persist the result. A declaration receipt means queued. A separate phase action freezes the complete simultaneous batch, applies its effects and advances only after settlement. | Retrieve the authorized result after reload. Show what remains due. Never suppress an already entitled declaration because a participant is disabled during settlement. |
 | Recovery required | Pause, drain, reload and compare intent, transcript, receipts and actual documents. Continue only a proven unapplied suffix under the same identity after explicit reconciliation and fresh validation. | Show the GM exact known effects and unresolved differences. Record any authorized correction separately with a reason and evidence. Ambiguity stays blocked. |
+
+**A draw commits the decision.** Change a dependency after a known draw but
+before the first gameplay write. Expect zero gameplay effects, a retained transcript
+and a recovery stop under the recorded semantics. An authorized adjudication must
+account for that draw. Never release a fresh ID to redraw the same decision.
+A proven pre-write conflict always leaves game state untouched. Uncertainty takes
+precedence over a blocked label, even when saving the pause itself fails.
+
+**Identity and replay.** Version and length-delimit the full key including world,
+authority incarnation, encounter or explicit non-encounter workspace, requester and
+action ID. Bind every receipt, tombstone and archive entry to that key, immutable
+plan bytes via a verified reference, effect ordinal and exact target. Reject changed
+payloads, stale markers and wrong targets. Exercise two users and two encounters
+reusing a raw ID against the same record.
+
+Require one contiguous global prefix of effects with exactly one valid marker per
+acknowledged step. Compare each target with its **latest** acknowledged value or
+initial state if untouched. For writes A₁, B₁, A₂, test all four prefix lengths
+including empty. Missing, duplicate, foreign, out-of-order or unverifiable evidence
+stops recovery. Matching values alone prove nothing. Recheck history and state
+after inspection and before resuming. Restart after a failed status save with zero
+automatic gameplay writes. Use the [inspection experiment](../replay-state-inspection.md)
+as a test seed, with stricter identity rules.
 
 **No automatic takeover.** Start closed on reload. Stop old sessions and prove every
 outstanding operation drained or incapable of arriving, then reload authoritative
@@ -204,13 +249,18 @@ delayed prior writes, player reconnect, changed ownership, replacement/deletion,
 missing journal, stale obstacles and reload during a conditional roll. Repeat for
 the move, queued mutual effects, Item plus crew, resources, fire, hazards, collisions,
 campaign settlements and phase transitions as each enters scope. Inspect both clients
-and cold persisted state. **Pass only one intended effect per identity or a visible,
-durable stop with no unsafe retry.** Demonstrate normal completion and recovery of
+and cold persisted state. **Pass only the full ordered result with each action step
+applied once, or a durable, visible stop with no unsafe retry.** Demonstrate normal completion and recovery of
 known prefixes as well. A resolver that blocks every action fails.
 
 ## 5. Play the first encounter without the canvas
 
-Use an original two-car practice encounter. The cockpit always exposes the next
+Use an original two-car practice encounter. At P3 admit only fully routed pilot
+capabilities. Keep unimplemented variants owed through P4/P5. Freeze a legal
+GM/player fixture with two authenticated clients, both participants' obligations,
+the decision owners and the independent referee's transcript. Use recorded draws
+that yield a nonempty mutual batch for the failure drill. Include linked and
+interruption variants when applicable. The cockpit always exposes the next
 obligation, who can act, why a choice is unavailable, and how to inspect the last
 result. The GM sees blockers and reconciliation controls. Observers get permitted
 read-only information outside disabled controls.
@@ -222,19 +272,34 @@ read-only information outside disabled controls.
    known hazards and consequences. Cancel once. Preview again, change an obstacle
    remotely, reject the stale choice and explain how to refresh. Commit a fresh
    move once. A saved note may survive a rejected action, so report the two separately.
-3. **Declare.** Expose only authorized participants, targets, parts and options.
+3. **Declare.** Follow the referee's order, completing both participants' due
+   movement and choices before declaring in this fixture. Reject an early advance.
+   Expose only authorized participants, targets, parts and options.
    Show costs, modifiers, choices and timing. Switch guided/compact views during
    selection and while pending. Preserve the draft, focus, status and valid choices.
    Show the two accepted declarations separately from their pending consequences.
-4. **Resolve.** Interrupt the phase after the first persisted effect. Show both
+4. **Resolve.** Check again for any outstanding obligations and resolve them
+   in legal order before settlement. Fork identical fixtures. Run one
+   uninterrupted and interrupt the other after the first persisted effect. Show both
    players the pause without private detail. Reconcile as GM, reconnect both
    clients, inspect the phase ledger, totals and next obligation. Repeat with a
-   failed authority transfer. End only when pending work is accounted for.
+   failed authority transfer. Compare both runs through the next phase, a turn
+   boundary, end and reopen. End only when pending work is accounted for.
 5. **Continue.** Reopen saved records. Clearly separate campaign work and its
    resource/time consequences from sandbox rebuild and refill. Use real permissions
    throughout. Repeat the journey with a nonvisual selector for every map operation,
    including ground points when supported. Compare exact legal choices, effects,
    disclosures and timing between paths.
+
+Separately play to a predeclared objective with normal dice. Retain misses and empty
+batches. Never use a bonus, waiver or forced result to manufacture the interruption.
+Freeze one first attempt per participant per task for each scored round. Keep mode
+repeats, scripted faults and extra drills separate. Skipped tasks cannot earn a
+pass. An unavailable required workflow leaves the suite incomplete.
+
+For GM corrections show an authorized before/after preview, affected records,
+consequences and reason. Require deliberate confirmation and revalidation.
+Cancel before submission without writing or rolling.
 
 **Presentation contract.** Use semantic ApplicationV2 parts, native controls,
 headings, labels, fieldsets, table headers, scoped theme tokens in `styles`,
@@ -251,8 +316,13 @@ Never retain inaccessible content in restored drafts or announcements.
 **Falsify the render choice.** Open two sheets. Alternate five partial and five full
 renders, deliver old preparation last, revoke ownership during a held save, switch
 scenes, then close while a preview resolves. Expect unique IDs, zero late DOM or
-focus changes, zero unauthorized requests and one dispatch and announcement per
-actual transition. Unsubscribe on close. Recheck the [#93 chooser behavior](../sheet-verification.md)
+focus changes and zero unauthorized requests. A newer focus choice, even in a
+different sheet, always wins. Dispatch once per accepted submit gesture and never
+from a render or remote update. Deduplicate live output across open views. Announce
+each meaningful authorized change once in the active client. Test pending →
+running → complete with duplicate callbacks and a permission change. Keep current
+status readable but silence rerenders, stale responses and reconnect history.
+Check actual NVDA speech. Unsubscribe on close. Recheck the [#93 chooser behavior](../sheet-verification.md)
 in a real client with Tab and a screen reader. Compare full versus targeted render
 against the same tests before selecting the simpler passing path.
 
@@ -311,6 +381,17 @@ with no unresolved work. Freeze mode per encounter. Never fall through to the
 legacy path on error. Before any new-format write a failed rehearsal can leave the
 old system untouched. After mutation, pause and reconcile or restore a verified
 backup, never toggle semantics under saved work.
+
+**History continuity.** A backup can be internally consistent but old. Keep a
+durable, non-reusable authority incarnation. Require an independently retained
+continuity checkpoint outside the rollback domain to continue a history after
+restart or replacement. Otherwise keep admission closed, drain and exclude old
+writers, reconcile missing and outstanding work against independent evidence and
+issue a fresh namespace before any resumed service. Require every client to rejoin
+and reject all old requests. A fresh namespace alone cannot resolve lost effects.
+If proof fails, remain paused. Test an old backup plus a delayed post-backup request,
+[same-ID parent replacement and duplicate supplied IDs](../native-creation-audit.md),
+and a missing archive. Check both encounter and campaign work.
 
 **Migration #31.** Follow the [U1–U6 protocol](../saved-data-upgrade-plan.md).
 [Internal tests](../saved-data-upgrade-failure-verification.md) on 14.371 do not
