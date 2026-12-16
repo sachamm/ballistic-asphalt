@@ -103,8 +103,8 @@ export function inputPins(files) {
   return Object.fromEntries(paths.map(path => [path, hash(files[path])]));
 }
 
-// The only optional external input is the ledger itself. Never follow links
-// or import material identified by its metadata.
+// Optional external metadata only. Never follow links in either input.
+const footerDigest = "fc5f57391d5c2a6c81dff65f09f21592bcd3a49bba88d0d0d7417ca4cca00921";
 export function ledgerRows(bytes, expectedHash, source) {
   assert.equal(hash(bytes), expectedHash, "Stale external ledger");
   const publication = index(JSON.parse(bytes).publications).get(source.id);
@@ -136,7 +136,21 @@ export function compareLocators(records, pages) {
   };
 }
 
-export function reconcile({register, files}, ledgerBytes) {
+export function compareFooters(pages, observations) {
+  const added = [], unverified = [];
+  for (const [page, recorded] of pages) {
+    const seen = observations.get(page);
+    if (recorded !== null) assert.deepEqual(seen, recorded, "Footer disagreement on PDF " + page);
+    if (seen === null) unverified.push(page);
+    else {
+      assert.deepEqual(seen, [page], "Unexpected footer on PDF " + page);
+      if (recorded === null) added.push(page);
+    }
+  }
+  return {added, unverified};
+}
+
+export function reconcile({register, files}, ledgerBytes, footerBytes) {
   fields(register, "schemaVersion revision status profile externalLedgerSha256 pins counts procedures facets entries");
   assert.equal(register.schemaVersion, 2);
   assert.equal(register.revision, 1);
@@ -191,14 +205,20 @@ export function reconcile({register, files}, ledgerBytes) {
     obligations: locators(inventory.openObligations),
     pilot: [...pilotFacets.values()]
   };
-  let ledger = null;
+  const compare = pages => Object.fromEntries(Object.entries(references).map(([kind, records]) =>
+    [kind, compareLocators(records, pages)]));
+  let ledger = null, footers = null;
+  assert(footerBytes === undefined || ledgerBytes !== undefined, "Footer comparison requires ledger");
   if (ledgerBytes !== undefined) {
     const pages = ledgerRows(ledgerBytes, register.externalLedgerSha256, manifest.source);
-    ledger = Object.fromEntries(Object.entries(references).map(([kind, records]) =>
-      [kind, compareLocators(records, pages)]));
+    ledger = compare(pages);
+    if (footerBytes !== undefined) {
+      const observations = ledgerRows(footerBytes, footerDigest, manifest.source);
+      footers = {...compareFooters(pages, observations), ...compare(observations)};
+    }
   }
   return {
-    counts, conflicts, admitted: [], ledger,
+    counts, conflicts, admitted: [], ledger, footers,
     outsideSlice: [...candidates.keys()].filter(id => !consumers(id).length),
     unresolvedPilot: [...pilotFacets.keys()].filter(id => !linked.has(id)),
     open: inventory.openObligations.map(({id, kind}) => ({id, kind}))
@@ -209,10 +229,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const data = await loadRegister();
   const args = process.argv.slice(2);
   assert(!args.length || (args.length === 1 && args[0] === "--pins") ||
-    (args.length === 2 && args[0] === "--ledger" && args[1]), "Expected --pins or --ledger <ledger.json>");
+    (args[0] === "--ledger" && args[1] &&
+      (args.length === 2 || (args.length === 4 && args[2] === "--footers" && args[3]))),
+    "Expected --pins or --ledger <ledger.json> [--footers <observations.json>]");
   if (args[0] === "--pins") console.log(JSON.stringify(inputPins(data.files), null, 2));
   else {
-    const report = reconcile(data, args.length ? await readFile(args[1]) : undefined);
+    const report = reconcile(data, args.length ? await readFile(args[1]) : undefined,
+      args[3] ? await readFile(args[3]) : undefined);
     console.log(JSON.stringify({...report, outsideSlice: report.outsideSlice.length}, null, 2));
   }
 }

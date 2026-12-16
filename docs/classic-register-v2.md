@@ -40,6 +40,29 @@ use has a proposal and a mapping gap, while ramplate contact has recorded
 mappings and no proposed owner. A recorded mapping is no evidence of page
 completeness, numerical verification, filtering or source approval.
 
+## Supplemental printed page check
+
+From the external library's `coverage` directory, supply both files by path
+to the checker in the worktree. For example, with `$coverage` set to that directory,
+
+```powershell
+node scripts/check-classic-register.mjs --ledger "$coverage/ledger.json" --footers "$coverage/34-footer-observations.json"
+```
+
+The separate `footers` report compares a second digest-pinned record against
+the original ledger and all v1 locators. The PDF checksum matched the manifest.
+Numeric footer text was checked visually against the rendered outer corners
+of all 64 pages in PDF index order (external `34-footer-audit.png`, eight
+columns, left to right). The checker reads only the metadata files. It cannot
+authenticate or independently repeat the visual inspection.
+
+Printed numbers 3 through 63 match their PDF indices. All 18 existing mappings
+agree and 43 more have direct evidence. No number was verified for indices
+1, 2 or 64. No current candidate, open obligation or pilot facet cites those
+indices, so all 356, four and 17 respectively have matching locators in this
+comparison. The ledger, discovery revision, conflicts and admission state
+remain unchanged. The check establishes page numbering only.
+
 The profile and equipment pins cover existing alpha definitions. Promised Classic
 options, physical printing, complete allocation and oracle approval remain open.
 The context comparison checks equality of supplied snapshots only. It neither

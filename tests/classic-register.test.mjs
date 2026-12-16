@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {affected, checkContext, compareLocators, ledgerRows, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {affected, checkContext, compareFooters, compareLocators, ledgerRows, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
 
 const data = await loadRegister();
 test("the v1 discovery baseline reconciles without admitting any procedure", () => {
@@ -16,6 +16,7 @@ test("the v1 discovery baseline reconciles without admitting any procedure", () 
   assert.equal(report.open.length, 4);
   assert.deepEqual(report.admitted, []);
   assert.equal(report.ledger, null);
+  assert.equal(report.footers, null);
   assert.deepEqual(report.conflicts, [{
     id: "classic.curb-hazard", direct: ["classify-hazard", "curb-contact"],
     blocked: ["classify-hazard", "contact-control", "contact-followup", "curb-contact"]
@@ -73,6 +74,18 @@ test("no mid-phase option, profile, ruling or installed definition changes", () 
   assert.throws(() => checkContext({}, {}), /Missing/);
   assert.throws(() => checkContext(null, {}), /Missing/);
   assert.throws(() => checkContext(undefined, {}), /Missing/);
+});
+
+test("footer observations preserve gaps and cannot override the ledger", () => {
+  const original = new Map([[1, null], [2, [2]], [3, null]]);
+  const seen = new Map(original).set(3, [3]);
+  assert.deepEqual(compareFooters(original, seen), {added:[3], unverified:[1]});
+  assert.equal(original.get(3), null);
+  assert.throws(() => compareFooters(original, new Map(seen).set(2, null)), /Footer disagreement/);
+  assert.throws(() => compareFooters(original, new Map(seen).set(2, [3])), /Footer disagreement/);
+  assert.throws(() => compareFooters(original, new Map(seen).set(3, [2])), /Unexpected footer/);
+  assert.throws(() => compareFooters(original, new Map()), /Unexpected footer/);
+  assert.throws(() => reconcile(data, undefined, Buffer.from("{}")), /requires ledger/);
 });
 
 test("explicit ledger input must match revision, publication and full page index", () => {
