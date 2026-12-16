@@ -20,16 +20,34 @@ and signed precedence require a later schema with independent evidence.
 
 The manifest pins edition observations, source and correction hashes, retrieval
 and applicability. The working external ledger was hashed locally at discovery.
-The repository checker can detect edits to that recorded digest only. Compare
-the external ledger separately with Get-FileHash before relying on its currency.
+By default the checker reads repository metadata only and returns a null
+ledger report. To cross-check the external ledger explicitly, run
+
+```sh
+node scripts/check-classic-register.mjs --ledger /path/to/coverage/ledger.json
+```
+
+This checks the ledger digest before parsing, verifies the selected publication
+hash and complete PDF index, and compares every candidate, open obligation
+and pilot facet against the printed mappings. It follows no reference paths.
+A disagreement stops the check. Null mappings remain gaps, listed by ID and
+PDF index. The pinned ledger has 18 recorded mappings and 46 null mappings.
+All cited indices have mappings for 77 of 356 candidates, zero of four open
+obligations and four of 17 pilot facets. Among the 342 candidates outside
+the proposal, 272 lack at least one mapping. The 13 facets with mapping gaps
+are a different set from the 13 without a proposal. For example, portable
+use has a proposal and a mapping gap, while ramplate contact has recorded
+mappings and no proposed owner. A recorded mapping is no evidence of page
+completeness, numerical verification, filtering or source approval.
+
 The profile and equipment pins cover existing alpha definitions. Promised Classic
 options, physical printing, complete allocation and oracle approval remain open.
 The context comparison checks equality of supplied snapshots only. It neither
 authenticates inputs nor supports conversion. Keep installed definitions,
 options, rulings and profile fixed for comparisons.
 
-Use `node scripts/check-classic-register.mjs --pins` to compare repository
-inputs with the stored pins. Hashes cover UTF-8 files with repository LF endings.
+Use `node scripts/check-classic-register.mjs --pins` to print current repository
+input hashes. Normal invocation compares them with the stored pins. Hashes cover UTF-8 files with repository LF endings.
 Revision identity hashes the parsed register serialized with JSON.stringify
 in file key order. Preserve old revisions and pin a new reviewed revision for
 changes, with an explicit diff of links, variants and scope. Recheck affected

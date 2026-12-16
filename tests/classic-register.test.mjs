@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
-import {affected, checkContext, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {createHash} from "node:crypto";
+import {affected, checkContext, compareLocators, ledgerRows, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
 
 const data = await loadRegister();
 test("the v1 discovery baseline reconciles without admitting any procedure", () => {
@@ -14,6 +15,7 @@ test("the v1 discovery baseline reconciles without admitting any procedure", () 
   assert.equal(report.unresolvedPilot.length, 13);
   assert.equal(report.open.length, 4);
   assert.deepEqual(report.admitted, []);
+  assert.equal(report.ledger, null);
   assert.deepEqual(report.conflicts, [{
     id: "classic.curb-hazard", direct: ["classify-hazard", "curb-contact"],
     blocked: ["classify-hazard", "contact-control", "contact-followup", "curb-contact"]
@@ -29,6 +31,10 @@ test("a changed allowance reopens its interaction partner and downstream contact
 });
 
 for (const [name, mutate, error] of [
+  ["malformed later prerequisite", d => d.register.procedures[5].requires = null, /invalid prerequisite/],
+  ["duplicate variants", d => d.register.facets[0].variants = ["same", "same"], /Invalid variants/],
+  ["blank variant", d => d.register.facets[0].variants = [" "], /Invalid variants/],
+  ["scalar variants", d => d.register.facets[0].variants = "wrong", /Invalid variants/],
   ["worksheet drift", d => d.files["docs/classic-procedures.json"] += " ", /Stale/],
   ["unmatched mapping count", d => d.register.counts.partiallyMapped++, /Baseline counts/],
   ["unchecked ledger revision", d => d.register.externalLedgerSha256 = "0".repeat(64), /revision changed/],
@@ -65,4 +71,30 @@ test("no mid-phase option, profile, ruling or installed definition changes", () 
     assert.throws(() => checkContext(saved, {...saved, ...patch}), /Mixed/);
   }
   assert.throws(() => checkContext({}, {}), /Missing/);
+  assert.throws(() => checkContext(null, {}), /Missing/);
+  assert.throws(() => checkContext(undefined, {}), /Missing/);
+});
+
+test("explicit ledger input must match revision, publication and full page index", () => {
+  const source = {id:"demo", sha256:"synthetic", pdfPages:2};
+  const rows = [
+    {pdfPage:1, printedPages:[1]},
+    {pdfPage:2, printedPages:null}
+  ];
+  const load = (pageAudit, sourceSha256 = source.sha256) => {
+    const bytes = Buffer.from(JSON.stringify({
+      publications:[{id:source.id, sourceSha256, pdfPages:2, pageAudit}]
+    }));
+    return ledgerRows(bytes, createHash("sha256").update(bytes).digest("hex"), source);
+  };
+  assert.throws(() => reconcile(data, Buffer.from("{}")), /Stale external ledger/);
+  assert.throws(() => load(rows, "other"), /Ledger source mismatch/);
+  assert.throws(() => load([rows[0], rows[0]]), assert.AssertionError);
+  assert.throws(() => load([rows[0], {...rows[1], pdfPage:3}]), /Missing PDF index/);
+  const records = [{id:"a", pdfPages:[1]}, {id:"b", pdfPages:[1, 2]}, {id:"c", pdfPages:[2]}];
+  assert.deepEqual(compareLocators(records, load(rows)), {
+    total:3, allMapped:1, gaps:[{id:"b", unmapped:[2]}, {id:"c", unmapped:[2]}]
+  });
+  assert.throws(() => compareLocators(records, load([rows[0], {...rows[1], printedPages:[1]}])),
+    /Printed locator mismatch for b PDF 2/);
 });

@@ -51,6 +51,7 @@ export function affected(procedures, seeds, includeInteractions = true) {
 // This schema has no conversion records. Compare the complete saved snapshot,
 // including installed definition identities, before reusing any observations.
 export function checkContext(saved, proposed) {
+  assert(saved && typeof saved === "object", "Missing context");
   for (const field of ["profile", "options", "definitions", "rulings"]) {
     assert(Object.hasOwn(saved, field) && saved[field] != null, "Missing context field " + field);
   }
@@ -70,6 +71,8 @@ function checkGraph({procedures, facets, entries}, candidates, pilot) {
     fields(node, "id requires interacts");
     links(node.requires, nodes, "prerequisite");
     links(node.interacts, nodes, "interaction");
+  }
+  for (const node of procedures) {
     assert(!affected(procedures, [node.id], false).some(id => node.requires.includes(id)),
       "Prerequisite cycle at " + node.id);
   }
@@ -78,8 +81,10 @@ function checkGraph({procedures, facets, entries}, candidates, pilot) {
     assert(nodes.has(facet.owner), "Missing single owner for " + facet.id);
     owners.add(facet.owner);
     links(facet.candidates, candidates, "candidate");
-    assert(facet.candidates.length && facet.variants.length, "Unallocated facet " + facet.id);
-    if (facet.id.startsWith("pilot.")) {
+    assert(facet.candidates.length && facet.variants?.length, "Unallocated facet " + facet.id);
+    assert(Array.isArray(facet.variants) && facet.variants.every(v => typeof v === "string" && v.trim()) &&
+      new Set(facet.variants).size === facet.variants.length, "Invalid variants");
+    if (pilot.has(facet.id) || facet.id.startsWith("pilot.")) {
       const original = pilot.get(facet.id);
       assert(original, "Unknown pilot facet");
       assert.deepEqual(facet.candidates, original.refs.map(ref => ref.id), "Pilot links changed");
@@ -98,7 +103,40 @@ export function inputPins(files) {
   return Object.fromEntries(paths.map(path => [path, hash(files[path])]));
 }
 
-export function reconcile({register, files}) {
+// The only optional external input is the ledger itself. Never follow links
+// or import material identified by its metadata.
+export function ledgerRows(bytes, expectedHash, source) {
+  assert.equal(hash(bytes), expectedHash, "Stale external ledger");
+  const publication = index(JSON.parse(bytes).publications).get(source.id);
+  assert.equal(publication?.sourceSha256, source.sha256, "Ledger source mismatch");
+  assert.equal(publication.pdfPages, source.pdfPages);
+  const pages = new Map(publication.pageAudit.map(row => [row.pdfPage, row.printedPages]));
+  assert.equal(pages.size, source.pdfPages);
+  assert.equal(publication.pageAudit.length, source.pdfPages);
+  for (let page = 1; page <= source.pdfPages; page++) assert(pages.has(page), "Missing PDF index");
+  return pages;
+}
+
+export function compareLocators(records, pages) {
+  const rows = records.map(({id, pdfPages}) => {
+    // All v1 source locators assert identity. Pilot references are checked
+    // against their typed references by validateUnitPilot.
+    const unmapped = [];
+    for (const page of pdfPages) {
+      const mapping = pages.get(page);
+      if (mapping === null) unmapped.push(page);
+      else assert.deepEqual(mapping, [page], "Printed locator mismatch for " + id + " PDF " + page);
+    }
+    return {id, unmapped};
+  });
+  return {
+    total: rows.length,
+    allMapped: rows.filter(row => !row.unmapped.length).length,
+    gaps: rows.filter(row => row.unmapped.length)
+  };
+}
+
+export function reconcile({register, files}, ledgerBytes) {
   fields(register, "schemaVersion revision status profile externalLedgerSha256 pins counts procedures facets entries");
   assert.equal(register.schemaVersion, 2);
   assert.equal(register.revision, 1);
@@ -143,8 +181,24 @@ export function reconcile({register, files}) {
     return {id: conflict.id, direct, blocked: affected(register.procedures, direct)};
   });
   const linked = index(register.facets);
+  const locators = records => records.map(({id, source}) => {
+    assert.equal(source.publication, manifest.source.id);
+    assert.deepEqual(source.printedPages, source.pdfPages, "Nonidentity v1 locator " + id);
+    return {id, pdfPages: source.pdfPages};
+  });
+  const references = {
+    candidates: locators(inventory.procedures),
+    obligations: locators(inventory.openObligations),
+    pilot: [...pilotFacets.values()]
+  };
+  let ledger = null;
+  if (ledgerBytes !== undefined) {
+    const pages = ledgerRows(ledgerBytes, register.externalLedgerSha256, manifest.source);
+    ledger = Object.fromEntries(Object.entries(references).map(([kind, records]) =>
+      [kind, compareLocators(records, pages)]));
+  }
   return {
-    counts, conflicts, admitted: [],
+    counts, conflicts, admitted: [], ledger,
     outsideSlice: [...candidates.keys()].filter(id => !consumers(id).length),
     unresolvedPilot: [...pilotFacets.keys()].filter(id => !linked.has(id)),
     open: inventory.openObligations.map(({id, kind}) => ({id, kind}))
@@ -153,9 +207,12 @@ export function reconcile({register, files}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const data = await loadRegister();
-  if (process.argv.includes("--pins")) console.log(JSON.stringify(inputPins(data.files), null, 2));
+  const args = process.argv.slice(2);
+  assert(!args.length || (args.length === 1 && args[0] === "--pins") ||
+    (args.length === 2 && args[0] === "--ledger" && args[1]), "Expected --pins or --ledger <ledger.json>");
+  if (args[0] === "--pins") console.log(JSON.stringify(inputPins(data.files), null, 2));
   else {
-    const report = reconcile(data);
+    const report = reconcile(data, args.length ? await readFile(args[1]) : undefined);
     console.log(JSON.stringify({...report, outsideSlice: report.outsideSlice.length}, null, 2));
   }
 }
