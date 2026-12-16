@@ -1,5 +1,46 @@
 # System implementation council · Decision record
 
+## Foundry integration review
+
+**Decision.** Start with the [native Combat and movement trial](foundry-first.md#next-experiment).
+Use Foundry documents, permissions, sheets, tracker, chat and backup tools.
+Keep rule-specific decisions and protection against uncertain outcomes.
+Require evidence for any additional service or interface. The
+[responsibility map](foundry-first.md#responsibility-map) governs the
+[updated delivery plan](system-implementation.md).
+
+Three AI reviewers examined the existing plans and local sources from
+the perspectives of play and time (`native_play`), data and recovery
+(`native_recovery`) and interface design (`native_ui`). Codex reconciled
+their findings with the installed 14.371 sources and earlier experiments.
+The mixed batch result was observed on 14.370. Inspection of the later
+client is a reason to retest, not evidence of a second run.
+
+Six other AI reviewers assessed the same two revisions independently
+under the [planning rubric](team-review.md#review-method). The weighted
+first score cleared 9.90 but the rules score fell short of 10. The second
+revision passed all planning thresholds. No blocking findings remain.
+
+| Discipline and seat | Weight | First | Second | What changed in the second revision |
+| --- | ---: | ---: | ---: | --- |
+| Rules · `rules_check` | 30% | 9.95 | 10.00 | The trial now names the source, option and decision evidence required even if both implementations agree. The disputed page references remain open. |
+| Foundry · `core_verdict` | 20% | 9.85 | 9.95 | Test matching Token IDs across encounters, skipped turns and core history resets with no active turn. |
+| UX · `ux_check` | 15% | 9.90 | 9.95 | Identify the native surfaces and recover a pending task by keyboard after switching encounters with a missing result. |
+| JavaScript · `js_check` | 15% | 9.85 | 9.95 | Separate stale request rejection from archival lookup, stop on uncertain draws and verify a single authoritative encounter after interrupted conversion. |
+| HTML and accessibility · `access_check` | 10% | 9.95 | 10.00 | Exercise sheet, tracker and chat together for duplicate dispatch, announcements and focus. |
+| Gaming · `play_check` | 10% | 9.95 | 10.00 | Preserve both earned declarations through interrupted settlement and compare the next obligation. |
+| **Weighted score** | **100%** | **9.9075** | **9.975** | **Rules planning 10/10** |
+
+The local snapshots are `e1e9212c705f21020ab54396c5344e85c24a46c6` and
+`eb43e9e77aa3d1391fe9e401948418e7b6da4a68`. Compare each against
+`b29c7ca` for the complete review scope. The scores are subjective
+assessments of the integration plan. They grant no runtime, migration,
+source, accessibility, human play or release approval. The proposed
+Combat experiment has not run. The original record below applies only to
+its own snapshots.
+
+## Earlier delivery plan review
+
 The [implementation plan](system-implementation.md) passed the second independent
 review for [#94](https://github.com/sachamm/ballistic-asphalt/issues/94).
 **Plan quality 9.97/10. Rules compliance for the plan 10/10.** No required
