@@ -167,7 +167,7 @@ printing equivalence, attest a complete procedure or accept coverage claims.
 ## Coverage and change review
 
 Run these read-only reports from the repository root. Each invocation checks
-the PDF target and register pins before producing JSON. No external inputs
+the PDF target and register pins before writing the report. No external inputs
 are needed. Keep the output outside Git.
 
 ```sh
