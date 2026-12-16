@@ -217,6 +217,13 @@ and show an explanatory recovery/export route rather than destructive normalizat
 
 ## Foundry command authority and recovery
 
+Use **standard Foundry permissions with trusted players**. The GM assigns
+document ownership and visibility. Players agree to use the supported controls.
+The system must honor access restrictions in every action and view. Foundry
+may send underlying records to clients even when they are hidden in the UI.
+Tell the group to keep confidential material outside the world. Preserve the
+existing public-information profile, including its refusal of unsupported modes.
+
 Extract `module/services/gameplay.mjs` into command admission, pure action planning,
 dice, persistence, scene geometry and user-specific presentation modules as the
 architecture spike justifies. Keep one mutation queue for gameplay, construction,
@@ -277,21 +284,21 @@ resource deductions. Missing documents, conflicting external edits and uncertain
 acknowledgments require explicit GM reconciliation. Corrections are new recorded
 actions with reasons; universal undo is not promised. Chat projects command status
 and outcomes rather than serving as the only authoritative journal.
-P0/P2 must select and test private journal storage and its actual Foundry access
-model. A player-readable setting or a hidden panel cannot hold secret journal
-detail. Inspect non-GM delivered data, collections and network responses.
+P0/P2 must test journal write authority, read projections and recovery using
+standard Foundry controls. Minimize saved details. Only store data suitable
+for delivery to the trusted group. A separate confidential journal, encryption
+and external key custody are outside the current implementation scope.
 Define bounded active-journal retention and an archive/compaction policy that
 preserves unresolved intent, deduplication identities, necessary receipts and
 migration/recovery evidence. Routine cleanup must leave old duplicate requests harmless.
 P0/P2 also inventories each gameplay field's audience, authoritative storage,
 writer, retention and delivered representations across Actors, embedded Items,
 synthetic Actors, Tokens, scenes/hazards, settings, journals, receipts and chat.
-Cover owner, nonowner, observer and GM. Receiving a document containing a field
-makes that field available to the recipient; custom sheets cannot claim finer
-secrecy. Use genuinely restricted storage that passes inspection or keep the
-affected workflow unavailable. Public-information play may be an explicitly
-documented mode. Inspect collections, serialization, network and reconnect/import
-delivery as well as UI projections before dependent UI implementation.
+Cover owner, nonowner, observer and GM. Test reconnect, import, revoked access,
+hidden Tokens and stale drafts. Separate the raw delivery inventory from the
+permissions applied to views and commands. A raw field reaching a client
+documents a platform limitation. An inappropriate disclosure through a supported
+view, or an unauthorized write, blocks that workflow.
 
 Define the authoritative writer per field. Gameplay, designer/campaign commits,
 GM tools and supported macros use the shared queue. Direct document edits,
@@ -433,6 +440,11 @@ after keyboard/NVDA testing across unloaded results, long names and localization
 Owners below are accountable disciplines for future implementation, rather than
 staffing or calendar promises. Rules and gaming specialists co-own the outcome of
 each vertical slice; engineering and presentation specialists own their layers.
+
+The dependencies below govern acceptance and activation. Continue independent
+engineering, testing and disabled experiments in parallel. Keep disputed rules
+and affected dependents out of verified play until resolved. Leave human and
+assistive-technology checks open until observed.
 
 | Package | Accountable owner and partners | Dependencies and acceptance |
 | --- | --- | --- |

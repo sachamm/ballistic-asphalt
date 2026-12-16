@@ -7,11 +7,34 @@ to answer three questions without guessing. What changed? What is still due? Who
 
 This plan starts at [7a07204](https://github.com/sachamm/ballistic-asphalt/tree/7a07204c7c145ca8a4878fcd84fdb9a4aec9e4c7).
 It adds delivery order and stop conditions to the [reviewed design](../implementation-plan.md).
-**All of that design's acceptance criteria still apply**, including the full scripts, matrices,
-budgets, release policy and ownership table. Use [implementation evidence](../implementation-status.md)
+**Sacha selected standard Foundry permissions for trusted players.** This decision
+replaces the earlier private-storage prerequisite in the council review. The
+remaining acceptance scripts, matrices, budgets, release policy and ownership
+table still apply. Use [implementation evidence](../implementation-status.md)
 and the [original backlog](../todo.md) for prior work. Numbers below refer to
 [existing issues](../../.github/BACKLOG_ISSUES.md), never new ownership or live status.
 [Coordination](https://github.com/sachamm/ballistic-asphalt/issues/3) and each issue govern assignment.
+
+## How the table plays
+
+The GM sets document ownership, Token visibility and chat audiences in Foundry.
+Players agree to use the supported interface. A player who can see a shared
+document may receive more data than the sheet displays. Keep information that
+must stay confidential outside the world. Explain this at setup.
+
+| Participant | Supported behavior | Check before shipping the workflow |
+| --- | --- | --- |
+| GM | Manage the encounter, inspect unresolved actions and apply authorized corrections. | Recheck GM authority after an interruption. Keep restricted details out of public summaries. |
+| Owner | Use the permitted actions of an owned record. | Verify the source, linked records, scene and phase again before committing. Ownership of one record grants no access to another. |
+| Observer | Read permitted details without changing the record. | Remove stale actions, drafts and announcements on a downgrade. A pending request cannot rely on the old permission. |
+| Limited or no access | See only the supported Foundry presentation for that permission. | Do not supply inaccessible names or details through choices, messages, history or errors. |
+
+**Development and acceptance.** Work can proceed in parallel wherever dependencies
+are known. A disputed interpretation blocks the affected operation and its
+dependents. A failed permission or persistence test blocks the affected path.
+Keep unverified replacements disabled. Human sessions, screen-reader evidence
+and independent source review remain acceptance checks. Missing observations
+cannot become passing results or prevent unrelated engineering.
 
 ## 1. What to build first
 
@@ -28,9 +51,9 @@ Require the same golden fixtures against retained and replacement paths before c
 | A · Foundry + JavaScript, P0 #33 | In `tests/support` extend the [comparison](../../tests/architecture-spike.test.mjs). Trace an invalid and a legal move, two declarations and phase settlement, plus a conditional miss. Inventory every reader, writer, audience and persisted field. | Preserve the two failure traces above on the old adapter. Snapshot the ordered calls, rolls, effects and reloaded state. Demonstrate a test that catches an omitted Setting write and one that catches a second deduction. |
 | B · Rules + referee, P1 #34 with #25 | In parallel with A, read the existing inventory without altering it. Propose the versioned register and negative fixtures in §2. Start with phase order, movement allowance and the first contact dependency. | Reproduce the baseline counts, run the conflict drill and agree which facts may enter the comparison. Discovery can overlap P0. P1 acceptance waits for P0. |
 | C · JavaScript + Foundry, P0 | In `experiments/architecture` run the §3 plan against immutable saved snapshots, then a faulting in-memory store. No lifecycle registration, writes to the game, new dice or inclusion in the install. | A deterministic diff for every A case. Explain each mismatch as a defect, an independently signed correction or an open blocker. Keep characterization separate from source expectations. |
-| D · Foundry + interface leads, P0 | Use disposable public fixtures to test native writes, delivery, handoff, rendering and timing (§§3–5). Test candidates for restricted storage separately with synthetic sentinels. | Publish the retain/extract/replace decision per layer, limits, browser/hardware matrix and failed cases. Reject any storage or rendering choice that fails its claimed boundary. Unproven private storage keeps private use and full storage acceptance open. |
-| E · Rules + gaming, P1 | Complete the selected Classic inventory, adjudicate disputes, sign procedure contracts and independent expected results. Run the conformance harness on fixtures in isolation. | Freeze §2 baselines after P0. This signs the specification and test inputs. Production workflow proof comes in P4/P5. An incomplete baseline allows research and isolated prototypes only. |
-| F · Foundry + JavaScript, P2 #35 | After P0/P1, prove the durable coordinator, migration and single-writer barrier (§4). Route the straight move first, then mutual settlement, then other writers, each in a separate disabled increment. | Every enabled dependency passes its fault matrix. A partially routed encounter cannot start. Keep the new path disabled by default until §7. |
+| D · Foundry + interface leads, P0 | Use disposable fixtures to test native permissions, writes, handoff, rendering and timing (§§3–5). Include access changes while a view or request is pending. | Record the decision per layer, tested roles, browser and hardware, limitations and failures. Reject unauthorized presentation or mutation. No private store is required. |
+| E · Rules + gaming, P1 | Complete the selected inventory, adjudicate disputes and independently sign procedure contracts and expected results. Run the conformance harness on fixtures in isolation. | Freeze §2 baselines after P0. Require verified dependencies before enabling affected procedures. Keep broader certification open until the complete baseline is verified. |
+| F · Foundry + JavaScript, P2 #35 | Develop recovery in parallel. Prove the durable coordinator, migration and single-writer barrier (§4) for each supported route. Route the straight move first, then mutual settlement, then other writers, each in a separate disabled increment. | Every enabled dependency passes its fault matrix. A partially routed encounter cannot start. Keep the new path disabled by default until §7. |
 | G · UX + HTML/CSS, P3 #36 | Prototype §5 on inert fixtures early. After P1/P2 run the real practice journey using exactly the same contracts. | Rules and gaming reviewers approve choice parity. Pass the native, accessible and human gates for the scope. P4 follows P1–P3. P5 can proceed beside P4 after P1/P2. |
 
 **First handoff.** Start with A as a characterization-only change. Run
@@ -44,6 +67,11 @@ from the first accepted slice in each family.
 ## 2. How a rule earns a place in play
 
 ### Preserve the denominator
+
+Use the existing 2014 PDF and its applicable corrections as the first target.
+The nine matched corrections are already reflected in that PDF. Track every
+documented option separately, including its applicability and required evidence.
+Do not infer physical printing equivalence or replay corrections twice.
 
 Start at the external library's `LIBRARY.html` and its [coverage ledger](../coverage-ledger.md).
 Use the [source manifest](../classic-source-manifest.json), [range map](../classic-inventory.md),
@@ -165,16 +193,17 @@ Keep the existing GM-positioned boundary visible until automated geometry passes
 
 ## 4. A request that survives a disconnect
 
-Use a disposable, explicitly public rehearsal with consent at setup and no secret
-inputs. Reject private workflows **before transport**. Do not downgrade silently.
-For each field record authority, writer, audience, retention and every representation.
-Test harmless canaries across GM, owner, nonowner and observer clients, including
-login, reconnect, import, permissions changing mid-action, archive and restore.
-Inspect network frames, collections, serialized documents, flags, settings, Chat,
-logs, errors, DOM and accessibility tree. A single unauthorized value fails the
-route. A hidden panel, whisper or NONE permission cannot justify private storage.
-Never promise revocation of already delivered data. Require a demonstrably restricted
-store and fresh tests before any private path. Record a no-go if none is available.
+Keep the saved `informationMode: "public"` contract. It describes the delivery
+assumption and grants no extra document rights. Preserve unsupported records
+for review and refuse private-mode requests before transmission. Never change
+world permissions or convert imported records to make a test pass.
+
+Use synthetic data. For each field record authority, writer, intended audience
+and retention. Exercise login, reconnect, import, access changes during an
+action, archive and restore. Test authorization at execution and recheck the
+rendered choices, chat audience, logs, errors, DOM and accessibility tree.
+Record raw delivery findings as limits on confidentiality. Encryption, key
+management and resistance to client inspection are outside this scope.
 
 **State machine.** Preview and cancel create no request, roll or write. A local
 pending indicator starts at submit. After reauthorization and durable reservation
