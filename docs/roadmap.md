@@ -2,7 +2,9 @@
 
 Execution of the reviewed plan is tracked in [implementation status](implementation-status.md).
 
-For the next implementation steps, see the [council delivery plan](planning/system-implementation.md).
+Start with the [Foundry council review](planning/foundry-first.md). Test
+consecutive moves in a started Combat before adding a broader recovery
+service or more screens. See the [council delivery plan](planning/system-implementation.md).
 It connects the existing acceptance criteria to the first recovery tests, source
 review, accessible practice encounter and later coverage work. The
 [council record](planning/system-council.md) gives the scores for the original

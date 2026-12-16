@@ -1,5 +1,10 @@
 # Car Wars rules and Foundry experience implementation plan
 
+The [Foundry council review](planning/foundry-first.md) governs system
+boundaries and the next experiment. Use the [delivery plan](planning/system-implementation.md)
+for sequencing. Earlier proposals for universal replay apply only to the
+experimental recovery path. Keep one source of truth in Foundry.
+
 Ballistic Asphalt will reproduce classic Car Wars mechanics in independently
 written code for Foundry VTT v14, with an interface that makes tactical choices,
 legal actions and their consequences understandable. Complete and verify Classic
@@ -226,8 +231,10 @@ existing public-information profile, including its refusal of unsupported modes.
 
 Extract `module/services/gameplay.mjs` into command admission, pure action planning,
 dice, persistence, scene geometry and user-specific presentation modules as the
-architecture spike justifies. Keep one mutation queue for gameplay, construction,
-phase transitions and GM corrections.
+architecture spike justifies. Serialize conflicting rule-bearing operations
+through their shared handler. Use normal owned document updates for routine
+edits. The following stronger guarantees apply to consequential actions
+and any proposed resumable path as specified in the council review.
 
 Requests carry action ID, command version, encounter/scene/phase identity, expected
 revision, Actor/Token UUIDs and validated action-specific inputs. Obtain requester
@@ -271,7 +278,8 @@ and reconciliation. Remain recovery-required if a safe barrier cannot be establi
 Test delayed writes/acknowledgments, old-tab return and new admission at every stage.
 Generation/revision fields are defensive checks, not fencing or compare-and-swap.
 
-Use a GM-controlled durable action journal. Record validated intent, dice,
+For the optional replay experiment, test a GM-controlled action journal
+against native updates plus a bounded hold. Record validated intent, dice,
 expected revisions, ordered absolute intended writes and effect receipts. Where
 possible, write a receipt and its changed fields together in the target document.
 Verify the supported single-document persistence behavior; an Actor and its
@@ -301,7 +309,8 @@ documents a platform limitation. An inappropriate disclosure through a supported
 view, or an unauthorized write, blocks that workflow.
 
 Define the authoritative writer per field. Gameplay, designer/campaign commits,
-GM tools and supported macros use the shared queue. Direct document edits,
+GM tools and supported macros share the relevant handler. Direct document edits
+outside supported paths,
 third-party modules and unsupported macros are external changes that require
 detection/reconciliation before affected processing continues. This single-writer
 contract relies on the documented trusted-owner model.
@@ -328,6 +337,8 @@ public logs; CSS hiding, collapsed sections and disabled fields do not provide s
 
 Pin encounter scene, profile and counter identity. Retain center-based poses,
 clockwise headings and tabletop inches with the documented 15-foot conversion.
+Test native Combat, movement and history together under the
+[council protocol](planning/foundry-first.md#next-experiment).
 Validate scene distance units and counter dimensions independently of texture
 scale. Initially support square and gridless scenes; gate unsupported geometry.
 Specify identity behavior for linked Actors and unlinked synthetic Actors, and
@@ -346,7 +357,10 @@ Until verified, clearly label the current GM-positioned collision boundary.
 ## Player and GM experience
 
 Replace the long all-purpose form where the prototype demonstrates a better flow.
-Retain useful semantic inputs and original assets. The main screens are:
+Retain useful semantic inputs and original assets. The following tasks share
+Foundry surfaces. Combine the cockpit and action panel on the sheet or tracker.
+Keep design and campaign tasks on their records, and use GM controls for
+exceptional decisions. Avoid independent workspaces and a second chat log.
 
 | Interface | Primary responsibilities |
 | --- | --- |
@@ -380,8 +394,8 @@ the reason admission is paused for migration or handoff.
 
 ## HTML CSS and accessibility
 
-Use ApplicationV2/Handlebars components for cockpit, designer, equipment, action
-panel and result log. Separate view preparation from markup. Scope all styles to
+Use ApplicationV2/Handlebars components for sheet and tracker controls and
+native chat for results. Separate view preparation from markup. Scope all styles to
 the system, use Foundry-compatible theme tokens and define spacing/type/status
 tokens. Maintain one component vocabulary rather than page-specific styling.
 Localize user-visible strings, including error/reason codes and dynamic labels.
@@ -450,7 +464,7 @@ assistive-technology checks open until observed.
 | --- | --- | --- |
 | P0 Baseline and architecture spike | JavaScript + Foundry, all specialists | Characterization/evidence matrix, retain/refactor/replace decisions, one move and mutual-fire recovery spike; no scope claims based solely on old tests. |
 | P1 Rule inventory and profile contracts | Car Wars + gaming/JavaScript | P0; complete Classic section inventory, checked provenance/oracles, stable IDs, profile/option/capability contracts. |
-| P2 Command recovery foundation | Foundry + JavaScript/UX | P0/P1; authenticated revisions, durable rolls/receipts, manual authority transfer, fault/permission/reconnect tests and migrations. |
+| P2 Command recovery foundation | Foundry + JavaScript/UX | P0/P1. Prove the native write path and bounded recovery for consequential changes, including draw retention, handoff, fault, permission, reconnect and migration tests. |
 | P3 Play cockpit and accessible actions | UI/UX + HTML/CSS, Foundry/rules | P1/P2; prototype approved by rules/gaming, preview/commit parity, legal actions, timing explanations, keyboard/noncanvas equivalence. |
 | P4 Complete Classic mechanics | Car Wars + all disciplines | P1-P3; advanced movement/crashes/collisions, special attacks/ammunition, protection/damage, cycle/trike/pedestrian and campaign workflows in dependency order. |
 | P5 Designer and catalogue | JavaScript + rules/UX/HTML | P1/P2, incrementally alongside P4; searchable verified entries, compatibility gates, installed-item preservation, explicit repair/refill/reload separation. |

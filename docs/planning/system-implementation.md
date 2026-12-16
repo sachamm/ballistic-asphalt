@@ -1,8 +1,10 @@
 # Ballistic Asphalt implementation plan · From playable alpha to verified play
 
-**Decision for [#94](https://github.com/sachamm/ballistic-asphalt/issues/94).** Prove that one ordinary move and one simultaneous phase can
-survive interruption before expanding the cockpit. Keep the playable alpha available.
-Build the new path in isolation. A player who returns after a disconnect must be able
+**Decision for [#94](https://github.com/sachamm/ballistic-asphalt/issues/94).**
+Follow the [Foundry responsibility map and trial](foundry-first.md) first.
+Prove two consecutive moves and a simultaneous phase in a started Foundry
+Combat before expanding custom recovery or the play interface. Keep the
+playable alpha available. Build the trial in isolation. A player who returns after a disconnect must be able
 to answer three questions without guessing. What changed? What is still due? Who acts next?
 
 This plan starts at [7a07204](https://github.com/sachamm/ballistic-asphalt/tree/7a07204c7c145ca8a4878fcd84fdb9a4aec9e4c7).
@@ -10,7 +12,8 @@ It adds delivery order and stop conditions to the [reviewed design](../implement
 **Sacha selected standard Foundry permissions for trusted players.** This decision
 replaces the earlier private-storage prerequisite in the council review. The
 remaining acceptance scripts, matrices, budgets, release policy and ownership
-table still apply. Use [implementation evidence](../implementation-status.md)
+table still apply. The responsibility map governs any conflicting design
+or implementation order in the earlier plans. Use [implementation evidence](../implementation-status.md)
 and the [original backlog](../todo.md) for prior work. Numbers below refer to
 [existing issues](../../.github/BACKLOG_ISSUES.md), never new ownership or live status.
 [Coordination](https://github.com/sachamm/ballistic-asphalt/issues/3) and each issue govern assignment.
@@ -49,6 +52,12 @@ cannot become passing results or prevent unrelated engineering.
 
 ## 1. What to build first
 
+**Next handoff.** Use the existing traces as controls for the
+[Combat and movement experiment](foundry-first.md#next-experiment).
+Compare the native lifecycle, system obligations and history before choosing
+a data model. Keep one owner per field. A failed parity check leaves the
+current alpha intact. The original work breakdown follows for traceability.
+
 The [architecture experiment](../architecture-spike.md) reproduced allowance spent while
 a counter stayed put, and damage applied twice after a lost reply. The [delivery probe](../data-visibility.md)
 found private-looking fields on non-GM clients. More actions built on the same paths
@@ -64,10 +73,10 @@ Require the same golden fixtures against retained and replacement paths before c
 | C · JavaScript + Foundry, P0 | In `experiments/architecture` run the §3 plan against immutable saved snapshots, then a faulting in-memory store. No lifecycle registration, writes to the game, new dice or inclusion in the install. | A deterministic diff for every A case. Explain each mismatch as a defect, an independently signed correction or an open blocker. Keep characterization separate from source expectations. |
 | D · Foundry + interface leads, P0 | Use disposable fixtures to test native permissions, writes, handoff, rendering and timing (§§3–5). Include access changes while a view or request is pending. | Record the decision per layer, tested roles, browser and hardware, limitations and failures. Reject unauthorized presentation or mutation. No private store is required. |
 | E · Rules + gaming, P1 | Complete the selected inventory, adjudicate disputes and independently sign procedure contracts and expected results. Run the conformance harness on fixtures in isolation. | Freeze §2 baselines after P0. Require verified dependencies before enabling affected procedures. Keep broader certification open until the complete baseline is verified. |
-| F · Foundry + JavaScript, P2 #35 | Develop recovery in parallel. Prove the durable coordinator, migration and single-writer barrier (§4) for each supported route. Route the straight move first, then mutual settlement, then other writers, each in a separate disabled increment. | Every enabled dependency passes its fault matrix. A partially routed encounter cannot start. Keep the new path disabled by default until §7. |
+| F · Foundry + JavaScript, P2 #35 | Test native writes and the smallest safe hold for each consequential operation. Compare straight movement, then simultaneous settlement. Keep general replay and archive experiments in the lab. | Every enabled dependency passes its fault matrix. A partially routed replacement encounter cannot start. Prove any stronger guarantees under §§4 and 7 before activation. |
 | G · UX + HTML/CSS, P3 #36 | Prototype §5 on inert fixtures early. After P1/P2 run the real practice journey using exactly the same contracts. | Rules and gaming reviewers approve choice parity. Pass the native, accessible and human gates for the scope. P4 follows P1–P3. P5 can proceed beside P4 after P1/P2. |
 
-**First handoff.** Start with A as a characterization-only change. Run
+**Original baseline handoff.** Start with A as a characterization-only change. Run
 `node --test tests/architecture-spike.test.mjs tests/sheet-lifecycle.test.mjs` before and after.
 Give B the snapshot shape and give C the saved inputs and failing traces. Keep each
 increment green by asserting observed failures on the historical fixture and requiring safe
@@ -162,7 +171,7 @@ and locale changes through one integration change per contract revision.
 | --- | --- | --- |
 | Rules · `module/rules` · `planAction(snapshot, intent, transcript)` | Return a rejected plan with field reasons, a required decision with its entitled actor, a named random request, or ordered absolute effects. Include rule IDs, costs, modifiers, timing and warnings. No Foundry globals, clock, writes or ambient RNG. | Unknown keys/versions, invalid units, unsupported precision, unsafe arithmetic, missing choice or unconsumed randomness must never yield success. |
 | Foundry · `module/services` · `captureAction` | Copy a closed, versioned payload and authenticated initiating user from the native hook before awaiting. Bind world, encounter, requester and action ID to canonical payload, scene, phase, revision, UUIDs, profile/options and equipment. Capture every dependency actually read, including absence, collection membership, permissions, crew, visibility, geometry and resources. | Untrusted authorship, missing root, stale identity, non-owner, illegal action or incomplete dependency footprint. Check the whole context again after relevant awaits and before each write. |
-| JavaScript · `module/services` · `resolveAction` | A single serialized queue for gameplay, GM tools, supported macros, phase, designer and campaign changes. Store the normalized request and digest, read set, versions, resolver generation, plan, transcript and effect receipts under §4. | Same scoped ID with different content rejects. A matching duplicate may read only its authorized current status, including after compaction. Never execute it again. |
+| JavaScript · `module/services` · `resolveAction` | One handler for each rule-bearing change across views and macros. Serialize conflicting actions. Use native updates for ordinary edits. Persist only the evidence required by the supported recovery guarantee in §4. | Same scoped ID with different content rejects. A matching duplicate may read only its authorized current status, including after compaction. Never execute it again. |
 | UX · `module/sheets` · `projectAction` | Prepare role-filtered DTOs before serialization with stable control keys, legal choices, known consequences, reason codes, field associations, next actor and status. Preview and submission use the same planner. | A hidden dependency would leak through a choice, reason, path, count or report. Withhold the action or route to an authorized decision without disclosing the cause. |
 | Data · `module/data-models` | Separate persisted facts from derived totals. Make schema, command, equipment, semantic profile, encodings and replay versions explicit. Route all mutations through owned Foundry document APIs. | Unknown semantics, mixed profiles, incompatible families or unresolved historical actions. Preserve original bytes/values for review and export. |
 
@@ -203,6 +212,12 @@ constraints. A drag, moved wall or deleted target invalidates the preview.
 Keep the existing GM-positioned boundary visible until automated geometry passes.
 
 ## 4. A request that survives a disconnect
+
+Apply the [operation-specific recovery choices](foundry-first.md#how-much-recovery-is-justified).
+Access checks, no blind retry, no reroll and a visible stop on uncertainty
+apply to every affected action. The full reservation, journal, archive and
+suffix replay design below specifies tests for the stronger experimental
+path. It is not a requirement to build a separate persistence service.
 
 Keep the saved `informationMode: "public"` contract. It describes the delivery
 assumption and grants no extra document rights. Preserve unsupported records
@@ -294,6 +309,12 @@ applied once, or a durable, visible stop with no unsafe retry.** Demonstrate nor
 known prefixes as well. A resolver that blocks every action fails.
 
 ## 5. Play the first encounter without the canvas
+
+Use the same Foundry encounter and handlers for pointer and keyboard play.
+“Cockpit” means a focused set of controls on the sheet or tracker. Keep
+the practice page as a test fixture. Reuse chat, settings and application
+parts for history, preferences and review. Test the framework's built-in
+focus and scroll behavior before adding custom restoration.
 
 Use an original two-car practice encounter. At P3 admit only fully routed pilot
 capabilities. Keep unimplemented variants owed through P4/P5. Freeze a legal
@@ -422,7 +443,7 @@ legacy path on error. Before any new-format write a failed rehearsal can leave t
 old system untouched. After mutation, pause and reconcile or restore a verified
 backup, never toggle semantics under saved work.
 
-**History continuity.** A backup can be internally consistent but old. Keep a
+**History continuity for resumable replay.** A backup can be internally consistent but old. Keep a
 durable, non-reusable authority incarnation. Require an independently retained
 continuity checkpoint outside the rollback domain to continue a history after
 restart or replacement. Otherwise keep admission closed, drain and exclude old
@@ -439,6 +460,9 @@ extend the manifest's 14.370 claim. Pin both commits, core, install and source
 archive hashes, manifest and installed bytes even when both versions say 0.1.1.
 A supported upgrade needs its actual supported predecessor and immutable artifacts.
 
+- Use Foundry Setup for backups and restoration. Use model migration for
+  compatible field changes and verify what persists after reload. Only
+  convert data explicitly when a real system change needs it.
 - Pause admission, verify cold backup restoration, inventory Actors, Items,
   synthetic and linked Tokens, scene flags, hazards, journals, settings, references,
   imports and world packs. Require an explicit migrate, retain or reject decision

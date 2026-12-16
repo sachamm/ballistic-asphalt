@@ -5,6 +5,9 @@ GitHub issues now track ownership and execution status. The [linked issue index]
 <!-- /github-backlog-index -->
 
 Started December 3, 2026, from `b8db0d0`, with the reviewed plan at `b0b4dab`.
+The [Foundry review](planning/foundry-first.md) prioritizes a native
+Combat and movement trial. The [recovery and upgrade evidence](planning/recovery-upgrade-verification.md)
+describes local task snapshots, separate from the integration baseline.
 The [current plan](planning/system-implementation.md) applies Sacha's decision
 to use standard Foundry permissions with trusted players. Earlier review
 snapshots describe their original scope. Encrypted private storage is outside
@@ -15,7 +18,7 @@ review, human testing, recovery and release checks still apply.
 | --- | --- | --- |
 | P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, [12/100 and 48/400 browser measurements](browser-movement-benchmark.md), actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); complete performance/rendering matrices, projection and independent oracle gates remain. |
 | P1 Inventory and profiles | Started, gates open | Existing external ledger retained with a [reviewed unfrozen source-range map](classic-inventory.md); [bounded procedure/oracle records](rule-audit.md) and [explicit legacy admission](rules-profiles.md). Complete enumeration, independent checks and certified Classic contracts remain. |
-| P2 Command recovery | Pending | [Persisted receipt experiment](receipt-storage-experiment.md) and [native write-barrier audit](recovery-write-barriers.md) remain outside runtime. Full admission and read sets, durable failure barriers, handoff, role checks, archive and migration remain. |
+| P2 Command recovery | Pending | Compare native writes with a bounded hold per operation. The [receipt experiment](receipt-storage-experiment.md) and [write audit](recovery-write-barriers.md) remain lab evidence. Admission, handoff, failure and upgrade checks still apply. Require archive continuity before offering resumable replay. |
 | P3 Accessible cockpit | Pending | Draft conflict choices, changed-field saves, keyboard focus, [session-local save-error recovery](sheet-verification.md#persistent-record-save-recovery), [heading/button theme contrast](sheet-verification.md#heading-and-button-contrast), [noncanvas scene targeting](sheet-verification.md#noncanvas-scene-targets) and [text movement previews](sheet-verification.md#text-movement-previews) implemented with bounded native/archive evidence. Full cockpit, durable recovery, ground/geometry parity, complete legal-action explanations, remaining contrast and human/AT gates remain. |
 | P4 Complete Classic | Pending | Alpha workflows are not a complete source-conformance claim. See the [TODO list](todo.md). |
 | P5 Designer/catalogue | Pending | Existing alpha retained while profile and recovery contracts are established. |
