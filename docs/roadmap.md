@@ -2,6 +2,10 @@
 
 Execution of the reviewed plan is tracked in [implementation status](implementation-status.md).
 
+For the next implementation steps, see the [council delivery plan](planning/system-implementation.md).
+It connects the existing acceptance criteria to the first recovery tests, source
+review, accessible practice encounter and later coverage work.
+
 The [implementation plan](implementation-plan.md) describes the next rules,
 architecture and UX work, including criteria for retaining or refactoring the
 alpha. Its future completion gates do not change the delivered status below.
