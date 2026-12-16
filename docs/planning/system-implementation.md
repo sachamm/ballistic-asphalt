@@ -22,6 +22,10 @@ Players agree to use the supported interface. A player who can see a shared
 document may receive more data than the sheet displays. Keep information that
 must stay confidential outside the world. Explain this at setup.
 
+The [local verification record](trusted-player-verification.md) identifies
+the tested builds and results for permission changes, movement review and
+the separate manual handoff experiment.
+
 | Participant | Supported behavior | Check before shipping the workflow |
 | --- | --- | --- |
 | GM | Manage the encounter, inspect unresolved actions and apply authorized corrections. | Recheck GM authority after an interruption. Keep restricted details out of public summaries. |
