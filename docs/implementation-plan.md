@@ -241,9 +241,10 @@ revision, Actor/Token UUIDs and validated action-specific inputs. Obtain request
 identity from Foundry's authenticated hook context, never from a claimed author or
 payload. Validate authority, ownership, crew, token relationships, phase/revision,
 resources and legality before mutation and after relevant asynchronous boundaries.
-Bind IDs to the authenticated requester and a normalized payload digest. Matching
-duplicates return their existing result; mismatched requester/payload reuse is
-rejected. Deduplication survives reconnects and archival. Stale requests change nothing.
+Bind IDs to the authenticated requester and a normalized payload digest. Reject
+mismatched requester or payload reuse. Return a matching result only if retained
+and authorized. Reject stale or unverifiable attempts after reconnect or
+compaction. Only the replay experiment requires historical result retrieval.
 Scope action identity to requester and encounter, and authorize result retrieval
 so knowledge of another user's action ID cannot reveal private results.
 
@@ -251,8 +252,9 @@ Prepare immutable plans against a complete dependency read set: Actor/Item and
 crew state, Token pose/dimensions, scene scale/geometry, hazards, profile/options,
 equipment versions, permissions and relevant visibility. Persist fingerprints and
 each effect's expected prior state. Revalidate after relevant asynchronous work
-and before dependent writes. A mismatch before gameplay writes rejects without
-gameplay change; after partial effects it requires recovery. Fingerprints detect
+and before dependent writes. A mismatch before any possible draw or effect
+rejects cleanly. After a possible draw, preserve known results and pause even
+if gameplay values have not changed. Partial effects require recovery. Fingerprints detect
 conflicts but do not make checking and writing atomic. Inject owner resource,
 hazard, permission and Token/scene changes while rolls or persistence are pending;
 no stale plan may silently overwrite those changes.
@@ -309,9 +311,9 @@ documents a platform limitation. An inappropriate disclosure through a supported
 view, or an unauthorized write, blocks that workflow.
 
 Define the authoritative writer per field. Gameplay, designer/campaign commits,
-GM tools and supported macros share the relevant handler. Direct document edits
-outside supported paths,
-third-party modules and unsupported macros are external changes that require
+GM tools and supported macros share the relevant handler. Treat changes from
+unsupported direct edits, third-party modules and unsupported macros as
+external changes that require
 detection/reconciliation before affected processing continues. This single-writer
 contract relies on the documented trusted-owner model.
 
@@ -367,8 +369,8 @@ exceptional decisions. Avoid independent workspaces and a second chat log.
 | Encounter cockpit | Profile/turn/phase, movement order and remaining allowance, handling, crew availability, pending attacks/crashes, legal next actions and explanations. |
 | Vehicle designer | Draft design, searchable equipment, mounts/crew, armor allocation, live totals and linked validation failures; derived totals are read-only. |
 | Action panel | Choose, preview, commit and inspect authoritative movement/attack/collision results with costs, modifier ledger and timing. |
-| GM console | Readiness, participants, required decisions, phase blockers, queued effects, failed commands, recovery and recorded rulings. |
-| Campaign workspace | Distinct repairs, salvage, purchases, reloads, advancement and finances; separate these from sandbox rebuild/refill. |
+| Tracker and GM review menu | Readiness, participants, required decisions, phase blockers, queued effects, failed commands, recovery and recorded rulings. |
+| Campaign actions on Actor and Item sheets | Distinct repairs, salvage, purchases, reloads, advancement and finances. Separate these from sandbox rebuild and refill. |
 
 Practice setup checks ownership, drivers, design legality, profile/equipment
 support and scene scale. Use original practice encounters and a guided sequence

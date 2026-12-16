@@ -57,6 +57,14 @@ in outbound content or flags. Visibility controls cannot retract bytes already s
    the native trial. Do not start two resolvers or synchronize two rosters.
    Compare against frozen expectations from approved procedures where
    available. Mark all other observations as characterization only.
+   For both paths use the same 2014 source scope and applicable corrections.
+   Test the baseline separately from each selected option. Attach the §2
+   procedure and dependency IDs, predeclared choices, eligible decision
+   owners, ordered draws and expected intermediate states to each case.
+   Record disagreements against the independent oracle even when both
+   paths agree. Tracker order, default initiative, elapsed time and drag
+   distance cannot settle a rules question. The pages 15 and 62 dispute
+   and its dependents stay blocked until signed precedence is available.
 2. **Trial.** Use a native Combat with scene and Combatants. Try one
    `Combat.round` per rules turn and a typed `Combat.system` for phase and
    shared pending work. Try `turn: null` when nobody is individually active.
@@ -65,6 +73,9 @@ in outbound content or flags. Visibility controls cannot retract bytes already s
    through tracker, sheet and macro routes. Stop unsupported transitions
    before they bypass decisions, apply time twice or discard a hold.
    Preserve supported lifecycle hooks and use public extension points.
+   Match the active Combat, scene and Token identities before every action.
+   Switch between encounters with overlapping Token IDs and verify that
+   the inactive one receives no action, rules effect or movement cost.
 3. **Movement.** Core considers a positive round started even with a null
    turn. It can record Token history immediately. Exercise two moves by
    one participant, then another participant, with native movement and
@@ -73,11 +84,22 @@ in outbound content or flags. Visibility controls cannot retract bytes already s
    linked pair sharing an Actor and an unlinked Token with its own delta.
    Test drag, keyboard selection, wall truncation, pending waypoints, undo,
    a cancelled update and a lost reply. Never clear native history to pass.
+   With both participants carrying history, advance from a null turn to a
+   null turn across rounds, then repeat with ordinary turn changes. Record
+   skipped turns, Region events, effect refreshes and both histories after
+   GM processing and reload. Core can clear everyone's history on a turn
+   start. Reject any reset that drops an obligation, restores allowance
+   early or duplicates a charge.
    Run only the supported straight fixture first. Keep disputed or unsupported
    geometry out of the automated path.
 4. **Settlement.** Compare the decision owner, legal choices and ordered
-   outcomes through a phase and round boundary. Check a simultaneous batch,
-   reconnect, access loss and interrupted settlement. Compare exact counts
+   outcomes through a phase and round boundary. Repeat the
+   [§5 interrupted mutual batch](system-implementation.md#5-play-the-first-encounter-without-the-canvas)
+   with the same signed decisions. Reject premature advance, retain both
+   earned declarations if one participant becomes ineligible during
+   settlement and interrupt after the first saved effect. Compare the
+   uninterrupted and reconciled runs, including the next obligation. Check
+   reconnect and access loss. Compare exact counts
    and order of charges, draws, expiries and time changes, including zero. An
    idle participant elsewhere stays unaffected unless its clock requires it.
    Check a keyboard-only participant can identify and perform the same
@@ -102,6 +124,12 @@ in outbound content or flags. Visibility controls cannot retract bytes already s
   Bind the original initiator and immutable request before the first wait.
   A caller cannot supply its own authority. Do not equate a silent or
   missing reply with a safe retry.
+  An equivalent action from another tab with a fresh ID must still respect
+  the original obligation. Test lost replies before and after a draw,
+  compaction, restart and late delivery. If the result is no longer kept,
+  reject stale intent and require inspection. Never reopen an entitlement
+  just because its receipt expired. Do not enable a path that cannot tell
+  a new entitlement from a stale one.
 - **Shared or uncertain outcome.** Keep #98's local movement and phase
   holds until an alternative passes. Verify all intended writes, including
   omissions and rewritten values. Pause affected play, show what is known
@@ -136,7 +164,8 @@ pack and import decisions, historical baselines and version-last rule.
   separates the local holds, preflight and offline archive experiments.
 - In the installed 14.371 sources compare `common/documents/combat.mjs`,
   `combatant.mjs`, `client/documents/combat.mjs` and `token.mjs`, especially
-  `started`, `startCombat` and `_shouldRecordMovementHistory`. Inspect
+  `started`, `startCombat`, `_clearMovementHistoryOnStartTurn` and
+  `_shouldRecordMovementHistory`. Inspect
   `client/data/client-backend.mjs` for batch preparation and
   `client/applications/api/handlebars-application.mjs` for view state.
   These are inspection references. Use public extension points in the system.

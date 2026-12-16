@@ -171,7 +171,7 @@ and locale changes through one integration change per contract revision.
 | --- | --- | --- |
 | Rules · `module/rules` · `planAction(snapshot, intent, transcript)` | Return a rejected plan with field reasons, a required decision with its entitled actor, a named random request, or ordered absolute effects. Include rule IDs, costs, modifiers, timing and warnings. No Foundry globals, clock, writes or ambient RNG. | Unknown keys/versions, invalid units, unsupported precision, unsafe arithmetic, missing choice or unconsumed randomness must never yield success. |
 | Foundry · `module/services` · `captureAction` | Copy a closed, versioned payload and authenticated initiating user from the native hook before awaiting. Bind world, encounter, requester and action ID to canonical payload, scene, phase, revision, UUIDs, profile/options and equipment. Capture every dependency actually read, including absence, collection membership, permissions, crew, visibility, geometry and resources. | Untrusted authorship, missing root, stale identity, non-owner, illegal action or incomplete dependency footprint. Check the whole context again after relevant awaits and before each write. |
-| JavaScript · `module/services` · `resolveAction` | One handler for each rule-bearing change across views and macros. Serialize conflicting actions. Use native updates for ordinary edits. Persist only the evidence required by the supported recovery guarantee in §4. | Same scoped ID with different content rejects. A matching duplicate may read only its authorized current status, including after compaction. Never execute it again. |
+| JavaScript · `module/services` · `resolveAction` | One handler for each rule-bearing change across views and macros. Serialize conflicting actions. Use native updates for ordinary edits. Persist only the evidence required by the supported recovery guarantee in §4. | Reject changed content under the same ID. Return retained status only after authorization. Reject stale, unknown or compacted attempts without re-execution. Only the replay experiment requires archival lookup. |
 | UX · `module/sheets` · `projectAction` | Prepare role-filtered DTOs before serialization with stable control keys, legal choices, known consequences, reason codes, field associations, next actor and status. Preview and submission use the same planner. | A hidden dependency would leak through a choice, reason, path, count or report. Withhold the action or route to an authorized decision without disclosing the cause. |
 | Data · `module/data-models` | Separate persisted facts from derived totals. Make schema, command, equipment, semantic profile, encodings and replay versions explicit. Route all mutations through owned Foundry document APIs. | Unknown semantics, mixed profiles, incompatible families or unresolved historical actions. Preserve original bytes/values for review and export. |
 
@@ -387,6 +387,14 @@ Check actual NVDA speech. Unsubscribe on close. Recheck the [#93 chooser behavio
 in a real client with Tab and a screen reader. Compare full versus targeted render
 against the same tests before selecting the simpler passing path.
 
+Repeat with a sheet, tracker and native chat open together. Switch encounters
+with work pending. The new encounter must never inherit the pending controls.
+Return by keyboard and reopen the original action from the tracker. Compare
+Token, obligation and hold on both views, including a direct path to review
+for the GM. Run with the result delivered to chat and again with it missing.
+Require one submission per gesture, one authorized announcement per meaningful
+transition and no focus theft, including when the native card arrives.
+
 ### Measurements that decide acceptance
 
 Apply the [complete test protocol](../implementation-plan.md#verification-and-playtesting-gates)
@@ -464,9 +472,15 @@ A supported upgrade needs its actual supported predecessor and immutable artifac
   compatible field changes and verify what persists after reload. Only
   convert data explicitly when a real system change needs it.
 - Pause admission, verify cold backup restoration, inventory Actors, Items,
-  synthetic and linked Tokens, scene flags, hazards, journals, settings, references,
-  imports and world packs. Require an explicit migrate, retain or reject decision
-  per store. Record intent, dry-run differences, provenance and user confirmation.
+  synthetic and linked Tokens, Combats, Combatants, phase obligations,
+  references to the former encounter setting, scene flags, hazards, journals,
+  settings, imports and world packs. Require an explicit migrate, retain
+  or reject decision per store. Record intent, dry-run differences,
+  provenance and user confirmation.
+  Interrupt the idle encounter conversion before and after each checkpoint.
+  After restart, completion and separate restore, verify that exactly one
+  format is authoritative for each encounter. If that cannot be determined,
+  leave admission closed. Never advance a pending phase during conversion.
 - Preserve [legacy admission](../rules-profiles.md) for versionless records within
   its exact limits. Retain opaque unsupported metadata and offer export. Resolve
   pending work under original semantics or stop. Never infer a conversion from
