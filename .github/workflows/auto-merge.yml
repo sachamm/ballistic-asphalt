@@ -53,7 +53,9 @@ jobs:
         ((github.event.comment.user.login == vars.AGENT_REVIEW_LOGIN ||
           github.event.comment.user.login == 'chatgpt-codex-connector[bot]') &&
          (contains(github.event.comment.body, 'agent-review-state:v1') ||
-          contains(github.event.comment.body, 'codex-review-state:v1'))))) ||
+          contains(github.event.comment.body, 'codex-review-state:v1'))) ||
+        (github.event.comment.user.login == 'chatgpt-codex-connector[bot]' &&
+         contains(github.event.comment.body, 'usage limit')))) ||
       (github.event_name == 'pull_request_target' &&
        github.event.pull_request.base.ref == 'main' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
@@ -94,7 +96,9 @@ jobs:
                 return null;
               }
             }
-            function evaluateReviewComments(comments, { headSha, baseRef, agentReviewer, codexReviewer = 'chatgpt-codex-connector[bot]', staleInProgressMs = 30 * 60 * 1000, nowMs = Date.now(), core } = {}) {
+            const CODEX_USAGE_LIMIT_PATTERN = /usage limits? (?:have |has )?(?:been )?reached|reached your (?:codex )?usage limit|hit your usage limit/i;
+            const CODEX_WAIT_MS = 90 * 60 * 1000;
+            function evaluateReviewComments(comments, { headSha, baseRef, agentReviewer, codexReviewer = 'chatgpt-codex-connector[bot]', staleInProgressMs = 30 * 60 * 1000, codexWaitMs = CODEX_WAIT_MS, gateActors = ['github-actions[bot]'], nowMs = Date.now(), core } = {}) {
               function isTrustedMarker(login, kind) {
                 return (kind === 'agent-review-state' && login === agentReviewer) ||
                   (kind === 'codex-review-state' && login === codexReviewer);
@@ -175,9 +179,68 @@ jobs:
                   matchedReviews,
                 };
               }
+              const localClean = localCodeReview.state.status === 'completed' &&
+                localCodeReview.state.has_unresolved_findings === false &&
+                localCodeReview.state.commit_sha === headSha;
+              const waivedCodexChannels = [];
+              if (localClean) {
+                const time = comment => new Date(comment.created_at).getTime();
+                const trustedGate = new Set(gateActors);
+                const firstRequestMs = new Map();
+                for (const comment of comments) {
+                  if (!trustedGate.has(comment.user?.login)) continue;
+                  const marker = String(comment.body || '').match(/<!--\s*agent-codex-refresh-request:v1\s+(\{[\s\S]*?\})\s*-->/);
+                  if (!marker) continue;
+                  let state;
+                  try { state = JSON.parse(marker[1]); } catch { continue; }
+                  if (state.commit_sha !== headSha || state.base_ref !== baseRef || !Array.isArray(state.channels)) continue;
+                  const at = time(comment);
+                  if (!Number.isFinite(at)) continue;
+                  for (const channel of state.channels) {
+                    if (!firstRequestMs.has(channel) || at < firstRequestMs.get(channel)) firstRequestMs.set(channel, at);
+                  }
+                }
+                const localStarts = comments
+                  .filter(comment => {
+                    if (comment.user?.login !== agentReviewer) return false;
+                    const parsed = parseReviewState(comment.body);
+                    return parsed?.kind === 'agent-review-state' && parsed.review?.commit_sha === headSha &&
+                      (!baseRef || parsed.review.base_ref === baseRef);
+                  })
+                  .map(time).filter(Number.isFinite);
+                const localStartMs = localStarts.length ? Math.min(...localStarts) : Infinity;
+                const unfinished = new Set(matchedReviews
+                  .filter(r => r.kind === 'codex-review-state' && r.state.status !== 'completed')
+                  .map(r => `${r.kind}:${r.comment.user.login}:${r.channel}`));
+                const reasons = new Set();
+                for (const channel of requiredChannels) {
+                  if (!channel.startsWith('codex-review-state:')) continue;
+                  if (currentChannels.has(channel) && !unfinished.has(channel)) continue;
+                  const requestedAt = firstRequestMs.get(channel.slice(channel.lastIndexOf(':') + 1));
+                  const askedAt = Math.min(requestedAt ?? Infinity, localStartMs);
+                  if (askedAt === Infinity) continue;
+                  const codexLogin = channel.slice('codex-review-state:'.length, channel.lastIndexOf(':'));
+                  const outOfUsage = comments.some(comment => {
+                    const body = String(comment.body || '');
+                    return comment.user?.login === codexLogin && time(comment) >= askedAt &&
+                      body.length < 2000 && !parseReviewState(body) && CODEX_USAGE_LIMIT_PATTERN.test(body);
+                  });
+                  if (outOfUsage) reasons.add('Codex reported its usage limit was reached');
+                  else if (requestedAt !== undefined && nowMs - requestedAt >= codexWaitMs) reasons.add(`no Codex answer ${Math.round(codexWaitMs / 60000)} minutes after the refresh request`);
+                  else continue;
+                  waivedCodexChannels.push(channel);
+                }
+                if (waivedCodexChannels.length && core?.info) {
+                  core.info(`Not waiting for Codex (${waivedCodexChannels.join(', ')}) on ${headSha}: ${[...reasons].join('; ')}.`);
+                }
+              }
+              const waived = new Set(waivedCodexChannels);
+              const pendingReviews = matchedReviews.filter(r => !(r.kind === 'codex-review-state' &&
+                r.state.status !== 'completed' && waived.has(`${r.kind}:${r.comment.user.login}:${r.channel}`)));
+              const waivedFields = waivedCodexChannels.length ? { waivedCodexChannels } : {};
               if (
-                [...requiredChannels].some(channel => !currentChannels.has(channel)) ||
-                matchedReviews.some(({ state }) =>
+                [...requiredChannels].some(channel => !currentChannels.has(channel) && !waived.has(channel)) ||
+                pendingReviews.some(({ state }) =>
                   state.commit_sha !== headSha || state.status !== 'completed' || state.has_unresolved_findings !== false
                 )
               ) {
@@ -185,7 +248,7 @@ jobs:
                 const localNeedsRetry = localCodeReview.state.status === 'error' ||
                   (localCodeReview.state.status === 'in_progress' && Number.isFinite(localAgeMs) && localAgeMs >= staleInProgressMs);
                 const missingCodexChannels = [...requiredChannels]
-                  .filter(channel => channel.startsWith('codex-review-state:') && !currentChannels.has(channel))
+                  .filter(channel => channel.startsWith('codex-review-state:') && !currentChannels.has(channel) && !waived.has(channel))
                   .map(channel => channel.slice(channel.lastIndexOf(':') + 1)).sort();
                 const needsCodexRefresh = localCodeReview.state.status === 'completed' &&
                   localCodeReview.state.has_unresolved_findings === false &&
@@ -199,9 +262,10 @@ jobs:
                   ...(needsCodexRefresh ? { codexRefreshChannels: missingCodexChannels } : {}),
                   stickyFindings: null,
                   matchedReviews,
+                  ...waivedFields,
                 };
               }
-              return { ok: true, reason: null, stickyFindings: null, matchedReviews };
+              return { ok: true, reason: null, stickyFindings: null, matchedReviews, ...waivedFields };
             }
             async function resolvePrWithMergeability(github, {
               owner,
@@ -646,7 +710,7 @@ jobs:
                 if (ci && ci.status === 'completed' && ci.conclusion !== 'success') return true;
                 if (!ci && request.ageMs >= BRANCH_UPDATE_SLOT_MS) return true;
                 const review = evaluateReviewComments(comments, {
-                  headSha: holder.head.sha, baseRef: targetBase, agentReviewer, codexReviewer, core,
+                  headSha: holder.head.sha, baseRef: targetBase, agentReviewer, codexReviewer, gateActors: [...trustedGateActors], core,
                 });
                 if (review.stickyFindings) return true;
                 if (ci?.status === 'completed' && review.ok && await getUnresolvedThreadCount(pullNumber) > 0) return true;
@@ -852,7 +916,7 @@ jobs:
                 if (hasInterruptedMarker(comments, pr.head.sha, baseSha)) return null;
                 const pendingUpdate = currentBaseUpdateRequest(comments);
                 if (pendingUpdate && pendingUpdate.commit_sha === pr.head.sha) return null;
-                const rev = evaluateReviewComments(comments, { headSha: pr.head.sha, baseRef: targetBase, agentReviewer, codexReviewer, core });
+                const rev = evaluateReviewComments(comments, { headSha: pr.head.sha, baseRef: targetBase, agentReviewer, codexReviewer, gateActors: [...trustedGateActors], core });
                 if (
                   allowReviewDispatch &&
                   !rev.ok &&
@@ -993,7 +1057,7 @@ jobs:
                     const pendingUpdate = currentBaseUpdateRequest(freshComments);
                     if (pendingUpdate && pendingUpdate.commit_sha === item.headSha) return false;
                     const rev = evaluateReviewComments(freshComments, {
-                      headSha: item.headSha, baseRef: targetBase, agentReviewer, codexReviewer, core,
+                      headSha: item.headSha, baseRef: targetBase, agentReviewer, codexReviewer, gateActors: [...trustedGateActors], core,
                     });
                     return Boolean(rev.ok && unresolvedCount === 0);
                   },
@@ -1101,6 +1165,7 @@ jobs:
                     baseRef: targetBase,
                     agentReviewer,
                     codexReviewer,
+                    gateActors: [...trustedGateActors],
                     core,
                   });
                   if (!passingCi) {
@@ -1239,7 +1304,7 @@ jobs:
                     continue;
                   }
                   const finalReview = evaluateReviewComments(finalComments, {
-                    headSha, baseRef: targetBase, agentReviewer, codexReviewer, core,
+                    headSha, baseRef: targetBase, agentReviewer, codexReviewer, gateActors: [...trustedGateActors], core,
                   });
                   if (!finalReview.ok || await getUnresolvedThreadCount(pr.number) > 0) {
                     core.info(`Skipping PR #${pr.number}: review verdict or unresolved threads changed before merge.`);
