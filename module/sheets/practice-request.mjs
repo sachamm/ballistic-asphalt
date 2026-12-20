@@ -43,6 +43,10 @@ function focusRetry(root) {
   button.focus();
 }
 
+// A dialog replaced by a newer instance with the same id stays "rendered" but
+// its element is detached, so it is treated like a closed one.
+const mounted=app=>app.rendered!==false&&Boolean(app.element)&&app.element.isConnected!==false;
+
 // Returns true only when this call sent the request. A failed send leaves the
 // dialog open with a persistent alert and returns focus to the retry button.
 // Once a request was sent, a later close failure must not reopen the button:
@@ -59,7 +63,7 @@ export async function runPracticeRequest(app,request,{notify}={}) {
   catch(error){
     inFlight=false;
     const message=typeof error?.message==="string"&&error.message.trim()?error.message.trim():FALLBACK;
-    if(app.rendered===false){states.delete(app);try{notify?.(message);}catch{/* Reporting must not mask the original failure. */}return false;}
+    if(!mounted(app)){states.delete(app);try{notify?.(message);}catch{/* Reporting must not mask the original failure. */}return false;}
     Object.assign(state,{pending:false,status:"",error:message});
     applyPracticeRequestState(app.element,state);
     focusRetry(app.element);
@@ -68,7 +72,7 @@ export async function runPracticeRequest(app,request,{notify}={}) {
   inFlight=false;
   Object.assign(state,{pending:false,sent:true,status:SENT,error:""});
   applyPracticeRequestState(app.element,state);
-  if(app.rendered===false){states.delete(app);return true;}
+  if(!mounted(app)){states.delete(app);return true;}
   try{await app.close();}catch{/* The request already went out; keep the dialog locked and reporting it. */}
   return true;
 }

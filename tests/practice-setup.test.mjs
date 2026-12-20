@@ -10,7 +10,7 @@ function fixture() {
   const section={...attributes()},status={textContent:""},error={textContent:""};
   const button={disabled:false,isConnected:true,focus(){doc.activeElement=this;doc.focuses.push("create");}};
   const outside={isConnected:true};
-  const root={ownerDocument:doc,contains:node=>[section,status,error,button].includes(node),
+  const root={ownerDocument:doc,isConnected:true,contains:node=>[section,status,error,button].includes(node),
     querySelector:selector=>({"[data-practice-busy]":section,'[data-action="create"]':button,"[data-practice-status]":status,"[data-practice-error]":error})[selector]??null};
   const app={element:root,rendered:true,closes:0,async close(){this.closes++;this.rendered=false;resetPracticeRequestState(this);return this;}};
   return {doc,section,status,error,button,outside,root,app};
@@ -120,4 +120,28 @@ test("the registered dialog wires the shared state into its context, render and 
     const rerendered=fixture();app.element=rerendered.root;await app._onRender({},{});assert.equal(rerendered.button.disabled,true);
     app._onClose({});assert.equal(app.closed,1);assert.equal((await app._prepareContext({})).practice.locked,false);
   } finally {if(previous===undefined)delete globalThis.foundry;else globalThis.foundry=previous;}
+});
+
+test("a dialog replaced by a newer instance reports failure by notification and is not closed on success",async()=>{
+  const f=fixture(),gate=deferred(),notices=[];const run=runPracticeRequest(f.app,()=>gate.promise,{notify:message=>notices.push(message)});
+  f.root.isConnected=false;gate.reject(new Error("replaced failure"));assert.equal(await run,false);
+  assert.deepEqual(notices,["replaced failure"]);assert.deepEqual(f.doc.focuses,[]);
+  assert.deepEqual(practiceRequestState(f.app),{pending:false,sent:false,status:"",error:""});
+  const g=fixture(),later=deferred();const second=runPracticeRequest(g.app,()=>later.promise);
+  g.root.isConnected=false;later.resolve();assert.equal(await second,true);assert.equal(g.app.closes,0);
+  assert.equal(practiceRequestState(g.app).sent,false);
+});
+
+test("the registered create action shows a send failure in the dialog and notifies one that lands after close",async()=>{
+  class Base {static DEFAULT_OPTIONS={};rendered=true;async _prepareContext(){return {};}async _onRender(){}_onClose(){}}
+  const saved={foundry:globalThis.foundry,game:globalThis.game,ui:globalThis.ui},notices=[];
+  globalThis.foundry={applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
+  globalThis.game={users:{activeGM:null}};globalThis.ui={notifications:{error:message=>notices.push(message)}};
+  try {
+    const {PracticeSetup}=await import("../module/sheets/practice-setup.mjs"),create=PracticeSetup.DEFAULT_OPTIONS.actions.create;
+    const open=new PracticeSetup(),f=fixture();open.element=f.root;
+    await create.call(open);assert.equal(f.error.textContent,"An active GM is required to resolve shared gameplay actions.");assert.deepEqual(notices,[]);
+    const closed=new PracticeSetup(),g=fixture();closed.element=g.root;closed.rendered=false;
+    await create.call(closed);assert.deepEqual(notices,["An active GM is required to resolve shared gameplay actions."]);assert.equal(g.error.textContent,"");
+  } finally {for(const [key,value] of Object.entries(saved)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });

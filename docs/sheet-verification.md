@@ -640,7 +640,10 @@ dialog as before. If closing fails after the send, the button stays disabled wit
 status that the request went out, because a retry would post a duplicate. Closing
 a settled dialog clears its state, so a later deliberate practice duel stays
 possible; a request still in flight keeps its guard. A failure that arrives after
-the dialog closed goes to a Foundry error notification, as before this slice. A rerender restores the same
+the dialog closed, or after a newer instance replaced its element, goes to a
+Foundry error notification, as before this slice; a replaced dialog is not closed
+on success. A second dialog's "already being sent" status stays until its next
+activation or rerender. A rerender restores the same
 state from the application. The section reuses the record-body button palette,
 disabled styling and dual focus ring instead of an inline style, and empty live
 regions stay rendered so later text can be announced.
@@ -648,7 +651,7 @@ regions stay rendered so later text can be announced.
 `tests/practice-setup.test.mjs` covers the double-activation guard, failure text
 and fallback, focus return and focus retention, close failure after send, rerender,
 close/reset with and without a pending request, a late failure after close and its
-notification, the cross-dialog guard, the template's accessible names and live
+notification, a replaced dialog, the registered create action, the cross-dialog guard, the template's accessible names and live
 region placement, and the class lifecycle wiring. An alert repeating identical
 text after an immediate retry failure may not be re-announced. These are Node tests
 with DOM-shaped fixtures. No live Foundry run, real-browser render, contrast
