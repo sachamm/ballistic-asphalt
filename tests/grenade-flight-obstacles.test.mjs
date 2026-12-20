@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import {grenadeFlightCounters,grenadeFlightSampleStep,recordGrenadeFlightCounters,grenadeFlightImpacts} from "../module/rules/grenades.mjs";
+import {grenadeFlightCounters,grenadeFlightSampleStep,recordGrenadeFlightCounters,grenadeFlightImpacts,resolveGrenadeFlightHistory} from "../module/rules/grenades.mjs";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 
 const schedule={activatedAt:3,landsAt:8};
@@ -104,4 +104,25 @@ test("a malformed flight record stops the phase advance before any effect",async
   const before={turn:saved.turn,phase:saved.phase};saved.grenades[0].flightCounters=[{step:7,counters:[]}];
   await assert.rejects(phases(1),/Flight step/);
   assert.deepEqual({turn:saved.turn,phase:saved.phase},before);assert.equal(saved.grenades[0].status,"flying");
+});
+
+test("an earlier wall takes precedence over a later mid-flight counter",()=>{
+  const snapshots=[1,2,3,4,5].map(step=>({step,counters:step===3?[blocker]:[]})),wall={id:"wall",a:{x:3.6,y:4},b:{x:3.6,y:5}};
+  const flight=grenadeFlightImpacts(origin,target,schedule,{snapshots,walls:[wall]});
+  assert.deepEqual(flight.history.map(entry=>entry.id).sort(),["blocker","wall"]);
+  const resolved=resolveGrenadeFlightHistory(origin,target,flight.history,{fuse:"impact"});
+  assert.equal(resolved.impact.id,"wall");assert.deepEqual(resolved.position,{x:3.6,y:4.5});
+  assert.throws(()=>grenadeFlightImpacts(origin,target,schedule,{current:null}),/must be an array/);
+  assert.throws(()=>grenadeFlightImpacts(origin,target,schedule,{current:[blocker,blocker]}),/repeat a counter/);
+});
+
+test("a timer grenade bounces straight back off a counter that crossed its path mid-flight",async()=>{
+  const p=driver("Seated grenadier"),a=vehicle("Grenade car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;
+  const q=driver("Crossing driver"),other=vehicle("Crossing car",q);globalThis.game.actors.push(p,a,q,other);token(a,400,400,0);const crossing=token(other,275,800,0);globalThis.canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"smokeGrenade"});const item=p.items.at(-1);await command("start");exactLanding();
+  await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"});
+  await phases(2);crossing.y=400;await phases(1);crossing.y=800;await phases(2);
+  const grenade=saved.grenades[0],die=Number(/solid-object bounce die (\d) \(impact during flight phase 3\)/.exec(grenade.landingReport)?.[1]);
+  assert.equal(grenade.status,"landed");assert.ok(die>=1&&die<=6);
+  assert.ok(Math.abs(grenade.position.x-(3.25+(die-1)*0.25))<1e-9);assert.ok(Math.abs(grenade.position.y-4.5)<1e-9);
 });

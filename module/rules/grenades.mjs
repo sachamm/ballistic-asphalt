@@ -234,6 +234,12 @@ function flightCounter(entry) {
   if(!entry||typeof entry!=="object"||typeof entry.id!=="string"||!entry.id)throw new Error("Each recorded flight counter needs an identifier.");
   return {id:entry.id,x:finite(entry.x,"Counter X"),y:finite(entry.y,"Counter Y"),rotation:finite(entry.rotation,"Counter rotation"),length:finite(entry.length,"Counter length",{min:1e-6}),width:finite(entry.width,"Counter width",{min:1e-6})};
 }
+function counterList(value) {
+  if(!Array.isArray(value))throw new Error("Flight counters must be an array.");
+  const counters=value.map(flightCounter);
+  if(new Set(counters.map(counter=>counter.id)).size!==counters.length)throw new Error("A grenade flight snapshot must not repeat a counter.");
+  return counters;
+}
 export function grenadeFlightCounters(value,schedule) {
   const duration=flightWindow(schedule);
   if(value===undefined)return [];
@@ -244,9 +250,7 @@ export function grenadeFlightCounters(value,schedule) {
     const step=finite(entry.step,"Flight step",{min:1,max:duration,integer:true});
     if(steps.has(step))throw new Error("Grenade flight snapshots must not repeat a step.");
     steps.add(step);
-    const counters=entry.counters.map(flightCounter);
-    if(new Set(counters.map(counter=>counter.id)).size!==counters.length)throw new Error("A grenade flight snapshot must not repeat a counter.");
-    return {step,counters};
+    return {step,counters:counterList(entry.counters)};
   }).sort((a,b)=>a.step-b.step);
 }
 export function grenadeFlightSampleStep(schedule,stamp) {
@@ -271,7 +275,7 @@ const counterSegments=counters=>counters.flatMap(counter=>{
 // Steps without a snapshot use the counters at landing and are reported.
 export function grenadeFlightImpacts(origin,position,schedule,{snapshots,current=[],walls=[]}={}) {
   point(origin);point(position);
-  const duration=flightWindow(schedule),recorded=grenadeFlightCounters(snapshots,schedule),now=current.map(flightCounter),missingSteps=[];
+  const duration=flightWindow(schedule),recorded=grenadeFlightCounters(snapshots,schedule),now=counterList(current),missingSteps=[];
   if(!Array.isArray(walls))throw new Error("Wall segments must be an array.");
   const {activatedAt,landsAt}=schedule;
   let history=[];

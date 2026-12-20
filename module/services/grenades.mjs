@@ -159,7 +159,7 @@ async function land(grenade,scene,deps) {
   if(flight.missingSteps.length)report+=`; no counter record for flight phase${flight.missingSteps.length===1?"":"s"} ${flight.missingSteps.join(", ")}, landing positions used`;
   const bounce=flight.history.length&&grenade.fuse!=="impact"?await deps.roll("1d6"):null,resolved=resolveGrenadeFlightHistory(grenade.origin,position,flight.history,{distanceDie:bounce?.total??1,fuse:grenade.fuse}),impact=resolved.impact;
   if(impact) {
-    position=resolved.position;const during=impact.kind==="vehicle"&&!grenade.placed?` during flight phase ${impact.stamp-grenade.activatedAt}`:"";
+    position=resolved.position;const during=impact.kind==="vehicle"&&grenade.landsAt>grenade.activatedAt?` during flight phase ${impact.stamp-grenade.activatedAt}`:"";
     report+=grenade.fuse==="impact"?`; solid-object impact at ${impact.id}${during}`:`; solid-object bounce die ${bounce.total}${during?` (impact${during})`:""}, ${bounce.total-1} quarter-inch squares`;
   }
   position=grenadeClampBehindThrower(grenade.origin,grenade.target,position);
