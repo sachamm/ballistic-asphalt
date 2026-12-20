@@ -143,3 +143,14 @@ test("saved landings need one check per tire in order and the recorded hazard",(
   // The jump distance must match the recorded speed and ramp.
   assert.throws(()=>readAirborne({...record,feet:45,inches:3}),/flight record is unsupported/);
 });
+
+test("landing progress is refused while flight distance remains, and airborne obstacles are ignored",()=>{
+  const record=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
+  const landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[],applied:[]};
+  assert.throws(()=>readAirborne({...record,flownInches:1,landing}),/flight record is unsupported/);
+  assert.equal(readAirborne({...record,flownInches:2,landing}).landing,landing);
+  const flyer={name:"Flyer",pose:{x:5,y:4.25,rotation:0},length:1,width:0.5};
+  const snapshot=obstacles=>({...moveSnapshot({}),obstacles});
+  assert.throws(()=>planVehicleMove(snapshot([flyer]),{kind:"straight",distance:1}),/contacts Flyer/);
+  assert.equal(planVehicleMove(snapshot([{...flyer,airborne:true}]),{kind:"straight",distance:1}).spent.spent,1);
+});

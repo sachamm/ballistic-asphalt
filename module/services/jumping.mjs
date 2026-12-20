@@ -60,11 +60,16 @@ export async function writeFlight(actor,update,saved,message) {
   if(!saved(actor.system.turnState?.airborne))throw new Error(message);
 }
 
-// Runs one landing effect. If it fails, the step is still recorded as not
-// applied, so the GM is told it may be partly applied before a retry.
-async function landingEffect(run,message) {
-  try {return await run();}
-  catch(error) {throw new Error(`${message} (${error?.message??error})`);}
+// Runs one landing effect and confirms it by reading the vehicle back. A throw
+// may leave the effect partly applied, so the GM is told to review before a
+// retry. An effect that resolves without saving (a cancelled update) applied
+// nothing, so the step stays not applied and a retry applies it once.
+async function landingEffect(run,{saved,failed,unsaved}) {
+  let result;
+  try {result=await run();}
+  catch(error) {throw new Error(`${failed} (${error?.message??error})`);}
+  if(!saved())throw new Error(unsaved);
+  return result;
 }
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
@@ -75,23 +80,34 @@ export async function recordJumpTakeoff(actor,payload,local,state) {
   return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
 }
 
-// A flight move writes the new progress, confirms it, then moves the counter
-// and confirms that. If the counter does not move, the previous progress is
-// restored and confirmed, so the record never counts distance the counter did
-// not travel, and a cancelled progress write never lets the counter move.
-export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,moveToken,tokenMoved}) {
-  const prior=structuredClone(actor.system.turnState?.airborne);
+// A flight move writes the new progress, confirms it, then moves the counter.
+// Whether or not the counter update throws, the counter's saved position then
+// decides the outcome:
+// - at the intended position: the move succeeded
+// - still at the original position: the previous progress is restored and
+//   confirmed, so a retry is not granted extra movement
+// - anywhere else (an adjusted or partial position): the progress keeps the
+//   full move, so a retry is not granted extra movement either, and the
+//   command fails with the saved position for the GM to reconcile
+export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,moveToken,readToken,original,intended}) {
+  // The restore must bring back both the flight record and the movement spent.
+  const restorable=turnState=>({airborne:turnState?.airborne,spent:turnState?.spent,phase:turnState?.phase});
+  const prior=structuredClone(restorable(actor.system.turnState));
   const progressed=record=>record?.flownInches===airborne.flownInches;
   try {await saveProgress();}
   catch(error) {throw new Error(`The flight progress was not saved; the counter was not moved. Try again. (${error?.message??error})`);}
   if(!progressed(actor.system.turnState?.airborne))throw new Error("The flight progress was not saved; the counter was not moved. Try again.");
   let failure=null;
-  try {await moveToken();if(!tokenMoved())failure="the counter update was not saved";}
+  try {await moveToken();}
   catch(error) {failure=error?.message??String(error);}
-  if(!failure)return;
+  const at=readToken();
+  const same=(first,second)=>["x","y","rotation"].every(key=>first[key]===second[key]);
+  if(same(at,intended))return;
+  const reason=failure??"the counter update was not saved as requested";
+  if(!same(at,original))throw new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`);
   try {await restoreProgress();}catch {}
-  if(!sameJSON(actor.system.turnState?.airborne,prior))throw new Error(`The counter did not move (${failure}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
-  throw new Error(`The counter did not move (${failure}); the flight progress was restored. Try the move again.`);
+  if(!sameJSON(restorable(actor.system.turnState),prior))throw new Error(`The counter did not move (${reason}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
+  throw new Error(`The counter did not move (${reason}); the flight progress was restored. Try the move again.`);
 }
 
 // A recorded landing runs in steps: roll and save every tire check, apply the
@@ -124,14 +140,21 @@ export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,a
   else if(landing.totalTireDamage) {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     for(const check of landing.tireChecks)if(check.damage)tires[check.id].value=Math.max(0,tires[check.id].value-check.damage);
-    const apply=()=>updateTires(actor,tires,state,heading);
-    lines.push(...(recorded?await landingEffect(apply,"Landing tire damage failed and may be partly applied; review the tires before retrying the landing."):await apply()));
+    // Tire-loss consequences can lower a tire further, never raise it.
+    const tiresSaved=()=>landing.tireChecks.every(check=>!check.damage||actor.system.tires[check.id]?.value<=tires[check.id].value);
+    lines.push(...await landingEffect(()=>updateTires(actor,tires,state,heading),{saved:tiresSaved,
+      failed:"Landing tire damage failed and may be partly applied; review the tires before retrying the landing.",
+      unsaved:recorded?"Landing tire damage was not saved; nothing was applied. Resolve the landing again to apply it with the saved rolls.":"Landing tire damage was not saved; review the tires."}));
     if(recorded)await writeFlight(actor,{"system.turnState.airborne.landing.applied":["tires"]},record=>record?.landing?.applied?.includes("tires"),"Landing tire damage was applied, but its progress was not saved. Review the tires before retrying the landing, which would apply it again.");
   }
   // Hazards use Crash Table 2 (Classic p. 10). A slope-reduced D0 landing is
   // still checked like the existing GM hazard command, without adding difficulty.
-  const hazard=()=>applyControl(actor,landing.difficulty,2,state,heading);
-  lines.push(`landing hazard D${landing.difficulty}: ${recorded?await landingEffect(hazard,"The landing hazard failed and may be partly applied; review handling and any crash before retrying the landing."):await hazard()}`);
+  const control={};
+  const hazardSaved=()=>actor.system.handling===control.handling&&(!control.crash||(actor.system.turnState?.crash?.kind===control.crash.kind&&actor.system.turnState.crash.total===control.crash.total));
+  const hazard=await landingEffect(()=>applyControl(actor,landing.difficulty,2,state,heading,{result:control}),{saved:hazardSaved,
+    failed:"The landing hazard failed and may be partly applied; review handling and any crash before retrying the landing.",
+    unsaved:recorded?"The landing hazard was not saved; nothing from it was applied. Resolve the landing again to finish it.":"The landing hazard was not saved; review handling."});
+  lines.push(`landing hazard D${landing.difficulty}: ${hazard}`);
   if(recorded)await writeFlight(actor,{"system.turnState.airborne":null},record=>record==null,"The landing was applied, but the flight record was not removed. Review the vehicle before retrying the landing, which would apply the hazard again.");
   return lines.join("; ");
 }

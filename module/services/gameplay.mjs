@@ -391,7 +391,7 @@ function verifyOwnMovement(actor,readSet) {
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
 }
 function movementSceneInputs(token,geometry,state) {
-  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))});
+  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name,...(other.actor.system.turnState?.airborne!=null?{airborne:true}:{})}))});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -474,7 +474,7 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
   if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
 }
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,result=null}={}) {
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=actor.getActiveTokens(false,true)[0];
@@ -488,6 +488,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const controlRoll=requirement.target>0&&requirement.target<7?(await roll("1d6")).total:undefined;
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
+  // Lets a caller confirm the handling this check saved.
+  if(result)result.handling=check.handling;
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -510,6 +512,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
       update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: travelHeading ?? 0,...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
+      if(result)result.crash={kind:crash.kind,total:crash.total};
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
@@ -1066,7 +1069,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
       const priorTurnState=clone(actor.system.turnState);
-      await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),tokenMoved:()=>{const at=readTokenGeometry(token);return ["x","y","rotation"].every(key=>tokenPatch?.[key]===undefined||at[key]===tokenPatch[key]);}});
+      await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>readTokenGeometry(token),original:readTokenGeometry(token),intended:{...readTokenGeometry(token),...tokenPatch}});
     } else {
       await actor.update({"system.turnState":replace(nextTurnState)});
       await token.update(tokenPatch,{animate:false});
@@ -1210,7 +1213,7 @@ async function continueSpecial(actor,payload,state,user) {
   const distance=Math.min(remaining,1,operation.kind==="tStop"?actor.system.speed/20:1);
   const preview=specialPreview(geometry.pose,{...operation,length:geometry.length,width:geometry.width,continuing:true,distance});
   const path=sweptPoses(geometry.pose,preview);
-  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle") {
+  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.system.turnState?.airborne==null) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
@@ -1242,7 +1245,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="spin"||(crash.kind==="roll"&&!crash.started))result.rotation=(geometry.pose.rotation+90*crash.direction+360)%360;
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
   const path=skidCorner?[...sweptPoses(geometry.pose,skidCorner),...sweptPoses(skidCorner,result).slice(1)]:sweptPoses(geometry.pose,result);
-  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle") {
+  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.system.turnState?.airborne==null) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
   }

@@ -69,6 +69,8 @@ export function readAirborne(value) {
     // The distance must be the one this speed and ramp launch.
     const launch=jumpLaunch({speed:value.speed,angle:value.angle});
     if(!launch.launches||launch.feet!==value.feet||launch.inches!==value.inches)throw new RangeError("Jump distance");
+    // Landing progress exists only once the whole jump distance is flown.
+    if(value.landing!==undefined&&value.inches-value.flownInches>EPSILON)throw new RangeError("Landing before the flight ends");
     if(value.landing!==undefined)readLanding(value.landing,value.feet);
   } catch {
     throw invalid();

@@ -205,6 +205,24 @@ constant already applies it to jumps.
   and confirms the new position. If the counter does not move, the previous
   progress is restored and confirmed. If that restore also fails, the GM is
   told to review the flight. Grounded moves keep their existing write order.
+  The counter's saved position decides the outcome, whether or not its
+  update throws:
+  - At the intended position, the move succeeded.
+  - At the original position, the previous progress and movement spent are
+    restored and confirmed.
+  - Anywhere else (an adjusted or partial position), the progress keeps the
+    full move, so a retry is not granted extra movement. The command then
+    reports the saved position for the GM to reconcile.
+- Each landing effect is confirmed by reading the vehicle back before the
+  landing record advances. Damaged tires must be at or below their target DP.
+  Handling, and any crash the hazard recorded, must match the values the
+  control check saved. A cancelled effect applied nothing, so the step stays
+  not applied and a retry applies it once.
+- Landing progress is accepted only after the whole jump distance is flown.
+- Contact is symmetric. A counter in flight passes over ground counters, and
+  grounded movement, special-maneuver continuation and crash movement pass
+  under a counter in flight until it lands. Line-of-fire obstruction is
+  unchanged in both directions. The GM collision command is unchanged.
 
 Implementation policies (not settled source contracts):
 - Flight timing. Pp. 15–16 give jump distance but no jump flight time; the

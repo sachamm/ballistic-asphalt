@@ -322,3 +322,75 @@ test("a scheduled deceleration waits until the flight has landed",async()=>{
   assert.equal(vehicleRecord.system.speed,40);
   assert.deepEqual(vehicleRecord.system.turnState.deceleration,{amount:10,at:0});
 });
+
+test("a counter update that moves and then throws still counts as a completed flight move",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const original=counter.update;
+  counter.update=async function(update,options){await original.call(this,update,options);throw new Error("Simulated hook failure after the move");};
+  assert.match(await command("move",vehicleRecord,straight(counter)),/in flight, 1\/2 inches flown/);
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
+});
+
+test("a counter saved at an adjusted position keeps the full move and asks the GM to reconcile",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const original=counter.update;
+  counter.update=async function(update,options){return original.call(this,{...update,x:update.x+7},options);};
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/counter was saved at x 7, .*flight progress counts the full move; the GM should reconcile/);
+  // No extra movement is granted on retry.
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
+  assert.equal(vehicleRecord.system.turnState.spent,1);
+  counter.update=original;
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/insufficient movement/);
+});
+
+test("cancelled landing effects are detected and the landing finishes once on retry",async()=>{
+  // The tire update resolves without saving.
+  const tires=await landedFlight();
+  const restoreTires=failUpdates(tires,update=>Object.keys(update).some(key=>key.startsWith("system.tires")),{cancel:true});
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",tires,sheetPayload),/Landing tire damage was not saved; nothing was applied/);
+  assert.deepEqual(tires.system.tires.map(tire=>tire.value),[9,9,9,9]);
+  assert.deepEqual(tires.system.turnState.airborne.landing.applied,[]);
+  restoreTires();scriptDice([]);
+  await command("jumpLanding",tires,sheetPayload);
+  assert.deepEqual(tires.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  assert.equal(tires.system.turnState.airborne,null);
+
+  // The hazard's handling update resolves without saving.
+  resetGameplay();
+  const hazard=await landedFlight();
+  let tiresWritten=false;const original=hazard.update.bind(hazard);
+  hazard.update=async update=>{
+    if(Object.keys(update).some(key=>key.startsWith("system.tires")))tiresWritten=true;
+    else if(tiresWritten&&"system.handling" in update&&update["system.handling"]!==hazard.system.handling)return undefined;
+    return original(update);
+  };
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",hazard,sheetPayload),/landing hazard was not saved; nothing from it was applied/);
+  assert.equal(hazard.system.handling,3);
+  assert.deepEqual(hazard.system.turnState.airborne.landing.applied,["tires"]);
+  hazard.update=original;scriptDice([]);
+  assert.match(await command("jumpLanding",hazard,sheetPayload),/tire damage already applied; landing hazard D2: handling 1/);
+  assert.deepEqual(hazard.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  assert.equal(hazard.system.handling,1);
+  assert.equal(hazard.system.turnState.airborne,null);
+});
+
+test("a grounded vehicle moves under a counter in flight",async()=>{
+  const flyerPilot=driver("Flyer pilot"),flyer=vehicle("Flyer",flyerPilot),groundPilot=driver("Ground driver"),ground=vehicle("Ground car",groundPilot);
+  game.actors.push(flyerPilot,flyer,groundPilot,ground);
+  const flyerCounter=token(flyer,0,800,0),groundCounter=token(ground,0,850,0);canvas.scene=scene;
+  await command("start");Object.assign(flyer.system,{speed:40,handling:3});Object.assign(ground.system,{speed:30,handling:3});
+  await command("jumpTakeoff",flyer,{angle:30});
+  await command("move",flyer,straight(flyerCounter));
+  // The ground car's 1" move ends under the flyer's counter.
+  assert.match(await command("move",ground,straight(groundCounter)),/moved 1 inches/);
+  // Once the flyer has landed, its counter blocks ground movement again.
+  flyer.system.turnState.airborne=null;
+  // Phase 3 is the ground car's next phase with movement; the GM waives the
+  // flyer's movement so the ground car may move.
+  for(const phase of [2,3]){await command("next");assert.equal(saved.phase,phase);await command("skipMovement",flyer);}
+  await assert.rejects(command("move",ground,straight(groundCounter)),/Movement contacts/);
+});
