@@ -17,6 +17,7 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs"
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
@@ -241,6 +242,7 @@ function recordSheet(Base) {
         clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -857,10 +859,22 @@ function recordSheet(Base) {
       if(!this._controlValues?.has("equipmentSearch"))search.value=this._equipmentQuery??"";
       if(!this._controlValues?.has("equipmentType"))type.value=this._equipmentType??"";
       const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
+      const purchaseAccessory=this.element.querySelector('[data-action="purchaseAccessory"]'),purchaseCorner=this.element.querySelector('[data-input="purchaseCorner"]');
       const quote=()=>{
         if(!purchase)return;
         const preset=PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
-        if(purchase.disabled){quoteOutput.textContent="Select a weapon preset for a campaign purchase.";return;}
+        if(purchaseAccessory)purchaseAccessory.disabled=true;
+        if(preset?.type==="component"&&purchaseAccessory) {
+          // Quote accessories with the same rules the GM purchase uses; only
+          // parts with a verified installation roll can be bought here.
+          try {
+            const price=accessoryPurchaseQuote(this.document,accessoryPurchasePart(this.document,{preset:select.value,corner:purchaseCorner?.value}));
+            purchaseAccessory.disabled=!price.installSupported||!this.isEditable;
+            quoteOutput.textContent=price.installSupported?`$${price.total}: part $${price.base}, retrofit $${price.surcharge}; ${price.installDifficulty} installation. Failed installation leaves the purchased part in inventory.`:`$${price.total} quoted, but this accessory has no verified installation roll; the GM must adjudicate it.`;
+          } catch(error) {quoteOutput.textContent=error.message;}
+          return;
+        }
+        if(purchase.disabled){quoteOutput.textContent="Select a weapon or accessory preset for a campaign purchase.";return;}
         const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;
         const plan=this.document.system.originalWeapons?.recorded?this.document.system.originalWeapons:weaponPlan(this.document.items.contents,{legacy:true});
         const price=weaponPurchaseQuote(part,plan,this.document.items.contents);
@@ -874,7 +888,7 @@ function recordSheet(Base) {
         this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
         quote();
       };
-      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);
+      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._restoreRecordFocus();this._restoreRecordSelection();
     }
@@ -1062,6 +1076,7 @@ function recordSheet(Base) {
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
+        purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
