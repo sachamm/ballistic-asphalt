@@ -8,8 +8,9 @@ import { choice } from "./validation.mjs";
 
 export const AUTOMATIC = "auto";
 export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
-// Bounds a saved list that is pruned at each phase end.
-const MAX_CONTACTS = 64;
+// Bounds a saved list that is pruned at each phase end. A full list rejects
+// a new pair before any dice rather than evicting a contact that may be active.
+export const MAX_CONTACTS = 64;
 
 /**
  * Classify two counters ({pose,length,width}, tabletop inches) from their
@@ -63,6 +64,10 @@ export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed 
   const differences = geometry ? compared
     .filter(([field, key]) => !derived.includes(field) && selected[field] !== geometry[key])
     .map(([field, key]) => ({ field, selected: selected[field], geometry: geometry[key] })) : [];
+  // A confirmed border-case rammer reverses the geometric roles used for
+  // damage and speed, so it is always reported as a GM override.
+  if (["rear-end", "t-bone"].includes(selected.type) && geometry?.rammer === "B" && rammerConfirmed === true)
+    differences.push({ field: "rammer", selected: "A", geometry: "B" });
   return { ...selected, derived, differences, reversed };
 }
 
@@ -88,12 +93,20 @@ export function findContact(records, a, b) {
   return readContacts(records).find(record => record.key === key) ?? null;
 }
 
+/** Reject a new pair when the saved list is full; an existing pair is replaced. */
+export function assertContactCapacity(records, a, b) {
+  const current = readContacts(records), key = contactKey(a, b);
+  if (current.length >= MAX_CONTACTS && !current.some(record => record.key === key))
+    throw new Error(`${MAX_CONTACTS} vehicle pairs are already recorded in contact. Advance the phase so separated pairs are cleared, then resolve this collision.`);
+}
+
 /** Replace any record for the same pair with the newly resolved collision. */
 export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
   const entry = { key: contactKey(...actors), actors: [...actors], tokens: [...tokens], scene, turn, phase };
   readContacts([entry]);
+  assertContactCapacity(records, ...actors);
   const kept = readContacts(records).filter(record => record.key !== entry.key);
-  return [...kept, entry].slice(-MAX_CONTACTS);
+  return [...kept, entry];
 }
 
 /** Keep only records whose counters still touch, as reported by the caller. */

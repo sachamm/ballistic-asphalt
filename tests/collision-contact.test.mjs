@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts} from "../module/rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts,assertContactCapacity,MAX_CONTACTS} from "../module/rules/collision-contact.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,documents} from "./support/gameplay-fixture.mjs";
 
 // Tabletop inches: A drives north into B's right side; B faces east.
@@ -40,7 +40,9 @@ test("automatic selection rejects missing geometry, invalid values and reversed 
   assert.equal(selectCollision({type:"rear-end"},geometry).reversed,true);
   assert.equal(selectCollision({type:"head-on"},geometry).reversed,false);
   // The GM can adjudicate a border case in favour of the first vehicle.
-  assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front",rammerConfirmed:true},geometry).reversed,false);
+  const confirmed=selectCollision({type:"t-bone",sideA:"right",sideB:"front",rammerConfirmed:true},geometry);
+  assert.equal(confirmed.reversed,false);assert.deepEqual(confirmed.differences.at(-1),{field:"rammer",selected:"A",geometry:"B"});
+  assert.equal(selectCollision({type:"head-on",rammerConfirmed:true},geometry).differences.some(entry=>entry.field==="rammer"),false);
 });
 
 test("opposite-direction sideswipes take their direction from travel headings unless entered",()=>{
@@ -161,10 +163,41 @@ test("a GM-confirmed rammer resolves a border case from the first vehicle's reco
   const {a,b,source,target}=await tbone();
   const report=await command("collision",b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"t-bone",sideA:"front",sideB:"front",rammerConfirmed:true});
   assert.match(report,/^t-bone: 20 mph impact on facings front\/front/);assert.equal(a.system.speed,40);
+  assert.match(report,/GM selection differs on .*rammer \(Crossing car; geometry Rammer\)\./);
 });
 
 test("a malformed contact list stops a collision before dice or writes",async()=>{
   const {a,b,payload}=await tbone();saved.collisionContacts="broken";const before=JSON.stringify([a.system,b.system]);
   await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/contact list/);
   assert.equal(JSON.stringify([a.system,b.system]),before);
+});
+
+const fakeContacts=count=>Array.from({length:count},(_,i)=>({key:contactKey(`x${i}`,`y${i}`),actors:[`x${i}`,`y${i}`],tokens:[`tx${i}`,`ty${i}`],scene:"scene",turn:1,phase:1}));
+
+test("a full contact list rejects a new pair instead of evicting a recorded contact",()=>{
+  const full=fakeContacts(MAX_CONTACTS);
+  assert.throws(()=>assertContactCapacity(full,"a","b"),/already recorded in contact/);
+  assert.throws(()=>recordContact(full,{actors:["a","b"],tokens:["ta","tb"],turn:1,phase:1}),/already recorded in contact/);
+  assert.equal(recordContact(full,{actors:["y0","x0"],tokens:["ty0","tx0"],turn:2,phase:1}).length,MAX_CONTACTS);
+});
+
+test("a full contact list stops a collision before dice or writes",async()=>{
+  const {a,b,payload}=await tbone();saved.collisionContacts=fakeContacts(MAX_CONTACTS);const before=JSON.stringify([a.system,b.system,saved]);
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/already recorded in contact/);
+  assert.equal(JSON.stringify([a.system,b.system,saved]),before);
+});
+
+test("a rejected token lookup at phase end drops that contact without aborting the phase",async()=>{
+  const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  for(const car of [a,b])car.system.speed=0;
+  const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===target.uuid)throw new Error("lookup failed");return lookup(uuid);};
+  try{const report=await command("next");assert.match(report,/Turn 1, phase 2\./);}finally{globalThis.fromUuid=lookup;}
+  assert.deepEqual(saved.collisionContacts,[]);assert.equal(saved.phase,2);
+});
+
+test("phase end drops a contact whose token now represents another vehicle",async()=>{
+  const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  for(const car of [a,b])car.system.speed=0;
+  const q=driver("Pilot C"),c=vehicle("Replacement",q);game.actors.push(q,c);target.actor=c;
+  await command("next");assert.deepEqual(saved.collisionContacts,[]);
 });

@@ -99,6 +99,7 @@ formula is introduced.
   rolling when the geometry identifies the target as the rammer. It asks for the
   collision to be resolved from the rammer's record. It does not swap roles silently.
   On a border case the GM can instead confirm that the commanding vehicle rammed.
+  The report always lists that confirmation as an override of the geometric rammer.
 - p. 21: Figures 9d and 9e separate same-direction from opposite-direction
   sideswipes. When the GM leaves the direction unset, it comes from the travel
   headings (more than 90 degrees apart counts as opposite). The sheet now offers
@@ -110,7 +111,10 @@ formula is introduced.
   before dice or writes while the record stands. A GM may mark a new impact,
   for example when the vehicles strike again during the same contact. Each
   phase end drops records whose counters no longer touch, or whose tokens
-  are missing or on different scenes. A separation and fresh contact inside one
+  are missing, fail to resolve, no longer represent the recorded vehicles, or are
+  on different scenes. The references are resolved before any phase-end effect
+  is applied. At most 64 pairs are recorded. A full list rejects a new pair
+  before any dice instead of evicting a contact that may still be active. A separation and fresh contact inside one
   phase therefore needs that GM mark.
 
 Not implemented, and still open under Issue #22:
