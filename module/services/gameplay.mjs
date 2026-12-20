@@ -30,6 +30,7 @@ import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployment
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
 import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
+import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
@@ -71,7 +72,7 @@ const clone = value => foundry.utils.deepClone(value);
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 export const encounter = () => clone(game.settings.get(ID,"encounter"));
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
-const turnKey = state => `${state.id}:${state.turn}`;
+const turnKey = fireTurnKey;
 const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!installedWorking(actor.items.contents,"plant"))throw new Error("Beam fire requires an operational installed power unit.");
