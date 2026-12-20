@@ -9,7 +9,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {phaseStamp,hazardTiming,hazardState,cloudDistance,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
-import {representedOnFoot} from "../rules/pedestrians.mjs";
+import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -50,10 +50,10 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
   return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
-function occupiedVehicle(actor,state) {
+function occupiedVehicle(actor,state,purpose="throwing a grenade from it") {
   const inSidecar=other=>Boolean(other.system.design?.sidecar&&other.system.sidecar?.attached&&other.system.sidecar?.passengerId===actor.id);
   const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&(other.system.crew.some(member=>member.actorId===actor.id)||inSidecar(other))&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
-  if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before throwing a grenade from it.");
+  if(vehicles.length!==1)throw new Error(`Record this character's occupied vehicle before ${purpose}.`);
   const carrier=vehicles[0];if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   return {carrier,role:carrier.system.crew.find(member=>member.actorId===actor.id)?.role??"sidecarPassenger"};
 }
@@ -85,11 +85,36 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
   return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
 }
+const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
+// One actor write records the operation and spends the firing action together.
+// Re-read it so a hook-cancelled update is reported rather than claimed.
+async function startTimerSetting(actor,item,plan,state,extra={}) {
+  await actor.update({"system.personalOperation":replace({kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay:plan.delay,previous:plan.previous,at:plan.completesAt}),"system.lastFired":`${state.id}:${state.turn}`,...extra});
+  const recorded=actor.system.personalOperation??{};
+  if(recorded.kind!=="grenadeSetting"||recorded.encounter!==state.id||recorded.item!==item.id||recorded.at!==plan.completesAt)throw new Error("The timer-setting action was not recorded; nothing changed.");
+}
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),plan=grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
+  if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return setTimerInVehicle(actor,payload,state,user,deps);
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
   if(!state.active){await item.update({"system.grenadeDelay":plan.delay});return `${actor.name}: grenade timer set to ${plan.delay} seconds; one-second setting action recorded between encounters.`;}
-  await actor.update({"system.personalOperation":replace({kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay:plan.delay,previous:plan.previous,at:plan.completesAt}),"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
+  await startTimerSetting(actor,item,plan,state,pose.scene?{"system.pedestrian.pace":"stationary"}:{});
   return `${actor.name}: setting grenade timer; completes in five phases without activating it.`;
+}
+// Classic p. 34: changing the delay takes one second, and any occupant may use a
+// hand weapon in a turn without vehicle fire. Drivers are refused because a busy
+// driver leaves the vehicle without an available driver, which Classic does not address.
+async function setTimerInVehicle(actor,payload,state,user,deps) {
+  if(!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to set a grenade timer.");
+  if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+  if(actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(actor.system.pedestrian??{}))throw new Error("Finish the pending action or rest before setting a grenade timer.");
+  if(actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  const {carrier,role}=occupiedVehicle(actor,state,"setting a grenade timer in it");
+  if(role==="driver")throw new Error("A driver cannot set a grenade timer during combat; set it between encounters.");
+  const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
+  await deps.assertMovementComplete(state);
+  await startTimerSetting(actor,item,plan,state);
+  return `${actor.name}: setting grenade timer in ${carrier.name}; completes in five phases without activating it.`;
 }
 export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   const operation=actor.system.personalOperation??{};if(operation.kind!=="grenadeSetting")return;
