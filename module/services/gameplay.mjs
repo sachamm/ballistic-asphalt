@@ -23,7 +23,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
@@ -622,7 +622,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
-  await settleDependents(actor,{frontArmorLost:actor.system.armor.front.value+actor.system.armor.front.metal===0});
+  await settleDependents(actor,armorLossFlags(actor.system.armor));
   await settleAerodynamics(actor,side,amount);
   if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
   await refreshHandlingEquipment(actor);
@@ -785,7 +785,7 @@ async function advancePhase(user,payload) {
     // takeoff speed until the GM resolves the landing.
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
     await actor.update(update);
-    await settleDependents(actor,{frontArmorLost:fire.damage&&actor.system.armor.front.value+actor.system.armor.front.metal===0});
+    await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
     await refreshHandlingEquipment(actor);
@@ -1496,7 +1496,12 @@ async function collide(actor,payload,state,user) {
   const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
-  const result=collisionResult({...input,damageRoll:damage.total});
+  // Spikes at the contact facing add one die to the damage their vehicle gives;
+  // an impact with no damage dice gives no damage to add to.
+  const spikesA=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)?await roll("1d6"):null;
+  const spikesB=initial.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)?await roll("1d6"):null;
+  const result=collisionResult({...input,damageRoll:damage.total,spikeA:spikesA?.total??0,spikeB:spikesB?.total??0});
+  const spikeReport=[spikesA&&`${actor.name} bumper spikes ${rollReport("1d6",spikesA)}`,spikesB&&`${target.actor.name} bumper spikes ${rollReport("1d6",spikesB)}`].filter(Boolean).join("; ");
   const hitA={side:sideA,amount:result.damageA,collision:true,cause:"ram"},hitB={side:sideB,amount:result.damageB,collision:true,cause:"ram"};
   let preparedA,preparedB;
   try {
@@ -1504,8 +1509,8 @@ async function collide(actor,payload,state,user) {
     preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:payload.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],damageA:result.damageA,damageB:result.damageB};
-      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      error.details.impact={type:payload.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
+      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
@@ -1516,7 +1521,7 @@ async function collide(actor,payload,state,user) {
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
-  return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
+  return `${payload.type}: ${result.speed} mph impact; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
 }
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeEffect}={}) {

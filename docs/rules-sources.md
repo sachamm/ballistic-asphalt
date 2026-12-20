@@ -971,8 +971,37 @@ and reversed trikes) is now enforced in construction for cycles as well as
 ordinary trikes, matching the campaign purchase check. The decoy's concealment
 from opponents and the close-inspection procedure are not implemented: anyone
 permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
-reject the decoy rather than quote a price. Bumper spikes and the brush cutter,
-which also follow armor destruction on p. 57, remain unimplemented.
+reject the decoy rather than quote a price. Bumper spikes are implemented below;
+the brush cutter, which also follows armor destruction on p. 57, remains
+unimplemented.
+
+Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
+weighs five armor points of the vehicle's material at the body's armor rates
+(p. 49). A facing carrying only metal armor uses metal's 2.5 cost and five
+weight factors, following the decoy face's documented interpretation. Separate
+front and rear presets record the only two permitted facings; construction
+rejects other facings, more than one set per end, sidecar mounting and any
+vehicle that also carries a real ram face. The page says spikes cannot be
+mounted "in conjunction with" a ramplate; this is applied to the whole vehicle,
+as an explicit interpretation, because the page does not limit it to one facing.
+The decoy face is not a ramplate and is allowed. The page does not state that
+the facing must be armored, but it prices spikes from that armor and destroys
+them with it, so construction requires armor on the spiked facing rather than
+let an unarmored facing count as already destroyed.
+
+In a collision, spikes participate only when their facing is the adjudicated
+contact facing, as the ram face does. Each participating set rolls its own 1d6,
+which is added to the shared impact roll for the damage that vehicle gives,
+before that vehicle's damage modifier and any ram-face transformation. An impact
+with no damage dice (zero relative speed) rolls no spike die. The roll is made
+before any write, and a blocked exterior-excess decision records it with the
+impact dice so the collision is never repeated. Depleting all plastic and metal
+armor on a facing destroys the spikes there; cargo spares neither operate nor
+follow that dependency. Not implemented: the doubled damage to pedestrians,
+because vehicle-pedestrian impacts are not modelled here and the page does not
+fix how the doubling interacts with the damage modifier; brush-cutter exclusion
+until that accessory exists; campaign retrofit pricing, which is refused like
+the decoy face because no installation roll is verified for spikes.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
