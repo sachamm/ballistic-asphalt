@@ -55,7 +55,8 @@ export const PRESETS = {
   bumperSpikesRear: {name: "Spiked rear bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
   // Car/trike blades price from the body's plastic armor rate (construction.mjs).
   bodyBlades: {name: "Body-mounted blade set",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}}
+  fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  brushcutter: {name: "Front brush blade",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}}
 };
 
 export const CYCLE_ACCESSORIES = {

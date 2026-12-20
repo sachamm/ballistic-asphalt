@@ -658,6 +658,62 @@ with DOM-shaped fixtures. No live Foundry run, real-browser render, contrast
 measurement of the new error border, screen-reader announcement or human/AT check
 was done; those remain open gates for this dialog.
 
+## Forced-colors and zoom styling
+
+This CSS-only slice (#36) covers forced colors, browser-zoom reflow and the error
+border that #109 added to the practice dialog. No handler, template, schema or
+rule outcome changed.
+
+Forced colors. In Windows High Contrast and other forced-colors modes the browser
+replaces author colors and drops `box-shadow`. Before this slice, only the custom
+checkboxes had forced-colors rules. The dual-band focus ring lost its inner band,
+and disabled buttons, error text and the banner relied on hue. A single
+`@media (forced-colors: active)` block now sits at the end of the stylesheet, so
+it wins on source order. It uses system colors only. Buttons get a `ButtonText`
+border. Disabled buttons, inputs and selects use `GrayText` and keep their dashed
+border. Every focus target gets a 3px `Highlight` outline with no shadow,
+including the campaign-review heading. Fields with `aria-invalid="true"` get a
+3px double border. Non-empty practice/review alerts, block-level `.ba-danger`
+and `.ba-error` messages and save errors keep a 3px `CanvasText` inline-start edge. The banner
+keeps a frame. No element opts out with `forced-color-adjust`.
+
+Error border. The #109 alert border used `currentColor`. In the dark theme that
+was `#e26755` text on whatever surface Foundry drew, which could not be measured.
+Practice and campaign-review field alerts now sit on an opaque per-theme surface
+from new `--ba-error-*` tokens: `#ffb4a8` on `#202936` (8.62:1) dark and
+`#a02a21` on `#faf2de` (6.61:1) light. Text and edge share that color.
+
+Zoom and reflow. Record sheets, the practice dialog and campaign review are
+clamped to `calc(100vw - 1rem)`, which campaign review alone had before. Their
+default widths are 720, 440 and 680px. Minimized windows are excluded so their
+title bars keep core sizing. Read-only label/value pairs stack in record
+bodies narrower than 20rem. Action-button flex bases use rem instead of 150px, so
+they follow text size.
+
+`tests/stylesheet-accessibility.test.mjs` parses the stylesheet without a browser
+and checks the following:
+
+- Both theme palettes define the same opaque tokens.
+- Button text is at least 7:1 on normal, hover and pressed backgrounds. Disabled
+  text and error text are at least 4.5:1, and button, disabled and error edges at
+  least 3:1.
+- The banner, kicker, banner warning and dual focus bands keep their ratios.
+- The forced-colors block is unique and last, and uses only system color keywords.
+- Forced colors cover borders, every focus selector, disabled controls,
+  invalid fields and error edges.
+- Every box-shadow focus band has a forced-colors outline.
+- No width, flex basis or grid track is fixed above 24px, and heights stay
+  flexible.
+- The narrow-container stacking rules exist.
+
+Against the previous stylesheet, 9 of these 11 tests fail.
+
+These are source-level checks. The ratios compare token pairs, not rendered
+pixels against Foundry's surrounding chrome. No real forced-colors or High
+Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader or
+human/AT check was done. The clamp limits width only; it does not limit a
+window's stored height. Those remain open gates.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

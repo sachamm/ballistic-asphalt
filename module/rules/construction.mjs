@@ -181,6 +181,13 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   for(const side of BUMPER_SPIKE_FACINGS)if(spikeSets.filter(data=>(data.mount??"front")===side).reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push(`Install only one set of bumper spikes at the ${side}.`);
   if(spikeSets.some(data=>BUMPER_SPIKE_FACINGS.includes(data.mount??"front")&&(armor[data.mount??"front"]??0)+(metal[data.mount??"front"]??0)<=0))errors.push("Bumper spikes need armor on their facing.");
   if(spikeSets.length&&ramFaces.some(data=>data.kind==="ramplate"))errors.push("Bumper spikes cannot be combined with a reinforced ram face.");
+  // Classic p. 57: one front brush blade, never alongside bumper spikes, and lost with the front armor.
+  const cutters=items.filter(item=>(item.system??item).kind==="brushcutter"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cutters.some(data=>data.onSidecar))errors.push("Mount a brush blade on the main vehicle, not a sidecar.");
+  if(cutters.some(data=>(data.mount??"front")!=="front"))errors.push("A brush blade mounts only at the front.");
+  if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
+  if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
+  if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");

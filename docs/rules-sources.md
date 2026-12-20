@@ -915,9 +915,8 @@ Foundry still sends the full Item data to any client that may view the Actor,
 so it does not hide the decoy from someone reading document data directly.
 Page 58 defines no close-inspection procedure, so revealing a decoy remains a
 GM ruling and has no automation. Campaign retrofits reject the decoy rather
-than quote a price. Bumper spikes are implemented below;
-the brush cutter, which also follows armor destruction on p. 57, remains
-unimplemented.
+than quote a price. Bumper spikes and the brush cutter,
+which also follow armor destruction on p. 57, are implemented below.
 
 Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
 weighs five armor points of the vehicle's material at the body's armor rates
@@ -943,8 +942,7 @@ impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
 follow that dependency. Not implemented: the doubled damage to pedestrians,
 because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier; brush-cutter exclusion
-until that accessory exists; campaign retrofit pricing, which is refused like
+fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
 the decoy face because no installation roll is verified for spikes.
 
 Body blades implement the rendered Classic p. 57 entry, which defines them by
@@ -985,6 +983,32 @@ Weapons, plants, occupants and cargo inside the armor receive that protection;
 tires and exterior armor do not. Ordinary weapon hits and vault landing impacts
 are distinct causes and receive no cage reduction. The frame's one-point saved
 durability is an installed/disabled marker, not a new damage-point rating.
+
+The front brush blade implements the brushcutter entry on rendered Classic
+p. 57: $100, 20 lb and no space, whatever the body or armor material. It mounts
+only at the front of the main vehicle (not a sidecar), one per vehicle, and
+construction rejects it alongside bumper spikes at either end, which also
+covers the bumper-spike entry's exclusion of this accessory. As with spikes,
+"not with bumper spikes" is applied to the whole vehicle. The page gives no
+family restriction, so cars, cycles and trikes may carry it. It also does not
+state that the front must be armored, but because the blade is destroyed with
+the front armor, construction requires front armor (plastic or metal) rather
+than treat an unarmored front as already destroyed. The ramplate pairing is not
+addressed on p. 57 and is left unrestricted. Depleting all front plastic and
+metal armor destroys an installed blade; cargo spares are unaffected.
+
+The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
+Trees are not map features, so the hazard command takes an explicit small-tree
+flag that is accepted only with D2 or D3. A working installed front blade then
+mows the tree down with no control roll and no document write. Without one,
+the flagged request is the ordinary hazard. Only forward travel uses the
+blade; a reversing vehicle takes the hazard. The flag is for frontal travel
+through a small tree; the GM adjudicates side contacts and larger trees
+(fixed barriers) as before. The blade's lack of effect on rocks and vehicles
+needs no code: it has no collision or debris effect. Not implemented: the two
+extra damage to a pedestrian struck by the front of the vehicle, because
+vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
+listed price but cannot be bought, because no installation roll is verified.
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
 cycles and future sidecars cannot install them. Between encounters each seat
