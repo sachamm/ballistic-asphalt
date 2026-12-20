@@ -66,14 +66,17 @@ export async function configureLink(actor,payload,state) {
   const link=actor.items.get(payload.itemId);
   if(!link||!LINK_KINDS.includes(link.system.kind))throw new Error("Choose an installed weapon link.");
   if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
-  const proposed=actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,linkMembers:payload.members}}:item);
-  const trike=vehicleFamily(actor.system.design.body)==="trike";
-  const aimedWeaponId=payload.aimedWeaponId||defaultLinkAim(proposed,link.id,{trike});
+  const members=[...new Set(payload.members)],trike=vehicleFamily(actor.system.design.body)==="trike";
+  const withMembers=(system)=>actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,...system}}:item);
+  // The default keeps a still-valid saved aim; validation then ignores the saved
+  // aim so a stale one cannot hide the real reason new members are refused.
+  const aimedWeaponId=payload.aimedWeaponId||defaultLinkAim(withMembers({linkMembers:members}),link.id,{trike});
+  const proposed=payload.aimedWeaponId?withMembers({linkMembers:members}):withMembers({linkMembers:members,linkAimedWeapon:""});
   const group=inspectEquipmentLink(proposed,link.id,{trike,aimedWeaponId});
   if(group.weapons?.length&&!cycleSidecarLinkAllowed(group.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");
   const savedProposal=proposed.map(item=>item.id===link.id?{...item,system:{...item.system,linkAimedWeapon:group.aimedWeaponId??""}}:item);
   const [broken]=brokenAncestorLinks(actor.items.contents,savedProposal,link.id,{trike});
   if(broken)throw new Error(`These members would break ${actor.items.get(broken.id)?.name||"a link that contains this one"}: ${broken.issue} Reconfigure that link first.`);
-  await link.update({"system.linkMembers":[...new Set(payload.members)],"system.linkAimedWeapon":group.aimedWeaponId??""});
+  await link.update({"system.linkMembers":members,"system.linkAimedWeapon":group.aimedWeaponId??""});
   return `${link.name}: ${link.system.linkMembers.length} members configured.`;
 }

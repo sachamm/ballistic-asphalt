@@ -58,18 +58,17 @@ export function linkActivatesAsSaved(items,linkId,{trike=false}={}) {
   catch(error){return {ok:false,issue:error.message};}
 }
 
-// The aimed weapon to save when the request names none: the saved choice while
-// it still passes, otherwise the first passing type. Undefined when none passes,
-// leaving the caller's ordinary refusal in place.
+// The aimed weapon to save when the request names none: a nonempty saved choice
+// while its type still passes, otherwise the first passing type ("" for an
+// all-dropped link). Undefined when none passes, leaving the caller's ordinary
+// refusal in place. Aimed validity is per type, so the type's report decides.
 export function defaultLinkAim(items,linkId,{trike=false}={}) {
   const saved=items.find(item=>identity(item)===linkId)?.system.linkAimedWeapon;
   const report=linkDesignReport(items,linkId,{trike});
   if(report.mode!=="weapons"||!report.usable)return undefined;
-  for(const candidate of [saved,...report.aimOptions.filter(option=>option.valid).map(option=>option.weaponId)]) {
-    if(typeof candidate!=="string")continue;
-    try{linkedWeapons(items,linkId,{trike,aimedWeaponId:candidate||undefined});return candidate;}catch{}
-  }
-  return undefined;
+  const valid=report.aimOptions.filter(option=>option.valid);
+  if(typeof saved==="string"&&saved&&valid.some(option=>option.typeWeaponIds.includes(saved)))return saved;
+  return valid[0].weaponId;
 }
 
 // Saving one link's members can silently invalidate the links that contain it.

@@ -11,7 +11,7 @@ import {driver,vehicle,token,gun as addGun,command,saved,resetGameplay} from "./
 // docs/rules-sources.md ("Design-time link validation").
 const gun=(id,mount="front",extra={})=>({id,name:id,type:"weapon",system:{kind:"projectile",location:"equipment",mount,damage:"1d6",toHit:7,...extra}});
 const rocket=(id,mount="front")=>gun(id,mount,{damage:"2d6"});
-const link=(id,members,smart=false,extra={})=>({id,name:id,type:"component",system:{kind:smart?"smartLink":"weaponLink",location:"equipment",quantity:1,linkMembers:members,durability:{value:1},...extra}});
+const link=(id,members,smart=false,extra={})=>({id,name:id,type:"component",system:{kind:smart?"smartLink":"weaponLink",location:"equipment",quantity:1,linkMembers:members,linkAimedWeapon:"",durability:{value:1},...extra}});
 const turret=id=>({id,name:id,type:"component",system:{kind:"turret",popUp:true,turretRaised:true,turretOperation:{},location:"equipment",quantity:1,durability:{value:1}}});
 
 test("identical weapons in one location form a usable ordinary link with one aimed choice",()=>{
@@ -130,6 +130,18 @@ test("a child change that invalidates only a containing link's saved aimed choic
   assert.deepEqual(brokenAncestorLinks(rocketAim,rocketAim.map(item=>item.id==="child"?link("child",["b1","b2"]):item),"child"),[]);
 });
 
+test("an empty saved aim on a direct-fire link defaults to the first passing weapon, not the empty choice",()=>{
+  const items=[gun("a"),gun("b"),link("pair",["a","b"])];
+  assert.equal(items.at(-1).system.linkAimedWeapon,"");
+  assert.equal(defaultLinkAim(items,"pair"),"a");
+});
+
+test("a stale aim left on an all-dropped link is not kept",()=>{
+  const items=[gun("m","rear",{kind:"mine"}),gun("s","left",{kind:"smoke"}),link("drop",["m","s"],false,{linkAimedWeapon:"old-gun"})];
+  assert.equal(linkDesignReport(items,"drop").usable,true);
+  assert.equal(defaultLinkAim(items,"drop"),"");
+});
+
 const view=(items,design={body:"midsize",wheels:4})=>deploymentLinkContext({sheetId:"sheet",link:items.at(-1),items,design,state:{id:"",active:false,turn:0,phase:0},labels:itemActionLabels(items,{noun:"Equipment",fallback:"Unnamed equipment"})});
 
 test("the record sheet shows a design-time location issue and offers no misleading fire action",()=>{
@@ -140,7 +152,7 @@ test("the record sheet shows a design-time location issue and offers no misleadi
 test("the record sheet names unavailable aimed choices and the trike front-arc condition",()=>{
   const partial=view([gun("a"),gun("b","rear"),rocket("r"),link("root",["a","b","r"])]);
   assert.equal(partial.weaponLink,true);assert.equal(partial.linkIssue,"");
-  assert.equal(partial.linkAimNotes.length,1);assert.match(partial.linkAimNotes[0],/^Aiming .*a.* is unavailable: .*smart link/);
+  assert.equal(partial.linkAimNotes.length,1);assert.match(partial.linkAimNotes[0],/^Aiming [^:]*\ba\b[^:]*, [^:]*\bb\b[^:]* together is unavailable: .*smart link/);
   const trike=view([gun("l","left"),gun("r","right"),link("pair",["l","r"])],{body:"trikeStandard",wheels:3});
   assert.equal(trike.weaponLink,true);assert.match(trike.linkAimNotes.at(-1),/common front arc/);
 });
@@ -170,6 +182,21 @@ test("saving a child link that would break its containing link is refused withou
   await command("preset",a,{preset:"popup1"});const popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:true});
   await assert.rejects(command("configureLink",a,{itemId:links[0].id,members:[weapons[1].id,popup.id]}),/mixes weapons/);
   assert.equal(writes,1);
+});
+
+test("deselecting the saved aimed weapon in favour of invalid members shows the real refusal",async()=>{
+  const p=driver("A"),a=vehicle("A",p);game.actors.push(p,a);
+  for(let i=0;i<4;i++)await addGun(a);
+  const weapons=[...a.items];weapons[2].system.mount="rear";weapons[3].system.mount="rear";weapons[3].system.damage="2d6";
+  await command("preset",a,{preset:"weaponLink"});const root=a.items.at(-1);
+  await command("configureLink",a,{itemId:root.id,members:[weapons[0].id,weapons[1].id]});
+  assert.equal(root.system.linkAimedWeapon,weapons[0].id);
+  // weapons[1] front and weapons[2] rear are identical: only a smart link may aim them together.
+  await assert.rejects(command("configureLink",a,{itemId:root.id,members:[weapons[1].id,weapons[2].id]}),/smart link/);
+  assert.deepEqual(root.system.linkMembers,[weapons[0].id,weapons[1].id]);assert.equal(root.system.linkAimedWeapon,weapons[0].id);
+  // Repeated members are validated and saved once.
+  await command("configureLink",a,{itemId:root.id,members:[weapons[1].id,weapons[0].id,weapons[1].id]});
+  assert.deepEqual(root.system.linkMembers,[weapons[1].id,weapons[0].id]);assert.equal(root.system.linkAimedWeapon,weapons[0].id);
 });
 
 test("saving a partly usable link without an aimed choice stores a passing aimed weapon",async()=>{
