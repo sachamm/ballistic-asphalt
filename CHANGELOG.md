@@ -5,6 +5,10 @@
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.
+- Add front and rear bumper spikes: five armor points of the vehicle's material
+  in cost and weight, one set per end on an armored facing, never with a
+  reinforced ram face. Spikes at the contact facing add their own die to the
+  collision damage their vehicle gives, and are destroyed with that facing's armor.
 - Add the decoy ram face: five front armor points of cost and weight, no
   collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Let the GM buy supported campaign accessories such as wheelguards, ramplates,

@@ -9,10 +9,15 @@ export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","s
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
+// Bumper spikes sit at the front or rear only and follow that facing's armor (Classic p. 57).
+export const BUMPER_SPIKE_FACINGS=["front","rear"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
+export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
+// A facing has lost all its armor when neither plastic nor metal points remain.
+export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
 export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
 export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
 
@@ -80,10 +85,11 @@ export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harne
   return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 
-export function dependentDestructions(items,{frontArmorLost=false}={}) {
+export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=false}={}) {
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&RAM_FACE_KINDS.includes(item.system.kind)))).map(item=>itemId(item));
+  const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&RAM_FACE_KINDS.includes(item.system.kind))||spikesLost(item))).map(item=>itemId(item));
 }
 
 export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {

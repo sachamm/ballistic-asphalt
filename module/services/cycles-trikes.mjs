@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {installedWorking, LINK_KINDS} from "../rules/equipment.mjs";
+import {installedWorking, LINK_KINDS, armorLossFlags} from "../rules/equipment.mjs";
 import {
   SIDECAR_FRAMES, isCycleBody, cycleFrontRearLocation, cycleSideLocation,
   sidecarPassThrough, cycleBladeOutcome
@@ -68,7 +68,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  if (settleDependents) await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
@@ -115,7 +115,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
         update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
       }
       await actor.update(update);
-      await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+      await settleDependents(actor, armorLossFlags(actor.system.armor));
       await settleAerodynamics(actor, side, amount);
       await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
@@ -191,7 +191,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
   if (Object.keys(update).length) await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  await settleDependents(actor, armorLossFlags(actor.system.armor));
   await settleAerodynamics(actor, side, amount);
   await refreshHandlingEquipment(actor);
 
