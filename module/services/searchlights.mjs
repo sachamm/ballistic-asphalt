@@ -17,7 +17,7 @@ const facing=(source,target)=>{const angle=targetBearing(source,target);return a
 // A light on a detached sidecar has left its vehicle and does nothing there.
 const mounted=(actor,item)=>!item.system.onSidecar||Boolean(actor.system.design?.sidecar&&actor.system.sidecar?.attached);
 // Installed lights on the vehicle, in item order: the sheet's target numbering.
-const installedLights=actor=>actor.items.contents.filter(item=>item.system.kind===SEARCHLIGHT_KIND&&item.system.location!=="cargo"&&mounted(actor,item));
+export const installedLights=actor=>actor.items.contents.filter(item=>item.system.kind===SEARCHLIGHT_KIND&&item.system.location!=="cargo"&&mounted(actor,item));
 
 // Every mounted searchlight on a participating vehicle; the rules filter working ones.
 export function encounterLights(state) {
@@ -110,7 +110,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // One confirmed write. Re-read afterwards: a hook may cancel (undefined),
   // adjust the record, or throw after the database already saved it.
   let result,failure;
-  try {result=await light.update({"system.searchlightState":new foundry.data.operators.ForcedReplacement(record)});}
+  try {result=await light.update({"system.searchlightState":new foundry.data.operators.ForcedReplacement(structuredClone(record))});}
   catch(error) {failure=error;}
   const stored=actor.items.get(light.id)?.system.searchlightState;
   const outcome=attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;

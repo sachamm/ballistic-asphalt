@@ -8,6 +8,7 @@ for(const [action,options,expected]of [
   ["attack",{targetType:"turret"},["modifier"]],
   ["attack",{targetType:"tire"},["modifier","tire"]],
   ["attack",{targetType:"searchlight"},["modifier","searchlightNumber"]],
+  ["operateSearchlight",{},["modifier"]],
   ["attack",{targetType:"ground"},["modifier","groundX","groundY"]],
   ["attack",{targetType:"ground",hasAim:false},[]],
   ["attack",{targetType:"tire",hasAim:false},[]],

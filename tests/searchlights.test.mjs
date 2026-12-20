@@ -7,7 +7,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,SEARCHLIGHT_REQUIRED} from "../module/rules/searchlights.mjs";
-import {targetSearchlight} from "../module/services/searchlights.mjs";
+import {targetSearchlight,installedLights} from "../module/services/searchlights.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -186,5 +186,9 @@ test("searchlight targets are chosen by installed position, and detached sidecar
   assert.throws(()=>targetSearchlight(actor(lights),{index:3}),/searchlight number/);
   const side=[item("side",{onSidecar:true}),item("main")];
   assert.equal(targetSearchlight(actor(side,false)).id,"main");
+  // The sheet lists and numbers the same lights the service targets.
+  assert.deepEqual(installedLights(actor(side,false)).map(light=>light.id),["main"]);
+  assert.deepEqual(installedLights(actor(side,true)).map(light=>light.id),["side","main"]);
+  assert.deepEqual(installedLights(actor([item("spare",{location:"cargo"}),item("main")])).map(light=>light.id),["main"]);
   assert.throws(()=>targetSearchlight(actor([item("side",{onSidecar:true})],false)),/no working/);
 });
