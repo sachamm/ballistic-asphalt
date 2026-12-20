@@ -904,10 +904,18 @@ Like a real face it mounts only at the front, and front-armor depletion destroys
 it through the same dependency as the real plate. Cargo spares neither operate
 nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
 and reversed trikes) is now enforced in construction for cycles as well as
-ordinary trikes, matching the campaign purchase check. The decoy's concealment
-from opponents and the close-inspection procedure are not implemented: anyone
-permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
-reject the decoy rather than quote a price. Bumper spikes are implemented below;
+ordinary trikes, matching the campaign purchase check. Page 58 says a fake
+plate cannot be told from a real one without a close inspection. A viewer who
+is neither the vehicle's owner nor the GM therefore sees every real or decoy
+face the vehicle carries under the neutral name "Ram face" on the vehicle
+sheet, with no link to its record, and that ram face's own record does not open
+for them; an open one closes if an ownership change (including one an unlinked
+token inherits) or losing the GM role removes their right to inspect it. The owner and GM keep the true names. This is presentation only:
+Foundry still sends the full Item data to any client that may view the Actor,
+so it does not hide the decoy from someone reading document data directly.
+Page 58 defines no close-inspection procedure, so revealing a decoy remains a
+GM ruling and has no automation. Campaign retrofits reject the decoy rather
+than quote a price. Bumper spikes are implemented below;
 the brush cutter, which also follows armor destruction on p. 57, remains
 unimplemented.
 
