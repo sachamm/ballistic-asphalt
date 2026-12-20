@@ -9,6 +9,10 @@
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.
+- Keep disabled, focused, invalid and error states distinguishable in Windows
+  High Contrast (forced colors) mode, give practice and review errors an opaque
+  surface with checked contrast, and keep system windows within the viewport at
+  high browser zoom.
 - Add front and rear bumper spikes: five armor points of the vehicle's material
   in cost and weight, one set per end on an armored facing, never with a
   reinforced ram face. Spikes at the contact facing add their own die to the
