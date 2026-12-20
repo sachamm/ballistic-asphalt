@@ -58,6 +58,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
   the front armor and clearing D2/D3 small trees without a hazard roll.
+- [x] Add car/trike body blades priced as three plastic armor points, with the
+  adjacent-pass strike, roll destruction and $20 imitation blades.
 - [x] Add front/rear bumper spikes priced as five armor points, with a separate
   collision die at the contact facing and facing-armor destruction.
 - [x] Add decoy ram faces priced as five front armor points, with no collision

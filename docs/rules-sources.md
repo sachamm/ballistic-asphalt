@@ -907,9 +907,8 @@ and reversed trikes) is now enforced in construction for cycles as well as
 ordinary trikes, matching the campaign purchase check. The decoy's concealment
 from opponents and the close-inspection procedure are not implemented: anyone
 permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
-reject the decoy rather than quote a price. Bumper spikes are implemented below;
-the brush cutter, which also follows armor destruction on p. 57, remains
-unimplemented.
+reject the decoy rather than quote a price. Bumper spikes and the brush cutter,
+which also follow armor destruction on p. 57, are implemented below.
 
 Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
 weighs five armor points of the vehicle's material at the body's armor rates
@@ -935,9 +934,36 @@ impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
 follow that dependency. Not implemented: the doubled damage to pedestrians,
 because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier; brush-cutter exclusion
-until that accessory exists; campaign retrofit pricing, which is refused like
+fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
 the decoy face because no installation roll is verified for spikes.
+
+Body blades implement the rendered Classic p. 57 entry, which defines them by
+reference to the p. 53 cycle blades. A set costs and weighs three points of
+plastic armor at the body's rate (p. 49), whatever armor the vehicle carries,
+because the page says they need not match its armor. Construction admits one
+installed set on the main body of a car or trike. Cycles are refused because
+they have their own cycle blades; trikes are admitted because p. 54 lets them
+use car or cycle accessories. The adjacent-pass action used for cycle blades now
+also serves a car or trike with working body blades: the same 1d6 (hit on 1–3),
+one point per full 20 mph and D2 hazard for the striking vehicle, queued for phase
+end. Adjacency for body blades uses the existing adjacent-square test against the
+vehicle's counter (the melee rule), since the cycle's 0.75-inch centre distance
+assumes a cycle-sized counter; the cycle test is unchanged. As for cycle blades,
+adjacency is checked at the counter's position when the action is taken, not along
+the path moved during the phase. A roll destroys body
+blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
+pp. 53 and 57) are one record for both families with no effect, and survive a
+roll because neither page destroys them. Not implemented: the +2 damage to a
+pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
+not modelled; campaign retrofits, which quote the plastic-armor price but are
+refused because no installation roll is verified; a sheet control for the pass,
+which, like the cycle-blade pass, is reached only as a command.
+
+Vehicle communications was rechecked for this slice. Classic 2014 has no
+vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
+walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
+computer leaves "data communications" programs to the referee, so
+`equipment.vehicle-communications` stays open and no radio action is added.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
@@ -953,8 +979,8 @@ durability is an installed/disabled marker, not a new damage-point rating.
 The front brush blade implements the brushcutter entry on rendered Classic
 p. 57: $100, 20 lb and no space, whatever the body or armor material. It mounts
 only at the front of the main vehicle (not a sidecar), one per vehicle, and
-construction rejects it alongside bumper spikes at either end, completing the
-exclusion that the bumper-spike entry leaves for this accessory. As with spikes,
+construction rejects it alongside bumper spikes at either end, which also
+covers the bumper-spike entry's exclusion of this accessory. As with spikes,
 "not with bumper spikes" is applied to the whole vehicle. The page gives no
 family restriction, so cars, cycles and trikes may carry it. It also does not
 state that the front must be armored, but because the blade is destroyed with
