@@ -27,7 +27,7 @@ test("launcher loading keeps exact order, enforces five rounds and charges only 
   assert.throws(()=>planPersonalLauncherLoad(loaded(paid.nextRounds),{rounds:["smoke","smoke"],paid:true}),/5-round capacity/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:Array(6).fill("smoke")}),/at most 5/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["concussion"]}),/grenade payload/);
-  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[]}),/at least one/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[],paid:true}),/at least one/);
   assert.throws(()=>personalLauncherRounds({...empty(),ammunition:{value:1,max:5}}),/exact grenade load order/);
   assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single five-round load/);
 });
@@ -119,4 +119,43 @@ test("the sheet validates launcher target, modifier and timer inputs as one gren
   const {attackNumberKeys,attackNumberGroup}=await import("../module/sheets/attack-inputs.mjs");
   assert.deepEqual(attackNumberGroup("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
   assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
+});
+
+test("setup can append, unload or repair a mismatched record, and the sheet readouts describe the load",async()=>{
+  const {personalLauncherSummary}=await import("../module/rules/personal-grenade-launcher.mjs");
+  const {personalPresetAmmoNote}=await import("../module/rules/personal-equipment.mjs");
+  assert.equal(personalPresetAmmoNote(PERSONAL_PRESETS.grenadeLauncher.system)," empty");
+  assert.equal(personalPresetAmmoNote(PERSONAL_PRESETS.rifle.system)," loaded");
+  assert.equal(personalPresetAmmoNote(PERSONAL_PRESETS.blade.system),"");
+  const appended=planPersonalLauncherLoad(loaded(["smoke"]),{rounds:["paint"],mode:"append"});
+  assert.deepEqual(appended.nextRounds,["smoke","paint"]);assert.equal(appended.addedCost,0);
+  const broken={...empty(),ammunition:{value:3,max:5},grenadeRounds:["smoke"]};
+  assert.equal(personalLauncherSummary(broken),"Load order needs repair: replace it during setup");
+  assert.throws(()=>planPersonalLauncherLoad(broken,{rounds:["paint"],paid:true}),/exact grenade load order/);
+  assert.deepEqual(planPersonalLauncherLoad(broken,{rounds:["thermal:impact"]}).nextRounds,["thermal:impact"]);
+  assert.deepEqual(planPersonalLauncherLoad(loaded(["smoke"]),{rounds:[]}).ammunition,{value:0,max:5});
+  assert.equal(personalLauncherSummary(loaded(["smoke:impact","thermal"])),"2 / 5 rounds; fires in order: smoke:impact, thermal");
+  assert.equal(personalLauncherSummary(empty()),"0 / 5 rounds; empty");
+  assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:Number.NaN},{origin:{x:0,y:0},target:{x:0,y:30}}),/maximum range/);
+});
+
+test("a timer-fused launcher round uses the chosen delay and detonates at that turn's end",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  await command("start");
+  const report=await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.375,y:2.625,delay:2});
+  assert.match(report,/2-second timer/);
+  const grenade=saved.grenades[0];assert.equal(grenade.fuse,"timer");assert.ok(grenade.detonatesAt>grenade.landsAt);
+  await phases(5);assert.equal(saved.grenades[0].status,"landed");assert.equal(scene.drawings.length,0);
+  await phases(10);assert.equal(saved.grenades.length,0);assert.equal(scene.drawings.length,1);
+});
+
+test("stored launchers and other owners cannot fire it",async()=>{
+  const {p,item}=await grenadier();
+  await command("setupPersonal",p,{preset:"backpack",initialMode:"worn"});const pack=p.items.at(-1);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  item.system.storedIn=pack.id;
+  await command("start");
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Retrieve this launcher/);
+  assert.equal(item.system.ammunition.value,1);assert.equal(p.system.lastFired,"");
 });

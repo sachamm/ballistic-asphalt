@@ -10,23 +10,28 @@ export const PERSONAL_LAUNCHER_MAX_RANGE=20;
 
 export const personalLauncherItem=item=>Boolean(item?.system?.personal&&item.system.kind===PERSONAL_LAUNCHER_KIND);
 
-// The saved round list is the single source of truth; the loaded count must match it.
-export function personalLauncherRounds(data) {
+function launcherCapacity(data) {
   if(data?.kind!==PERSONAL_LAUNCHER_KIND)throw new Error("Choose a hand-held grenade launcher.");
   if((data.magazines??[]).length)throw new Error("Hand-held grenade launchers use a single five-round load.");
-  const capacity=finite(data.ammunition?.max,"Launcher capacity",{min:0,max:PERSONAL_LAUNCHER_CAPACITY,integer:true});
+  return finite(data.ammunition?.max,"Launcher capacity",{min:0,max:PERSONAL_LAUNCHER_CAPACITY,integer:true});
+}
+// The saved round list is the single source of truth; the loaded count must match it.
+export function personalLauncherRounds(data) {
+  const capacity=launcherCapacity(data);
   const rounds=validateGrenadeRounds(data.grenadeRounds??[],capacity);
   if(rounds.length!==data.ammunition.value)throw new Error("Record the exact grenade load order matching the loaded round count before using this launcher.");
   return {capacity,rounds};
 }
 
-// Setup may replace or append; purchases always append and charge only the added rounds.
+// Setup may replace (including emptying or repairing a mismatched record) or append;
+// purchases always append to a consistent load and charge only the added rounds.
 export function planPersonalLauncherLoad(data,{rounds,paid=false,mode="replace"}={}) {
-  const {capacity,rounds:current}=personalLauncherRounds(data);
   choice(mode,["replace","append"],"grenade loading mode");
+  const append=paid||mode==="append",capacity=launcherCapacity(data);
+  const current=append?personalLauncherRounds(data).rounds:[];
   const incoming=validateGrenadeRounds(rounds,capacity);
-  if(!incoming.length)throw new Error("Specify at least one grenade round to load.");
-  const nextRounds=paid||mode==="append"?[...current,...incoming]:incoming;
+  if(append&&!incoming.length)throw new Error("Specify at least one grenade round to load.");
+  const nextRounds=append?[...current,...incoming]:incoming;
   if(nextRounds.length>capacity)throw new Error(`Loading ${incoming.length} round${incoming.length===1?"":"s"} exceeds the launcher's ${capacity}-round capacity.`);
   return {nextRounds,addedRounds:incoming,addedCost:paid?grenadeRoundsCost(incoming,capacity):0,ammunition:{...data.ammunition,value:nextRounds.length}};
 }
@@ -37,7 +42,7 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
   const {rounds}=personalLauncherRounds(data);
   if(!rounds.length)throw new Error("The grenade launcher is empty.");
   const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"));
-  const maxRange=Math.min(PERSONAL_LAUNCHER_MAX_RANGE,data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE);
+  const maxRange=Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}));
   if(range>maxRange+1e-9)throw new Error(`Hand weapons have a maximum range of ${maxRange} inches.`);
   const next=parseGrenadeRound(rounds[0]);
   if(fuse!==undefined&&fuse!==next.fuse)throw new Error(`The next loaded grenade uses a ${next.fuse} fuse; load impact-fused rounds explicitly.`);
@@ -49,4 +54,12 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
     ammunition:{...data.ammunition,value:rounds.length-1},
     modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other}
   };
+}
+
+// Sheet readout: loaded count and the firing order, or why the record cannot fire.
+export function personalLauncherSummary(data) {
+  try {
+    const {capacity,rounds}=personalLauncherRounds(data);
+    return `${rounds.length} / ${capacity} rounds${rounds.length?`; fires in order: ${rounds.join(", ")}`:"; empty"}`;
+  } catch { return "Load order needs repair: replace it during setup"; }
 }

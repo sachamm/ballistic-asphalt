@@ -17,6 +17,7 @@ export function personalClip(profile,type="standard") {
   return {name:shell?"Spare three-die anti-armor shell":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:shell?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:shell?1:(profile==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
 }
 export const installedClipBulk=(profile,type)=>type==="extended"?(profile==="smg"?1:0.5):0;
+export const personalPresetAmmoNote=system=>system.ammunition?.value>0?" loaded":system.ammunition?.max>0?" empty":"";
 export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammunition?.max??0)*(preset.system.ammoCost??0);
 export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});

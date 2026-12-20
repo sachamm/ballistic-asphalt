@@ -2071,7 +2071,8 @@ applies the ordinary vehicular-weapon modifiers with Handgunner skill.
 $300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
 payload list, per-type costs and `:impact` surcharge, and keeps one ordered
 five-round load whose count must match the saved rounds. Setup loading may
-replace or append. A purchase always appends and debits campaign funds for the
+replace or append; a setup replacement can also unload the launcher or repair a
+mismatched record. A purchase always appends and debits campaign funds for the
 added rounds only. Loading happens between encounters. The p. 47 row gives no
 spare magazine and Classic gives no field-reload time for this weapon, so neither
 is offered, and the clip, refill and ordinary firearm actions reject it.

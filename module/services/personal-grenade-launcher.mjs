@@ -42,7 +42,8 @@ export async function loadPersonalGrenadeLauncher(actor,payload,state,user) {
 // On-foot firing. Writes launcher, then character, then encounter; any later failure
 // restores the earlier documents so the round and firing action are not lost.
 export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps) {
-  if(state.active&&actor?.type==="driver"&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire the grenade launcher.");
+  if(state.active&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Fire the grenade launcher from an on-foot participant in the current encounter.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
@@ -65,8 +66,9 @@ export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps)
     await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary"});personWritten=true;
     await deps.saveEncounter({...state,grenades:[...(state.grenades??[]),grenade]});
   } catch(error) {
-    if(personWritten)await actor.update({"system.lastFired":person.lastFired,"system.pedestrian.pace":person.pace});
-    await item.update(restore(before));throw error;
+    // Restore each document independently and surface the original failure.
+    await Promise.allSettled([personWritten?actor.update({"system.lastFired":person.lastFired,"system.pedestrian.pace":person.pace}):null,item.update(restore(before))]);
+    throw error;
   }
   state.grenades=[...(state.grenades??[]),grenade];
   return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${data.toHit}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
