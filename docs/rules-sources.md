@@ -2084,8 +2084,11 @@ four inches), Handgunner skill with the wound penalty, and the throw's vision an
 cloud penalties. The record goes into the existing grenade lifecycle with
 `required: 7`. Following the vehicle launcher, the timer delay is chosen when
 the grenade is fired, and impact-fused rounds detonate on landing. There is no
-adjacent placement. Each write that fails after an earlier one restores the
-earlier documents, so a retry does not lose or duplicate a round or a charge.
+adjacent placement. A document write counts only when Foundry returns the document
+and a re-read shows the saved fields, so a hook-cancelled update is treated as a
+failure. After any failed write the earlier documents are restored and checked,
+so a retry does not lose or duplicate a round or a charge. If a restoration
+fails, the original error is kept and names what still needs checking.
 
 Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
 hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed

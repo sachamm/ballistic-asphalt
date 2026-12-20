@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherRounds,planPersonalLauncherLoad,planPersonalLauncherShot} from "../module/rules/personal-grenade-launcher.mjs";
 import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
-import {saved,scene,driver,token,command,phases,resetGameplay,observer} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,token,command,phases,resetGameplay,observer,roadDrawing} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
@@ -170,4 +170,84 @@ test("stored launchers, malformed records and other owners cannot fire it",async
   assert.deepEqual(item.system.grenadeRounds,["smoke"]);
   assert.throws(()=>planPersonalLauncherShot(loaded(["smoke:impact"]),{origin:{x:0,y:0},target:{x:0,y:2},fuse:"timer"}),/uses an impact fuse\./);
   assert.throws(()=>planPersonalLauncherShot(loaded(["smoke"]),{origin:{x:0,y:0},target:{x:0,y:2},fuse:"impact"}),/uses a timer fuse; load impact-fused/);
+});
+
+// A pre-update hook cancellation: Foundry resolves update() without applying the change.
+function cancelNext(document,when) {
+  const update=document.update.bind(document);let armed=true;
+  document.update=async changes=>{if(armed&&when(changes)){armed=false;return undefined;}return update(changes);};
+}
+function failNext(document,when,message) {
+  const update=document.update.bind(document);let armed=true;
+  document.update=async changes=>{if(armed&&when(changes)){armed=false;throw new Error(message);}return update(changes);};
+}
+
+test("a cancelled launcher write fires nothing and leaves the firing action unspent",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"]});
+  await command("start");
+  cancelNext(item,changes=>"system.lastFired" in changes);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/launcher shot was not confirmed saved/);
+  assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+  await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});
+  assert.deepEqual(item.system.grenadeRounds,["paint"]);assert.equal(saved.grenades.length,1);
+});
+
+test("a cancelled firing-action write restores the consumed round",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  await command("start");
+  cancelNext(p,changes=>"system.lastFired" in changes);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/firing action was not confirmed saved/);
+  assert.deepEqual(item.system.grenadeRounds,["smoke"]);assert.equal(item.system.ammunition.value,1);assert.equal(item.system.lastFired,"");
+  assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a cancelled funds write restores the load, so no rounds are free and a retry charges once",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  cancelNext(p,changes=>"system.campaign.funds" in changes);
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true}),/grenade purchase was not confirmed saved/);
+  assert.equal(item.system.ammunition.value,0);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(p.system.campaign.funds,100);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true});
+  assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.campaign.funds,60);assert.equal(p.system.campaign.log.length,1);
+});
+
+test("a failed restoration keeps the original error and reports the unrestored launcher",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  failNext(p,changes=>"system.campaign.funds" in changes,"funds write failed");
+  failNext(item,changes=>JSON.stringify(changes["system.grenadeRounds"])==="[]","restore write failed");
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
+    assert.match(error.message,/^funds write failed Recovery incomplete for the launcher's rounds; check them before retrying\.$/);
+    assert.equal(error.code,"personal-launcher-recovery-incomplete");assert.equal(error.cause.message,"funds write failed");return true;
+  });
+  assert.equal(p.system.campaign.funds,100);
+});
+
+test("an unconfirmed restoration after a failed encounter write is reported for both documents",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  await command("start");
+  const set=game.settings.set.bind(game.settings);
+  game.settings.set=async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length)throw new Error("encounter write failed");return set(...args);};
+  cancelNext(item,changes=>changes["system.lastFired"]==="");
+  cancelNext(p,changes=>changes["system.lastFired"]==="");
+  try {
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
+      assert.match(error.message,/^encounter write failed Recovery incomplete for the launcher's rounds and the character's firing action/);
+      assert.deepEqual(error.unrestored,["the launcher's rounds","the character's firing action"]);return true;
+    });
+  } finally {game.settings.set=set;}
+});
+
+test("Handgunner skill, wounds, night and smoke between thrower and target persist on the launched grenade",async()=>{
+  const {p,item}=await grenadier();
+  p.system.campaign.skills=[{key:"handgunner",level:2}];p.system.health.value=2;
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint"]});
+  roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  await command("setNightCombat",null,{enabled:true});await command("start");
+  await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.375,y:0.625,modifier:1});
+  const modifiers=saved.grenades[0].modifiers;
+  assert.equal(modifiers.skill,0);assert.equal(modifiers.range,-1);assert.equal(modifiers.other,1);
+  assert.equal(modifiers.visibility,-5); // night -3, one inch of smoke -2
+  assert.deepEqual(Object.keys(modifiers).sort(),["other","range","skill","visibility"]);
 });
