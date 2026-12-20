@@ -62,6 +62,7 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
+import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -980,7 +981,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","crash","move","attack","speed","hazard","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -993,7 +994,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
-  if(action==="skipMovement")requireGM(user);
+  if(["skipMovement","jumpLanding"].includes(action))requireGM(user);
+  if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
   // let preparation or effects silently switch away from the admitted Token.
@@ -1032,6 +1034,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
   if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
+  if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading:local.heading});
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");

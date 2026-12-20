@@ -130,6 +130,38 @@ Implementation policies and open obligations (distinct from source approval):
   contracts, Foundry service/scene persistence and live Foundry verification
   remain open.
 
+### Jump-landing service command, December 20, 2026
+
+`module/services/jumping.mjs` wires `jumpLaunch` and `jumpLanding` into a
+GM-only `jumpLanding` encounter command with a GM sheet control. It is tested
+in `tests/jump-landing-workflow.test.mjs`. It uses the same Classic 2014
+source and pages (pp. 15–16). Crash Table 2 is used for the landing hazard
+because Classic p. 10 assigns Table 2 to hazards. The GM places the counter
+at the landing point first, as with collision positioning.
+
+Implementation policies (not settled source contracts):
+- The takeoff speed is the vehicle's saved speed magnitude when the command
+  runs. Airborne vehicles cannot change speed, so this equals the launch speed
+  if the GM resolves the landing before the vehicle's next speed change.
+  Reverse travel uses the magnitude; the source does not distinguish direction.
+- Solid tires are exempt when the vehicle design's tire type is `solid`.
+  Missing, wheel-lost and zero-DP tires are skipped (the existing pure-rule
+  policy). Landing tire damage bypasses wheelguard interception because it is
+  not an attack.
+- Tire damage and its tire-loss consequences resolve before the landing
+  hazard. Pp. 15–16 do not order the two.
+- A slope-reduced D0 landing still goes through the normal control check,
+  matching the existing GM hazard command. Road-condition difficulty applies
+  as it does for other hazards.
+
+Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
+and new jumps, and the −2 fire modifier during flight), phase-accurate flight
+and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
+markers. P. 16 does not name the armor location for a plain fall
+("collision damage assessed to the vehicle"), and it does not say whether the
+collision damage modifier applies. Fall impact therefore needs a source
+decision before it is automated.
+
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
 Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in

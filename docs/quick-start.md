@@ -178,6 +178,13 @@ Conditions persist between encounters; change them when the vehicle returns to
 clear pavement. Ordinary car wear is checked at turn beginnings. Terrain
 boundaries and other terrain-specific hazards still need adjudication.
 
+When a vehicle jumps from a ramp, the GM moves its counter to the landing
+point, then enters the ramp angle and landing slope on the vehicle sheet and
+selects **Resolve jump landing**. The current speed is the takeoff speed,
+because an airborne vehicle cannot change speed. The command checks each
+non-solid tire and then applies the landing hazard. Flight timing, falls and
+edge drops still need GM adjudication.
+
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is
 checked against the authenticated requesting user. Keep one active GM resolver
