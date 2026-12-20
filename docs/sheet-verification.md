@@ -627,24 +627,30 @@ duplicate the records. A failed send only produced a transient notification and
 left focus wherever the browser put it.
 
 The dialog now keeps its request state on the application instance rather than in
-the DOM. While a request is pending, the button is disabled, the section carries
-`aria-busy` and a polite atomic status says the request is being sent; a second
-activation returns without sending. A failed send re-enables the button, puts the
+the DOM. While a request is pending, the button is disabled, the wrapper around the
+intro and button carries `aria-busy` and a polite atomic status says the request
+is being sent; a second activation returns without sending. The status and alert
+sit outside the busy wrapper, since live regions inside a busy subtree may not be
+announced. A module-level flag also stops a second dialog instance from sending
+while another request is in flight; that dialog shows a status and stays usable. A failed send re-enables the button, puts the
 error text, or fixed fallback text, in a persistent `role="alert"` paragraph that the
 button names through `aria-describedby`, and returns focus to the button unless the
 user moved focus outside the dialog in the meantime. A successful send closes the
 dialog as before. If closing fails after the send, the button stays disabled with a
 status that the request went out, because a retry would post a duplicate. Closing
 a settled dialog clears its state, so a later deliberate practice duel stays
-possible; a request still in flight keeps its guard. A rerender restores the same
+possible; a request still in flight keeps its guard. A failure that arrives after
+the dialog closed goes to a Foundry error notification, as before this slice. A rerender restores the same
 state from the application. The section reuses the record-body button palette,
 disabled styling and dual focus ring instead of an inline style, and empty live
 regions stay rendered so later text can be announced.
 
 `tests/practice-setup.test.mjs` covers the double-activation guard, failure text
 and fallback, focus return and focus retention, close failure after send, rerender,
-close/reset with and without a pending request, a late failure after close, the
-template's accessible names and the class lifecycle wiring. These are Node tests
+close/reset with and without a pending request, a late failure after close and its
+notification, the cross-dialog guard, the template's accessible names and live
+region placement, and the class lifecycle wiring. An alert repeating identical
+text after an immediate retry failure may not be re-announced. These are Node tests
 with DOM-shaped fixtures. No live Foundry run, real-browser render, contrast
 measurement of the new error border, screen-reader announcement or human/AT check
 was done; those remain open gates for this dialog.

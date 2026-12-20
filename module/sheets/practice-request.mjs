@@ -3,11 +3,15 @@
 // Presentation state for the practice-duel dialog. The request posts one GM
 // command that creates records, so a second activation while the first is in
 // flight would create a duplicate arena. The state lives on the application
-// rather than the DOM so a rerender cannot clear the guard.
+// rather than the DOM so a rerender cannot clear the guard. Each settings-menu
+// click may construct a new dialog, so one module-level flag also stops a
+// second dialog from sending while another request is still in flight.
 const states=new WeakMap();
+let inFlight=false;
 const SENDING="Sending the practice request to the GM client.";
 const SENT="Practice request sent. The result appears in chat.";
 const FALLBACK="The practice request could not be sent.";
+const ELSEWHERE="A practice request is already being sent. Wait for it to finish.";
 
 export function practiceRequestState(app) {
   let state=states.get(app);
@@ -16,13 +20,14 @@ export function practiceRequestState(app) {
 }
 
 // Mirror the state into an already rendered dialog without a rerender, which
-// would otherwise replace the focused button.
+// would otherwise replace the focused button. aria-busy marks only the controls
+// wrapper: live regions inside a busy subtree may not be announced.
 export function applyPracticeRequestState(root,state) {
   if(!root)return;
-  const section=root.querySelector("[data-practice-setup]"),button=root.querySelector('[data-action="create"]');
+  const busy=root.querySelector("[data-practice-busy]"),button=root.querySelector('[data-action="create"]');
   const status=root.querySelector("[data-practice-status]"),error=root.querySelector("[data-practice-error]");
   const locked=state.pending||state.sent;
-  if(section){if(state.pending)section.setAttribute("aria-busy","true");else section.removeAttribute("aria-busy");}
+  if(busy){if(state.pending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
   if(button)button.disabled=locked;
   if(status)status.textContent=state.status;
   if(error)error.textContent=state.error;
@@ -34,28 +39,33 @@ function focusRetry(root) {
   const button=root?.querySelector('[data-action="create"]');
   if(!button||button.isConnected===false||button.disabled)return;
   const doc=root.ownerDocument,active=doc?.activeElement;
-  if(active&&active!==doc.body&&active!==button&&!root.contains(active))return;
+  if(active&&active!==doc.body&&active!==doc.documentElement&&active!==button&&!root.contains(active))return;
   button.focus();
 }
 
 // Returns true only when this call sent the request. A failed send leaves the
 // dialog open with a persistent alert and returns focus to the retry button.
 // Once a request was sent, a later close failure must not reopen the button:
-// retrying would post a second practice command.
-export async function runPracticeRequest(app,request) {
+// retrying would post a second practice command. A failure that arrives after
+// the dialog closed goes to notify, since no alert remains to show it.
+export async function runPracticeRequest(app,request,{notify}={}) {
   const state=practiceRequestState(app);
   if(state.pending||state.sent)return false;
+  if(inFlight){Object.assign(state,{status:ELSEWHERE,error:""});applyPracticeRequestState(app.element,state);return false;}
+  inFlight=true;
   Object.assign(state,{pending:true,status:SENDING,error:""});
   applyPracticeRequestState(app.element,state);
   try{await request();}
   catch(error){
+    inFlight=false;
     const message=typeof error?.message==="string"&&error.message.trim()?error.message.trim():FALLBACK;
-    if(app.rendered===false){states.delete(app);return false;}
+    if(app.rendered===false){states.delete(app);try{notify?.(message);}catch{/* Reporting must not mask the original failure. */}return false;}
     Object.assign(state,{pending:false,status:"",error:message});
     applyPracticeRequestState(app.element,state);
     focusRetry(app.element);
     return false;
   }
+  inFlight=false;
   Object.assign(state,{pending:false,sent:true,status:SENT,error:""});
   applyPracticeRequestState(app.element,state);
   if(app.rendered===false){states.delete(app);return true;}

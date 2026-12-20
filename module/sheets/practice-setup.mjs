@@ -3,7 +3,7 @@ import { applyPracticeRequestState, practiceRequestState, resetPracticeRequestSt
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS={id:"ba-practice-setup",classes:["ballistic-asphalt"],window:{title:"Ballistic Asphalt practice"},position:{width:440},actions:{
-    create:async function(){await runPracticeRequest(this,()=>requestAction("practice",null));}
+    create:async function(){await runPracticeRequest(this,()=>requestAction("practice",null),{notify:message=>ui.notifications?.error(message)});}
   }};
   static PARTS={main:{template:"systems/ballistic-asphalt/templates/practice-setup.hbs"}};
   async _prepareContext(options) {

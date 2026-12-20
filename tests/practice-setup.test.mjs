@@ -11,7 +11,7 @@ function fixture() {
   const button={disabled:false,isConnected:true,focus(){doc.activeElement=this;doc.focuses.push("create");}};
   const outside={isConnected:true};
   const root={ownerDocument:doc,contains:node=>[section,status,error,button].includes(node),
-    querySelector:selector=>({"[data-practice-setup]":section,'[data-action="create"]':button,"[data-practice-status]":status,"[data-practice-error]":error})[selector]??null};
+    querySelector:selector=>({"[data-practice-busy]":section,'[data-action="create"]':button,"[data-practice-status]":status,"[data-practice-error]":error})[selector]??null};
   const app={element:root,rendered:true,closes:0,async close(){this.closes++;this.rendered=false;resetPracticeRequestState(this);return this;}};
   return {doc,section,status,error,button,outside,root,app};
 }
@@ -73,17 +73,32 @@ test("closing resets a settled dialog but keeps the guard for a request still in
   assert.equal(practiceRequestState(g.app).sent,false);
 });
 
-test("a request that fails after the dialog closed leaves no stale alert for the next opening",async()=>{
-  const f=fixture(),gate=deferred();const run=runPracticeRequest(f.app,()=>gate.promise);
+test("a request that fails after the dialog closed notifies and leaves no stale alert for the next opening",async()=>{
+  const f=fixture(),gate=deferred(),notices=[];const run=runPracticeRequest(f.app,()=>gate.promise,{notify:message=>notices.push(message)});
   f.app.rendered=false;gate.reject(new Error("late failure"));assert.equal(await run,false);
+  assert.deepEqual(notices,["late failure"]);
   assert.deepEqual(practiceRequestState(f.app),{pending:false,sent:false,status:"",error:""});assert.deepEqual(f.doc.focuses,[]);
+  const g=fixture(),later=deferred();const second=runPracticeRequest(g.app,()=>later.promise,{notify:()=>{throw new Error("notifications unavailable");}});
+  g.app.rendered=false;later.reject(null);assert.equal(await second,false);
+  let sent=0;assert.equal(await runPracticeRequest(fixture().app,()=>{sent++;}),true);assert.equal(sent,1);
+});
+
+test("a second dialog cannot send while another dialog's request is in flight",async()=>{
+  const first=fixture(),second=fixture(),gate=deferred();let sent=0;
+  const run=runPracticeRequest(first.app,()=>{sent++;return gate.promise;});
+  assert.equal(await runPracticeRequest(second.app,()=>{sent++;}),false);assert.equal(sent,1);
+  assert.match(second.status.textContent,/already being sent/);assert.equal(second.button.disabled,false);assert.equal(second.error.textContent,"");
+  gate.reject(new Error("first failed"));await run;
+  assert.equal(await runPracticeRequest(second.app,()=>{sent++;}),true);assert.equal(sent,2);
 });
 
 test("the template exposes the dialog name, live regions and error description to assistive technology",async()=>{
   const {readFile}=await import("node:fs/promises");
   const template=await readFile(new URL("../templates/practice-setup.hbs",import.meta.url),"utf8");
   assert.match(template,/aria-labelledby="ba-practice-setup-heading"/);assert.match(template,/<h2 id="ba-practice-setup-heading">/);
-  assert.match(template,/data-practice-status role="status" aria-live="polite"/);assert.match(template,/id="ba-practice-setup-error"[^>]*role="alert"/);
+  assert.match(template,/data-practice-status role="status" aria-live="polite"/);
+  const busy=template.slice(template.indexOf("<div data-practice-busy"),template.indexOf("</div>"));
+  assert.match(busy,/data-action="create"/);assert.doesNotMatch(busy,/role="(status|alert)"|aria-live/);assert.match(template,/id="ba-practice-setup-error"[^>]*role="alert"/);
   assert.match(template,/data-action="create" aria-describedby="ba-practice-setup-error"\{\{#if practice\.locked\}\} disabled\{\{\/if\}\}/);
   assert.doesNotMatch(template,/style=/);
 });
