@@ -28,6 +28,7 @@ function noteText(step) {
   case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
   case "rubble-blocked":return `${label}: vehicles cannot enter rubble; GM repositions the vehicle`;
+  case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
   case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
   default:throw new Error(`Unknown terrain note: ${step.code}`);
   }
@@ -47,18 +48,18 @@ export async function processTerrainRegions(actor,token,path,state,{tokenPose,ro
   for(const step of plan.steps) {
     const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
     if(step.type==="tires") {
-      const tires=[],lines=[];
+      const tires=[],lines=[];let damaged=false;
       for(const [index,tire]of actor.system.tires.entries()) {
         const copy={...(tire.toObject?.()??tire)};
         if(!tire.missing&&tire.value>0) {
           const result=await roll("1d6"),damage=debrisTireDamage(result.total);
-          copy.value=Math.max(0,tire.value-damage);
+          copy.value=Math.max(0,tire.value-damage);damaged||=copy.value<tire.value;
           lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3: ${tire.value-copy.value} damage`);
         }
         tires.push(copy);
       }
       reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
-      if(lines.length)reports.push(...await updateTires(actor,tires,state,heading));
+      if(damaged)reports.push(...await updateTires(actor,tires,state,heading));
     } else if(step.type==="hazard") {
       reports.push(`${label}: D${step.difficulty} hazard; ${await applyControl(actor,step.difficulty,2,state,heading)}`);
     } else reports.push(`${actor.name}, ${noteText(step)}`);
@@ -72,6 +73,9 @@ export async function configureTerrainRegion(region,data,user=game.user) {
   if(!user?.isGM)throw new Error("Only a GM can configure terrain regions.");
   if(!region||region.documentName!=="Region")throw new Error("Choose a scene Region.");
   if(data===null)return region.unsetFlag(ID,"terrain");
+  const terrain=terrainRegionData(data),source=region.toObject(true);
+  const [problem]=sceneTerrainRegions([{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain}],1).unsupported;
+  if(problem)throw new Error(`Terrain was not set: ${problem.reason}`);
   // Replace the whole flag: a merging update would keep another kind's values.
-  return region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrainRegionData(data))});
+  return region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
 }

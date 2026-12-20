@@ -63,7 +63,9 @@ following are automated from the same Classic pp. 22–24 text:
 - Water (p. 24): a D2 hazard when the vehicle hits water deeper than 1/2 ft.
 - Ditches (p. 24): the crossing hazard by width and speed.
 
-Hazards use the ordinary control workflow, so road conditions still modify them
+Once a contact stops or redirects the vehicle (rubble, fixed obstacle, drowning
+out, or any ditch result other than a crossing), later contacts in that move are
+listed for the GM and not applied. Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported

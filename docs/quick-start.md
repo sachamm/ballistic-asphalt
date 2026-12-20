@@ -210,6 +210,11 @@ Regions in the order they are touched:
 - Touching rubble or a fixed obstacle is reported. Use the collision tools for
   fixed-obstacle impacts.
 
+Rubble, fixed obstacles, a drowned-out vehicle and any ditch result other than
+a plain crossing stop the automation. Regions touched after that point are
+listed but not applied. The GM applies them only if the vehicle got that far.
+Tagging a Region with an unsupported shape is refused.
+
 Surface kinds (`paved`, `gravel`, `offroad`) are accepted, but they don't
 change Road conditions yet. A tagged Region that cannot be read is named in the
 move result and ignored. Other terrain still needs adjudication.

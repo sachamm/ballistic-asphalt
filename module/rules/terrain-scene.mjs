@@ -4,7 +4,6 @@
 import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
 
-const SURFACE_KINDS=["paved","gravel","offroad"];
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
 // Validate the terrain flag a GM stores on a Region. Only the parameters each
@@ -20,8 +19,6 @@ export function terrainRegionData(raw) {
   if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
   return {kind};
 }
-
-export const terrainSurfaceKind=kind=>SURFACE_KINDS.includes(kind);
 
 // Supported subset of Foundry v14 Region shape source data: one unrotated,
 // unanchored, pixel-sized rectangle, or one absolute-point polygon, with no
@@ -74,36 +71,47 @@ export function sceneTerrainRegions(sources,scale) {
 // detectTerrainRegions, chronological). Steps of type "tires" and "hazard" are
 // automated by the service; "note" steps describe outcomes the rules leave to
 // GM adjudication or that need workflows outside this slice (collisions with
-// walls/fixed objects, drowning out, per-turn water deceleration).
+// walls/fixed objects, drowning out, per-turn water deceleration). After a
+// contact that stops or redirects the vehicle, later contacts are only noted:
+// the GM decides whether the vehicle actually reached them.
+const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-requires-ramp-or-traverse","ditch-jump-required","ditch-adjudicate"]);
 export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
   const mph=Math.abs(finite(speed,"Speed"));
-  const steps=[];let debrisTriggered=false;
+  let steps=[],debrisTriggered=false,halted=null;
   const touched=contact=>contact.entered||contact.contactAfterStart;
   for(const contact of contacts) {
-    const {id,kind,region={}}=contact,name=region.name||id;
+    const {id,kind,region={}}=contact,name=region.name||id,own=[];
+    let hitsDebris=false;
     if(kind==="debris") {
-      if(contact.entered&&!contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered) {
-        debrisTriggered=true;steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});
-      } else if(contact.entered&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered)steps.push({type:"note",id,name,kind,code:"debris-reentry"});
+      if(contact.entered&&!debrisTriggeredThisPhase&&!debrisTriggered) {
+        if(!contact.startedInside){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
+        else own.push({type:"note",id,name,kind,code:"debris-reentry"});
+      }
     } else if(kind==="obstacle") {
-      if(contact.entered&&!contact.startedInside)steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
-      if(contact.entries>1||(contact.entered&&contact.startedInside))steps.push({type:"note",id,name,kind,code:"obstacle-reentry"});
-    } else if(kind==="water") {
-      if(!contact.entered)continue;
+      if(contact.entered&&!contact.startedInside)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
+      if(contact.entries>1||(contact.entered&&contact.startedInside))own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
+    } else if(kind==="water"&&contact.entered) {
       const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
-      if(effect.hazard)steps.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
-      steps.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
-    } else if(kind==="ditch") {
-      if(!contact.entered)continue;
+      if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+      own.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
+    } else if(kind==="ditch"&&contact.entered) {
       const effect=ditchCrossingResult({widthFeet:region.widthFeet,speed:mph,hasRamp:Boolean(region.hasRamp)});
-      if(effect.outcome==="cross")steps.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
-      else steps.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
+      if(effect.outcome==="cross")own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+      else own.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
     } else if(kind==="rubble") {
-      if(touched(contact))steps.push({type:"note",id,name,kind,code:"rubble-blocked"});
+      if(touched(contact))own.push({type:"note",id,name,kind,code:"rubble-blocked"});
     } else if(kind==="fixedObstacle") {
-      if(touched(contact))steps.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
+      if(touched(contact))own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
     }
+    if(!own.length)continue;
+    if(halted){steps.push({type:"note",id,name,kind,code:"after-stop",after:halted});continue;}
+    if(hitsDebris)debrisTriggered=true;
+    steps.push(...own);
+    const stop=own.find(step=>HALTS.has(step.code));
+    if(stop)halted=stop.name;
   }
+  // Debris is hit once per phase: a later debris hit settles a re-entry question.
+  if(debrisTriggered)steps=steps.filter(step=>step.code!=="debris-reentry");
   return {steps,debrisTriggered};
 }

@@ -82,12 +82,17 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
     ["pothole","tires",undefined],["pothole","hazard",3],
     ["creek","hazard",2],["creek","note","water-travel"],
     ["trench","note","ditch-fall-in"],
-    ["wall","note","fixed-obstacle"],["rubble","note","rubble-blocked"]
+    ["wall","note","after-stop"],["rubble","note","after-stop"]
   ]);
   // Debris is hit once per phase; a second segment in the same phase skips it.
   assert.deepEqual(terrainMovementPlan(contacts,{speed:15,debrisTriggeredThisPhase:true}).steps.filter(step=>step.kind==="debris"),[]);
   // Faster crossings make the 2-4 ft ditch a hazard; off-road suspension changes the water limits.
-  assert.deepEqual(terrainMovementPlan(contacts,{speed:30}).steps.find(step=>step.id==="trench"),{type:"hazard",id:"trench",name:"trench",kind:"ditch",difficulty:3});
+  const fast=terrainMovementPlan(contacts,{speed:30}).steps;
+  assert.deepEqual(fast.find(step=>step.id==="trench"),{type:"hazard",id:"trench",name:"trench",kind:"ditch",difficulty:3});
+  assert.deepEqual(fast.slice(-2).map(step=>step.code),["fixed-obstacle","after-stop"]);
+  // A stop before debris leaves the debris unapplied and the phase marker unset.
+  const blocked=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("heap","rubble",square(-0.25,7)),region("junk","debris",square(-0.25,5))]));
+  assert.deepEqual(blocked,{steps:[{type:"note",id:"heap",name:"heap",kind:"rubble",code:"rubble-blocked"},{type:"note",id:"junk",name:"junk",kind:"debris",code:"after-stop",after:"heap"}],debrisTriggered:false});
   const deep=detectTerrainRegions(path,{length:1,width:0.5},[region("lake","water",square(-0.25,4),{depthFeet:2})]);
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
   assert.equal(terrainMovementPlan(deep,{suspension:"offroad"}).steps.at(-1).code,"water-travel");
@@ -103,6 +108,9 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   // Leaving and re-entering a region the vehicle started on goes to the GM.
   const back=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:5,rotation:0},{x:0,y:7.25,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7.5,0.2))]);
   assert.deepEqual(terrainMovementPlan(back).steps.map(step=>step.code),["debris-reentry","obstacle-reentry"]);
+  // A later debris hit in the same move settles the re-entry question.
+  const later=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:5,rotation:0},{x:0,y:7.25,rotation:0},{x:0,y:3,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("scrap","debris",square(-0.25,2.75))]);
+  assert.deepEqual(terrainMovementPlan(later).steps.map(step=>[step.id,step.type]),[["scrap","tires"],["scrap","hazard"]]);
 });
 
 test("a vehicle moving through a debris Region rolls every tire, takes a D1 hazard and records the phase",async()=>{
@@ -150,8 +158,18 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   terrainRegion("Tree",{kind:"fixedObstacle",dp:12},[rect(160,400,30,10)]);
   const before=structuredClone(car.system.armor),report=await move(1);
   assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph \(GM resolves the collision\)/);
-  assert.match(report,/Car, Tree \(fixed obstacle\): contact with a fixed obstacle \(12 DP\); resolve it with the collision tools/);
+  assert.match(report,/Car, Tree \(fixed obstacle\): also touched after Trench; not applied/);
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
+});
+
+test("a fixed obstacle reached first is reported and nothing behind it is applied",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,405,30,10)]);
+  const report=await move(1);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle \(30 DP\); resolve it with the collision tools/);
+  assert.match(report,/Car, Scrap \(debris\): also touched after Wall/);
+  assert.equal(car.system.turnState.terrainDebrisPhase,undefined);assert.equal(car.system.handling,3);
 });
 
 test("water and polygon Regions use the vehicle's suspension, and blown tires are not rolled",async()=>{
@@ -162,7 +180,6 @@ test("water and polygon Regions use the vehicle's suspension, and blown tires ar
   assert.match(report,/Car, Ford \(water\): D2 hazard; handling/);
   assert.match(report,/Car, Ford \(water\): 2 ft of water \(limit 3 ft\); maneuvers over D3 are not allowed; loses 5 mph per turn in the water/);
   assert.match(report,/Scrap \(debris\): tire 1 [^,]*, tire 3 [^,]*, tire 4 /);assert.doesNotMatch(report,/tire 2 1d6/);
-  car.system.design.suspension="heavy";
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{
@@ -170,6 +187,9 @@ test("only a GM can store validated terrain data on a Region",async()=>{
   await assert.rejects(configureTerrainRegion(region,{kind:"water",depthFeet:1},owner),/GM/);
   await assert.rejects(configureTerrainRegion(region,{kind:"water"},gm),RangeError);
   await assert.rejects(configureTerrainRegion({documentName:"Drawing"},{kind:"debris"},gm),/Region/);
+  const round=terrainRegion("Round",undefined,[{type:"ellipse",x:0,y:0,radiusX:5,radiusY:5}]);
+  await assert.rejects(configureTerrainRegion(round,{kind:"debris"},gm),/Terrain was not set: .*ellipse/);
+  assert.equal(round.getFlag("ballistic-asphalt","terrain"),undefined);
   await configureTerrainRegion(region,{kind:"water",depthFeet:1,note:"x"},gm);
   assert.deepEqual(region.getFlag("ballistic-asphalt","terrain"),{kind:"water",depthFeet:1});
   await configureTerrainRegion(region,{kind:"ditch",widthFeet:3},gm);
