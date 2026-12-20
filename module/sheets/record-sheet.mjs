@@ -199,7 +199,7 @@ function recordSheet(Base) {
         buyArmorSpikes: function(event,target) {return this._command("buyArmorSpikes",{itemId:target.dataset.itemId});},
         applyPersonalExposure: function() {return this._command("applyPersonalExposure",{kind:this._input("personalExposure"),cover:this._input("concussionCover")});},
         elapsePersonalEffects: function() {return this._command("elapsePersonalEffects",{seconds:this._input("personalEffectSeconds",true)});},
-        throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true)});},
+        throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         setGrenadeTimer: function(event,target) {return this._command("setGrenadeTimer",{itemId:target.dataset.itemId,delay:this._input("grenadeDelay",true)});},
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
