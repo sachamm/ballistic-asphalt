@@ -1,5 +1,5 @@
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {equipmentHandling,AERO_KINDS} from "./equipment.mjs";
+import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
@@ -95,6 +95,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
     const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
+    // A decoy face prices as five front armor points of the vehicle's material;
+    // a front facing carrying only metal armor uses metal's cost/weight factors.
+    const decoy=data.kind==="decoyRamplate",decoyFactors=decoy&&!(armor.front??0)&&(metal.front??0)>0?[2.5,5]:[costFactor,weightFactor];
+    const decoyWeight=decoy?5*armorWeight*decoyFactors[1]:0,decoyCost=decoy?5*armorCost*decoyFactors[0]:0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -107,8 +111,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
@@ -156,7 +160,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
-  if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="ramplate"))errors.push("Only reversed trikes can carry a reinforced ram face.");
+  const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
+  if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
+  if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");

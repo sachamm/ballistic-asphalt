@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the decoy ram face: five front armor points of cost and weight, no
+  collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Let the GM buy supported campaign accessories such as wheelguards, ramplates,
   stabilizers and weapon links. Each purchase gets a retrofit quote based on the
   vehicle's original fittings, and a failed installation keeps the paid part.

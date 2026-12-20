@@ -49,7 +49,8 @@ export const PRESETS = {
   popup1: {name:"Concealed one-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2000,weight:300,spaces:3,capacity:1,durability:{value:1,max:1}}},
   popup2: {name:"Concealed two-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2500,weight:350,spaces:4,capacity:2,durability:{value:1,max:1}}},
   popup3: {name:"Concealed three-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:3500,weight:450,spaces:5,capacity:3,durability:{value:1,max:1}}},
-  ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
+  ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}},
+  decoyRamplate: {name: "Decoy ram face",type: "component",flags: reference(57),system: {kind: "decoyRamplate",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}}
 };
 
 export const CYCLE_ACCESSORIES = {

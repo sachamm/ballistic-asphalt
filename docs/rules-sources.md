@@ -894,6 +894,22 @@ line (p. 31). Pedestrians and automatic projected-spike ground placement now hav
 their own implemented workflows below. Buildings and other missed-shot terrain
 effects remain outstanding.
 
+Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Each
+costs and weighs five points of the vehicle's front armor, using the vehicle's
+plastic material multipliers. A front facing carrying only metal armor uses
+metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
+uses the plastic material, as an explicit interpretation because the page does
+not address layered fronts. A decoy has no collision effect and uses no space.
+Like a real face it mounts only at the front, and front-armor depletion destroys
+it through the same dependency as the real plate. Cargo spares neither operate
+nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
+and reversed trikes) is now enforced in construction for cycles as well as
+ordinary trikes, matching the campaign purchase check. The decoy's concealment
+from opponents and the close-inspection procedure are not implemented: anyone
+permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
+reject the decoy rather than quote a price. Bumper spikes and the brush cutter,
+which also follow armor destruction on p. 57, remain unimplemented.
+
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
 Cycles have two facings; cars and trikes have six. The first-build installation

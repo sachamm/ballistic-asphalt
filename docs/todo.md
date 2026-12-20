@@ -56,6 +56,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add decoy ram faces priced as five front armor points, with no collision
+  effect, front-armor destruction and the cycle/ordinary-trike exclusion.
 - [x] Add original-construction roll frames with family-specific cost/weight,
   roll immunity for internals and rounded-up half internal ram damage.
 - [x] Assign impact seats to pre-seated crew, persist harness state and halve

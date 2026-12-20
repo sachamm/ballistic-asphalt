@@ -62,6 +62,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "airdam",
   "extinguisher",
   "ramplate",
+  "decoyRamplate",
   "cycleBlades"
 ]);
 

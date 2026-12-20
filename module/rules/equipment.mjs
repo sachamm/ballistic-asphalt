@@ -7,7 +7,9 @@ export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicl
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
 export const AERO_KINDS=["spoiler","airdam"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
+// Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
+export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
@@ -81,7 +83,7 @@ export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harne
 export function dependentDestructions(items,{frontArmorLost=false}={}) {
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&item.system.kind==="ramplate"))).map(item=>itemId(item));
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&RAM_FACE_KINDS.includes(item.system.kind)))).map(item=>itemId(item));
 }
 
 export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {
