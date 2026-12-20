@@ -1,6 +1,9 @@
-<section style="padding:1rem">
-  <h2>Create a practice duel</h2>
+{{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
+<section class="record-body ba-practice-setup" data-practice-setup aria-labelledby="ba-practice-setup-heading"{{#if practice.pending}} aria-busy="true"{{/if}}>
+  <h2 id="ba-practice-setup-heading">Create a practice duel</h2>
   <p>Add two original vehicle designs, two drivers, and a simple empty arena to this world. Existing records remain available.</p>
   <p>Use the vehicle sheets to start the encounter, change speeds before moving, preview a move, target the opposing counter, and fire. Advance the phase to apply queued damage.</p>
-  <button type="button" data-action="create">Create practice scene and records</button>
+  <p id="ba-practice-setup-status" data-practice-status role="status" aria-live="polite" aria-atomic="true">{{practice.status}}</p>
+  <p id="ba-practice-setup-error" class="ba-error" data-practice-error role="alert" aria-atomic="true">{{practice.error}}</p>
+  <button type="button" data-action="create" aria-describedby="ba-practice-setup-error"{{#if practice.locked}} disabled{{/if}}>Create practice scene and records</button>
 </section>

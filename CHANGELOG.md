@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep the practice-duel button disabled and announced as busy while its request
+  is pending, so a second press cannot create duplicate records. Show a failed
+  send in the dialog and return focus to the retry button.
 - Add the decoy ram face: five front armor points of cost and weight, no
   collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Let the GM buy supported campaign accessories such as wheelguards, ramplates,

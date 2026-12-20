@@ -106,3 +106,6 @@
 .ballistic-asphalt .record-equipment ul { list-style: none; padding: 0; }
 .ballistic-asphalt .record-equipment li { margin-bottom: 0.4rem; }
 .ballistic-asphalt .record-equipment button { width: 100%; text-align: start; }
+/* Empty live regions stay in the accessibility tree so later text is announced. */
+.ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
+.ballistic-asphalt .ba-practice-setup [data-practice-error]:not(:empty) { border-inline-start: 3px solid currentColor; padding-inline-start: 0.5rem; white-space: pre-wrap; }

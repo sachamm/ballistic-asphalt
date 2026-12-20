@@ -618,6 +618,37 @@ parity, higher-order effects, dense-scene performance, localization, browser zoo
 forced colors, human/AT evidence, full cockpit and durable P2 acceptance remain
 open. The rules profile and existing conformance limitations remain unchanged.
 
+## Practice setup request state
+
+The practice-duel dialog (#36) sends one GM command that creates two drivers,
+two vehicles and an arena. Before this slice the button stayed live while that
+request was in flight, so a second activation could post a second command and
+duplicate the records. A failed send only produced a transient notification and
+left focus wherever the browser put it.
+
+The dialog now keeps its request state on the application instance rather than in
+the DOM. While a request is pending, the button is disabled, the section carries
+`aria-busy` and a polite atomic status says the request is being sent; a second
+activation returns without sending. A failed send re-enables the button, puts the
+error text, or fixed fallback text, in a persistent `role="alert"` paragraph that the
+button names through `aria-describedby`, and returns focus to the button unless the
+user moved focus outside the dialog in the meantime. A successful send closes the
+dialog as before. If closing fails after the send, the button stays disabled with a
+status that the request went out, because a retry would post a duplicate. Closing
+a settled dialog clears its state, so a later deliberate practice duel stays
+possible; a request still in flight keeps its guard. A rerender restores the same
+state from the application. The section reuses the record-body button palette,
+disabled styling and dual focus ring instead of an inline style, and empty live
+regions stay rendered so later text can be announced.
+
+`tests/practice-setup.test.mjs` covers the double-activation guard, failure text
+and fallback, focus return and focus retention, close failure after send, rerender,
+close/reset with and without a pending request, a late failure after close, the
+template's accessible names and the class lifecycle wiring. These are Node tests
+with DOM-shaped fixtures. No live Foundry run, real-browser render, contrast
+measurement of the new error border, screen-reader announcement or human/AT check
+was done; those remain open gates for this dialog.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
