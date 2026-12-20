@@ -64,6 +64,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,applyTerrainPlan} from "./terrain-regions.mjs";
+import {sampleMovementPath} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -332,6 +333,9 @@ async function processZones(actor,token,path,state) {
       const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
       summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
       const detonation=mine&&effect.consumed?(reach.find(pose=>wheelContact([pose],direct?0:proximity))??reach.at(-1)):null;
+      // Own control from this field happens where it was touched, not at the saved final pose.
+      const at=detonation??sampleMovementPath(reach).find(pose=>mine?wheelContact([pose],direct?0:proximity):zoneContact([pose],geometry.length,geometry.width,zone,direct?0:proximity))??end;
+      const fieldControl=difficulty=>applyControl(actor,difficulty,2,state,at.rotation,{at});
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {
           const damaged=new Set();
@@ -339,15 +343,15 @@ async function processZones(actor,token,path,state) {
             if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
             damaged.add(other.actor.uuid);
             const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
-            summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9}));
+            summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9,...(other.id===token.id?{control:fieldControl,heading:at.rotation}:{})}));
           }
-        } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf}));
+        } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:at.rotation}));
       }
       if(effect.underbodyDamage!=="0") {
         const damage=await roll(effect.underbodyDamage);
-        summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined},state));
+        summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:at.rotation,controlAt:at},state));
       }
-      if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,path.at(-1).rotation,{road:false}));
+      if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,at.rotation,{road:false}));
       if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
       if(effect.consumed){
         if(mine) {
@@ -362,8 +366,10 @@ async function processZones(actor,token,path,state) {
     if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
-  const oilAt=pose=>roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([pose],geometry.length,geometry.width,zone));
-  summaries.push(...await applyTerrainPlan(actor,terrain,state,path,{roll,rollReport,updateTires,applyControl,oilAt}));
+  // Terrain control is resolved at each contact pose: road conditions, oil at
+  // that pose and its heading, with no lookup of the saved final position.
+  const hazardAt=(difficulty,pose)=>applyControl(actor,difficulty,2,state,pose.rotation,{at:pose});
+  summaries.push(...await applyTerrainPlan(actor,terrain,{roll,rollReport,hazardAt,tiresAt:(tires,pose)=>updateTires(actor,tires,state,pose.rotation,{control:difficulty=>hazardAt(difficulty,pose)})}));
   return summaries;
 }
 
@@ -478,13 +484,14 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
   if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
 }
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null}={}) {
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
     const geometry=tokenPose(token);
-    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)))environment+=2;
+    // `at` reads oil where the event happened; otherwise the saved token pose.
+    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone)))environment+=2;
   }
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
@@ -632,7 +639,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   await refreshHandlingEquipment(actor);
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver=vehicleDriver(actor,state);
-  const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
+  const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null}):"";
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 
@@ -1146,18 +1153,18 @@ async function createPractice(user) {
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 
-async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage=false}={}) {
+async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage=false,control,heading}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
     const result=select(tire)&&!tire.missing?await roll(formula):null,damage=result?.total??0,value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
     if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}; ${tire.value-value} damage`);
   }
-  summaries.push(...await updateTires(actor,tires,encounter()));
+  summaries.push(...await updateTires(actor,tires,encounter(),heading,{control}));
   return summaries;
 }
 
-async function updateTires(actor,tires,state,heading) {
+async function updateTires(actor,tires,state,heading,{control}={}) {
   const result=tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[];
   await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
@@ -1169,7 +1176,7 @@ async function updateTires(actor,tires,state,heading) {
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${await applyControl(actor,hazard.difficulty,2,state,heading)}`);
+  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await applyControl(actor,hazard.difficulty,2,state,heading)}`);
   return summaries;
 }
 

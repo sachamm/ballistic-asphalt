@@ -3,7 +3,6 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes,pathBeforeStop} from "../rules/terrain-scene.mjs";
-import {conditionDifficulty} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -55,12 +54,16 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   return {reports,plan,phase,stop:plan.stop,reach:pathBeforeStop(path,plan.stop)};
 }
 
-export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport,updateTires,applyControl,oilAt}) {
+// Every automated step happens at its own contact pose. The caller supplies
+// `hazardAt(difficulty, pose)` and `tiresAt(tires, pose)`, which must resolve
+// control, tire-loss hazards and crash headings at that pose; this module never
+// reaches a lookup that defaults to the token's saved final position.
+export async function applyTerrainPlan(actor,planned,{roll,rollReport,hazardAt,tiresAt}) {
   const {plan,phase}=planned,reports=[...planned.reports];
   if(!plan)return reports;
   if(plan.debrisTriggered)await actor.update({"system.turnState.terrainDebrisPhase":phase});
-  const heading=path.at(-1).rotation;
   for(const step of plan.steps) {
+    if(step.type!=="note"&&!step.pose)throw new Error("Terrain effects need their contact position.");
     const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
     if(step.type==="tires") {
       const tires=[],lines=[];let damaged=false;
@@ -74,13 +77,9 @@ export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport
         tires.push(copy);
       }
       reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
-      if(damaged)reports.push(...await updateTires(actor,tires,state,heading));
+      if(damaged)reports.push(...await tiresAt(tires,step.pose));
     } else if(step.type==="hazard") {
-      // Conditions are read where the hazard happened, not at the saved final
-      // pose: road conditions plus D2 if that contact pose is on oil.
-      const environment=conditionDifficulty(actor.system.conditions)+(oilAt(step.pose)?2:0);
-      const control=await applyControl(actor,step.difficulty+environment,2,state,heading,{road:false});
-      reports.push(`${label}: D${step.difficulty} hazard; ${control}`);
+      reports.push(`${label}: D${step.difficulty} hazard; ${await hazardAt(step.difficulty,step.pose)}`);
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }
   return reports;

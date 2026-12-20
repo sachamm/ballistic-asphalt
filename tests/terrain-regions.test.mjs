@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
-import {configureTerrainRegion,terrainRegionSources} from "../module/services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainRegionSources,applyTerrainPlan} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
 
@@ -310,6 +310,55 @@ test("oil at an earlier terrain contact still adds D2 when a stop follows (PR #1
   assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -2/);
   assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle/);
   assert.equal(car.system.handling,-2);
+});
+
+test("a tire lost to debris before a wall is not modified by oil beyond the wall (PR #106 review)",async()=>{
+  const run=async withOil=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:10});
+    // Dual rear-left pair: losing one tire is a D2 hazard without a bare corner.
+    car.system.tires=[{label:"Inner",corner:"rear-left",value:1,max:9},{label:"Outer",corner:"rear-left",value:9,max:9},{label:"Front left",corner:"front-left",value:9,max:9},{label:"Front right",corner:"front-right",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    terrainRegion("Scrap",{kind:"debris"},[rect(160,460,30,10)]);
+    terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
+    if(withOil)field("oil",400,20);
+    const restore=dice([6,1,1,1,1]);
+    let report;try{report=await move(1);}finally{restore();}
+    assert.match(report,/Car, rear-left: handling/);
+    assert.equal(car.system.tires[0].value,0);
+    return {report,handling:car.system.handling};
+  };
+  const dry=await run(false),oiled=await run(true);
+  assert.equal(dry.handling,0);
+  assert.equal(oiled.handling,0);
+  assert.match(oiled.report,/Car, oil: touched after Wall; not applied/);
+});
+
+test("a tire lost to spikes before a wall is not modified by oil beyond the wall",async()=>{
+  const run=async withOil=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:10});
+    car.system.tires=[{label:"Inner",corner:"rear-left",value:1,max:9},{label:"Outer",corner:"rear-left",value:9,max:9},{label:"Front left",corner:"front-left",value:9,max:9},{label:"Front right",corner:"front-right",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    field("spikes",470,10);
+    terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
+    if(withOil)field("oil",400,20);
+    const report=await move(1);
+    assert.match(report,/tire spikes: direct contact; trigger 1d6 \[3\] = 3, tire strike/);
+    assert.match(report,/Car, rear-left: handling/);
+    return car.system.handling;
+  };
+  assert.equal(await run(true),await run(false));
+});
+
+test("terrain effects are applied only through contact-pose callbacks",async()=>{
+  const actor={name:"Car",system:{tires:[{corner:"front-left",value:1,max:9}],turnState:{}},async update(){}};
+  const pose={x:1,y:2,rotation:30},calls=[];
+  const planned={reports:[],phase:"p",plan:{debrisTriggered:false,steps:[{type:"tires",id:"j",name:"Junk",kind:"debris",pose},{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1,pose}]}};
+  const roll=async()=>({total:6,dice:[6]}),rollReport=()=>"1d6 [6] = 6";
+  const reports=await applyTerrainPlan(actor,planned,{roll,rollReport,tiresAt:async(tires,at)=>{calls.push(["tires",at,tires[0].value]);return [];},hazardAt:async(difficulty,at)=>{calls.push(["hazard",at,difficulty]);return "ok";}});
+  assert.deepEqual(calls,[["tires",pose,0],["hazard",pose,1]]);
+  assert.match(reports.at(-1),/D1 hazard; ok/);
+  planned.plan.steps=[{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1}];
+  await assert.rejects(applyTerrainPlan(actor,planned,{roll,rollReport,tiresAt:async()=>[],hazardAt:async()=>""}),/contact position/);
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{
