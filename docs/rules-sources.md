@@ -2086,9 +2086,12 @@ cloud penalties. The record goes into the existing grenade lifecycle with
 the grenade is fired, and impact-fused rounds detonate on landing. There is no
 adjacent placement. A document write counts only when Foundry returns the document
 and a re-read shows the saved fields, so a hook-cancelled update is treated as a
-failure. After any failed write the earlier documents are restored and checked,
-so a retry does not lose or duplicate a round or a charge. If a restoration
-fails, the original error is kept and names what still needs checking.
+failure. A shot is committed when its grenade ID is found in the re-read encounter,
+even if the save call itself reported an error; if the encounter cannot be re-read,
+nothing is refunded and the error says so. After a failed write, only writes this
+command attempted are rolled back, and only while the document still holds what it
+wrote. A document changed elsewhere in between is reported, not overwritten. A setup
+load never writes campaign funds. The original error is always kept.
 
 Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
 hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed

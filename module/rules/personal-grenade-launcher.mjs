@@ -57,8 +57,12 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
   };
 }
 
-// Sheet readout: loaded count and the firing order, or why the record cannot fire.
+// Sheet readout: loaded count and the firing order, or why the record cannot fire. Only a
+// round list that disagrees with the loaded count can be repaired by a setup replacement;
+// an invalid capacity, extra magazines or the wrong kind need the record itself corrected.
 export function personalLauncherSummary(data) {
+  try { launcherCapacity(data); }
+  catch(error) { return `Invalid launcher record (${error.message}); correct the item record or replace the launcher`; }
   try {
     const {capacity,rounds}=personalLauncherRounds(data);
     return `${rounds.length} / ${capacity} rounds${rounds.length?`; fires in order: ${rounds.join(", ")}`:"; empty"}`;
