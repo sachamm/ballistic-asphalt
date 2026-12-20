@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the decoy ram face: five front armor points of cost and weight, no
+  collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Preserve new encounter reflex dice, modifier components, adjusted totals and
   handling bonuses separately, and show the saved evidence without inventing
   historical dice or changing movement-order decisions.
