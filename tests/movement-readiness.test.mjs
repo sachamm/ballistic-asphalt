@@ -50,6 +50,7 @@ const speedCases=[
   ["driver in another vehicle",f=>{f.pilot.system.seatedVehicle="Actor.elsewhere";},/leave the other vehicle/],
   ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/door or seat action is finished/],
   ["driver busy with personal gear",f=>{f.pilot.system.personalOperation={encounter:saved.id};},/personal equipment action/],
+  ["driver still resting",f=>{f.pilot.system.pedestrian={pace:"rest",sprintPhases:4,restPhases:1};},/required rest/],
   ["speed changed this turn",f=>{f.car.system.turnState.speedChangedTurn=`${saved.id}:${saved.turn}`;},/next turn/],
 ];
 for(const [label,prepare,remedy] of speedCases)test(`Change speed explains the service refusal: ${label}`,async()=>{
@@ -90,6 +91,8 @@ const maneuverCases=[
   ["crash after this phase",f=>thisPhase(f.car,{crash:{kind:"roll",notBefore:phaseStamp(saved)+1}}),/Move straight now/],
   ["no able driver",f=>{f.pilot.system.health.value=1;},/able driver/],
   ["no driver",f=>{f.car.system.crew=[];},/able driver/],
+  ["driver still resting",f=>{f.pilot.system.pedestrian={pace:"rest",sprintPhases:4,restPhases:1};},/able driver/],
+  ["driver busy with personal gear",f=>{f.pilot.system.personalOperation={encounter:saved.id};},/able driver/],
   ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/door or seat action/],
   ["maneuver already made",f=>thisPhase(f.car,{maneuvered:true}),/next phase/],
   ["less than an inch left",f=>thisPhase(f.car,{spent:0.25}),/full one-inch move/],
@@ -107,6 +110,14 @@ test("a 5 mph vehicle may still pivot, so maneuvers are not reported unavailable
   const f=await encounterFixture({speed:5});
   assert.equal(vehicleMoveBlocker(input(f.car)),null);assert.equal(vehicleManeuverBlocker(input(f.car)),null);
   await assert.rejects(command("move",f.car,f.bend),/insufficient movement/,"an ordinary one-inch maneuver is refused");
+});
+
+test("once part of a 5 mph half-move is spent, the pivot is gone and the refusal matches",async()=>{
+  const f=await encounterFixture({speed:5});thisPhase(f.car,{spent:0.25});
+  assert.equal(vehicleMoveBlocker(input(f.car)),null,"the last quarter inch can still go straight");
+  const explained=vehicleManeuverBlocker(input(f.car));
+  await sameRefusal(explained,()=>command("move",f.car,f.bend),"ordinary maneuver");
+  await assert.rejects(command("move",f.car,{...f.straight,kind:"pivot",angle:15}),/pivot replaces the complete half-move/,"the pivot is refused too");
 });
 
 test("a crash that blocks this phase blocks straight movement too",async()=>{
