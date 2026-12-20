@@ -950,7 +950,9 @@ also serves a car or trike with working body blades: the same 1d6 (hit on 1–3)
 one point per full 20 mph and D2 hazard for the striking vehicle, queued for phase
 end. Adjacency for body blades uses the existing adjacent-square test against the
 vehicle's counter (the melee rule), since the cycle's 0.75-inch centre distance
-assumes a cycle-sized counter; the cycle test is unchanged. A roll destroys body
+assumes a cycle-sized counter; the cycle test is unchanged. As for cycle blades,
+adjacency is checked at the counter's position when the action is taken, not along
+the path moved during the phase. A roll destroys body
 blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
 pp. 53 and 57) are one record for both families with no effect, and survive a
 roll because neither page destroys them. Not implemented: the +2 damage to a
