@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import {phaseKey} from "../module/services/gameplay.mjs";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
@@ -67,4 +68,20 @@ test("a seated thrower shares the crew firing action and cannot throw without a 
   await assert.rejects(command("throwGrenade",p,{itemId:second.id,x:2.25,y:4.5,firingSide:"left"}),/firing action/);assert.equal(second.system.charges.value,1);
   a.system.crew=[];p.system.seatedVehicle="";await phases(5);
   await assert.rejects(command("throwGrenade",p,{itemId:second.id,x:2.25,y:4.5,firingSide:"left"}),/occupied vehicle/);assert.equal(second.system.charges.value,1);
+});
+
+test("a crash that prevents aimed fire also blocks a seated grenade throw",async()=>{
+  const {p,a,item}=await seatedGrenadier();await command("start");
+  a.system.turnState={...a.system.turnState,phase:phaseKey(saved),spent:0,maneuver:0,firePenalty:null};
+  await assert.rejects(command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"}),/crash prevents aimed fire/);
+  assert.equal(item.system.charges.value,1);assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a timer grenade dropped inside a vehicle is reported where the vehicle is when it goes off",async()=>{
+  const {p,a,item}=await seatedGrenadier();a.system.speed=10;await command("start");landingDice(1,1);
+  await command("move",a,{kind:"straight",distance:1});
+  await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.5,firingSide:"left"});
+  a.system.speed=0;await phases(5);assert.equal(saved.grenades[0].insideVehicle,a.uuid);assert.deepEqual(saved.grenades[0].position,{x:4.25,y:3.5});
+  scene.tokens.contents.find(token=>token.actor===a).y=200;await phases(5);
+  const record=saved.grenadeHistory[0];assert.deepEqual(record.position,{x:4.25,y:2.5});assert.equal(scene.drawings.length,0);
 });

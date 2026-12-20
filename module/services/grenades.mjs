@@ -149,7 +149,7 @@ async function blast(grenade,scene,state,deps) {
 }
 async function detonate(grenade,scene,state,deps) {
   if(grenade.type==="inert")return "Inert practice device timer ended; no payload effect.";
-  if(grenade.insideVehicle)return `${grenade.type} grenade detonated inside the throwing vehicle; GM resolves interior effects (no automatic blast or cloud).`;
+  if(grenade.insideVehicle){const carrier=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.insideVehicle);if(carrier){const pose=deps.tokenPose(carrier).pose;grenade.position={x:pose.x,y:pose.y};}return `${grenade.type} grenade detonated inside the throwing vehicle; GM resolves interior effects (no automatic blast or cloud).`;}
   const scale=scene.grid.size*15/scene.grid.distance,point=grenade.position,size=grenade.type==="burningOil"?0.5:1,profile=GRENADE_BLASTS[grenade.type];
   if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenade.type} grenade detonated outside the scene; GM resolves off-scene effects.`;
   const report=profile?await blast(grenade,scene,state,deps):"";
