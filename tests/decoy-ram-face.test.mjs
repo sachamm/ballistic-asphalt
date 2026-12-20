@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {construction} from "../module/rules/construction.mjs";
 import {dependentDestructions,ramplateAtContact,STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
+import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
@@ -26,6 +27,8 @@ test("decoy ram face prices as five front armor points of the vehicle's material
   assert.equal(Math.round(reflective.cost*100)/100,88);assert.equal(Math.round(reflective.weight*100)/100,44);
   // A metal-only front facing uses metal's 2.5 cost and five weight factors.
   assert.deepEqual(increment({body:"midsize",metal:{front:4}}),{cost:200,weight:200,errors:[]});
+  // A mixed front uses the vehicle's plastic material (documented interpretation).
+  assert.deepEqual(increment({body:"midsize",armor:{front:10},metal:{front:4}}),{cost:80,weight:40,errors:[]});
   // Body armor rates change the result: a van's plastic point is $30 and 14 lb.
   assert.deepEqual(increment({body:"van",plant:"car5",armor:{front:10}}),{cost:150,weight:70,errors:[]});
   // A packed spare is priced as cargo but is not an installed face.
@@ -37,8 +40,8 @@ test("ram faces follow the p. 57 family list and decoys mount only at the front"
   const errors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram face/.test(error));
   for(const kind of ["ramplate","decoyRamplate"]) {
     const face={type:"component",system:{kind,mount:"front"}};
-    assert.deepEqual(errors({body:"cycleMedium",plant:"cycle2"},[face]),["Cycles cannot carry a reinforced ram face."],kind);
-    assert.deepEqual(errors({body:"trikeLight",plant:"cycle2"},[face]),["Only reversed trikes can carry a reinforced ram face."],kind);
+    assert.deepEqual(errors({body:"cycleMedium",plant:"cycle2"},[face]),["Cycles cannot carry a real or decoy ram face."],kind);
+    assert.deepEqual(errors({body:"trikeLight",plant:"cycle2"},[face]),["Only reversed trikes can carry a real or decoy ram face."],kind);
     assert.deepEqual(errors({body:"trikeLight",plant:"cycle2",reversed:true},[face]),[],kind);
     assert.deepEqual(errors({body:"midsize"},[face]),[],kind);
   }
@@ -82,4 +85,8 @@ test("depleting the front facing destroys an installed decoy face during play",a
   assert.equal(face.system.durability.value,1);
   await command("damage",a,{side:"front",amount:1});
   assert.equal(face.system.durability.value,0);
+});
+
+test("campaign retrofits reject a decoy face instead of quoting a zero price",()=>{
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.decoyRamplate),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}}),/purchase price/);
 });

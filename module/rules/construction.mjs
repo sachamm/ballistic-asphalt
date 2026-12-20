@@ -161,8 +161,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
-  if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a reinforced ram face.");
-  if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a reinforced ram face.");
+  if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
+  if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
   if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
