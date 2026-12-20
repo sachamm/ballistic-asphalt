@@ -523,10 +523,12 @@ export function cycleRiderBlastPlan({
   if (family !== "cycle" || !CYCLE_RIDER_BLAST_PAYLOADS.includes(payload) || riderIds.length === 0) {
     return {status: "resolved", payload, damage: 0, hits: [], roll: null};
   }
+  // Match the 1e-8 reach tolerance used for the other blast targets.
+  const reach = GRENADE_BLASTS[payload].personRadius;
   const effect = exposedRiderGrenadeEffect({
     payload,
     riderKind: "cycle",
-    distance,
+    distance: Math.abs(distance - reach) <= 1e-8 ? reach : distance,
     cover: covered ? "solid" : "open",
     roll: actualRoll
   });

@@ -135,7 +135,7 @@ async function land(grenade,scene,deps) {
 // vehicle document; an unseated crew entry counts only for a linked token.
 function cycleRiders(vehicle,token,state) {
   if(vehicleFamily(vehicle.system.design?.body??"")!=="cycle")return [];
-  const sidecar=vehicle.system.sidecar?.passengerId??"",linked=token.actorLink===true,ids=new Set(),riders=[];
+  const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"",linked=token.actorLink===true,ids=new Set(),riders=[];
   for(const member of vehicle.system.crew??[]) {
     const id=member?.actorId;if(!id||id===sidecar||ids.has(id))continue;ids.add(id);
     const person=game.actors?.get(id);

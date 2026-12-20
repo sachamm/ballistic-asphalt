@@ -15,6 +15,8 @@ test("flechette blasts plan full personal damage for every exposed cycle rider w
     hits: [{rider: "Actor.a", damage: 5}, {rider: "Actor.b", damage: 5}],
     roll: 5
   });
+  assert.equal(cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 2 + 4e-16, riders: RIDERS, roll: 5}).hits.length, 2);
+  assert.deepEqual(cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 2 + 1e-6, riders: RIDERS, roll: 5}).hits, []);
   const beyond = cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 2.01, riders: RIDERS, roll: 5});
   assert.deepEqual(beyond.hits, []);
   const covered = cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 0.5, covered: true, riders: RIDERS, roll: 6});
@@ -66,7 +68,7 @@ function cycleActor(uuid, extra = {}) {
     name: "Cycle",
     type: "vehicle",
     system: {
-      design: {body: "cycleMedium"},
+      design: {body: "cycleMedium", sidecar: "light"},
       crew: [
         {actorId: "seated", role: "driver"},
         {actorId: "unseated", role: "gunner"},
@@ -152,6 +154,12 @@ test("an unlinked copy of the cycle token never re-exposes the linked crew", asy
   assert.deepEqual(state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated"]);
   assert.ok(state.pending.every(hit => hit.rider === "Actor.cycle"));
 
+  // People seated in exactly the synthetic vehicle are its riders.
+  const own = setup({tokens: [token("Scene.s1.Token.u", synthetic, {x: 5, y: 6, actorLink: false})]});
+  game.actors.get("unseated").system.seatedVehicle = synthetic.uuid;
+  await resolveGrenades(own.state, own.deps);
+  assert.deepEqual(own.state.pending.map(hit => [hit.actorUuid, hit.rider]), [["Actor.unseated", synthetic.uuid]]);
+
   const alone = setup({tokens: [token("Scene.s1.Token.u", synthetic, {x: 5, y: 6, actorLink: false})]});
   await resolveGrenades(alone.state, alone.deps);
   assert.deepEqual(alone.state.pending, []);
@@ -220,4 +228,35 @@ test("a failed cloud write queues no blast hits, and the retry queues each hit e
   assert.equal(grenade.blastRoll, 4);
   assert.equal(scene.drawings.length, 1);
   assert.equal(state.grenades.length, 0);
+});
+
+test("a stale sidecar passenger reference on a cycle without an attached sidecar does not shield that rider", async () => {
+  const detached = cycleActor("Actor.cycle", {sidecar: {attached: false, passengerId: "sidecar"}});
+  const {state, deps} = setup({tokens: [token("Scene.s1.Token.c", detached, {x: 6, y: 5})]});
+  await resolveGrenades(state, deps);
+  assert.deepEqual(state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated", "Actor.sidecar"]);
+
+  const noSidecarDesign = cycleActor("Actor.cycle");
+  noSidecarDesign.system.design = {body: "cycleMedium"};
+  const plain = setup({tokens: [token("Scene.s1.Token.c", noSidecarDesign, {x: 6, y: 5})]});
+  await resolveGrenades(plain.state, plain.deps);
+  assert.deepEqual(plain.state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated", "Actor.sidecar"]);
+});
+
+test("a rotated cycle at a non-dyadic two-inch edge is still within reach", async () => {
+  // Rotated 90 degrees: the half-inch length now lies along x, so the edge is 0.25 from the centre.
+  const rotated = token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 5.3 + 2.25, y: 5});
+  rotated.shape.pose.rotation = 90;
+  const {state, deps, grenade} = setup({tokens: [rotated]});
+  grenade.position = {x: 5.3, y: 5};
+  await resolveGrenades(state, deps);
+  assert.equal(state.pending.length, 2);
+});
+
+test("a non-dyadic two-inch edge measured through the service still reaches the riders", async () => {
+  // Raw subtraction gives 2.0000000000000004; the rule also tolerates 1e-8 past the reach.
+  const {state, deps, grenade} = setup({tokens: [token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 7.425, y: 5})]});
+  grenade.position = {x: 5.3, y: 5};
+  await resolveGrenades(state, deps);
+  assert.equal(state.pending.length, 2);
 });
