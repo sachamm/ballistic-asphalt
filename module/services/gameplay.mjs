@@ -1036,8 +1036,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="hazard") {
     const {difficulty,smallTree}=hazardRequest(payload);
     // Read the blade after the handling refresh: a working front brush blade
-    // mows the small tree down with no hazard roll and no document write.
-    if(smallTree&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
+    // mows the small tree down with no hazard roll and no document write. Only
+    // forward travel meets the tree with the front; reversing takes the hazard.
+    if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,local.heading);
   }
   if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading:local.heading});

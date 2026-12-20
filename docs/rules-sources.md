@@ -993,7 +993,8 @@ The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
 Trees are not map features, so the hazard command takes an explicit small-tree
 flag that is accepted only with D2 or D3. A working installed front blade then
 mows the tree down with no control roll and no document write. Without one,
-the flagged request is the ordinary hazard. The flag is for frontal travel
+the flagged request is the ordinary hazard. Only forward travel uses the
+blade; a reversing vehicle takes the hazard. The flag is for frontal travel
 through a small tree; the GM adjudicates side contacts and larger trees
 (fixed barriers) as before. The blade's lack of effect on rocks and vehicles
 needs no code: it has no collision or debris effect. Not implemented: the two

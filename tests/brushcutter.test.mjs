@@ -82,6 +82,13 @@ test("without a working blade a small tree is the ordinary hazard",async()=>{
   }
 });
 
+test("reversing into a small tree takes the hazard even with a working front blade",async()=>{
+  const {car}=await treeRun();car.system.speed=-10;
+  const handling=car.system.handling;
+  assert.doesNotMatch(await command("hazard",car,{difficulty:2,smallTree:true}),/brush blade/);
+  assert.equal(car.system.handling,handling-2);
+});
+
 test("small-tree requests are limited to D2 or D3 and a boolean flag",async()=>{
   const {car}=await treeRun();
   for(const difficulty of [0,1,4])await assert.rejects(command("hazard",car,{difficulty,smallTree:true}),/D2 or D3/);
