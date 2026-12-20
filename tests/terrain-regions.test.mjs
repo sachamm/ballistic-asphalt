@@ -7,7 +7,7 @@ import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan} from "../modu
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {configureTerrainRegion} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,setPath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -17,7 +17,8 @@ function terrainRegion(name,terrain,shapes) {
   region.name=name;region.documentName="Region";
   Object.assign(region.source,{name,shapes,flags:terrain===undefined?{}:{"ballistic-asphalt":{terrain}}});
   region.getFlag=(scope,key)=>region.source.flags?.[scope]?.[key];
-  region.setFlag=async(scope,key,value)=>{setPath(region.source,`flags.${scope}.${key}`,value);return region;};
+  // Foundry merges object updates unless a ForcedReplacement is supplied.
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
   region.unsetFlag=async(scope,key)=>{delete region.source.flags?.[scope]?.[key];return region;};
   scene.regions.push(region);return region;
 }
@@ -52,12 +53,16 @@ test("Region source shapes convert to tabletop inches and unsupported geometry i
     {id:"f",name:"Gap",shapes:[rect(0,0,10,10,{hole:true})],terrain:{kind:"debris"}},
     {id:"g",name:"Pair",shapes:[rect(0,0,10,10),rect(20,0,10,10)],terrain:{kind:"debris"}},
     {id:"h",name:"Snapped",shapes:[rect(0,0,10,10,{gridBased:true})],terrain:{kind:"debris"}},
-    {id:"i",name:"Shallow",shapes:[rect(0,0,10,10)],terrain:{kind:"water"}}
+    {id:"i",name:"Shallow",shapes:[rect(0,0,10,10)],terrain:{kind:"water"}},
+    {id:"j",name:"Anchored",shapes:[rect(0,0,10,10,{anchorX:0.5})],terrain:{kind:"debris"}},
+    {id:"k",name:"Line",shapes:[{type:"polygon",points:[0,0,100,0,200,0]}],terrain:{kind:"debris"}},
+    {id:"l",name:"Odd",shapes:[{type:"polygon",points:[0,0,100,0,100]}],terrain:{kind:"debris"}}
   ],100);
   assert.deepEqual(regions.map(region=>region.id),["a","b"]);
   assert.deepEqual(regions[0].points,[{x:1,y:2},{x:1.5,y:2},{x:1.5,y:3},{x:1,y:3}]);
   assert.deepEqual(regions[1],{id:"b",name:"Pond",kind:"water",depthFeet:1,points:[{x:0,y:0},{x:3,y:0},{x:0,y:3}]});
-  assert.deepEqual(unsupported.map(entry=>entry.id),["d","e","f","g","h","i"]);
+  assert.deepEqual(unsupported.map(entry=>entry.id),["d","e","f","g","h","i","j","k","l"]);
+  assert.match(unsupported[7].reason,/enclose an area/);
   assert.match(unsupported[1].reason,/ellipse/);
 });
 
@@ -87,8 +92,17 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
   assert.equal(terrainMovementPlan(deep,{suspension:"offroad"}).steps.at(-1).code,"water-travel");
   // Starting inside debris or an obstacle does not strike it.
+  // Uncovered or wider ditches are reported rather than resolved.
+  const ditch=(widthFeet,speed,hasRamp=false)=>terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("d","ditch",square(-0.25,3),{widthFeet,hasRamp})]),{speed}).steps[0];
+  assert.equal(ditch(3,22.5).code,"ditch-adjudicate");assert.equal(ditch(5,60).code,"ditch-requires-ramp-or-traverse");assert.equal(ditch(5,60,true).code,"ditch-jump-required");
+  assert.deepEqual(ditch(1,-30),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:1});
+  const puddle=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("p","water",square(-0.25,4),{depthFeet:0.5})])).steps;
+  assert.deepEqual(puddle.map(step=>step.code),["water-travel"]);
   const inside=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:7.2,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7))]);
   assert.deepEqual(terrainMovementPlan(inside).steps,[]);
+  // Leaving and re-entering a region the vehicle started on goes to the GM.
+  const back=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:5,rotation:0},{x:0,y:7.25,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7.5,0.2))]);
+  assert.deepEqual(terrainMovementPlan(back).steps.map(step=>step.code),["debris-reentry","obstacle-reentry"]);
 });
 
 test("a vehicle moving through a debris Region rolls every tire, takes a D1 hazard and records the phase",async()=>{
@@ -140,6 +154,17 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
 });
 
+test("water and polygon Regions use the vehicle's suspension, and blown tires are not rolled",async()=>{
+  const {car,move}=await moving({speed:10});car.system.design.suspension="offroad";car.system.tires[1].value=0;
+  terrainRegion("Ford",{kind:"water",depthFeet:2},[{type:"polygon",points:[150,410,200,410,200,440,150,440],hole:false}]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,420,30,20)]);
+  const report=await move(1);
+  assert.match(report,/Car, Ford \(water\): D2 hazard; handling/);
+  assert.match(report,/Car, Ford \(water\): 2 ft of water \(limit 3 ft\); maneuvers over D3 are not allowed; loses 5 mph per turn in the water/);
+  assert.match(report,/Scrap \(debris\): tire 1 [^,]*, tire 3 [^,]*, tire 4 /);assert.doesNotMatch(report,/tire 2 1d6/);
+  car.system.design.suspension="heavy";
+});
+
 test("only a GM can store validated terrain data on a Region",async()=>{
   const region=terrainRegion("Creek",undefined,[rect(0,0,10,10)]);
   await assert.rejects(configureTerrainRegion(region,{kind:"water",depthFeet:1},owner),/GM/);
@@ -147,6 +172,8 @@ test("only a GM can store validated terrain data on a Region",async()=>{
   await assert.rejects(configureTerrainRegion({documentName:"Drawing"},{kind:"debris"},gm),/Region/);
   await configureTerrainRegion(region,{kind:"water",depthFeet:1,note:"x"},gm);
   assert.deepEqual(region.getFlag("ballistic-asphalt","terrain"),{kind:"water",depthFeet:1});
+  await configureTerrainRegion(region,{kind:"ditch",widthFeet:3},gm);
+  assert.deepEqual(region.getFlag("ballistic-asphalt","terrain"),{kind:"ditch",widthFeet:3,hasRamp:false});
   await configureTerrainRegion(region,null,gm);
   assert.equal(region.getFlag("ballistic-asphalt","terrain"),undefined);
 });

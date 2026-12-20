@@ -19,8 +19,9 @@ export function terrainRegionSources(scene) {
 function noteText(step) {
   const label=`${step.name} (${KIND_NAMES[step.kind]})`;
   switch(step.code) {
+  case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
-  case "water-travel":{const {speedLossPerTurn,depthFeet}=step.effect;return `${label}: ${depthFeet} ft of water; maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
+  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
   case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph (GM resolves the collision)`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
@@ -49,15 +50,15 @@ export async function processTerrainRegions(actor,token,path,state,{tokenPose,ro
       const tires=[],lines=[];
       for(const [index,tire]of actor.system.tires.entries()) {
         const copy={...(tire.toObject?.()??tire)};
-        if(!tire.missing) {
+        if(!tire.missing&&tire.value>0) {
           const result=await roll("1d6"),damage=debrisTireDamage(result.total);
           copy.value=Math.max(0,tire.value-damage);
           lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3: ${tire.value-copy.value} damage`);
         }
         tires.push(copy);
       }
-      reports.push(`${label}: ${lines.length?lines.join(", "):"no tires in contact"}`);
-      reports.push(...await updateTires(actor,tires,state,heading));
+      reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
+      if(lines.length)reports.push(...await updateTires(actor,tires,state,heading));
     } else if(step.type==="hazard") {
       reports.push(`${label}: D${step.difficulty} hazard; ${await applyControl(actor,step.difficulty,2,state,heading)}`);
     } else reports.push(`${actor.name}, ${noteText(step)}`);
@@ -71,5 +72,6 @@ export async function configureTerrainRegion(region,data,user=game.user) {
   if(!user?.isGM)throw new Error("Only a GM can configure terrain regions.");
   if(!region||region.documentName!=="Region")throw new Error("Choose a scene Region.");
   if(data===null)return region.unsetFlag(ID,"terrain");
-  return region.setFlag(ID,"terrain",terrainRegionData(data));
+  // Replace the whole flag: a merging update would keep another kind's values.
+  return region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrainRegionData(data))});
 }

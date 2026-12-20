@@ -40,6 +40,8 @@ function shapePoints(shape,scale) {
     if(!Array.isArray(values)||values.length<6||values.length%2)throw new RangeError("Terrain polygons need at least three points.");
     const points=[];
     for(let index=0;index<values.length;index+=2)points.push({x:finite(values[index],"Polygon x")/scale,y:finite(values[index+1],"Polygon y")/scale});
+    const area=points.reduce((sum,point,index)=>{const next=points[(index+1)%points.length];return sum+point.x*next.y-next.x*point.y;},0)/2;
+    if(Math.abs(area)<1e-9)throw new RangeError("Terrain polygons must enclose an area.");
     return points;
   }
   throw new RangeError(`Region shape type "${shape.type}" is not supported for terrain; use a rectangle or polygon.`);
@@ -83,7 +85,7 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     if(kind==="debris") {
       if(contact.entered&&!contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered) {
         debrisTriggered=true;steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});
-      }
+      } else if(contact.entered&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered)steps.push({type:"note",id,name,kind,code:"debris-reentry"});
     } else if(kind==="obstacle") {
       if(contact.entered&&!contact.startedInside)steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
       if(contact.entries>1||(contact.entered&&contact.startedInside))steps.push({type:"note",id,name,kind,code:"obstacle-reentry"});

@@ -197,7 +197,8 @@ After each vehicle move, the system checks the swept counter against tagged
 Regions in the order they are touched:
 
 - Entering debris rolls 1d6 − 3 for every tire and applies a D1 hazard, at most
-  once per vehicle each phase. Debris the vehicle started on is not hit.
+  once per vehicle each phase. Debris the vehicle started on is not hit;
+  leaving and re-entering it during the same move is reported for the GM.
 - Entering an obstacle rolls the same tire damage and applies a D3 hazard. Each
   obstacle entered counts. Re-entering one during the same move is reported for
   the GM to decide.

@@ -67,8 +67,8 @@ Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
-for the GM, not applied. Re-entering an obstacle within one move is reported
-because it remains an unresolved contract. Surface kinds do not yet change road
+for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
+the vehicle started on, is reported because it remains an unresolved contract. Surface kinds do not yet change road
 conditions. Region configuration UI, pedestrian terrain effects and live Foundry
 v14 verification remain open under issue #13.
 
