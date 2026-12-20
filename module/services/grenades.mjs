@@ -148,24 +148,29 @@ function cycleRiders(vehicle,token,state) {
 }
 // Plans every hit for one blast without touching the encounter. The caller
 // queues the returned hits only after any world write for the detonation.
+// Exposure is evaluated per token; an actor is marked struck only once a hit
+// is planned, so an out-of-reach or covered token of the same actor (or a
+// rider's cycle) never suppresses an exposed one met later.
 async function blast(grenade,scene,state,deps) {
-  const profile=GRENADE_BLASTS[grenade.type],damage=await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,segments=obstacles(scene,deps.tokenPose),seen=new Set(),reports=[],hits=[];
+  const profile=GRENADE_BLASTS[grenade.type],damage=await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,segments=obstacles(scene,deps.tokenPose),struck=new Set(),reports=[],hits=[];
   for(const token of scene.tokens.contents) {
-    const actor=token.actor;if(!actor||seen.has(actor.uuid)||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&actor.system.onFoot===false)continue;seen.add(actor.uuid);
+    const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)))continue;
     const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid);
     if(!person) {
-      const riders=cycleRiders(actor,token,state).filter(rider=>!seen.has(rider.uuid));
+      const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));
       if(riders.length) {
         const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
         for(const hit of plan.hits) {
-          const rider=riders.find(entry=>entry.uuid===hit.rider);seen.add(rider.uuid);
+          const rider=riders.find(entry=>entry.uuid===hit.rider);struck.add(rider.uuid);
           hits.push({actorUuid:rider.uuid,amount:hit.damage,dice:damage.dice,personalBurst:true,rider:actor.uuid,cause:"grenade blast"});reports.push(`${rider.name} (exposed rider, ${actor.name}): ${hit.damage} personal damage queued`);
         }
       }
+      if(struck.has(actor.uuid))continue;
     }
     if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
     if(grenadeFirstImpact(origin,shape.pose,others))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
+    struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
     const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
@@ -185,7 +190,10 @@ async function detonate(grenade,scene,state,deps) {
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
   if(profile&&!profile.cloud){commit();return report;}
   const kind=profile?.cloud??grenade.type;
-  await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  // A preCreate hook can veto creation and resolve with no document; treat that
+  // as a failed write so nothing is queued and the grenade stays pending.
+  if(!Array.isArray(created)||created.length!==1)throw new Error(`${grenade.type} grenade cloud was not created; no blast hits were queued and the grenade remains pending.`);
   commit();
   return `${report}${report?" ":""}${grenade.type} grenade: ${size}-inch field placed${grenade.type==="burningOil"?"; ignites next phase":""}.`;
 }

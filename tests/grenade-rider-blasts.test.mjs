@@ -87,7 +87,10 @@ function token(uuid, actor, {x, y, length = 0.5, width = 0.25, actorLink = true}
   return {uuid, actor, actorLink, rotation: 0, shape: {pose: {x, y, rotation: 0}, length, width, scale: SCALE}};
 }
 
-function setup({payload = "needles", tokens, walls = [], createDrawing = async () => [], roll = 4}) {
+// Foundry resolves with the created documents, or with none when a hook vetoes.
+const createdDocuments = async (type, data) => data.map((entry, index) => ({id: `drawing${index}`, documentName: type, ...entry}));
+
+function setup({payload = "needles", tokens, walls = [], createDrawing = createdDocuments, roll = 4}) {
   const people = [
     person("seated", {seatedVehicle: "Actor.cycle"}),
     person("unseated"),
@@ -105,7 +108,7 @@ function setup({payload = "needles", tokens, walls = [], createDrawing = async (
     drawings: [],
     async createEmbeddedDocuments(type, data) {
       const created = await createDrawing(type, data);
-      scene.drawings.push(...data);
+      if (Array.isArray(created)) scene.drawings.push(...created);
       return created;
     }
   };
@@ -191,15 +194,21 @@ test("explosive grenades still damage the cycle itself but are not extended to i
 });
 
 test("a failure while planning one blast queues nothing and keeps the grenade for retry", async () => {
-  const pedestrian = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
-  const broken = token("Scene.s1.Token.x", cycleActor("Actor.cycle"), {x: 6, y: 5});
-  const {state, deps} = setup({tokens: [token("Scene.s1.Token.p", pedestrian, {x: 5.5, y: 5}), broken]});
+  // Obstacle collection reads only vehicle poses, so the failing pedestrian is
+  // reached after the first pedestrian's hit has already been planned.
+  const first = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
+  const second = {...person("ped2", {onFoot: true}), uuid: "Actor.ped2"};
+  const broken = token("Scene.s1.Token.x", second, {x: 5.75, y: 5});
+  const {state, deps} = setup({tokens: [token("Scene.s1.Token.p", first, {x: 5.5, y: 5}), broken]});
   const tokenPose = deps.tokenPose;
+  const planned = [];
   deps.tokenPose = entry => {
     if (entry === broken) throw new Error("pose unavailable");
+    planned.push(entry.uuid);
     return tokenPose(entry);
   };
   await assert.rejects(resolveGrenades(state, deps), /pose unavailable/);
+  assert.deepEqual(planned, ["Scene.s1.Token.p"]);
   assert.deepEqual(state.pending, []);
   assert.equal(state.grenades.length, 1);
   assert.equal(state.grenadeHistory, undefined);
@@ -211,9 +220,9 @@ test("a failed cloud write queues no blast hits, and the retry queues each hit e
   const {state, deps, scene, grenade} = setup({
     payload: "smokeFire",
     tokens: [token("Scene.s1.Token.p", pedestrian, {x: 5.25, y: 5})],
-    createDrawing: async () => {
+    createDrawing: async (type, data) => {
       if (fail) throw new Error("drawing rejected");
-      return [];
+      return createdDocuments(type, data);
     }
   });
   await assert.rejects(resolveGrenades(state, deps), /drawing rejected/);
@@ -243,7 +252,7 @@ test("a stale sidecar passenger reference on a cycle without an attached sidecar
   assert.deepEqual(plain.state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated", "Actor.sidecar"]);
 });
 
-test("a rotated cycle at a non-dyadic two-inch edge is still within reach", async () => {
+test("a rotated cycle at the two-inch edge is still within reach", async () => {
   // Rotated 90 degrees: the half-inch length now lies along x, so the edge is 0.25 from the centre.
   const rotated = token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 5.3 + 2.25, y: 5});
   rotated.shape.pose.rotation = 90;
@@ -259,4 +268,67 @@ test("a non-dyadic two-inch edge measured through the service still reaches the 
   grenade.position = {x: 5.3, y: 5};
   await resolveGrenades(state, deps);
   assert.equal(state.pending.length, 2);
+});
+
+test("a hook-vetoed cloud creation is a failed write: nothing is queued and the grenade stays pending", async () => {
+  for (const vetoed of [[], undefined, [{id: "a"}, {id: "b"}]]) {
+    const pedestrian = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
+    let veto = true;
+    const {state, deps, scene, grenade} = setup({
+      payload: "smokeFire",
+      tokens: [token("Scene.s1.Token.p", pedestrian, {x: 5.25, y: 5})],
+      createDrawing: async (type, data) => (veto ? vetoed : createdDocuments(type, data))
+    });
+    await assert.rejects(resolveGrenades(state, deps), /cloud was not created/);
+    assert.deepEqual(state.pending, []);
+    assert.equal(grenade.blastRoll, undefined);
+    assert.equal(state.grenades.length, 1);
+    assert.equal(state.grenadeHistory, undefined);
+
+    veto = false;
+    scene.drawings.length = 0;
+    await resolveGrenades(state, deps);
+    assert.deepEqual(state.pending.map(hit => hit.actorUuid), ["Actor.ped"]);
+    assert.equal(scene.drawings.length, 1);
+    assert.equal(state.grenades.length, 0);
+  }
+});
+
+test("exposure is evaluated per token: an unexposed token of the same actor never suppresses an exposed one", async () => {
+  // Two linked tokens of one cycle: the first is out of reach, the second in reach.
+  const cycle = cycleActor("Actor.cycle");
+  const far = setup({tokens: [
+    token("Scene.s1.Token.far", cycle, {x: 9, y: 5}),
+    token("Scene.s1.Token.near", cycle, {x: 6, y: 5})
+  ]});
+  await resolveGrenades(far.state, far.deps);
+  assert.deepEqual(far.state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated"]);
+
+  // Both in reach: each rider is still hit exactly once.
+  const both = setup({tokens: [
+    token("Scene.s1.Token.a", cycle, {x: 6, y: 5}),
+    token("Scene.s1.Token.b", cycle, {x: 5, y: 6})
+  ]});
+  await resolveGrenades(both.state, both.deps);
+  assert.deepEqual(both.state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated"]);
+
+  // The same holds for a linked pedestrian with a covered token met first.
+  const walker = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
+  const wall = {id: "w1", move: 20, c: [4.5 * SCALE, 0, 4.5 * SCALE, 10 * SCALE]};
+  const covered = setup({walls: [wall], tokens: [
+    token("Scene.s1.Token.behind", walker, {x: 4, y: 5}),
+    token("Scene.s1.Token.open", walker, {x: 5.5, y: 5}),
+    token("Scene.s1.Token.again", walker, {x: 5.6, y: 5})
+  ]});
+  await resolveGrenades(covered.state, covered.deps);
+  assert.deepEqual(covered.state.pending.map(hit => hit.actorUuid), ["Actor.ped"]);
+
+  // And for vehicle damage from an explosive blast.
+  const frag = setup({payload: "fragmentation", tokens: [
+    token("Scene.s1.Token.far", cycle, {x: 9, y: 5}),
+    token("Scene.s1.Token.near", cycle, {x: 5.3, y: 5}),
+    token("Scene.s1.Token.dup", cycle, {x: 5, y: 5.3})
+  ]});
+  await resolveGrenades(frag.state, frag.deps);
+  assert.deepEqual(frag.state.pending.map(hit => hit.actorUuid), ["Actor.cycle"]);
 });

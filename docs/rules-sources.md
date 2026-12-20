@@ -235,9 +235,11 @@ as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
   source gap, as does open-top crew exposure, which the selected source does not
   define. Concussion also names exposed cyclists, but it stays gated by #19.
 - Each blast's hits are planned in full before any is queued. A cloud-producing
-  blast queues its hits only after its Drawing has been created. A failed write
-  or a planning error therefore leaves the grenade pending without queueing any
-  damage, so a retry cannot duplicate hits.
+  blast queues its hits only after exactly one Drawing has been created; a
+  rejected or hook-vetoed creation (no document returned) counts as a failed
+  write. A failed write or a planning error therefore leaves the grenade pending
+  without queueing any damage, so a retry cannot duplicate hits. Exposure is
+  evaluated per token, and each actor or rider is struck at most once per blast.
 
 ## Selected existing vehicle-component values
 
