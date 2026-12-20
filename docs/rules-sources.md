@@ -114,7 +114,12 @@ formula is introduced.
   are missing, fail to resolve, no longer represent the recorded vehicles, or are
   on different scenes. The references are resolved before any phase-end effect
   is applied. At most 64 pairs are recorded. A full list rejects a new pair
-  before any dice instead of evicting a contact that may still be active. A separation and fresh contact inside one
+  before any dice instead of evicting a contact that may still be active.
+  The record is saved after damage is prepared and before the first effect is
+  applied. If that save fails, nothing is applied. If a later effect fails, the
+  report says the collision may be partly applied, and a repeated command is
+  refused as continued contact instead of applying it twice. Duplicate pairs
+  and overlong saved lists stop mutation for GM review. A separation and fresh contact inside one
   phase therefore needs that GM mark.
 
 Not implemented, and still open under Issue #22:

@@ -1506,16 +1506,24 @@ async function collide(actor,payload,state,user) {
     }
     throw error;
   }
-  await refreshHandlingEquipment(actor);
-  await damageVehicle(actor,hitA,state,preparedA);
-  await damageVehicle(target.actor,hitB,state,preparedB);
-  await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
-  await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
-  await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
+  // Record the contact before the first effect. If this save fails nothing
+  // has been applied; once it succeeds a repeated command is rejected as
+  // continued contact, so an interrupted collision never applies twice. Later
+  // saves of this encounter object carry the record with them.
+  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
+  await saveEncounter(state);
+  try {
+    await refreshHandlingEquipment(actor);
+    await damageVehicle(actor,hitA,state,preparedA);
+    await damageVehicle(target.actor,hitB,state,preparedB);
+    await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
+    await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
+    await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
+  } catch(error) {
+    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}, final speeds ${result.speedA}/${result.speedB} mph) is recorded and may be partly applied. Repeating the command will not apply it again; the GM adjudicates the remaining effects.`;
+    throw error;
+  }
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
-  const latest=encounter();
-  latest.collisionContacts=recordContact(latest.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
-  await saveEncounter(latest);
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";

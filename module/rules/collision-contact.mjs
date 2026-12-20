@@ -76,7 +76,8 @@ export const contactKey = (a, b) => [a, b].sort().join("|");
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {
   if (records === undefined || records === null) return [];
-  if (!Array.isArray(records)) throw new Error("Invalid saved collision contact list; GM review is required.");
+  if (!Array.isArray(records) || records.length > MAX_CONTACTS) throw new Error("Invalid saved collision contact list; GM review is required.");
+  const keys = new Set();
   for (const record of records) {
     const valid = record && typeof record === "object" && typeof record.key === "string"
       && Array.isArray(record.actors) && record.actors.length === 2 && record.actors.every(value => typeof value === "string")
@@ -84,6 +85,8 @@ export function readContacts(records) {
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase);
     if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
+    if (keys.has(record.key)) throw new Error("Duplicate saved collision contact record; GM review is required.");
+    keys.add(record.key);
   }
   return records.map(record => ({ ...record, actors: [...record.actors], tokens: [...record.tokens] }));
 }

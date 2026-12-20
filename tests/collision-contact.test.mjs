@@ -201,3 +201,37 @@ test("phase end drops a contact whose token now represents another vehicle",asyn
   const q=driver("Pilot C"),c=vehicle("Replacement",q);game.actors.push(q,c);target.actor=c;
   await command("next");assert.deepEqual(saved.collisionContacts,[]);
 });
+
+test("saved contact lists reject duplicate pairs and overlong lists",()=>{
+  const [record]=fakeContacts(1);
+  assert.throws(()=>readContacts([record,{...record,tokens:["other","tokens"]}]),/Duplicate saved collision contact/);
+  assert.throws(()=>readContacts(fakeContacts(MAX_CONTACTS+1)),/contact list/);
+  assert.equal(readContacts(fakeContacts(MAX_CONTACTS)).length,MAX_CONTACTS);
+});
+
+test("a failed contact save applies nothing and the collision can be retried once",async()=>{
+  const {a,b,payload}=await tbone(),before=JSON.stringify([a.system,b.system]),write=game.settings.set;
+  game.settings.set=async()=>{throw new Error("settings unavailable");};
+  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/settings unavailable/);}finally{game.settings.set=write;}
+  assert.equal(JSON.stringify([a.system,b.system]),before);assert.equal(saved.collisionContacts,undefined);
+  await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  const after=JSON.stringify([a.system.armor,b.system.armor]);assert.notEqual(after,JSON.stringify([JSON.parse(before)[0].armor,JSON.parse(before)[1].armor]));
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/not a new collision/);
+  assert.equal(JSON.stringify([a.system.armor,b.system.armor]),after);
+});
+
+test("an effect failing after the contact save is reported and never applied twice",async()=>{
+  const {a,b,payload}=await tbone(),update=b.update;
+  b.update=async()=>{throw new Error("record locked");};
+  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/record locked.*is recorded and may be partly applied\. Repeating the command will not apply it again/);}finally{b.update=update;}
+  assert.equal(saved.collisionContacts.length,1);const armor=JSON.stringify([a.system.armor,b.system.armor]);
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/not a new collision/);
+  assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);
+});
+
+test("phase end drops a contact whose tokens are now on different scenes",async()=>{
+  const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  for(const car of [a,b])car.system.speed=0;
+  target.parent={...scene,id:"other-scene"};
+  await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});

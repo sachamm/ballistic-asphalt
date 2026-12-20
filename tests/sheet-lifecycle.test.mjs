@@ -1002,3 +1002,18 @@ for(const edit of ["typing","selection only"])test(`unnamed text ${edit} during 
 for(const userFocus of [false,true,"same"])test(`deferred unnamed selection ${userFocus?"yields to newer focus "+userFocus:"restores after late BODY focus recovery"}`,async()=>{
   const {sheet,input,details}=renderFixture(),body={isConnected:true},dom={body,activeElement:body};let value="fresh";Object.assign(input,{dataset:{input:"equipmentSearch"},type:"text",id:"late-equipment-search",isConnected:true,parentElement:details,selectionStart:0,selectionEnd:0,focus(){dom.activeElement=input;},setSelectionRange(start,end,direction){this.selectionStart=start;this.selectionEnd=end;this.selectionDirection=direction;}});details.parentElement=sheet.element;Object.defineProperty(input,"value",{get:()=>value,set:next=>{value=String(next);input.selectionStart=input.selectionEnd=value.length;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=selector=>selector==="#late-equipment-search"?input:null;sheet._controlValues=new Map([["equipmentSearch","Cached query"]]);sheet._detailsState=new Map([["Movement",true]]);sheet._recordSelection={selector:"#late-equipment-search",start:2,end:6,direction:"backward"};sheet._recordFocus={selector:"#late-equipment-search",expected:body};let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(details.open,true);assert(sheet._recordSelection);const other={isConnected:true};if(userFocus)dom.activeElement=other;if(userFocus==="same"){dom.activeElement=input;input.setSelectionRange(4,9,"forward");}release();await rendering;assert.equal(sheet._recordSelection,null);if(userFocus==="same"){assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[4,9,"forward"]);}else if(userFocus){assert.equal(dom.activeElement,other);assert.deepEqual([input.selectionStart,input.selectionEnd],[12,12]);}else{assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);}
 });
+
+test("the collision control maps sideswipe direction and GM checkboxes to the command payload",()=>{
+  const previousUser=game.user;game.user={targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
+  try {
+    for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["",'auto']]) for(const checked of [false,true]) {
+      const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:checked,collisionNewImpact:!checked};
+      const sheet=new BallisticActorSheet(),calls=[];
+      sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in boxes?{checked:boxes[key]}:key in values?{value:values[key]}:null;}};
+      sheet._command=(...args)=>calls.push(args);
+      sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet);
+      assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked,newCollision:!checked}]]);
+      assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
+    }
+  } finally {game.user=previousUser;}
+});
