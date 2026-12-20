@@ -38,6 +38,7 @@ import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
+import {airborneSummary} from "./airborne-status.mjs";
 
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
@@ -227,6 +228,7 @@ function recordSheet(Base) {
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
+        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true)});},
         jumpLanding: function() {return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope")});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
@@ -1069,6 +1071,7 @@ function recordSheet(Base) {
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
+        airborne:vehicle?airborneSummary(document.system.turnState.airborne):null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],

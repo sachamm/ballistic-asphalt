@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Saved-workflow checks for a recorded jump flight (Classic pp. 15-16).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {execute,phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,gun} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const corners=["front-left","front-right","rear-left","rear-right"];
+async function car({speed=40,handling=3}={}) {
+  const pilot=driver("Pilot"),vehicleRecord=vehicle("Jumper",pilot);
+  vehicleRecord.system.tires=corners.map((corner,index)=>({label:`Tire ${index+1}`,corner,value:9,max:9,missing:false,wheelLost:false}));
+  game.actors.push(pilot,vehicleRecord);const counter=token(vehicleRecord,0,800,0);canvas.scene=scene;await command("start");
+  Object.assign(vehicleRecord.system,{speed,handling});
+  return {vehicleRecord,pilot,counter};
+}
+function scriptDice(values) {
+  const formulas=[],queue=[...values];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;this.dice=[{results:[{result:value,active:true}]}];return this;}};
+  return {formulas,remaining:()=>queue.length};
+}
+const straight=(counter,distance=1)=>({tokenUuid:counter.uuid,kind:"straight",distance});
+
+test("a recorded 40 mph jump flies two phases, blocks in-flight actions and lands with the recorded ramp",async()=>{
+  const {vehicleRecord,counter}=await car();
+  const report=await command("jumpTakeoff",vehicleRecord,{angle:30});
+  assert.match(report,/30 ft \(2"\) of flight, ending in turn 1, phase 2/);
+  assert.deepEqual(vehicleRecord.system.turnState.airborne,{kind:"jump",angle:30,speed:40,feet:30,inches:2,flownInches:0,takeoff:{turn:1,phase:1},expectedLanding:{turn:1,phase:2}});
+
+  await assert.rejects(command("speed",vehicleRecord,{speed:30}),/cannot accelerate or decelerate/);
+  await assert.rejects(command("move",vehicleRecord,{tokenUuid:counter.uuid,kind:"bend",distance:1,angle:15}),/cannot maneuver/);
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/already in flight/);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{slope:"level"}),/still in flight: 2" of its 2" jump remain/);
+  assert.equal(vehicleRecord.system.speed,40);
+
+  assert.match(await command("move",vehicleRecord,straight(counter)),/in flight, 1\/2 inches flown/);
+  await command("next");assert.equal(saved.phase,2);
+  // The record survives the phase change.
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
+  assert.match(await command("move",vehicleRecord,straight(counter)),/jump distance complete/);
+
+  // Four tire dice; D2 from handling 3 needs no control roll. The landing ignores a
+  // different angle on the sheet and uses the recorded 30 degree ramp.
+  const dice=scriptDice([1,4,4,4]);
+  const landing=await command("jumpLanding",vehicleRecord,{angle:42,slope:"level"});
+  assert.match(landing,/from a 30 degree ramp at 40 mph, 30 ft \(2"\) of flight/);
+  assert.match(landing,/landing hazard D2: handling 1/);
+  assert.equal(dice.remaining(),0,landing);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
+});
+
+test("the takeoff phase's remaining movement starts the flight and the record times later landings",async()=>{
+  const {vehicleRecord,counter}=await car({speed:40});
+  await command("move",vehicleRecord,straight(counter));
+  // Phase 1's inch is spent; phases 2 and 3 complete the 2" flight.
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  assert.deepEqual(vehicleRecord.system.turnState.airborne.expectedLanding,{turn:1,phase:3});
+});
+
+test("only the GM records takeoffs, in the current phase, before any record changes",async()=>{
+  const {vehicleRecord}=await car();
+  vehicleRecord.testUserPermission=()=>true;
+  await assert.rejects(execute({action:"jumpTakeoff",actorUuid:vehicleRecord.uuid,payload:{phase:phaseKey(saved),angle:30}},owner),/Only the GM/);
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{phase:"stale",angle:30}),/earlier phase/);
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:10}),/cannot launch a jump/);
+  vehicleRecord.system.speed=20;
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/needs more than 20 mph/);
+  vehicleRecord.system.speed=40;vehicleRecord.system.turnState.crash={kind:"skid"};
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/pending special maneuver or crash/);
+  assert.equal(vehicleRecord.system.turnState.airborne,undefined);
+});
+
+test("flight moves cannot pass the end of the jump",async()=>{
+  const {vehicleRecord,counter}=await car({speed:60});
+  // 60 mph on a 42 degree ramp: 30 ft, 2". Phase 1 has 2" of movement.
+  await command("jumpTakeoff",vehicleRecord,{angle:42});
+  await command("move",vehicleRecord,straight(counter,1.5));
+  await assert.rejects(command("move",vehicleRecord,straight(counter,1)),/Only 0.5" of flight remain/);
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1.5);
+  await command("move",vehicleRecord,straight(counter,0.5));
+  await assert.rejects(command("move",vehicleRecord,straight(counter,0.25)),/GM must resolve the landing/);
+});
+
+test("weapon fire from the airborne vehicle takes -2",async()=>{
+  const {vehicleRecord,pilot,counter}=await car();
+  const other=driver("Target driver"),targetCar=vehicle("Target car",other);game.actors.push(other,targetCar);
+  const target=token(targetCar,0,400,180);const weapon=await gun(vehicleRecord);
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  await command("move",vehicleRecord,straight(counter));
+  const report=await command("attack",vehicleRecord,{itemId:weapon.id,person:pilot.id,targetUuid:target.uuid,side:"front"});
+  assert.match(report,/"other":-2/);
+});
+
+test("a malformed saved flight record stops speed changes, moves and landings without writes",async()=>{
+  const {vehicleRecord,counter}=await car();
+  vehicleRecord.system.turnState.airborne={kind:"jump",angle:30};
+  const before=structuredClone(vehicleRecord.system);scriptDice([]);
+  await assert.rejects(command("speed",vehicleRecord,{speed:30}),/flight record is unsupported/);
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/flight record is unsupported/);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{angle:30}),/flight record is unsupported/);
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/flight record is unsupported/);
+  assert.deepEqual(vehicleRecord.system,before);
+});
+
+async function landedFlight() {
+  const {vehicleRecord,counter}=await car({speed:60});
+  await command("jumpTakeoff",vehicleRecord,{angle:42});
+  await command("move",vehicleRecord,straight(counter,2));
+  return vehicleRecord;
+}
+
+test("a failed flight-clearing write applies no landing effects and keeps the flight for a retry",async()=>{
+  const vehicleRecord=await landedFlight();
+  const original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{if("system.turnState.airborne" in update)throw new Error("Simulated write failure");return original(update);};
+  scriptDice([1,1,1,1]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{slope:"level"}),/Simulated write failure/);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9]);
+  assert.equal(vehicleRecord.system.handling,3);
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,2);
+  // The retry lands exactly once.
+  vehicleRecord.update=original;
+  scriptDice([1,1,1,1]);
+  await command("jumpLanding",vehicleRecord,{slope:"level"});
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,8,8,8]);
+});
+
+test("a write failing after the flight is cleared cannot land the same jump again",async()=>{
+  const vehicleRecord=await landedFlight();
+  const original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{if(Object.keys(update).some(key=>key.startsWith("system.tires")))throw new Error("Simulated tire write failure");return original(update);};
+  scriptDice([1,1,1,1]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{slope:"level"}),/Simulated tire write failure/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
+  vehicleRecord.update=original;scriptDice([]);
+  // No recorded flight remains; the shortcut path needs an explicit GM angle.
+  await assert.rejects(command("jumpLanding",vehicleRecord,{slope:"level"}),/Takeoff ramp angle/);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9]);
+});
+
+test("starting a new encounter clears any saved flight",async()=>{
+  const {vehicleRecord}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  await command("end");await command("start");
+  assert.equal(vehicleRecord.system.turnState.airborne,undefined);
+});

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Record jump takeoffs. A vehicle in flight moves only straight, at most the
+  jump distance. It cannot change speed or jump again, and its weapon fire takes
+  -2. Recorded landings use the saved ramp angle and takeoff speed.
+
 - Add the decoy ram face: five front armor points of cost and weight, no
   collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Let the GM buy supported campaign accessories such as wheelguards, ramplates,

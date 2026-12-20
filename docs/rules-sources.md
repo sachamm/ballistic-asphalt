@@ -154,13 +154,57 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
-and new jumps, and the −2 fire modifier during flight), phase-accurate flight
-and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
-markers. P. 16 does not name the armor location for a plain fall
+Not yet wired: fall timing, fall impact damage, edge-drop outcomes and scene
+ramp/cliff markers. P. 16 does not name the armor location for a plain fall
 ("collision damage assessed to the vehicle"), and it does not say whether the
 collision damage modifier applies. Fall impact therefore needs a source
 decision before it is automated.
+
+### Recorded jump flight, December 20, 2026
+
+`module/rules/airborne.mjs` keeps a saved flight record in the vehicle's
+`turnState.airborne`. The GM-only `jumpTakeoff` command
+(`module/services/jumping.mjs`) creates it. Tests are in
+`tests/airborne.test.mjs` and `tests/airborne-workflow.test.mjs`. The source
+is Classic 2014, pp. 15–16. Vehicles in flight cannot accelerate, decelerate,
+maneuver or jump, and their weapon fire is allowed at −2. The printed
+sentence sits in the Falling text, and the existing `AIRBORNE_RESTRICTIONS`
+constant already applies it to jumps.
+
+- Speed changes, non-straight moves (including special maneuvers) and a second
+  takeoff are rejected while the record exists.
+- Vehicle weapon fire adds −2 to the other modifier in the aimed, automatic
+  and area-sweep paths. The penalty still applies when a record is present but
+  unreadable, so it is never silently removed.
+- When a recorded flight lands, the landing uses the takeoff angle and speed
+  from the record, not the sheet input or the current speed. The flight record
+  is cleared after every landing die is rolled and before the first effect is
+  written, so a failed later write cannot land the same jump twice.
+
+Implementation policies (not settled source contracts):
+- Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
+  fall table times falls only. The flight is therefore treated as ordinary
+  movement at the takeoff speed. It starts with any movement left in the
+  takeoff phase, and moves may not carry the counter past the jump distance.
+  When less than the quarter-inch minimum move remains, one quarter-inch move
+  completes the flight. The record's expected landing turn and phase are
+  derived from the movement schedule and shown for reference. Movement
+  enforces the distance.
+- The GM records the takeoff when the counter reaches the ramp edge. A pending
+  crash or special maneuver must be resolved first.
+- The −2 applies to every vehicle weapon fired from the airborne vehicle. The
+  source states no exception for automatic fire. Dropped weapons have no
+  to-hit roll and are unchanged.
+- Starting an encounter resets turn state, which clears a saved flight.
+
+Known gaps, left for GM adjudication: road hazards and mines under the flight
+path still trigger, because the existing zone processing has no height. Crash
+movement during flight is not counted as flight distance. End-of-turn coasting
+deceleration still applies in flight. Personal weapons, grenades and
+pedestrian fire from an airborne vehicle do not get the −2. Jumps that end
+without ground still need the fall-impact decision above. Landing without a
+recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
+current speed.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 

@@ -62,7 +62,8 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
-import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
+import {planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
+import {airborneFireModifier,flightComplete,readAirborne} from "../rules/airborne.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -165,6 +166,7 @@ const localState = (actor,state) => actor.system.turnState.phase === phaseKey(st
 function prepareSpeedChange(actor,payload,state) {
   const local=localState(actor,state);
   if(local.special)throw new Error("Complete the special maneuver before changing speed.");
+  if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
   if(vehicleFamily(actor.system.design.body)==="cycle"&&payload.speed<0)throw new Error("Cycles cannot use powered reverse; pedestrian pushing is a separate workflow.");
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
@@ -981,7 +983,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -994,7 +996,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
-  if(["skipMovement","jumpLanding"].includes(action))requireGM(user);
+  if(["skipMovement","jumpTakeoff","jumpLanding"].includes(action))requireGM(user);
+  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state);
   if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
@@ -1034,6 +1037,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
   if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
+  if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state);
   if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading:local.heading});
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
@@ -1047,14 +1051,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,difficulty,spent,tokenPatch,path}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,difficulty,spent,tokenPatch,path,airborne}=await prepareVehicleMove(actor,payload,user,state);
     readmit();
     verifyTokenGeometry(token,sourceGeometry);
     verifyMoveParticipants(actor,participantReadSet);
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
-    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
+    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})})});
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
@@ -1065,7 +1069,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${[control,...road,...specialReports].filter(Boolean).length?` ${[control,...road,...specialReports].filter(Boolean).join("; ")}.`:""}`;
+    const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${airborne.inches} inches flown`):"";
+    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${[flight,control,...road,...specialReports].filter(Boolean).length?` ${[flight,control,...road,...specialReports].filter(Boolean).join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
@@ -1345,7 +1350,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   beforeEffect?.(ground?null:target.actor);
   const attacks=[];

@@ -12,7 +12,7 @@ export function actionReportView(message,request) {
 
 export function actionFeedbackText(request,status=request?.stage) {
   if(!request)return "Feedback starts with your next gameplay request. Existing reports remain in Chat.";
-  const labels={next:"Resolve damage and advance phase",start:"Start encounter",end:"End encounter",preset:"Add to design",build:"Recalculate design",speed:"Set speed",hazard:"Apply hazard",jumpLanding:"Resolve jump landing",conditions:"Set road conditions",crew:"Assign crew",attack:"Attack",automatic:"Set automatic fire",wheel:"Change wheel state",magazine:"Service magazine"};
+  const labels={next:"Resolve damage and advance phase",start:"Start encounter",end:"End encounter",preset:"Add to design",build:"Recalculate design",speed:"Set speed",hazard:"Apply hazard",jumpTakeoff:"Record jump takeoff",jumpLanding:"Resolve jump landing",conditions:"Set road conditions",crew:"Assign crew",attack:"Attack",automatic:"Set automatic fire",wheel:"Change wheel state",magazine:"Service magazine"};
   const words=String(request.action).replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
   const action=labels[request.action]??words.charAt(0).toUpperCase()+words.slice(1);
   const prefix=`Last request: ${action}. `;

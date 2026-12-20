@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GM-adjudicated jump landing (Classic pp. 15-16). The GM positions the
-// counter at the landing point; this service applies the sourced landing
-// consequences: one 1d6 check per eligible tire, then the landing hazard.
-import {jumpLaunch,jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
+// GM-adjudicated jumps (Classic pp. 15-16). The GM records the takeoff when
+// the counter reaches the ramp's edge; the vehicle then flies straight for the
+// jump distance, and the GM resolves the landing: one 1d6 check per eligible
+// tire, then the landing hazard. Without a recorded takeoff, the GM can still
+// position the counter at the landing point and resolve the landing directly.
+import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
+import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 
 // Read-only admission, safe to run before any derived handling refresh.
@@ -12,18 +15,44 @@ export function jumpLandingInputs(payload={}) {
   return {angle,slope};
 }
 
-// The takeoff speed is the vehicle's current speed: an airborne vehicle cannot
+// Read-only takeoff admission. Movement still left in the takeoff phase
+// begins the flight.
+export function planJumpTakeoff(actor,payload,local,state) {
+  if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
+  if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
+  const angle=finite(payload.angle,"Takeoff ramp angle",{min:0,max:90});
+  return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});
+}
+
+// One write: the flight record. Nothing else changes at takeoff.
+export async function recordJumpTakeoff(actor,payload,local,state) {
+  const record=planJumpTakeoff(actor,payload,local,state);
+  await actor.update({"system.turnState.airborne":record});
+  const landing=record.expectedLanding;
+  return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
+}
+
+const tireEntries=actor=>{
+  const solid=actor.system.design?.tire==="solid";
+  return actor.system.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
+};
+
+// With a recorded flight, the landing uses the saved takeoff angle and speed
+// and waits until the full jump distance has been moved. Without one, the
+// takeoff speed is the vehicle's current speed: an airborne vehicle cannot
 // accelerate or decelerate, so it lands at the speed it launched.
 export function planJumpLanding(actor,payload) {
+  const airborne=readAirborne(actor.system.turnState?.airborne);
+  if(airborne) {
+    if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${airborne.inches}" jump remain.`);
+    const slope=choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
+    const launch=requireLaunch({speed:airborne.speed,angle:airborne.angle});
+    return {angle:airborne.angle,slope,speed:airborne.speed,launch,tires:tireEntries(actor),airborne};
+  }
   const {angle,slope}=jumpLandingInputs(payload);
   const speed=Math.abs(actor.system.speed);
-  const launch=jumpLaunch({speed,angle});
-  if(!launch.launches)throw new Error(launch.angleBand==="none"
-    ?`A ${angle} degree incline cannot launch a jump; ramps must be 15 to 45 degrees.`
-    :`At ${speed} mph the vehicle does not leave the ramp; a jump needs more than 20 mph.`);
-  const solid=actor.system.design?.tire==="solid";
-  const tires=actor.system.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
-  return {angle,slope,speed,launch,tires};
+  const launch=requireLaunch({speed,angle});
+  return {angle,slope,speed,launch,tires:tireEntries(actor),airborne:null};
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
@@ -33,6 +62,9 @@ export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,a
   const rolled=[];
   for(const tire of plan.tires)rolled.push(eligible(tire)?{...tire,roll:(await roll("1d6")).total}:tire);
   const landing=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
+  // Every die is rolled before the first write. Clearing the flight first
+  // means a failed later write cannot leave a record that lands twice.
+  if(plan.airborne)await actor.update({"system.turnState.airborne":null});
   const lines=[`${actor.name}: jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${plan.slope} landing`];
   const checks=landing.tireChecks.map(check=>{
     const label=actor.system.tires[check.id].label??`Tire ${check.id+1}`;

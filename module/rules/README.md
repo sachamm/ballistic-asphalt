@@ -12,6 +12,7 @@ persistence remain in module/services and module/sheets.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
+- airborne.mjs: saved jump-flight records, flight timing, in-flight movement limits and the -2 fire modifier.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,
 boundary cases, state transitions and invalid inputs.
