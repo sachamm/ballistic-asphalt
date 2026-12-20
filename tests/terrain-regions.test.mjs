@@ -202,6 +202,42 @@ test("Regions whose elevation range excludes the vehicle are not applied (PR #10
   assert.equal(car.system.handling,2);
 });
 
+test("a second entry into a concave Region from outside is a possible stop; later automation is withheld (agent-review)",()=>{
+  const path=[{x:0,y:10,rotation:0},{x:0,y:0,rotation:0}],dims={path,length:1,width:0.5};
+  // U-shaped water: two arms across the path joined beside it.
+  const marsh={id:"marsh",name:"marsh",kind:"water",depthFeet:1,points:[{x:-0.5,y:7},{x:1.2,y:7},{x:1.2,y:4},{x:-0.5,y:4},{x:-0.5,y:4.2},{x:1,y:4.2},{x:1,y:6.8},{x:-0.5,y:6.8}]};
+  const junk={id:"junk",name:"junk",kind:"debris",points:[{x:-0.25,y:2},{x:0.25,y:2},{x:0.25,y:2.2},{x:-0.25,y:2.2}]};
+  const contacts=detectTerrainRegions(path,{length:1,width:0.5},[marsh,junk]);
+  assert.equal(contacts[0].entries,2);
+  const plan=terrainMovementPlan(contacts,{speed:20,...dims});
+  assert.deepEqual(plan.steps.map(step=>[step.id,step.type,step.difficulty??step.code]),[["marsh","hazard",2],["marsh","note","water-travel"],["marsh","note","reentry"],["junk","note","after-stop"]]);
+  assert.equal(plan.debrisTriggered,false);
+  // The stop is at (never after) the second arm's entry: front reaches y 4.2.
+  assert.ok(plan.stop.pose.y>=4.7-1e-9&&plan.stop.pose.y<4.8,String(plan.stop.pose.y));
+});
+
+test("re-entering a Region the vehicle started in halts automation before later debris (agent-review)",()=>{
+  const path=[{x:0,y:10,rotation:0},{x:0,y:0,rotation:0}],dims={path,length:1,width:0.5};
+  const square=(id,kind,y,extra={})=>({id,name:id,kind,...extra,points:[{x:-0.25,y},{x:0.25,y},{x:0.25,y:y+0.2},{x:-0.25,y:y+0.2}]});
+  const ditchU={id:"cut",name:"cut",kind:"ditch",widthFeet:1,points:[{x:-0.5,y:10.4},{x:1.2,y:10.4},{x:1.2,y:6},{x:-0.5,y:6},{x:-0.5,y:6.2},{x:1,y:6.2},{x:1,y:10.2},{x:-0.5,y:10.2}]};
+  const contacts=detectTerrainRegions(path,{length:1,width:0.5},[ditchU,square("junk","debris",3),square("hole","obstacle",2)]);
+  const plan=terrainMovementPlan(contacts,{speed:30,...dims});
+  assert.deepEqual(plan.steps.map(step=>[step.id,step.code??step.type]),[["cut","reentry"],["junk","after-stop"],["hole","after-stop"]]);
+  assert.equal(plan.debrisTriggered,false);assert.equal(plan.stop.id,"cut");
+});
+
+test("two real movement segments in one phase hit debris only once",async()=>{
+  const {car,counter}=await moving({speed:10});
+  terrainRegion("First scrap",{kind:"debris"},[rect(160,470,30,10)]);
+  terrainRegion("Second scrap",{kind:"debris"},[rect(160,420,30,10)]);
+  const half=()=>command("move",car,{kind:"straight",distance:0.5,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  const first=await half(),second=await half();
+  assert.match(first,/First scrap \(debris\): D1 hazard/);
+  assert.doesNotMatch(second,/scrap/);
+  assert.equal(car.system.turnState.terrainDebrisPhase,phaseKey(saved));
+  assert.equal(car.system.handling,2);
+});
+
 test("Regions outside the token's scene level are left out",()=>{
   const region=terrainRegion("Upper",{kind:"debris"},[rect(0,0,10,10)]);
   const counter={toObject:()=>({elevation:0,level:"defaultLevel0000"})};
@@ -218,7 +254,8 @@ test("re-entering a concave water Region after a rubble stop is not applied earl
   terrainRegion("Heap",{kind:"rubble"},[rect(160,440,30,10)]);
   const report=await move(1);
   assert.doesNotMatch(report,/D2 hazard/);
-  assert.match(report,/Car, Marsh \(water\): left and re-entered during this move after starting in it; not applied/);
+  // The re-entry is timed at its real position, after the rubble stop.
+  assert.match(report,/Car, Marsh \(water\): also touched after Heap; not applied/);
   assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
   assert.equal(car.system.handling,3);
   const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});

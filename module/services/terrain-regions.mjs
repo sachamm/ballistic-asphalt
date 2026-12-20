@@ -51,7 +51,7 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   if(!regions.length)return {...none,reports};
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
-  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
+  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,path,length:geometry.length,width:geometry.width});
   return {reports,plan,phase,stop:plan.stop,reach:pathBeforeStop(path,plan.stop)};
 }
 

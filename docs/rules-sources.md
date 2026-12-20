@@ -71,9 +71,11 @@ fields in `processZones`; fields first touched after the stop (on the same
 for the final pose when checking field occupancy and oil under terrain hazards.
 Regions are skipped when their saved elevation
 range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
-levels exclude the token's saved elevation and level. Re-entering water or a
-ditch the vehicle started in is reported, because detection times such Regions
-at initial occupancy rather than at the re-entry. Hazards use the ordinary control workflow, so road conditions still modify them
+levels exclude the token's saved elevation and level. `terrainMovementPlan` walks every entry
+(re-entries included, each at its own sampled position) and every rubble or
+fixed-obstacle touch in order. Re-entering water or a ditch could drown out the
+vehicle or drop it into the ditch, so it is reported and treated as a stop.
+Later entries into an obstacle are reported; debris stays once per phase. Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
