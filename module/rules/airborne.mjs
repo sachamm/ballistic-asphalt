@@ -2,7 +2,7 @@
 // Persisted flight record for a jump in progress (Classic pp. 15-16).
 // A vehicle in flight keeps its takeoff speed and heading: it cannot change
 // speed, maneuver or start another jump, and its weapon fire takes -2.
-import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
+import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLandingDifficulty,jumpLaunch} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {movementSchedule,PHASES} from "./movement.mjs";
 import {choice,die,finite} from "./validation.mjs";
@@ -66,7 +66,10 @@ export function readAirborne(value) {
     finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
     phaseStamp(value.takeoff??{});
     if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
-    if(value.landing!==undefined)readLanding(value.landing);
+    // The distance must be the one this speed and ramp launch.
+    const launch=jumpLaunch({speed:value.speed,angle:value.angle});
+    if(!launch.launches||launch.feet!==value.feet||launch.inches!==value.inches)throw new RangeError("Jump distance");
+    if(value.landing!==undefined)readLanding(value.landing,value.feet);
   } catch {
     throw invalid();
   }
@@ -101,10 +104,11 @@ export const LANDING_STEPS=Object.freeze(["tires"]);
 
 // A landing in progress keeps its rolled tire checks and the steps already
 // applied, so a retry resumes without rolling or applying anything twice.
-function readLanding(value) {
+function readLanding(value,distanceFeet) {
   if(!value||typeof value!=="object"||Array.isArray(value))throw new TypeError("Landing record");
   choice(value.slope,LANDING_SLOPES,"landing slope");
-  finite(value.difficulty,"Landing hazard",{min:0,integer:true});
+  // The saved hazard must be the one the recorded flight and slope give.
+  if(value.difficulty!==jumpLandingDifficulty({distanceFeet,slope:value.slope}).difficulty)throw new RangeError("Landing hazard");
   finite(value.totalTireDamage,"Landing tire damage",{min:0,integer:true});
   if(!Array.isArray(value.tireChecks)||!Array.isArray(value.applied))throw new TypeError("Landing record");
   for(const step of value.applied)choice(step,LANDING_STEPS,"landing step");
@@ -120,5 +124,8 @@ function readLanding(value) {
     damage+=check.damage;
   }
   if(damage!==value.totalTireDamage)throw new TypeError("Landing record");
+  // One check per tire, numbered 0 to n-1 in order; the service matches n to
+  // the vehicle before applying anything.
+  if(value.tireChecks.some((check,index)=>check.id!==index))throw new TypeError("Landing record");
   return value;
 }

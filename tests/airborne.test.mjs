@@ -125,3 +125,21 @@ test("a saved landing in progress must match its rolls and the 1-3 damage rule",
   assert.match(airborneSummary({...record,landing}),/Landing in progress \(tire damage applied\)/);
   assert.match(airborneSummary({...record,landing:{...landing,applied:[]}}),/Landing in progress \(rolls saved\)/);
 });
+
+test("saved landings need one check per tire in order and the recorded hazard",()=>{
+  const record={...jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}}),flownInches:2};
+  const check=id=>({id,eligible:true,exemptReason:null,roll:5,damage:0});
+  const landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[check(0),check(1)],applied:[]};
+  assert.equal(readAirborne({...record,landing}).landing,landing);
+  for(const bad of [
+    {...landing,tireChecks:[check(0),check(0)]},
+    {...landing,tireChecks:[check(1)]},
+    {...landing,difficulty:5},
+    {...landing,slope:"downward"},
+    {...landing,difficulty:0,slope:"level"}
+  ])assert.throws(()=>readAirborne({...record,landing:bad}),/flight record is unsupported/);
+  // A downward slope lowers the recorded D2 to D1.
+  assert.equal(readAirborne({...record,landing:{...landing,slope:"downward",difficulty:1}}).landing.difficulty,1);
+  // The jump distance must match the recorded speed and ramp.
+  assert.throws(()=>readAirborne({...record,feet:45,inches:3}),/flight record is unsupported/);
+});

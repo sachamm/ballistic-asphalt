@@ -62,7 +62,7 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
-import {planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
+import {moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {airborneFireModifier,flightComplete,readAirborne} from "../rules/airborne.mjs";
 
 const ID = "ballistic-asphalt";
@@ -1061,8 +1061,16 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
-    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})})});
-    await token.update(tokenPatch,{animate:false});
+    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})};
+    if(airborne) {
+      // Flight progress and the counter must agree: each write is confirmed,
+      // and a counter that does not move restores the previous progress.
+      const priorTurnState=clone(actor.system.turnState);
+      await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),tokenMoved:()=>{const at=readTokenGeometry(token);return ["x","y","rotation"].every(key=>tokenPatch?.[key]===undefined||at[key]===tokenPatch[key]);}});
+    } else {
+      await actor.update({"system.turnState":replace(nextTurnState)});
+      await token.update(tokenPatch,{animate:false});
+    }
     const road=await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false,crashModifier:special?.crashModifier??0}):"";

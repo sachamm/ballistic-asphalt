@@ -227,3 +227,98 @@ test("a flight crossing the turn end keeps its takeoff speed without coasting",a
   assert.equal(vehicleRecord.system.speed,40);
   assert.match(await command("move",vehicleRecord,straight(counter)),/jump distance complete/);
 });
+
+test("a cancelled or rejected takeoff write is reported and leaves the vehicle grounded",async()=>{
+  for(const cancel of [true,false]) {
+    resetGameplay();
+    const {vehicleRecord}=await car();
+    const restore=failUpdates(vehicleRecord,update=>"system.turnState.airborne" in update,{cancel});
+    await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/takeoff was not saved; the vehicle is not in flight/);
+    assert.equal(vehicleRecord.system.turnState.airborne,undefined);
+    restore();
+  }
+});
+
+test("a flight move whose progress write is cancelled or rejected does not move the counter",async()=>{
+  for(const cancel of [true,false]) {
+    resetGameplay();
+    const {vehicleRecord,counter}=await car();
+    await command("jumpTakeoff",vehicleRecord,{angle:30});
+    const before={x:counter.x,y:counter.y};
+    const restore=failUpdates(vehicleRecord,update=>update["system.turnState"]?.value?.airborne?.flownInches===1,{cancel});
+    await assert.rejects(command("move",vehicleRecord,straight(counter)),/flight progress was not saved; the counter was not moved/);
+    assert.deepEqual({x:counter.x,y:counter.y},before);
+    assert.equal(vehicleRecord.system.turnState.airborne.flownInches,0);
+    restore();
+  }
+});
+
+test("a counter that fails to move restores the previous flight progress",async()=>{
+  for(const mode of ["throw","cancel"]) {
+    resetGameplay();
+    const {vehicleRecord,counter}=await car();
+    await command("jumpTakeoff",vehicleRecord,{angle:30});
+    const original=counter.update;
+    counter.update=async function(update){if(mode==="throw")throw new Error("Simulated token failure");return this;};
+    await assert.rejects(command("move",vehicleRecord,straight(counter)),/counter did not move .*flight progress was restored/);
+    assert.equal(vehicleRecord.system.turnState.airborne.flownInches,0);
+    assert.equal(vehicleRecord.system.turnState.spent??0,0);
+    counter.update=original;
+    assert.match(await command("move",vehicleRecord,straight(counter)),/in flight, 1\/2 inches flown/);
+  }
+});
+
+test("a counter failure whose restore also fails tells the GM to review the flight",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  counter.update=async()=>{throw new Error("Simulated token failure");};
+  let progressSaved=false;const original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{if("system.turnState" in update){if(progressSaved)throw new Error("Simulated restore failure");progressSaved=true;}return original(update);};
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/could not be restored\. Review this vehicle's flight/);
+});
+
+test("rejected landing progress writes keep the recovery warning",async()=>{
+  // Marking the tire damage applied throws after the tires were damaged.
+  const marked=await landedFlight();
+  failUpdates(marked,update=>"system.turnState.airborne.landing.applied" in update);
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",marked,sheetPayload),/tire damage was applied, but its progress was not saved\. Review the tires .*Simulated write failure/);
+  assert.deepEqual(marked.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  // The final clear throws after the hazard was applied.
+  resetGameplay();
+  const cleared=await landedFlight();
+  failUpdates(cleared,update=>update["system.turnState.airborne"]===null);
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",cleared,sheetPayload),/landing was applied, but the flight record was not removed\. Review the vehicle .*Simulated write failure/);
+});
+
+test("a landing effect that throws is reported as possibly partly applied",async()=>{
+  const vehicleRecord=await landedFlight();
+  let tiresWritten=false;const original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{
+    if(Object.keys(update).some(key=>key.startsWith("system.tires")))tiresWritten=true;
+    else if(tiresWritten&&"system.handling" in update)throw new Error("Simulated hazard failure");
+    return original(update);
+  };
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard failed and may be partly applied.*Simulated hazard failure/);
+});
+
+test("a saved landing that no longer covers every tire is refused without writes",async()=>{
+  const vehicleRecord=await landedFlight();
+  const airborne=vehicleRecord.system.turnState.airborne;
+  airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2].map(id=>({id,eligible:true,exemptReason:null,roll:5,damage:0})),applied:[]};
+  const before=structuredClone(vehicleRecord.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/tires changed since the landing was rolled/);
+  assert.deepEqual(vehicleRecord.system,before);
+});
+
+test("a scheduled deceleration waits until the flight has landed",async()=>{
+  const {vehicleRecord,counter}=await car({speed:40});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.deceleration={amount:10,at:0};
+  await command("move",vehicleRecord,straight(counter));
+  await command("next");
+  assert.equal(vehicleRecord.system.speed,40);
+  assert.deepEqual(vehicleRecord.system.turnState.deceleration,{amount:10,at:0});
+});

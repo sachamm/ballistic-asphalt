@@ -192,6 +192,19 @@ constant already applies it to jumps.
   tire damage or the hazard is written but the write that marks it fails,
   the step can run again on retry. That error message tells the GM to review
   the vehicle before retrying.
+  The same warnings appear whether a write throws or resolves without saving.
+  A landing effect that throws is reported as possibly partly applied.
+- A saved landing record is admitted only if it is complete and consistent:
+  - the jump distance matches the recorded speed and ramp
+  - there is one tire check per vehicle tire, in order
+  - each tire check's damage follows its die
+  - the hazard difficulty matches the recorded flight distance and slope
+- The takeoff write is confirmed by reading it back. A cancelled or rejected
+  takeoff reports that the vehicle is not in flight.
+- A move in flight saves its progress, confirms it, then moves the counter
+  and confirms the new position. If the counter does not move, the previous
+  progress is restored and confirmed. If that restore also fails, the GM is
+  told to review the flight. Grounded moves keep their existing write order.
 
 Implementation policies (not settled source contracts):
 - Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
