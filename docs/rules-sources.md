@@ -904,10 +904,18 @@ Like a real face it mounts only at the front, and front-armor depletion destroys
 it through the same dependency as the real plate. Cargo spares neither operate
 nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
 and reversed trikes) is now enforced in construction for cycles as well as
-ordinary trikes, matching the campaign purchase check. The decoy's concealment
-from opponents and the close-inspection procedure are not implemented: anyone
-permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
-reject the decoy rather than quote a price. Bumper spikes and the brush cutter,
+ordinary trikes, matching the campaign purchase check. Page 58 says a fake
+plate cannot be told from a real one without a close inspection. A viewer who
+is neither the vehicle's owner nor the GM therefore sees every real or decoy
+face the vehicle carries under the neutral name "Ram face" on the vehicle
+sheet, with no link to its record, and that ram face's own record does not open
+for them; an open one closes if an ownership change (including one an unlinked
+token inherits) or losing the GM role removes their right to inspect it. The owner and GM keep the true names. This is presentation only:
+Foundry still sends the full Item data to any client that may view the Actor,
+so it does not hide the decoy from someone reading document data directly.
+Page 58 defines no close-inspection procedure, so revealing a decoy remains a
+GM ruling and has no automation. Campaign retrofits reject the decoy rather
+than quote a price. Bumper spikes and the brush cutter,
 which also follow armor destruction on p. 57, are implemented below.
 
 Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
@@ -2315,8 +2323,30 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   a report and must resolve interior effects. No automatic blast, cloud or
   damage is invented. Retrieving such a grenade from inside the vehicle is not
   implemented.
-- Not yet covered: setting a timer while seated during combat (a timer can still
-  be set between encounters), velocity carry, live in-flight obstacle history,
+- Not yet covered: velocity carry, live in-flight obstacle history,
   ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Setting a grenade timer while seated
+
+The `setGrenadeTimer` command now accepts a seated gunner, passenger or
+attached-sidecar passenger in an active encounter. Sources and choices:
+
+- Classic p. 34 says setting or changing a grenade's delay takes one second, and
+  that any occupant may use a hand weapon in a turn they do not fire a vehicle
+  weapon. The seated setting therefore uses the same five-phase operation as the
+  on-foot one and spends the shared crew firing action for the turn it starts.
+  The grenade is not activated, the previous delay stays until the operation
+  completes, and an interruption or a new encounter cancels it.
+- While the operation runs, the occupant is busy with personal equipment, so
+  they cannot fire vehicle weapons, throw or take other crew actions. A moving
+  vehicle must finish the phase's movement first, as for a throw.
+- Interpretation: drivers are refused during combat. The existing busy-crew rule
+  would leave the vehicle without an available driver for five phases, and
+  Classic does not say what happens to the vehicle meanwhile. A driver can still
+  set a timer between encounters and throw a pre-set grenade.
+- The operation and the firing action are recorded in one actor update, which is
+  re-read; an update cancelled by a hook is reported and nothing is claimed.
+- `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay
+  fixture. It has not been verified live in Foundry v14.
