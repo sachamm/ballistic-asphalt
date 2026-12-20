@@ -1040,6 +1040,32 @@ verified p. 41 installation difficulty still compute p. 52 quotes but report no
 supported installation procedure rather than inventing a threshold. Service/UI
 wiring and unverified accessory installation tiers remain open under issue #23.
 
+Issue #23 accessory installation verification (Classic 2014, p. 41; the
+Deluxe-era repair chart in the reference library gives the same categories):
+installing a part uses the same roll as repairing it. The chart names an Easy
+job for replacing a weapon link, so a purchased or stored trigger link
+(`weaponLink`) installs at Easy. Nothing else in the chart covers the remaining
+accessory kinds, so these stay gated and the GM must adjudicate them:
+coordinated (smart) links, which p. 58 says act as a regular link but also allow
+cross-location aiming, so it is unclear whether the Easy link job covers them
+(this needs a decision); aiming, single-weapon, neural and vehicular
+computers, because the chart makes computer repair impossible and would
+therefore make installation impossible too, which we do not assume was
+intended; and extinguishers, turrets, restraint seats, brake and suspension
+controls, guard actuators and cycle accessories. Campaign GM purchases of
+component presets now share the weapon purchase path. They debit service funds,
+store the paid part, make the installation roll and leave the part in inventory
+if the roll fails. The service refuses gated kinds before spending anything.
+Tires, ammunition and magazines keep their own replacement and reload services.
+Wheelguards take the chosen built wheel position and the vehicle's armor
+material, and refuse a position that already has a guard. Vehicles record an
+original accessory plan at first build, or a labeled `legacy-current` plan for
+older records. A replacement for an original fitting that is still vacant pays
+no retrofit premium. Inventory installation of any stored part now uses this
+same installation procedure. Stored links install with empty members and must
+be configured again. Paid armor-facing purchases are not wired to services or
+sheets yet.
+
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
 weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,

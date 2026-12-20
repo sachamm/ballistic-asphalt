@@ -33,6 +33,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       initialized: flag(),
       originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text()}),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
+      originalAccessories:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       // Preserve unsupported JSON values for export and fail-closed admission.
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
