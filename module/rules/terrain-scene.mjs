@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pure conversion from saved scene Region source data to terrain rule regions.
+// No Foundry globals: callers pass plain source objects and the scene scale.
+import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult} from "./terrain.mjs";
+import {choice,finite} from "./validation.mjs";
+
+const SURFACE_KINDS=["paved","gravel","offroad"];
+const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
+
+// Validate the terrain flag a GM stores on a Region. Only the parameters each
+// kind's rules read are kept; unknown keys are dropped rather than trusted.
+export function terrainRegionData(raw) {
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new RangeError("Terrain data must be an object with a kind.");
+  const kind=choice(raw.kind,TERRAIN_REGION_KINDS,"terrain region kind");
+  if(kind==="water")return {kind,depthFeet:positive(raw.depthFeet,"Water depth (feet)")};
+  if(kind==="ditch") {
+    if(raw.hasRamp!==undefined&&typeof raw.hasRamp!=="boolean")throw new RangeError("Ditch ramp must be true or false.");
+    return {kind,widthFeet:positive(raw.widthFeet,"Ditch width (feet)"),hasRamp:raw.hasRamp===true};
+  }
+  if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
+  return {kind};
+}
+
+export const terrainSurfaceKind=kind=>SURFACE_KINDS.includes(kind);
+
+// Supported subset of Foundry v14 Region shape source data: one unrotated,
+// unanchored, pixel-sized rectangle, or one absolute-point polygon, with no
+// holes. Other shapes are reported instead of approximated.
+function shapePoints(shape,scale) {
+  if(!shape||typeof shape!=="object")throw new RangeError("Region shape data is missing.");
+  if(shape.hole)throw new RangeError("Terrain regions cannot use hole shapes.");
+  if(shape.type==="rectangle") {
+    if((shape.rotation??0)!==0||(shape.anchorX??0)!==0||(shape.anchorY??0)!==0)throw new RangeError("Terrain rectangles must be unrotated with a top-left anchor; use a polygon instead.");
+    if(shape.gridBased)throw new RangeError("Grid-based terrain rectangles are not supported; use a pixel-sized rectangle or a polygon.");
+    const x=finite(shape.x,"Rectangle x"),y=finite(shape.y,"Rectangle y"),width=positive(shape.width,"Rectangle width"),height=positive(shape.height,"Rectangle height");
+    return [{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}].map(point=>({x:point.x/scale,y:point.y/scale}));
+  }
+  if(shape.type==="polygon") {
+    const values=shape.points;
+    if(!Array.isArray(values)||values.length<6||values.length%2)throw new RangeError("Terrain polygons need at least three points.");
+    const points=[];
+    for(let index=0;index<values.length;index+=2)points.push({x:finite(values[index],"Polygon x")/scale,y:finite(values[index+1],"Polygon y")/scale});
+    return points;
+  }
+  throw new RangeError(`Region shape type "${shape.type}" is not supported for terrain; use a rectangle or polygon.`);
+}
+
+// sources: [{id, name, shapes, terrain}] where terrain is the saved flag (or
+// absent). scale: scene pixels per tabletop inch. Regions without a terrain
+// flag are ignored; flagged regions that cannot be converted are returned in
+// `unsupported` with the reason so the GM can correct them.
+export function sceneTerrainRegions(sources,scale) {
+  if(!Array.isArray(sources))throw new RangeError("Region sources must be an array.");
+  positive(scale,"Scene scale");
+  const regions=[],unsupported=[];
+  for(const source of sources) {
+    if(source?.terrain===undefined||source.terrain===null)continue;
+    const id=String(source.id??""),name=String(source.name||id||"Region");
+    try {
+      const data=terrainRegionData(source.terrain);
+      if(!Array.isArray(source.shapes)||source.shapes.length!==1)throw new RangeError("Terrain regions need exactly one shape.");
+      regions.push({id,name,...data,points:shapePoints(source.shapes[0],scale)});
+    } catch(error) {
+      if(!(error instanceof RangeError))throw error;
+      unsupported.push({id,name,reason:error.message});
+    }
+  }
+  return {regions,unsupported};
+}
+
+// Ordered effects of one movement segment's terrain contacts (from
+// detectTerrainRegions, chronological). Steps of type "tires" and "hazard" are
+// automated by the service; "note" steps describe outcomes the rules leave to
+// GM adjudication or that need workflows outside this slice (collisions with
+// walls/fixed objects, drowning out, per-turn water deceleration).
+export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
+  if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
+  const mph=Math.abs(finite(speed,"Speed"));
+  const steps=[];let debrisTriggered=false;
+  const touched=contact=>contact.entered||contact.contactAfterStart;
+  for(const contact of contacts) {
+    const {id,kind,region={}}=contact,name=region.name||id;
+    if(kind==="debris") {
+      if(contact.entered&&!contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered) {
+        debrisTriggered=true;steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});
+      }
+    } else if(kind==="obstacle") {
+      if(contact.entered&&!contact.startedInside)steps.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
+      if(contact.entries>1||(contact.entered&&contact.startedInside))steps.push({type:"note",id,name,kind,code:"obstacle-reentry"});
+    } else if(kind==="water") {
+      if(!contact.entered)continue;
+      const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
+      if(effect.hazard)steps.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+      steps.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
+    } else if(kind==="ditch") {
+      if(!contact.entered)continue;
+      const effect=ditchCrossingResult({widthFeet:region.widthFeet,speed:mph,hasRamp:Boolean(region.hasRamp)});
+      if(effect.outcome==="cross")steps.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+      else steps.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
+    } else if(kind==="rubble") {
+      if(touched(contact))steps.push({type:"note",id,name,kind,code:"rubble-blocked"});
+    } else if(kind==="fixedObstacle") {
+      if(touched(contact))steps.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
+    }
+  }
+  return {steps,debrisTriggered};
+}

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Applies GM-defined terrain Regions to a completed vehicle movement segment.
+// Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
+import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
+import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData} from "../rules/terrain-scene.mjs";
+
+const ID="ballistic-asphalt";
+const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+
+// Saved Region source data only: shapes and flags as persisted, not the
+// prepared client geometry.
+export function terrainRegionSources(scene) {
+  return (scene?.regions?.contents??[]).map(region=>{
+    const source=region.toObject(true);
+    return {id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain};
+  });
+}
+
+function noteText(step) {
+  const label=`${step.name} (${KIND_NAMES[step.kind]})`;
+  switch(step.code) {
+  case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
+  case "water-travel":{const {speedLossPerTurn,depthFeet}=step.effect;return `${label}: ${depthFeet} ft of water; maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
+  case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
+  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph (GM resolves the collision)`;
+  case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
+  case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
+  case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
+  case "rubble-blocked":return `${label}: vehicles cannot enter rubble; GM repositions the vehicle`;
+  case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
+  default:throw new Error(`Unknown terrain note: ${step.code}`);
+  }
+}
+
+export async function processTerrainRegions(actor,token,path,state,{tokenPose,roll,rollReport,updateTires,applyControl}) {
+  if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return [];
+  const geometry=tokenPose(token);
+  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent),geometry.scale);
+  const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
+  if(!regions.length)return reports;
+  const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
+  const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
+  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
+  if(plan.debrisTriggered)await actor.update({"system.turnState.terrainDebrisPhase":phase});
+  const heading=path.at(-1).rotation;
+  for(const step of plan.steps) {
+    const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
+    if(step.type==="tires") {
+      const tires=[],lines=[];
+      for(const [index,tire]of actor.system.tires.entries()) {
+        const copy={...(tire.toObject?.()??tire)};
+        if(!tire.missing) {
+          const result=await roll("1d6"),damage=debrisTireDamage(result.total);
+          copy.value=Math.max(0,tire.value-damage);
+          lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3: ${tire.value-copy.value} damage`);
+        }
+        tires.push(copy);
+      }
+      reports.push(`${label}: ${lines.length?lines.join(", "):"no tires in contact"}`);
+      reports.push(...await updateTires(actor,tires,state,heading));
+    } else if(step.type==="hazard") {
+      reports.push(`${label}: D${step.difficulty} hazard; ${await applyControl(actor,step.difficulty,2,state,heading)}`);
+    } else reports.push(`${actor.name}, ${noteText(step)}`);
+  }
+  return reports;
+}
+
+// GM helper for macros and the console: validate and store (or clear, with
+// null) the terrain flag on a scene Region.
+export async function configureTerrainRegion(region,data,user=game.user) {
+  if(!user?.isGM)throw new Error("Only a GM can configure terrain regions.");
+  if(!region||region.documentName!=="Region")throw new Error("Choose a scene Region.");
+  if(data===null)return region.unsetFlag(ID,"terrain");
+  return region.setFlag(ID,"terrain",terrainRegionData(data));
+}

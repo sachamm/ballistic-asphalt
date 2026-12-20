@@ -5,6 +5,7 @@ import { registerGameplay, requestAction, encounter, previewMove, clearPreview, 
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {CampaignReview} from "./module/sheets/campaign-review.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
+import {configureTerrainRegion} from "./module/services/terrain-regions.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
@@ -24,7 +25,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready",()=>{
-  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor};
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion};
 });
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("preCreateToken",normalizeCounter);

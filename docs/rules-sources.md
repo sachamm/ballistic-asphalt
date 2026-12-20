@@ -42,9 +42,35 @@ Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
 non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
 (`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
-Foundry scene-region adapters, gameplay command wiring in
-`module/services/gameplay.mjs`, scene/sheet controls and live Foundry v14
-verification remain deferred to subsequent slices under issue #13.
+
+### Scene Region wiring, December 20, 2026
+
+`module/rules/terrain-scene.mjs` converts saved Foundry v14 Region source data
+into rule regions. It reads one shape per Region: an unrotated, top-left-anchored,
+pixel-sized rectangle or an absolute-point polygon. The shape model was checked
+against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
+grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
+approximated. `terrainMovementPlan` orders the per-contact outcomes, and
+`module/services/terrain-regions.mjs` applies them after vehicle movement
+through `processZones` (tests: `tests/terrain-regions.test.mjs`). The
+following are automated from the same Classic pp. 22–24 text:
+
+- Debris (p. 22): every tire takes `1d6 − 3` and the hit is a D1 hazard. A
+  vehicle is hit at most once per phase, recorded as
+  `turnState.terrainDebrisPhase`. Starting on debris does not hit it.
+- Obstacles (p. 23): the same tire damage and a D3 hazard for each obstacle
+  entered.
+- Water (p. 24): a D2 hazard when the vehicle hits water deeper than 1/2 ft.
+- Ditches (p. 24): the crossing hazard by width and speed.
+
+Hazards use the ordinary control workflow, so road conditions still modify them
+(Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
+unstated ditch speed intervals, drowning out, per-turn water deceleration, the
+D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
+for the GM, not applied. Re-entering an obstacle within one move is reported
+because it remains an unresolved contract. Surface kinds do not yet change road
+conditions. Region configuration UI, pedestrian terrain effects and live Foundry
+v14 verification remain open under issue #13.
 
 ## Collision geometry and conforming movement helpers
 

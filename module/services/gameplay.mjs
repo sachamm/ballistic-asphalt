@@ -63,6 +63,7 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
+import {processTerrainRegions} from "./terrain-regions.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -358,6 +359,7 @@ async function processZones(actor,token,path,state) {
     if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
+  summaries.push(...await processTerrainRegions(actor,token,path,state,{tokenPose,roll,rollReport,updateTires,applyControl}));
   return summaries;
 }
 

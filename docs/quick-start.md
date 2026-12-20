@@ -175,8 +175,43 @@ The GM sets each vehicle's **Road conditions** as it enters or leaves terrain.
 These settings apply weather, gravel, banked-turn and off-road handling/crash
 modifiers. Set a bank's inside direction relative to that vehicle's facing.
 Conditions persist between encounters; change them when the vehicle returns to
-clear pavement. Ordinary car wear is checked at turn beginnings. Terrain
-boundaries and other terrain-specific hazards still need adjudication.
+clear pavement. Ordinary car wear is checked at turn beginnings.
+
+### Terrain Regions
+
+The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
+with Foundry Regions. Draw a Region with one shape: an unrotated rectangle or a
+polygon, with no holes and no behaviors. Then tag it from a GM macro or the
+console:
+
+```js
+const region = canvas.scene.regions.getName("Creek");
+await game.ballisticAsphalt.configureTerrainRegion(region, {kind: "water", depthFeet: 1});
+```
+
+Kinds and their extra values: `debris`, `obstacle`, `rubble`,
+`water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
+`fixedObstacle` (`dp`). Pass `null` instead of the data to remove the tag.
+
+After each vehicle move, the system checks the swept counter against tagged
+Regions in the order they are touched:
+
+- Entering debris rolls 1d6 − 3 for every tire and applies a D1 hazard, at most
+  once per vehicle each phase. Debris the vehicle started on is not hit.
+- Entering an obstacle rolls the same tire damage and applies a D3 hazard. Each
+  obstacle entered counts. Re-entering one during the same move is reported for
+  the GM to decide.
+- Entering water deeper than 6 inches applies a D2 hazard. The result also lists
+  the depth limit, per-turn speed loss and the D3 maneuver cap. The GM applies
+  those, and records a vehicle that drowns out.
+- Entering a ditch applies its crossing hazard at the current speed. Falling in,
+  ramps, wide ditches and speeds the rules don't cover are reported for the GM.
+- Touching rubble or a fixed obstacle is reported. Use the collision tools for
+  fixed-obstacle impacts.
+
+Surface kinds (`paved`, `gravel`, `offroad`) are accepted, but they don't
+change Road conditions yet. A tagged Region that cannot be read is named in the
+move result and ignored. Other terrain still needs adjudication.
 
 When a vehicle jumps from a ramp, the GM moves its counter to the landing
 point, then enters the ramp angle and landing slope on the vehicle sheet and
