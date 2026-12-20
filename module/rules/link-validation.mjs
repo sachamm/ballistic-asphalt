@@ -16,14 +16,14 @@ export function linkDesignReport(items,linkId,{trike=false}={}) {
   try{group=inspectEquipmentLink(items,linkId,{validateWeapons:false,allowMixed:true});}
   catch(error){return {mode:"invalid",usable:false,issue:error.message,aimOptions:[]};}
   if(group.mode==="mixed")return {mode:"mixed",usable:false,issue:MIXED_LINK_MESSAGE,aimOptions:[],weaponIds:group.weapons.map(identity),mechanismIds:group.mechanisms.map(identity)};
-  if(group.mode==="deployment")return {mode:"deployment",usable:true,issue:"",aimOptions:[]};
+  if(group.mode==="deployment")return {mode:"deployment",usable:true,issue:"",aimOptions:[],mechanisms:group.mechanisms};
   const byType=new Map();
-  for(const weapon of group.weapons)if(!DROPPED_KINDS.includes(weapon.system.kind)&&!byType.has(weaponType(weapon.system)))byType.set(weaponType(weapon.system),weapon);
-  const choices=byType.size?[...byType.values()]:[null];
-  const aimOptions=choices.map(weapon=>{
-    const weaponId=weapon?identity(weapon):"";
-    try{const result=linkedWeapons(items,linkId,{trike,aimedWeaponId:weaponId||undefined});return {weaponId,valid:true,issue:"",trikeFront:result.trikeFront};}
-    catch(error){return {weaponId,valid:false,issue:error.message,trikeFront:false};}
+  for(const weapon of group.weapons)if(!DROPPED_KINDS.includes(weapon.system.kind))byType.set(weaponType(weapon.system),[...(byType.get(weaponType(weapon.system))??[]),weapon]);
+  const choices=byType.size?[...byType.values()]:[[]];
+  const aimOptions=choices.map(weapons=>{
+    const weaponId=weapons.length?identity(weapons[0]):"",typeWeaponIds=weapons.map(identity);
+    try{const result=linkedWeapons(items,linkId,{trike,aimedWeaponId:weaponId||undefined});return {weaponId,typeWeaponIds,valid:true,issue:"",trikeFront:result.trikeFront};}
+    catch(error){return {weaponId,typeWeaponIds,valid:false,issue:error.message,trikeFront:false};}
   });
   const usable=aimOptions.some(option=>option.valid);
   return {mode:"weapons",usable,issue:usable?"":aimOptions[0].issue,aimOptions};
@@ -51,13 +51,35 @@ export function linkAncestors(items,linkId) {
   return [...found];
 }
 
+// Whether the link activates as saved: a fire request without an explicit aimed
+// choice uses the link's saved aimed weapon, so that saved choice must pass.
+export function linkActivatesAsSaved(items,linkId,{trike=false}={}) {
+  try{inspectEquipmentLink(items,linkId,{trike});return {ok:true,issue:""};}
+  catch(error){return {ok:false,issue:error.message};}
+}
+
+// The aimed weapon to save when the request names none: the saved choice while
+// it still passes, otherwise the first passing type. Undefined when none passes,
+// leaving the caller's ordinary refusal in place.
+export function defaultLinkAim(items,linkId,{trike=false}={}) {
+  const saved=items.find(item=>identity(item)===linkId)?.system.linkAimedWeapon;
+  const report=linkDesignReport(items,linkId,{trike});
+  if(report.mode!=="weapons"||!report.usable)return undefined;
+  for(const candidate of [saved,...report.aimOptions.filter(option=>option.valid).map(option=>option.weaponId)]) {
+    if(typeof candidate!=="string")continue;
+    try{linkedWeapons(items,linkId,{trike,aimedWeaponId:candidate||undefined});return candidate;}catch{}
+  }
+  return undefined;
+}
+
 // Saving one link's members can silently invalidate the links that contain it.
-// Report each containing link that was usable before and is not afterwards;
-// links that were already unusable are left for their own reconfiguration.
+// Report each containing link that activated as saved before and does not
+// afterwards, including when only its saved aimed choice stops passing. Links
+// that already failed are left for their own reconfiguration.
 export function brokenAncestorLinks(before,after,linkId,options={}) {
   return linkAncestors(after,linkId).flatMap(id=>{
-    if(!linkDesignReport(before,id,options).usable)return [];
-    const report=linkDesignReport(after,id,options);
-    return report.usable?[]:[{id,issue:report.issue}];
+    if(!linkActivatesAsSaved(before,id,options).ok)return [];
+    const result=linkActivatesAsSaved(after,id,options);
+    return result.ok?[]:[{id,issue:result.issue}];
   });
 }

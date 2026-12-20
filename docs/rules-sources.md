@@ -2109,10 +2109,14 @@ the target is.
 
 Saving a link's members also checks every link that contains it, directly or
 through nesting. Before this, reconfiguring a nested link could leave a parent
-link that only failed when fired. A save is refused if it would make a
-previously usable containing link unusable. Containing links that were already
-unusable are left for their own reconfiguration. This is application integrity
-policy, not a source rule.
+link that only failed when fired. A save is refused if a containing link that
+fired as saved before would no longer do so. This includes the case where only
+the parent's saved aimed weapon stops passing or stops being a member. The
+parent is never rewritten; the message asks for that link to be reconfigured
+first. Containing links that already failed are left for their own
+reconfiguration. When a save names no aimed weapon, the saved choice is kept
+while it still passes; otherwise the first passing type is stored. This is
+application integrity policy, not a source rule.
 
 Page 57 lets one link activate any equipment, including weapons together with
 other equipment. This system cannot yet activate a link that mixes weapons with
