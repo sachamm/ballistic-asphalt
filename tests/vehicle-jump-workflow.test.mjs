@@ -46,14 +46,13 @@ test("the jumper cannot move or fire again until the next turn",async()=>{
   a.system.speed=0;await phases(5);await command("pedestrianPace",p,{pace:"run",speed:12.5});assert.equal(p.system.pedestrian.pace,"run");
 });
 
-test("jumps require a moving on-road vehicle, an open door and no engaged harness",async()=>{
+test("jumps require a moving on-road vehicle and no engaged harness",async()=>{
   const outside=await boardingFixture({harness:false});outside.a.system.speed=30;
   await assert.rejects(command("jumpFromVehicle",outside.p,outside.payload),/not aboard/);
   resetGameplay();
   const stopped=await seatedFixture();
   await assert.rejects(command("jumpFromVehicle",stopped.p,stopped.payload),/ordinary exit/);
   stopped.a.system.speed=30;
-  await assert.rejects(command("jumpFromVehicle",stopped.p,{...stopped.payload,side:"right"}),/Open the door/);
   stopped.a.system.conditions={surface:"offroad",weather:"dry",bank:"flat"};
   await assert.rejects(command("jumpFromVehicle",stopped.p,stopped.payload),/GM records/);
   assert.equal(stopped.p.system.onFoot,false);assert.equal(stopped.p.system.health.value,3);
@@ -61,4 +60,22 @@ test("jumps require a moving on-road vehicle, an open door and no engaged harnes
   const strapped=await seatedFixture({harness:true});strapped.a.system.speed=30;
   await assert.rejects(command("jumpFromVehicle",strapped.p,strapped.payload),/harness/);
   assert.equal(strapped.p.system.onFoot,false);
+});
+
+test("a jump needs no door action, keeps the saved door state and may follow a firing action",async()=>{
+  const {p,a,payload}=await seatedFixture();await command("door",p,{...payload,open:false});await phases(5);assert.equal(a.system.doors.left,false);
+  a.system.speed=-25;p.system.lastFired=`${saved.id}:${saved.turn}`;
+  const report=await command("jumpFromVehicle",p,{...payload,side:"right"});
+  assert.match(report,/at 25 mph; 1d6-1 at 15 mph rolled 2, 2 injury/);
+  assert.equal(p.system.onFoot,true);assert.equal(a.system.doors.left,false);assert.equal(a.system.doors.right,undefined);
+});
+
+test("the jumper stays put for the rest of the turn and can choose an explicit landing square",async()=>{
+  const {p,a,foot,payload}=await seatedFixture();a.system.speed=15;
+  await assert.rejects(command("jumpFromVehicle",p,{...payload,exitX:3.625,exitY:4.875}),/adjacent exit square/);
+  await command("jumpFromVehicle",p,{...payload,exitX:3.875,exitY:4.625});
+  assert.equal(foot.x,375);assert.equal(foot.y,450);
+  a.system.speed=0;assert.notEqual(saved.phase,5);await phases(1);
+  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}));
+  await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:12.5}),/next turn/);
 });

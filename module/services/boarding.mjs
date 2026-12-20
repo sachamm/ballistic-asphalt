@@ -99,7 +99,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
-// lands beside the chosen side, takes collision injury immediately and cannot
+// lands beside the chosen side without a door procedure, takes collision injury immediately and cannot
 // move or fire again until the next turn.
 export async function jumpFromVehicle(person,payload,state,user,helpers) {
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to jump from a vehicle.");
@@ -110,14 +110,13 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   crewMember(vehicle,person);available(person,state,{firingAction:false});
   if(isOutside(person,state))throw new Error("This person is not aboard the vehicle.");
   const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
-  const side=choice(payload.side,["left","right"],"jump side"),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",seat=seatFor(vehicle,person);
-  if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door on that side before jumping.");
+  choice(payload.side,["left","right"],"jump side");const seat=seatFor(vehicle,person);
   if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
   const point=await destination(person,token,payload,helpers),shape=helpers.tokenPose(token);
-  const rolled=impact.formula?await new Roll(impact.formula).evaluate():null,amount=vehicleJumpInjury(impact,rolled?.total??0);
+  const rolled=impact.formula?await helpers.roll(impact.formula):null,amount=vehicleJumpInjury(impact,rolled?.total??0);
   const foot=person.getActiveTokens(false,true).find(foot=>foot.parent.id===token.parent.id);
   if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
-  else {const data=await person.getTokenDocument({x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
+  else {const data=await person.getTokenDocument({...pedestrianSize(token.parent.grid.distance),x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null})});
   const injury=amount>0?await injurePerson(person,amount,state,{physicalImpact:true,cause:"vehicle jump"}):"";

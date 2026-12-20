@@ -1274,8 +1274,9 @@ injury. Classic p. 46 therefore applies: ordinary and improved body armor do not
 absorb it, while intact impact armor halves it before absorbing it.
 
 Explicit profile choices, because the page does not address them: the jumper
-leaves through the selected left/right side and, except on a cycle, needs that
-door already open (the p. 45 door procedure); an engaged impact-seat harness
+leaves through the selected left/right side. The jump rule names no door step,
+so it needs no separate door action (the timed door procedure applies to stopped
+vehicles) and leaves the saved door state unchanged; an engaged impact-seat harness
 must be released through the ordinary timed exit; the jump does not use the
 firing action, but it sets the turn's firing/movement marker so the jumper
 neither moves nor fires again until the next turn. The landing square reuses
