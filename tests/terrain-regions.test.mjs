@@ -28,6 +28,7 @@ async function moving({speed=10,tires=4}={}) {
   const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
   return {car,counter,move:(distance=1)=>command("move",car,{kind:"straight",distance,tokenUuid:counter.uuid,phase:phaseKey(saved)})};
 }
+const plain=step=>{const {pose,...rest}=step;return rest;};
 function dice(values) {
   const Base=Roll,queue=[...values];
   globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&queue.length){const result=queue.shift();this.total=result;this.dice=[{results:[{result,active:true}]}];}return this;}};
@@ -88,7 +89,7 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   assert.deepEqual(terrainMovementPlan(contacts,{speed:15,debrisTriggeredThisPhase:true}).steps.filter(step=>step.kind==="debris"),[]);
   // Faster crossings make the 2-4 ft ditch a hazard; off-road suspension changes the water limits.
   const fast=terrainMovementPlan(contacts,{speed:30}).steps;
-  assert.deepEqual(fast.find(step=>step.id==="trench"),{type:"hazard",id:"trench",name:"trench",kind:"ditch",difficulty:3});
+  assert.deepEqual(plain(fast.find(step=>step.id==="trench")),{type:"hazard",id:"trench",name:"trench",kind:"ditch",difficulty:3});
   assert.deepEqual(fast.slice(-2).map(step=>step.code),["fixed-obstacle","after-stop"]);
   // A stop before debris leaves the debris unapplied and the phase marker unset.
   const blocked=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("heap","rubble",square(-0.25,7)),region("junk","debris",square(-0.25,5))]));
@@ -102,7 +103,7 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   // Uncovered or wider ditches are reported rather than resolved.
   const ditch=(widthFeet,speed,hasRamp=false)=>terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("d","ditch",square(-0.25,3),{widthFeet,hasRamp})]),{speed}).steps[0];
   assert.equal(ditch(3,22.5).code,"ditch-adjudicate");assert.equal(ditch(5,60).code,"ditch-requires-ramp-or-traverse");assert.equal(ditch(5,60,true).code,"ditch-jump-required");
-  assert.deepEqual(ditch(1,-30),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:1});
+  assert.deepEqual(plain(ditch(1,-30)),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:1});
   const puddle=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("p","water",square(-0.25,4),{depthFeet:0.5})])).steps;
   assert.deepEqual(puddle.map(step=>step.code),["water-travel"]);
   const inside=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:7.2,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7))]);
@@ -298,6 +299,17 @@ test("after a terrain stop, oil under the saved final pose does not add to earli
   assert.match(report,/Car, oil: touched after Wall; not applied/);
   assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling 0/);
   assert.equal(car.system.handling,0);
+});
+
+test("oil at an earlier terrain contact still adds D2 when a stop follows (PR #106 review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,460,30,10)]);
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,405,30,10)]);
+  field("oil",455,20);
+  const report=await move(1);
+  assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -2/);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle/);
+  assert.equal(car.system.handling,-2);
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{

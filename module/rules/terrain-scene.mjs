@@ -159,6 +159,8 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     } else if(kind==="rubble")own.push({type:"note",id,name,kind,code:"rubble-blocked"});
     else if(kind==="fixedObstacle")own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
     if(!own.length)continue;
+    // Hazards keep their contact pose so conditions there (oil) can be read.
+    for(const step of own)if(step.type==="hazard")step.pose=event.pose;
     if(halted) {
       if(!noted.has(`after:${id}`)){noted.add(`after:${id}`);steps.push({type:"note",id,name,kind,code:"after-stop",after:halted});}
       continue;

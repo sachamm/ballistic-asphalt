@@ -55,7 +55,7 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   return {reports,plan,phase,stop:plan.stop,reach:pathBeforeStop(path,plan.stop)};
 }
 
-export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport,updateTires,applyControl}) {
+export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport,updateTires,applyControl,oilAt}) {
   const {plan,phase}=planned,reports=[...planned.reports];
   if(!plan)return reports;
   if(plan.debrisTriggered)await actor.update({"system.turnState.terrainDebrisPhase":phase});
@@ -76,9 +76,10 @@ export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport
       reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
       if(damaged)reports.push(...await updateTires(actor,tires,state,heading));
     } else if(step.type==="hazard") {
-      // After a stop the saved token pose is past the stop, so its oil must not
-      // add to the hazard; keep only the road-condition modifier.
-      const control=planned.stop?await applyControl(actor,step.difficulty+conditionDifficulty(actor.system.conditions),2,state,heading,{road:false}):await applyControl(actor,step.difficulty,2,state,heading);
+      // Conditions are read where the hazard happened, not at the saved final
+      // pose: road conditions plus D2 if that contact pose is on oil.
+      const environment=conditionDifficulty(actor.system.conditions)+(oilAt(step.pose)?2:0);
+      const control=await applyControl(actor,step.difficulty+environment,2,state,heading,{road:false});
       reports.push(`${label}: D${step.difficulty} hazard; ${control}`);
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }

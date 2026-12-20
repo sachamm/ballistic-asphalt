@@ -68,7 +68,8 @@ out, or any ditch result other than a crossing), later contacts in that move are
 listed for the GM and not applied. Terrain is planned before Drawing-based road
 fields in `processZones`; fields first touched after the stop (on the same
 0.05 in sampling) are reported and left unchanged, and the stop pose stands in
-for the final pose when checking field occupancy and oil under terrain hazards.
+for the final pose when checking field occupancy. Terrain hazards read oil at
+their own contact pose, not at the saved final pose.
 Regions are skipped when their saved elevation
 range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
 levels exclude the token's saved elevation and level. `terrainMovementPlan` walks every entry

@@ -362,7 +362,8 @@ async function processZones(actor,token,path,state) {
     if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
-  summaries.push(...await applyTerrainPlan(actor,terrain,state,path,{roll,rollReport,updateTires,applyControl}));
+  const oilAt=pose=>roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([pose],geometry.length,geometry.width,zone));
+  summaries.push(...await applyTerrainPlan(actor,terrain,state,path,{roll,rollReport,updateTires,applyControl,oilAt}));
   return summaries;
 }
 
