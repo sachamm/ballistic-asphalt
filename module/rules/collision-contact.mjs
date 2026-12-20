@@ -16,8 +16,11 @@ const MAX_CONTACTS = 64;
  * saved positions and signed speeds. Returns null when the counters do not
  * touch, so callers can fall back to explicit GM selection.
  */
+/** The one contact predicate shared by admission, classification and pruning. */
+export const countersTouch = (first, second) => obbContact(first, second).contact;
+
 export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0 } = {}) {
-  if (!obbContact(first, second).contact) return null;
+  if (!countersTouch(first, second)) return null;
   const result = classifyCollision(first, second, { speedA, speedB });
   return { type: result.type, faceA: result.faceA, faceB: result.faceB, rammer: result.rammer, opposite: result.opposite };
 }
@@ -30,7 +33,7 @@ const automatic = value => value === AUTOMATIC;
  * "auto" takes the geometric value. Omitted facings keep the legacy "front"
  * default; an omitted sideswipe direction follows geometry when available.
  */
-export function selectCollision({ type, sideA, sideB, opposite } = {}, geometry = null) {
+export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed = false } = {}, geometry = null) {
   const derived = [];
   const take = (field, value, fallback, values, name) => {
     if (automatic(value)) {
@@ -54,7 +57,8 @@ export function selectCollision({ type, sideA, sideB, opposite } = {}, geometry 
   // collisionResult treats the first vehicle as V1 (the rammer) in Rear-End
   // and T-Bone collisions. Whether the type came from geometry or the GM,
   // a geometric ram by the second vehicle cannot silently swap those roles.
-  const reversed = ["rear-end", "t-bone"].includes(selected.type) && geometry?.rammer === "B";
+  // On a border case the GM may confirm that the first vehicle rammed.
+  const reversed = ["rear-end", "t-bone"].includes(selected.type) && geometry?.rammer === "B" && rammerConfirmed !== true;
   const compared = [["type", "type"], ["sideA", "faceA"], ["sideB", "faceB"], ...(selected.type === "sideswipe" ? [["opposite", "opposite"]] : [])];
   const differences = geometry ? compared
     .filter(([field, key]) => !derived.includes(field) && selected[field] !== geometry[key])

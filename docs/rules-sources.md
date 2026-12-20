@@ -98,10 +98,12 @@ formula is introduced.
   whether geometry or the GM chose it, the command rejects the request before
   rolling when the geometry identifies the target as the rammer. It asks for the
   collision to be resolved from the rammer's record. It does not swap roles silently.
+  On a border case the GM can instead confirm that the commanding vehicle rammed.
 - p. 21: Figures 9d and 9e separate same-direction from opposite-direction
   sideswipes. When the GM leaves the direction unset, it comes from the travel
-  headings (more than 90 degrees apart counts as opposite). The sheet never sent
-  this field before, so a sheet sideswipe used to count as same-direction.
+  headings (more than 90 degrees apart counts as opposite). The sheet now offers
+  this choice. Before, it never sent one, so every sheet sideswipe counted as
+  same-direction.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected

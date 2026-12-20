@@ -163,7 +163,10 @@ does not help.
 them from the saved token positions. Resolve the collision from the ramming
 vehicle's sheet, with the struck vehicle targeted. Choose a type or facing to
 override the geometry, for example when the defender picks a border case. The
-chat report lists every field where your choice and the geometry differ. A
+chat report lists every field where your choice and the geometry differ.
+**Sideswipe direction** works the same way. If the counters show the targeted
+vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
+vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. A
 vehicle pair that stays in contact is not hit again in later phases. Tick **New
 impact during recorded contact** only when you judge that they struck again.
 

@@ -39,6 +39,8 @@ test("automatic selection rejects missing geometry, invalid values and reversed 
   assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front"},geometry).reversed,true);
   assert.equal(selectCollision({type:"rear-end"},geometry).reversed,true);
   assert.equal(selectCollision({type:"head-on"},geometry).reversed,false);
+  // The GM can adjudicate a border case in favour of the first vehicle.
+  assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front",rammerConfirmed:true},geometry).reversed,false);
 });
 
 test("opposite-direction sideswipes take their direction from travel headings unless entered",()=>{
@@ -133,4 +135,36 @@ test("phase end forgets a contact whose token has been removed",async()=>{
   const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
   for(const car of [a,b])car.system.speed=0;documents.delete(target.uuid);
   await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});
+
+async function sideswipe() {
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("Northbound",p),b=vehicle("Southbound",q);game.actors.push(p,q,a,b);
+  const source=token(a,400,450,0),target=token(b,449,450,180);canvas.scene=scene;await command("start");
+  a.system.speed=30;b.system.speed=30;a.system.handling=6;b.system.handling=6;
+  return {a,b,payload:{tokenUuid:source.uuid,targetUuid:target.uuid}};
+}
+
+test("an automatic sideswipe takes its opposite direction from the counters",async()=>{
+  const {a,payload}=await sideswipe();
+  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.match(report,/^sideswipe \(opposite direction\): 15 mph impact on facings right\/right/);
+});
+
+test("an entered sideswipe direction wins and is reported against the geometry",async()=>{
+  const {a,payload}=await sideswipe();
+  const report=await command("collision",a,{...payload,type:"sideswipe",sideA:"auto",sideB:"auto",opposite:false});
+  assert.match(report,/^sideswipe \(same direction\): 0 mph impact/);
+  assert.match(report,/GM selection differs on opposite \(same direction; geometry opposite direction\)\./);
+});
+
+test("a GM-confirmed rammer resolves a border case from the first vehicle's record",async()=>{
+  const {a,b,source,target}=await tbone();
+  const report=await command("collision",b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"t-bone",sideA:"front",sideB:"front",rammerConfirmed:true});
+  assert.match(report,/^t-bone: 20 mph impact on facings front\/front/);assert.equal(a.system.speed,40);
+});
+
+test("a malformed contact list stops a collision before dice or writes",async()=>{
+  const {a,b,payload}=await tbone();saved.collisionContacts="broken";const before=JSON.stringify([a.system,b.system]);
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/contact list/);
+  assert.equal(JSON.stringify([a.system,b.system]),before);
 });
