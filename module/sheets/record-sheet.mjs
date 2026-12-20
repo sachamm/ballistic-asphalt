@@ -21,7 +21,7 @@ import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchase
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons,canInspectEquipment,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
 import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
@@ -39,6 +39,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 
+const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
   [`${path}.max`, "BA.Maximum", "number", 0, 1]
@@ -164,7 +165,9 @@ function recordSheet(Base) {
           await this.render({force:true});
         },
         editItem(event, target) {
-          this.document.items?.get(target.dataset.itemId)?.sheet.render({ force: true });
+          const item=this.document.items?.get(target.dataset.itemId);
+          if(itemConcealedFrom(item,game.user)){ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);return;}
+          item?.sheet.render({ force: true });
         },
         start: function() {return this._command("start");},
         next: function() {return this._command("next");},
@@ -268,6 +271,18 @@ function recordSheet(Base) {
     static PARTS = {
       record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs",scrollable:[""] }
     };
+
+    // A ram face's own record would reveal whether it is a decoy (Classic p. 58),
+    // so it does not render for a viewer who cannot inspect its vehicle. A record
+    // left open when inspection rights are withdrawn closes instead of refreshing.
+    _canRender(options) {
+      if(itemConcealedFrom(this.document,game.user)) {
+        if(this.rendered)this.close();
+        else ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);
+        return false;
+      }
+      return super._canRender?.(options);
+    }
 
     async close(options={}) {
       this._rememberRecordDrafts();
@@ -971,6 +986,8 @@ function recordSheet(Base) {
       const linkLabelItems=document.items?.contents.filter(item=>item.type==="weapon"||LINK_KINDS.includes(item.system.kind)||deploymentMechanism(item))??[];
       const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo");
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
+      // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
+      const inspector=canInspectEquipment(document,game.user);
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
@@ -1023,7 +1040,7 @@ function recordSheet(Base) {
           const explicitLink=LINK_KINDS.includes(item.system.kind);
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
-          return {id:item.id,name:item.name,weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
+          return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
             ...deployment,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
             linkSummary:(item.system.linkMembers??[]).map(id=>linkLabels.get(id)?.label??"Missing installed item").join(", ")||"Choose supported equipment or other links",
             linkAimChoices:explicitLink?document.items.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!DROPPED_KINDS.includes(other.system.kind)).map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.linkAimedWeapon})):[],

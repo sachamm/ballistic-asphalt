@@ -9,6 +9,17 @@ export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","s
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
+// Classic p. 58: a fake ramplate cannot be told from the real thing without a
+// close inspection. A viewer who may not inspect the vehicle (neither its owner
+// nor the GM) sees every ram face, real or decoy, under one neutral name, so the
+// Item's chosen name and kind do not give the decoy away.
+export const CONCEALED_RAM_FACE_NAME="Ram face";
+export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
+export const concealedRamFace=(item,{inspector=false}={})=>!inspector&&RAM_FACE_KINDS.includes(item?.system?.kind);
+export const equipmentDisplayName=(item,{inspector=false}={})=>concealedRamFace(item,{inspector})?CONCEALED_RAM_FACE_NAME:item?.name??"";
+// An Item installed on (or carried by) a vehicle Actor is concealed from a viewer
+// who cannot inspect that vehicle. Unowned world Items are not on any vehicle.
+export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.parent?.documentName==="Actor"&&item.parent.type==="vehicle"&&concealedRamFace(item,{inspector:canInspectEquipment(item.parent,user)});
 // Bumper spikes sit at the front or rear only and follow that facing's armor (Classic p. 57).
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
