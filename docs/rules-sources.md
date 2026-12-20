@@ -241,8 +241,10 @@ as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
   without queueing any damage, so a retry cannot duplicate hits. Exposure is
   evaluated per token, and each actor or rider is struck at most once per blast.
 - People aboard a vehicle on the scene (crew or attached-sidecar passengers not
-  represented on foot) are never treated as pedestrians through their own scene
-  tokens, so token order cannot change who is struck or how.
+  represented on foot) are never treated as pedestrians through their linked
+  scene tokens, so token order cannot change who is struck or how. Membership is
+  keyed on the resolved actor UUID: an unlinked token copy is its own synthetic
+  actor and is judged as an independent pedestrian.
 
 ## Selected existing vehicle-component values
 

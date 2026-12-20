@@ -361,3 +361,33 @@ test("a crew member's own scene token never changes rider damage, whichever toke
     assert.ok(fragFirst.every(([uuid]) => uuid !== "Actor.rider"));
   }
 });
+
+test("an unlinked on-foot copy of a crew actor is an independent pedestrian while the linked crew token stays excluded", async () => {
+  const run = async order => {
+    const cycle = cycleActor("Actor.cycle");
+    cycle.system.crew = [{actorId: "rider", role: "driver"}];
+    const {state, deps} = setup({tokens: []});
+    // World crew actor: default onFoot, no encounter, not participating => aboard the cycle.
+    const rider = {id: "rider", uuid: "Actor.rider", name: "rider", type: "driver", system: {onFoot: true, seatedVehicle: "", pedestrian: {}}};
+    // Unlinked synthetic copy that has its own pedestrian encounter and participates individually.
+    const copy = {id: "rider", uuid: "Scene.s1.Token.copy.Actor.rider", name: "rider copy", type: "driver", system: {onFoot: true, seatedVehicle: "", pedestrian: {encounter: "e1"}}};
+    state.participants = [copy.uuid];
+    const actors = game.actors;
+    game.actors = {get: id => (id === "rider" ? rider : actors.get(id))};
+    const tokens = {
+      cycle: token("Scene.s1.Token.c", cycle, {x: 6, y: 5}),
+      linked: {...token("Scene.s1.Token.r", rider, {x: 5.25, y: 5}), actorId: "rider"},
+      copy: {...token("Scene.s1.Token.copy", copy, {x: 5, y: 5.25, actorLink: false}), actorId: "rider"}
+    };
+    game.scenes.get("s1").tokens.contents = order.map(key => tokens[key]);
+    await resolveGrenades(state, deps);
+    return state.pending.map(hit => [hit.actorUuid, hit.amount, hit.rider ?? null]).sort((a, b) => a[0].localeCompare(b[0]));
+  };
+  const expected = [
+    ["Actor.rider", 4, "Actor.cycle"],
+    ["Scene.s1.Token.copy.Actor.rider", 4, null]
+  ];
+  for (const order of [["copy", "linked", "cycle"], ["cycle", "linked", "copy"], ["linked", "copy", "cycle"]]) {
+    assert.deepEqual(await run(order), expected, order.join(","));
+  }
+});
