@@ -74,6 +74,16 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
 
+// A universal turret (Classic p. 58) adds $1,000 to any turret, with no
+// extra weight or space, and lifts the ordinary 45-degree elevation limit.
+for(const key of ["turret1","turret2","turret3","popup1","popup2","popup3"]) {
+  const preset=structuredClone(PRESETS[key]);
+  preset.name=`Universal ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
+  preset.system.cost+=1000;
+  preset.system.universal=true;
+  PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`]=preset;
+}
+
 // Classic's public PDF omits its table insert. Adopt only these matching
 // entries' radii from Compendium 2e (1990), printed p. 34 / PDF p. 35.
 for(const [key,radius]of Object.entries({cannon:2,recoilless:2,antiArmor:2,rocket:2,lightRocket:1,mediumRocket:1,miniRocket:0.5,rocketPod:2,microLauncher:1,launcher:2})) {

@@ -90,6 +90,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   penetration; preserve the distinct called-turret side-shot overflow rule.
 - [x] Add concealed turret construction and timed crew deployment, prevent hidden
   turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
+- [x] Add universal turret variants (+$1,000, no weight or space) and the street-level
+  elevated-target check they bypass; apply it to attacks once scenes model elevation.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 

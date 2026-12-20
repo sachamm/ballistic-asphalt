@@ -11,6 +11,9 @@
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation
   blades with no effect.
+- Add universal variants of every turret for $1,000 more with no extra weight or
+  space. The item sheet shows that they fire straight up while ordinary turrets
+  stop at 45°. Add a rules check for street-level fire at targets 30 ft or more up.
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.

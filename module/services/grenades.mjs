@@ -12,6 +12,7 @@ import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const PAYLOADS=["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)];
 function ready(actor,itemId) {
@@ -19,12 +20,20 @@ function ready(actor,itemId) {
   if(item?.system.kind!=="personalGrenade"||!PAYLOADS.includes(item.system.grenadeType)||item.system.storedIn||item.system.charges.value!==1||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available individual retrieved grenade with a supported payload.");
   return item;
 }
-function obstacles(scene,tokenPose,excludeActorUuid=null) {
+function walls(scene) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
   for(const wall of scene.walls?.contents??[]) {
     if(wall.move===0||wall.door&&wall.ds===1)continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
+  return segments;
+}
+// Vehicle counters other than the thrower's, as plain records for flight snapshots.
+function vehicleCounters(scene,tokenPose,excludeActorUuid=null) {
+  return scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"&&token.actor.uuid!==excludeActorUuid).map(token=>{const shape=tokenPose(token);return {id:token.uuid,x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,length:shape.length,width:shape.width};});
+}
+function obstacles(scene,tokenPose,excludeActorUuid=null) {
+  const segments=walls(scene);
   for(const token of scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"&&token.actor.uuid!==excludeActorUuid)) {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width);
     for(let i=0;i<corners.length;i++)segments.push({id:token.uuid,a:corners[i],b:corners[(i+1)%corners.length]});
@@ -144,10 +153,14 @@ async function land(grenade,scene,deps) {
       position=grenadeLanding(grenade.origin,grenade.target,{...direction,...distances});report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`;
     }else report=`landing natural 12, total ${total}; exact square`;
   }
-  const impact=grenadeFirstImpact(grenade.origin,position,obstacles(scene,deps.tokenPose,grenade.vehicle??grenade.actor));
+  // Each fifth of the actual path meets the other counters where they stood during
+  // that flight phase; walls are checked along the whole path.
+  const flight=grenadeFlightImpacts(grenade.origin,position,grenade,{snapshots:grenade.flightCounters,current:vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor),walls:walls(scene)});
+  if(flight.missingSteps.length)report+=`; no counter record for flight phase${flight.missingSteps.length===1?"":"s"} ${flight.missingSteps.join(", ")}, landing positions used`;
+  const bounce=flight.history.length&&grenade.fuse!=="impact"?await deps.roll("1d6"):null,resolved=resolveGrenadeFlightHistory(grenade.origin,position,flight.history,{distanceDie:bounce?.total??1,fuse:grenade.fuse}),impact=resolved.impact;
   if(impact) {
-    const bounce=grenade.fuse==="impact"?null:await deps.roll("1d6");position=grenadeBounce(impact.point,{incoming:{x:position.x-grenade.origin.x,y:position.y-grenade.origin.y},normal:impact.normal,distanceDie:bounce?.total??1,fuse:grenade.fuse});
-    report+=grenade.fuse==="impact"?`; solid-object impact at ${impact.id}`:`; solid-object bounce die ${bounce.total}, ${bounce.total-1} quarter-inch squares`;
+    position=resolved.position;const during=impact.kind==="vehicle"&&grenade.landsAt>grenade.activatedAt?` during flight phase ${impact.stamp-grenade.activatedAt}`:"";
+    report+=grenade.fuse==="impact"?`; solid-object impact at ${impact.id}${during}`:`; solid-object bounce die ${bounce.total}${during?` (impact${during})`:""}, ${bounce.total-1} quarter-inch squares`;
   }
   position=grenadeClampBehindThrower(grenade.origin,grenade.target,position);
   if(impact&&(grenade.fuse==="impact"||Math.hypot(position.x-impact.point.x,position.y-impact.point.y)<1e-8)){const dx=grenade.origin.x-impact.point.x,dy=grenade.origin.y-impact.point.y,length=Math.hypot(dx,dy)||1;grenade.coverOrigin={x:position.x+dx/length*1e-6,y:position.y+dy/length*1e-6};}
@@ -189,6 +202,9 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
     const scene=game.scenes?.get(grenade.scene)??(canvas.scene?.id===grenade.scene?canvas.scene:null);
     if(!scene){reports.push("Grenade waiting for its recorded scene to become available.");continue;}
     const phaseStatus=grenadePhaseStatus(grenade,state,{endPhase});
+    // End of phase: movement is final, so record where the other counters stand
+    // for the next share of this grenade's flight.
+    if(endPhase&&grenade.status==="flying"&&!phaseStatus.shouldLand){const sampled=recordGrenadeFlightCounters(grenade.flightCounters,grenade,phaseStatus.now,vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor));if(sampled.step!==null)grenade.flightCounters=sampled.snapshots;}
     if(phaseStatus.shouldLand)reports.push(await land(grenade,scene,deps));
     if(phaseStatus.shouldDetonate) {
       reports.push(await detonate(grenade,scene,state,deps));completed.add(grenade.id);state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
