@@ -10,7 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
-import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity} from "../rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -1481,7 +1481,10 @@ async function collide(actor,payload,state,user) {
   if(!countersTouch(sourceShape,targetShape))throw new Error("Position the counters at actual contact before resolving a collision.");
   // Classic p. 20: later phases of the same contact are not new collisions.
   const prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
-  if(prior&&payload.newCollision!==true)throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. Mark it as a new impact only if the GM judges that they struck again.`);
+  const admission=contactAdmission(prior,payload.newCollision);
+  if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. Mark it as a new impact only if the GM judges that they struck again.`);
+  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${target.actor.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. No new impact is accepted for this pair until a phase end; the GM adjudicates the remaining effects with the damage tools.`);
+  if(admission==="stale")throw new Error(`This new-impact confirmation does not match the current contact record for ${actor.name} and ${target.actor.name} (contact ${prior.generation}). Refresh the record and confirm the new impact again.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,target.actor.uuid);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
   const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
@@ -1506,9 +1509,11 @@ async function collide(actor,payload,state,user) {
     }
     throw error;
   }
-  // Record the contact before the first effect. If this save fails nothing
-  // has been applied; once it succeeds a repeated command is rejected as
-  // continued contact, so an interrupted collision never applies twice. Later
+  // Record the contact as "applying" before the first effect. If this save
+  // fails nothing has been applied. Once it succeeds, a repeated command is
+  // continued contact and every new-impact override is refused until the
+  // record reads "applied" (all effects saved) or a phase end completes the
+  // GM adjudication, so an interrupted collision never applies twice. Later
   // saves of this encounter object carry the record with them.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
   await saveEncounter(state);
@@ -1520,9 +1525,12 @@ async function collide(actor,payload,state,user) {
     await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
-    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}, final speeds ${result.speedA}/${result.speedB} mph) is recorded and may be partly applied. Repeating the command will not apply it again; the GM adjudicates the remaining effects.`;
+    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}, final speeds ${result.speedA}/${result.speedB} mph) is recorded as interrupted and may be partly applied. Until a phase end, neither repeating the command nor marking a new impact will apply it again; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
   }
+  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
+  try{await saveEncounter(state);}
+  catch(error){error.message=`${error.message} The collision was fully applied, but its record still reads as interrupted, so no new impact is accepted for this pair until a phase end.`;throw error;}
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");

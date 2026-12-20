@@ -72,6 +72,9 @@ export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed 
 }
 
 export const contactKey = (a, b) => [a, b].sort().join("|");
+// "applying" is saved before a collision's first effect and becomes "applied"
+// only after every effect has been saved, or at a later phase end.
+export const CONTACT_STATUSES = ["applying", "applied"];
 
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {
@@ -83,7 +86,9 @@ export function readContacts(records) {
       && Array.isArray(record.actors) && record.actors.length === 2 && record.actors.every(value => typeof value === "string")
       && Array.isArray(record.tokens) && record.tokens.length === 2 && record.tokens.every(value => typeof value === "string")
       && record.key === contactKey(...record.actors)
-      && Number.isInteger(record.turn) && Number.isInteger(record.phase);
+      && Number.isInteger(record.turn) && Number.isInteger(record.phase)
+      && Number.isInteger(record.generation) && record.generation >= 1
+      && CONTACT_STATUSES.includes(record.status);
     if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
     if (keys.has(record.key)) throw new Error("Duplicate saved collision contact record; GM review is required.");
     keys.add(record.key);
@@ -103,18 +108,43 @@ export function assertContactCapacity(records, a, b) {
     throw new Error(`${MAX_CONTACTS} vehicle pairs are already recorded in contact. Advance the phase so separated pairs are cleared, then resolve this collision.`);
 }
 
-/** Replace any record for the same pair with the newly resolved collision. */
-export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
-  const entry = { key: contactKey(...actors), actors: [...actors], tokens: [...tokens], scene, turn, phase };
-  readContacts([entry]);
-  assertContactCapacity(records, ...actors);
-  const kept = readContacts(records).filter(record => record.key !== entry.key);
-  return [...kept, entry];
+/**
+ * Decide whether a collision may be resolved for a pair with a recorded
+ * contact. Classic p. 20: continued contact is not a new collision. The GM's
+ * new-impact override must name the current contact generation, so a
+ * resubmitted override from an earlier attempt is stale. No override is
+ * accepted while the recorded collision is interrupted ("applying").
+ */
+export function contactAdmission(prior, newCollision) {
+  if (!prior) return "new";
+  if (newCollision === undefined || newCollision === null || newCollision === false) return "continued";
+  if (prior.status !== "applied") return "interrupted";
+  return newCollision === prior.generation ? "override" : "stale";
 }
 
-/** Keep only records whose counters still touch, as reported by the caller. */
+/** Replace any record for the same pair with the newly resolved collision. */
+export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
+  const current = readContacts(records), key = contactKey(...actors);
+  const previous = current.find(record => record.key === key);
+  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, generation: (previous?.generation ?? 0) + 1, status: "applying" };
+  readContacts([entry]);
+  assertContactCapacity(records, ...actors);
+  return [...current.filter(record => record.key !== key), entry];
+}
+
+/** Mark a pair's collision as fully applied. */
+export function markContactApplied(records, a, b) {
+  const key = contactKey(a, b);
+  return readContacts(records).map(record => record.key === key ? { ...record, status: "applied" } : record);
+}
+
+/**
+ * Keep only records whose counters still touch, as reported by the caller.
+ * A phase has ended since any interrupted collision, so its GM adjudication
+ * is complete and a deliberate new-impact override is admitted again.
+ */
 export async function pruneContacts(records, stillTouching) {
   const kept = [];
-  for (const record of readContacts(records)) if (await stillTouching(record)) kept.push(record);
+  for (const record of readContacts(records)) if (await stillTouching(record)) kept.push({ ...record, status: "applied" });
   return kept;
 }

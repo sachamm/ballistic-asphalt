@@ -1004,16 +1004,22 @@ for(const userFocus of [false,true,"same"])test(`deferred unnamed selection ${us
 });
 
 test("the collision control maps sideswipe direction and GM checkboxes to the command payload",()=>{
-  const previousUser=game.user;game.user={targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
+  const previous={user:game.user,settings:game.settings,clone:foundry.utils.deepClone};
+  const contact={key:["Actor.target","Actor.source"].sort().join("|"),actors:["Actor.source","Actor.target"],tokens:["ts","tt"],scene:"s",turn:1,phase:1,generation:3,status:"applied"};
+  game.user={targets:{first:()=>({document:{uuid:"Scene.s.Token.target",actor:{uuid:"Actor.target"}}})}};foundry.utils.deepClone=structuredClone;
   try {
-    for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["",'auto']]) for(const checked of [false,true]) {
-      const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:checked,collisionNewImpact:!checked};
-      const sheet=new BallisticActorSheet(),calls=[];
-      sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in boxes?{checked:boxes[key]}:key in values?{value:values[key]}:null;}};
+    for(const contacts of [[contact],[]]) for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["","auto"]]) for(const checked of [false,true]) {
+      game.settings={get:()=>({collisionContacts:contacts})};
+      const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:{checked},collisionNewImpact:{checked:!checked}};
+      const sheet=new BallisticActorSheet(),calls=[];sheet.document={uuid:"Actor.source"};
+      sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return boxes[key]??(key in values?{value:values[key]}:null);}};
       sheet._command=(...args)=>calls.push(args);
       sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet);
-      assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked,newCollision:!checked}]]);
+      // A ticked override names the current contact generation and is cleared on submission.
+      const newCollision=!checked&&contacts.length?3:false;
+      assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked,newCollision}]]);
+      assert.equal(boxes.collisionNewImpact.checked,false);
       assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
     }
-  } finally {game.user=previousUser;}
+  } finally {game.user=previous.user;game.settings=previous.settings;foundry.utils.deepClone=previous.clone;}
 });

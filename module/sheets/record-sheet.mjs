@@ -12,6 +12,7 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
+import {findContact} from "../rules/collision-contact.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -257,7 +258,13 @@ function recordSheet(Base) {
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
-        collision: function() {return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed:Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked),newCollision:Boolean(this.element.querySelector('[data-input="collisionNewImpact"]')?.checked)});},
+        collision: function() {
+          // A new-impact override names the contact generation it was confirmed
+          // against and is cleared on submission. The service refuses a stale one.
+          const target=game.user.targets.first()?.document,box=this.element.querySelector('[data-input="collisionNewImpact"]');
+          let newCollision=false;
+          if(box?.checked){box.checked=false;try{newCollision=findContact(encounter().collisionContacts,this.document.uuid,target?.actor?.uuid)?.generation??false;}catch{newCollision=false;}}
+          return this._command("collision",{targetUuid:target?.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed:Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked),newCollision});},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
     };

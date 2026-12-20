@@ -116,9 +116,13 @@ formula is introduced.
   is applied. At most 64 pairs are recorded. A full list rejects a new pair
   before any dice instead of evicting a contact that may still be active.
   The record is saved after damage is prepared and before the first effect is
-  applied. If that save fails, nothing is applied. If a later effect fails, the
-  report says the collision may be partly applied, and a repeated command is
-  refused as continued contact instead of applying it twice. Duplicate pairs
+  applied, marked as applying. It is marked as applied only after every effect
+  has been saved. If the first save fails, nothing is applied. If a later effect
+  fails, the report says the collision is interrupted and may be partly applied.
+  Until a phase end, a repeated command is refused, and so is every new-impact
+  mark. A new-impact mark must also name the current contact generation, which
+  the sheet reads and then clears. A resubmitted mark from an earlier attempt is
+  therefore stale and is refused before any dice. Duplicate pairs
   and overlong saved lists stop mutation for GM review. A separation and fresh contact inside one
   phase therefore needs that GM mark.
 

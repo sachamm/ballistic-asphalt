@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts,assertContactCapacity,MAX_CONTACTS} from "../module/rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts,assertContactCapacity,MAX_CONTACTS,contactAdmission,markContactApplied} from "../module/rules/collision-contact.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,documents} from "./support/gameplay-fixture.mjs";
 
 // Tabletop inches: A drives north into B's right side; B faces east.
@@ -60,11 +60,25 @@ test("contact records are order-invariant, replace their pair, validate and prun
   records=recordContact(records,{actors:["c","a"],tokens:["tc","ta"],turn:1,phase:2});
   records=recordContact(records,{actors:["b","a"],tokens:["tb","ta"],turn:1,phase:3});
   assert.equal(records.length,2);assert.equal(findContact(records,"a","b").phase,3);assert.equal(findContact(records,"b","c"),null);
-  assert.deepEqual((await pruneContacts(records,async record=>record.actors.includes("c"))).map(record=>record.key),[contactKey("a","c")]);
+  assert.deepEqual([findContact(records,"a","b").generation,findContact(records,"a","b").status],[2,"applying"]);
+  assert.equal(findContact(markContactApplied(records,"b","a"),"a","b").status,"applied");
+  const pruned=await pruneContacts(records,async record=>record.actors.includes("c"));
+  assert.deepEqual(pruned.map(record=>[record.key,record.status]),[[contactKey("a","c"),"applied"]]);
   assert.deepEqual(readContacts(undefined),[]);
   assert.throws(()=>readContacts({}),/contact list/);
-  assert.throws(()=>readContacts([{key:"x",actors:["a","b"],tokens:["t","u"],turn:1,phase:1}]),/contact record/);
+  assert.throws(()=>readContacts([{key:"x",actors:["a","b"],tokens:["t","u"],turn:1,phase:1,generation:1,status:"applied"}]),/contact record/);
   assert.throws(()=>recordContact([],{actors:["a","b"],tokens:["t"],turn:1,phase:1}),/contact record/);
+  for(const bad of [{generation:0},{generation:1.5},{status:"done"},{status:undefined}])
+    assert.throws(()=>readContacts([{key:contactKey("a","b"),actors:["a","b"],tokens:["t","u"],turn:1,phase:1,generation:1,status:"applied",...bad}]),/contact record/);
+});
+
+test("a new-impact override must name the current, completed contact generation",()=>{
+  const applied={generation:2,status:"applied"},applying={generation:2,status:"applying"};
+  assert.equal(contactAdmission(null,undefined),"new");assert.equal(contactAdmission(null,7),"new");
+  for(const value of [undefined,null,false])assert.equal(contactAdmission(applied,value),"continued");
+  assert.equal(contactAdmission(applied,2),"override");
+  for(const value of [1,3,true,"2"])assert.equal(contactAdmission(applied,value),"stale");
+  for(const value of [1,2,true])assert.equal(contactAdmission(applying,value),"interrupted");
 });
 
 beforeEach(resetGameplay);
@@ -94,8 +108,12 @@ test("continued contact is not a new collision unless the GM marks a new impact"
     await assert.rejects(command("collision",b,{tokenUuid:payload.targetUuid,targetUuid:payload.tokenUuid,type:"t-bone",sideA:"right",sideB:"front"}),/not a new collision/);
     assert.equal(dice,0);assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);assert.deepEqual([a.system.speed,b.system.speed],speeds);
   } finally {globalThis.Roll=Previous;}
-  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:true});
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:true}),/does not match the current contact record/);
+  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:1});
   assert.match(report,/^t-bone:/);assert.equal(saved.collisionContacts.length,1);
+  assert.deepEqual([saved.collisionContacts[0].generation,saved.collisionContacts[0].status],[2,"applied"]);
+  // The same confirmation cannot be replayed against the new contact record.
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:1}),/does not match the current contact record/);
 });
 
 test("phase end forgets separated contacts and keeps touching ones",async()=>{
@@ -172,7 +190,7 @@ test("a malformed contact list stops a collision before dice or writes",async()=
   assert.equal(JSON.stringify([a.system,b.system]),before);
 });
 
-const fakeContacts=count=>Array.from({length:count},(_,i)=>({key:contactKey(`x${i}`,`y${i}`),actors:[`x${i}`,`y${i}`],tokens:[`tx${i}`,`ty${i}`],scene:"scene",turn:1,phase:1}));
+const fakeContacts=count=>Array.from({length:count},(_,i)=>({key:contactKey(`x${i}`,`y${i}`),actors:[`x${i}`,`y${i}`],tokens:[`tx${i}`,`ty${i}`],scene:"scene",turn:1,phase:1,generation:1,status:"applied"}));
 
 test("a full contact list rejects a new pair instead of evicting a recorded contact",()=>{
   const full=fakeContacts(MAX_CONTACTS);
@@ -223,7 +241,7 @@ test("a failed contact save applies nothing and the collision can be retried onc
 test("an effect failing after the contact save is reported and never applied twice",async()=>{
   const {a,b,payload}=await tbone(),update=b.update;
   b.update=async()=>{throw new Error("record locked");};
-  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/record locked.*is recorded and may be partly applied\. Repeating the command will not apply it again/);}finally{b.update=update;}
+  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/record locked.*is recorded as interrupted and may be partly applied\. Until a phase end, neither repeating the command nor marking a new impact will apply it again/);}finally{b.update=update;}
   assert.equal(saved.collisionContacts.length,1);const armor=JSON.stringify([a.system.armor,b.system.armor]);
   await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/not a new collision/);
   assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);
@@ -234,4 +252,62 @@ test("phase end drops a contact whose tokens are now on different scenes",async(
   for(const car of [a,b])car.system.speed=0;
   target.parent={...scene,id:"other-scene"};
   await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});
+
+test("a partly applied new impact cannot be applied again by resubmitting the same override",async()=>{
+  const {a,b,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  const override={...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:1},update=b.update;
+  b.update=async()=>{throw new Error("record locked");};
+  try{await assert.rejects(command("collision",a,override),/record locked.*recorded as interrupted.*neither repeating the command nor marking a new impact will apply it again/);}finally{b.update=update;}
+  assert.deepEqual([saved.collisionContacts[0].generation,saved.collisionContacts[0].status],[2,"applying"]);
+  const armor=JSON.stringify([a.system.armor,b.system.armor]);let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
+  try {
+    for(const newCollision of [1,2,true,undefined])
+      await assert.rejects(command("collision",a,{...override,newCollision}),newCollision===undefined?/not a new collision/:/was interrupted and may be partly applied/);
+    assert.equal(dice,0);assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);
+  } finally {globalThis.Roll=Previous;}
+  // A phase end completes the GM's adjudication; a deliberate new override is admitted again.
+  for(const car of [a,b])car.system.speed=0;await command("next");
+  assert.deepEqual([saved.collisionContacts[0].generation,saved.collisionContacts[0].status],[2,"applied"]);
+  await assert.rejects(command("collision",a,{...override,type:"t-bone",sideA:"front",sideB:"right"}),/does not match/);
+  assert.match(await command("collision",a,{...override,type:"t-bone",sideA:"front",sideB:"right",newCollision:2}),/^t-bone:/);
+});
+
+test("a failed completion save leaves the contact interrupted after applying the collision once",async()=>{
+  const {a,b,payload}=await tbone(),write=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{if(++saves===2)throw new Error("settings unavailable");return write(...args);};
+  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/fully applied, but its record still reads as interrupted/);}finally{game.settings.set=write;}
+  assert.equal(saved.collisionContacts[0].status,"applying");
+  await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:1}),/was interrupted/);
+});
+
+// A follows B north and runs into its back.
+async function rearEnd({reverse=false}={}) {
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("Follower",p),b=vehicle("Leader",q);game.actors.push(p,q,a,b);
+  // Reversing, A faces south and backs north, so its rear end leads.
+  const source=token(a,400,450,reverse?180:0),target=token(b,400,355,0);canvas.scene=scene;await command("start");
+  a.system.speed=reverse?-20:50;b.system.speed=reverse?0:30;a.system.handling=6;b.system.handling=6;
+  return {a,b,payload:{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"}};
+}
+
+test("an automatic rear-end uses the follower as rammer, physical facings and shared signed speed",async()=>{
+  const {a,b,payload}=await rearEnd(),frontA=a.system.armor.front.value,rearB=b.system.armor.rear.value;
+  const report=await command("collision",a,payload);
+  assert.match(report,/^rear-end: 20 mph impact on facings front\/rear/);
+  assert.ok(a.system.armor.front.value<frontA);assert.ok(b.system.armor.rear.value<rearB);
+  assert.ok(a.system.speed>0);assert.equal(a.system.speed,b.system.speed,"Rear-End: both move at the summed temporary speed");
+});
+
+test("a reversing rammer strikes with its rear and keeps its reverse sign",async()=>{
+  const {a,b,payload}=await rearEnd({reverse:true}),rearA=a.system.armor.rear.value,frontA=a.system.armor.front.value,rearB=b.system.armor.rear.value;
+  const report=await command("collision",a,payload);
+  assert.match(report,/^rear-end: 20 mph impact on facings rear\/rear/);
+  assert.ok(a.system.armor.rear.value<rearA);assert.equal(a.system.armor.front.value,frontA);assert.ok(b.system.armor.rear.value<rearB);
+  assert.ok(a.system.speed<0,"the reversing vehicle keeps reversing");assert.ok(b.system.speed>0);assert.equal(-a.system.speed,b.system.speed);
+});
+
+test("a struck leader cannot resolve the follower's automatic rear-end from its own record",async()=>{
+  const {a,b,payload}=await rearEnd(),before=JSON.stringify([a.system,b.system]);
+  await assert.rejects(command("collision",b,{...payload,tokenUuid:payload.targetUuid,targetUuid:payload.tokenUuid}),/shows Follower as the ramming vehicle/);
+  assert.equal(JSON.stringify([a.system,b.system]),before);
 });
