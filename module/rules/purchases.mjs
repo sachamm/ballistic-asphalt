@@ -11,6 +11,9 @@ const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
 const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
 const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
 const HARD_INSTALL_KINDS=["plant","radio"];
+// Classic p. 41 lists replacing a weapon link as an Easy job; installation uses
+// the same roll. Coordinated (smart) links and computers are not covered there.
+const EASY_INSTALL_KINDS=["weaponLink"];
 
 function armorFacingPoints(armor,metal,facing,layer) {
   const entry=armor?.[facing];
@@ -190,6 +193,7 @@ function resolveInstallationProcedure(target) {
     const data=target.system??{},kind=data.kind??"accessory";
     if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
     if(TRIVIAL_INSTALL_KINDS.includes(kind))return {difficulty:"trivial",batchSize:1};
+    if(EASY_INSTALL_KINDS.includes(kind))return {difficulty:"easy",batchSize:1};
     if(ARMOR_ACCESSORY_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:1};
     if(HARD_INSTALL_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",type:"component",kind,repairClass:data.repairClass}),batchSize:1};
     return null;

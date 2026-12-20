@@ -130,6 +130,38 @@ Implementation policies and open obligations (distinct from source approval):
   contracts, Foundry service/scene persistence and live Foundry verification
   remain open.
 
+### Jump-landing service command, December 20, 2026
+
+`module/services/jumping.mjs` wires `jumpLaunch` and `jumpLanding` into a
+GM-only `jumpLanding` encounter command with a GM sheet control. It is tested
+in `tests/jump-landing-workflow.test.mjs`. It uses the same Classic 2014
+source and pages (pp. 15–16). Crash Table 2 is used for the landing hazard
+because Classic p. 10 assigns Table 2 to hazards. The GM places the counter
+at the landing point first, as with collision positioning.
+
+Implementation policies (not settled source contracts):
+- The takeoff speed is the vehicle's saved speed magnitude when the command
+  runs. Airborne vehicles cannot change speed, so this equals the launch speed
+  if the GM resolves the landing before the vehicle's next speed change.
+  Reverse travel uses the magnitude; the source does not distinguish direction.
+- Solid tires are exempt when the vehicle design's tire type is `solid`.
+  Missing, wheel-lost and zero-DP tires are skipped (the existing pure-rule
+  policy). Landing tire damage bypasses wheelguard interception because it is
+  not an attack.
+- Tire damage and its tire-loss consequences resolve before the landing
+  hazard. Pp. 15–16 do not order the two.
+- A slope-reduced D0 landing still goes through the normal control check,
+  matching the existing GM hazard command. Road-condition difficulty applies
+  as it does for other hazards.
+
+Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
+and new jumps, and the −2 fire modifier during flight), phase-accurate flight
+and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
+markers. P. 16 does not name the armor location for a plain fall
+("collision damage assessed to the vehicle"), and it does not say whether the
+collision damage modifier applies. Fall impact therefore needs a source
+decision before it is automated.
+
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
 Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
@@ -1055,6 +1087,32 @@ personal gear remain rejected from vehicle retrofits. Accessories without a
 verified p. 41 installation difficulty still compute p. 52 quotes but report no
 supported installation procedure rather than inventing a threshold. Service/UI
 wiring and unverified accessory installation tiers remain open under issue #23.
+
+Issue #23 accessory installation verification (Classic 2014, p. 41; the
+Deluxe-era repair chart in the reference library gives the same categories):
+installing a part uses the same roll as repairing it. The chart names an Easy
+job for replacing a weapon link, so a purchased or stored trigger link
+(`weaponLink`) installs at Easy. Nothing else in the chart covers the remaining
+accessory kinds, so these stay gated and the GM must adjudicate them:
+coordinated (smart) links, which p. 58 says act as a regular link but also allow
+cross-location aiming, so it is unclear whether the Easy link job covers them
+(this needs a decision); aiming, single-weapon, neural and vehicular
+computers, because the chart makes computer repair impossible and would
+therefore make installation impossible too, which we do not assume was
+intended; and extinguishers, turrets, restraint seats, brake and suspension
+controls, guard actuators and cycle accessories. Campaign GM purchases of
+component presets now share the weapon purchase path. They debit service funds,
+store the paid part, make the installation roll and leave the part in inventory
+if the roll fails. The service refuses gated kinds before spending anything.
+Tires, ammunition and magazines keep their own replacement and reload services.
+Wheelguards take the chosen built wheel position and the vehicle's armor
+material, and refuse a position that already has a guard. Vehicles record an
+original accessory plan at first build, or a labeled `legacy-current` plan for
+older records. A replacement for an original fitting that is still vacant pays
+no retrofit premium. Inventory installation of any stored part now uses this
+same installation procedure. Stored links install with empty members and must
+be configured again. Paid armor-facing purchases are not wired to services or
+sheets yet.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment

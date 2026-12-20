@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
-import {maintenanceAttempt,serviceDifficulty} from "../rules/maintenance.mjs";
+import {maintenanceAttempt} from "../rules/maintenance.mjs";
+import {installationProcedure} from "../rules/purchases.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
-import {installedWorking,equipmentHandling} from "../rules/equipment.mjs";
+import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
@@ -33,7 +34,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
       if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))throw new Error("The salvaged tire must match the vehicle's tire specification.");
     } else {
-      difficulty=serviceDifficulty({action:"repair",type:stock.type,kind:stock.system.kind,repairClass:stock.system.repairClass});
+      // Classic p. 41: installing a part uses the same roll as repairing it.
+      difficulty=installationProcedure(stock).difficulty;
+      if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
       if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
       if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
       const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
@@ -60,7 +63,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
       if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
-      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;await actor.createEmbeddedDocuments("Item",[data]);}
+      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});await actor.createEmbeddedDocuments("Item",[data]);}
       service.salvaged.splice(index,1);
     }
     if(tire) {

@@ -456,3 +456,23 @@ test("personal items are excluded from weapon plans and installed slot counts, m
   // createPaidModificationStock rejects cycle armor quotes on non-front/rear facings.
   assert.throws(()=>createPaidModificationStock({category:"armor",body:"cycleHeavy",facing:"left",layer:"plastic",armorType:"plastic",points:2,total:24}),/front and rear armor/);
 });
+
+test("weapon links install at the Classic easy tier while smart links and computers stay gated",()=>{
+  const design=midsizeDesign(),armor=sampleArmor();
+  const profile=originalVehicleProfile({design,armor});
+  assert.deepEqual(installationProcedure(structuredClone(PRESETS.weaponLink)),{difficulty:"easy",batchSize:1});
+  const linkQuote=partPurchaseQuote(structuredClone(PRESETS.weaponLink),{design,armor,originalProfile:profile});
+  assert.equal(linkQuote.base,50);assert.equal(linkQuote.surcharge,5);assert.equal(linkQuote.total,55);
+  assert.equal(linkQuote.installDifficulty,"easy");assert.equal(linkQuote.installSupported,true);
+  const stock=createPaidModificationStock(linkQuote,structuredClone(PRESETS.weaponLink));
+  assert.equal(stock.difficulty,"easy");
+  // Mechanic 0 with basic tools needs 9 for an easy job (Classic p. 41 chart).
+  const failed=resolvePaidModificationInstall({stock,skill:0,dice:8});
+  assert.equal(failed.success,false);assert.equal(failed.stockRetained,true);assert.equal(failed.installedItem,null);
+  const installed=resolvePaidModificationInstall({stock,skill:0,dice:9});
+  assert.equal(installed.success,true);assert.equal(installed.installedItem.system.kind,"weaponLink");assert.equal(installed.remainingStock,null);
+  for(const key of ["smartLink","aimComputer","vehicleComputer","extinguisher","turret1","safetySeat"]) {
+    assert.equal(partPurchaseQuote(structuredClone(PRESETS[key]),{design,armor,originalProfile:profile}).installSupported,false,key);
+    assert.throws(()=>installationProcedure(structuredClone(PRESETS[key])),/no verified installation difficulty/,key);
+  }
+});
