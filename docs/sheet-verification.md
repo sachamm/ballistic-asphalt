@@ -674,7 +674,7 @@ border. Disabled buttons, inputs and selects use `GrayText` and keep their dashe
 border. Every focus target gets a 3px `Highlight` outline with no shadow,
 including the campaign-review heading. Fields with `aria-invalid="true"` get a
 3px double border. Non-empty practice/review alerts, block-level `.ba-danger`
-messages and save errors keep a 3px `CanvasText` inline-start edge. The banner
+and `.ba-error` messages and save errors keep a 3px `CanvasText` inline-start edge. The banner
 keeps a frame. No element opts out with `forced-color-adjust`.
 
 Error border. The #109 alert border used `currentColor`. In the dark theme that
@@ -685,7 +685,8 @@ from new `--ba-error-*` tokens: `#ffb4a8` on `#202936` (8.62:1) dark and
 
 Zoom and reflow. Record sheets, the practice dialog and campaign review are
 clamped to `calc(100vw - 1rem)`, which campaign review alone had before. Their
-default widths are 720, 440 and 680px. Read-only label/value pairs stack in record
+default widths are 720, 440 and 680px. Minimized windows are excluded so their
+title bars keep core sizing. Read-only label/value pairs stack in record
 bodies narrower than 20rem. Action-button flex bases use rem instead of 150px, so
 they follow text size.
 

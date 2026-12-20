@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Reflow: no system window grows wider than the viewport at high browser zoom. */
-.ballistic-asphalt:is(.application,.campaign-review,.record-sheet,#ba-practice-setup) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); }
+/* :where keeps the id from out-ranking core sizing; minimized title bars keep their compact width. */
+.ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); }
 .ballistic-asphalt.campaign-review .window-content { padding: 0; min-width: 0; display: block; overflow: auto; container: ba-campaign-review / inline-size; }
 .ballistic-asphalt.campaign-review .ba-campaign-review-body { max-height: none; overflow: visible; }
 @container ba-campaign-review (max-width: 32rem) {
@@ -121,7 +122,7 @@
   .ballistic-asphalt .ba-campaign-review-body [data-review-heading]:focus { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
   .ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid="true"] { border: 3px double CanvasText; }
   .ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty),
-  .ballistic-asphalt .record-body :is(p,div).ba-danger:not(:empty),
+  .ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty),
   .ballistic-asphalt .record-body .ba-save-errors:not(:empty) { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; padding-inline-start: 0.5rem; }
   .ballistic-asphalt .ba-banner { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 5px; }
   .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { background: Canvas; border-color: ButtonText; }

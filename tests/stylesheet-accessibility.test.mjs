@@ -20,7 +20,9 @@ function parse(source) {
   return block().children;
 }
 const top=parse(css);
-const rules=(items=top,media=null)=>items.flatMap(item=>item.prelude.startsWith("@")?rules(item.children,item.prelude):[{selectors:item.prelude.split(/,(?![^(]*\))/).map(s=>s.trim()),decls:item.decls,media}]);
+/** Split a selector list on top-level commas only, so :is(a, :not(b)) stays whole. */
+const splitSelectors=list=>{const out=[];let depth=0,start=0;for(let i=0;i<list.length;i++){const c=list[i];if(c==="(")depth++;else if(c===")")depth--;else if(c===","&&depth===0){out.push(list.slice(start,i).trim());start=i+1;}}out.push(list.slice(start).trim());return out;};
+const rules=(items=top,media=null)=>items.flatMap(item=>item.prelude.startsWith("@")?rules(item.children,item.prelude):[{selectors:splitSelectors(item.prelude),decls:item.decls,media}]);
 const all=rules();
 const find=(selector,media=null)=>all.filter(rule=>rule.media===media&&rule.selectors.includes(selector));
 const decl=(selector,property,media=null)=>{const hits=find(selector,media).map(rule=>rule.decls.get(property)).filter(v=>v!==undefined);return hits.at(-1);};
@@ -32,7 +34,7 @@ const tokens=selector=>{const rule=all.find(r=>r.media===null&&r.selectors.lengt
   return Object.fromEntries([...rule.decls].filter(([k])=>k.startsWith("--ba-")).map(([k,v])=>[k.slice(5),v]));};
 
 test("the stylesheet parses into balanced blocks with one forced-colors block at the end",()=>{
-  assert.equal((css.match(/{/g)??[]).length,(css.match(/}/g)??[]).length);
+  const code=css.replace(/\/\*[\s\S]*?\*\//g,"");assert.equal((code.match(/{/g)??[]).length,(code.match(/}/g)??[]).length);
   const forced=top.filter(item=>item.prelude==="@media (forced-colors: active)");
   assert.equal(forced.length,1,"a single forced-colors block keeps overrides in one place");
   assert.equal(top.at(-1),forced[0],"the forced-colors block must come after every rule it overrides");
@@ -73,6 +75,7 @@ test("fixed banner and focus colors keep their measured ratios",()=>{
 });
 
 const SYSTEM=new Set(["Canvas","CanvasText","ButtonFace","ButtonText","ButtonBorder","Field","FieldText","Highlight","HighlightText","GrayText","LinkText","VisitedText","ActiveText","SelectedItem","SelectedItemText","AccentColor","AccentColorText","Mark","MarkText"]);
+const NON_COLOR=new Set(["none","solid","dashed","dotted","double","inset","outset"]);
 const COLOR_PROPERTY=/^(color|background(-color)?|border(-[a-z-]+)?|outline(-color)?|box-shadow|text-decoration-color|fill|stroke)$/;
 const forcedRules=rules(top.filter(item=>item.prelude==="@media (forced-colors: active)"));
 
@@ -80,8 +83,8 @@ test("forced-colors rules use only system colors and no author palette",()=>{
   assert.ok(forcedRules.length>0);
   for(const rule of forcedRules)for(const [property,value] of rule.decls){
     if(!COLOR_PROPERTY.test(property))continue;
-    assert.doesNotMatch(value,/#|rgb|hsl|var\(|currentColor/i,`${rule.selectors[0]} ${property}: ${value}`);
-    for(const word of value.match(/\b[A-Z][A-Za-z]+\b/g)??[])assert.ok(SYSTEM.has(word),`${word} is a CSS system color`);
+    assert.doesNotMatch(value,/#|[a-z-]+\(/i,`${rule.selectors[0]} ${property}: ${value} uses a literal, function or variable`);
+    for(const word of value.match(/[A-Za-z-]+/g)??[])assert.ok(SYSTEM.has(word)||NON_COLOR.has(word)||/^(px|rem|em)$/.test(word),`${word} in ${property} is neither a system color nor a style keyword`);
   }
   assert.doesNotMatch(css,/forced-color-adjust/,"no element opts out of forced colors");
 });
@@ -97,7 +100,7 @@ test("forced-colors mode covers borders, focus rings, disabled and error states"
     assert.equal(value(selector,"outline"),"3px solid Highlight",selector);assert.equal(value(selector,"box-shadow"),"none");
     assert.ok(find(selector).length>0,`${selector} also has a normal-mode focus rule`);
   }
-  for(const selector of [".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)",".ballistic-asphalt .record-body :is(p,div).ba-danger:not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
+  for(const selector of [".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)",".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
     assert.equal(value(selector,"border-inline-start"),"3px solid CanvasText",`${selector} keeps an edge once its hue is gone`);
   assert.equal(value(".ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid=\"true\"]","border"),"3px double CanvasText");
   assert.equal(value(".ballistic-asphalt .ba-banner","border"),"1px solid CanvasText");
@@ -112,7 +115,7 @@ test("every element that sets a box-shadow focus band also gets a forced-colors 
 });
 
 test("system windows are clamped to the viewport and layouts avoid fixed widths for reflow",()=>{
-  const clamp=".ballistic-asphalt:is(.application,.campaign-review,.record-sheet,#ba-practice-setup)";
+  const clamp=".ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized)";
   assert.equal(decl(clamp,"max-width"),"calc(100vw - 1rem)");
   for(const rule of all)for(const [property,value] of rule.decls){
     if(/^(min-)?width$|^flex(-basis)?$|^grid-template-columns$/.test(property))
