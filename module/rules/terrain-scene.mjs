@@ -20,6 +20,16 @@ export function terrainRegionData(raw) {
   return {kind};
 }
 
+// Foundry v14 Region elevation containment (RegionDocument._testElevation in
+// the installed 14.371 core); saved null bounds are unbounded.
+export function regionElevationIncludes(range,elevation) {
+  const bottom=range?.bottom??-Infinity,top=range?.top??Infinity;
+  finite(elevation,"Token elevation");
+  if(elevation<bottom)return false;
+  if(elevation===bottom)return true;
+  return range?.topInclusive?elevation<=top:elevation<top;
+}
+
 // Supported subset of Foundry v14 Region shape source data: one unrotated,
 // unanchored, pixel-sized rectangle, or one absolute-point polygon, with no
 // holes. Other shapes are reported instead of approximated.
@@ -91,6 +101,10 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     } else if(kind==="obstacle") {
       if(contact.entered&&!contact.startedInside)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
       if(contact.entries>1||(contact.entered&&contact.startedInside))own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
+    } else if((kind==="water"||kind==="ditch")&&contact.entered&&contact.startedInside) {
+      // detectTerrainRegions times an initially occupied Region at the start of
+      // the move, not at its later re-entry, so the GM places this event.
+      own.push({type:"note",id,name,kind,code:"reentry"});
     } else if(kind==="water"&&contact.entered) {
       const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
       if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});

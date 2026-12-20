@@ -2,23 +2,27 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
 
 // Saved Region source data only: shapes and flags as persisted, not the
-// prepared client geometry.
-export function terrainRegionSources(scene) {
-  return (scene?.regions?.contents??[]).map(region=>{
+// prepared client geometry. With a token, Regions whose elevation range or
+// scene levels exclude that token's saved elevation and level are left out.
+export function terrainRegionSources(scene,token) {
+  const position=token?.toObject(true);
+  return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
-    return {id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain};
+    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
+    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
   });
 }
 
 function noteText(step) {
   const label=`${step.name} (${KIND_NAMES[step.kind]})`;
   switch(step.code) {
+  case "reentry":return `${label}: left and re-entered during this move after starting in it; not applied, GM resolves the re-entry`;
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
@@ -37,7 +41,7 @@ function noteText(step) {
 export async function processTerrainRegions(actor,token,path,state,{tokenPose,roll,rollReport,updateTires,applyControl}) {
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return [];
   const geometry=tokenPose(token);
-  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent),geometry.scale);
+  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
   if(!regions.length)return reports;
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);

@@ -65,7 +65,11 @@ following are automated from the same Classic pp. 22–24 text:
 
 Once a contact stops or redirects the vehicle (rubble, fixed obstacle, drowning
 out, or any ditch result other than a crossing), later contacts in that move are
-listed for the GM and not applied. Hazards use the ordinary control workflow, so road conditions still modify them
+listed for the GM and not applied. Regions are skipped when their saved elevation
+range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
+levels exclude the token's saved elevation and level. Re-entering water or a
+ditch the vehicle started in is reported, because detection times such Regions
+at initial occupancy rather than at the re-entry. Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported

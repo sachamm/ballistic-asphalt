@@ -3,9 +3,9 @@
 // follow Classic (2014) pp. 22-24 as recorded in docs/rules-sources.md.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan} from "../module/rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
-import {configureTerrainRegion} from "../module/services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
@@ -180,6 +180,47 @@ test("water and polygon Regions use the vehicle's suspension, and blown tires ar
   assert.match(report,/Car, Ford \(water\): D2 hazard; handling/);
   assert.match(report,/Car, Ford \(water\): 2 ft of water \(limit 3 ft\); maneuvers over D3 are not allowed; loses 5 mph per turn in the water/);
   assert.match(report,/Scrap \(debris\): tire 1 [^,]*, tire 3 [^,]*, tire 4 /);assert.doesNotMatch(report,/tire 2 1d6/);
+});
+
+test("Regions whose elevation range excludes the vehicle are not applied (PR #106 review)",async()=>{
+  assert.equal(regionElevationIncludes({bottom:null,top:null},0),true);
+  assert.equal(regionElevationIncludes({bottom:100,top:110},0),false);
+  assert.equal(regionElevationIncludes({bottom:100,top:110},100),true);
+  assert.equal(regionElevationIncludes({bottom:0,top:10},10),false);
+  assert.equal(regionElevationIncludes({bottom:0,top:10,topInclusive:true},10),true);
+  assert.equal(regionElevationIncludes(undefined,-5),true);
+  const {car,move}=await moving({speed:10});
+  const high=terrainRegion("Overpass pothole",{kind:"obstacle"},[rect(160,420,30,20)]);
+  high.source.elevation={bottom:100,top:110,topInclusive:false};
+  const ground=terrainRegion("Ground scrap",{kind:"debris"},[rect(160,420,30,20)]);
+  ground.source.elevation={bottom:null,top:null,topInclusive:false};
+  const report=await move(1);
+  assert.doesNotMatch(report,/Overpass pothole/);
+  assert.match(report,/Ground scrap \(debris\): D1 hazard/);
+  assert.equal(car.system.handling,2);
+});
+
+test("Regions outside the token's scene level are left out",()=>{
+  const region=terrainRegion("Upper",{kind:"debris"},[rect(0,0,10,10)]);
+  const counter={toObject:()=>({elevation:0,level:"defaultLevel0000"})};
+  assert.equal(terrainRegionSources(scene,counter).length,1);
+  region.includedInLevel=level=>level==="upperLevel000000";
+  assert.equal(terrainRegionSources(scene,counter).length,0);
+});
+
+test("re-entering a concave water Region after a rubble stop is not applied early (PR #106 review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  // U-shaped water: the car starts in the lower arm, leaves it, meets rubble,
+  // then reaches the upper arm.
+  terrainRegion("Marsh",{kind:"water",depthFeet:1},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
+  terrainRegion("Heap",{kind:"rubble"},[rect(160,440,30,10)]);
+  const report=await move(1);
+  assert.doesNotMatch(report,/D2 hazard/);
+  assert.match(report,/Car, Marsh \(water\): left and re-entered during this move after starting in it; not applied/);
+  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.equal(car.system.handling,3);
+  const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});
+  assert.deepEqual(plan.steps,[{type:"note",id:"d",name:"d",kind:"ditch",code:"reentry"}]);
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{
