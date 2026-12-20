@@ -53,14 +53,14 @@ test("a remainder shorter than the minimum move is finished by one minimum move"
   const step=airborneMove(record,{kind:"straight",distance:0.5});
   const done=airborneMove(step,{kind:"straight",distance:0.25});
   assert.equal(done.flownInches,0.625);assert.equal(flightComplete(done),true);
-  assert.throws(()=>airborneMove(step,{kind:"straight",distance:0.5}),/Only 0.125" of flight remain/);
+  assert.throws(()=>airborneMove(step,{kind:"straight",distance:0.5}),/Only 0.125" of flight remain; one 0.25" move completes it/);
 });
 
 test("saved flight records are admitted only when complete",()=>{
   const record=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
   assert.equal(readAirborne(undefined),null);assert.equal(readAirborne(null),null);
   assert.equal(readAirborne(record),record);
-  for(const bad of [{},[],"jump",{...record,kind:"fall"},{...record,flownInches:3},{...record,speed:Number.NaN},{...record,takeoff:null},{...record,angle:50}]) {
+  for(const bad of [{},[],"jump",{...record,kind:"fall"},{...record,flownInches:3},{...record,speed:Number.NaN},{...record,takeoff:null},{...record,angle:50},{...record,speed:20},{...record,inches:0,flownInches:0},{...record,expectedLanding:{}},false,0,""]) {
     assert.throws(()=>readAirborne(bad),/flight record is unsupported/);
   }
 });
@@ -70,6 +70,7 @@ test("weapon fire from a vehicle in flight takes -2, including from an unreadabl
   assert.equal(airborneFireModifier({airborne:null}),0);
   assert.equal(airborneFireModifier({airborne:jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}})}),-2);
   assert.equal(airborneFireModifier({airborne:{kind:"unknown"}}),-2);
+  assert.equal(airborneFireModifier({airborne:false}),-2);
 });
 
 const moveSnapshot=local=>({speed:40,body:"midsize",phase:1,stamp:0,local:{spent:0,maneuvered:false,...local},geometry:{pose:{x:5,y:5,rotation:0},length:1,width:0.5,scale:100},conditions:{surface:"paved",weather:"dry",bank:"flat"}});
@@ -90,4 +91,11 @@ test("the sheet summarizes flight progress, completion and unreadable records",(
   assert.match(airborneSummary(record),/In flight: 0 of 2 inches flown, 2" remain\. Flight ends in turn 1, phase 2\./);
   assert.match(airborneSummary({...record,flownInches:2}),/Jump distance complete/);
   assert.match(airborneSummary({kind:"jump"}),/unsupported/);
+});
+
+test("a vehicle in flight passes over ground counters on its path",()=>{
+  const airborne=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
+  const parked={...moveSnapshot({airborne}),obstacles:[{name:"Parked car",pose:{x:5,y:4.25,rotation:0},length:1,width:0.5}]};
+  assert.equal(planVehicleMove(parked,{kind:"straight",distance:1}).airborne.flownInches,1);
+  assert.throws(()=>planVehicleMove({...parked,local:{spent:0,maneuvered:false}},{kind:"straight",distance:1}),/contacts Parked car/);
 });

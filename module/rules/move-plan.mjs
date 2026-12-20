@@ -34,6 +34,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const path=sweptPoses(geometry.pose,preview);
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
-  for(const other of obstacles)if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
+  // A counter in flight passes over ground counters; the GM adjudicates a
+  // landing on another counter with the collision tools.
+  if(!flight)for(const other of obstacles)if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
   return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

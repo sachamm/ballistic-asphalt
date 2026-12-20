@@ -196,11 +196,18 @@ Implementation policies (not settled source contracts):
   source states no exception for automatic fire. Dropped weapons have no
   to-hit roll and are unchanged.
 - Starting an encounter resets turn state, which clears a saved flight.
+- "Cannot decelerate" also covers passive slowing. While the record exists,
+  end-of-turn coasting and crash slowing are skipped, and a scheduled
+  deceleration waits until after the landing. The flight therefore keeps its
+  takeoff speed across a turn end.
+- Flight moves pass over other counters on the path. The GM uses the
+  collision tools for a landing on another counter.
 
 Known gaps, left for GM adjudication: road hazards and mines under the flight
 path still trigger, because the existing zone processing has no height. Crash
-movement during flight is not counted as flight distance. End-of-turn coasting
-deceleration still applies in flight. Personal weapons, grenades and
+movement during flight is not counted as flight distance. A collision that
+changes the speed of a vehicle in flight is not specially handled; at 0 mph
+the flight cannot be completed by movement. Personal weapons, grenades and
 pedestrian fire from an airborne vehicle do not get the −2. Jumps that end
 without ground still need the fall-impact decision above. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the

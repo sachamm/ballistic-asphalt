@@ -145,3 +145,18 @@ test("starting a new encounter clears any saved flight",async()=>{
   await command("end");await command("start");
   assert.equal(vehicleRecord.system.turnState.airborne,undefined);
 });
+
+test("a flight crossing the turn end keeps its takeoff speed without coasting",async()=>{
+  const {vehicleRecord,counter}=await car({speed:40});
+  // 40 mph moves 1" in phases 1, 2, 3 and 5.
+  for(const phase of [1,2,3]){assert.equal(saved.phase,phase);await command("move",vehicleRecord,straight(counter));await command("next");}
+  await command("next");assert.equal(saved.phase,5);
+  const record=await command("jumpTakeoff",vehicleRecord,{angle:30});
+  assert.match(record,/ending in turn 2, phase 1/);
+  await command("move",vehicleRecord,straight(counter));
+  // An empty power unit would otherwise coast the vehicle 5 mph slower.
+  vehicleRecord.system.power.value=0;
+  await command("next");assert.equal(saved.turn,2);assert.equal(saved.phase,1);
+  assert.equal(vehicleRecord.system.speed,40);
+  assert.match(await command("move",vehicleRecord,straight(counter)),/jump distance complete/);
+});

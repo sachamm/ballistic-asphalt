@@ -59,11 +59,13 @@ export function readAirborne(value) {
   if(typeof value!=="object"||Array.isArray(value)||value.kind!=="jump")throw invalid();
   try {
     finite(value.angle,"Takeoff ramp angle",{min:15,max:45});
-    finite(value.speed,"Takeoff speed",{min:20,max:300});
+    // A launch needs more than 20 mph (Classic p. 15).
+    if(!(finite(value.speed,"Takeoff speed",{min:20,max:300})>20))throw new RangeError("Takeoff speed");
     finite(value.feet,"Jump distance",{min:0});
-    finite(value.inches,"Jump distance",{min:0});
+    finite(value.inches,"Jump distance",{min:0.125});
     finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
     phaseStamp(value.takeoff??{});
+    if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
   } catch {
     throw invalid();
   }
@@ -82,10 +84,12 @@ export function airborneMove(record,{kind,distance}) {
   const remaining=airborneRemaining(record);
   if(remaining<=EPSILON)throw new Error("The jump distance is complete; the GM must resolve the landing before this vehicle moves again.");
   const finishing=remaining<MIN_MOVE-EPSILON&&distance<=MIN_MOVE+EPSILON;
-  if(distance>remaining+EPSILON&&!finishing)throw new Error(`Only ${remaining}" of flight remain; move that far, then the GM resolves the landing.`);
+  if(distance>remaining+EPSILON&&!finishing)throw new Error(remaining<MIN_MOVE-EPSILON
+    ?`Only ${remaining}" of flight remain; one ${MIN_MOVE}" move completes it, then the GM resolves the landing.`
+    :`Only ${remaining}" of flight remain; move that far, then the GM resolves the landing.`);
   return {...record,flownInches:round(Math.min(record.inches,record.flownInches+distance))};
 }
 
 // Weapon fire from a vehicle in flight. A present but unreadable record is
 // still treated as airborne, so a malformed record never removes the penalty.
-export const airborneFireModifier=local=>local?.airborne?AIRBORNE_RESTRICTIONS.fireModifier:0;
+export const airborneFireModifier=local=>local?.airborne!=null?AIRBORNE_RESTRICTIONS.fireModifier:0;
