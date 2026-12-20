@@ -63,7 +63,7 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {processTerrainRegions} from "./terrain-regions.mjs";
+import {planTerrainRegions,applyTerrainPlan} from "./terrain-regions.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -314,13 +314,16 @@ async function standOnOil(actor,state) {
 async function processZones(actor,token,path,state) {
   const geometry=tokenPose(token);
   const summaries=[];
+  // Terrain is planned first: road fields first touched after a terrain stop are reported, not applied.
+  const terrain=planTerrainRegions(actor,token,path,state,{tokenPose}),reach=terrain.reach;
   for(const zone of roadZones(token.parent,geometry.scale,state)) {
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)continue;
     const mine=["mine","improvedMine"].includes(zone.data.kind);
     const proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     const wheelContact=(poses,padding=0)=>actor.system.tires.some(tire=>!tire.missing&&zoneContact(poses.map(pose=>tirePoint(pose,tire.corner,geometry.length,geometry.width)),0,0,zone,padding));
-    const direct=mine?wheelContact(path):zoneContact(path,geometry.length,geometry.width,zone),adjacent=!direct&&proximity>0&&(mine?wheelContact(path,proximity):zoneContact(path,geometry.length,geometry.width,zone,proximity));
-    const current=mine?wheelContact([path.at(-1)],proximity):zoneContact([path.at(-1)],geometry.length,geometry.width,zone,proximity);
+    const direct=mine?wheelContact(reach):zoneContact(reach,geometry.length,geometry.width,zone),adjacent=!direct&&proximity>0&&(mine?wheelContact(reach,proximity):zoneContact(reach,geometry.length,geometry.width,zone,proximity));
+    if(terrain.stop&&!direct&&!adjacent&&(mine?wheelContact(path,proximity):zoneContact(path,geometry.length,geometry.width,zone,proximity))){summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: touched after ${terrain.stop.name}; not applied, GM applies it only if the vehicle got this far`);continue;}
+    const end=reach.at(-1),current=mine?wheelContact([end],proximity):zoneContact([end],geometry.length,geometry.width,zone,proximity);
     const checked=zone.data.checked??[];
     const contacts={...(zone.data.contacts??{})},prior=contacts[actor.uuid],stamp=phaseStamp(state);
     const repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
@@ -328,7 +331,7 @@ async function processZones(actor,token,path,state) {
       const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
       const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
       summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
-      const detonation=mine&&effect.consumed?(path.find(pose=>wheelContact([pose],direct?0:proximity))??path.at(-1)):null;
+      const detonation=mine&&effect.consumed?(reach.find(pose=>wheelContact([pose],direct?0:proximity))??reach.at(-1)):null;
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {
           const damaged=new Set();
@@ -359,7 +362,7 @@ async function processZones(actor,token,path,state) {
     if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
-  summaries.push(...await processTerrainRegions(actor,token,path,state,{tokenPose,roll,rollReport,updateTires,applyControl}));
+  summaries.push(...await applyTerrainPlan(actor,terrain,state,path,{roll,rollReport,updateTires,applyControl}));
   return summaries;
 }
 

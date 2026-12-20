@@ -7,7 +7,7 @@ import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,regionElevatio
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {configureTerrainRegion,terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -24,7 +24,7 @@ function terrainRegion(name,terrain,shapes) {
 }
 async function moving({speed=10,tires=4}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;
-  car.system.tires=Array.from({length:tires},(_,index)=>({label:`Tire ${index+1}`,corner:["front-left","front-right","back-left","back-right"][index],value:9,max:9}));
+  car.system.tires=Array.from({length:tires},(_,index)=>({label:`Tire ${index+1}`,corner:["front-left","front-right","rear-left","rear-right"][index],value:9,max:9}));
   const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
   return {car,counter,move:(distance=1)=>command("move",car,{kind:"straight",distance,tokenUuid:counter.uuid,phase:phaseKey(saved)})};
 }
@@ -92,6 +92,8 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   assert.deepEqual(fast.slice(-2).map(step=>step.code),["fixed-obstacle","after-stop"]);
   // A stop before debris leaves the debris unapplied and the phase marker unset.
   const blocked=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("heap","rubble",square(-0.25,7)),region("junk","debris",square(-0.25,5))]));
+  assert.equal(blocked.stop.id,"heap");assert.equal(blocked.stop.pose.y<8,true);
+  delete blocked.stop;
   assert.deepEqual(blocked,{steps:[{type:"note",id:"heap",name:"heap",kind:"rubble",code:"rubble-blocked"},{type:"note",id:"junk",name:"junk",kind:"debris",code:"after-stop",after:"heap"}],debrisTriggered:false});
   const deep=detectTerrainRegions(path,{length:1,width:0.5},[region("lake","water",square(-0.25,4),{depthFeet:2})]);
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
@@ -221,6 +223,44 @@ test("re-entering a concave water Region after a rubble stop is not applied earl
   assert.equal(car.system.handling,3);
   const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});
   assert.deepEqual(plan.steps,[{type:"note",id:"d",name:"d",kind:"ditch",code:"reentry"}]);
+});
+
+const field=(kind,y,height=10)=>roadDrawing({x:150,y,rotation:0,shape:{width:50,height},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[]}}}});
+
+test("road fields beyond a terrain stop are reported, not applied, and mines are not consumed (PR #106 review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
+  const spikes=field("spikes",405),mines=field("mine",400,15);
+  const report=await move(1);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle/);
+  assert.match(report,/Car, tire spikes: touched after Wall; not applied/);
+  assert.match(report,/Car, mines: touched after Wall; not applied/);
+  assert.doesNotMatch(report,/trigger|tire strike|detonated/);
+  assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);
+  assert.ok(scene.drawings.includes(mines));
+  assert.deepEqual(spikes.flags["ballistic-asphalt"].hazard.checked,[]);
+});
+
+test("a road field reached before the terrain stop still applies",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,405,30,10)]);
+  field("spikes",440);
+  const report=await move(1);
+  assert.match(report,/Car, tire spikes: direct contact; trigger 1d6 \[3\] = 3, tire strike/);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle/);
+  assert.doesNotMatch(report,/touched after/);
+  assert.ok(car.system.tires.some(tire=>tire.value<9));
+});
+
+test("after a terrain stop, oil under the saved final pose does not add to earlier terrain hazards",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,460,30,10)]);
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
+  field("oil",400,20);
+  const report=await move(1);
+  assert.match(report,/Car, oil: touched after Wall; not applied/);
+  assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling 0/);
+  assert.equal(car.system.handling,0);
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{

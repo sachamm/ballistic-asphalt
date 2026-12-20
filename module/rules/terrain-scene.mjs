@@ -3,6 +3,7 @@
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
+import {sweptPoses} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
@@ -88,7 +89,7 @@ const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall
 export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
   const mph=Math.abs(finite(speed,"Speed"));
-  let steps=[],debrisTriggered=false,halted=null;
+  let steps=[],debrisTriggered=false,halted=null,stopAt=null;
   const touched=contact=>contact.entered||contact.contactAfterStart;
   for(const contact of contacts) {
     const {id,kind,region={}}=contact,name=region.name||id,own=[];
@@ -123,9 +124,20 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     if(hitsDebris)debrisTriggered=true;
     steps.push(...own);
     const stop=own.find(step=>HALTS.has(step.code));
-    if(stop)halted=stop.name;
+    if(stop){halted=stop.name;stopAt={id,name,index:contact.firstContactIndex,pose:contact.firstContactPose};}
   }
   // Debris is hit once per phase: a later debris hit settles a re-entry question.
   if(debrisTriggered)steps=steps.filter(step=>step.code!=="debris-reentry");
-  return {steps,debrisTriggered};
+  return {steps,debrisTriggered,stop:stopAt};
+}
+
+// The part of a movement path up to a terrain stop, using the same 0.05 in
+// sampling as detectTerrainRegions (whose fractional firstContactIndex counts
+// those samples) and hazards.zoneContact. Road fields are checked against this
+// prefix so nothing beyond an unresolved stop is applied.
+export function pathBeforeStop(path,stop,step=0.05) {
+  if(!stop)return path;
+  const samples=[path[0]];
+  for(let index=1;index<path.length;index++)samples.push(...sweptPoses(path[index-1],path[index],step).slice(1));
+  return [...samples.slice(0,Math.floor(stop.index)+1),stop.pose];
 }

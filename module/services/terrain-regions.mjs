@@ -2,7 +2,8 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes,pathBeforeStop} from "../rules/terrain-scene.mjs";
+import {conditionDifficulty} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -38,15 +39,25 @@ function noteText(step) {
   }
 }
 
-export async function processTerrainRegions(actor,token,path,state,{tokenPose,roll,rollReport,updateTires,applyControl}) {
-  if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return [];
+// Read-only first pass: the terrain plan and the part of the path before its
+// first stop (`reach`). processZones checks road fields against `reach` and
+// applies nothing until both passes are known.
+export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
+  const none={reports:[],plan:null,reach:path,stop:null};
+  if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
-  if(!regions.length)return reports;
+  if(!regions.length)return {...none,reports};
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
   const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
+  return {reports,plan,phase,stop:plan.stop,reach:pathBeforeStop(path,plan.stop)};
+}
+
+export async function applyTerrainPlan(actor,planned,state,path,{roll,rollReport,updateTires,applyControl}) {
+  const {plan,phase}=planned,reports=[...planned.reports];
+  if(!plan)return reports;
   if(plan.debrisTriggered)await actor.update({"system.turnState.terrainDebrisPhase":phase});
   const heading=path.at(-1).rotation;
   for(const step of plan.steps) {
@@ -65,7 +76,10 @@ export async function processTerrainRegions(actor,token,path,state,{tokenPose,ro
       reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
       if(damaged)reports.push(...await updateTires(actor,tires,state,heading));
     } else if(step.type==="hazard") {
-      reports.push(`${label}: D${step.difficulty} hazard; ${await applyControl(actor,step.difficulty,2,state,heading)}`);
+      // After a stop the saved token pose is past the stop, so its oil must not
+      // add to the hazard; keep only the road-condition modifier.
+      const control=planned.stop?await applyControl(actor,step.difficulty+conditionDifficulty(actor.system.conditions),2,state,heading,{road:false}):await applyControl(actor,step.difficulty,2,state,heading);
+      reports.push(`${label}: D${step.difficulty} hazard; ${control}`);
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }
   return reports;

@@ -212,7 +212,9 @@ Regions in the order they are touched:
 
 Rubble, fixed obstacles, a drowned-out vehicle and any ditch result other than
 a plain crossing stop the automation. Regions touched after that point are
-listed but not applied. The GM applies them only if the vehicle got that far.
+listed but not applied. The same applies to system road fields (mines, spikes,
+oil, smoke, paint) first touched after that point; mines there are not set off.
+The GM applies them only if the vehicle got that far.
 Tagging a Region with an unsupported shape is refused. A Region whose
 elevation range or scene levels exclude the vehicle's token is skipped. Leaving
 and re-entering water or a ditch the vehicle started in is reported for the GM.

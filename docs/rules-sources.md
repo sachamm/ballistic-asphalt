@@ -65,7 +65,11 @@ following are automated from the same Classic pp. 22–24 text:
 
 Once a contact stops or redirects the vehicle (rubble, fixed obstacle, drowning
 out, or any ditch result other than a crossing), later contacts in that move are
-listed for the GM and not applied. Regions are skipped when their saved elevation
+listed for the GM and not applied. Terrain is planned before Drawing-based road
+fields in `processZones`; fields first touched after the stop (on the same
+0.05 in sampling) are reported and left unchanged, and the stop pose stands in
+for the final pose when checking field occupancy and oil under terrain hazards.
+Regions are skipped when their saved elevation
 range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
 levels exclude the token's saved elevation and level. Re-entering water or a
 ditch the vehicle started in is reported, because detection times such Regions
