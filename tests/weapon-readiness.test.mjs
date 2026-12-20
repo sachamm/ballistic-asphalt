@@ -27,6 +27,7 @@ test("each weapon-level refusal states its reason and what would make fire legal
     [gun({automatic:true}),/fires automatically/,/Stop auto/],
     [gun({durability:{value:0,max:3}}),/destroyed/,/Repair or replace/],
     [gun({ammunition:{value:0,max:10}}),/empty/,/loaded magazine/],
+    [gun({disposable:true,ammunition:{value:0,max:1}}),/empty/,/Replace the spent launcher/],
     [gun({lastFired:"enc:3"}),/already fired this turn/,/next turn/],
     [gun({rocketPod:true,rockets:6,durability:{value:0,max:6}}),/no live rockets/,/^$/],
   ];
@@ -40,6 +41,7 @@ test("each weapon-level refusal states its reason and what would make fire legal
 test("a weapon that fired in an earlier turn or encounter is ready again",()=>{
   assert.equal(blocked(gun({lastFired:"enc:2"})),null);
   assert.equal(blocked(gun({lastFired:"old:3"})),null);
+  assert.equal(blocked(gun({onSidecar:true}),{car:vehicle({design:{body:"heavy",sidecar:true},sidecar:{attached:true}})}),null,"attached sidecar weapons fire");
 });
 
 test("beam weapons explain missing power units and missing charge",()=>{
@@ -112,7 +114,9 @@ test("the fire service and the explanations share one turn key",()=>{
 
 test("every service-owned refusal the sheet explains is still raised by the fire and auto commands",()=>{
   const service=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
-  const fire=service.slice(service.indexOf("async function fireWeapon("),service.indexOf("async function fireAutomaticShot("));
+  const start=service.indexOf("async function fireWeapon("),end=service.indexOf("async function fireAutomaticShot(");
+  assert.ok(start>=0&&end>start,"fireWeapon is located");
+  const fire=service.slice(start,end);
   for(const reason of ["Fire hand weapons from their character's personal loadout.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","Use the grenade launcher firing action to launch mixed grenade rounds.","Vehicular weapons on a detached sidecar cannot be fired.","This weapon fires automatically at its scheduled time.","This pod has no live rockets; replace it.","This maneuver prevents aimed fire until the vehicle stops.","The crash prevents aimed fire this turn."])
     assert.ok(fire.includes(reason),`fireWeapon no longer raises: ${reason}`);
   for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data)","spendShot("])assert.ok(fire.includes(call),call);

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- During an encounter, explain under a vehicle weapon's Fire weapon or Start
+- During an encounter, explain beside a vehicle weapon's Fire weapon or Start
   auto button why the command would be refused and what would make it legal,
   and link that sentence to the button for screen readers. Cap system windows
   at the viewport height and scroll their content instead of clipping it.

@@ -34,7 +34,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   try{
     // The selected gunner's own once-per-turn limit is checked when firing.
     spendShot({ammunition:energy?Math.floor(vehicle.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});
-  }catch(error){return blocker(error.message,shotRemedy(error.message,energy));}
+  }catch(error){return blocker(error.message,shotRemedy(error.message,data,energy));}
   if(DROPPED_KINDS.includes(data.kind))return null;
   const local=vehicle.turnState??{};
   if(local.specialAimBlocked&&vehicle.speed!==0)return blocker("This maneuver prevents aimed fire until the vehicle stops.","Bring the vehicle to a stop to resume aimed fire.");
@@ -42,9 +42,9 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   return null;
 }
 
-function shotRemedy(message,energy) {
+function shotRemedy(message,data,energy) {
   if(/destroyed/.test(message))return "Repair or replace it between encounters.";
-  if(/empty/.test(message))return energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.";
+  if(/empty/.test(message))return energy?"The power unit needs enough charge for one shot.":data.disposable?"Replace the spent launcher between encounters.":"Select a loaded magazine, or reload between encounters.";
   if(/already fired/.test(message))return "Each weapon fires once per turn. It can fire again next turn.";
   return "";
 }
