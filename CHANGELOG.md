@@ -13,6 +13,10 @@
   armor, never with bumper spikes, destroyed with the front armor. A new
   "Small tree" hazard control resolves a D2/D3 small tree, which a working blade
   clears without a control roll.
+- Keep disabled, focused, invalid and error states distinguishable in Windows
+  High Contrast (forced colors) mode, give practice and review errors an opaque
+  surface with checked contrast, and keep system windows within the viewport at
+  high browser zoom.
 - Add front and rear bumper spikes: five armor points of the vehicle's material
   in cost and weight, one set per end on an armored facing, never with a
   reinforced ram face. Spikes at the contact facing add their own die to the
