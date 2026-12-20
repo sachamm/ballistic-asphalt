@@ -64,7 +64,7 @@ test("a complete shop needs no search; a partial shop finds the part at or below
   assert.equal(portableShopReport(null),"");
 });
 
-async function shopRepair({cases=[],kit=null,search=null,payload={}}={}) {
+async function shopRepair({cases=[],kit=null,search=null,payload={},operation="repair",target=null}={}) {
   const p=driver("Field mechanic"),a=vehicle("Shop car",p);p.system.mechanic=1;game.actors.push(p,a);
   const weapon=await gun(a);weapon.system.durability.value=2;a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
   if(cases.length)await a.createEmbeddedDocuments("Item",cases.map(value=>({name:"Field workshop case",...withDp(value)})));
@@ -74,7 +74,7 @@ async function shopRepair({cases=[],kit=null,search=null,payload={}}={}) {
     if(this.formula==="2d6"){this.total=10;this.dice=[{results:[{result:5,active:true},{result:5,active:true}]}];}
     if(this.formula==="1d100"){this.total=search;this.dice=[{results:[{result:search,active:true}]}];}
     return this;}};
-  const run=()=>command("service",a,{operation:"repair",target:weapon.id,person:p.id,tools:"portable",...payload});
+  const run=()=>command("service",a,{operation,target:target??weapon.id,person:p.id,tools:"portable",...payload});
   return {a,weapon,formulas,run};
 }
 
@@ -96,18 +96,28 @@ for(const [die,found]of [[75,true],[76,false]])test(`a three-case shop with sear
   assert.equal(entry.tools,found?"portable":"basic");assert.equal(entry.total,found?11:10);
 });
 
-test("without its part, a mechanic with no carried kit works with improvised tools",async()=>{
-  const {a,run}=await shopRepair({cases:[2],search:90});
+for(const [kit,tools,total]of [[null,"improvised",8],["miniTools","mini",9]])test(`without its part, a mechanic carrying ${kit??"no kit"} works with ${tools} tools`,async()=>{
+  const {a,run}=await shopRepair({cases:[2],kit,search:90});
   await run();const entry=a.system.service.log[0];
-  assert.equal(entry.tools,"improvised");assert.equal(entry.total,8);assert.equal(entry.portableShop.available,false);
+  assert.equal(entry.tools,tools);assert.equal(entry.total,total);assert.equal(entry.portableShop.available,false);
 });
 
-test("a vehicle with no working case refuses the shop before rolling or writing, and payload search results are ignored",async()=>{
+test("inventory service work runs the same part search and reports it",async()=>{
+  const {a,formulas,run}=await shopRepair({cases:[2,2],search:40,operation:"salvageTire",target:"tire:0"});
+  const report=await run();const entry=a.system.service.log[0];
+  assert.equal(entry.operation,"salvageTire");assert.deepEqual(formulas.filter(formula=>["1d100","2d6"].includes(formula)),["1d100","2d6"]);
+  assert.deepEqual(entry.portableShop,{intact:2,chance:50,die:40,available:true});assert.equal(entry.tools,"portable");
+  assert.match(report,/portable shop 2\/4 cases, 1d100 40 against 50: part found/);
+});
+
+test("a vehicle with no working case refuses the shop before rolling or writing",async()=>{
   const {a,weapon,formulas,run}=await shopRepair({cases:[0,0]});
   await assert.rejects(run(),/no working portable shop case/);
   assert.deepEqual(a.system.service.log,[]);assert.equal(a.system.service.minutes,0);assert.equal(weapon.system.durability.value,2);
   assert.deepEqual(formulas,[]);
-  // A client-supplied search outcome cannot replace the server's own roll.
+});
+
+test("a client-supplied search outcome cannot replace the GM client's own roll",async()=>{
   const second=await shopRepair({cases:[2,2],search:99,payload:{portableShop:{intact:4,chance:100,die:null,available:true}}});
   await second.run();
   assert.deepEqual(second.a.system.service.log[0].portableShop,{intact:2,chance:50,die:99,available:false});
