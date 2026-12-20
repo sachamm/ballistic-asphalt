@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Connects the collision command to counter geometry. Classic pp. 18-21: every
+// collision is one of four types, the defender settles border cases, and later
+// phases in which the same vehicles remain in contact are not new collisions.
+import { obbContact, classifyCollision } from "./collision-geometry.mjs";
+import { FACINGS } from "./construction.mjs";
+import { choice } from "./validation.mjs";
+
+export const AUTOMATIC = "auto";
+export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
+// Bounds a saved list that is pruned at each phase end.
+const MAX_CONTACTS = 64;
+
+/**
+ * Classify two counters ({pose,length,width}, tabletop inches) from their
+ * saved positions and signed speeds. Returns null when the counters do not
+ * touch, so callers can fall back to explicit GM selection.
+ */
+export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0 } = {}) {
+  if (!obbContact(first, second).contact) return null;
+  const result = classifyCollision(first, second, { speedA, speedB });
+  return { type: result.type, faceA: result.faceA, faceB: result.faceB, rammer: result.rammer, opposite: result.opposite };
+}
+
+const automatic = value => value === AUTOMATIC;
+
+/**
+ * Combine the GM's collision selection with counter geometry. An explicit
+ * value always wins: the GM records the defender's choice on a border case.
+ * "auto" takes the geometric value. Omitted facings keep the legacy "front"
+ * default; an omitted sideswipe direction follows geometry when available.
+ */
+export function selectCollision({ type, sideA, sideB, opposite } = {}, geometry = null) {
+  const derived = [];
+  const take = (field, value, fallback, values, name) => {
+    if (automatic(value)) {
+      if (!geometry) throw new Error("Counter geometry cannot classify this contact. Select the collision type and facings explicitly.");
+      derived.push(field);
+      return geometry[fallback];
+    }
+    return choice(value, values, name);
+  };
+  const selected = {
+    type: take("type", type, "type", COLLISION_TYPES, "collision type"),
+    sideA: take("sideA", sideA ?? "front", "faceA", FACINGS, "First collision facing"),
+    sideB: take("sideB", sideB ?? "front", "faceB", FACINGS, "Second collision facing")
+  };
+  if (opposite === undefined || opposite === null || automatic(opposite)) {
+    if (geometry) { selected.opposite = geometry.opposite; derived.push("opposite"); }
+    else if (automatic(opposite)) throw new Error("Counter geometry cannot establish the sideswipe direction. Select it explicitly.");
+    else selected.opposite = false;
+  } else if (typeof opposite === "boolean") selected.opposite = opposite;
+  else throw new RangeError("Sideswipe direction must be true, false or automatic.");
+  // collisionResult treats the first vehicle as V1 (the rammer) in Rear-End
+  // and T-Bone collisions. A geometric type cannot silently swap those roles.
+  const reversed = derived.includes("type") && ["rear-end", "t-bone"].includes(selected.type) && geometry.rammer === "B";
+  const differences = geometry ? [["type", "type"], ["sideA", "faceA"], ["sideB", "faceB"]]
+    .filter(([field, key]) => !derived.includes(field) && selected[field] !== geometry[key])
+    .map(([field, key]) => ({ field, selected: selected[field], geometry: geometry[key] })) : [];
+  return { ...selected, derived, differences, reversed };
+}
+
+export const contactKey = (a, b) => [a, b].sort().join("|");
+
+/** Validate the saved list. A malformed record stops mutation for GM review. */
+export function readContacts(records) {
+  if (records === undefined || records === null) return [];
+  if (!Array.isArray(records)) throw new Error("Invalid saved collision contact list; GM review is required.");
+  for (const record of records) {
+    const valid = record && typeof record === "object" && typeof record.key === "string"
+      && Array.isArray(record.actors) && record.actors.length === 2 && record.actors.every(value => typeof value === "string")
+      && Array.isArray(record.tokens) && record.tokens.length === 2 && record.tokens.every(value => typeof value === "string")
+      && record.key === contactKey(...record.actors)
+      && Number.isInteger(record.turn) && Number.isInteger(record.phase);
+    if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
+  }
+  return records.map(record => ({ ...record, actors: [...record.actors], tokens: [...record.tokens] }));
+}
+
+export function findContact(records, a, b) {
+  const key = contactKey(a, b);
+  return readContacts(records).find(record => record.key === key) ?? null;
+}
+
+/** Replace any record for the same pair with the newly resolved collision. */
+export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
+  const entry = { key: contactKey(...actors), actors: [...actors], tokens: [...tokens], scene, turn, phase };
+  readContacts([entry]);
+  const kept = readContacts(records).filter(record => record.key !== entry.key);
+  return [...kept, entry].slice(-MAX_CONTACTS);
+}
+
+/** Keep only records whose counters still touch, as reported by the caller. */
+export async function pruneContacts(records, stillTouching) {
+  const kept = [];
+  for (const record of readContacts(records)) if (await stillTouching(record)) kept.push(record);
+  return kept;
+}

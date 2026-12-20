@@ -10,6 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -829,6 +830,7 @@ async function advancePhase(user,payload) {
       if(token)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
+  await settleContacts(state);
   await saveEncounter(state);
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
@@ -1474,13 +1476,18 @@ async function collide(actor,payload,state,user) {
   const sourceRecords=new Set(ruleDocuments(actor).map(document=>document.uuid));
   if(ruleDocuments(target.actor).some(document=>sourceRecords.has(document.uuid)))throw new Error("Collision participants share crew or equipment records. Resolve that assignment before rolling or applying damage.");
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
-  if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
-  const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
+  if(!countersTouch(sourceShape,targetShape))throw new Error("Position the counters at actual contact before resolving a collision.");
+  // Classic p. 20: later phases of the same contact are not new collisions.
+  const prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
+  if(prior&&payload.newCollision!==true)throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. Mark it as a new impact only if the GM judges that they struck again.`);
+  const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
+  const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
+  if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle in this ${selected.type} collision. Resolve it from ${target.actor.name}'s record, or select the type explicitly.`);
   // Retain the existing configuration admission even when its design weight
   // is superseded by a recorded departure mass.
   const designA=designFor(actor),designB=designFor(target.actor);
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
-  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
+  const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const result=collisionResult({...input,damageRoll:damage.total});
@@ -1491,7 +1498,7 @@ async function collide(actor,payload,state,user) {
     preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:payload.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],damageA:result.damageA,damageB:result.damageB};
+      error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],damageA:result.damageA,damageB:result.damageB};
       error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
@@ -1503,7 +1510,24 @@ async function collide(actor,payload,state,user) {
   await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
   await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
-  return `${payload.type}: ${result.speed} mph impact; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
+  const latest=encounter();
+  latest.collisionContacts=recordContact(latest.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
+  await saveEncounter(latest);
+  const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
+  const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
+  const geometryReport=geometry?` Counter geometry: ${geometry.type}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>`${entry.field} (${entry.selected}; geometry ${entry.geometry})`).join(", ")}.`:""}`:"";
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
+}
+const countersTouch=(first,second)=>overlaps(counterCorners(first.pose,first.length,first.width),counterCorners(second.pose,second.length,second.width));
+// Drop recorded contacts whose counters have separated or left the scene, so
+// a later meeting of the same vehicles is resolved as a new collision.
+async function settleContacts(state) {
+  if(!state.collisionContacts)return;
+  state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
+    const [first,second]=await Promise.all(record.tokens.map(uuid=>fromUuid(uuid)));
+    if(!first||!second||first.parent?.id!==second.parent?.id)return false;
+    try{return countersTouch(tokenPose(first),tokenPose(second));}catch{return false;}
+  });
 }
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeEffect}={}) {

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts} from "../module/rules/collision-contact.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+
+// Tabletop inches: A drives north into B's right side; B faces east.
+const rammer={pose:{x:4.25,y:5,rotation:0},length:1,width:0.5};
+const struck={pose:{x:4.25,y:4.3,rotation:90},length:1,width:0.5};
+
+test("touching counters yield the geometric type, physical facings and rammer",()=>{
+  assert.deepEqual(counterCollisionGeometry(rammer,struck,{speedA:40,speedB:20}),{type:"t-bone",faceA:"front",faceB:"right",rammer:"A",opposite:false});
+  assert.equal(counterCollisionGeometry(rammer,{...struck,pose:{...struck.pose,y:2}}),null);
+});
+
+test("explicit GM choices win, automatic fields take geometry, and differences are reported",()=>{
+  const geometry=counterCollisionGeometry(rammer,struck,{speedA:40,speedB:20});
+  const automatic=selectCollision({type:"auto",sideA:"auto",sideB:"auto"},geometry);
+  assert.deepEqual({type:automatic.type,sideA:automatic.sideA,sideB:automatic.sideB,opposite:automatic.opposite,reversed:automatic.reversed},{type:"t-bone",sideA:"front",sideB:"right",opposite:false,reversed:false});
+  assert.deepEqual(automatic.derived,["type","sideA","sideB","opposite"]);assert.deepEqual(automatic.differences,[]);
+  // The defender's border choice is entered explicitly and is kept.
+  const chosen=selectCollision({type:"rear-end",sideA:"front",sideB:"rear",opposite:false},geometry);
+  assert.equal(chosen.type,"rear-end");assert.deepEqual(chosen.derived,[]);
+  assert.deepEqual(chosen.differences,[{field:"type",selected:"rear-end",geometry:"t-bone"},{field:"sideB",selected:"rear",geometry:"right"}]);
+  // Omitted facings keep the legacy front default.
+  assert.equal(selectCollision({type:"head-on"},null).sideA,"front");assert.equal(selectCollision({type:"head-on"},null).opposite,false);
+});
+
+test("automatic selection rejects missing geometry, invalid values and reversed ramming roles",()=>{
+  assert.throws(()=>selectCollision({type:"auto"},null),/cannot classify/);
+  assert.throws(()=>selectCollision({type:"head-on",opposite:"auto"},null),/sideswipe direction/);
+  assert.throws(()=>selectCollision({type:"glancing"},null),/collision type/);
+  assert.throws(()=>selectCollision({type:"head-on",sideB:"bonnet"},null),/Second collision facing/);
+  assert.throws(()=>selectCollision({type:"head-on",opposite:"yes"},null),/must be true, false/);
+  const geometry=counterCollisionGeometry(struck,rammer,{speedA:20,speedB:40});
+  assert.equal(geometry.rammer,"B");
+  assert.equal(selectCollision({type:"auto",sideA:"auto",sideB:"auto"},geometry).reversed,true);
+  assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front"},geometry).reversed,false);
+});
+
+test("opposite-direction sideswipes take their direction from travel headings unless entered",()=>{
+  const left={pose:{x:0,y:0,rotation:0},length:1,width:0.5},right={pose:{x:0.49,y:0,rotation:180},length:1,width:0.5};
+  const geometry=counterCollisionGeometry(left,right,{speedA:30,speedB:30});
+  assert.equal(geometry.type,"sideswipe");assert.equal(geometry.opposite,true);
+  assert.equal(selectCollision({type:"sideswipe"},geometry).opposite,true);
+  assert.equal(selectCollision({type:"sideswipe",opposite:false},geometry).opposite,false);
+});
+
+test("contact records are order-invariant, replace their pair, validate and prune",async()=>{
+  assert.equal(contactKey("b","a"),contactKey("a","b"));
+  let records=recordContact([],{actors:["a","b"],tokens:["ta","tb"],scene:"s",turn:1,phase:2});
+  records=recordContact(records,{actors:["c","a"],tokens:["tc","ta"],turn:1,phase:2});
+  records=recordContact(records,{actors:["b","a"],tokens:["tb","ta"],turn:1,phase:3});
+  assert.equal(records.length,2);assert.equal(findContact(records,"a","b").phase,3);assert.equal(findContact(records,"b","c"),null);
+  assert.deepEqual((await pruneContacts(records,async record=>record.actors.includes("c"))).map(record=>record.key),[contactKey("a","c")]);
+  assert.deepEqual(readContacts(undefined),[]);
+  assert.throws(()=>readContacts({}),/contact list/);
+  assert.throws(()=>readContacts([{key:"x",actors:["a","b"],tokens:["t","u"],turn:1,phase:1}]),/contact record/);
+  assert.throws(()=>recordContact([],{actors:["a","b"],tokens:["t"],turn:1,phase:1}),/contact record/);
+});
+
+beforeEach(resetGameplay);
+// 100 px per tabletop inch in the fixture scene; token x/y are top-left.
+async function tbone() {
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("Rammer",p),b=vehicle("Crossing car",q);game.actors.push(p,q,a,b);
+  const source=token(a,400,450,0),target=token(b,400,380,90);canvas.scene=scene;await command("start");
+  a.system.speed=40;b.system.speed=20;a.system.handling=6;b.system.handling=6;
+  return {a,b,source,target,payload:{tokenUuid:source.uuid,targetUuid:target.uuid}};
+}
+
+test("an automatic collision applies the geometric type and facings and records the contact",async()=>{
+  const {a,b,source,target,payload}=await tbone(),frontA=a.system.armor.front.value,rightB=b.system.armor.right.value,frontB=b.system.armor.front.value;
+  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.match(report,/^t-bone: 40 mph impact on facings front\/right/);assert.match(report,/Taken from geometry: type, sideA, sideB\./);
+  assert.ok(a.system.armor.front.value<frontA);assert.ok(b.system.armor.right.value<rightB);assert.equal(b.system.armor.front.value,frontB);
+  assert.equal(b.system.speed,20,"a T-Bone does not change the struck vehicle's speed");
+  assert.equal(saved.collisionContacts.length,1);assert.deepEqual(saved.collisionContacts[0].tokens,[source.uuid,target.uuid]);
+});
+
+test("continued contact is not a new collision unless the GM marks a new impact",async()=>{
+  const {a,b,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  const armor=JSON.stringify([a.system.armor,b.system.armor]),speeds=[a.system.speed,b.system.speed];
+  let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
+  try {
+    await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/remained in contact since their collision in turn 1, phase 1/);
+    await assert.rejects(command("collision",b,{tokenUuid:payload.targetUuid,targetUuid:payload.tokenUuid,type:"t-bone",sideA:"right",sideB:"front"}),/not a new collision/);
+    assert.equal(dice,0);assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);assert.deepEqual([a.system.speed,b.system.speed],speeds);
+  } finally {globalThis.Roll=Previous;}
+  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto",newCollision:true});
+  assert.match(report,/^t-bone:/);assert.equal(saved.collisionContacts.length,1);
+});
+
+test("phase end forgets separated contacts and keeps touching ones",async()=>{
+  const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"t-bone",sideA:"front",sideB:"right"});
+  for(const car of [a,b])car.system.speed=0;
+  await command("next");assert.equal(saved.collisionContacts.length,1,"still touching");
+  target.y=100;await command("next");assert.deepEqual(saved.collisionContacts,[]);
+  target.y=380;a.system.speed=40;b.system.speed=20;
+  assert.match(await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),/^t-bone:/);
+});
+
+test("a geometric ram by the target must be resolved from the rammer's record",async()=>{
+  const {a,b,source,target}=await tbone(),before=JSON.stringify([a.system,b.system]);
+  await assert.rejects(command("collision",b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"auto",sideA:"auto",sideB:"auto"}),/shows Rammer as the ramming vehicle/);
+  assert.equal(JSON.stringify([a.system,b.system]),before);assert.equal(saved.collisionContacts,undefined);
+});

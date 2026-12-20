@@ -159,6 +159,14 @@ other vehicle. A collision labeled head-on can still involve another body face.
 A ramplate helps only when its installed front face participates; a packed spare
 does not help.
 
+**From counter contact** is the default for the type and both facings. It reads
+them from the saved token positions. Resolve the collision from the ramming
+vehicle's sheet, with the struck vehicle targeted. Choose a type or facing to
+override the geometry, for example when the defender picks a border case. The
+chat report lists every field where your choice and the geometry differ. A
+vehicle pair that stays in contact is not hit again in later phases. Tick **New
+impact during recorded contact** only when you judge that they struck again.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected
