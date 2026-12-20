@@ -65,6 +65,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "decoyRamplate",
   "bumperSpikes",
   "brushcutter",
+  "portableShopCase",
   "cycleBlades",
   "bodyBlades",
   "fakeBlades"

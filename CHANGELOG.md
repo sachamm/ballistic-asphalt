@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
+  with 2 DP each. The +1 portable-workshop repair option now needs a working
+  case on the serviced vehicle. With cases missing or destroyed, a 1d100 part
+  search (25% per working case) decides each attempt, and a missing part leaves
+  the mechanic with the tools they carry.
 - Add body blades for cars and trikes, priced as three plastic armor points of
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation
