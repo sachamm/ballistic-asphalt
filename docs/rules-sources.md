@@ -1035,8 +1035,9 @@ During an encounter a crew member other than a passenger operates the light
 against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
 range, stationary, speed, target-size (cycle/trike and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
-the operator's own impairment and paint, any searchlight blinding the
-operator's own vehicle, posture and an explicit extra modifier. The darkness
+a paint coating on the operator's vehicle, the operator's own impairment and
+paint, any searchlight blinding the operator's own vehicle, posture and an
+explicit extra modifier. The darkness
 entry is left out, as p. 59 directs. Aiming computers and sustained fire are
 left out because they belong to weapons. A natural 2 misses. A total of 3 or
 more tracks the target. On a blinding attempt (vehicles only), 6 or more also
@@ -1068,10 +1069,11 @@ consistent with its exemption from personal impairment. A destroyed or packed
 light stops having any effect at once.
 
 Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
-checks like a turret. With more than one light on the target, the request
-must name which one. At phase end the hit reduces the light's DP. Page 59 does
-not route excess damage, so it is reported and not applied (an interpretation
-to confirm). Hand weapons cannot target a light yet.
+checks like a turret. The sheet's target searchlight number counts the
+target's installed lights in item order, and the chosen one must be working.
+A light on a detached sidecar can't be operated or targeted and has no effect.
+At phase end the hit reduces the light's DP. Page 59 does not route excess
+damage, so it is reported and not applied (an interpretation to confirm). Hand weapons cannot target a light yet.
 
 Not implemented:
 

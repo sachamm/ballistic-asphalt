@@ -7,7 +7,8 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,SEARCHLIGHT_REQUIRED} from "../module/rules/searchlights.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,scene} from "./support/gameplay-fixture.mjs";
+import {targetSearchlight} from "../module/services/searchlights.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const light=(preset="searchlight",extra={})=>({type:"component",system:{...structuredClone(PRESETS[preset].system),location:"equipment",...extra}});
@@ -147,4 +148,43 @@ test("a vehicle's searchlight can be shot at -3 and takes the damage itself at p
   const front=b.system.armor.front.value;
   await command("next");
   assert.equal(lamp.system.durability.value,2);assert.equal(b.system.armor.front.value,front);
+});
+
+test("blinding through smoke is refused before any roll, while tracking still rolls with the smoke penalty",async()=>{
+  const {p,a,target,lamp}=await duel();
+  roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
+  await assert.rejects(command("operateSearchlight",a,{itemId:lamp.id,mode:"blind",person:p.id,targetUuid:target.uuid}),/cannot blind through smoke/);
+  assert.deepEqual(formulas,[]);assert.deepEqual(lamp.system.searchlightState??{},{});
+  assert.match(await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/"visibility":-\d/);
+  assert.deepEqual(formulas,["2d6"]);
+});
+
+test("a painted vehicle and the sheet's extra modifier both reach the operator roll",async()=>{
+  const {p,a,target,lamp}=await duel();
+  a.system.turnState={...a.system.turnState,phase:`${saved.id}:1:1`,paintedUntil:1};
+  const report=await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid,modifier:-1});
+  assert.match(report,/"other":-3/);
+});
+
+test("hand weapons also lose the darkness penalty against a lit target",async()=>{
+  const {p,a,target,lamp}=await duel();
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,300,400,0);
+  await command("end");await command("setupPersonal",walker,{preset:"heavyPistol"});const pistol=walker.items.at(-1);canvas.scene=scene;await command("start");
+  await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid});
+  assert.match(await command("personalAttack",walker,{itemId:pistol.id,targetUuid:target.uuid,modifier:10}),/"visibility":0/);
+});
+
+test("searchlight targets are chosen by installed position, and detached sidecar lights are excluded",()=>{
+  const item=(id,extra={})=>({id,system:{...light().system,...extra}});
+  const actor=(items,attached=true)=>({system:{design:{sidecar:true},sidecar:{attached}},items:{contents:items}});
+  const lights=[item("one",{durability:{value:0,max:1}}),item("two"),item("three")];
+  assert.throws(()=>targetSearchlight(actor(lights)),/Choose which searchlight/);
+  assert.equal(targetSearchlight(actor(lights),{index:1}).id,"two");
+  assert.equal(targetSearchlight(actor(lights),{id:"three"}).id,"three");
+  assert.throws(()=>targetSearchlight(actor(lights),{index:0}),/not a working/);
+  assert.throws(()=>targetSearchlight(actor(lights),{index:3}),/searchlight number/);
+  const side=[item("side",{onSidecar:true}),item("main")];
+  assert.equal(targetSearchlight(actor(side,false)).id,"main");
+  assert.throws(()=>targetSearchlight(actor([item("side",{onSidecar:true})],false)),/no working/);
 });

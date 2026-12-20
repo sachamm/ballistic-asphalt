@@ -14,9 +14,14 @@ import {finite,choice} from "../rules/validation.mjs";
 const turnOf=state=>`${state.id}:${state.turn}`;
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 
-// Every searchlight on a participating vehicle, working or not; the rules filter.
+// A light on a detached sidecar has left its vehicle and does nothing there.
+const mounted=(actor,item)=>!item.system.onSidecar||Boolean(actor.system.design?.sidecar&&actor.system.sidecar?.attached);
+// Installed lights on the vehicle, in item order: the sheet's target numbering.
+const installedLights=actor=>actor.items.contents.filter(item=>item.system.kind===SEARCHLIGHT_KIND&&item.system.location!=="cargo"&&mounted(actor,item));
+
+// Every mounted searchlight on a participating vehicle; the rules filter working ones.
 export function encounterLights(state) {
-  return (state.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(actor=>actor?.type==="vehicle").flatMap(actor=>actor.items.contents.filter(item=>item.system.kind===SEARCHLIGHT_KIND));
+  return (state.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(actor=>actor?.type==="vehicle").flatMap(installedLights);
 }
 
 // Read-side visibility for an attack: `night` is the firer's own night entry
@@ -27,11 +32,17 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
   return {...searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic}),tracked:effects.tracked};
 }
 
-// The light chosen as an attack's target part: the named one, or the only one.
-export function targetSearchlight(actor,id) {
-  const lights=actor.items.contents.filter(item=>workingSearchlight(item));
-  const light=id?lights.find(item=>item.id===id):lights.length===1?lights[0]:null;
-  if(!light)throw new Error(lights.length>1&&!id?"Choose which searchlight to target.":"The target has no working installed searchlight.");
+// The light chosen as an attack's target part: by item ID, by its 0-based
+// position among the vehicle's installed lights, or the only working one.
+export function targetSearchlight(actor,{id,index}={}) {
+  const lights=installedLights(actor),working=lights.filter(item=>workingSearchlight(item));
+  if(!working.length)throw new Error("The target has no working installed searchlight.");
+  let light;
+  if(id)light=lights.find(item=>item.id===id);
+  else if(index!==undefined&&index!==null)light=lights[finite(index,"Target searchlight number",{min:0,max:lights.length-1,integer:true})];
+  else if(working.length===1)light=working[0];
+  else throw new Error("Choose which searchlight to target.");
+  if(!light||!workingSearchlight(light))throw new Error("The chosen searchlight is not a working installed light.");
   return light;
 }
 
@@ -44,16 +55,18 @@ export async function damageSearchlight(actor,hit) {
   return `${actor.name}: ${light.name} took ${result.absorbed} of ${hit.amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
 }
 
-const sameRecord=(stored,record)=>Boolean(stored)&&Object.entries(record).every(([key,value])=>stored[key]===value);
+const sameRecord=(stored,record)=>Boolean(stored)&&Object.keys(stored).length===Object.keys(record).length&&Object.entries(record).every(([key,value])=>stored[key]===value);
+const errorText=error=>error?.message??String(error);
 
 export async function operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll}) {
+  if(actor?.type!=="vehicle")throw new Error("Operate a searchlight from its vehicle.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const light=actor.items.get(payload.itemId);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("Choose an installed searchlight.");
   if(light.system.location==="cargo")throw new Error("Install this searchlight before using it.");
   if(!workingSearchlight(light))throw new Error("This searchlight is destroyed.");
-  if(light.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Equipment on a detached sidecar cannot be operated.");
+  if(!mounted(actor,light))throw new Error("Equipment on a detached sidecar cannot be operated.");
   const mode=choice(payload.mode,["track","blind"],"searchlight use");
   if(state.nightCombat!==true)throw new Error("Searchlights have no effect in daylight; enable night combat first.");
   const turn=turnOf(state);
@@ -79,6 +92,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const zones=roadZones(source.parent,scale);
   const shapes=kinds=>zones.filter(zone=>kinds.includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const obscured=cloudDistance(first,second,shapes(["smoke","paint","burningOil"])),smoke=cloudDistance(first,second,shapes(["smoke"]));
+  // Reject before rolling; searchlightAttempt repeats the check.
+  if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
@@ -87,7 +102,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
   const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-Math.ceil(obscured/0.5)+ownBlinding;
-  const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)});
+  const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)});
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
   const targetName=target.name??target.actor.name;
@@ -101,8 +116,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const outcome=attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;
   const summary=`${actor.name}, ${light.name} (${mode==="blind"?"blinding":"tracking"}) → ${targetName}: 2d6 ${dice}, total ${attempt.total} vs ${attempt.required}: ${attempt.success?"success":"miss"}; modifiers ${JSON.stringify(attempt.modifiers)}`;
   if(!sameRecord(stored,record)) {
-    const reason=failure?`the update failed (${failure.message})`:result===undefined?"the update was cancelled":"the saved record differs from this roll";
+    const reason=failure?`the update failed (${errorText(failure)})`:result===undefined?"the update was cancelled":"the saved record differs from this roll";
     throw new Error(`${summary}; not recorded because ${reason}. Review the searchlight record before continuing.`);
   }
-  return `${summary}; ${outcome}.${failure?` The update reported an error after saving (${failure.message}); the saved record matches this roll.`:""}`;
+  return `${summary}; ${outcome}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved record matches this roll.`:""}`;
 }

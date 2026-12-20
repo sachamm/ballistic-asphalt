@@ -1334,7 +1334,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   // Turrets and searchlights are separate target parts, not an armor facing.
   const partTarget=["turret","searchlight"].includes(payload.targetType);
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
-  const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,payload.searchlightId):null;
+  const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   if(targetingSidecar) {
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
