@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherRounds,planPersonalLauncherLoad,planPersonalLauncherShot} from "../module/rules/personal-grenade-launcher.mjs";
+import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
+import {saved,scene,driver,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+const empty=()=>structuredClone(PERSONAL_PRESETS.grenadeLauncher.system);
+const loaded=rounds=>({...empty(),ammunition:{value:rounds.length,max:5},grenadeRounds:[...rounds]});
+
+test("the hand-held launcher preset carries the p. 47 values and is sold empty",()=>{
+  const preset=PERSONAL_PRESETS.grenadeLauncher;
+  assert.equal(preset.type,"weapon");assert.equal(preset.system.kind,"personalGrenadeLauncher");
+  assert.equal(preset.system.ge,2);assert.equal(preset.system.toHit,7);assert.equal(preset.system.cost,300);
+  assert.deepEqual(preset.system.ammunition,{value:0,max:PERSONAL_LAUNCHER_CAPACITY});assert.deepEqual(preset.system.grenadeRounds,[]);
+  assert.equal(personalLoadedPrice(preset),300);assert.equal(personalLoad([preset]),2);
+  assert.throws(()=>personalClip("grenadeLauncher"),/does not use ammunition clips/);
+});
+
+test("launcher loading keeps exact order, enforces five rounds and charges only added grenades",()=>{
+  const setup=planPersonalLauncherLoad(empty(),{rounds:["smoke","fragmentation:impact"]});
+  assert.deepEqual(setup.nextRounds,["smoke","fragmentation:impact"]);assert.equal(setup.ammunition.value,2);assert.equal(setup.addedCost,0);
+  const paid=planPersonalLauncherLoad(loaded(setup.nextRounds),{rounds:["thermal","paint:impact"],paid:true,mode:"replace"});
+  assert.deepEqual(paid.nextRounds,["smoke","fragmentation:impact","thermal","paint:impact"]);assert.equal(paid.addedCost,100+20+50);
+  assert.throws(()=>planPersonalLauncherLoad(loaded(paid.nextRounds),{rounds:["smoke","smoke"],paid:true}),/5-round capacity/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:Array(6).fill("smoke")}),/at most 5/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["concussion"]}),/grenade payload/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[]}),/at least one/);
+  assert.throws(()=>personalLauncherRounds({...empty(),ammunition:{value:1,max:5}}),/exact grenade load order/);
+  assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single five-round load/);
+});
+
+test("launcher shots pop the first round, use hand-weapon range modifiers and reach twenty inches",()=>{
+  const data=loaded(["smoke:impact","thermal"]),origin={x:0,y:0};
+  const near=planPersonalLauncherShot(data,{origin,target:{x:0,y:0.5},skill:1});
+  assert.equal(near.round,"smoke");assert.equal(near.fuse,"impact");assert.deepEqual(near.remainingRounds,["thermal"]);assert.equal(near.ammunition.value,1);
+  assert.deepEqual(near.modifiers,{range:4,skill:1,visibility:0,other:0});
+  const far=planPersonalLauncherShot(loaded(["thermal"]),{origin,target:{x:0,y:20},delay:3});
+  assert.equal(far.modifiers.range,-5);assert.equal(far.delay,3);assert.equal(far.fuse,"timer");
+  assert.throws(()=>planPersonalLauncherShot(loaded(["thermal"]),{origin,target:{x:0,y:20.5}}),/twenty|20 inches/);
+  assert.throws(()=>planPersonalLauncherShot(loaded(["thermal"]),{origin,target:{x:0,y:2},delay:6}),/delay/);
+  assert.throws(()=>planPersonalLauncherShot(data,{origin,target:{x:0,y:2},fuse:"timer"}),/impact fuse/);
+  assert.throws(()=>planPersonalLauncherShot(empty(),{origin,target:{x:0,y:2}}),/empty/);
+});
+
+async function grenadier({funds=0}={}) {
+  const p=driver("Launcher grenadier");p.system.campaign={funds,log:[]};p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"grenadeLauncher"});return {p,item:p.items.at(-1)};
+}
+
+test("an on-foot character loads, fires in order and resolves each grenade after a five-phase flight",async()=>{
+  const {p,item}=await grenadier({funds:200});
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke:impact"]});
+  const report=await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint:impact"],paid:true});
+  assert.match(report,/\[smoke:impact, paint:impact\] \(\$70 paid\)/);assert.equal(p.system.campaign.funds,130);
+  assert.deepEqual(p.system.campaign.log.at(-1),{kind:"personalAmmunition",name:item.name,rounds:["paint:impact"],amount:-70});
+  await assert.rejects(command("refillPersonal",p,{itemId:item.id}),/loading action/);
+  await command("start");
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/between encounters/);
+  await assert.rejects(command("personalAttack",p,{itemId:item.id,targetUuid:scene.tokens.contents[0].uuid}),/supported personal weapon/);
+  const shot=await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});
+  assert.match(shot,/launched smoke grenade \(to hit 7, landing roll in five phases; impact fuse\)/);
+  assert.deepEqual(item.system.grenadeRounds,["paint:impact"]);assert.equal(item.system.ammunition.value,1);
+  const grenade=saved.grenades[0];assert.equal(grenade.required,7);assert.equal(grenade.placed,false);assert.equal(grenade.actor,p.uuid);
+  assert.deepEqual(grenade.origin,{x:0.375,y:4.625});assert.equal(grenade.modifiers.range,0);
+  assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/firing action/);assert.equal(item.system.ammunition.value,1);
+  await phases(5);
+  assert.equal(saved.grenades.length,0);assert.equal(saved.grenadeHistory.at(-1).type,"smoke");
+  assert.ok(scene.drawings.some(drawing=>drawing.flags["ballistic-asphalt"].hazard.kind==="smoke"));
+});
+
+test("launcher purchases and firing reject unsafe or unsupported states without spending",async()=>{
+  const {p,item}=await grenadier({funds:10});
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/Insufficient campaign funds; these grenades cost \$100/);
+  assert.equal(item.system.ammunition.value,0);assert.equal(p.system.campaign.funds,10);
+  await command("start");
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/empty/);
+  assert.equal(p.system.lastFired,"");
+  await command("end");
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"]});
+  await command("start");
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:30}),/twenty|20 inches/);
+  assert.equal(item.system.ammunition.value,1);
+  p.system.onFoot=false;
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot/);
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);
+});
+
+test("a failed funds write restores the launcher load so a retry charges and loads once",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const update=p.update.bind(p);let fail=true;
+  p.update=async changes=>{if(fail&&"system.campaign.funds" in changes){fail=false;throw new Error("funds write failed");}return update(changes);};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true}),/funds write failed/);
+  assert.equal(item.system.ammunition.value,0);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(p.system.campaign.funds,100);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true});
+  assert.equal(item.system.ammunition.value,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.campaign.funds,60);
+});
+
+test("a failed encounter write restores the round, launcher and firing action so a retry fires once",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"]});
+  await command("start");
+  const set=game.settings.set.bind(game.settings);let fail=true;
+  game.settings.set=async(...args)=>{if(fail&&args[1]==="encounter"&&args[2]?.grenades?.length){fail=false;throw new Error("encounter write failed");}return set(...args);};
+  try {
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/encounter write failed/);
+    assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.ammunition.value,2);assert.equal(item.system.lastFired,"");
+    assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+    await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});
+    assert.deepEqual(item.system.grenadeRounds,["paint"]);assert.equal(saved.grenades.length,1);assert.equal(saved.grenades[0].type,"smoke");
+  } finally {game.settings.set=set;}
+});
+
+test("the sheet validates launcher target, modifier and timer inputs as one grenade input group",async()=>{
+  const {attackNumberKeys,attackNumberGroup}=await import("../module/sheets/attack-inputs.mjs");
+  assert.deepEqual(attackNumberGroup("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
+  assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
+});

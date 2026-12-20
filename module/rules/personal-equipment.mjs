@@ -9,7 +9,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 export function personalClip(profile,type="standard") {
   const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
-  if(weapon.type!=="weapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
+  if(weapon.type!=="weapon"||weapon.system.kind!=="personalWeapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
   choice(type,["standard","extended"],"clip type");
   if(type==="extended"&&!EXTENDED_CLIPS.includes(profile))throw new Error("This weapon has no extended clip in the selected profile.");

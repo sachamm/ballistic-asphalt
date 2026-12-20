@@ -2058,6 +2058,40 @@ payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenad
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.
 
+## Hand-held grenade launcher
+
+The Classic (2014) p. 47 hand-weapon table supplies the personal launcher row:
+2 GE, to hit 7, $300 and five shots, with damage and per-shot cost set by grenade
+type and a pointer to the grenade rules on pp. 34-36. Those pages say launched
+grenades activate when fired, take one second (five phases) to land and make
+their to-hit roll on landing; p. 34 caps other hand weapons at 20 inches and
+applies the ordinary vehicular-weapon modifiers with Handgunner skill.
+
+`grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
+$300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
+payload list, per-type costs and `:impact` surcharge, and keeps one ordered
+five-round load whose count must match the saved rounds. Setup loading may
+replace or append. A purchase always appends and debits campaign funds for the
+added rounds only. Loading happens between encounters. The p. 47 row gives no
+spare magazine and Classic gives no field-reload time for this weapon, so neither
+is offered, and the clip, refill and ordinary firearm actions reject it.
+
+`module/services/personal-grenade-launcher.mjs` fires the next round from an
+on-foot participant. It uses the throw's on-foot guards and carry limit, the
+shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
+four inches), Handgunner skill with the wound penalty, and the throw's vision and
+cloud penalties. The record goes into the existing grenade lifecycle with
+`required: 7`. Following the vehicle launcher, the timer delay is chosen when
+the grenade is fired, and impact-fused rounds detonate on landing. There is no
+adjacent placement. Each write that fails after an earlier one restores the
+earlier documents, so a retry does not lose or duplicate a round or a charge.
+
+Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
+hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
+to transfer), status payloads (#19), and live Foundry verification.
+`tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
+sheet input grouping and failed-write recovery.
+
 ## Mine pedestrian bursts and multi-person area sweeps
 
 Classic (2014), pp. 28 and 32, governs mine pedestrian bursts and area-effect
