@@ -137,6 +137,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
 - [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
   interactions with buildings and other destructible scene objects.
+  Flechette blasts now reach exposed cycle riders (#18); explosive/thermal/
+  white-phosphorus rider exposure, open-top crews, status/foam payloads (#19)
+  and building/destructible scene wiring remain.
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,

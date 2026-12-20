@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import test from "node:test";
+import assert from "node:assert/strict";
+import {CYCLE_RIDER_BLAST_PAYLOADS, cycleRiderBlastPlan} from "../module/rules/grenade-interactions.mjs";
+import {resolveGrenades} from "../module/services/grenades.mjs";
+
+const RIDERS = ["Actor.a", "Actor.b"];
+
+test("flechette blasts plan full personal damage for every exposed cycle rider within two inches", () => {
+  assert.deepEqual(CYCLE_RIDER_BLAST_PAYLOADS, ["needles"]);
+  assert.deepEqual(cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 2, riders: RIDERS, roll: 5}), {
+    status: "resolved",
+    payload: "needles",
+    damage: 5,
+    hits: [{rider: "Actor.a", damage: 5}, {rider: "Actor.b", damage: 5}],
+    roll: 5
+  });
+  const beyond = cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 2.01, riders: RIDERS, roll: 5});
+  assert.deepEqual(beyond.hits, []);
+  const covered = cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 0.5, covered: true, riders: RIDERS, roll: 6});
+  assert.deepEqual(covered.hits, []);
+  assert.deepEqual(cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 1, riders: RIDERS}), {
+    status: "needs-roll",
+    payload: "needles",
+    formula: "1d6"
+  });
+});
+
+test("payloads whose text names only pedestrians, gated status payloads and non-cycles queue no rider hits", () => {
+  for (const payload of ["fragmentation", "thermal", "smokeFire", "concussion", "flash", "irritant", "foam", "smoke", "paint", "inert"]) {
+    const plan = cycleRiderBlastPlan({payload, family: "cycle", distance: 0, riders: RIDERS, roll: 6});
+    assert.equal(plan.status, "resolved", payload);
+    assert.deepEqual(plan.hits, [], payload);
+  }
+  for (const family of ["car", "trike"]) {
+    assert.deepEqual(cycleRiderBlastPlan({payload: "needles", family, distance: 0, riders: RIDERS, roll: 6}).hits, []);
+  }
+  assert.deepEqual(cycleRiderBlastPlan({payload: "needles", family: "cycle", distance: 0, riders: [], roll: 6}).hits, []);
+});
+
+test("rider blast plans validate every input before returning", () => {
+  const base = {payload: "needles", family: "cycle", distance: 1, riders: RIDERS, roll: 3};
+  assert.throws(() => cycleRiderBlastPlan({...base, payload: "nuke"}), /grenade payload/);
+  assert.throws(() => cycleRiderBlastPlan({...base, family: "boat"}), /vehicle family/);
+  assert.throws(() => cycleRiderBlastPlan({...base, distance: -1}), /Cycle distance/);
+  assert.throws(() => cycleRiderBlastPlan({...base, covered: "yes"}), /cover flag/);
+  assert.throws(() => cycleRiderBlastPlan({...base, riders: "Actor.a"}), /array/);
+  assert.throws(() => cycleRiderBlastPlan({...base, riders: ["Actor.a", "Actor.a"]}), /more than once/);
+  assert.throws(() => cycleRiderBlastPlan({...base, riders: [""]}), /non-empty/);
+  assert.throws(() => cycleRiderBlastPlan({...base, roll: 7}), RangeError);
+  // Validation does not depend on whether the payload could reach riders.
+  assert.throws(() => cycleRiderBlastPlan({...base, payload: "fragmentation", roll: 0}), RangeError);
+});
+
+// ---- Service fixtures -------------------------------------------------------
+
+const SCALE = 300; // grid size 100 px per 5 ft => 300 px per inch
+
+function person(id, system) {
+  return {id, uuid: `Actor.${id}`, name: id, type: "driver", system: {onFoot: false, seatedVehicle: "", ...system}};
+}
+
+function cycleActor(uuid, extra = {}) {
+  return {
+    uuid,
+    name: "Cycle",
+    type: "vehicle",
+    system: {
+      design: {body: "cycleMedium"},
+      crew: [
+        {actorId: "seated", role: "driver"},
+        {actorId: "unseated", role: "gunner"},
+        {actorId: "walker", role: "gunner"},
+        {actorId: "elsewhere", role: "gunner"},
+        {actorId: "sidecar", role: "passenger"}
+      ],
+      sidecar: {attached: true, passengerId: "sidecar"},
+      tires: [],
+      ...extra
+    }
+  };
+}
+
+function token(uuid, actor, {x, y, length = 0.5, width = 0.25, actorLink = true}) {
+  return {uuid, actor, actorLink, rotation: 0, shape: {pose: {x, y, rotation: 0}, length, width, scale: SCALE}};
+}
+
+function setup({payload = "needles", tokens, walls = [], createDrawing = async () => [], roll = 4}) {
+  const people = [
+    person("seated", {seatedVehicle: "Actor.cycle"}),
+    person("unseated"),
+    person("walker", {onFoot: true, pedestrian: {encounter: "e1"}}),
+    person("elsewhere", {seatedVehicle: "Actor.otherCar"}),
+    person("sidecar", {seatedVehicle: "Actor.cycle"})
+  ];
+  const scene = {
+    id: "s1",
+    grid: {size: 100, distance: 5},
+    width: 0,
+    height: 0,
+    walls: {contents: walls},
+    tokens: {contents: tokens},
+    drawings: [],
+    async createEmbeddedDocuments(type, data) {
+      const created = await createDrawing(type, data);
+      scene.drawings.push(...data);
+      return created;
+    }
+  };
+  globalThis.game = {
+    scenes: {get: id => (id === scene.id ? scene : undefined)},
+    actors: {get: id => people.find(entry => entry.id === id)}
+  };
+  const grenade = {
+    id: "g1",
+    actor: "Actor.thrower",
+    scene: "s1",
+    type: payload,
+    fuse: "impact",
+    status: "landed",
+    landsAt: 0,
+    detonatesAt: 0,
+    origin: {x: 0, y: 5},
+    position: {x: 5, y: 5}
+  };
+  const state = {id: "e1", active: true, turn: 2, phase: 1, participants: [], pending: [], grenades: [grenade]};
+  const deps = {tokenPose: entry => entry.shape, roll: async () => ({total: roll, dice: [roll]})};
+  return {scene, state, deps, grenade};
+}
+
+test("a flechette blast queues personal damage for seated and linked-unseated cycle riders only", async () => {
+  const cycle = cycleActor("Actor.cycle");
+  const {state, deps} = setup({tokens: [token("Scene.s1.Token.c", cycle, {x: 6, y: 5})]});
+  const reports = await resolveGrenades(state, deps);
+  assert.deepEqual(state.pending.map(hit => [hit.actorUuid, hit.amount, hit.personalBurst, hit.rider]), [
+    ["Actor.seated", 4, true, "Actor.cycle"],
+    ["Actor.unseated", 4, true, "Actor.cycle"]
+  ]);
+  assert.equal(state.grenades.length, 0);
+  assert.equal(state.grenadeHistory.length, 1);
+  assert.match(reports[0], /seated \(exposed rider, Cycle\): 4 personal damage queued/);
+});
+
+test("an unlinked copy of the cycle token never re-exposes the linked crew", async () => {
+  const linked = cycleActor("Actor.cycle");
+  const synthetic = cycleActor("Scene.s1.Token.u.Actor.cycle");
+  const {state, deps} = setup({tokens: [
+    token("Scene.s1.Token.u", synthetic, {x: 5, y: 6, actorLink: false}),
+    token("Scene.s1.Token.c", linked, {x: 6, y: 5})
+  ]});
+  await resolveGrenades(state, deps);
+  assert.deepEqual(state.pending.map(hit => hit.actorUuid), ["Actor.seated", "Actor.unseated"]);
+  assert.ok(state.pending.every(hit => hit.rider === "Actor.cycle"));
+
+  const alone = setup({tokens: [token("Scene.s1.Token.u", synthetic, {x: 5, y: 6, actorLink: false})]});
+  await resolveGrenades(alone.state, alone.deps);
+  assert.deepEqual(alone.state.pending, []);
+});
+
+test("intact walls shield riders and the two-inch reach is measured to the cycle counter", async () => {
+  const wall = {id: "w1", move: 20, c: [5.5 * SCALE, 0, 5.5 * SCALE, 10 * SCALE]};
+  const shielded = setup({tokens: [token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 6, y: 5})], walls: [wall]});
+  const reports = await resolveGrenades(shielded.state, shielded.deps);
+  assert.deepEqual(shielded.state.pending, []);
+  assert.match(reports[0], /no exposed targets/);
+
+  // Counter edge exactly 2 inches away (centre 2.125 inches, quarter-inch wide).
+  const edge = setup({tokens: [token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 7.125, y: 5})]});
+  await resolveGrenades(edge.state, edge.deps);
+  assert.equal(edge.state.pending.length, 2);
+  const outside = setup({tokens: [token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 7.2, y: 5})]});
+  await resolveGrenades(outside.state, outside.deps);
+  assert.deepEqual(outside.state.pending, []);
+});
+
+test("explosive grenades still damage the cycle itself but are not extended to its riders", async () => {
+  const {state, deps} = setup({payload: "fragmentation", tokens: [token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 5.3, y: 5})]});
+  await resolveGrenades(state, deps);
+  assert.equal(state.pending.length, 1);
+  assert.equal(state.pending[0].actorUuid, "Actor.cycle");
+  assert.equal(state.pending[0].burst, true);
+  assert.equal(state.pending[0].personalBurst, undefined);
+});
+
+test("a failure while planning one blast queues nothing and keeps the grenade for retry", async () => {
+  const pedestrian = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
+  const broken = token("Scene.s1.Token.x", cycleActor("Actor.cycle"), {x: 6, y: 5});
+  const {state, deps} = setup({tokens: [token("Scene.s1.Token.p", pedestrian, {x: 5.5, y: 5}), broken]});
+  const tokenPose = deps.tokenPose;
+  deps.tokenPose = entry => {
+    if (entry === broken) throw new Error("pose unavailable");
+    return tokenPose(entry);
+  };
+  await assert.rejects(resolveGrenades(state, deps), /pose unavailable/);
+  assert.deepEqual(state.pending, []);
+  assert.equal(state.grenades.length, 1);
+  assert.equal(state.grenadeHistory, undefined);
+});
+
+test("a failed cloud write queues no blast hits, and the retry queues each hit exactly once", async () => {
+  const pedestrian = {...person("ped", {onFoot: true}), uuid: "Actor.ped"};
+  let fail = true;
+  const {state, deps, scene, grenade} = setup({
+    payload: "smokeFire",
+    tokens: [token("Scene.s1.Token.p", pedestrian, {x: 5.25, y: 5})],
+    createDrawing: async () => {
+      if (fail) throw new Error("drawing rejected");
+      return [];
+    }
+  });
+  await assert.rejects(resolveGrenades(state, deps), /drawing rejected/);
+  assert.deepEqual(state.pending, []);
+  assert.equal(grenade.blastRoll, undefined);
+  assert.equal(state.grenades.length, 1);
+  assert.equal(scene.drawings.length, 0);
+
+  fail = false;
+  await resolveGrenades(state, deps);
+  assert.deepEqual(state.pending.map(hit => [hit.actorUuid, hit.amount]), [["Actor.ped", 4]]);
+  assert.equal(grenade.blastRoll, 4);
+  assert.equal(scene.drawings.length, 1);
+  assert.equal(state.grenades.length, 0);
+});

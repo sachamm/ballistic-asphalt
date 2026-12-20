@@ -209,6 +209,36 @@ integration, or world writes (respecting the #19 admission gate):
   lose cover (`"open"`) at 0 DP. Scene geometry, damage allocation, interior
   trapping/rubble clocks, and Foundry document persistence remain open.
 
+## Flechette grenade blasts against exposed cycle riders
+
+`cycleRiderBlastPlan` (`module/rules/grenade-interactions.mjs`) and the grenade
+blast service (`module/services/grenades.mjs`) apply the selected `classic-2014`
+PDF (SHA-256 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`)
+as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
+
+- Classic p. 36 gives the flechette grenade 1d damage to pedestrians *and exposed
+  cyclists* in a 2-inch burst radius, with no damage to vehicle components. A
+  saved `needles` blast now queues the same personal-burst damage for each rider
+  of a cycle whose counter lies within 2 inches of the blast point.
+- Classic p. 26 says every part of a cycle is exposed, and p. 52 places cycle
+  armour only front and back. The cycle's own armour therefore does not shield
+  its riders. Classic p. 28's pedestrian cover rule (an intact wall or vehicle
+  between the blast and the target) does, using the same scene-obstacle test as
+  for pedestrians.
+- Riders are the cycle's crew records, excluding the sidecar passenger (a sidecar
+  carries armour in all six locations, p. 52), anyone represented on foot, and anyone
+  seated in a different vehicle. An unlinked token copy reaches only people
+  seated in exactly that synthetic vehicle, so linked crew are never hit twice.
+- Classic p. 36's explosive grenade and the white-phosphorus grenade, and p. 28's
+  general burst effect, name pedestrians only. Fragmentation, thermal and
+  smoke/fire blasts are therefore **not** extended to riders. That remains a
+  source gap, as does open-top crew exposure, which the selected source does not
+  define. Concussion also names exposed cyclists, but it stays gated by #19.
+- Each blast's hits are planned in full before any is queued. A cloud-producing
+  blast queues its hits only after its Drawing has been created. A failed write
+  or a planning error therefore leaves the grenade pending without queueing any
+  damage, so a retry cannot duplicate hits.
+
 ## Selected existing vehicle-component values
 
 The [bounded component contract](vehicle-component-values-contract.md) and frozen

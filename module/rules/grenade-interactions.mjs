@@ -481,3 +481,63 @@ export function destructibleObjectGrenadeDamage({
     roll: actualRoll
   };
 }
+
+// Classic 2014 p. 36 names "exposed cyclists" as victims of the flechette
+// (needles) blast; the explosive, thermal and white-phosphorus profiles name
+// pedestrians only, so they are deliberately not extended to riders here.
+// Concussion also names exposed cyclists but stays gated by issue #19.
+export const CYCLE_RIDER_BLAST_PAYLOADS = Object.freeze(["needles"]);
+const VEHICLE_FAMILIES = Object.freeze(["car", "cycle", "trike"]);
+
+function validateRiderIds(value) {
+  if (!Array.isArray(value)) throw new RangeError("Cycle riders must be an array of actor UUIDs.");
+  const seen = new Set();
+  for (const id of value) {
+    if (typeof id !== "string" || !id) throw new RangeError("Each cycle rider must be a non-empty actor UUID.");
+    if (seen.has(id)) throw new RangeError(`Cycle rider ${id} is listed more than once.`);
+    seen.add(id);
+  }
+  return [...value];
+}
+
+// Plans the personal damage one blast deals to the riders of one cycle.
+// `distance` is measured from the blast point to the cycle counter and
+// `covered` reports an intact wall or vehicle between them (Classic p. 28).
+// All inputs are validated before any result is returned, so callers can
+// collect every plan before queueing a single hit.
+export function cycleRiderBlastPlan({
+  payload,
+  family,
+  distance,
+  covered = false,
+  riders = [],
+  roll = null
+} = {}) {
+  choice(payload, GRENADE_INTERACTION_PAYLOADS, "grenade payload");
+  choice(family, VEHICLE_FAMILIES, "vehicle family");
+  finite(distance, "Cycle distance", {min: 0});
+  validateBoolean(covered, "cycle cover flag");
+  const riderIds = validateRiderIds(riders);
+  const actualRoll = roll == null ? null : die(roll);
+
+  if (family !== "cycle" || !CYCLE_RIDER_BLAST_PAYLOADS.includes(payload) || riderIds.length === 0) {
+    return {status: "resolved", payload, damage: 0, hits: [], roll: null};
+  }
+  const effect = exposedRiderGrenadeEffect({
+    payload,
+    riderKind: "cycle",
+    distance,
+    cover: covered ? "solid" : "open",
+    roll: actualRoll
+  });
+  if (effect.status === "needs-roll") {
+    return {status: "needs-roll", payload, formula: effect.formula};
+  }
+  return {
+    status: "resolved",
+    payload,
+    damage: effect.damage,
+    hits: effect.damage > 0 ? riderIds.map(rider => ({rider, damage: effect.damage})) : [],
+    roll: effect.roll
+  };
+}
