@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add body blades for cars and trikes, priced as three plastic armor points of
+  the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
+  in a square beside the counter, and a roll destroys them. Add $20 imitation
+  blades with no effect.
 - Add front and rear bumper spikes: five armor points of the vehicle's material
   in cost and weight, one set per end on an armored facing, never with a
   reinforced ram face. Spikes at the contact facing add their own die to the

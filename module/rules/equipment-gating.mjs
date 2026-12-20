@@ -64,7 +64,9 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "ramplate",
   "decoyRamplate",
   "bumperSpikes",
-  "cycleBlades"
+  "cycleBlades",
+  "bodyBlades",
+  "fakeBlades"
 ]);
 
 function classifyPreset(presetId, preset) {

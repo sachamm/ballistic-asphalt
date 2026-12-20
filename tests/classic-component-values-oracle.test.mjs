@@ -20,7 +20,7 @@ test("selected source fixture covers all existing component IDs without declarin
   assert.equal(oracle.frames.length,3);assert.equal(oracle.aerodynamics.length,5);
   assert.equal(oracle.ramplates.length,5);assert.equal(oracle.guards.length,10);
   assert.equal(oracle.guards.filter(row=>row.overweight).length,3);
-  const selected=[...oracle.listed.map(row=>row.id),"rollCage","spoiler","airdam","ramplate","decoyRamplate","bumperSpikesFront","bumperSpikesRear","wheelguard"].sort();
+  const selected=[...oracle.listed.map(row=>row.id),"rollCage","spoiler","airdam","ramplate","decoyRamplate","bumperSpikesFront","bumperSpikesRear","bodyBlades","fakeBlades","wheelguard"].sort();
   assert.deepEqual(Object.entries(PRESETS).filter(([,item])=>item.type==="component").map(([id])=>id).sort(),selected);
   for(const row of oracle.listed)assert(!("durability" in row.fields));
 });

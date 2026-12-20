@@ -56,6 +56,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add car/trike body blades priced as three plastic armor points, with the
+  adjacent-pass strike, roll destruction and $20 imitation blades.
 - [x] Add front/rear bumper spikes priced as five armor points, with a separate
   collision die at the contact facing and facing-armor destruction.
 - [x] Add decoy ram faces priced as five front armor points, with no collision
