@@ -142,21 +142,36 @@ function sameValue(left,right) {
   return keys.length===Object.keys(right).length&&keys.every(key=>sameValue(left[key],right[key]));
 }
 
+
 // Foundry resolves update() without applying it when a hook cancels the change,
-// and a hook may also strip individual fields. Compare every written field with
-// both its intended and its previous value. Nothing changed means the step can
-// be retried. Any mixture is reported as uncertain, never as safe to repeat.
+// and a hook or wrapper may also drop or alter individual fields. The intended
+// paths and values are copied before the write and the copy is not handed to
+// update(), so nothing done to the submitted object can change what is checked.
+// Every field is then compared with both its intended and its previous value:
+// all intended means saved (an error raised afterwards is reported, not treated
+// as a failure); none changed means the step can be retried; any mixture is
+// reported as uncertain, never as safe to repeat.
 export class PartialArmorWrite extends Error {}
 async function confirmedUpdate(actor,update,{unsaved,partial}) {
-  const previous=Object.fromEntries(Object.keys(update).map(path=>[path,foundry.utils.deepClone(readPath(actor,path))]));
-  let result,failure;
-  try {result=await actor.update(update);} catch(error) {failure=error;}
-  const paths=Object.keys(update);
-  if(!failure&&result&&paths.every(path=>sameValue(readPath(actor,path),update[path])))return;
+  const intended=Object.entries(update).map(([path,value])=>[path,foundry.utils.deepClone(value)]);
+  const previous=new Map(intended.map(([path])=>[path,foundry.utils.deepClone(readPath(actor,path))]));
+  let failure;
+  try {await actor.update(Object.fromEntries(intended.map(([path,value])=>[path,foundry.utils.deepClone(value)])));} catch(error) {failure=error;}
   const reason=failure?` (${failure.message})`:"";
-  if(paths.every(path=>sameValue(readPath(actor,path),previous[path])))throw new Error(`${unsaved}${reason}`);
-  const changed=paths.filter(path=>!sameValue(readPath(actor,path),previous[path])).map(path=>path.replace(/^system\./,""));
+  if(intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
+  if(intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
+  const changed=intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,""));
   throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's service funds, paid armor stock and armor before doing anything else; do not repeat this step until the record is corrected.`);
+}
+
+// Describes a paid stock entry from a fresh read of the vehicle, so no message
+// claims the armor is still waiting unless the saved entry is unchanged.
+function stockStatus(actor,stockId,expected) {
+  const saved=(actor.system.service?.armorStock??[]).find(entry=>entry.stockId===stockId);
+  if(saved&&sameValue(saved,expected))return `The paid armor (${saved.remainingPoints} points) stays in stock for a later installation.`;
+  return saved
+    ?"The paid armor stock entry has changed since it was read; check the vehicle's paid armor stock before doing anything else."
+    :"The paid armor stock entry is no longer on the vehicle; check the vehicle's paid armor stock and armor before doing anything else.";
 }
 
 export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor)) {
@@ -177,19 +192,20 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   if(funds<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
   let stockId=`armor-${foundry.utils.randomID()}-${log.length}`;
   for(let suffix=0;stock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${log.length}-${suffix}`;
-  stock.push({...createPaidModificationStock(quote),stockId});
+  const purchased={...createPaidModificationStock(quote),stockId};
+  stock.push(purchased);
   log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
-  await confirmedUpdate(actor,{"system.service.funds":Math.round((funds-quote.total)*100)/100,"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
+  const warning=await confirmedUpdate(actor,{"system.service.funds":Math.round((funds-quote.total)*100)/100,"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
     unsaved:"The armor purchase was not saved, so nothing was charged.",
     partial:"The armor purchase was only partly saved."
   });
-  const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
+  const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
   // Once the purchase is saved, report installation problems instead of
   // throwing, so the paid stock is not mistaken for a failed purchase.
   try {return `${head} ${await installArmor(actor,{...payload,stock:stockId},state,user,roll,designForArmor,recalculate)}`;}
   catch(error) {
     if(error instanceof PartialArmorWrite)return `${head} Installation state is uncertain: ${error.message}`;
-    return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;
+    return `${head} Installation was not completed: ${error.message} ${stockStatus(actor,stockId,purchased)}`;
   }
 }
 
@@ -197,7 +213,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
 // roll and again after it, so a change made while rolling is not overwritten.
 function installPlan(actor,stockId,designForArmor) {
   const stock=typeof stockId==="string"&&stockId?armorStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
-  if(index<0)throw new Error("The paid armor stock entry has changed; select it again.");
+  if(index<0)throw new Error("The paid armor stock entry is not on the vehicle; select it again.");
   const entry=stock[index];assertStockFits(actor.system.design,entry);
   const batch=Math.min(entry.remainingPoints,entry.batchSize??3);
   assertArmorDesign(designForArmor,armorWithAdded(actor,[{facing:entry.facing,layer:entry.layer,points:batch}]));
@@ -211,8 +227,9 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // Refuse a job the mechanic cannot attempt before rolling or spending time.
   maintenanceRequirements({skill,difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded});
   const dice=(await roll("2d6")).total;
+  // Nothing has been written yet, so these refusals leave the record untouched.
   const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
-  if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll; nothing was saved. Select it again.");
+  if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
   const result=resolvePaidModificationInstall({stock:entry,skill,tools,wounded,dice,design:actor.system.design});
   const log=serviceLog(actor);
   log.push({operation:"installArmor",target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools,cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
@@ -224,13 +241,13 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     update[`system.armor.${entry.facing}.${maxField}`]=facing[maxField]+result.appliedPoints;
     update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
-  await confirmedUpdate(actor,update,{
-    unsaved:"The armor installation was not saved; the paid armor stays in stock.",
+  const warning=await confirmedUpdate(actor,update,{
+    unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
   });
-  if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); the paid armor stays in stock; ${result.minutes} service minutes.`;
+  if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); ${result.minutes} service minutes.${warning} ${stockStatus(actor,entry.stockId,entry)}`;
   const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
-  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes.`;
+  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes.${warning}`;
   // The armor is already saved, so a refresh failure must not read as an
   // uncompleted installation.
   try {await recalculate?.();}

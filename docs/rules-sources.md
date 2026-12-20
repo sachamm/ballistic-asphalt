@@ -1163,8 +1163,13 @@ Each step writes only the fields it changes and checks each one afterwards. A
 write that Foundry does not apply, including one cancelled by a hook, changes
 nothing and can be retried. If a hook keeps only some fields, the step is
 reported as partly saved, with the fields that changed, and must be checked
-before anything is repeated. Installation re-checks the selected stock and the
-vehicle after the roll, so a change made meanwhile is never overwritten.
+before anything is repeated. The intended fields are copied before the write, so
+a wrapper that edits the submitted update cannot change what is checked. A write
+that saves every field and then reports an error counts as saved, and the error
+is shown. Installation re-checks the selected stock and the vehicle after the
+roll, so a change made meanwhile is never overwritten. A message says that paid
+armor is still in stock only after re-reading that entry and finding it
+unchanged.
 Sidecar armor and power plant replacement purchases are not wired yet.
 
 Successful stored-part installation and campaign component removal now refresh
