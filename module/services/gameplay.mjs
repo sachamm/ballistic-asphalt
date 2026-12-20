@@ -332,9 +332,15 @@ async function processZones(actor,token,path,state) {
       const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
       const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
       summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
-      const detonation=mine&&effect.consumed?(reach.find(pose=>wheelContact([pose],direct?0:proximity))??reach.at(-1)):null;
-      // Own control from this field happens where it was touched, not at the saved final pose.
-      const at=detonation??sampleMovementPath(reach).find(pose=>mine?wheelContact([pose],direct?0:proximity):zoneContact([pose],geometry.length,geometry.width,zone,direct?0:proximity))??end;
+      // The field's contact pose, on the sampled path: the first sample whose
+      // step from the previous sample touches it, else the closest sample.
+      // Never the unsampled path or the saved final pose by default. It is the
+      // mine's detonation point and where own control, oil and heading are read.
+      const pad=direct?0:proximity,samples=sampleMovementPath(reach);
+      const touches=poses=>mine?wheelContact(poses,pad):zoneContact(poses,geometry.length,geometry.width,zone,pad);
+      const gap=pose=>mine?Math.min(...actor.system.tires.filter(tire=>!tire.missing).map(tire=>zoneDistance(tirePoint(pose,tire.corner,geometry.length,geometry.width),zone)),Infinity):zoneDistance(pose,zone);
+      const at=samples.find((pose,index)=>touches(index?[samples[index-1],pose]:[pose]))??samples.reduce((best,pose)=>gap(pose)<gap(best)?pose:best);
+      const detonation=mine&&effect.consumed?at:null;
       const fieldControl=difficulty=>applyControl(actor,difficulty,2,state,at.rotation,{at});
       if(effect.tireDamage!=="0") {
         if(mine&&effect.consumed) {

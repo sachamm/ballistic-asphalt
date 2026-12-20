@@ -73,7 +73,9 @@ the stop resolves at its own contact pose. This covers direct hazards, tire-loss
 hazards, underbody-damage hazards and crash headings: `applyControl` reads oil
 at the supplied `at` pose instead of the saved final pose, and the terrain
 service can only reach it through pose-taking callbacks. The vehicle's selected
-road conditions are actor settings, not a position, and still apply.
+road conditions are actor settings, not a position, and still apply. A road field's
+contact pose (and a mine's detonation point, used for its 1 in tire check) is
+found on the 0.05 in sampled path; it never defaults to the final pose.
 Regions are skipped when their saved elevation
 range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
 levels exclude the token's saved elevation and level. `terrainMovementPlan` walks every entry

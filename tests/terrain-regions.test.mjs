@@ -349,6 +349,27 @@ test("a tire lost to spikes before a wall is not modified by oil beyond the wall
   assert.equal(await run(true),await run(false));
 });
 
+test("a mine struck mid-move detonates at its contact pose, not the final pose (agent-review)",async()=>{
+  const run=async withOil=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:100});
+    // Dual front-left pair so a lost tire raises a tire-loss hazard.
+    car.system.tires=[{label:"Inner",corner:"front-left",value:1,max:9},{label:"Outer",corner:"front-left",value:9,max:9},{label:"Front right",corner:"front-right",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    const mine=field("mine",470,10);
+    if(withOil)field("oil",300,20);
+    const report=await move(2);
+    assert.match(report,/Car, mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+    assert.ok(!scene.drawings.includes(mine));
+    return {report,handling:car.system.handling,tires:car.system.tires.map(tire=>tire.value)};
+  };
+  const dry=await run(false),oiled=await run(true);
+  // Oil lies only under the final pose, so the mine's control checks ignore it.
+  assert.equal(oiled.handling,dry.handling);
+  // The 1 in blast check is measured at the contact: the front tires on the
+  // mine are hit. Measured at the final pose they would be 1.7 in away.
+  assert.equal(dry.tires[1],6);assert.equal(dry.tires[2],6);
+});
+
 test("terrain effects are applied only through contact-pose callbacks",async()=>{
   const actor={name:"Car",system:{tires:[{corner:"front-left",value:1,max:9}],turnState:{}},async update(){}};
   const pose={x:1,y:2,rotation:30},calls=[];

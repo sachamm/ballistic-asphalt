@@ -22,7 +22,7 @@ export function terrainRegionSources(scene,token) {
 function noteText(step) {
   const label=`${step.name} (${KIND_NAMES[step.kind]})`;
   switch(step.code) {
-  case "reentry":return `${label}: left and re-entered during this move after starting in it; not applied, GM resolves the re-entry`;
+  case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
