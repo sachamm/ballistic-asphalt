@@ -2368,8 +2368,30 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   a report and must resolve interior effects. No automatic blast, cloud or
   damage is invented. Retrieving such a grenade from inside the vehicle is not
   implemented.
-- Not yet covered: setting a timer while seated during combat (a timer can still
-  be set between encounters), velocity carry, live in-flight obstacle history,
+- Not yet covered: velocity carry, live in-flight obstacle history,
   ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Setting a grenade timer while seated
+
+The `setGrenadeTimer` command now accepts a seated gunner, passenger or
+attached-sidecar passenger in an active encounter. Sources and choices:
+
+- Classic p. 34 says setting or changing a grenade's delay takes one second, and
+  that any occupant may use a hand weapon in a turn they do not fire a vehicle
+  weapon. The seated setting therefore uses the same five-phase operation as the
+  on-foot one and spends the shared crew firing action for the turn it starts.
+  The grenade is not activated, the previous delay stays until the operation
+  completes, and an interruption or a new encounter cancels it.
+- While the operation runs, the occupant is busy with personal equipment, so
+  they cannot fire vehicle weapons, throw or take other crew actions. A moving
+  vehicle must finish the phase's movement first, as for a throw.
+- Interpretation: drivers are refused during combat. The existing busy-crew rule
+  would leave the vehicle without an available driver for five phases, and
+  Classic does not say what happens to the vehicle meanwhile. A driver can still
+  set a timer between encounters and throw a pre-set grenade.
+- The operation and the firing action are recorded in one actor update, which is
+  re-read; an update cancelled by a hook is reported and nothing is claimed.
+- `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay
+  fixture. It has not been verified live in Foundry v14.
