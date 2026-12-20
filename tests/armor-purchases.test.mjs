@@ -112,3 +112,35 @@ test("armor purchase preflight rejects without spending anything",async()=>{
   await command("start");
   await assert.rejects(command("purchaseArmor",a,payload),/between encounters/);
 });
+
+test("installing on a damaged facing adds the new points without repairing existing damage",async()=>{
+  const {a,payload}=await builtCar();a.system.armor.front.value=12;
+  await command("purchaseArmor",a,payload);
+  assert.deepEqual(a.system.armor.front,{value:15,max:23,metal:0,metalMax:0});
+});
+
+test("starting an encounter records a legacy armor profile for an older built vehicle",async()=>{
+  const {a}=await builtCar();
+  a.system.originalArmor={recorded:false,origin:"",body:"",armorType:"",facings:{}};a.system.armor.rear.max=24;a.system.armor.rear.value=24;
+  await command("start");
+  assert.equal(a.system.originalArmor.origin,"legacy-current");assert.deepEqual(a.system.originalArmor.facings.rear,{plastic:24,metal:0});
+});
+
+test("stock that no longer fits is refused before the roll and keeps its points",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);p.system.mechanic=3;
+  const stock=a.system.service.armorStock[0],minutes=a.system.service.minutes;
+  a.system.design.armorType="fireproof";
+  await assert.rejects(command("installArmor",a,{stock:stock.stockId,person:p.id,tools:"basic"}),/must match the vehicle's installed armor material/);
+  a.system.design.armorType="plastic";
+  await assert.rejects(command("installArmor",a,{stock:"",person:p.id,tools:"basic"}),/stock entry has changed/);
+  assert.equal(a.system.service.minutes,minutes);assert.equal(a.system.service.armorStock[0].remainingPoints,5);assert.equal(a.system.armor.front.max,20);
+});
+
+test("a failed performance refresh after a saved installation is not reported as an uncompleted installation",async()=>{
+  const {a,payload}=await builtCar();
+  interceptUpdates(a,"apply","apply","throw");
+  const report=await command("purchaseArmor",a,payload);
+  assert.match(report,/Installed 3 plastic armor points/);assert.match(report,/Refreshing speed and handling failed/);assert.doesNotMatch(report,/not completed/);
+  assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);
+});
