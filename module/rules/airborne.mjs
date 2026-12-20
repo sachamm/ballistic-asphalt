@@ -2,10 +2,10 @@
 // Persisted flight record for a jump in progress (Classic pp. 15-16).
 // A vehicle in flight keeps its takeoff speed and heading: it cannot change
 // speed, maneuver or start another jump, and its weapon fire takes -2.
-import {AIRBORNE_RESTRICTIONS,jumpLaunch} from "./jumping.mjs";
+import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {movementSchedule,PHASES} from "./movement.mjs";
-import {finite} from "./validation.mjs";
+import {choice,die,finite} from "./validation.mjs";
 
 const EPSILON=1e-6;
 // consumeMovement admits no move shorter than a quarter inch.
@@ -66,6 +66,7 @@ export function readAirborne(value) {
     finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
     phaseStamp(value.takeoff??{});
     if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
+    if(value.landing!==undefined)readLanding(value.landing);
   } catch {
     throw invalid();
   }
@@ -93,3 +94,31 @@ export function airborneMove(record,{kind,distance}) {
 // Weapon fire from a vehicle in flight. A present but unreadable record is
 // still treated as airborne, so a malformed record never removes the penalty.
 export const airborneFireModifier=local=>local?.airborne!=null?AIRBORNE_RESTRICTIONS.fireModifier:0;
+
+// Landing effects already applied, in the order they are applied. The hazard
+// is last; its completion removes the whole flight record.
+export const LANDING_STEPS=Object.freeze(["tires"]);
+
+// A landing in progress keeps its rolled tire checks and the steps already
+// applied, so a retry resumes without rolling or applying anything twice.
+function readLanding(value) {
+  if(!value||typeof value!=="object"||Array.isArray(value))throw new TypeError("Landing record");
+  choice(value.slope,LANDING_SLOPES,"landing slope");
+  finite(value.difficulty,"Landing hazard",{min:0,integer:true});
+  finite(value.totalTireDamage,"Landing tire damage",{min:0,integer:true});
+  if(!Array.isArray(value.tireChecks)||!Array.isArray(value.applied))throw new TypeError("Landing record");
+  for(const step of value.applied)choice(step,LANDING_STEPS,"landing step");
+  if(new Set(value.applied).size!==value.applied.length)throw new TypeError("Landing record");
+  let damage=0;
+  for(const check of value.tireChecks) {
+    if(!check||typeof check!=="object")throw new TypeError("Landing record");
+    finite(check.id,"Tire index",{min:0,integer:true});
+    if(typeof check.eligible!=="boolean")throw new TypeError("Landing record");
+    if(check.eligible)die(check.roll);else if(check.roll!==null)throw new TypeError("Landing record");
+    // Classic p. 16: 1-3 on the tire die deals 1 point.
+    if(check.damage!==(check.eligible&&check.roll<=3?1:0))throw new TypeError("Landing record");
+    damage+=check.damage;
+  }
+  if(damage!==value.totalTireDamage)throw new TypeError("Landing record");
+  return value;
+}

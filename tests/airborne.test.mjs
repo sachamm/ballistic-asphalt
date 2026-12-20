@@ -107,3 +107,21 @@ test("the shortest launchable flights round-trip through the saved record",()=>{
   assert.equal(readAirborne(record),record);
   assert.equal(flightComplete(airborneMove(readAirborne(record),{kind:"straight",distance:0.25})),true);
 });
+
+test("a saved landing in progress must match its rolls and the 1-3 damage rule",()=>{
+  const record={...jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}}),flownInches:2};
+  const landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[{id:0,eligible:true,exemptReason:null,roll:2,damage:1},{id:1,eligible:false,exemptReason:"solid",roll:null,damage:0}],applied:["tires"]};
+  assert.equal(readAirborne({...record,landing}).landing,landing);
+  for(const bad of [
+    {...landing,slope:"sideways"},
+    {...landing,applied:["hazard"]},
+    {...landing,applied:["tires","tires"]},
+    {...landing,totalTireDamage:2},
+    {...landing,tireChecks:[{id:0,eligible:true,roll:5,damage:1}]},
+    {...landing,tireChecks:[{id:0,eligible:false,roll:3,damage:0}]},
+    {...landing,tireChecks:[{id:-1,eligible:true,roll:2,damage:1}]},
+    null
+  ])assert.throws(()=>readAirborne({...record,landing:bad}),/flight record is unsupported/);
+  assert.match(airborneSummary({...record,landing}),/Landing in progress \(tire damage applied\)/);
+  assert.match(airborneSummary({...record,landing:{...landing,applied:[]}}),/Landing in progress \(rolls saved\)/);
+});

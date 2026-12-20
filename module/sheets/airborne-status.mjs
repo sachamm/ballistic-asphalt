@@ -9,6 +9,7 @@ export function airborneSummary(value) {
   if(!record)return null;
   const landing=record.expectedLanding;
   const timing=landing?` Flight ends in turn ${landing.turn}, phase ${landing.phase}.`:"";
+  if(record.landing)return `Landing in progress (${record.landing.applied.length?"tire damage applied":"rolls saved"}). Select Resolve jump landing again to finish it with the saved rolls.`;
   return flightComplete(record)
     ?`Jump distance complete (${record.inches}"). The GM resolves the landing before this vehicle moves again.`
     :`In flight: ${record.flownInches} of ${record.inches} inches flown, ${airborneRemaining(record)}" remain.${timing} Straight movement only; no speed changes or new jumps; weapon fire -2.`;

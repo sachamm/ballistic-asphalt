@@ -177,9 +177,21 @@ constant already applies it to jumps.
   and area-sweep paths. The penalty still applies when a record is present but
   unreadable, so it is never silently removed.
 - When a recorded flight lands, the landing uses the takeoff angle and speed
-  from the record, not the sheet input or the current speed. The flight record
-  is cleared after every landing die is rolled and before the first effect is
-  written, so a failed later write cannot land the same jump twice.
+  from the record, not the sheet input or the current speed. A recorded
+  landing runs in steps:
+  1. Roll every tire die, then save the checks and the hazard difficulty in
+     the record before any effect.
+  2. Apply the tire damage and mark that step applied.
+  3. Apply the landing hazard, then remove the record.
+
+  Each progress write is confirmed by reading the record back, which detects
+  a write cancelled by a hook. After a failure the record and its in-flight
+  restrictions remain. Retrying the landing resumes the unfinished steps with
+  the saved rolls and never falls back to the unrecorded shortcut. The
+  shortcut only runs when no flight record exists. Residual window: if the
+  tire damage or the hazard is written but the write that marks it fails,
+  the step can run again on retry. That error message tells the GM to review
+  the vehicle before retrying.
 
 Implementation policies (not settled source contracts):
 - Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
