@@ -199,7 +199,8 @@ Implementation policies (not settled source contracts):
 - "Cannot decelerate" also covers passive slowing. While the record exists,
   end-of-turn coasting and crash slowing are skipped, and a scheduled
   deceleration waits until after the landing. The flight therefore keeps its
-  takeoff speed across a turn end.
+  takeoff speed across a turn end. Turn-start off-road wear is also skipped
+  while the vehicle is in flight, because its tires are off the ground.
 - Flight moves pass over other counters on the path. The GM uses the
   collision tools for a landing on another counter.
 

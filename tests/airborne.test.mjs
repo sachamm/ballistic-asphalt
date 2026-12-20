@@ -99,3 +99,11 @@ test("a vehicle in flight passes over ground counters on its path",()=>{
   assert.equal(planVehicleMove(parked,{kind:"straight",distance:1}).airborne.flownInches,1);
   assert.throws(()=>planVehicleMove({...parked,local:{spent:0,maneuvered:false}},{kind:"straight",distance:1}),/contacts Parked car/);
 });
+
+test("the shortest launchable flights round-trip through the saved record",()=>{
+  // 22.5 mph is the first launch speed; a reduced-angle ramp gives 1.875 ft (0.125").
+  const record=jumpTakeoff({speed:22.5,angle:42,at:{turn:1,phase:1}});
+  assert.equal(record.inches,0.125);
+  assert.equal(readAirborne(record),record);
+  assert.equal(flightComplete(airborneMove(readAirborne(record),{kind:"straight",distance:0.25})),true);
+});

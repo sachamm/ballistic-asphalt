@@ -61,8 +61,8 @@ export function readAirborne(value) {
     finite(value.angle,"Takeoff ramp angle",{min:15,max:45});
     // A launch needs more than 20 mph (Classic p. 15).
     if(!(finite(value.speed,"Takeoff speed",{min:20,max:300})>20))throw new RangeError("Takeoff speed");
-    finite(value.feet,"Jump distance",{min:0});
-    finite(value.inches,"Jump distance",{min:0.125});
+    if(!(finite(value.feet,"Jump distance",{min:0})>0))throw new RangeError("Jump distance");
+    if(!(finite(value.inches,"Jump distance",{min:0})>0))throw new RangeError("Jump distance");
     finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
     phaseStamp(value.takeoff??{});
     if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
