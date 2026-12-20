@@ -33,6 +33,9 @@ test("only explicit disembark coordinates consume the pair",()=>{
   assert.deepEqual(attackNumberGroup("disembark"),["exitSquareX","exitSquareY"]);
   assert.deepEqual(attackNumberKeys("disembark",{exitAutomatic:true}),[]);
   assert.deepEqual(attackNumberKeys("disembark"),["exitSquareX","exitSquareY"]);
+  assert.deepEqual(attackNumberGroup("jumpFromVehicle"),["exitSquareX","exitSquareY"]);
+  assert.deepEqual(attackNumberKeys("jumpFromVehicle",{exitAutomatic:true}),[]);
+  assert.deepEqual(attackNumberKeys("jumpFromVehicle"),["exitSquareX","exitSquareY"]);
   for(const action of ["door","board","startVehicle","stopVehicle"])assert.deepEqual(attackNumberKeys(action),[]);
 });
 for(const key of ["pedestrianSpeed","exitSquareX","exitSquareY"])test(`${key} never coerces a required blank or incomplete entry`,()=>{

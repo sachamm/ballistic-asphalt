@@ -1244,7 +1244,7 @@ explicit center coordinates can select another legal square. Reservations do
 not add free construction space or occupants to other vehicles. Exit placement
 is checked again at completion. Unavailable people/vehicles, missing seats,
 closed doors and new encounters cancel unfinished operations without completing
-the move. Moving exits, opposed boarding and automatic handling of doors on
+the move. Moving exits other than the jump below, opposed boarding and automatic handling of doors on
 additional body facings remain unsupported.
 
 Open doors remain open until closed. For burst/area-effect hits on that side,
@@ -1260,6 +1260,34 @@ models a parked vehicle. Existing prepared vehicles default to running, preservi
 saved behavior rather than inventing an earlier shutdown. An interrupted start
 does not turn the engine on when another encounter begins. With ignition off,
 normal unpowered coasting and braking still apply.
+
+### Jumping from moving vehicles
+
+Rendered Classic p. 45 lets a driver or passenger jump from a moving vehicle.
+The jumper is injured as though struck by a damage-modifier-1 vehicle moving
+10 mph slower, then lands in an adjacent square and may move or fire from the
+next turn. Classic p. 25 also lets occupants jump from a rolling vehicle at any
+time. This profile rolls the shared collision ram dice for the reduced speed
+(reverse speed uses its magnitude; 10 mph or less rolls nothing), clamps a
+negative modified roll at zero and applies the result at once as physical-impact
+injury. Classic p. 46 therefore applies: ordinary and improved body armor do not
+absorb it, while intact impact armor halves it before absorbing it.
+
+Explicit profile choices, because the page does not address them: the jumper
+leaves through the selected left/right side and, except on a cycle, needs that
+door already open (the p. 45 door procedure); an engaged impact-seat harness
+must be released through the ordinary timed exit; the jump does not use the
+firing action, but it sets the turn's firing/movement marker so the jumper
+neither moves nor fires again until the next turn. The landing square reuses
+the automatic or explicit exit-square placement. The vehicle continues without
+that occupant; an abandoned driver's seat leaves the vehicle driverless under
+the existing controls. Crew-position reservations are retained.
+
+Classic p. 24 gives off-road jumps a different sideswipe-based figure without
+stating the striking vehicle's damage modifier or which sideswipe case applies.
+That case is not inferred. A jump from a vehicle whose saved surface is open
+country is rejected, and the GM records the adjudicated injury with the existing
+impact-injury control.
 
 ## Pedestrian targets and projectile bursts
 

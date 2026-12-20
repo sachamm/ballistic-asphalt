@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious as consciousSystem,controlsAvailable} from "../rules/personal-effects.mjs";
-import {besideDoor,boardingDuration} from "../rules/boarding.mjs";
+import {besideDoor,boardingDuration,vehicleJumpImpact,vehicleJumpInjury} from "../rules/boarding.mjs";
+import {injurePerson} from "./medical.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -95,6 +96,34 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
   return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+}
+
+// Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
+// lands beside the chosen side, takes collision injury immediately and cannot
+// move or fire again until the next turn.
+export async function jumpFromVehicle(person,payload,state,user,helpers) {
+  if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to jump from a vehicle.");
+  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase to jump from a vehicle.");
+  const token=await fromUuid(payload.targetUuid),vehicle=token?.actor;
+  if(token?.documentName!=="Token"||vehicle?.type!=="vehicle"||!vehicle.testUserPermission(user,"OWNER")||!token.testUserPermission(user,"OWNER")||!state.participants.includes(vehicle.uuid))throw new Error("Target an owned vehicle in this encounter.");
+  if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicle.uuid)throw new Error("This person occupies a different vehicle.");
+  crewMember(vehicle,person);available(person,state,{firingAction:false});
+  if(isOutside(person,state))throw new Error("This person is not aboard the vehicle.");
+  const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
+  const side=choice(payload.side,["left","right"],"jump side"),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",seat=seatFor(vehicle,person);
+  if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door on that side before jumping.");
+  if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
+  const point=await destination(person,token,payload,helpers),shape=helpers.tokenPose(token);
+  const rolled=impact.formula?await new Roll(impact.formula).evaluate():null,amount=vehicleJumpInjury(impact,rolled?.total??0);
+  const foot=person.getActiveTokens(false,true).find(foot=>foot.parent.id===token.parent.id);
+  if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
+  else {const data=await person.getTokenDocument({x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
+  if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
+  await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null})});
+  const injury=amount>0?await injurePerson(person,amount,state,{physicalImpact:true,cause:"vehicle jump"}):"";
+  await helpers.saveEncounter(state);
+  const dice=impact.formula?`${impact.formula} at ${impact.collisionSpeed} mph rolled ${rolled.total}`:`no injury at ${impact.collisionSpeed} mph`;
+  return `${person.name}: jumped from ${vehicle.name} at ${Math.abs(vehicle.system.speed)} mph; ${dice}, ${amount} injury.${injury?` ${injury}`:""} Movement and firing resume next turn.`;
 }
 
 export async function finishBoarding(person,state,helpers,{reset=false}={}) {
