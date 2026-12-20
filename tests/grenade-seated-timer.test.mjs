@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 const idle=actor=>assert.equal(actor.system.personalOperation?.kind,undefined);
@@ -78,4 +78,14 @@ test("an attached sidecar passenger can set a grenade timer",async()=>{
   await command("setupPersonal",passenger,{preset:"smokeGrenade"});const item=passenger.items.at(-1);await command("start");
   assert.match(await command("setGrenadeTimer",passenger,{itemId:item.id,delay:2}),/in Timer bike/);
   await phases(5);assert.equal(item.system.grenadeDelay,2);
+});
+
+test("vehicle-weapon fire and a seated timer setting share the gunner's action both ways",async()=>{
+  const {g,a,item}=await seatedCrew(),weapon=await gun(a),other=driver("Target driver"),b=vehicle("Target car",other);
+  globalThis.game.actors.push(other,b);const target=token(b,400,100,180);await command("start");
+  await command("setGrenadeTimer",g,{itemId:item.id,delay:2});
+  await assert.rejects(command("attack",a,{itemId:weapon.id,person:g.id,targetUuid:target.uuid,side:"front"}),/busy with personal equipment/);assert.equal(weapon.system.ammunition.value,20);
+  await phases(5);assert.equal(item.system.grenadeDelay,2);
+  await command("attack",a,{itemId:weapon.id,person:g.id,targetUuid:target.uuid,side:"front"});assert.equal(weapon.system.ammunition.value,19);
+  await assert.rejects(command("setGrenadeTimer",g,{itemId:item.id,delay:4}),/firing action/);idle(g);
 });

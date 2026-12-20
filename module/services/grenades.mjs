@@ -91,7 +91,7 @@ const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.syste
 async function startTimerSetting(actor,item,plan,state,extra={}) {
   await actor.update({"system.personalOperation":replace({kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay:plan.delay,previous:plan.previous,at:plan.completesAt}),"system.lastFired":`${state.id}:${state.turn}`,...extra});
   const recorded=actor.system.personalOperation??{};
-  if(recorded.kind!=="grenadeSetting"||recorded.encounter!==state.id||recorded.item!==item.id||recorded.at!==plan.completesAt)throw new Error("The timer-setting action was not recorded; nothing changed.");
+  if(recorded.kind!=="grenadeSetting"||recorded.encounter!==state.id||recorded.item!==item.id||recorded.at!==plan.completesAt||recorded.delay!==plan.delay)throw new Error("The timer-setting action was not recorded; nothing changed.");
 }
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return setTimerInVehicle(actor,payload,state,user,deps);
