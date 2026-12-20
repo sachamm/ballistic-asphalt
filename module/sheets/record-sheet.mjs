@@ -17,7 +17,7 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs"
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
+import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
@@ -244,6 +244,8 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseArmor: function() {return this._command("purchaseArmor",{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -827,6 +829,7 @@ function recordSheet(Base) {
       this._bindSceneSources(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
+      this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
@@ -892,6 +895,20 @@ function recordSheet(Base) {
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._restoreRecordFocus();this._restoreRecordSelection();
+    }
+
+    // Quote paid armor with the same rules the GM purchase uses.
+    _bindArmorPurchase(listenerOptions) {
+      const output=this.element.querySelector('[data-armor-quote]');
+      if(!output)return;
+      const quote=()=>{
+        try {
+          const {quote:price}=armorPurchaseRequest(this.document,{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)});
+          output.textContent=`$${price.total}: armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
+        } catch(error) {output.textContent=error.message;}
+      };
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      quote();
     }
 
     _input(key,numeric=false) {

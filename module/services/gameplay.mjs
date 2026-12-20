@@ -27,8 +27,8 @@ import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramp
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
-import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
-import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
+import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
+import {accessoryPlan,armorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -93,7 +93,7 @@ function setPreviewFeedback(value) {
   Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
 }
 
-export function designFor(actor,items,{sidecarAttached}={}) {
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride}={}) {
   const crew = actor.system.crew;
   const hasSidecar = Boolean(actor.system.design.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
@@ -102,8 +102,8 @@ export function designFor(actor,items,{sidecarAttached}={}) {
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
-    armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
-    metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
+    armor: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].max])),
+    metal: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].metalMax])),
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
@@ -642,7 +642,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.originalArmor":actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
     const src = actor.system.sidecarArmor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -698,6 +698,7 @@ async function startEncounter(user) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
+    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await actor.update({"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})});
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
@@ -943,6 +944,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
+  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

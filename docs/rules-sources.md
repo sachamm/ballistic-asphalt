@@ -1140,8 +1140,26 @@ original accessory plan at first build, or a labeled `legacy-current` plan for
 older records. A replacement for an original fitting that is still vacant pays
 no retrofit premium. Inventory installation of any stored part now uses this
 same installation procedure. Stored links install with empty members and must
-be configured again. Paid armor-facing purchases are not wired to services or
-sheets yet.
+be configured again.
+
+Issue #23 paid armor (Classic 2014 p. 41 for the Medium armor job and three
+points per successful roll, p. 49 for per-body armor prices and the metal
+multipliers, and p. 52 for the ten-percent retrofit charge). The GM can now buy
+armor points for one facing and layer of the main vehicle body between
+encounters. The purchase is checked first: the mechanic must be able to attempt
+a Medium job, the vehicle must have the funds, and the design must stay valid
+with the new points and any armor still waiting in stock. The charge and the
+paid stock are then saved in one vehicle update, and the installation roll
+follows. Each successful roll adds up to three points to both the facing's
+installed and current armor. Points still in stock after a failed roll can be
+installed later from the sheet with no further charge. Plastic additions must
+match the vehicle's armor material. Vehicles record an original armor profile
+at first build, or a labeled `legacy-current` profile from the armor installed
+at the time for older records. Points that refill a vacant original facing pay
+no retrofit charge, and points already in stock count as fitted, so two
+purchases cannot both claim that waiver. A write that Foundry does not apply,
+including one cancelled by a hook, is reported as unsaved and changes nothing.
+Sidecar armor and power plant replacement purchases are not wired yet.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment

@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {execute} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+// Worked by hand: a mid-size body's plastic armor costs $16 and weighs 8 lb a
+// point (Classic p. 49); metal costs 2.5 times as much. Parts beyond the original
+// design add 10% (p. 52). Armor installs at Medium, three points per success
+// (p. 41). The fixture's 2d6 always rolls 6: Mechanic+3 needs 5 for Medium,
+// Mechanic needs 11, and an untrained mechanic cannot attempt it.
+async function builtCar({mechanic=3,funds=500}={}) {
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=mechanic;game.actors.push(p,a);await command("build",a);
+  a.system.service={funds,minutes:0,log:[],salvaged:[],replacements:[]};
+  return {p,a,payload:{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"}};
+}
+
+// Replaces the next update() calls with the given behaviours, then restores it.
+function interceptUpdates(actor,...behaviours) {
+  const original=actor.update;
+  actor.update=async function(update){
+    const behaviour=behaviours.shift();
+    if(!behaviours.length)actor.update=original;
+    if(behaviour==="cancel")return undefined;
+    if(behaviour==="throw")throw new Error("Database write failed.");
+    return original.call(this,update);
+  };
+}
+
+test("first build records the original armor profile and paid armor installs in three-point batches",async()=>{
+  const {p,a,payload}=await builtCar();
+  assert.equal(a.system.originalArmor.origin,"first-build");assert.deepEqual(a.system.originalArmor.facings.front,{plastic:20,metal:0});
+  const report=await command("purchaseArmor",a,payload);
+  assert.match(report,/\$88, including \$8 retrofit/);assert.match(report,/Installed 3 plastic armor points on the front; 2 paid points remain/);
+  assert.equal(a.system.service.funds,412);assert.deepEqual(a.system.armor.front,{value:23,max:23,metal:0,metalMax:0});
+  const [stock]=a.system.service.armorStock;assert.equal(stock.remainingPoints,2);assert.equal(stock.purchaseCost,88);
+  await command("installArmor",a,{stock:stock.stockId,person:p.id,tools:"basic"});
+  assert.deepEqual(a.system.armor.front,{value:25,max:25,metal:0,metalMax:0});assert.equal(a.system.service.armorStock.length,0);
+  assert.equal(a.system.service.funds,412);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+  assert.equal(a.system.service.minutes,60);
+  await assert.rejects(command("installArmor",a,{stock:stock.stockId,person:p.id,tools:"basic"}),/stock entry has changed/);
+  // The original profile is not rewritten by later purchases.
+  assert.deepEqual(a.system.originalArmor.facings.front,{plastic:20,metal:0});
+});
+
+test("a failed installation roll keeps the paid armor and a later roll installs it without another charge",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  const report=await command("purchaseArmor",a,payload);
+  assert.match(report,/failed \(6 against 11\); the paid armor stays in stock/);
+  assert.equal(a.system.service.funds,412);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
+  p.system.mechanic=3;await command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"});
+  assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.funds,412);
+});
+
+test("metal armor uses the metal layer and price",async()=>{
+  const {a,payload}=await builtCar();
+  await command("purchaseArmor",a,{...payload,layer:"metal",points:2});
+  assert.equal(a.system.service.funds,412);assert.deepEqual(a.system.armor.front,{value:20,max:20,metal:2,metalMax:2});
+});
+
+test("refilling vacant original armor waives the surcharge once, counting armor already in stock",async()=>{
+  const {a,payload}=await builtCar({mechanic:0});
+  a.system.originalArmor.facings.front.plastic=25;
+  await command("purchaseArmor",a,payload);
+  assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);assert.equal(a.system.service.funds,420);
+  // The first five points are still in stock, so the next five exceed the original facing.
+  await command("purchaseArmor",a,payload);
+  assert.equal(a.system.service.log.at(-2).retrofitCost,8);assert.equal(a.system.service.funds,332);
+  assert.equal(new Set(a.system.service.armorStock.map(entry=>entry.stockId)).size,2);
+});
+
+test("an already-built vehicle without a profile records its current armor as a labeled legacy profile",async()=>{
+  const {a,payload}=await builtCar();
+  a.system.originalArmor={recorded:false,origin:"",body:"",armorType:"",facings:{}};
+  await command("purchaseArmor",a,payload);
+  assert.equal(a.system.originalArmor.recorded,true);assert.equal(a.system.originalArmor.origin,"legacy-current");assert.equal(a.system.originalArmor.facings.front.plastic,20);
+});
+
+test("a cancelled or failed purchase write charges nothing and a retry charges once",async()=>{
+  const {a,payload}=await builtCar();
+  interceptUpdates(a,"cancel");
+  await assert.rejects(command("purchaseArmor",a,payload),/not confirmed saved, so nothing was charged/);
+  assert.equal(a.system.service.funds,500);assert.deepEqual(a.system.service.armorStock??[],[]);assert.equal(a.system.service.log.length,0);
+  interceptUpdates(a,"throw");
+  await assert.rejects(command("purchaseArmor",a,payload),/Database write failed/);
+  assert.equal(a.system.service.funds,500);assert.deepEqual(a.system.service.armorStock??[],[]);
+  await command("purchaseArmor",a,payload);
+  assert.equal(a.system.service.funds,412);assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+});
+
+test("a cancelled installation write keeps the paid stock unchanged for a retry",async()=>{
+  const {p,a,payload}=await builtCar();
+  interceptUpdates(a,"apply","cancel");
+  const report=await command("purchaseArmor",a,payload);
+  assert.match(report,/Installation was not completed: The armor installation was not confirmed saved/);
+  assert.equal(a.system.service.funds,412);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
+  await command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"});
+  assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);assert.equal(a.system.service.funds,412);
+});
+
+test("armor purchase preflight rejects without spending anything",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:-1,funds:50});
+  await assert.rejects(command("purchaseArmor",a,payload),/cannot be attempted/);p.system.mechanic=3;
+  await assert.rejects(command("purchaseArmor",a,payload),/\$88/);
+  await assert.rejects(command("purchaseArmor",a,{...payload,points:0}),/Armor modification points/);
+  await assert.rejects(command("purchaseArmor",a,{...payload,facing:"inside"}),/armor facing/);
+  a.system.service.funds=100000;
+  await assert.rejects(command("purchaseArmor",a,{...payload,layer:"metal",points:100}),/Maximum chassis load exceeded/);
+  assert.equal(a.system.service.funds,100000);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.deepEqual(a.system.service.armorStock??[],[]);
+  await assert.rejects(execute({action:"purchaseArmor",actorUuid:a.uuid,payload},owner),/GM resolves/);
+  await command("start");
+  await assert.rejects(command("purchaseArmor",a,payload),/between encounters/);
+});
