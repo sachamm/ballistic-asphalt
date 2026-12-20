@@ -146,15 +146,31 @@ function cycleRiders(vehicle,token,state) {
   }
   return riders;
 }
+// World ids of people aboard any vehicle on the scene: crew and attached-sidecar
+// passengers who are not represented on foot. Their own scene tokens are not
+// pedestrians, so a stray token can neither take pedestrian damage nor depend
+// on token order relative to the vehicle that carries them.
+function aboardIds(scene,state) {
+  const ids=new Set();
+  for(const token of scene.tokens.contents) {
+    const vehicle=token.actor;if(vehicle?.type!=="vehicle")continue;
+    const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"";
+    for(const id of [...(vehicle.system.crew??[]).map(member=>member?.actorId),sidecar]) {
+      const person=id&&game.actors?.get(id);
+      if(person?.type==="driver"&&!representedOnFoot(person.system,state.participants?.includes(person.uuid)))ids.add(person.id);
+    }
+  }
+  return ids;
+}
 // Plans every hit for one blast without touching the encounter. The caller
 // queues the returned hits only after any world write for the detonation.
 // Exposure is evaluated per token; an actor is marked struck only once a hit
 // is planned, so an out-of-reach or covered token of the same actor (or a
 // rider's cycle) never suppresses an exposed one met later.
 async function blast(grenade,scene,state,deps) {
-  const profile=GRENADE_BLASTS[grenade.type],damage=await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,segments=obstacles(scene,deps.tokenPose),struck=new Set(),reports=[],hits=[];
+  const profile=GRENADE_BLASTS[grenade.type],damage=await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,segments=obstacles(scene,deps.tokenPose),struck=new Set(),aboard=aboardIds(scene,state),reports=[],hits=[];
   for(const token of scene.tokens.contents) {
-    const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)))continue;
+    const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(token.actorId??actor.id)))continue;
     const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid);
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));

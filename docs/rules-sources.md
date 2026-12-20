@@ -240,6 +240,9 @@ as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
   write. A failed write or a planning error therefore leaves the grenade pending
   without queueing any damage, so a retry cannot duplicate hits. Exposure is
   evaluated per token, and each actor or rider is struck at most once per blast.
+- People aboard a vehicle on the scene (crew or attached-sidecar passengers not
+  represented on foot) are never treated as pedestrians through their own scene
+  tokens, so token order cannot change who is struck or how.
 
 ## Selected existing vehicle-component values
 

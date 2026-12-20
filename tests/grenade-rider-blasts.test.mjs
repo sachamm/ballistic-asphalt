@@ -332,3 +332,32 @@ test("exposure is evaluated per token: an unexposed token of the same actor neve
   await resolveGrenades(frag.state, frag.deps);
   assert.deepEqual(frag.state.pending.map(hit => hit.actorUuid), ["Actor.cycle"]);
 });
+
+test("a crew member's own scene token never changes rider damage, whichever token is visited first", async () => {
+  // Default onFoot, no pedestrian encounter and not an individual participant:
+  // representedOnFoot() is false, so this person rides the linked cycle.
+  const run = async (payload, order, strayAt) => {
+    const cycle = cycleActor("Actor.cycle");
+    cycle.system.crew = [{actorId: "rider", role: "driver"}];
+    const cycleToken = token("Scene.s1.Token.c", cycle, {x: 6, y: 5});
+    const {state, deps} = setup({payload, tokens: []});
+    const rider = {id: "rider", uuid: "Actor.rider", name: "rider", type: "driver", system: {onFoot: true, seatedVehicle: "", pedestrian: {}}};
+    const actors = game.actors;
+    game.actors = {get: id => (id === "rider" ? rider : actors.get(id))};
+    const stray = {...token("Scene.s1.Token.r", rider, strayAt), actorId: "rider"};
+    game.scenes.get("s1").tokens.contents = order === "stray-first" ? [stray, cycleToken] : [cycleToken, stray];
+    await resolveGrenades(state, deps);
+    return state.pending.map(hit => [hit.actorUuid, hit.amount, hit.rider ?? null]);
+  };
+  for (const strayAt of [{x: 9, y: 9}, {x: 5.25, y: 5}]) {
+    const first = await run("needles", "stray-first", strayAt);
+    const last = await run("needles", "cycle-first", strayAt);
+    assert.deepEqual(first, [["Actor.rider", 4, "Actor.cycle"]]);
+    assert.deepEqual(last, first);
+    // Explosive blasts name pedestrians only; the seated rider's stray token is not a pedestrian.
+    const fragFirst = await run("fragmentation", "stray-first", strayAt);
+    const fragLast = await run("fragmentation", "cycle-first", strayAt);
+    assert.deepEqual(fragLast, fragFirst);
+    assert.ok(fragFirst.every(([uuid]) => uuid !== "Actor.rider"));
+  }
+});
