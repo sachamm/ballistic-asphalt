@@ -5,6 +5,9 @@
 - Record jump takeoffs. A vehicle in flight moves only straight, at most the
   jump distance. It cannot change speed or jump again, and its weapon fire takes
   -2. Recorded landings use the saved ramp angle and takeoff speed.
+- Keep the practice-duel button disabled and announced as busy while its request
+  is pending, so a second press cannot create duplicate records. Show a failed
+  send in the dialog and return focus to the retry button.
 - Add front and rear bumper spikes: five armor points of the vehicle's material
   in cost and weight, one set per end on an armored facing, never with a
   reinforced ram face. Spikes at the contact facing add their own die to the
