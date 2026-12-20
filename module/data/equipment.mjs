@@ -52,7 +52,10 @@ export const PRESETS = {
   ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}},
   decoyRamplate: {name: "Decoy ram face",type: "component",flags: reference(57),system: {kind: "decoyRamplate",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
   bumperSpikesFront: {name: "Spiked front bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  bumperSpikesRear: {name: "Spiked rear bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}}
+  bumperSpikesRear: {name: "Spiked rear bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  // Car/trike blades price from the body's plastic armor rate (construction.mjs).
+  bodyBlades: {name: "Body-mounted blade set",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}}
 };
 
 export const CYCLE_ACCESSORIES = {

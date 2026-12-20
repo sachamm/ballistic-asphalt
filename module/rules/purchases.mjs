@@ -293,6 +293,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
     base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
+  } else if(kind==="bodyBlades") {
+    if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
+    base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
+    weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
     if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
