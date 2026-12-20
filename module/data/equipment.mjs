@@ -56,7 +56,9 @@ export const PRESETS = {
   // Car/trike blades price from the body's plastic armor rate (construction.mjs).
   bodyBlades: {name: "Body-mounted blade set",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
   fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  brushcutter: {name: "Front brush blade",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}}
+  brushcutter: {name: "Front brush blade",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}},
+  searchlight: {name: "Vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 200,weight: 50,spaces: 1,durability: {value: 1,max: 1}}},
+  armoredSearchlight: {name: "Armored vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 500,weight: 75,spaces: 1,durability: {value: 5,max: 5}}}
 };
 
 export const CYCLE_ACCESSORIES = {

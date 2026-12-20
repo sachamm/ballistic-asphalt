@@ -26,6 +26,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLink: "Explicit ordinary or smart weapon trigger link configuration",
   configureSeat: "Restrained impact seat occupant and harness configuration",
   jettisonSidecar: "Cycle sidecar jettison release",
+  operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   passive: "Passive construction, handling, protection, or turn-end component effect"
 });
 
@@ -109,6 +110,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["configureLink"];
     } else if (kind === "jettisonJoining") {
       readyActions = ["jettisonSidecar"];
+    } else if (kind === "searchlight") {
+      readyActions = ["operateSearchlight"];
     }
   }
 

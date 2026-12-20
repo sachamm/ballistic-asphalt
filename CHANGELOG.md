@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the searchlight ($200, 50 lb, 1 space, 1 DP) and the armored searchlight
+  ($500, 75 lb, 1 space, 5 DP). At night a crew member rolls to track a target
+  (3 or more), which removes the darkness penalty for every attack on it this
+  turn. A blinding attempt (6 or more, not through smoke) also gives the target
+  vehicle's occupants −10 to fire. Vehicle weapons can target a light at −3.
 - Add body blades for cars and trikes, priced as three plastic armor points of
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation

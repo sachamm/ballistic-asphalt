@@ -10,6 +10,7 @@ import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geome
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
+import {searchlightConditions} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
@@ -77,8 +78,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(data.personalBeam&&cloudDistance(first,second,clouds)>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
-  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&part!=="turret"&&!inArc(second,first,side)?-2:0)});
+  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&part!=="turret"&&!inArc(second,first,side)?-2:0)});
   const automaticHit=!person&&range<1&&targetSpeed===0;
   const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
   let amount=0,damage;

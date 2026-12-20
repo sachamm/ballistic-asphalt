@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 59 searchlights, with the p. 27 to-hit list entries that name them.
+// A light only matters at night. Its operator rolls like a to-hit roll: 3 or
+// more tracks the target, which then draws no darkness penalty from attackers;
+// 6 or more on a blinding attempt also blinds the target vehicle's occupants,
+// whose own fire takes -10 for as long as the light stays on them.
+import {attackResult} from "./combat.mjs";
+import {choice,finite} from "./validation.mjs";
+
+export const SEARCHLIGHT_KIND="searchlight";
+export const SEARCHLIGHT_MODES=Object.freeze(["track","blind"]);
+export const SEARCHLIGHT_REQUIRED=Object.freeze({track:3,blind:6});
+// Specific-target entry for shooting at the light itself.
+export const SEARCHLIGHT_TARGET_MODIFIER=-3;
+// "Firer blinded by searchlight" visibility entry.
+export const SEARCHLIGHT_BLINDED_PENALTY=-10;
+
+const system=item=>item?.system??item??{};
+
+// An installed light that still has DP. Packed spares do nothing.
+export function workingSearchlight(item) {
+  const data=system(item);
+  return data.kind===SEARCHLIGHT_KIND&&data.location!=="cargo"&&(data.durability?.value??0)>0;
+}
+
+// Resolve one operator roll. `modifiers` must already exclude darkness: the
+// caller builds them like any other to-hit roll without the night entry.
+export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetween=false}={}) {
+  choice(mode,SEARCHLIGHT_MODES,"searchlight use");
+  finite(dice,"Searchlight roll",{min:2,max:12,integer:true});
+  if(night!==true)throw new Error("Searchlights have no effect in daylight; enable night combat first.");
+  if(mode==="blind"&&smokeBetween)throw new Error("A searchlight cannot blind through smoke.");
+  const result=attackResult({dice,toHit:SEARCHLIGHT_REQUIRED[mode],modifiers});
+  // A missed blinding attempt records nothing; the source gives it no lesser effect.
+  return {mode,dice,modifiers:result.modifiers,total:result.total,required:result.required,success:result.hit,tracked:result.hit,blinded:mode==="blind"&&result.hit};
+}
+
+// The persisted per-turn record on the light. It lapses when the turn changes.
+export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName}) {
+  if(typeof turn!=="string"||!turn)throw new Error("Searchlight records need the encounter turn.");
+  if(typeof targetActorUuid!=="string"||!targetActorUuid)throw new Error("Searchlight records need a target.");
+  return {turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded};
+}
+
+const activeRecord=(item,turn)=>{
+  if(!workingSearchlight(item))return null;
+  const record=system(item).searchlightState;
+  return record&&record.turn===turn&&SEARCHLIGHT_MODES.includes(record.mode)&&record.tracked===true?record:null;
+};
+
+// Read-side: is this target lit, and is this firing vehicle's crew blinded,
+// by any working light whose record belongs to the current turn?
+export function searchlightEffects(lights,{turn,targetActorUuid="",firerVehicleUuid=""}={}) {
+  const records=(lights??[]).map(item=>activeRecord(item,turn)).filter(Boolean);
+  return {
+    tracked:Boolean(targetActorUuid)&&records.some(record=>record.targetActorUuid===targetActorUuid),
+    blinded:Boolean(firerVehicleUuid)&&records.some(record=>record.blinded===true&&record.targetActorUuid===firerVehicleUuid)
+  };
+}
+
+// Visibility adjustment for one attack. A tracked target removes the night
+// entry entirely, including the reduced -1 for night optics. Blindness affects
+// a character, so automatic fire (which ignores personal impairment) is exempt.
+export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false}={}) {
+  finite(night,"Night modifier");
+  return {night:tracked?0:night,blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
+}
+
+// Shooting the light: its DP takes the damage. p. 59 does not route excess
+// damage anywhere, so excess beyond the remaining DP is reported, not applied.
+export function searchlightDamage({durability,amount}) {
+  finite(durability,"Searchlight DP",{min:0,integer:true});
+  finite(amount,"Searchlight damage",{min:0,integer:true});
+  const value=Math.max(0,durability-amount);
+  return {value,absorbed:durability-value,excess:Math.max(0,amount-durability),destroyed:durability>0&&value===0};
+}

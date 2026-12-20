@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Searchlight operation (Classic p. 59): one roll, one write to the light.
+import {attackModifiers,effectiveTargetSpeed} from "../rules/combat.mjs";
+import {SEARCHLIGHT_KIND,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
+import {cloudDistance} from "../rules/hazards.mjs";
+import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
+import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
+import {vehicleGunnery} from "../rules/characters.mjs";
+import {personalImpairment} from "../rules/personal-effects.mjs";
+import {personalVision} from "../rules/personal-vision.mjs";
+import {finite,choice} from "../rules/validation.mjs";
+
+const turnOf=state=>`${state.id}:${state.turn}`;
+const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
+
+// Every searchlight on a participating vehicle, working or not; the rules filter.
+export function encounterLights(state) {
+  return (state.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(actor=>actor?.type==="vehicle").flatMap(actor=>actor.items.contents.filter(item=>item.system.kind===SEARCHLIGHT_KIND));
+}
+
+// Read-side visibility for an attack: `night` is the firer's own night entry
+// (already reduced by optics). Daylight disables every searchlight effect.
+export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false}={}) {
+  if(state.nightCombat!==true)return {night,blinded:0,tracked:false};
+  const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
+  return {...searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic}),tracked:effects.tracked};
+}
+
+// The light chosen as an attack's target part: the named one, or the only one.
+export function targetSearchlight(actor,id) {
+  const lights=actor.items.contents.filter(item=>workingSearchlight(item));
+  const light=id?lights.find(item=>item.id===id):lights.length===1?lights[0]:null;
+  if(!light)throw new Error(lights.length>1&&!id?"Choose which searchlight to target.":"The target has no working installed searchlight.");
+  return light;
+}
+
+// Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
+export async function damageSearchlight(actor,hit) {
+  const light=actor.items.get(hit.searchlight);
+  if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
+  const result=searchlightDamage({durability:light.system.durability.value,amount:finite(hit.amount,"Damage",{min:0,integer:true})});
+  if(result.absorbed)await light.update({"system.durability.value":result.value});
+  return `${actor.name}: ${light.name} took ${result.absorbed} of ${hit.amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
+}
+
+const sameRecord=(stored,record)=>Boolean(stored)&&Object.entries(record).every(([key,value])=>stored[key]===value);
+
+export async function operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll}) {
+  requireEncounter(actor,state);
+  if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  const light=actor.items.get(payload.itemId);
+  if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("Choose an installed searchlight.");
+  if(light.system.location==="cargo")throw new Error("Install this searchlight before using it.");
+  if(!workingSearchlight(light))throw new Error("This searchlight is destroyed.");
+  if(light.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Equipment on a detached sidecar cannot be operated.");
+  const mode=choice(payload.mode,["track","blind"],"searchlight use");
+  if(state.nightCombat!==true)throw new Error("Searchlights have no effect in daylight; enable night combat first.");
+  const turn=turnOf(state);
+  if(light.system.searchlightState?.turn===turn)throw new Error("This searchlight has already been used this turn.");
+  await assertMovementComplete(state);
+  const operator=crewActor(actor,payload.person,"driver");
+  if(actor.system.crew.find(member=>member.actorId===operator.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle equipment.");
+  const local=localState(actor,state);
+  if(local.firePenalty===null)throw new Error("The crash prevents aimed use this turn.");
+  const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  const pedestrian=target?.actor?.type==="driver";
+  if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
+  if(mode==="blind"&&pedestrian)throw new Error("A searchlight blinds the occupants of another vehicle; target a vehicle.");
+  const posture=pedestrian?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
+  const first=tokenPose(source).pose,second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y),scale=tokenPose(source).scale;
+  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks the light.");
+  const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
+  for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
+    const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
+    if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the light.`);
+  }
+  const zones=roadZones(source.parent,scale);
+  const shapes=kinds=>zones.filter(zone=>kinds.includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  const obscured=cloudDistance(first,second,shapes(["smoke","paint","burningOil"])),smoke=cloudDistance(first,second,shapes(["smoke"]));
+  const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
+  const firerArc=facing(second,first),targetArc=facing(first,second);
+  const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const size=pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});
+  // All normal modifiers except darkness: the operator's own impairment, paint
+  // and any searchlight blinding them still count; the night entry does not.
+  const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
+  const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-Math.ceil(obscured/0.5)+ownBlinding;
+  const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)});
+  const dice=(await roll("2d6")).total;
+  const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
+  const targetName=target.name??target.actor.name;
+  const record=searchlightRecord({attempt,turn,operatorId:operator.id,targetActorUuid:target.actor.uuid,targetName});
+  // One confirmed write. Re-read afterwards: a hook may cancel (undefined),
+  // adjust the record, or throw after the database already saved it.
+  let result,failure;
+  try {result=await light.update({"system.searchlightState":new foundry.data.operators.ForcedReplacement(record)});}
+  catch(error) {failure=error;}
+  const stored=actor.items.get(light.id)?.system.searchlightState;
+  const outcome=attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;
+  const summary=`${actor.name}, ${light.name} (${mode==="blind"?"blinding":"tracking"}) → ${targetName}: 2d6 ${dice}, total ${attempt.total} vs ${attempt.required}: ${attempt.success?"success":"miss"}; modifiers ${JSON.stringify(attempt.modifiers)}`;
+  if(!sameRecord(stored,record)) {
+    const reason=failure?`the update failed (${failure.message})`:result===undefined?"the update was cancelled":"the saved record differs from this roll";
+    throw new Error(`${summary}; not recorded because ${reason}. Review the searchlight record before continuing.`);
+  }
+  return `${summary}; ${outcome}.${failure?` The update reported an error after saving (${failure.message}); the saved record matches this roll.`:""}`;
+}

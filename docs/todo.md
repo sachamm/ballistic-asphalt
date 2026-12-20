@@ -56,6 +56,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add night searchlights (plain and armored): per-turn tracking that removes
+  the darkness penalty, blinding at −10 to fire, and −3 shots at the light.
 - [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
   the front armor and clearing D2/D3 small trees without a hazard roll.
 - [x] Add car/trike body blades priced as three plastic armor points, with the
