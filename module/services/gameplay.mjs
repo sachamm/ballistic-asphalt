@@ -23,7 +23,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
@@ -993,7 +993,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
-  if(action==="hazard")finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
+  if(action==="hazard")hazardRequest(payload);
   if(["skipMovement","jumpLanding"].includes(action))requireGM(user);
   if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
@@ -1033,7 +1033,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
-  if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
+  if(action==="hazard") {
+    const {difficulty,smallTree}=hazardRequest(payload);
+    // Read the blade after the handling refresh: a working front brush blade
+    // mows the small tree down with no hazard roll and no document write.
+    if(smallTree&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
+    return applyControl(actor,difficulty,2,state,local.heading);
+  }
   if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading:local.heading});
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
@@ -1469,6 +1475,15 @@ async function assertMovementComplete(state) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
     if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
   }
+}
+
+// Classic p. 23 rates a small tree as a D2 or D3 hazard; p. 57 lets a front
+// brush blade clear one. Other difficulties are not small trees.
+function hazardRequest(payload) {
+  const difficulty=finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
+  if(payload.smallTree!==undefined&&typeof payload.smallTree!=="boolean")throw new Error("Small tree must be true or false.");
+  if(payload.smallTree&&![2,3].includes(difficulty))throw new Error("A small tree is a D2 or D3 hazard.");
+  return {difficulty,smallTree:payload.smallTree===true};
 }
 
 async function collide(actor,payload,state,user) {

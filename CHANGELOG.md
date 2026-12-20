@@ -5,6 +5,10 @@
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.
+- Add the front brush blade ($100, 20 lb, no space): one per vehicle behind front
+  armor, never with bumper spikes, destroyed with the front armor. A new
+  "Small tree" hazard control resolves a D2/D3 small tree, which a working blade
+  clears without a control roll.
 - Add front and rear bumper spikes: five armor points of the vehicle's material
   in cost and weight, one set per end on an armored facing, never with a
   reinforced ram face. Spikes at the contact facing add their own die to the
