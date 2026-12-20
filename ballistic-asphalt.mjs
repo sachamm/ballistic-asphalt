@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
-import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords } from "./module/sheets/record-sheet.mjs";
+import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged } from "./module/sheets/record-sheet.mjs";
 import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {CampaignReview} from "./module/sheets/campaign-review.mjs";
@@ -28,4 +28,5 @@ Hooks.once("ready",()=>{
 });
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("preCreateToken",normalizeCounter);
-Hooks.on("updateActor",(actor,changes)=>{closeConcealedRecords(actor,changes);});
+Hooks.on("updateActor",(actor,changes)=>{if(inspectionRightsChanged.actor(actor,changes))closeConcealedRecords();});
+Hooks.on("updateUser",(user,changes)=>{if(inspectionRightsChanged.user(user,changes))closeConcealedRecords();});

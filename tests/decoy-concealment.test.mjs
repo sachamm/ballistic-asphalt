@@ -14,7 +14,7 @@ const warnings=[];
 globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
 globalThis.game={i18n:{localize:key=>key},user:observer};
-const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords}=await import("../module/sheets/record-sheet.mjs");
+const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords,inspectionRightsChanged}=await import("../module/sheets/record-sheet.mjs");
 
 // A vehicle Actor whose only OWNER is `owner`; Foundry also grants the GM ownership.
 const vehicle=(items=[])=>{
@@ -117,21 +117,31 @@ test("a ram face's own record does not render for a viewer who cannot inspect it
   game.user=observer;
 });
 
-test("an ownership change closes open ram face records the viewer may no longer inspect",()=>{
-  const actor=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
-  const app=()=>({rendered:true,closed:0,close(){this.closed++;this.rendered=false;}});
-  const decoyApp=app(),hiddenApp={...app(),rendered:false},gunApp=app();
-  actor.items.get("decoy").apps={a:decoyApp,b:hiddenApp};actor.items.get("gun").apps={c:gunApp};
-  // Owners, the GM and unrelated updates leave records open.
-  assert.equal(closeConcealedRecords(actor,{ownership:{owner:3}},owner),0);
-  assert.equal(closeConcealedRecords(actor,{ownership:{owner:3}},gm),0);
-  assert.equal(closeConcealedRecords(actor,{name:"Renamed"},observer),0);
-  assert.equal(closeConcealedRecords({...actor,type:"driver"},{ownership:{}},observer),0);
-  assert.equal(decoyApp.closed,0);
-  assert.equal(closeConcealedRecords(actor,{ownership:{observer:2}},observer),1);
-  assert.equal(decoyApp.closed,1);
-  assert.equal(hiddenApp.closed,0);
-  assert.equal(gunApp.closed,0);
+test("losing inspection rights closes open ram face records, including those of unlinked tokens",()=>{
+  const base=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
+  // An unlinked token's synthetic Actor answers permission checks from its base Actor.
+  const synthetic=vehicle([component("tokenDecoy","decoyRamplate","Decoy ram face")]);
+  const open=item=>{const sheet=new BallisticItemSheet();sheet.document=item;sheet.rendered=true;return sheet;};
+  const decoySheet=open(base.items.get("decoy")),gunSheet=open(base.items.get("gun")),tokenSheet=open(synthetic.items.get("tokenDecoy"));
+  const closedSheet=new BallisticItemSheet();closedSheet.document=base.items.get("decoy");
+  const other={rendered:true,document:base.items.get("decoy"),close(){throw new Error("not a record sheet");}};
+  const apps=[decoySheet,gunSheet,tokenSheet,closedSheet,other];
+  // Owners and the GM keep their records open.
+  assert.equal(closeConcealedRecords(owner,apps),0);
+  assert.equal(closeConcealedRecords(gm,apps),0);
+  assert.equal(closeConcealedRecords(observer,apps),2);
+  assert.deepEqual(decoySheet.events,["closed"]);
+  assert.deepEqual(tokenSheet.events,["closed"]);
+  assert.deepEqual(gunSheet.events,[]);
+  assert.deepEqual(closedSheet.events,[]);
+});
+
+test("ownership changes and the viewer's own role changes trigger the record check",()=>{
+  assert.equal(inspectionRightsChanged.actor({},{ownership:{observer:2}}),true);
+  assert.equal(inspectionRightsChanged.actor({},{name:"Renamed"}),false);
+  assert.equal(inspectionRightsChanged.user(observer,{role:1},observer),true);
+  assert.equal(inspectionRightsChanged.user(owner,{role:1},observer),false);
+  assert.equal(inspectionRightsChanged.user(observer,{name:"New name"},observer),false);
 });
 
 test("the vehicle sheet shows a concealed ram face as text without its record link",()=>{

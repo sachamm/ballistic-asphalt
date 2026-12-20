@@ -1117,14 +1117,18 @@ function recordSheet(Base) {
   };
 }
 
-// Changing a vehicle's ownership refreshes its own sheet but not the open records
-// of its Items, so close any ram face record the viewer may no longer inspect.
-export function closeConcealedRecords(actor,changes,user=game.user) {
-  if(actor?.type!=="vehicle"||!changes||!("ownership" in changes))return 0;
-  let closed=0;
-  for(const item of actor.items??[])if(itemConcealedFrom(item,user))for(const app of Object.values(item.apps??{}))if(app?.rendered){app.close();closed++;}
-  return closed;
-}
-
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}
 export class BallisticItemSheet extends recordSheet(ItemSheetV2) {}
+
+// Losing inspection rights (a vehicle ownership change, including one inherited
+// by unlinked token Actors, or losing the GM role) does not refresh open Item
+// records, so close every open ram face record the viewer may no longer inspect.
+export function closeConcealedRecords(user=game.user,apps=foundry.applications.instances?.values?.()??[]) {
+  let closed=0;
+  for(const app of apps)if(app instanceof BallisticItemSheet&&app.rendered&&itemConcealedFrom(app.document,user)){app.close();closed++;}
+  return closed;
+}
+export const inspectionRightsChanged={
+  actor:(actor,changes)=>Boolean(changes&&"ownership" in changes),
+  user:(user,changes,current=game.user)=>Boolean(changes&&"role" in changes&&user?.id===current?.id)
+};
