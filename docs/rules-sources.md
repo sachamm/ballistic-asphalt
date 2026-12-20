@@ -2323,8 +2323,8 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   a report and must resolve interior effects. No automatic blast, cloud or
   damage is invented. Retrieving such a grenade from inside the vehicle is not
   implemented.
-- Not yet covered: velocity carry, live in-flight obstacle history,
-  ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
+- Not yet covered: velocity carry (live in-flight obstacle history is described
+  below), ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
 
@@ -2350,3 +2350,40 @@ attached-sidecar passenger in an active encounter. Sources and choices:
   re-read; an update cancelled by a hook is reported and nothing is claimed.
 - `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay
   fixture. It has not been verified live in Foundry v14.
+
+### Vehicles crossing a grenade's flight
+
+Classic p. 35 says a grenade that hits a large solid object, such as a building
+or a car, while in flight bounces `1d - 1` squares, and an impact-fused grenade
+goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
+flight with the landing roll at touchdown. The saved workflow now tracks vehicle
+counters across that second instead of only where they stand at touchdown:
+
+- At the end of each phase a grenade is in the air (after that phase's movement
+  is final), the encounter records where every other vehicle counter stands
+  (`recordGrenadeFlightCounters`). The record for the end of the throw phase
+  covers the first fifth of the flight, and so on, so the fifth share uses the
+  positions at touchdown. The thrower's own counter is left out, as before.
+- At touchdown the landing roll fixes the actual path from the thrower to the
+  landing square. Each fifth of that path is checked only against the counters
+  recorded for its phase (`grenadeFlightImpacts`, using the existing
+  `recordGrenadeFlightObstacles` helper). Walls do not move and are checked along
+  the whole path. The earliest contact along the path wins
+  (`resolveGrenadeFlightHistory`), and the existing bounce, impact-fuse and
+  never-behind-the-thrower handling applies to it.
+- Interpretation: Classic does not say how the grenade's position is divided
+  across the second. Equal fifths of a straight path, sampled at the end of each
+  phase, are an implementation convention. A placed grenade has no flight and is
+  checked against counters as they stand when it is placed.
+- Gap, not invented: a counter is detected only when one of its edges crosses
+  that phase's share of the path. A counter that covers a whole share without an
+  edge crossing it in that phase's record does not deflect the grenade, because
+  Classic gives no rule for where or how such a grenade would bounce.
+- A grenade saved before this change, or one whose scene was unavailable at an
+  end of phase, has no record for some shares. Those shares use the counters at
+  touchdown (the earlier behaviour), and the landing report lists them.
+- Records are validated strictly. A malformed record stops the phase advance
+  before anything is applied, and an end of phase that repeats never replaces an
+  earlier record for the same share.
+- `tests/grenade-flight-obstacles.test.mjs` covers the helpers and the saved
+  workflow in the gameplay fixture. It has not been verified live in Foundry v14.
