@@ -103,6 +103,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // their own facing; a metal-only facing uses metal's factors.
     const spikes=data.kind==="bumperSpikes",spikeSide=data.mount??"front",spikeFactors=spikes&&!(armor[spikeSide]??0)&&(metal[spikeSide]??0)>0?[2.5,5]:[costFactor,weightFactor];
     const spikeWeight=spikes?5*armorWeight*spikeFactors[1]:0,spikeCost=spikes?5*armorCost*spikeFactors[0]:0;
+    // Body blades (p. 57) price as three plastic armor points of the body,
+    // whatever armor the vehicle carries.
+    const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -115,8 +118,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
@@ -145,6 +148,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (!cycle && items.some(item => (item.system ?? item).kind === "cycleBlades" && (item.system ?? item).location !== "cargo")) {
     errors.push("Cycle blades can only be installed on cycles.");
   }
+  const bladeSets=items.filter(item=>(item.system??item).kind==="bodyBlades"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cycle&&bladeSets.length)errors.push("Cycles use cycle blades rather than body blades.");
+  if(bladeSets.some(data=>data.onSidecar))errors.push("Mount body blades on the main vehicle, not a sidecar.");
+  if(bladeSets.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one set of body blades.");
   if ((!cycle || !sidecar) && items.some(item => (item.system ?? item).kind === "jettisonJoining" && (item.system ?? item).location !== "cargo")) {
     errors.push("A sidecar jettison joining requires a cycle with an attached sidecar.");
   }

@@ -11,7 +11,9 @@ export const AERO_KINDS=["spoiler","airdam"];
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // Bumper spikes sit at the front or rear only and follow that facing's armor (Classic p. 57).
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
+// Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
+export const BLADE_KINDS=["cycleBlades","bodyBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");

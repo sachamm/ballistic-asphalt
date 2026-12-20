@@ -5,6 +5,10 @@
 - Record jump takeoffs. A vehicle in flight moves only straight, at most the
   jump distance. It cannot change speed or jump again, and its weapon fire takes
   -2. Recorded landings use the saved ramp angle and takeoff speed.
+- Add body blades for cars and trikes, priced as three plastic armor points of
+  the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
+  in a square beside the counter, and a roll destroys them. Add $20 imitation
+  blades with no effect.
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.

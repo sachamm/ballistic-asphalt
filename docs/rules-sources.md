@@ -1016,6 +1016,34 @@ fix how the doubling interacts with the damage modifier; brush-cutter exclusion
 until that accessory exists; campaign retrofit pricing, which is refused like
 the decoy face because no installation roll is verified for spikes.
 
+Body blades implement the rendered Classic p. 57 entry, which defines them by
+reference to the p. 53 cycle blades. A set costs and weighs three points of
+plastic armor at the body's rate (p. 49), whatever armor the vehicle carries,
+because the page says they need not match its armor. Construction admits one
+installed set on the main body of a car or trike. Cycles are refused because
+they have their own cycle blades; trikes are admitted because p. 54 lets them
+use car or cycle accessories. The adjacent-pass action used for cycle blades now
+also serves a car or trike with working body blades: the same 1d6 (hit on 1–3),
+one point per full 20 mph and D2 hazard for the striking vehicle, queued for phase
+end. Adjacency for body blades uses the existing adjacent-square test against the
+vehicle's counter (the melee rule), since the cycle's 0.75-inch centre distance
+assumes a cycle-sized counter; the cycle test is unchanged. As for cycle blades,
+adjacency is checked at the counter's position when the action is taken, not along
+the path moved during the phase. A roll destroys body
+blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
+pp. 53 and 57) are one record for both families with no effect, and survive a
+roll because neither page destroys them. Not implemented: the +2 damage to a
+pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
+not modelled; campaign retrofits, which quote the plastic-armor price but are
+refused because no installation roll is verified; a sheet control for the pass,
+which, like the cycle-blade pass, is reached only as a command.
+
+Vehicle communications was rechecked for this slice. Classic 2014 has no
+vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
+walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
+computer leaves "data communications" programs to the referee, so
+`equipment.vehicle-communications` stays open and no radio action is added.
+
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
 Cycles have two facings; cars and trikes have six. The first-build installation
