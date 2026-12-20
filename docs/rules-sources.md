@@ -2129,3 +2129,39 @@ distinguished below:
   deterministic helpers; wiring into `module/services/grenades.mjs`, persisted
   encounter state/sheet UI, live Foundry v14 verification, and gated
   status-grenade inventory (#18/#19) remain separate follow-up work.
+
+### Saved grenade throws by vehicle occupants
+
+The `throwGrenade` command now accepts a seated character (crew member or
+attached-sidecar passenger) in an active encounter. Sources and choices:
+
+- Classic p. 35 gives the vehicle-throw rules applied here: `-2` while the
+  vehicle moves, no automatic adjacent placement, the ordinary point-blank `+4`
+  and range modifiers, the five-inch thrown range, and a natural 2 or 3 meaning
+  the grenade drops inside the vehicle. Classic p. 34 says any occupant may use
+  a hand weapon in a turn they do not fire a vehicle weapon. The throw therefore
+  spends the shared crew firing action. Classic p. 25 gives the arc for hand
+  weapons fired from a car, truck or sidecar: the left or right side, chosen on
+  the sheet. A cycle driver throws in any direction.
+- Interpretation: p. 34 also has a general moving-vehicle hand-weapon penalty
+  (driver `-3`, others `-1`). The specific p. 35 grenade `-2` is applied instead
+  of it, not on top of it. This matches the on-foot profile, which uses the
+  specific grenade modifiers. Hand weapons get no computer aiming. The vehicle's
+  current maneuver and crash fire penalties apply, as they do for the vehicle
+  grenade launcher.
+- Range, deviation axes and the never-behind-the-thrower clamp use the counter
+  centre at the moment of the throw (`vehicleGrenadeThrow` with
+  `applyVelocity: false`). The optional velocity-carry convention in that helper
+  is an implementation choice that Classic does not state, so it stays unused.
+  The thrower's own counter is not treated as a solid object along the flight.
+- Classic gives no mechanical outcome for the inside-vehicle mishap ("or
+  something equally nasty"). A natural 2 or 3 records the grenade as inside the
+  vehicle at the counter's current position. At its detonation phase the GM gets
+  a report and must resolve interior effects. No automatic blast, cloud or
+  damage is invented. Retrieving such a grenade from inside the vehicle is not
+  implemented.
+- Not yet covered: setting a timer while seated during combat (a timer can still
+  be set between encounters), velocity carry, live in-flight obstacle history,
+  ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
+  covers the saved workflow in the gameplay fixture. It has not been verified
+  live in Foundry v14.
