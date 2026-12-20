@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {linkDesignReport,isMixedLink,linkAncestors,brokenAncestorLinks} from "../module/rules/link-validation.mjs";
+import {MIXED_LINK_MESSAGE} from "../module/rules/linked-deployments.mjs";
+import {deploymentLinkContext} from "../module/sheets/deployment-links.mjs";
+import {itemActionLabels} from "../module/sheets/item-labels.mjs";
+import {driver,vehicle,token,gun as addGun,command,saved,resetGameplay} from "./support/gameplay-fixture.mjs";
+
+// Expectations come from Classic pp. 33, 54, 57 and 58 as recorded in
+// docs/rules-sources.md ("Design-time link validation").
+const gun=(id,mount="front",extra={})=>({id,name:id,type:"weapon",system:{kind:"projectile",location:"equipment",mount,damage:"1d6",toHit:7,...extra}});
+const rocket=(id,mount="front")=>gun(id,mount,{damage:"2d6"});
+const link=(id,members,smart=false,extra={})=>({id,name:id,type:"component",system:{kind:smart?"smartLink":"weaponLink",location:"equipment",quantity:1,linkMembers:members,durability:{value:1},...extra}});
+const turret=id=>({id,name:id,type:"component",system:{kind:"turret",popUp:true,turretRaised:true,turretOperation:{},location:"equipment",quantity:1,durability:{value:1}}});
+
+test("identical weapons in one location form a usable ordinary link with one aimed choice",()=>{
+  const report=linkDesignReport([gun("a"),gun("b"),link("pair",["a","b"])],"pair");
+  assert.equal(report.mode,"weapons");assert.equal(report.usable,true);assert.equal(report.issue,"");
+  assert.deepEqual(report.aimOptions,[{weaponId:"a",valid:true,issue:"",trikeFront:false}]);
+});
+
+test("identical weapons in different locations need a smart link before an encounter",()=>{
+  const ordinary=linkDesignReport([gun("a"),gun("b","rear"),link("pair",["a","b"])],"pair");
+  assert.equal(ordinary.usable,false);assert.match(ordinary.issue,/smart link/);
+  const smart=linkDesignReport([gun("a"),gun("b","turret"),link("pair",["a","b"],true)],"pair");
+  assert.equal(smart.usable,true);
+});
+
+test("each distinct aimed type is checked separately, so one bad choice leaves the others usable",()=>{
+  const items=[gun("a"),gun("b","rear"),rocket("r"),link("root",["a","b","r"])];
+  const report=linkDesignReport(items,"root");
+  assert.equal(report.usable,true);
+  assert.deepEqual(report.aimOptions.map(option=>[option.weaponId,option.valid]),[["a",false],["r",true]]);
+  assert.match(report.aimOptions[0].issue,/smart link/);
+});
+
+test("unlike weapons in different locations stay usable because only one type is aimed",()=>{
+  const report=linkDesignReport([gun("a"),rocket("r","rear"),link("root",["a","r"])],"root");
+  assert.equal(report.usable,true);assert(report.aimOptions.every(option=>option.valid));
+});
+
+test("trike side and front weapons report the common-front-arc condition",()=>{
+  const items=[gun("l","left"),gun("r","right"),link("pair",["l","r"])];
+  assert.equal(linkDesignReport(items,"pair").usable,false);
+  const trike=linkDesignReport(items,"pair",{trike:true});
+  assert.equal(trike.usable,true);assert.equal(trike.aimOptions[0].trikeFront,true);
+});
+
+test("all-dropped links have no aimed choice and remain usable across locations",()=>{
+  const report=linkDesignReport([gun("m","rear",{kind:"mine"}),gun("s","left",{kind:"smoke"}),link("drop",["m","s"])],"drop");
+  assert.equal(report.usable,true);assert.deepEqual(report.aimOptions,[{weaponId:"",valid:true,issue:"",trikeFront:false}]);
+});
+
+test("a stale saved aimed weapon does not make an otherwise valid link unusable",()=>{
+  assert.equal(linkDesignReport([gun("a"),gun("b"),link("pair",["a","b"],false,{linkAimedWeapon:"gone"})],"pair").usable,true);
+});
+
+test("a graph that mixes weapons with mechanisms is classified and refused, not misreported",()=>{
+  const items=[gun("a"),turret("t"),link("pair",["a","t"])],before=structuredClone(items);
+  const report=linkDesignReport(items,"pair");
+  assert.equal(report.mode,"mixed");assert.equal(report.usable,false);assert.equal(report.issue,MIXED_LINK_MESSAGE);
+  assert.deepEqual(report.weaponIds,["a"]);assert.deepEqual(report.mechanismIds,["t"]);
+  assert.deepEqual(items,before);
+  assert.equal(isMixedLink(items,"pair"),true);
+  // A nested weapon link joined with a mechanism is mixed as well.
+  assert.equal(isMixedLink([gun("a"),gun("b"),turret("t"),link("guns",["a","b"]),link("root",["guns","t"])],"root"),true);
+});
+
+test("malformed, weapon-only and mechanism-only graphs are not called mixed",()=>{
+  assert.equal(isMixedLink([gun("a"),link("pair",["a","missing"])],"pair"),false);
+  assert.equal(isMixedLink([gun("a"),gun("b"),link("pair",["a","b"])],"pair"),false);
+  assert.equal(isMixedLink([turret("t"),turret("u"),link("pair",["t","u"])],"pair"),false);
+  assert.equal(linkDesignReport([turret("t"),turret("u"),link("pair",["t","u"])],"pair").mode,"deployment");
+  const missing=linkDesignReport([gun("a"),link("pair",["a","missing"])],"pair");
+  assert.equal(missing.mode,"invalid");assert.match(missing.issue,/missing/);
+});
+
+test("ancestors are found through nested memberships without looping on saved cycles",()=>{
+  const items=[gun("a"),gun("b"),link("child",["a","b"]),link("parent",["child","a"]),link("top",["parent","b"]),link("other",["a","b"])];
+  assert.deepEqual(linkAncestors(items,"child").sort(),["parent","top"]);
+  assert.deepEqual(linkAncestors([link("x",["y","a"]),link("y",["x","b"])],"x"),["y"]);
+});
+
+test("reconfiguring a child reports each containing link it would newly break",()=>{
+  const before=[gun("a"),gun("b"),gun("c"),gun("d","rear"),gun("e","rear"),turret("t"),link("child",["a","b"]),link("parent",["child","c"])];
+  const moved=before.map(item=>item.id==="child"?link("child",["d","e"]):item);
+  assert.equal(linkDesignReport(moved,"child").usable,true);
+  assert.deepEqual(brokenAncestorLinks(before,moved,"child").map(entry=>entry.id),["parent"]);
+  assert.match(brokenAncestorLinks(before,moved,"child")[0].issue,/smart link/);
+  const mixed=before.map(item=>item.id==="child"?link("child",["a","t"]):item);
+  assert.equal(brokenAncestorLinks(before,mixed,"child")[0].issue,MIXED_LINK_MESSAGE);
+  const harmless=before.map(item=>item.id==="child"?link("child",["a","c"]):item);
+  assert.deepEqual(brokenAncestorLinks(before,harmless,"child"),[]);
+  // A containing link that was already unusable is left for its own reconfiguration.
+  const broken=before.map(item=>item.id==="parent"?link("parent",["child","d"]):item);
+  assert.deepEqual(brokenAncestorLinks(broken,broken.map(item=>item.id==="child"?link("child",["d","e"]):item),"child"),[]);
+});
+
+const view=(items,design={body:"midsize",wheels:4})=>deploymentLinkContext({sheetId:"sheet",link:items.at(-1),items,design,state:{id:"",active:false,turn:0,phase:0},labels:itemActionLabels(items,{noun:"Equipment",fallback:"Unnamed equipment"})});
+
+test("the record sheet shows a design-time location issue and offers no misleading fire action",()=>{
+  const result=view([gun("a"),gun("b","rear"),link("pair",["a","b"])]);
+  assert.equal(result.weaponLink,false);assert.equal(result.deploymentLink,false);assert.match(result.linkIssue,/smart link/);
+});
+
+test("the record sheet names unavailable aimed choices and the trike front-arc condition",()=>{
+  const partial=view([gun("a"),gun("b","rear"),rocket("r"),link("root",["a","b","r"])]);
+  assert.equal(partial.weaponLink,true);assert.equal(partial.linkIssue,"");
+  assert.equal(partial.linkAimNotes.length,1);assert.match(partial.linkAimNotes[0],/^Aiming .*a.* is unavailable: .*smart link/);
+  const trike=view([gun("l","left"),gun("r","right"),link("pair",["l","r"])],{body:"trikeStandard",wheels:3});
+  assert.equal(trike.weaponLink,true);assert.match(trike.linkAimNotes.at(-1),/common front arc/);
+});
+
+test("the record sheet explains a mixed graph without enabling either branch",()=>{
+  const result=view([gun("a"),turret("t"),link("pair",["a","t"])]);
+  assert.equal(result.weaponLink,false);assert.equal(result.deploymentLink,false);assert.equal(result.linkIssue,MIXED_LINK_MESSAGE);
+});
+
+beforeEach(resetGameplay);
+
+test("saving a child link that would break its containing link is refused without writing",async()=>{
+  const p=driver("A"),a=vehicle("A",p);game.actors.push(p,a);
+  for(let i=0;i<5;i++)await addGun(a);
+  const weapons=[...a.items];weapons[3].system.mount="rear";weapons[4].system.mount="rear";
+  const links=[];for(let i=0;i<2;i++){await command("preset",a,{preset:"weaponLink"});links.push(a.items.at(-1));}
+  await command("configureLink",a,{itemId:links[0].id,members:[weapons[0].id,weapons[1].id]});
+  await command("configureLink",a,{itemId:links[1].id,members:[links[0].id,weapons[2].id]});
+  const before=JSON.stringify(links.map(item=>item.toObject()));let writes=0;const original=links[0].update.bind(links[0]);links[0].update=async patch=>{writes++;return original(patch);};
+  await assert.rejects(command("configureLink",a,{itemId:links[0].id,members:[weapons[3].id,weapons[4].id],aimedWeaponId:weapons[3].id}),/would break .*smart link/);
+  assert.equal(writes,0);assert.equal(JSON.stringify(links.map(item=>item.toObject())),before);
+  // A change that keeps the containing link valid still saves.
+  await command("configureLink",a,{itemId:links[0].id,members:[weapons[0].id,weapons[2].id]});
+  assert.equal(writes,1);assert.deepEqual(links[0].system.linkMembers,[weapons[0].id,weapons[2].id]);
+});
+
+test("firing a saved mixed link is refused with the mixed-graph reason before any shot is spent",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  await addGun(a);const weapon=a.items.at(-1);
+  await command("preset",a,{preset:"popup1"});const popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:true});
+  await command("preset",a,{preset:"weaponLink"});const mixed=a.items.at(-1);
+  await assert.rejects(command("configureLink",a,{itemId:mixed.id,members:[weapon.id,popup.id]}),/mixes weapons/);
+  mixed.system.linkMembers=[weapon.id,popup.id];// a record saved before this refusal existed
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
+  const ammo=weapon.system.ammunition.value;
+  await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:mixed.id,person:p.id,side:"front"}),/mixes weapons/);
+  assert.equal(weapon.system.ammunition.value,ammo);assert.equal(saved.pending.length,0);assert.equal(p.system.lastFired,"");
+});
