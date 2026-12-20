@@ -807,7 +807,7 @@ async function advancePhase(user,payload) {
   }
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -882,7 +882,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
-  if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll});
+  if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);

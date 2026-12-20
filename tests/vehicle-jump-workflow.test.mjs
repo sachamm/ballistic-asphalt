@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,command,boardingFixture,phases,saved,driver,vehicle,token,scene} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,command,boardingFixture,phases,saved,driver,vehicle,token,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 async function seatedFixture({harness=false}={}) {
@@ -106,4 +106,42 @@ test("the jumper stays put and holds fire for the rest of the turn, and a depart
   await phases(5-saved.phase+1);assert.equal(saved.phase,1);
   await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid});
   assert.equal(weapon.system.ammunition.value,8);
+});
+
+// Landing squares behave like an entered pedestrian square: spikes check for
+// injury and oil starts a fresh consecutive-square count with a footing check.
+function scriptedRolls(results) {
+  const BaseRoll=Roll,formulas=[];
+  globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}async evaluate(){await super.evaluate();if(Object.hasOwn(results,this.formula)){this.total=results[this.formula];}return this;}};
+  return {formulas,restore:()=>{globalThis.Roll=BaseRoll;}};
+}
+const landingField=kind=>roadDrawing({x:375,y:450,rotation:0,shape:{width:25,height:25},flags:{"ballistic-asphalt":{hazard:{kind}}}});
+
+test("a jump onto spikes rolls the pedestrian spike check after the jump injury",async()=>{
+  const {p,a,payload}=await customSeated();a.system.speed=20;landingField("spikes");
+  const rolls=scriptedRolls({"1d6-2":1,"2d6":2,"1d6-4":1});
+  try{
+    const report=await command("jumpFromVehicle",p,{...payload,exitX:3.875,exitY:4.625});
+    assert.deepEqual(rolls.formulas,["1d6-2","2d6","1d6-4"]);assert.match(report,/spikes/);
+  }finally{rolls.restore();}
+  assert.equal(p.system.health.value,1,"one jump injury plus one spike injury");
+  await assert.rejects(command("jumpFromVehicle",p,payload),/not aboard|cannot act/,"a retry cannot repeat the landing");
+  assert.equal(p.system.health.value,1);
+});
+
+test("a jump onto oil resets the consecutive count and checks footing",async()=>{
+  const {p,a,payload}=await customSeated();p.system.pedestrian.oilSteps=3;a.system.speed=10;landingField("oil");
+  const rolls=scriptedRolls({"2d6":4});
+  try{const report=await command("jumpFromVehicle",p,{...payload,exitX:3.875,exitY:4.625});assert.match(report,/oil footing.*target 5; fell prone/);}finally{rolls.restore();}
+  assert.equal(p.system.pedestrian.oilSteps,1);assert.equal(p.system.pedestrian.prone,true);
+});
+
+test("an ordinary stopped exit onto spikes or oil applies the same landing checks once",async()=>{
+  const {p,payload}=await customSeated();landingField("oil");landingField("spikes");
+  await command("disembark",p,{...payload,exitX:3.875,exitY:4.625});
+  const rolls=scriptedRolls({"2d6":2,"1d6-4":1});
+  let report;try{report=await phases(5);}finally{rolls.restore();}
+  assert.equal(p.system.onFoot,true);assert.match(report,/spikes/);assert.match(report,/oil footing/);
+  assert.equal(p.system.health.value,2);assert.equal(p.system.pedestrian.oilSteps,1);assert.equal(p.system.pedestrian.prone,true);
+  await phases(1);assert.equal(p.system.health.value,2,"the completed exit is not processed again");
 });

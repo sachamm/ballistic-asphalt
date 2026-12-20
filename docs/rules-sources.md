@@ -1284,6 +1284,12 @@ the automatic or explicit exit-square placement. The vehicle continues without
 that occupant; an abandoned driver's seat leaves the vehicle driverless under
 the existing controls. Crew-position reservations are retained.
 
+A landing square counts as a square the pedestrian enters (Classic p. 44). After
+the jump or a completed ordinary exit is saved, the landing runs the existing
+on-foot road effects once: spikes roll their entry check, and oil starts a
+fresh consecutive-square count with its footing roll. A jump applies its own
+injury before those checks.
+
 Classic p. 24 gives off-road jumps a different sideswipe-based figure without
 stating the striking vehicle's damage modifier or which sideswipe case applies.
 That case is not inferred. A jump from a vehicle whose saved surface is open

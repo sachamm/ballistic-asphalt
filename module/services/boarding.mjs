@@ -12,6 +12,12 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
 // Only the character's own linked counter represents them; unlinked copies are separate actors.
 const linkedFoot=(person,scene)=>person.getActiveTokens(true,true).find(token=>token.actorLink&&token.parent.id===scene.id);
+// A completed landing enters its square like a pedestrian step (spikes, oil, paint).
+// Callers run this only after the on-foot state is saved, so a retry cannot repeat it.
+async function landingEffects(person,scene,state,helpers) {
+  const foot=linkedFoot(person,scene);if(!foot||!helpers.afterMove)return [];
+  return (await helpers.afterMove(person,foot,[helpers.tokenPose(foot).pose],state)).filter(Boolean);
+}
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
 const seatFor=(vehicle,person)=>vehicle.items.find(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person.id&&item.system.durability.value>0);
 function conscious(person) {if(!consciousSystem(person.system))throw new Error("This character cannot act.");}
@@ -120,11 +126,12 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
   else {const data=await person.getTokenDocument({...pedestrianSize(token.parent.grid.distance),x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
-  await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null})});
+  await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0})});
   const injury=amount>0?await injurePerson(person,amount,state,{physicalImpact:true,cause:"vehicle jump"}):"";
+  const landing=await landingEffects(person,token.parent,state,helpers);
   await helpers.saveEncounter(state);
   const dice=impact.formula?`${impact.formula} at ${impact.collisionSpeed} mph rolled ${rolled.total}`:`no injury at ${impact.collisionSpeed} mph`;
-  return `${person.name}: jumped from ${vehicle.name} at ${Math.abs(vehicle.system.speed)} mph; ${dice}, ${amount} injury.${injury?` ${injury}`:""} Movement and firing resume next turn.`;
+  return `${person.name}: jumped from ${vehicle.name} at ${Math.abs(vehicle.system.speed)} mph; ${dice}, ${amount} injury.${injury?` ${injury}`:""} ${landing.length?` ${landing.join("; ")}.`:""} Movement and firing resume next turn.`;
 }
 
 export async function finishBoarding(person,state,helpers,{reset=false}={}) {
@@ -150,11 +157,16 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       const point=await destination(person,token,{side:operation.side,exitX:operation.point.x,exitY:operation.point.y},helpers),shape=helpers.tokenPose(token);
       const foot=linkedFoot(person,token.parent);
       if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
-      else {const data=await person.getTokenDocument({x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
+      else {const data=await person.getTokenDocument({...pedestrianSize(token.parent.grid.distance),x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
       const seat=seatFor(vehicle,person);if(seat)await seat.update({"system.seatHarness":false});
-      await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null})});
+      await person.update({"system.onFoot":true,"system.seatedVehicle":"","system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0})});
     }
-    await person.update({"system.boarding":replace({})});return `${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):operation.action==="board"?"seated":"outside"}`;
+    await person.update({"system.boarding":replace({})});
+    const outcome=`${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):operation.action==="board"?"seated":"outside"}`;
+    if(operation.action!=="disembark")return outcome;
+    // The exit is complete and saved; road effects at the landing square follow it.
+    let landing;try{landing=await landingEffects(person,token.parent,state,helpers);}catch(error){return `${outcome}; landing road effects failed (${error.message})`;}
+    return landing.length?`${outcome}; ${landing.join("; ")}`:outcome;
   } catch(error){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${error.message})`;}
 }
 export async function finishIgnition(vehicle,state,{reset=false}={}) {
