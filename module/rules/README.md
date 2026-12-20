@@ -4,6 +4,7 @@ Deterministic Classic rules use plain input/output data. Foundry globals and
 persistence remain in module/services and module/sheets.
 
 - movement.mjs: phase schedules, speed changes, braking and maneuver budgets.
+- movement-readiness.mjs: read-side reasons and remedies for refused vehicle speed, movement, maneuver and hazard commands.
 - geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
 - handling.mjs: reflexes, control, recovery and crash effects.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.

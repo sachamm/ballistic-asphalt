@@ -6,6 +6,9 @@
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation
   blades with no effect.
+- During an encounter, explain beside a vehicle's Change speed, Commit movement,
+  maneuver choice and hazard controls why the command would be refused and what
+  would make it legal, and link that sentence to the control for screen readers.
 - Add universal variants of every turret for $1,000 more with no extra weight or
   space. The item sheet shows that they fire straight up while ordinary turrets
   stop at 45°. Add a rules check for street-level fire at targets 30 ft or more up.

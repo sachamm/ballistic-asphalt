@@ -4,6 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",injurePerson:"injury-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
+import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
 import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
@@ -1004,6 +1005,7 @@ function recordSheet(Base) {
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
+        ...(vehicle&&active&&this._rulesSupported?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:game.actors.get(document.system.crew?.find(member=>member.role==="driver")?.actorId)??null,state}):{}),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
