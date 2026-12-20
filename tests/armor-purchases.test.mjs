@@ -3,6 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
+import {armorPurchaseRequest} from "../module/services/purchases.mjs";
 beforeEach(resetGameplay);
 
 // Worked by hand: a mid-size body's plastic armor costs $16 and weighs 8 lb a
@@ -24,6 +25,8 @@ function interceptUpdates(actor,...behaviours) {
     if(!behaviours.length)actor.update=original;
     if(behaviour==="cancel")return undefined;
     if(behaviour==="throw")throw new Error("Database write failed.");
+    if(behaviour?.strip){const kept={...update};for(const path of behaviour.strip)delete kept[path];return original.call(this,kept);}
+    if(behaviour?.before){await behaviour.before();return original.call(this,update);}
     return original.call(this,update);
   };
 }
@@ -80,7 +83,7 @@ test("an already-built vehicle without a profile records its current armor as a 
 test("a cancelled or failed purchase write charges nothing and a retry charges once",async()=>{
   const {a,payload}=await builtCar();
   interceptUpdates(a,"cancel");
-  await assert.rejects(command("purchaseArmor",a,payload),/not confirmed saved, so nothing was charged/);
+  await assert.rejects(command("purchaseArmor",a,payload),/not saved, so nothing was charged/);
   assert.equal(a.system.service.funds,500);assert.deepEqual(a.system.service.armorStock??[],[]);assert.equal(a.system.service.log.length,0);
   interceptUpdates(a,"throw");
   await assert.rejects(command("purchaseArmor",a,payload),/Database write failed/);
@@ -93,7 +96,7 @@ test("a cancelled installation write keeps the paid stock unchanged for a retry"
   const {p,a,payload}=await builtCar();
   interceptUpdates(a,"apply","cancel");
   const report=await command("purchaseArmor",a,payload);
-  assert.match(report,/Installation was not completed: The armor installation was not confirmed saved/);
+  assert.match(report,/Installation was not completed: The armor installation was not saved/);
   assert.equal(a.system.service.funds,412);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
   await command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"});
   assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);assert.equal(a.system.service.funds,412);
@@ -143,4 +146,52 @@ test("a failed performance refresh after a saved installation is not reported as
   const report=await command("purchaseArmor",a,payload);
   assert.match(report,/Installed 3 plastic armor points/);assert.match(report,/Refreshing speed and handling failed/);assert.doesNotMatch(report,/not completed/);
   assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);
+});
+
+test("a hook that strips purchase fields is reported as an uncertain partial save, not as a free retry",async()=>{
+  const {a,payload}=await builtCar();
+  interceptUpdates(a,{strip:["system.service.armorStock"]});
+  await assert.rejects(command("purchaseArmor",a,payload),error=>/only partly saved/.test(error.message)&&/service\.funds/.test(error.message)&&/do not repeat/.test(error.message)&&!/nothing was charged/.test(error.message));
+  assert.equal(a.system.service.funds,412);assert.deepEqual(a.system.service.armorStock??[],[]);
+});
+
+test("a hook that strips installation fields reports uncertain state instead of claiming the stock is safe",async()=>{
+  for(const strip of [["system.armor.front.max","system.armor.front.value"],["system.service.minutes"],["system.service.armorStock"]]) {
+    resetGameplay();
+    const {a,payload}=await builtCar();
+    interceptUpdates(a,"apply",{strip});
+    const report=await command("purchaseArmor",a,payload);
+    assert.match(report,/Installation state is uncertain: The armor installation was only partly saved/);assert.doesNotMatch(report,/stays in stock/);
+  }
+});
+
+test("pending stock that no longer fits blocks quotes and purchases before any charge",async()=>{
+  const {a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);
+  a.system.design.armorType="fireproof";
+  assert.throws(()=>armorPurchaseRequest(a,payload),/must match the vehicle's installed armor material/);
+  const funds=a.system.service.funds,log=a.system.service.log.length;
+  await assert.rejects(command("purchaseArmor",a,{...payload,layer:"metal",points:1}),/must match the vehicle's installed armor material/);
+  assert.equal(a.system.service.funds,funds);assert.equal(a.system.service.log.length,log);assert.equal(a.system.service.armorStock.length,1);
+});
+
+test("installation writes only its own fields, so a funds change during the roll is kept",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);p.system.mechanic=3;
+  const stockId=a.system.service.armorStock[0].stockId;
+  globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.service.funds=999;return super.evaluate();}};
+  await command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"});
+  assert.equal(a.system.service.funds,999);assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);
+});
+
+test("stock changed during the roll is re-checked and nothing is saved",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);p.system.mechanic=3;
+  const stockId=a.system.service.armorStock[0].stockId,minutes=a.system.service.minutes;
+  globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.service.armorStock[0].remainingPoints=4;return super.evaluate();}};
+  await assert.rejects(command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"}),/changed during the installation roll; nothing was saved/);
+  assert.equal(a.system.service.minutes,minutes);assert.equal(a.system.armor.front.max,20);
+  globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.design.armorType="fireproof";return super.evaluate();}};
+  await assert.rejects(command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"}),/must match the vehicle's installed armor material/);
+  assert.equal(a.system.service.minutes,minutes);assert.equal(a.system.armor.front.max,20);
 });

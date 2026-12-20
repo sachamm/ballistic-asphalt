@@ -59,7 +59,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
-  await actor.update({"system.service":service,...extraUpdate});
+  await actor.update({"system.service.funds":service.funds,"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate});
   const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
   return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
 }
@@ -82,44 +82,50 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 
+
 // Paid armor points (Classic pp. 41, 49 and 52). Armor is bought per facing
 // and layer, held as paid stock and installed three points per successful
-// Medium roll. Each step changes only the vehicle Actor in a single update, so
-// a cancelled or failed write leaves either the previous state or the whole
-// step, and repeating a step never charges or installs twice.
+// Medium roll. Each step writes only the fields it changes, in one update to
+// the vehicle Actor, and checks every one of them afterwards.
 const ARMOR_LAYER_FIELDS={plastic:["value","max"],metal:["metal","metalMax"]};
 
 export function originalArmorPlan(actor) {
   return actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
 }
 
-function serviceRecord(actor) {
-  const service=foundry.utils.deepClone(actor.system.service??{});
-  service.funds??=0;service.minutes??=0;service.log??=[];service.salvaged??=[];service.replacements??=[];service.armorStock??=[];
-  return service;
+const armorStock=actor=>foundry.utils.deepClone(actor.system.service?.armorStock??[]);
+const serviceLog=actor=>foundry.utils.deepClone(actor.system.service?.log??[]);
+
+// Stock bought before the body or armor material changed cannot be fitted.
+function assertStockFits(design,stock) {
+  choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
+  finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
+  if(stock.body&&design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");
+  if(design.body?.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
+  if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
+}
+
+// Every pending entry must still fit, because it counts toward the design's
+// weight and toward the original armor still vacant.
+function validatedStock(actor) {
+  const stock=armorStock(actor);
+  for(const entry of stock)assertStockFits(actor.system.design,entry);
+  return stock;
 }
 
 // Paid points not yet installed count as fitted when deciding which points fill
 // vacant original armor, so two purchases cannot both claim the same waiver.
-function pendingArmorPoints(service,facing,layer) {
-  return service.armorStock.filter(entry=>entry.facing===facing&&entry.layer===layer).reduce((sum,entry)=>sum+(entry.remainingPoints??0),0);
+function pendingArmorPoints(stock,facing,layer) {
+  return stock.filter(entry=>entry.facing===facing&&entry.layer===layer).reduce((sum,entry)=>sum+entry.remainingPoints,0);
 }
 
 function armorWithAdded(actor,additions) {
   const armor=foundry.utils.deepClone(actor.system.armor);
-  for(const entry of additions) {
-    const facing=choice(entry.facing,FACINGS,"armor facing"),[value,max]=ARMOR_LAYER_FIELDS[choice(entry.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer")];
-    const points=finite(entry.points,"Paid armor points",{min:0,integer:true});
+  for(const {facing,layer,points}of additions) {
+    const [value,max]=ARMOR_LAYER_FIELDS[layer];
     armor[facing][max]+=points;armor[facing][value]+=points;
   }
   return armor;
-}
-
-// Stock bought before the body or armor material changed cannot be fitted.
-function assertStockFits(design,stock) {
-  if(stock.body&&design.body!==stock.body)throw new Error("Armor stock does not match the vehicle body.");
-  if(design.body?.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
-  if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
 }
 
 function assertArmorDesign(designForArmor,armor) {
@@ -127,77 +133,104 @@ function assertArmorDesign(designForArmor,armor) {
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
 }
 
-// Foundry resolves update() without applying it when a hook cancels the change.
-// Require the returned document and the expected saved state before reporting.
-async function confirmedUpdate(actor,update,confirm,message) {
-  const result=await actor.update(update);
-  if(!result||!confirm())throw new Error(message);
+const readPath=(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object);
+function sameValue(left,right) {
+  if(left===right)return true;
+  if(!left||!right||typeof left!=="object"||typeof right!=="object")return false;
+  if(Array.isArray(left)!==Array.isArray(right))return false;
+  const keys=Object.keys(left);
+  return keys.length===Object.keys(right).length&&keys.every(key=>sameValue(left[key],right[key]));
 }
 
-export function armorPurchaseRequest(actor,payload,service=serviceRecord(actor)) {
+// Foundry resolves update() without applying it when a hook cancels the change,
+// and a hook may also strip individual fields. Compare every written field with
+// both its intended and its previous value. Nothing changed means the step can
+// be retried. Any mixture is reported as uncertain, never as safe to repeat.
+export class PartialArmorWrite extends Error {}
+async function confirmedUpdate(actor,update,{unsaved,partial}) {
+  const previous=Object.fromEntries(Object.keys(update).map(path=>[path,foundry.utils.deepClone(readPath(actor,path))]));
+  let result,failure;
+  try {result=await actor.update(update);} catch(error) {failure=error;}
+  const paths=Object.keys(update);
+  if(!failure&&result&&paths.every(path=>sameValue(readPath(actor,path),update[path])))return;
+  const reason=failure?` (${failure.message})`:"";
+  if(paths.every(path=>sameValue(readPath(actor,path),previous[path])))throw new Error(`${unsaved}${reason}`);
+  const changed=paths.filter(path=>!sameValue(readPath(actor,path),previous[path])).map(path=>path.replace(/^system\./,""));
+  throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's service funds, paid armor stock and armor before doing anything else; do not repeat this step until the record is corrected.`);
+}
+
+export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor)) {
   const facing=choice(payload.facing,FACINGS,"armor facing"),layer=choice(payload.layer??"plastic",Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   const points=finite(Number(payload.points),"Armor modification points",{min:1,max:100,integer:true});
   const original=originalArmorPlan(actor),[,max]=ARMOR_LAYER_FIELDS[layer];
-  const quote=armorPurchaseQuote({design:actor.system.design,facing,layer,points,currentArmor:(actor.system.armor[facing]?.[max]??0)+pendingArmorPoints(service,facing,layer),originalArmor:original});
+  const quote=armorPurchaseQuote({design:actor.system.design,facing,layer,points,currentArmor:(actor.system.armor[facing]?.[max]??0)+pendingArmorPoints(stock,facing,layer),originalArmor:original});
   return {facing,layer,points,original,quote};
 }
 
 export async function purchaseArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
-  const service=serviceRecord(actor);
-  const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,service);
+  const stock=validatedStock(actor),log=serviceLog(actor),funds=actor.system.service?.funds??0;
+  const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock);
   // The whole purchase must fit the design together with any armor still in stock.
-  const additions=[...service.armorStock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}];
-  assertArmorDesign(designForArmor,armorWithAdded(actor,additions));
+  assertArmorDesign(designForArmor,armorWithAdded(actor,[...stock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}]));
   maintenanceRequirements({skill:characterSkill(context.person.system,"mechanic"),difficulty:quote.difficulty,tools:context.tools,wounded:context.person.system.health.value===2});
-  if(service.funds<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
-  let stockId=`armor-${foundry.utils.randomID()}-${service.log.length}`;
-  for(let suffix=0;service.armorStock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${service.log.length}-${suffix}`;
-  const stock={...createPaidModificationStock(quote),stockId};
-  service.funds=Math.round((service.funds-quote.total)*100)/100;service.armorStock.push(stock);
-  service.log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
-  await confirmedUpdate(actor,{"system.service":service,"system.originalArmor":original},
-    ()=>Boolean(actor.system.service?.armorStock?.some(entry=>entry.stockId===stockId))&&actor.system.service.funds===service.funds
-      &&actor.system.service.log?.length===service.log.length&&actor.system.originalArmor?.recorded===true,
-    "The armor purchase was not confirmed saved, so nothing was charged. Review the vehicle's service funds before trying again.");
+  if(funds<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  let stockId=`armor-${foundry.utils.randomID()}-${log.length}`;
+  for(let suffix=0;stock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${log.length}-${suffix}`;
+  stock.push({...createPaidModificationStock(quote),stockId});
+  log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
+  await confirmedUpdate(actor,{"system.service.funds":Math.round((funds-quote.total)*100)/100,"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
+    unsaved:"The armor purchase was not saved, so nothing was charged.",
+    partial:"The armor purchase was only partly saved."
+  });
   const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
   // Once the purchase is saved, report installation problems instead of
   // throwing, so the paid stock is not mistaken for a failed purchase.
   try {return `${head} ${await installArmor(actor,{...payload,stock:stockId},state,user,roll,designForArmor,recalculate)}`;}
-  catch(error) {return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;}
+  catch(error) {
+    if(error instanceof PartialArmorWrite)return `${head} Installation state is uncertain: ${error.message}`;
+    return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;
+  }
+}
+
+// Checks the selected stock against the vehicle as it is now. Runs before the
+// roll and again after it, so a change made while rolling is not overwritten.
+function installPlan(actor,stockId,designForArmor) {
+  const stock=typeof stockId==="string"&&stockId?armorStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
+  if(index<0)throw new Error("The paid armor stock entry has changed; select it again.");
+  const entry=stock[index];assertStockFits(actor.system.design,entry);
+  const batch=Math.min(entry.remainingPoints,entry.batchSize??3);
+  assertArmorDesign(designForArmor,armorWithAdded(actor,[{facing:entry.facing,layer:entry.layer,points:batch}]));
+  return {stock,index,entry};
 }
 
 export async function installArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
-  const service=serviceRecord(actor),index=typeof payload.stock==="string"&&payload.stock?service.armorStock.findIndex(entry=>entry.stockId===payload.stock):-1;
-  if(index<0)throw new Error("The paid armor stock entry has changed; select it again.");
-  const stock=service.armorStock[index],[valueField,maxField]=ARMOR_LAYER_FIELDS[choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer")];
-  choice(stock.facing,FACINGS,"armor facing");assertStockFits(actor.system.design,stock);
-  const batch=Math.min(finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true}),stock.batchSize??3);
-  assertArmorDesign(designForArmor,armorWithAdded(actor,[{facing:stock.facing,layer:stock.layer,points:batch}]));
+  const before=installPlan(actor,payload.stock,designForArmor).entry;
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   // Refuse a job the mechanic cannot attempt before rolling or spending time.
   maintenanceRequirements({skill,difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded});
-  const result=resolvePaidModificationInstall({stock,skill,tools,wounded,dice:(await roll("2d6")).total,design:actor.system.design});
-  service.minutes+=result.minutes;
-  service.log.push({operation:"installArmor",target:`${stock.facing} ${stock.layer} armor`,mechanicId:person.id,tools,cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
-  const update={"system.service":service},logLength=service.log.length;
-  const facingArmor=foundry.utils.deepClone(actor.system.armor[stock.facing]);
-  const expectedRemaining=result.success?(result.remainingStock?.remainingPoints??0):stock.remainingPoints;
+  const dice=(await roll("2d6")).total;
+  const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
+  if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll; nothing was saved. Select it again.");
+  const result=resolvePaidModificationInstall({stock:entry,skill,tools,wounded,dice,design:actor.system.design});
+  const log=serviceLog(actor);
+  log.push({operation:"installArmor",target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools,cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
+  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   if(result.success) {
-    if(result.remainingStock)service.armorStock[index]=result.remainingStock;else service.armorStock.splice(index,1);
-    facingArmor[maxField]+=result.appliedPoints;facingArmor[valueField]+=result.appliedPoints;
-    update[`system.armor.${stock.facing}`]=facingArmor;
+    const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
+    if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);
+    update["system.service.armorStock"]=stock;
+    update[`system.armor.${entry.facing}.${maxField}`]=facing[maxField]+result.appliedPoints;
+    update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
-  await confirmedUpdate(actor,update,
-    ()=>{
-      const saved=actor.system.armor[stock.facing],savedStock=actor.system.service?.armorStock?.find(entry=>entry.stockId===stock.stockId);
-      return actor.system.service?.log?.length===logLength&&saved[maxField]===facingArmor[maxField]&&saved[valueField]===facingArmor[valueField]&&(savedStock?.remainingPoints??0)===expectedRemaining;
-    },
-    "The armor installation was not confirmed saved; the paid armor stays in stock. Review the vehicle record before trying again.");
-  const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
+  await confirmedUpdate(actor,update,{
+    unsaved:"The armor installation was not saved; the paid armor stays in stock.",
+    partial:"The armor installation was only partly saved."
+  });
   if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); the paid armor stays in stock; ${result.minutes} service minutes.`;
-  const report=`Installed ${result.appliedPoints} ${stock.layer} armor points on the ${stock.facing}${left}; ${result.minutes} service minutes.`;
+  const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
+  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes.`;
   // The armor is already saved, so a refresh failure must not read as an
   // uncompleted installation.
   try {await recalculate?.();}

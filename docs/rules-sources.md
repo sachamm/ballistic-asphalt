@@ -1157,8 +1157,14 @@ match the vehicle's armor material. Vehicles record an original armor profile
 at first build, or a labeled `legacy-current` profile from the armor installed
 at the time for older records. Points that refill a vacant original facing pay
 no retrofit charge, and points already in stock count as fitted, so two
-purchases cannot both claim that waiver. A write that Foundry does not apply,
-including one cancelled by a hook, is reported as unsaved and changes nothing.
+purchases cannot both claim that waiver. Paid stock that no longer fits a changed
+body or armor material blocks further armor quotes and purchases until resolved.
+Each step writes only the fields it changes and checks each one afterwards. A
+write that Foundry does not apply, including one cancelled by a hook, changes
+nothing and can be retried. If a hook keeps only some fields, the step is
+reported as partly saved, with the fields that changed, and must be checked
+before anything is repeated. Installation re-checks the selected stock and the
+vehicle after the roll, so a change made meanwhile is never overwritten.
 Sidecar armor and power plant replacement purchases are not wired yet.
 
 Successful stored-part installation and campaign component removal now refresh
