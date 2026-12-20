@@ -91,12 +91,13 @@ formula is introduced.
   convention; it is not a reproduction of the Figure 9 arcs.
 - p. 20: when a collision sits on the border between two types, the defender
   decides. An explicit GM selection therefore always wins over geometry, and
-  the report lists any field where the GM selection and the geometry differ.
+  the report lists any field where the GM selection and the geometry differ,
+  including the sideswipe direction.
 - pp. 20–21: in Rear-End and T-Bone collisions, V1 is the ramming vehicle, and
-  `collisionResult` treats the commanding vehicle as V1. When geometry supplies
-  the type and identifies the target as the rammer, the command rejects the
-  request before rolling. It asks for the collision to be resolved from the
-  rammer's record. It does not swap roles silently.
+  `collisionResult` treats the commanding vehicle as V1. For either type,
+  whether geometry or the GM chose it, the command rejects the request before
+  rolling when the geometry identifies the target as the rammer. It asks for the
+  collision to be resolved from the rammer's record. It does not swap roles silently.
 - p. 21: Figures 9d and 9e separate same-direction from opposite-direction
   sideswipes. When the GM leaves the direction unset, it comes from the travel
   headings (more than 90 degrees apart counts as opposite). The sheet never sent

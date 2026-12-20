@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {counterCollisionGeometry,selectCollision,contactKey,readContacts,findContact,recordContact,pruneContacts} from "../module/rules/collision-contact.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,documents} from "./support/gameplay-fixture.mjs";
 
 // Tabletop inches: A drives north into B's right side; B faces east.
 const rammer={pose:{x:4.25,y:5,rotation:0},length:1,width:0.5};
@@ -35,7 +35,10 @@ test("automatic selection rejects missing geometry, invalid values and reversed 
   const geometry=counterCollisionGeometry(struck,rammer,{speedA:20,speedB:40});
   assert.equal(geometry.rammer,"B");
   assert.equal(selectCollision({type:"auto",sideA:"auto",sideB:"auto"},geometry).reversed,true);
-  assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front"},geometry).reversed,false);
+  // An explicit ramming type cannot swap V1 and V2 either; a head-on can.
+  assert.equal(selectCollision({type:"t-bone",sideA:"right",sideB:"front"},geometry).reversed,true);
+  assert.equal(selectCollision({type:"rear-end"},geometry).reversed,true);
+  assert.equal(selectCollision({type:"head-on"},geometry).reversed,false);
 });
 
 test("opposite-direction sideswipes take their direction from travel headings unless entered",()=>{
@@ -43,7 +46,8 @@ test("opposite-direction sideswipes take their direction from travel headings un
   const geometry=counterCollisionGeometry(left,right,{speedA:30,speedB:30});
   assert.equal(geometry.type,"sideswipe");assert.equal(geometry.opposite,true);
   assert.equal(selectCollision({type:"sideswipe"},geometry).opposite,true);
-  assert.equal(selectCollision({type:"sideswipe",opposite:false},geometry).opposite,false);
+  const chosen=selectCollision({type:"sideswipe",opposite:false},geometry);
+  assert.equal(chosen.opposite,false);assert.deepEqual(chosen.differences.at(-1),{field:"opposite",selected:false,geometry:true});
 });
 
 test("contact records are order-invariant, replace their pair, validate and prune",async()=>{
@@ -103,4 +107,30 @@ test("a geometric ram by the target must be resolved from the rammer's record",a
   const {a,b,source,target}=await tbone(),before=JSON.stringify([a.system,b.system]);
   await assert.rejects(command("collision",b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"auto",sideA:"auto",sideB:"auto"}),/shows Rammer as the ramming vehicle/);
   assert.equal(JSON.stringify([a.system,b.system]),before);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("an explicit ramming type from the struck vehicle's record is also rejected",async()=>{
+  const {a,b,source,target}=await tbone(),before=JSON.stringify([a.system,b.system]);
+  await assert.rejects(command("collision",b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"t-bone",sideA:"right",sideB:"front"}),/resolve it from Rammer's record/);
+  assert.equal(JSON.stringify([a.system,b.system]),before);
+});
+
+test("the report lists GM selections that differ from the counter geometry",async()=>{
+  const {a,payload}=await tbone();
+  const report=await command("collision",a,{...payload,type:"head-on",sideA:"front",sideB:"front"});
+  assert.match(report,/Counter geometry: t-bone, facings front\/right\./);
+  assert.match(report,/GM selection differs on type \(head-on; geometry t-bone\), sideB \(front; geometry right\)\./);
+});
+
+test("a malformed contact list stops phase advance before phase-end effects",async()=>{
+  const {a,b}=await tbone();for(const car of [a,b])car.system.speed=0;
+  saved.collisionContacts=[{key:"broken"}];const before=JSON.stringify({saved,actors:game.actors.map(actor=>actor.toObject())});
+  await assert.rejects(command("next"),/collision contact record/);
+  assert.equal(JSON.stringify({saved,actors:game.actors.map(actor=>actor.toObject())}),before);
+});
+
+test("phase end forgets a contact whose token has been removed",async()=>{
+  const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  for(const car of [a,b])car.system.speed=0;documents.delete(target.uuid);
+  await command("next");assert.deepEqual(saved.collisionContacts,[]);
 });

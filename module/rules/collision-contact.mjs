@@ -52,9 +52,11 @@ export function selectCollision({ type, sideA, sideB, opposite } = {}, geometry 
   } else if (typeof opposite === "boolean") selected.opposite = opposite;
   else throw new RangeError("Sideswipe direction must be true, false or automatic.");
   // collisionResult treats the first vehicle as V1 (the rammer) in Rear-End
-  // and T-Bone collisions. A geometric type cannot silently swap those roles.
-  const reversed = derived.includes("type") && ["rear-end", "t-bone"].includes(selected.type) && geometry.rammer === "B";
-  const differences = geometry ? [["type", "type"], ["sideA", "faceA"], ["sideB", "faceB"]]
+  // and T-Bone collisions. Whether the type came from geometry or the GM,
+  // a geometric ram by the second vehicle cannot silently swap those roles.
+  const reversed = ["rear-end", "t-bone"].includes(selected.type) && geometry?.rammer === "B";
+  const compared = [["type", "type"], ["sideA", "faceA"], ["sideB", "faceB"], ...(selected.type === "sideswipe" ? [["opposite", "opposite"]] : [])];
+  const differences = geometry ? compared
     .filter(([field, key]) => !derived.includes(field) && selected[field] !== geometry[key])
     .map(([field, key]) => ({ field, selected: selected[field], geometry: geometry[key] })) : [];
   return { ...selected, derived, differences, reversed };

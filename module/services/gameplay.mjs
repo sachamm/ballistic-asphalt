@@ -10,7 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
-import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts} from "../rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -739,6 +739,8 @@ async function advancePhase(user,payload) {
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
+  // Reject a malformed contact list before any phase-end effect is applied.
+  readContacts(state.collisionContacts);
   await assertMovementComplete(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
@@ -1482,7 +1484,7 @@ async function collide(actor,payload,state,user) {
   if(prior&&payload.newCollision!==true)throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. Mark it as a new impact only if the GM judges that they struck again.`);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
   const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
-  if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle in this ${selected.type} collision. Resolve it from ${target.actor.name}'s record, or select the type explicitly.`);
+  if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle. A ${selected.type} collision treats the vehicle whose record resolves it as the rammer, so resolve it from ${target.actor.name}'s record.`);
   // Retain the existing configuration admission even when its design weight
   // is superseded by a recorded departure mass.
   const designA=designFor(actor),designB=designFor(target.actor);
@@ -1515,14 +1517,14 @@ async function collide(actor,payload,state,user) {
   await saveEncounter(latest);
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
-  const geometryReport=geometry?` Counter geometry: ${geometry.type}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>`${entry.field} (${entry.selected}; geometry ${entry.geometry})`).join(", ")}.`:""}`:"";
+  const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>`${entry.field} (${entry.selected}; geometry ${entry.geometry})`).join(", ")}.`:""}`:"";
   return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
 }
 const countersTouch=(first,second)=>overlaps(counterCorners(first.pose,first.length,first.width),counterCorners(second.pose,second.length,second.width));
 // Drop recorded contacts whose counters have separated or left the scene, so
 // a later meeting of the same vehicles is resolved as a new collision.
 async function settleContacts(state) {
-  if(!state.collisionContacts)return;
+  if(state.collisionContacts===undefined||state.collisionContacts===null)return;
   state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
     const [first,second]=await Promise.all(record.tokens.map(uuid=>fromUuid(uuid)));
     if(!first||!second||first.parent?.id!==second.parent?.id)return false;
