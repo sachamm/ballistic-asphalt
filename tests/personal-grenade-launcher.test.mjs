@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherRounds,planPersonalLauncherLoad,planPersonalLauncherShot} from "../module/rules/personal-grenade-launcher.mjs";
 import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
-import {saved,scene,driver,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,token,command,phases,resetGameplay,observer} from "./support/gameplay-fixture.mjs";
+import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
 const empty=()=>structuredClone(PERSONAL_PRESETS.grenadeLauncher.system);
@@ -150,7 +151,7 @@ test("a timer-fused launcher round uses the chosen delay and detonates at that t
   await phases(10);assert.equal(saved.grenades.length,0);assert.equal(scene.drawings.length,1);
 });
 
-test("stored launchers and other owners cannot fire it",async()=>{
+test("stored launchers, malformed records and other owners cannot fire it",async()=>{
   const {p,item}=await grenadier();
   await command("setupPersonal",p,{preset:"backpack",initialMode:"worn"});const pack=p.items.at(-1);
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
@@ -158,4 +159,15 @@ test("stored launchers and other owners cannot fire it",async()=>{
   await command("start");
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Retrieve this launcher/);
   assert.equal(item.system.ammunition.value,1);assert.equal(p.system.lastFired,"");
+  item.system.storedIn="";
+  await assert.rejects(execute({action:"firePersonalGrenadeLauncher",actorUuid:p.uuid,payload:{phase:phaseKey(saved),itemId:item.id,x:0.25,y:2.5}},observer),/Own/);
+  assert.equal(item.system.ammunition.value,1);assert.equal(saved.grenades?.length??0,0);
+  item.system.toHit=Number.NaN;
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/to-hit number/);
+  assert.equal(item.system.ammunition.value,1);assert.equal(p.system.lastFired,"");
+  await command("end");item.system.toHit=7;
+  await assert.rejects(execute({action:"loadPersonalGrenadeLauncher",actorUuid:p.uuid,payload:{itemId:item.id,rounds:["paint"]}},observer),/Own/);
+  assert.deepEqual(item.system.grenadeRounds,["smoke"]);
+  assert.throws(()=>planPersonalLauncherShot(loaded(["smoke:impact"]),{origin:{x:0,y:0},target:{x:0,y:2},fuse:"timer"}),/uses an impact fuse\./);
+  assert.throws(()=>planPersonalLauncherShot(loaded(["smoke"]),{origin:{x:0,y:0},target:{x:0,y:2},fuse:"impact"}),/uses a timer fuse; load impact-fused/);
 });

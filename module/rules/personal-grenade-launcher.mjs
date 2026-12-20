@@ -45,11 +45,12 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
   const maxRange=Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}));
   if(range>maxRange+1e-9)throw new Error(`Hand weapons have a maximum range of ${maxRange} inches.`);
   const next=parseGrenadeRound(rounds[0]);
-  if(fuse!==undefined&&fuse!==next.fuse)throw new Error(`The next loaded grenade uses a ${next.fuse} fuse; load impact-fused rounds explicitly.`);
+  if(fuse!==undefined&&fuse!==next.fuse)throw new Error(next.fuse==="impact"?"The next loaded grenade uses an impact fuse.":"The next loaded grenade uses a timer fuse; load impact-fused rounds explicitly.");
+  const required=finite(data.toHit,"Launcher to-hit number",{min:2,max:12,integer:true});
   const timer=next.fuse==="impact"?1:finite(delay,"Grenade delay",{min:1,max:5,integer:true});
   [skill,visibility,other].forEach(value=>finite(value,"Modifier"));
   return {
-    round:next.type,fuse:next.fuse,delay:timer,range,
+    round:next.type,fuse:next.fuse,delay:timer,range,required,
     remainingRounds:rounds.slice(1),
     ammunition:{...data.ammunition,value:rounds.length-1},
     modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other}

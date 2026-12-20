@@ -34,7 +34,7 @@ export async function loadPersonalGrenadeLauncher(actor,payload,state,user) {
     try {
       await actor.update({"system.campaign.funds":funds-plan.addedCost,"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunition",name:item.name,rounds:plan.addedRounds,amount:-plan.addedCost}]});
     } catch(error) {
-      await item.update(restore(before));throw error;
+      await Promise.allSettled([item.update(restore(before))]);throw error;
     }
   }
   return `${actor.name}, ${item.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:" during loadout setup"}.`;
@@ -57,7 +57,7 @@ export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps)
   const clouds=(deps.roadZones?.(scene,pose.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const vision=personalVision(actor,{night:state.nightCombat});
   const shot=planPersonalLauncherShot(data,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:data.toHit,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   if((state.grenades??[]).some(entry=>entry.id===grenade.id))throw new Error("This launcher already has a grenade recorded this phase.");
   const before=snapshot(data),person={lastFired:actor.system.lastFired??"",pace:actor.system.pedestrian?.pace??"stationary"};
   await item.update({"system.ammunition":shot.ammunition,"system.grenadeRounds":shot.remainingRounds,"system.lastFired":key});
@@ -71,5 +71,5 @@ export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps)
     throw error;
   }
   state.grenades=[...(state.grenades??[]),grenade];
-  return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${data.toHit}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
+  return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }
