@@ -15,6 +15,8 @@ export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // Item's chosen name and kind do not give the decoy away.
 export const CONCEALED_RAM_FACE_NAME="Ram face";
 export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
+// Concealment concerns equipment on vehicles; other records show their Items as they are.
+export const equipmentInspector=(actor,user)=>actor?.type!=="vehicle"||canInspectEquipment(actor,user);
 export const concealedRamFace=(item,{inspector=false}={})=>!inspector&&RAM_FACE_KINDS.includes(item?.system?.kind);
 export const equipmentDisplayName=(item,{inspector=false}={})=>concealedRamFace(item,{inspector})?CONCEALED_RAM_FACE_NAME:item?.name??"";
 // An Item installed on (or carried by) a vehicle Actor is concealed from a viewer

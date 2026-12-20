@@ -2,11 +2,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CONCEALED_RAM_FACE_NAME,canInspectEquipment,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../module/rules/equipment.mjs";
+import {CONCEALED_RAM_FACE_NAME,canInspectEquipment,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../module/rules/equipment.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=false;this.isEditable=false;this.events=[];}
-  _canRender(){this.events.push("base");return undefined;}
+  _canRender(){this.events.push("base");return this.baseRefuses?false:undefined;}
   async close(){this.rendered=false;this.events.push("closed");return this;}
 }
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object)}};
@@ -14,12 +14,14 @@ const warnings=[];
 globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
 globalThis.game={i18n:{localize:key=>key},user:observer};
-const {BallisticActorSheet,BallisticItemSheet}=await import("../module/sheets/record-sheet.mjs");
+const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords}=await import("../module/sheets/record-sheet.mjs");
 
 // A vehicle Actor whose only OWNER is `owner`; Foundry also grants the GM ownership.
 const vehicle=(items=[])=>{
   const actor={documentName:"Actor",type:"vehicle",testUserPermission:(user,level)=>level==="OWNER"&&(user.isGM||user.id==="owner")};
+  // Foundry collections iterate their documents, not [id, document] pairs.
   actor.items=new Map(items.map(item=>[item.id,Object.assign(item,{documentName:"Item",parent:actor})]));
+  actor.items[Symbol.iterator]=actor.items.values;
   return actor;
 };
 const component=(id,kind,name)=>{const made={id,name,type:"component",system:{kind,mount:"front",durability:{value:1,max:1}},opened:0};made.sheet={render(){made.opened++;}};return made;};
@@ -50,6 +52,10 @@ test("only the vehicle's owner or the GM may inspect its equipment",()=>{
   assert.equal(canInspectEquipment(actor,observer),false);
   assert.equal(canInspectEquipment(undefined,observer),false);
   assert.equal(canInspectEquipment(actor,undefined),false);
+  // Sheets of other Actor types show their Items as they are.
+  assert.equal(equipmentInspector(actor,observer),false);
+  assert.equal(equipmentInspector(actor,owner),true);
+  assert.equal(equipmentInspector({type:"driver",testUserPermission:()=>false},observer),true);
 });
 
 test("concealment applies to ram faces carried by a vehicle Actor only",()=>{
@@ -85,19 +91,47 @@ test("a ram face's own record does not render for a viewer who cannot inspect it
   for(const id of ["decoy","real"]) {
     warnings.length=0;game.user=observer;
     const sheet=new BallisticItemSheet();sheet.document=actor.items.get(id);
+    // An explicit open is refused with a notice that does not name the kind.
+    assert.equal(sheet._canRender({force:true}),false);
+    assert.deepEqual(sheet.events,["base"]);
+    assert.deepEqual(warnings,["Only a close inspection shows how this ram face is built."]);
+    // A background refresh of an unopened record stays silent.
+    sheet.events.length=0;warnings.length=0;
+    assert.equal(sheet._canRender({force:false}),false);
     assert.equal(sheet._canRender({}),false);
-    assert.deepEqual(sheet.events,[]);
-    assert.equal(warnings.length,1);
+    assert.deepEqual(warnings,[]);
+    // A viewer whom Foundry would refuse anyway gets no ram face notice either.
+    sheet.baseRefuses=true;
+    assert.equal(sheet._canRender({force:true}),false);
+    assert.deepEqual(warnings,[]);
+    sheet.baseRefuses=false;sheet.events.length=0;
     // Inspection rights withdrawn while the record is open close it instead.
-    sheet.rendered=true;warnings.length=0;
+    sheet.rendered=true;
     assert.equal(sheet._canRender({}),false);
     assert.deepEqual(sheet.events,["closed"]);
-    assert.equal(warnings.length,0);
+    assert.deepEqual(warnings,[]);
     game.user=owner;sheet.events.length=0;
-    assert.equal(sheet._canRender({}),undefined);
+    assert.equal(sheet._canRender({force:true}),undefined);
     assert.deepEqual(sheet.events,["base"]);
   }
   game.user=observer;
+});
+
+test("an ownership change closes open ram face records the viewer may no longer inspect",()=>{
+  const actor=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
+  const app=()=>({rendered:true,closed:0,close(){this.closed++;this.rendered=false;}});
+  const decoyApp=app(),hiddenApp={...app(),rendered:false},gunApp=app();
+  actor.items.get("decoy").apps={a:decoyApp,b:hiddenApp};actor.items.get("gun").apps={c:gunApp};
+  // Owners, the GM and unrelated updates leave records open.
+  assert.equal(closeConcealedRecords(actor,{ownership:{owner:3}},owner),0);
+  assert.equal(closeConcealedRecords(actor,{ownership:{owner:3}},gm),0);
+  assert.equal(closeConcealedRecords(actor,{name:"Renamed"},observer),0);
+  assert.equal(closeConcealedRecords({...actor,type:"driver"},{ownership:{}},observer),0);
+  assert.equal(decoyApp.closed,0);
+  assert.equal(closeConcealedRecords(actor,{ownership:{observer:2}},observer),1);
+  assert.equal(decoyApp.closed,1);
+  assert.equal(hiddenApp.closed,0);
+  assert.equal(gunApp.closed,0);
 });
 
 test("the vehicle sheet shows a concealed ram face as text without its record link",()=>{

@@ -21,7 +21,7 @@ import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchase
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
-import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons,canInspectEquipment,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
+import {AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
 import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
@@ -275,10 +275,12 @@ function recordSheet(Base) {
     // A ram face's own record would reveal whether it is a decoy (Classic p. 58),
     // so it does not render for a viewer who cannot inspect its vehicle. A record
     // left open when inspection rights are withdrawn closes instead of refreshing.
+    // Only an explicit open by someone Foundry would otherwise let view the record
+    // explains the refusal; background refreshes and unviewable records stay silent.
     _canRender(options) {
       if(itemConcealedFrom(this.document,game.user)) {
         if(this.rendered)this.close();
-        else ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);
+        else if(options?.force&&super._canRender?.(options)!==false)ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);
         return false;
       }
       return super._canRender?.(options);
@@ -987,7 +989,7 @@ function recordSheet(Base) {
       const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo");
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
-      const inspector=canInspectEquipment(document,game.user);
+      const inspector=equipmentInspector(document,game.user);
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
@@ -1113,6 +1115,15 @@ function recordSheet(Base) {
       };
     }
   };
+}
+
+// Changing a vehicle's ownership refreshes its own sheet but not the open records
+// of its Items, so close any ram face record the viewer may no longer inspect.
+export function closeConcealedRecords(actor,changes,user=game.user) {
+  if(actor?.type!=="vehicle"||!changes||!("ownership" in changes))return 0;
+  let closed=0;
+  for(const item of actor.items??[])if(itemConcealedFrom(item,user))for(const app of Object.values(item.apps??{}))if(app?.rendered){app.close();closed++;}
+  return closed;
 }
 
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}

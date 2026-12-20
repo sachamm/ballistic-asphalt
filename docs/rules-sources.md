@@ -909,7 +909,8 @@ plate cannot be told from a real one without a close inspection. A viewer who
 is neither the vehicle's owner nor the GM therefore sees every real or decoy
 face the vehicle carries under the neutral name "Ram face" on the vehicle
 sheet, with no link to its record, and that ram face's own record does not open
-for them. The owner and GM keep the true names. This is presentation only:
+for them; an open one closes if a change to the vehicle's ownership removes
+their right to inspect it. The owner and GM keep the true names. This is presentation only:
 Foundry still sends the full Item data to any client that may view the Actor,
 so it does not hide the decoy from someone reading document data directly.
 Page 58 defines no close-inspection procedure, so revealing a decoy remains a
