@@ -1223,6 +1223,29 @@ for turret fire; a cargo spare cannot operate weapons. Classic p. 31 excludes
 turrets from automatic fire, including legacy saved flags on dropped weapons.
 Those flags can be switched off without being allowed to fire automatically.
 
+Universal turrets implement the rendered Classic p. 58 entry: any turret,
+including a concealed one, can be upgraded for an extra $1,000 with no added
+weight or space. Ordinary turrets are limited to 45 degrees of elevation, while a
+universal turret can fire straight up. Each of the six turret presets has a
+universal variant with the surcharge included and a saved `universal` flag;
+body capacity, the one-turret limit and concealment work as for the base turret.
+Construction refuses the flag on any installed component other than a turret.
+Campaign purchase plans add a universal marker to the turret's design key only
+when the flag is set, so keys recorded for ordinary turrets are unchanged. The
+p. 37 building rule supplies what the elevation limit decides: each building level
+is ten feet high, and a target on a third-story rooftop or the fourth floor and
+above cannot be hit by regular vehicle weapons at street level unless the vehicle
+is farther away than the target is high; universal turrets and hand weapons are
+the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
+greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
+because p. 37 states the specific test; p. 58's general "no higher than 45°" would
+admit it, so this boundary is an interpretation to confirm. The item sheet shows
+each turret's elevation reach. Not implemented: scenes have no building or target
+elevation, so the check is not yet applied to attack commands and the elevation
+limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
+height difference for thrown weapons, and searchlights stay open.
+
 ## Bootlegger reversals and T-stops
 
 Rendered Classic pp. 13–14 supply the two maneuvers, their start-of-turn 20–35 mph

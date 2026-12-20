@@ -122,7 +122,8 @@ export function accessoryDesignKey(item,design=null) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
-  if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
+  // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
+  if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
     const plantKey=data.plant||design?.plant||"";
     return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
