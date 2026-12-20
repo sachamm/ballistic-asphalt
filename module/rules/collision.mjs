@@ -41,9 +41,11 @@ export function temporarySpeed(speed, ownDM, otherDM) {
   return Math.ceil(speed * multiplier / 5) * 5;
 }
 
-export function collisionResult({ type, speedA, speedB, weightA, weightB, damageRoll = 0, ramplateA = false, ramplateB = false, opposite = false }) {
+// spikeA/spikeB are the extra bumper-spike die each vehicle adds to the damage
+// it gives (Classic p. 57); it joins the shared roll before that vehicle's DM.
+export function collisionResult({ type, speedA, speedB, weightA, weightB, damageRoll = 0, ramplateA = false, ramplateB = false, spikeA = 0, spikeB = 0, opposite = false }) {
   choice(type, ["head-on", "rear-end", "t-bone", "sideswipe"], "collision type");
-  [speedA, speedB, damageRoll].forEach(value => nonnegative(value, "Collision input"));
+  [speedA, speedB, damageRoll, spikeA, spikeB].forEach(value => nonnegative(value, "Collision input"));
   const dmA = damageModifier(weightA), dmB = damageModifier(weightB);
   const speed = type === "head-on" ? speedA + speedB : type === "rear-end" ? Math.max(0, speedA - speedB) : type === "t-bone" ? speedA : Math.ceil((opposite ? speedA + speedB : Math.abs(speedA - speedB)) / 20) * 5;
   let finalA = speedA, finalB = speedB;
@@ -54,8 +56,8 @@ export function collisionResult({ type, speedA, speedB, weightA, weightB, damage
   if (type === "t-bone") finalA = a;
   return {
     speed, dice: ramDice(speed), dmA, dmB, speedA: finalA, speedB: finalB,
-    damageA: Math.floor(damageRoll * dmB * (ramplateB ? 2 : 1) * (ramplateA ? 0.5 : 1)),
-    damageB: Math.floor(damageRoll * dmA * (ramplateA ? 2 : 1) * (ramplateB ? 0.5 : 1)),
+    damageA: Math.floor((damageRoll + spikeB) * dmB * (ramplateB ? 2 : 1) * (ramplateA ? 0.5 : 1)),
+    damageB: Math.floor((damageRoll + spikeA) * dmA * (ramplateA ? 2 : 1) * (ramplateB ? 0.5 : 1)),
     hazardA: type === "sideswipe" ? Math.max(1, Math.ceil(speed / 10)) : Math.max(1, Math.ceil(Math.abs(finalA - speedA) / 10)),
     hazardB: type === "sideswipe" ? Math.max(1, Math.ceil(speed / 10)) : Math.max(1, Math.ceil(Math.abs(finalB - speedB) / 10))
   };
