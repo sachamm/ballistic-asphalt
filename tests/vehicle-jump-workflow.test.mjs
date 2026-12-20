@@ -145,3 +145,42 @@ test("an ordinary stopped exit onto spikes or oil applies the same landing check
   assert.equal(p.system.health.value,2);assert.equal(p.system.pedestrian.oilSteps,1);assert.equal(p.system.pedestrian.prone,true);
   await phases(1);assert.equal(p.system.health.value,2,"the completed exit is not processed again");
 });
+
+test("an occupant not yet in the encounter is registered before leaving, and a failed landing is reported",async()=>{
+  const p=driver("Legacy rider"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+  const car=token(a,400,400,0),foot=Object.assign(token(p,375,425,0),{hidden:true});canvas.scene=scene;await command("build",a);await command("start");
+  assert(!saved.participants.includes(p.uuid),"seated legacy crew start outside the encounter list");
+  a.system.speed=10;landingField("spikes");
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){if(this.formula==="2d6")throw new Error("dice service unavailable");return super.evaluate();}};
+  try{await assert.rejects(command("jumpFromVehicle",p,{targetUuid:car.uuid,side:"left",exitX:3.875,exitY:4.625}),/jump is complete and cannot be repeated.*road effects failed \(dice service unavailable\)/);}
+  finally{globalThis.Roll=BaseRoll;}
+  assert(saved.participants.includes(p.uuid),"membership was saved before the landing effects");
+  assert.equal(p.system.onFoot,true);assert.equal(foot.hidden,false);
+  await assert.rejects(command("jumpFromVehicle",p,{targetUuid:car.uuid,side:"left"}),/not aboard/);
+});
+
+test("a cancelled counter write leaves the occupant seated with the counter restored",async()=>{
+  const {p,a,foot,payload}=await customSeated();a.system.speed=30;
+  const original=foot.update;foot.update=async function(changes){if("hidden" in changes&&changes.hidden===false)return undefined;return original.call(this,changes);};
+  const before={x:foot.x,y:foot.y,hidden:foot.hidden};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/landing counter visibility was not saved/);}finally{foot.update=original;}
+  assert.equal(p.system.onFoot,false);assert.equal(p.system.health.value,3);
+  assert.deepEqual({x:foot.x,y:foot.y,hidden:foot.hidden},before);
+  await command("jumpFromVehicle",p,payload);assert.equal(p.system.onFoot,true);
+});
+
+test("paint checks follow the linked counter, not an unlinked copy standing in paint",async()=>{
+  const p=driver("Masked walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);
+  const copy=Object.assign(token(p,600,600,0),{actorLink:false});token(p,100,400,0);canvas.scene=scene;
+  roadDrawing({x:550,y:550,rotation:0,shape:{width:150,height:150},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}});
+  await command("setupPersonal",p,{preset:"nightMask"});const mask=p.items.at(-1);await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});
+  await command("start");assert.notEqual(mask.system.painted,true);
+  await phases(2);assert.notEqual(mask.system.painted,true);assert(copy.x>=550);
+});
+
+test("a partly saved on-foot state keeps the landing counter and applies no jump injury",async()=>{
+  const {p,a,foot,payload}=await customSeated();a.system.speed=40;
+  const original=p.update;p.update=async function(changes){const result=await original.call(this,changes);if("system.lastFired" in changes)this.system.lastFired="";return result;};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/is now on foot, but the jump state did not save fully \(The on-foot state was not saved\); no jump injury/);}finally{p.update=original;}
+  assert.equal(p.system.onFoot,true);assert.equal(foot.hidden,false);assert.equal(p.system.health.value,3);
+});

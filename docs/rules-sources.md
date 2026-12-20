@@ -1290,6 +1290,16 @@ on-foot road effects once: spikes roll their entry check, and oil starts a
 fresh consecutive-square count with its footing roll. A jump applies its own
 injury before those checks.
 
+Write order (an implementation safeguard, not a rule): a jump first saves the
+occupant's encounter membership, then places the landing counter, then saves the
+on-foot state. Each write is confirmed by reading it back, because an update can
+resolve without applying. Before the on-foot state is saved, a failure restores
+the counter and leaves the occupant seated, so the jump can be retried. After it,
+the jump is never repeated, and an injury or landing-effect failure is reported
+for the GM to resolve. A stopped exit uses the same placement and commit, then
+clears its record before the harness release and landing effects, so a retry
+repeats only the placement.
+
 Classic p. 24 gives off-road jumps a different sideswipe-based figure without
 stating the striking vehicle's damage modifier or which sideswipe case applies.
 That case is not inferred. A jump from a vehicle whose saved surface is open
