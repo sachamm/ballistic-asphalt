@@ -90,3 +90,11 @@ test("depleting the front facing destroys an installed decoy face during play",a
 test("campaign retrofits reject a decoy face instead of quoting a zero price",()=>{
   assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.decoyRamplate),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}}),/purchase price/);
 });
+
+test("the campaign accessory purchase command refuses a decoy face without spending funds or stocking it",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
+  a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
+  await assert.rejects(command("purchaseAccessory",a,{preset:"decoyRamplate",person:p.id,tools:"basic"}),/purchase price/);
+  assert.equal(a.system.service.funds,1000);assert.deepEqual(a.system.service.log,[]);assert.deepEqual(a.system.service.salvaged,[]);
+  assert(!a.items.some(item=>item.system.kind==="decoyRamplate"));
+});
