@@ -97,6 +97,17 @@ test("reconfiguring a child reports each containing link it would newly break",(
   assert.deepEqual(brokenAncestorLinks(broken,broken.map(item=>item.id==="child"?link("child",["d","e"]):item),"child"),[]);
 });
 
+test("a containing link that would join cycle and sidecar direct-fire weapons is reported (p. 54)",()=>{
+  const side=(id,mount="front")=>gun(id,mount,{onSidecar:true});
+  const before=[gun("c1"),gun("c2"),rocket("c3"),side("s1"),side("s2"),link("child",["c1","c2"]),link("parent",["child","c3"])];
+  assert.equal(linkDesignReport(before,"parent").usable,true);
+  const after=before.map(item=>item.id==="child"?link("child",["s1","s2"]):item);
+  assert.equal(linkDesignReport(after,"child").usable,true);
+  const report=linkDesignReport(after,"parent");
+  assert.equal(report.usable,false);assert.match(report.issue,/sidecar/);
+  assert.match(brokenAncestorLinks(before,after,"child")[0].issue,/sidecar/);
+});
+
 const view=(items,design={body:"midsize",wheels:4})=>deploymentLinkContext({sheetId:"sheet",link:items.at(-1),items,design,state:{id:"",active:false,turn:0,phase:0},labels:itemActionLabels(items,{noun:"Equipment",fallback:"Unnamed equipment"})});
 
 test("the record sheet shows a design-time location issue and offers no misleading fire action",()=>{
@@ -145,4 +156,7 @@ test("firing a saved mixed link is refused with the mixed-graph reason before an
   const ammo=weapon.system.ammunition.value;
   await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:mixed.id,person:p.id,side:"front"}),/mixes weapons/);
   assert.equal(weapon.system.ammunition.value,ammo);assert.equal(saved.pending.length,0);assert.equal(p.system.lastFired,"");
+  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;
+  await assert.rejects(command("deployEquipmentLink",a,{itemId:mixed.id,person:p.id,raised:false}),/mixes weapons/);
+  assert.deepEqual(popup.system.turretOperation??{},{});assert.equal(popup.system.turretRaised,true);assert.equal(p.system.lastFired,"");
 });

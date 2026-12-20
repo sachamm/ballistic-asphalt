@@ -12,7 +12,7 @@ export function deploymentLinkContext({sheetId,link,items,design,state,labels}) 
  if(report.mode==="weapons") {
   const label=id=>labels.get(id)?.label??items.find(item=>(item.id??item._id)===id)?.name??"Unnamed weapon";
   const linkAimNotes=report.aimOptions.filter(option=>!option.valid).map(option=>`Aiming ${label(option.weaponId)} is unavailable: ${option.issue}`);
-  if(report.aimOptions.some(option=>option.trikeFront))linkAimNotes.push("Side weapons aim with front weapons only at targets in the trike's common front arc.");
+  if(report.aimOptions.some(option=>option.trikeFront))linkAimNotes.push("Side weapons aim together, or with front weapons, only at targets in the trike's common front arc.");
   return {...context,weaponLink:true,linkAimNotes};
  }
  let group;
