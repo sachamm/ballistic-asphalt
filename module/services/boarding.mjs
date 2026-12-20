@@ -10,6 +10,8 @@ import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
+// Only the character's own linked counter represents them; unlinked copies are separate actors.
+const linkedFoot=(person,scene)=>person.getActiveTokens(true,true).find(token=>token.actorLink&&token.parent.id===scene.id);
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
 const seatFor=(vehicle,person)=>vehicle.items.find(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person.id&&item.system.durability.value>0);
 function conscious(person) {if(!consciousSystem(person.system))throw new Error("This character cannot act.");}
@@ -23,7 +25,7 @@ function available(person,state,{firingAction=true}={}) {
 }
 function readyVehicle(vehicle) {if(vehicle.system.destroyed||vehicle.system.speed!==0)throw new Error("Use a stationary vehicle for boarding and door actions.");}
 function checkBeside(person,vehicleToken,side,helpers,state) {
-  const foot=person.getActiveTokens(false,true).find(token=>token.parent.id===vehicleToken.parent.id);
+  const foot=linkedFoot(person,vehicleToken.parent);
   if(!foot)throw new Error("Place the on-foot token beside the vehicle first.");
   const p=helpers.tokenPose(foot),v=helpers.tokenPose(vehicleToken);
   if(!besideDoor(p.pose,v.pose,side,v.length,v.width))throw new Error("Stand in an adjacent square beside the selected door.");
@@ -114,7 +116,7 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
   const point=await destination(person,token,payload,helpers),shape=helpers.tokenPose(token);
   const rolled=impact.formula?await helpers.roll(impact.formula):null,amount=vehicleJumpInjury(impact,rolled?.total??0);
-  const foot=person.getActiveTokens(false,true).find(foot=>foot.parent.id===token.parent.id);
+  const foot=linkedFoot(person,token.parent);
   if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
   else {const data=await person.getTokenDocument({...pedestrianSize(token.parent.grid.distance),x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
@@ -146,7 +148,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     } else if(operation.action==="disembark") {
       if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
       const point=await destination(person,token,{side:operation.side,exitX:operation.point.x,exitY:operation.point.y},helpers),shape=helpers.tokenPose(token);
-      const foot=person.getActiveTokens(false,true).find(foot=>foot.parent.id===token.parent.id);
+      const foot=linkedFoot(person,token.parent);
       if(foot){await foot.update(pedestrianSize(token.parent.grid.distance));await helpers.updatePose(foot,point,shape.scale);await foot.update({hidden:person.system.pedestrian?.boardHidden??false});}
       else {const data=await person.getTokenDocument({x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});await token.parent.createEmbeddedDocuments("Token",[data.toObject()]);}
       const seat=seatFor(vehicle,person);if(seat)await seat.update({"system.seatHarness":false});

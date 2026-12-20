@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,command,boardingFixture,phases,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,command,boardingFixture,phases,saved,driver,vehicle,token,scene} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 async function seatedFixture({harness=false}={}) {
@@ -70,12 +70,40 @@ test("a jump needs no door action, keeps the saved door state and may follow a f
   assert.equal(p.system.onFoot,true);assert.equal(a.system.doors.left,false);assert.equal(a.system.doors.right,undefined);
 });
 
-test("the jumper stays put for the rest of the turn and can choose an explicit landing square",async()=>{
-  const {p,a,foot,payload}=await seatedFixture();a.system.speed=15;
+// Like boardingFixture, but optionally places an unlinked copy of the character
+// first and gives the character a loaded rifle and a target before the encounter.
+async function customSeated({copy=false,rifle=false}={}) {
+  const p=driver("Boarding crew"),a=vehicle("Car",p),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,a,q);
+  const unlinked=copy?Object.assign(token(p,800,800,0),{actorLink:false}):null;
+  const car=token(a,400,400,0),foot=token(p,375,425,0),target=token(q,0,400,0);canvas.scene=scene;
+  let weapon=null;if(rifle){await command("setupPersonal",p,{preset:"rifle"});weapon=p.items.at(-1);weapon.system.ammunition.value=9;}
+  await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:false});await command("build",a);await command("start");foot.x=375;foot.y=425;
+  const payload={targetUuid:car.uuid,side:"left"};
+  await command("door",p,{...payload,open:true});await phases(5);await command("board",p,{...payload,harness:false});await phases(5);
+  assert.equal(p.system.onFoot,false);return {p,a,q,car,foot,unlinked,target,weapon,payload};
+}
+
+test("boarding and jumping move only the character's linked counter, never an unlinked copy",async()=>{
+  const {p,a,foot,unlinked,payload}=await customSeated({copy:true});
+  assert.equal(foot.hidden,true);assert.notEqual(unlinked.hidden,true);const before={x:unlinked.x,y:unlinked.y,hidden:unlinked.hidden};
+  a.system.speed=15;await command("jumpFromVehicle",p,payload);
+  assert.equal(foot.hidden,false);assert.equal(foot.x,375);
+  assert.deepEqual({x:unlinked.x,y:unlinked.y,hidden:unlinked.hidden},before);
+});
+
+test("the jumper stays put and holds fire for the rest of the turn, and a departed driver leaves no controls",async()=>{
+  const {p,a,weapon,target,payload}=await customSeated({rifle:true});a.system.speed=15;
   await assert.rejects(command("jumpFromVehicle",p,{...payload,exitX:3.625,exitY:4.875}),/adjacent exit square/);
   await command("jumpFromVehicle",p,{...payload,exitX:3.875,exitY:4.625});
-  assert.equal(foot.x,375);assert.equal(foot.y,450);
+  assert.equal(p.system.onFoot,true);
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid}),/already (fired|used)/);
+  await assert.rejects(command("move",a,{kind:"bend",angle:15,distance:1}),/driverless/);
+  await assert.rejects(command("speed",a,{speed:5}),/on foot/);
   a.system.speed=0;assert.notEqual(saved.phase,5);await phases(1);
   await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}));
   await assert.rejects(command("pedestrianPace",p,{pace:"run",speed:12.5}),/next turn/);
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid}),/already (fired|used)/);
+  await phases(5-saved.phase+1);assert.equal(saved.phase,1);
+  await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid});
+  assert.equal(weapon.system.ammunition.value,8);
 });
