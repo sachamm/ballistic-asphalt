@@ -201,6 +201,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   if(turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("This body profile supports one installed turret.");
   const turret = turrets[0];
+  if(items.some(item=>(item.system??item).universal===true&&(item.system??item).kind!=="turret"&&(item.system??item).location!=="cargo"))errors.push("Only a turret can be built as a universal turret.");
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);

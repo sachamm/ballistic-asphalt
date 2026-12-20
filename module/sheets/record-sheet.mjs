@@ -27,6 +27,7 @@ import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -1019,6 +1020,7 @@ function recordSheet(Base) {
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
         rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
+        turretElevation:document.documentName==="Item"?turretElevationText(document.system):null,
         hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,
         personalItem,
         personalFullLoad:personalItem&&document.system.fullLoad,
