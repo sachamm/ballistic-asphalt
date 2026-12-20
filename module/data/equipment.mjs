@@ -75,7 +75,7 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
 // extra weight or space, and lifts the ordinary 45-degree elevation limit.
 for(const key of ["turret1","turret2","turret3","popup1","popup2","popup3"]) {
   const preset=structuredClone(PRESETS[key]);
-  preset.name=`Full-elevation ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
+  preset.name=`Universal ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
   preset.system.cost+=1000;
   preset.system.universal=true;
   PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`]=preset;

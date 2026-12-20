@@ -25,7 +25,7 @@ test("each turret has a universal variant costing $1,000 more with identical wei
     assert.notEqual(base.system.universal,true,"ordinary presets stay ordinary");
     assert.notEqual(universal.name,base.name);
   }
-  assert.ok(searchEquipment("full-elevation").length>=6);
+  assert.ok(searchEquipment("universal").length>=6);
 });
 
 test("designs add the universal surcharge but no weight or interior space",()=>{
@@ -74,6 +74,7 @@ test("elevation limits follow the universal flag",()=>{
   assert.equal(turretElevationText({kind:"safetySeat"}),null);
   assert.match(turretElevationText(PRESETS.turret2.system),/45°/);
   assert.match(turretElevationText(PRESETS.universalTurret2.system),/straight overhead/);
+  assert.match(turretElevationText(PRESETS.universalTurret2),/straight overhead/);
 });
 
 // Classic p. 37: 10 ft levels; targets 30 ft up or higher are out of reach of
@@ -89,4 +90,5 @@ test("street-level fire at high targets needs distance, a universal turret or a 
   assert.throws(()=>streetLevelElevationCheck({targetHeightFeet:60,horizontalDistanceFeet:15,mount:"front",universalTurret:true}),/turret-mounted/);
   for(const bad of [-1,Number.NaN,"30",Infinity])assert.throws(()=>streetLevelElevationCheck({targetHeightFeet:bad,horizontalDistanceFeet:10}),/non-negative/);
   assert.throws(()=>streetLevelElevationCheck({targetHeightFeet:40,horizontalDistanceFeet:-5}),/non-negative/);
+  assert.throws(()=>streetLevelElevationCheck(),/non-negative/);
 });

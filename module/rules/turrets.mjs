@@ -20,7 +20,7 @@ export const turretElevationLimit=data=>(data?.system??data)?.universal===true?9
 // the target is high. Universal turrets and hand weapons are exempt. Lower
 // targets carry no elevation restriction; elevated firers are outside this rule.
 export const ELEVATED_TARGET_FEET=30;
-export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFeet,mount="",universalTurret=false,handWeapon=false}) {
+export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFeet,mount="",universalTurret=false,handWeapon=false}={}) {
   for(const [label,value]of [["Target height",targetHeightFeet],["Horizontal distance",horizontalDistanceFeet]])
     if(typeof value!=="number"||!Number.isFinite(value)||value<0)throw new Error(`${label} must be a non-negative number of feet.`);
   if(universalTurret&&mount!=="turret")throw new Error("Only a turret-mounted weapon uses the universal turret exemption.");
