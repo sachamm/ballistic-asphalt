@@ -510,12 +510,16 @@ export function phaseDamageTaken(before, after) {
   for (const [id, dp] of Object.entries(before.components ?? {})) {
     if (Object.hasOwn(after.components ?? {}, id)) phaseDamage += loss(dp, after.components[id]);
   }
-  // Tires are matched by their position in the list (an array or an object
-  // keyed by index) and their corner.
-  for (const [index, was] of Object.entries(before.tires ?? {})) {
-    const now = after.tires?.[index];
-    // A different corner at the same position is a different tire.
-    if (!was || !now || String(was.corner ?? "") !== String(now.corner ?? "")) continue;
+  // Tires (an array or an object keyed by index) are matched by position when
+  // the corner there is unchanged, otherwise by a corner that only one tire
+  // has in each record, so a reordered list neither adds nor hides damage.
+  const tireList = tires => Object.entries(tires ?? {}).filter(([, tire]) => tire).map(([index, tire]) => ({ index, tire, corner: String(tire.corner ?? "") }));
+  const earlierTires = tireList(before.tires), laterTires = tireList(after.tires);
+  const single = (list, corner) => { const found = list.filter(entry => entry.corner === corner); return found.length === 1 ? found[0] : null; };
+  for (const { index, tire: was, corner } of earlierTires) {
+    const same = laterTires.find(entry => entry.index === index && entry.corner === corner);
+    const now = (same ?? (single(earlierTires, corner) && single(laterTires, corner)))?.tire;
+    if (!now) continue;
     const tireLoss = loss(was.value, now.value);
     phaseDamage += tireLoss;
     bySide[tirePlacement(now.corner)] += tireLoss;

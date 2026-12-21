@@ -47,11 +47,24 @@ export async function produceDebris(state,{scene,counter,tokenPose,participants}
     const now=vehicleDamageRecord(actor);next[actor.uuid]=now;
     const before=previous[actor.uuid];if(!before)continue;
     const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken);
-    if(!result.kind)continue;
+    if(!result.kind){const note=staleCounter(actor,taken,state,scene);if(note)summaries.push(note);continue;}
     summaries.push(await placeCounter(actor,result,taken,state,{scene,counter,tokenPose}));
   }
   state.damageBaseline=next;
   return summaries;
+}
+
+// This phase's Region, from an earlier attempt at the same phase end, or
+// undefined. Throws if the scene's Regions cannot be read.
+const earlierRegion=(scene,source)=>scene.regions.contents.map(region=>region.toObject(true).flags?.[ID]).find(flags=>flags?.producedBy?.source===source);
+// A retried phase end whose damage no longer produces anything (the GM lowered
+// it after a failed save) reports the Region the earlier attempt placed.
+function staleCounter(actor,taken,state,scene) {
+  if(!scene)return "";
+  let earlier;
+  try{earlier=earlierRegion(scene,sourceKey(state,actor));}catch{return "";}
+  if(!earlier)return "";
+  return `${actor.name}'s damage this phase (${taken.phaseDamage}) no longer produces a counter, but ${earlier.terrain?.kind??"a Region"} was already placed ${PLACEMENT_NAMES[earlier.producedBy.placement]??"beside"} it for this phase; remove it by hand`;
 }
 
 // Every report names what was produced, why and where; an unclear point hit
@@ -67,7 +80,7 @@ async function placeCounter(actor,result,taken,state,{scene,counter,tokenPose}) 
   if(!scene)return `${produced}; no scene is viewed, so ${byHand}`;
   const source=sourceKey(state,actor),terrain={kind:result.kind};
   let earlier;
-  try{earlier=scene.regions.contents.map(region=>region.toObject(true).flags?.[ID]).find(flags=>flags?.producedBy?.source===source);}
+  try{earlier=earlierRegion(scene,source);}
   catch(error){return `${produced}, but the scene's Regions could not be checked (${error.message}); check the scene and ${byHand} if it is missing`;}
   // A retried phase end finds its own Region. If the damage now calls for
   // another kind or side (more damage since the failed attempt), the GM decides.

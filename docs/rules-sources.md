@@ -392,8 +392,12 @@ and the service `module/services/debris-production.mjs`:
   already placed instead of creating it again. If the retry calls for another
   kind or side (more damage since), the report asks the GM to change it. When
   a Region may exist but could not be confirmed, the report asks the GM to
-  check the scene before placing one by hand. Tires are compared by position
-  and corner, so a reordered tire list is not counted as damage.
+  check the scene before placing one by hand. A retry whose damage no longer
+  produces anything (lowered after the failed save) reports the Region to
+  remove. Tires are matched by position, or by a corner only one tire has, so
+  a reordered tire list neither adds nor hides damage. Limit: a produced
+  obstacle picked up before its phase end is retried loses its source record,
+  so the retry places another; the GM removes it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated).
 

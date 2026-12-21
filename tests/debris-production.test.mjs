@@ -45,6 +45,14 @@ test("the rules: phase damage counts armor, metal, components and tires, and nam
   assert.deepEqual([sidecar.phaseDamage,sidecar.hitLocation,sidecar.located],[11,"right",true]);
   // A tire at another corner in the same position is not the same tire.
   assert.equal(phaseDamageTaken(before,record({tires:{0:{corner:"rear-left",value:0,wheelLost:true}}})).phaseDamage,0);
+  // A reordered list is matched by corner, so it neither adds nor hides damage.
+  const pair=(left,right)=>({tires:{0:{corner:"front-left",...left},1:{corner:"front-right",...right}}});
+  const swapped=(left,right)=>({tires:{0:{corner:"front-right",...right},1:{corner:"front-left",...left}}});
+  const fresh={value:5,wheelLost:false};
+  const worn={value:2,wheelLost:false};
+  assert.equal(phaseDamageTaken(record(pair(fresh,worn)),record(swapped(fresh,worn))).phaseDamage,0);
+  const lost=phaseDamageTaken(record(pair(fresh,fresh)),record(swapped({value:0,wheelLost:true},fresh)));
+  assert.deepEqual([lost.phaseDamage,lost.wholeWheelLost,lost.hitLocation],[5,true,"left"]);
   // A part added during the phase, or one removed, adds nothing.
   assert.equal(phaseDamageTaken(before,record({components:{other:0}})).phaseDamage,0);
   assert.throws(()=>phaseDamageTaken(null,after),/Earlier damage record/);
@@ -151,6 +159,18 @@ test("a retry whose damage now points at another side asks the GM to move the Re
   game.settings.set=set;
   await b.update({"system.armor.left.value":7});
   assert.match(await command("next"),/B produced an obstacle \(25 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle on the left of it by hand/);
+  assert.equal(produced().length,1);
+});
+
+test("a retry whose damage was lowered below 10 reports the Region already placed",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  await b.update({"system.armor.front.value":11});
+  assert.match(await command("next"),/B's damage this phase \(9\) no longer produces a counter, but debris was already placed in front of it for this phase; remove it by hand/);
   assert.equal(produced().length,1);
 });
 
