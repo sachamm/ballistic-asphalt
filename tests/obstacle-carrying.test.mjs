@@ -1143,7 +1143,7 @@ test("a pick-up doesn't remove the obstacle once the carrier has moved out of re
 });
 
 test("a settings hook that changes the first or the committed operation write leaves nothing to run",async()=>{
-  for(const edit of [record=>record.committed===false&&(record.committed=true),record=>record.committed===true&&(record.at+=100)]) {
+  for(const edit of [record=>record.committed===false&&(record.committed=true),record=>record.committed===true&&(record.at+=100),record=>record.committed===true&&(record.attempt="altered")]) {
     resetGameplay();const {p}=walker(),obstacle=crate(),set=game.settings.set;
     await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
     game.settings.set=async(scope,key,value)=>{const record=value?.[`operation:${p.uuid}`];if(record)edit(record);return set(scope,key,value);};
@@ -1607,4 +1607,28 @@ test("a failed pick-up retry keeps the carried record, a first write that saved 
   globalThis.fromUuid=async uuid=>{if(uuid===scene.tokens[0].uuid){await set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[key]:newer});p.system.personalOperation={...newer};}return get(uuid);};
   try{assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:scene.tokens[0].uuid}),/picked up Crate/);}finally{globalThis.fromUuid=get;}
   assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
+});
+
+test("a put-down leaves a record another GM gave the carrier while it was finishing",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,other={id:"other",name:"Barrel",carrier:p.uuid};
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  game.settings.set=async(scope,key,value)=>{await set(scope,key,value);if(key==="carriedObstacles"&&!Object.keys(value).length){game.settings.set=set;await set(scope,key,{other});p.system.carriedObstacle={id:"other",name:"Barrel"};}};
+  try{assert.match(await command("putDownObstacle",p),/put down Crate.*another obstacle was given to this character; the character's record was left/);}finally{game.settings.set=set;}
+  assert.deepEqual(p.system.carriedObstacle,{id:"other",name:"Barrel"});assert.equal(carriedEntry(p).id,"other");
+});
+
+test("a restored source Region can't replace a put-down that is still being placed",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await setCarried(p,entry=>{entry.placing={id:"placed",scene:scene.id,data:{},source:{}};});
+  const before=carriedEntry(p);scene.regions.push(obstacle);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/last put-down isn't finished/);
+  assert.deepEqual(carriedEntry(p),before);assert.equal(scene.regions.length,1);
+});
+
+test("obstacle cleanup compares against its own snapshot, never a re-read key",()=>{
+  const source=readFileSync(new URL("../module/services/obstacle-carrying.mjs",import.meta.url),"utf8");
+  assert.doesNotMatch(source,/rawStore\(\)\[[^\]]+\]\?\.\w+===/);
+  assert.match(source,/rollBack\("obstacle command"/);
+  for(const call of source.matchAll(/clearCarrier\(actor,[^)]*\)/g))assert.match(call[0],/,\w+(\.id)?\)$/);
 });
