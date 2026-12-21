@@ -1942,7 +1942,14 @@ test("a takeover reports a stored record changed while its Region was removed",a
     const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
     scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));if(change==="removed")delete store[id];else store[id].carrier="Actor.elsewhere";await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);return result;};
     let message;try{message=await command("pickUpObstacle",copy,{regionId:obstacle.id});}finally{scene.deleteEmbeddedDocuments=remove;}
-    assert.match(message,change==="removed"?/changed while its Region was removed, so the GM must check which character carries it and recreate the obstacle if it should still exist\.$/:/changed while its Region was removed, so the GM must check which character carries it\.$/,change);
+    if(change==="removed"){
+      // The last copy is saved again from the pick-up, as this character's.
+      assert.match(message,/was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it\.$/);
+      const saved=game.settings.get("ballistic-asphalt","carriedObstacles")[id];assert.equal(saved?.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");
+    }else{
+      assert.match(message,/changed while its Region was removed, so the GM must check which character carries it\.$/);
+      assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,"Actor.elsewhere","a reassignment is kept");
+    }
     resetGameplay();
   }
 });
@@ -1984,4 +1991,11 @@ test("a failed adoption puts back the copied mirror it cleared, even one saved d
   p.update=async changes=>{const result=await update(changes);p.update=update;scene.regions.push(obstacle);return result;};
   try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/^Error: The adoption stopped: its source Region is back; the adoption was undone\.$/);}finally{game.settings.set=set;p.update=update;}
   assert.deepEqual(p.system.personalOperation,mirror);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")[key],operation);
+});
+
+test("a recreated carrier mirroring an orphaned interrupted pick-up is pointed to cancelling it",async()=>{
+  const {obstacle,copy}=await orphanedReservation(),entryId=Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles"))[0];
+  copy.system.carriedObstacle={id:entryId,name:"Crate"};
+  await assert.rejects(command("putDownObstacle",copy),/no longer exists; the GM can cancel its interrupted pick-up from the sheet, and a put-down through a recreated carrier arrives in a stacked PR\.$/);
+  assert.equal(scene.regions.includes(obstacle),true);
 });
