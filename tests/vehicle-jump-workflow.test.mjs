@@ -277,7 +277,12 @@ test("rotated cars on a 50 px/in scene never get a rounding-made overlap, and di
     const {p,car}=await seat(rotation);
     try{await command("jumpFromVehicle",p,{targetUuid:car.uuid,side});}catch(error){throw new Error(`${rotation} ${side}: ${error.message}`);}
     const [counter]=scene.tokens.filter(t=>t.actor===p);assert.equal(counter.rotation,0);assert.equal(p.system.onFoot,true);
+    assert(!overlaps(counterCorners(center(counter),0.25-1e-8,0.25-1e-8),counterCorners(center(car),1-1e-8,0.5-1e-8)),`automatic landing clears the car at ${rotation} ${side}`);
   }
+  // The reviewed diagonal case: an explicit square whose rounded rect would cut into the car is refused.
+  const {p,car}=await seat(45);
+  await assert.rejects(command("jumpFromVehicle",p,{targetUuid:car.uuid,side:"left",exitX:3.875,exitY:4.125}),/clears the vehicle|adjacent exit square/);
+  assert.equal(p.system.onFoot,false);
 });
 
 test("a created landing counter ignores a rotated prototype token",async()=>{
@@ -350,4 +355,50 @@ test("a rollback that leaves the earlier counter's facing unrestored is reported
   const original=foot.update;foot.update=async function(changes){if("hidden" in changes)return undefined;if(changes.rotation===90){const {rotation,...rest}=changes;return original.call(this,rest);}return original.call(this,changes);};
   try{await assert.rejects(command("jumpFromVehicle",p,payload),/not restored \(the earlier counter's size, position, facing or visibility did not save\)/);}finally{foot.update=original;}
   assert.equal(p.system.onFoot,false);
+});
+
+test("a stopped exit from a diagonal car lands flush with the door and clear of the car",async()=>{
+  const {counterCorners,overlaps}=await import("../module/rules/geometry.mjs");
+  const center=t=>({x:(t.x+t.width*25)/50,y:(t.y+t.height*25)/50,rotation:t.rotation});
+  scene.grid.size=50;
+  const p=driver("Diagonal rider"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+  const car=token(a,194,193,45);canvas.scene=scene;await command("build",a);await command("start");a.system.doors={left:true};
+  await command("disembark",p,{targetUuid:car.uuid,side:"left"});await phases(5);
+  assert.equal(p.system.onFoot,true);assert.deepEqual(p.system.boarding,{});
+  const [counter]=scene.tokens.filter(t=>t.actor===p);
+  assert(!overlaps(counterCorners(center(counter),0.25-1e-8,0.25-1e-8),counterCorners(center(car),1-1e-8,0.5-1e-8)));
+});
+
+test("scene bounds use the padded scene rectangle for exact and rounded landings",async()=>{
+  // Token coordinates include padding: the playable area here starts at pixel 100.
+  const inside=await customSeated();inside.a.system.speed=15;
+  Object.assign(scene,{width:380,height:900,dimensions:{sceneRect:{x:100,y:100,width:380,height:900}}});
+  await command("jumpFromVehicle",inside.p,{...inside.payload,exitX:3.875,exitY:4.625});
+  assert.equal(inside.p.system.onFoot,true,"a landing inside the padded rectangle is accepted");
+  resetGameplay();
+  const outside=await customSeated();outside.a.system.speed=15;
+  Object.assign(scene,{width:900,height:900,dimensions:{sceneRect:{x:390,y:0,width:900,height:900}}});
+  await assert.rejects(command("jumpFromVehicle",outside.p,{...outside.payload,exitX:3.875,exitY:4.625}),/leaves the scene/);
+  assert.equal(outside.p.system.onFoot,false);
+});
+
+test("a commit that saves the seat and phase records but leaves onFoot false is fully rolled back",async()=>{
+  const jumper=await customSeated();jumper.a.system.speed=30;const {p,a,foot,payload}=jumper;
+  const before={lastFired:p.system.lastFired,pedestrian:structuredClone(p.system.pedestrian),hidden:foot.hidden,x:foot.x,y:foot.y};
+  const original=p.update;p.update=async function(changes){const result=await original.call(this,changes);if(changes["system.onFoot"]===true)this.system.onFoot=false;return result;};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/on-foot state was not saved/);}finally{p.update=original;}
+  assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);assert.equal(p.system.lastFired??"",before.lastFired??"");
+  assert.deepEqual(p.system.pedestrian,before.pedestrian);assert.deepEqual({hidden:foot.hidden,x:foot.x,y:foot.y},{hidden:before.hidden,x:before.x,y:before.y});
+  await command("jumpFromVehicle",p,payload);assert.equal(p.system.onFoot,true);
+  resetGameplay();
+  const walker=await customSeated();
+  const exitOriginal=walker.p.update;walker.p.update=async function(changes){const result=await exitOriginal.call(this,changes);if(changes["system.onFoot"]===true)this.system.onFoot=false;return result;};
+  try{await command("disembark",walker.p,walker.payload);const report=await phases(5);void report;}finally{walker.p.update=exitOriginal;}
+  assert.equal(walker.p.system.onFoot,false);assert.equal(walker.p.system.seatedVehicle,walker.a.uuid);assert.equal(walker.foot.hidden,true);
+});
+
+test("a seated state that cannot be restored after a failed commit is reported for the GM",async()=>{
+  const {p,a,payload}=await customSeated();a.system.speed=30;
+  const original=p.update;p.update=async function(changes){if(changes["system.onFoot"]===false)return undefined;const result=await original.call(this,changes);if(changes["system.onFoot"]===true)this.system.onFoot=false;return result;};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/on-foot state was not saved; The seated state was not restored, so the GM must reset the seat and phase records/);}finally{p.update=original;}
 });

@@ -1778,12 +1778,16 @@ write also clears the exit record, so no state exists in which the person is
 outside with the exit still pending. Harness release and landing effects follow
 once. A leftover record for someone already outside is cleared, not replayed.
 Counter pixel positions use the first whole-pixel rounding, away from the
-vehicle first, whose final pixel rect stays on the scene and clears the vehicle
-and every neighbouring counter; a square with no such rounding is refused (and
-automatic placement tries the next square). The saved counter is checked again.
-Limit: for diagonal vehicles the existing door-adjacency band can accept a
-grid-aligned square that already touches the vehicle; such landings keep that
-adjacency meaning (rounding adds no new overlap) rather than being refused.
+vehicle first, whose final pixel rect stays inside the scene rectangle (token
+coordinates include scene padding) and clears the vehicle and every neighbouring
+counter; a square with no such rounding is refused, so a landing never overlaps
+the vehicle. The saved counter is checked again. Explicit exit squares sit on the
+quarter-inch grid. Pedestrian steps are relative to the counter, so automatic
+placement may also use a position flush with the door side when a diagonal
+vehicle leaves no clear quarter-inch square inside the door band. If the
+on-foot write fails while the person is still seated, the counter and the seat,
+phase and pedestrian records are restored, and anything not restored is
+reported for the GM.
 
 Classic p. 24 gives off-road jumps a different sideswipe-based figure without
 stating the striking vehicle's damage modifier or which sideswipe case applies.
