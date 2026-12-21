@@ -573,7 +573,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // retry writes only the recorded fields still at their value before the hit,
   // never recomputes the damage, and replays the recorded tire-loss events.
   const flag=value=>typeof value==="boolean",record=value=>plain(value)&&Object.keys(value).every(field=>TIRE_FIELDS.includes(field))&&isCount(value.durability)&&flag(value.wheelLost)&&flag(value.missing)&&Number.isSafeInteger(value.handlingClass)&&(!Object.hasOwn(value,"handling")||Number.isSafeInteger(value.handling));
-  const recorded=key?hitMarker(actor,key,{tire:tire=>tire===tireIndex,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},lowers):null;
+  const recorded=key?hitMarker(actor,key,{tire:tire=>tire===tireIndex,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"])):null;
   if(recorded&&!sameFields(recorded.from,recorded.to))throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0;
   if(recorded) {
@@ -741,7 +741,7 @@ function confirmFire(actor,marker) {
 }
 async function resumeTurretHit(actor,hit,state,key) {
   const armor=isValues(["plastic","metal"]);
-  const recorded=hitMarker(actor,key,{side:side=>side===hit.side,amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isTurretItems(actor),fire:isFireEffect(key)},raw=>lowers(raw)&&raw.items.every(lowers));
+  const recorded=hitMarker(actor,key,{side:side=>side===hit.side,amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isTurretItems(actor),fire:isFireEffect(key)},raw=>lowers(raw)&&raw.items.every(item=>lowers(item)));
   if(!recorded)return null;
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
   // Check every recorded weapon before any write, so a conflict writes nothing,

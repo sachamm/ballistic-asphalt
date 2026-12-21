@@ -113,4 +113,6 @@ export function fireSaved(actor,fire) {
 }
 // Damage only lowers recorded values and only sets loss flags. A record that
 // raises a value, or clears a flag, is malformed.
-export const lowers=record=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field]));
+// Fields in `set` are assigned a fixed value rather than lowered, and are only
+// required to be present on both sides.
+export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));

@@ -321,7 +321,7 @@ test("a wheelguard saved with only one armor field is completed from the marker 
   await assert.rejects(command("next"),/damage not recorded \(saved 0\/1\/0, expected 0\/0\/0\)/);
   const recorded=marker(guard);assert.notDeepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
   const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
-  await command("next");
+  try {await command("next");} finally {globalThis.Roll=BaseRoll;}
   assert.ok(!formulas.includes("1d6"),"no new interception roll");
   assert.deepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
   assert.equal(guard.system.durability.value,recorded.to.plastic+recorded.to.metal>0?1:0);
@@ -541,4 +541,12 @@ test("a turret weapon removed during the retry's armor write stops with the no-l
   b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)await b.deleteEmbeddedDocuments("Item",[weapon.id]);return result;};
   await assert.rejects(command("next"),/a turret weapon this hit damaged \(.*\) is no longer installed; nothing more was applied/);
   assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
+});
+
+test("a tire loss that sets handling to -6 from below -6 is retried from its own marker",async()=>{
+  const {b}=await setup();b.system.handling=-8;b.system.tires[0].value=3;queue(tireHit(b));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  const recorded=marker(b);assert.deepEqual([recorded.from.handling,recorded.to.handling],[-8,-6]);
+  assert.match(await command("next"),/tire 1 damage was already recorded \(3 damage, DP 0\)/);
+  assert.equal(b.system.tires[0].value,0);assert.equal(saved.pending.length,0);
 });
