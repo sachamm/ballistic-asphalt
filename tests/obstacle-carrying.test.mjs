@@ -1020,3 +1020,33 @@ test("the sheet's choices leave out an obstacle that couldn't be put down again"
   region("Post",{kind:"obstacle"},rect(250,240,1,20));const wide=region("Wide post",{kind:"obstacle"},rect(250,240,10,20));
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[wide.id]);
 });
+
+test("a GM release that reconciles an earlier placement ends the pending operation too",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  // The release created the Region, but every write after the saved destination failed.
+  const set=game.settings.set;let saves=0;game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/must remove one copy/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  assert.equal(scene.regions.length,1);assert.ok(obstacleOperation(p));
+  assert.match(await command("putDownObstacle",p,{release:true}),/already put down/);
+  assert.equal(scene.regions.length,1,"no second Region");
+  assert.equal(obstacleOperation(p),null);assert.equal(carriedEntry(p,{gm:true}),null);
+});
+
+test("a pace that a failed scheduling couldn't put back is reported",async()=>{
+  const {p}=walker(),obstacle=crate();p.system.pedestrian.pace="rest";
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  const update=p.update.bind(p);
+  // The pace saves, the operation doesn't, and the restore is refused.
+  p.update=async changes=>{if(changes["system.pedestrian.pace"]==="rest")throw new Error("refused");const kept={...changes};delete kept["system.personalOperation"];return update(kept);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The obstacle action was not saved; the character's previous pace \(rest\) was not restored\./);
+  p.update=update;
+  assert.equal(p.system.pedestrian.pace,"stationary");assert.equal(obstacleOperation(p),null);
+  await phases(5);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+});
