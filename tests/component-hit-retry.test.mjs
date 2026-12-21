@@ -1176,6 +1176,15 @@ test("a tire write a hook skips while reordering the tires is read back on the s
   assert.equal(b.system.tires.find(tire=>tire.corner===corner).value,9);assert.equal(saved.pending.length,1);
 });
 
+test("a keyed tire write a hook saves but reorders is reported on the tire's new slot",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;return original({...update,"system.tires":[...update["system.tires"]].reverse()});}return original(update);};
+  const report=await command("next");
+  assert.match(report,/Target car: tire 2 took \d+ damage/);assert.doesNotMatch(report,/tire 1 took/);
+  assert.equal(b.system.tires[1].label,"Tire 1");assert.ok(b.system.tires[1].value<9);assert.equal(saved.pending.length,0);
+});
+
 test("a tire damage record whose target record is missing is malformed, so it is not applied to another tire",async()=>{
   const {b}=await setup();queue(tireHit(b));
   const original=b.update.bind(b);let armed=true;
@@ -1336,6 +1345,22 @@ for(const [label,amount,durability,guardStatus,guardAmount] of [
   if(guardStatus)saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:guardStatus,marker:{key,guard:guard.id,amount:guardAmount,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
   await malformedNext();
   assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a 5-point hit whose confirmed guard passed on 3 but whose tire plan carries 5 is malformed",async()=>{
+  const {b,guard}=await guarded();queue({...tireHit(b),amount:5});const key=`${saved.id}:0`;
+  seed(b,key,"tire",tireRecord(5,4));seedTarget(b,key);
+  saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,guard:guard.id,amount:3,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,1);
+});
+
+test("a wheelguard moved during a keyed hit's roll stops it with neither the guard nor the tire damaged",async()=>{
+  const {b,guard}=await guarded();queue({...tireHit(b),amount:5});
+  const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed&&this.formula==="1d6"){armed=false;guard.system.guardCorner="rear-right";}return result;}};
+  try{await assert.rejects(command("next"),/the wheelguard this hit struck no longer protects the front-left tire/);}finally{globalThis.Roll=Base;}
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
 });
 
 test("a turret hit at the head of an encounter that kept tire progress in flags is not held",async()=>{

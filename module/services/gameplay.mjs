@@ -851,7 +851,9 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,key?{key,tire:tireIndex,amount:intercepted.amount,summary:intercepted.summary}:undefined);
+    const progress=key?{key,tire:tireIndex,amount:intercepted.amount,summary:intercepted.summary}:undefined;
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,progress);
+    tireIndex=progress?.at??tireIndex;
   }
   const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await controlStep(state,key,actor,control=>applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading,{result:control})):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
@@ -1849,6 +1851,8 @@ async function updateTires(actor,tires,state,heading,progress) {
   const unconfirmed=marker&&unconfirmedRecord(tireState(actor,at,marker),marker);
   if(unconfirmed)throw new Error(`${actor.name}: tire ${at+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(marker)await markWritten(state,actor,key,"tire");
+  // The caller reports the tire where its write was confirmed.
+  if(marker)progress.at=at;
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   // A keyed hit runs its tire-loss crash or hazards as steps, so a retry
   // never repeats one that was applied.
