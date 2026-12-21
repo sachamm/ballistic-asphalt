@@ -66,16 +66,22 @@ function declaredLocation(data) {
 // pop-up turret are omitted because that turret is hidden inside the vehicle (p. 58).
 export function weaponDeclaration(items) {
   if(!Array.isArray(items))throw new Error("Choose the vehicle's installed items.");
-  const systems=items.filter(record).map(item=>({type:item.type,data:Object.hasOwn(item,"system")?item.system:item})).filter(({data})=>record(data));
-  const turret=systems.find(({data})=>data.kind==="turret"&&data.location!=="cargo")?.data;
-  const turretHidden=Boolean(turret&&turret.popUp===true&&turret.turretRaised!==true);
+  const systems=items.filter(record).map(item=>({type:item.type,data:"system" in item?item.system:item})).filter(({data})=>record(data));
+  // Turret weapons are hidden only when every installed turret on their hull
+  // (main vehicle or sidecar) is a lowered pop-up turret, whatever the item order.
+  const turretHidden=sidecar=>{
+    const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar);
+    return turrets.length>0&&turrets.every(({data})=>data.popUp===true&&data.turretRaised!==true);
+  };
   const groups=new Map();
   for(const {type,data}of systems) {
     if(type!=="weapon"||data.location==="cargo"||data.personal===true)continue;
+    // An explicit zero (or negative) quantity records no weapon.
+    if(Number.isInteger(data.quantity)&&data.quantity<=0)continue;
     const {mount,sidecar}=declaredLocation(data);
-    if(mount==="turret"&&turretHidden)continue;
+    if(mount==="turret"&&turretHidden(sidecar))continue;
     const category=weaponDeclarationClass(data);
-    const quantity=Number.isInteger(data.quantity)&&data.quantity>0?data.quantity:1;
+    const quantity=Number.isInteger(data.quantity)?data.quantity:1;
     const key=`${category}|${sidecar}|${mount}`;
     const group=groups.get(key)??{category,label:DECLARATION_CLASSES[category],mount,sidecar,count:0};
     // A pod is one launcher item however many rockets it releases.

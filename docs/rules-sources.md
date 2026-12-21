@@ -1315,7 +1315,9 @@ uses an exact match with a catalogue preset's weapon signature. An edited record
 that matches no preset is reported as an unclassified weapon instead of being
 guessed into a class. `weaponDeclaration` counts installed vehicle weapons by
 class and location, with sidecar locations kept separate. It leaves out packed
-and personal weapons, and weapons in a lowered concealed turret. That omission
+and personal weapons, records with a zero quantity, and turret weapons on a hull
+(main vehicle or sidecar) whose installed turrets are all lowered concealed
+turrets. That omission
 follows p. 58, which says the pop-up turret hides inside the vehicle so an
 opponent may think it lightly armed; it is an interpretation to confirm. A
 missing mount takes the schema's front default; an unknown mount is reported as

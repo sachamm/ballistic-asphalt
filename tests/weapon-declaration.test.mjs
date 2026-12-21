@@ -61,6 +61,21 @@ test("weapons in a lowered concealed turret are not declared",()=>{
   assert.deepEqual(texts([component("turret1"),turretGun]),["small-bore projectile, turret"]);
   // A packed concealed turret is not the installed one.
   assert.deepEqual(texts([component("popup1",{location:"cargo"}),component("turret1"),turretGun]),["small-bore projectile, turret"]);
+  // Concealment is per hull and doesn't depend on item order.
+  const lowered=component("popup1",{turretRaised:false}),sidecarGun=weapon("gun",{mount:"turret",onSidecar:true});
+  assert.deepEqual(texts([lowered,turretGun,sidecarGun]),["small-bore projectile, sidecar turret"]);
+  assert.deepEqual(texts([component("popup1",{turretRaised:false,onSidecar:true}),turretGun,sidecarGun]),["small-bore projectile, turret"]);
+  for(const order of [[lowered,component("turret1")],[component("turret1"),lowered]])
+    assert.deepEqual(texts([...order,turretGun]),["small-bore projectile, turret"]);
+});
+
+test("an explicit zero quantity declares nothing",()=>{
+  assert.deepEqual(texts([weapon("gun",{quantity:0}),weapon("smoke",{quantity:-1})]),[]);
+});
+
+test("records with an inherited system property are read like documents",()=>{
+  class Doc {constructor(type,system){this.type=type;this._system=system;} get system(){return this._system;}}
+  assert.deepEqual(texts([new Doc("component",{...PRESETS.popup1.system,turretRaised:false}),new Doc("weapon",{...PRESETS.gun.system,mount:"turret"}),new Doc("weapon",PRESETS.oil.system)]),["dropped liquid, rear"]);
 });
 
 test("packed and personal weapons are not vehicle weapon ports",()=>{
