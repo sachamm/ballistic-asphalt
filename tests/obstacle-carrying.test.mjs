@@ -1881,6 +1881,30 @@ test("a takeover of a departed carrier's reservation ends that carrier's pending
     try{assert.match(await pickingUp(copy,obstacle),/Crate was removed while the former carrier's pending action was cleared, so it was saved again from this pick-up; the GM must check which character carries it\.$/);}finally{game.settings.set=set;}
     const [saved]=Object.values(carriedStore());assert.equal(saved.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");assert.equal(copy.system.carriedObstacle.id,saved.id);
   }
+  // The same hook also giving the character another obstacle: saved again without a carrier.
+  // One reassigning the copy instead: the character's record is cleared.
+  for(const change of ["another given","reassigned"]){
+    resetGameplay();
+    const {p,obstacle,copy}=await orphanedReservation(),key=`operation:${p.uuid}`,set=game.settings.set;await saveStore({...carriedStore(),[key]:pickUpOp(p,obstacle)});
+    game.settings.set=async(scope,name,value)=>{if(name==="carriedObstacles"&&carriedStore()[key]&&!value[key]){game.settings.set=set;const [id]=Object.keys(value).filter(id=>id!==key);if(change==="reassigned")value[id]={...value[id],carrier:"Actor.elsewhere"};else{delete value[id];value.barrel={...goneCopy("barrel","Barrel",obstacle.id+"b"),carrier:copy.uuid};}}return set(scope,name,value);};
+    let message;try{message=await pickingUp(copy,obstacle);}finally{game.settings.set=set;}
+    const store=carriedStore(),id=Object.keys(store).find(id=>id!=="barrel");
+    if(change==="reassigned"){
+      assert.match(message,/ The GM's record of Crate was given to another character while the former carrier's pending action was cleared; this character no longer carries it, so its record was cleared\.$/);
+      assert.equal(store[id].carrier,"Actor.elsewhere");assert.deepEqual(copy.system.carriedObstacle,{});
+    }else{
+      assert.match(message,/ The GM's record of Crate was removed while the former carrier's pending action was cleared, and this character now holds another obstacle, so it was saved again without a carrier; the GM can give it to a character with adoptCarriedObstacle\. The character's record still names it; /);
+      assert.equal(store[id].carrier,"");assert.equal(store[id].region.name,"Crate");assert.equal(store.barrel.carrier,copy.uuid);
+    }
+  }
+});
+
+test("a failed adoption puts back its stored copy, so the recipient keeps only an obstacle given meanwhile",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),other={...goneCopy("other","Barrel",obstacle.id+"b"),carrier:p.uuid};
+  await saveStore({"x.b":orphan});
+  const update=p.update.bind(p);afterUpdate(p,update,async()=>{await saveStore({...carriedStore(),other});});
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: another obstacle was given to this character meanwhile; the adoption was undone\.$/);}finally{p.update=update;}
+  assert.deepEqual(carriedStore(),{"x.b":orphan,other});assert.deepEqual(p.system.carriedObstacle,{});
 });
 
 test("reconcile and adopt keep a pending action saved while their store write runs",async()=>{
