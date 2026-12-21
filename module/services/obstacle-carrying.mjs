@@ -31,6 +31,8 @@ function reachableRegion(token,regionId,tokenPose) {
   const terrain=region.toObject(true).flags?.[ID]?.terrain;
   if(terrain?.kind!=="obstacle")throw new Error("Only obstacle Regions can be picked up.");
   if(terrain.immovable===true)throw new Error("This obstacle can't be moved.");
+  // Refuse a shape that could not be put down again before anything changes.
+  try{shapesCenteredAt(region.toObject(true).shapes,{x:0,y:0});}catch(error){throw new Error(`This obstacle can't be carried: ${error.message}`);}
   if(!reachableObstacles(token,tokenPose).some(entry=>entry.id===region.id))throw new Error("Stand in or beside the obstacle to pick it up.");
   return region;
 }
@@ -40,8 +42,11 @@ const carriedSaved=snapshot=>document=>JSON.stringify(document.system.carriedObs
 // Records the Region on the carrier, then removes it from the scene.
 async function completePickUp(actor,token,region) {
   const source=region.toObject(true);delete source._id;
-  const snapshot={region:source,name:source.name??region.name??"Obstacle",from:{scene:token.parent.id,region:region.id}};
-  await confirmedUpdate(actor,{"system.carriedObstacle":replace(snapshot)},carriedSaved(snapshot),"The carried obstacle");
+  const position=token.toObject(true);
+  const snapshot={region:source,name:source.name??region.name??"Obstacle",from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null}};
+  // A saved sprint or crawl would otherwise carry into the next encounter.
+  const pace=["sprint","crawl"].includes(actor.system.pedestrian?.pace)?{"system.pedestrian.pace":"stationary"}:{};
+  await confirmedUpdate(actor,{"system.carriedObstacle":replace(snapshot),...pace},carriedSaved(snapshot),"The carried obstacle");
   try{
     await token.parent.deleteEmbeddedDocuments("Region",[region.id]);
     if(token.parent.regions?.get(region.id))throw new Error("The obstacle Region was not removed");
@@ -53,19 +58,41 @@ async function completePickUp(actor,token,region) {
   return `${actor.name}: picked up ${snapshot.name}. While carrying it, the character moves one square per turn and can't use weapons.`;
 }
 
+// The carried Region's source data moved to the carrier's square, floor and
+// level: finite elevation bounds shift by the carrier's change in elevation
+// since the pick-up, and saved levels become the carrier's level.
+export function placedObstacleData(snapshot,token,center) {
+  const data={...structuredClone(snapshot.region),shapes:shapesCenteredAt(snapshot.region.shapes,center)};
+  const position=token.toObject(true),shift=(position.elevation??0)-(snapshot.from?.elevation??position.elevation??0);
+  if(data.elevation&&shift) {
+    for(const bound of ["bottom","top"])if(Number.isFinite(data.elevation[bound]))data.elevation[bound]+=shift;
+  }
+  if(Array.isArray(data.levels)) {
+    if(position.level!=null)data.levels=[position.level];
+    else delete data.levels;
+  }
+  return data;
+}
+
 // Recreates the carried Region centred on the carrier's square, then clears
-// the carried record.
+// the carried record and any pending obstacle operation. The placed Region
+// must be within the carrier's reach on its own floor and level.
 async function completePutDown(actor,token,tokenPose) {
   const snapshot=actor.system.carriedObstacle,scene=token.parent,shape=tokenPose(token);
   const center={x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale};
-  const data={...structuredClone(snapshot.region),shapes:shapesCenteredAt(snapshot.region.shapes,center)};
-  const created=await scene.createEmbeddedDocuments("Region",[data]);
+  const created=await scene.createEmbeddedDocuments("Region",[placedObstacleData(snapshot,token,center)]);
   const id=created?.[0]?.id;
-  if(!id||!scene.regions?.get(id)||scene.regions.get(id).toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle")throw new Error("The obstacle Region was not placed");
+  const remove=async()=>{if(!id)return;try{await scene.deleteEmbeddedDocuments("Region",[id]);}catch{}};
+  if(!id||!scene.regions?.get(id)||scene.regions.get(id).toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle"||!reachableObstacles(token,tokenPose).some(entry=>entry.id===id)) {
+    await remove();
+    if(id&&scene.regions?.get(id))throw new Error("The obstacle Region was not placed on the carrier's square, and the misplaced copy was not removed, so the GM must remove it");
+    throw new Error("The obstacle Region was not placed on the carrier's square");
+  }
+  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
   try{
-    await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The carried obstacle");
+    await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pending?{"system.personalOperation":replace({})}:{})},document=>carriedSaved({})(document)&&(!pending||!document.system.personalOperation?.kind),"The carried obstacle");
   }catch(error){
-    try{await scene.deleteEmbeddedDocuments("Region",[id]);}catch{}
+    await remove();
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
     throw error;
   }
@@ -103,6 +130,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
   try{
     if(reset||operation.encounter!==state.id)throw new Error("unfinished obstacle handling cleared for a new encounter");
     if(!controlsAvailable(actor.system)||actor.system.onFoot===false)throw new Error("the character can no longer act");
+    if(actor.system.pedestrian?.prone)throw new Error("the character is prone");
     const token=actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
     if(!token)throw new Error("the character's counter is no longer on that scene");
     if(operation.action==="pickUp") {
@@ -113,6 +141,6 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
       report=await completePutDown(actor,token,tokenPose);
     }
   }catch(error){report=`${actor.name}: obstacle ${operation.action==="pickUp"?"pick-up":"put-down"} cancelled; ${error.message.replace(/\.$/,"")}.`;}
-  await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
+  if(actor.system.personalOperation?.kind)await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
   return report;
 }

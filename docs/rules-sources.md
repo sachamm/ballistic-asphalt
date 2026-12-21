@@ -2801,7 +2801,10 @@ Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
   eight adjacent squares.
 - The obstacle is put down centred on the carrier's own square, keeping its
-  saved shape, elevation and flags.
+  saved shape and flags. Finite elevation bounds move with the carrier's
+  change in elevation since the pick-up, and saved scene levels become the
+  carrier's level. The placed Region must be within the carrier's reach, or it
+  is removed and the obstacle stays carried.
 - "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
   all melee, including unarmed strikes, because both hands hold the obstacle.
   Sprinting and crawling are refused while carrying.

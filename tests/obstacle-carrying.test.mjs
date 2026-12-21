@@ -11,6 +11,7 @@ import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices} from "../module/services/gameplay.mjs";
+import {placedObstacleData} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,token,command,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -119,9 +120,8 @@ test("in an encounter, handling takes one turn and a carrier can't use weapons",
   const melee=meleeBlocker({person:p,state:saved});
   assert.equal(melee.reason,CARRYING_WEAPON_REFUSAL);
   await assert.rejects(command("meleeAttack",p,{targetUuid:scene.tokens[1].uuid}),error=>error.message===CARRYING_WEAPON_REFUSAL);
-  await assert.rejects(command("throwGrenade",p,{itemId:"none",x:1,y:1}),error=>error.message===CARRYING_WEAPON_REFUSAL);
-
   await command("pedestrianPace",p,{pace:"stationary"});
+  await assert.rejects(command("throwGrenade",p,{itemId:"none",x:1,y:1}),error=>error.message===CARRYING_WEAPON_REFUSAL);
   assert.match(await command("putDownObstacle",p),/putting the obstacle down; completes in 5 phases/);
   await phases(4);assert.equal(carryingObstacle(p.system),true);
   assert.match(await command("next"),/put down Crate/);
@@ -186,4 +186,57 @@ test("the sheet explains the same refusals the service gives",async()=>{
   for(const action of ["pickUpObstacle","putDownObstacle","releaseObstacle"])assert.match(template,new RegExp(`data-action="${action}"`));
   assert.match(template,/data-input="obstacleRegion"/);
   assert.equal(phaseStamp({turn:1,phase:1})>=0,true);
+});
+
+test("a put-down follows the carrier's floor and level, and the obstacle must land in reach",async()=>{
+  const snapshot={region:{name:"Crate",shapes:[rect(0,0,50,50)],elevation:{bottom:0,top:10,topInclusive:false},levels:["L1"],flags:{}},from:{elevation:0,level:"L1"}};
+  const upstairs={toObject:()=>({elevation:12,level:"L2"})};
+  const data=placedObstacleData(snapshot,upstairs,{x:100,y:100});
+  assert.deepEqual(data.elevation,{bottom:12,top:22,topInclusive:false});
+  assert.deepEqual(data.levels,["L2"]);
+  assert.deepEqual(data.shapes,[rect(75,75,50,50)]);
+  const open=placedObstacleData({...snapshot,region:{...snapshot.region,elevation:{bottom:null,top:null}}},upstairs,{x:100,y:100});
+  assert.deepEqual(open.elevation,{bottom:null,top:null},"unbounded Regions stay unbounded");
+  // A Region that would not be in the carrier's reach is removed again.
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  p.system.carriedObstacle.region.elevation={bottom:50,top:60};
+  await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
+  assert.equal(scene.regions.length,0,"the out-of-reach copy is removed");
+  assert.equal(carryingObstacle(p.system),true);
+  p.system.carriedObstacle.region.elevation={bottom:0,top:10};
+  assert.match(await command("putDownObstacle",p),/put down Crate/);
+  assert.deepEqual(scene.regions[0].toObject().elevation,{bottom:0,top:10});
+});
+
+test("pending handling is cancelled by a new encounter or by going prone, and crawling is refused while carrying",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("end");await command("start");
+  assert.deepEqual(p.system.personalOperation,{});assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+  Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  p.system.pedestrian.prone=true;
+  await phases(4);
+  assert.match(await command("next"),/pick-up cancelled; the character is prone/);
+  assert.equal(carryingObstacle(p.system),false);
+  p.system.pedestrian.prone=false;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});await phases(5);
+  assert.equal(carryingObstacle(p.system),true);
+  await assert.rejects(command("dropProne",p).then(()=>command("pedestrianPace",p,{pace:"crawl"})),/can't sprint or crawl/);
+});
+
+test("a GM release during a pending put-down also clears the pending action",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  assert.equal(p.system.personalOperation.kind,"obstacleCarry");
+  p.system.health.value=1;
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.deepEqual(p.system.personalOperation,{});assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+  p.system.health.value=3;
+  await phases(5);
+  assert.equal(scene.regions.length,1,"nothing further happens at the old deadline");
 });
