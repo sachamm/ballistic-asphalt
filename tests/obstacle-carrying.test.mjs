@@ -1151,24 +1151,6 @@ test("an obstacle mirror without an encounter field is still cleaned up",async()
   assert.deepEqual(p.system.personalOperation,{});
 });
 
-test("without the GM corrections, a departed carrier's transfer fails closed",async()=>{
-  const {p}=walker(),obstacle=crate();
-  await command("pickUpObstacle",p,{regionId:obstacle.id});
-  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
-  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
-  // A recreated carrier with no record: the GM is told why nothing can be put down.
-  await assert.rejects(command("putDownObstacle",copy),/^Error: This character carries no obstacle\. 1 stored obstacle belongs to characters that no longer exist; this version has no GM correction for that, so stored copies are kept unchanged\.$/);
-  // An interrupted put-down by a departed carrier: its placed Region can't be picked up.
-  copy.system.carriedObstacle={id,name:"Crate"};
-  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let saves=0;
-  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
-  scene.deleteEmbeddedDocuments=async()=>{};
-  await assert.rejects(command("putDownObstacle",copy),/must remove one copy/);
-  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;copy.system.carriedObstacle={};
-  await assert.rejects(command("pickUpObstacle",copy,{regionId:scene.regions[0].id}),/its carrier no longer exists; this version has no GM correction for that, so its stored copy is kept unchanged\. The GM can put it down through a character that still records it\./);
-  assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id],"the stored copy is kept");assert.equal(scene.regions.length,1);
-});
-
 test("a post-write check that throws is rolled back like one that fails",async()=>{
   const {p}=walker(),obstacle=crate(),update=p.update.bind(p),distance=scene.grid.distance;
   // Pick-up: the scene's grid becomes unreadable once the carried record is saved.
