@@ -796,7 +796,10 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
 // records, injuries and fire.
 // rolls: the door die, layer and location picks, and personal interception dice.
 function vehicleHitPlan(inputs,hit,rolls,key=null) {
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=inputs.side,opposite=OPPOSITE_FACE[side];
+  // The facing and open-door eligibility come from the hit, never the inputs,
+  // so a record naming another facing never matches its recompute.
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
+  if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
   const exposure=openDoorDamage(amount,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules});
@@ -1039,9 +1042,6 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,opposite,result,inputs,rolls}=prep;
   // A keyed hit's plan also records its fire key.
   const plan=markerKey?vehicleHitPlan(inputs,hit,rolls,markerKey):prep.plan,farRecord=plan.far;
-  const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
-  if(farRecord){update[`system.armor.${opposite}.value`]=farRecord.to.plastic;update[`system.armor.${opposite}.metal`]=farRecord.to.metal;}
-  const itemRecords=plan.items,crew=plan.crew,fire=plan.fire;
   const marker=markerKey&&{key:markerKey,inputs,rolls,...plan.record};
   // A keyed hit's record is saved before its writes and marked written once
   // the armor and fire writes read back and the item writes are made
@@ -1050,26 +1050,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const unchanged=()=>same(hitInputs(actor,hit,state),inputs);
   if(marker&&!unchanged())throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
   if(marker)await planHit(state,actor,markerKey,"armor",marker,unchanged);
-  // Built from the effects as they are after the plan saves, with a copy, so a
-  // hook editing the payload cannot change what is read back. A retry whose
-  // marker was lost but whose fire effect saved adds no second copy.
-  if(fire&&!(markerKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(fire)];
-  // A keyed write that throws is read back: one that saved anyway is confirmed
-  // now, since a retry would hold a saved change it never confirmed.
-  await readBackWrite(marker,()=>actor.update(update),()=>confirmArmor(actor,marker,farRecord));
-  if(marker)confirmArmor(actor,marker,farRecord);
-  if(marker)confirmFire(actor,marker);
-  if(marker)await markWritten(state,actor,markerKey,"armor");
-  await writeItems(actor,itemRecords,Boolean(marker),hit,true);
-  // Crew injuries follow the recorded armor damage, so a failed armor write
-  // never leaves them applied; a keyed hit tracks each one as a step.
-  const injuryReports=await injureCrew(actor,hit,state,marker?markerKey:null,crew,inputs);
-  await settleDependents(actor,armorLossFlags(actor.system.armor));
-  await aeroStep(state,marker?markerKey:null,actor,hit,side,amount,opposite,result.remaining);
-  await refreshHandlingEquipment(actor);
-  const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
-  const driver=vehicleDriver(actor,state);
-  const control=hazard&&driver?.system.health.value>=2?await controlStep(state,marker?markerKey:null,actor,control=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,result:control})):"";
+  const {control,injuryReports}=await runHitSteps(state,actor,hit,markerKey??null,marker||plan.record,plan,inputs);
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 
@@ -1208,41 +1189,50 @@ async function aeroStep(state,key,actor,hit,side,amount,opposite,remaining) {
 async function resumeArmorHit(actor,hit,state,key) {
   // A record is exactly what its inputs and rolls give for this hit
   // (vehicleHitPlan), with the steps its status allows.
-  const turret=Boolean(hit.turret);
-  const recorded=recordMarker(state,actor,key,"armor",{inputs:plain,rolls:plain},raw=>{try{return same(raw,armorMarker(key,raw.inputs,raw.rolls,hit));}catch{return false;}});
+  const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
+  const recorded=recordMarker(state,actor,key,"armor",{inputs:plain,rolls:plain},raw=>{try{return raw.inputs.barrier===false&&Object.values(raw.inputs.faces).every(face)&&lowers(raw)&&(!raw.far||lowers(raw.far))&&same(raw,armorMarker(key,raw.inputs,raw.rolls,hit));}catch{return false;}});
   if(!recorded)return null;
   // Steps follow a written record.
   if(!recorded.written&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // The armor and fire writes were confirmed once the record was marked
   // written. Before that, a change already saved holds for the GM.
-  const confirmed={written:recorded.written};
-  const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`,confirmed);
-  const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),far,`${actor.name}: ${far.side} armor`,confirmed):[];
-  const effects=actor.system.turnState.fireEffects??[],fireMissing=!confirmed.written&&Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
+  const pending=()=>{for(const entry of [recorded,recorded.far].filter(Boolean))recordedMissing(faceArmor(actor,entry.side),entry,`${actor.name}: ${entry.side} armor`,recorded);};
+  pending();
   // Nothing of an unconfirmed plan is saved: if
   // the vehicle changed since the plan was made (a refused plan whose
   // withdrawal was lost), it is withdrawn and the hit recomputed.
-  if(!confirmed.written&&!same(hitInputs(actor,hit,state),recorded.inputs)){
+  if(!recorded.written&&!same(hitInputs(actor,hit,state),recorded.inputs)){
     await withdrawPlan(state,actor,key,"armor");
     return null;
   }
-  const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);
-  if(missingArmor.length||missingFar.length||fireMissing) {
-    await readBackWrite(true,()=>actor.update({...Object.fromEntries([...armorWrites({...recorded,side},missingArmor),...(far?armorWrites(far,missingFar):[])]),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})}),()=>confirmArmor(actor,recorded,far));
-    confirmArmor(actor,recorded,far);
-    confirmFire(actor,recorded);
+  const {control,injuryReports}=await runHitSteps(state,actor,hit,key,recorded,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key),recorded.inputs);
+  return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+}
+// The one step sequence of a vehicle hit, first attempt and retry alike:
+// armor and fire, items, injuries, dependents, airfoils, handling, control.
+// record: a keyed hit's saved record (or an unkeyed hit's plan record); each
+// step writes only what is still missing and is read back.
+async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
+  const first=!record.written,far=record.far??null;
+  if(first) {
+    // Keyed: only fields still at their value before the hit (a change found
+    // saved but unconfirmed holds for the GM); unkeyed: the whole write.
+    const fields=entry=>key?recordedMissing(faceArmor(actor,entry.side),entry,`${actor.name}: ${entry.side} armor`,record):["plastic","metal"];
+    const writes=[record,far].filter(Boolean).flatMap(entry=>fields(entry).map(field=>[`system.armor.${entry.side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]));
+    // A copy, so a hook cannot change what is read back; never added twice.
+    const fire=record.fire&&!(key&&fireSaved(actor,record.fire))?{"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)]}:{};
+    // A throw is read back: a write that saved anyway is confirmed.
+    if(writes.length||fire["system.turnState.fireEffects"])await readBackWrite(key,()=>actor.update({...Object.fromEntries(writes),...fire}),()=>confirmArmor(actor,record,far));
+    if(key){confirmArmor(actor,record,far);confirmFire(actor,record);await markWritten(state,actor,key,"armor");}
   }
-  if(!recorded.written)await markWritten(state,actor,key,"armor");
-  const plan=vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key);
-  await writeItems(actor,plan.items,true,hit);
+  await writeItems(actor,plan.items,Boolean(key),hit,first);
+  const injuryReports=await injureCrew(actor,hit,state,key,record.crew??[],inputs);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
-  await aeroStep(state,key,actor,hit,side,recorded.amount,plan.opposite,plan.result.remaining);
+  await aeroStep(state,key,actor,hit,record.side,record.amount,plan.opposite,plan.result.remaining);
   await refreshHandlingEquipment(actor);
-  // Steps resume from the record; turret hits injure no one.
-  const injuries=turret?[]:await injureCrew(actor,hit,state,key,recorded.crew??[],recorded.inputs);
-  const hazard=hit.collision?0:damageHazard(hit.controlAmount??recorded.amount),driver=vehicleDriver(actor,state);
-  const control=hazard&&driver?.system.health.value>=2?await controlStep(state,key,actor,control=>applyControl(actor,hazard,2,state,hit.travelHeading,turret?{result:control}:{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,result:control})):"";
-  return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}${injuries.length?`; ${injuries.join("; ")}`:""}`;
+  const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
+  const control=hazard&&driver?.system.health.value>=2?await controlStep(state,key,actor,control=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,result:control})):"";
+  return {control,injuryReports};
 }
 
 async function buildVehicle(actor,state) {
@@ -1385,7 +1375,7 @@ async function offroadWear(actor,state) {
 // On load, a GM's client saves the legacy cutoff (legacyHitCutoff) of an
 // encounter from before hit records.
 export async function migrateLegacyHitCutoff() {
-  if(!game.user?.isGM)return;
+  if(!primaryGM())return;
   // Serialized, against the latest saved state, so it never overwrites newer saves.
   const state=encounter();
   if(state.active&&legacyHitCutoff(structuredClone(state)))await mutateEncounter(draft=>{if(draft.active&&draft.id===state.id)legacyHitCutoff(draft);});
@@ -1447,7 +1437,7 @@ async function advancePhase(user,payload) {
     try {
       target=await fromUuid(hit.actorUuid);
       // A gone target with records or a hold waits for the GM.
-      if(!target&&(Object.keys(plain(state.hitProgress)?state.hitProgress:{}).some(id=>id.startsWith(`${hit.actorUuid}|${key}|`))||legacyHeld(state,key,hit)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
+      if(!target&&((state.hitProgress!==undefined&&!plain(state.hitProgress))||Object.keys(state.hitProgress??{}).some(id=>id.startsWith(`${hit.actorUuid}|${key}|`))||legacyHeld(state,key,hit)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
       await holdLegacyHit(state,target,key,hit);await holdConflictedHit(state,target,key);
       let targetPose=null;
@@ -1625,7 +1615,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}
-    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&current.pending?.length)await stopNote(pendingHitKey(current),"A participant",failed);throw failed;}
+    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length)await stopNote(pendingHitKey(current),"A participant",failed);throw failed;}
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }

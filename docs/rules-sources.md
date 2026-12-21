@@ -1960,7 +1960,10 @@ location, interception dice). A record is valid only if it equals exactly the
 plan recomputed from those inputs and dice by the same pure function that made
 it (Classic pp. 41, 48–49): each face's armor, the far face, crew injuries,
 and the fire effect with its modifier, expiry and hit key; steps need a written
-record. Item damage keeps the turret-weapon rule it had before these records,
+record. The facing and open-door eligibility come from the queued hit, never the
+recorded inputs, and every face value must be a count that only falls. The first
+attempt and every retry run one step sequence: armor and fire, items, injuries,
+dependents, airfoils, handling, then the damage hazard. Item damage keeps the turret-weapon rule it had before these records,
 now for every keyed hit: each damaged item's from/to values (DP, and rockets
 for a pod) follow from the written record. They are checked after the armor
 write, whose hooks may change an item, and read back after the item write. The
