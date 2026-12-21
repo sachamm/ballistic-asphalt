@@ -1928,7 +1928,7 @@ test("every consuming command settles who holds the obstacle from the final stor
     "Region removed":{"put-down":[missed("put-down","no stored copy, no placed Region, no source Region"," and recreate it if it should still exist"),false,null],"cancel":putBack("cancellation","the obstacle Region is no longer on its scene"),"reconcile":putBack("correction","the placed Region changed or was removed")},
     "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},"placed Region copied once more":{"put-down":placedChanged},
     "source restored and its copy removed during the takeover's cleanup":{"pick-up":[missed("pick-up","no stored copy, no placed Region, its source Region","\\. The GM's record of Crate was removed meanwhile, and its Region is still on its scene; this character no longer carries it, so its record was cleared"),false,null]},
-    "reservation restored during the takeover's deletion":{"pick-up":[missed("pick-up","its stored copy names another character, no placed Region, no source Region","\\. The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared"),false,"departed"]},
+    "reservation restored during the takeover's deletion":{"pick-up":[missed("pick-up","its stored copy names another character, no placed Region, no source Region","\\. The GM's record of Crate names another character; this character no longer carries it, so its record was cleared"),false,"departed"]},
   };
   const remove=scene.deleteEmbeddedDocuments,set=game.settings.set;
   for(const [change,byCommand] of Object.entries(cases))for(const [command,[pattern,named,carrier]] of Object.entries(byCommand)){

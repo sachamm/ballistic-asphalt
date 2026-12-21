@@ -783,7 +783,7 @@ async function settleOwnership(actor,before,recorded,entry,what,scene,consumed) 
   }
   if(record.id!==id||now?.carrier===actor.uuid)return {};
   // A record this command wrote, or a copy reassigned meanwhile, isn't this character's.
-  const lost=now?(now.carrier!==before[id]?.carrier||recorded!==id?`The GM's record of ${name} was given to ${now.carrier?"another character":"no character"} meanwhile`:null)
+  const whose=now?.carrier?"another character":"no character",lost=now?(now.carrier!==before[id]?.carrier?`The GM's record of ${name} was given to ${whose} meanwhile`:recorded!==id?`The GM's record of ${name} names ${whose}`:null)
     :consumed?null:twinned(id,before,entry.from,entry.placing)?`Another character picked up ${name} from its Region meanwhile`
     :entryPlacements(entry,scenesOf(scene)).length?`${name} was placed meanwhile`:sourceBack(entry,scene)?`The GM's record of ${name} was removed meanwhile, and its Region is still on its scene`:"";
   if(lost==="")return {note:` The GM's record of ${name} is gone and no copy of it is left, so the character's record was kept; the GM must check which character carries it and recreate the obstacle if it should still exist.`};
