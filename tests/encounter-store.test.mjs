@@ -11,7 +11,6 @@ beforeEach(resetGameplay);
 const live=()=>game.settings.get("ballistic-asphalt","encounter");
 
 test("two overlapping snapshot saves both survive",async()=>{
-  await command("start").catch(()=>{});
   const first=readEncounter(),second=readEncounter();
   first.collisionContacts=[{key:"a|b",note:"first"}];
   second.nightCombat=true;
@@ -38,9 +37,9 @@ test("a stale snapshot removes only what it removed itself",async()=>{
 
 test("both changing the same value differently is refused and writes nothing",async()=>{
   const stale=readEncounter(),current=readEncounter();
-  current.turn=5;await saveEncounter(current);const before=JSON.stringify(live());
-  stale.turn=7;
-  await assert.rejects(saveEncounter(stale),error=>error instanceof EncounterConflict&&/both changed turn\. Nothing was saved/.test(error.message));
+  current.weather="rain";await saveEncounter(current);const before=JSON.stringify(live());
+  stale.weather="snow";
+  await assert.rejects(saveEncounter(stale),error=>error instanceof EncounterConflict&&/both changed weather\. Nothing was saved/.test(error.message));
   assert.equal(JSON.stringify(live()),before);
 });
 
@@ -116,12 +115,12 @@ test("two equal events added independently are both kept",async()=>{
 });
 
 test("a command that read an encounter which has since been replaced cannot change the new one",async()=>{
-  await command("start").catch(()=>{});
+  await mutateEncounter(state=>{state.id="first-encounter";state.active=true;});
   const old=readEncounter(),replacement=readEncounter();
   replacement.id="next-encounter";replacement.pending=[];await saveEncounter(replacement);
   for(const change of [state=>{state.grenades=[...(state.grenades??[]),{id:"late"}];},state=>{state.active=false;}]) {
     const stale=JSON.parse(JSON.stringify(old));change(stale);
-    await assert.rejects(saveEncounter(stale),/has ended or been replaced/);
+    await assert.rejects(saveEncounter(stale),/ended or been replaced/);
   }
   assert.equal(live().id,"next-encounter");assert.equal(live().grenades?.some?.(grenade=>grenade.id==="late")??false,false);
 });
@@ -139,9 +138,9 @@ test("a different state saved under the same revision is not taken for the one a
   const other={...JSON.parse(JSON.stringify(live())),revision:snapshot.revision+1,writeId:"other-client",turn:8};
   await game.settings.set("ballistic-asphalt","encounter",other);
   const later=readEncounter();
-  // Its own snapshot merges normally; the earlier one cannot treat turn 8 as its own base.
-  snapshot.turn=2;
-  await assert.rejects(saveEncounter(snapshot),/both changed turn/);
+  // The earlier snapshot cannot treat turn 8 as its own base.
+  snapshot.nightCombat=true;
+  await assert.rejects(saveEncounter(snapshot),/moved to another phase/);
   later.nightCombat=true;await saveEncounter(later);assert.equal(live().turn,8);
 });
 
@@ -174,11 +173,13 @@ test("a stale encounter save after a vehicle collision keeps its contact record"
 
 // Finds settings.set calls whose key argument is the encounter setting.
 export function encounterWrites(text) {
+  // Names bound to the "encounter" key in this file, such as KEY="encounter".
+  const names=new Set([...text.matchAll(/\b([A-Za-z_$][\w$]*)\s*=\s*(["'`])encounter\2/g)].map(match=>match[1]));
   const found=[];
   for(const match of text.matchAll(/settings\s*\.\s*set\s*\(/g)) {
     const args=text.slice(match.index+match[0].length,match.index+match[0].length+200);
     const second=/^[^,()]*,\s*([^,()]+)/.exec(args)?.[1]?.trim();
-    if(second&&/^(["'`])encounter\1$/.test(second))found.push(match.index);
+    if(second&&(/^(["'`])encounter\1$/.test(second)||names.has(second)))found.push(match.index);
   }
   return found;
 }
@@ -188,6 +189,10 @@ test("the direct-write scanner flags encounter writes only",()=>{
   assert.equal(encounterWrites("game.settings.set( 'ballistic-asphalt' , `encounter` , value)").length,1);
   assert.equal(encounterWrites('const now=encounter();await game.settings.set(ID,"funds",value);').length,0);
   assert.equal(encounterWrites('game.settings.get(ID,"encounter")').length,0);
+  assert.equal(encounterWrites('const KEY="encounter";await game.settings.set(ID,KEY,next,options);').length,1);
+  assert.equal(encounterWrites('const KEY="funds";await game.settings.set(ID,KEY,next);').length,0);
+  // The store itself is the one file that writes it.
+  assert.equal(encounterWrites(fs.readFileSync("module/services/encounter-store.mjs","utf8")).length,1);
 });
 
 test("no module writes the encounter setting except the encounter store",()=>{
@@ -198,4 +203,35 @@ test("no module writes the encounter setting except the encounter store",()=>{
   }};
   walk(root);
   assert.deepEqual(offenders,[],"use mutateEncounter or saveEncounter from module/services/encounter-store.mjs");
+});
+
+test("a stale save is refused once the encounter it read has ended or moved to another phase",async()=>{
+  await mutateEncounter(state=>{state.id="e1";state.active=true;state.turn=1;state.phase=1;state.grenades=[];});
+  for(const move of [state=>{state.active=false;},state=>{state.phase=2;}]) {
+    const stale=readEncounter(),other=readEncounter();
+    move(other);await saveEncounter(other);
+    stale.grenades.push({id:"late"});
+    await assert.rejects(saveEncounter(stale),/moved to another phase, ended or been replaced/);
+    assert.deepEqual(live().grenades,[]);
+    await mutateEncounter(state=>{state.active=true;state.phase=1;});
+  }
+});
+
+test("an edit made to a snapshot while its save waits is kept and saved by the next save",async()=>{
+  const state=readEncounter(),set=game.settings.set;let release;const gate=new Promise(resolve=>{release=resolve;});
+  game.settings.set=async(...args)=>{await gate;return set(...args);};
+  state.pending.push({actorUuid:"A",amount:1});
+  const first=saveEncounter(state);
+  state.pending.push({actorUuid:"B",amount:2});
+  const second=saveEncounter(state);
+  release();await first;await second;game.settings.set=set;
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A","B"]);
+  assert.deepEqual(state.pending.map(hit=>hit.actorUuid),["A","B"]);
+});
+
+test("adding a field set to null is not mistaken for leaving it missing",async()=>{
+  const stale=readEncounter(),other=readEncounter();
+  other.turn=(other.turn??1)+0;other.nightCombat=true;await saveEncounter(other);
+  stale.special=null;await saveEncounter(stale);
+  assert.equal(live().special,null);assert.ok("special" in live());
 });

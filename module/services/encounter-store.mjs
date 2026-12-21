@@ -13,7 +13,9 @@
 
 const ID="ballistic-asphalt",KEY="encounter";
 const isPlain=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
-const json=value=>JSON.stringify(value===undefined?null:value);
+// A missing value and an explicit null compare as different.
+const MISSING="\u0000missing";
+const json=value=>value===undefined?MISSING:JSON.stringify(value);
 const copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 const revisionOf=state=>Number.isSafeInteger(state?.revision)&&state.revision>=0?state.revision:0;
 
@@ -31,7 +33,7 @@ function contentId(text) {
   for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)>>>0;}
   return `legacy-${hash.toString(36)}-${text.length.toString(36)}`;
 }
-const writeIdOf=state=>typeof state?.writeId==="string"&&state.writeId?state.writeId:contentId(json(state));
+const writeIdOf=state=>typeof state?.writeId==="string"&&state.writeId?state.writeId:contentId(json(state??null));
 
 // Saved states by write id: the base a stale snapshot is compared with. Only
 // recent writes are kept; an unknown base is refused, never guessed.
@@ -146,17 +148,37 @@ export function mutateEncounter(change,{options={}}={}) {
  * been replaced) is refused. On success the snapshot is brought up to date in
  * place, so the command can keep using and saving it.
  */
-export async function saveEncounter(state,options) {
-  const base=snapshots.get(state?.writeId);
+// The encounter and point in it a snapshot belongs to. A stale snapshot from
+// another encounter, phase or a since-ended encounter is refused: its action
+// was decided against a state that no longer holds.
+const epoch=state=>json([state.id??"",state.active===true,state.turn??null,state.phase??null]);
+const strip=({revision:_r,writeId:_w,...rest})=>rest;
+// Saves of one snapshot object run in order, each reading the snapshot once its
+// predecessor has brought it up to date, so a later save never mistakes an
+// earlier one for another writer.
+const pendingSaves=new WeakMap();
+export function saveEncounter(state,options) {
+  const previous=pendingSaves.get(state)??Promise.resolve();
+  const run=previous.catch(()=>{}).then(()=>saveSnapshot(state,options));
+  pendingSaves.set(state,run);
+  return run;
+}
+async function saveSnapshot(state,options) {
+  // What is saved is the snapshot as it stands when its turn comes; the
+  // caller may keep editing it while the write is in progress.
+  const submitted=copy(state),base=snapshots.get(submitted?.writeId);
   const saved=await mutateEncounter(fresh=>{
-    if(fresh.writeId===state.writeId)return copy(state);
+    if(fresh.writeId===submitted.writeId)return copy(submitted);
     if(base===undefined)throw new EncounterConflict("","the state this action read is no longer known");
-    const strip=({revision:_r,writeId:_w,...rest})=>rest;
-    const from=strip(JSON.parse(base)),now=strip(fresh),ours=strip(copy(state));
-    if((from.id??"")!==(now.id??""))throw new EncounterConflict("","the encounter this action read has ended or been replaced");
+    const from=strip(JSON.parse(base)),now=strip(fresh),ours=strip(copy(submitted));
+    if(epoch(from)!==epoch(now))throw new EncounterConflict("","the encounter this action read has moved to another phase, ended or been replaced");
     return merge(from,now,ours);
   },{options});
-  for(const key of Object.keys(state))if(!(key in saved))delete state[key];
-  Object.assign(state,saved);
+  // Bring the snapshot up to date, keeping any edit made to it during the save.
+  let current;
+  try{current=merge(strip(submitted),strip(saved),strip(copy(state)));}
+  catch{return saved;}// The edits stay on the old base; the next save merges them.
+  for(const key of Object.keys(state))delete state[key];
+  Object.assign(state,current,{revision:saved.revision,writeId:saved.writeId});
   return saved;
 }

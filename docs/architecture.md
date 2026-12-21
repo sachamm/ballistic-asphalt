@@ -161,13 +161,16 @@ the setting directly.
     the other changed is a conflict;
   - other list entries are counted, so an entry the command did not remove
     stays and two equal entries added independently are both kept;
-  - a snapshot of an encounter that has since ended and been replaced (a
-    different `id`) is refused;
+  - a snapshot read before the encounter moved to another turn or phase,
+    ended, or was replaced (a different `id`) is refused, since its action was
+    decided against a state that no longer holds;
+  - a missing value and an explicit `null` are different values;
   - if both saves changed the same value differently, the save is refused with
     an `EncounterConflict` and nothing is written.
 
-  A successful save updates the snapshot in place, so the command can keep
-  using and saving it. A new encounter (`start`) is based on the write it
+  A successful save updates the snapshot in place, keeping any edit made to it
+  while the save was in progress, so the command can keep using and saving it.
+  Saves of one snapshot run in order. A new encounter (`start`) is based on the write it
   replaces.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
