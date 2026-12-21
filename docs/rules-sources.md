@@ -1155,7 +1155,7 @@ Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
 checks like a turret. The sheet's target searchlight number counts the
 target's installed lights in item order, and the chosen one must be working.
 A light on a detached sidecar can't be operated or targeted and has no effect.
-Hand weapons cannot target a light yet. At phase end the hit reduces the
+At phase end the hit reduces the
 light's DP. Page 59 does not route excess
 damage, so it is reported and not applied (an interpretation to confirm). The
 saved DP is read back. If the write was cancelled, adjusted or refused, the
@@ -1164,6 +1164,23 @@ advance, so the GM can review it. Once the damage is recorded, the target
 vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
 rates it by the hits the vehicle takes, with no exception for components), as
 turret hits already do.
+
+Hand weapons can also target a light. Page 59 says lights "can be targeted at
+−3" without limiting the weapon, and p. 34 applies every vehicular-weapon
+modifier to hand weapons except computer aiming, so the personal attack takes
+the same −3 and chooses the light by the same number. Like a turret, the light
+is exempt from the armor-facing checks and the off-facing −2. A light is
+treated as a non-tire vehicle component: p. 34 gives hand weapons full effect
+on tires only, and otherwise affects components through the weapon's p. 47
+vehicle profile. A weapon with no vehicle effect therefore does nothing to a
+light, except the p. 45 point-blank hit on a stationary vehicle, which does 1
+point. Half-effect weapons do half, rounded down, and full-effect weapons do
+full damage. That is the profile that turret and body hits already use. A hit
+that does damage is queued like a vehicle weapon's hit on the light. At phase
+end it goes through the same confirmed DP write and the same control check,
+with no second write path. The light is chosen before the roll and before any
+write, and the hit is queued against the target token's own actor, so an
+unlinked token's light is the one damaged. A pedestrian has no light to target.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
