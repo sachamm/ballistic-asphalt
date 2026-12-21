@@ -170,16 +170,18 @@ the setting directly.
   - if both saves changed the same value differently, the save is refused with
     an `EncounterConflict` and nothing is written.
 
-  A successful save updates the snapshot in place, keeping any edit made to it
-  while the save was in progress, so the command can keep using and saving it.
-  A snapshot save takes its place in the queue when called and is read when its
-  turn comes. A write that persisted and then reported
-  an error counts as saved. A snapshot whose last write has an uncertain
-  outcome (including a failed confirmation read), or whose later edits could
-  not be carried onto its save, is retired (so is a rebased snapshot whose
-  in-flight edits change the phase):
-  its next save is refused rather than replaying or duplicating what it holds. A new encounter (`start`) is based on the write it
-  replaces.
+  A snapshot save takes its place in the queue when called and reads the
+  snapshot when its turn comes. A successful save updates the snapshot in
+  place, keeping any edit made to it while the write was in progress, so the
+  command can keep using and saving it. A write that persisted and then
+  reported an error counts as saved. A snapshot is retired, so its next save is
+  refused rather than replaying or duplicating what it holds, when:
+  - its last write has an uncertain outcome, including a failed confirmation
+    read;
+  - edits made during the write cannot be carried onto what was saved;
+  - it was rebased and edits made during the write change the phase.
+
+  A new encounter (`start`) is based on the write it replaces.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no
