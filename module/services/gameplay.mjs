@@ -318,7 +318,11 @@ export function registerGameplay() {
   // Records' carriers (or operation owners), characters whose record names
   // one, and, on the GM's client, everyone when an orphan's record changed:
   // any character may be offered a correction for it.
-  const affected=records=>game.user?.isGM&&records.some(record=>record.carrier&&!actorOf(record.carrier))?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id))];
+  // A record's source and destination scenes too: a reservation or placement
+  // changing there changes what characters on those scenes may pick up.
+  const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
+  const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
+  const affected=records=>game.user?.isGM&&records.some(record=>record.carrier&&!actorOf(record.carrier))?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
   let lastStore=null;
   const storeChanged=value=>{
     const before=lastStore,after=structuredClone(value??{});lastStore=after;
@@ -337,6 +341,11 @@ export function registerGameplay() {
   // A character's counter moving or being selected changes what is in reach.
   for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>refreshObstacleSheets([token?.actor]));
   Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
+  // Deleting a carrier (its actor, or an unlinked counter's token) orphans its
+  // stored copy without touching the store or a Region: on the GM's client,
+  // refresh every sheet that may now offer a correction for it.
+  const carrierLeft=()=>{if(game.user?.isGM)refreshObstacleSheets(affected(Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(entry=>entry?.carrier&&!actorOf(entry.carrier))));};
+  for(const type of ["Actor","Token"])Hooks.on(`delete${type}`,carrierLeft);
   // A scene switch changes the counters and scene every sheet works from.
   Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});

@@ -1199,32 +1199,57 @@ test("a character sheet offers obstacles around the counter its commands act thr
   const own={uuid:"own"};assert.equal(sheet(person([counter("a")],own))._characterToken(),own);
 });
 
-// A stand-in for the few Handlebars forms the obstacle controls use: {{#if}},
-// {{#unless}} and {{#each}} (with {{else}}), and escaped {{path}} values.
+// A strict stand-in for the Handlebars forms the obstacle controls use:
+// {{#if}}, {{#unless}} and {{#each}} blocks (each with an optional {{else}})
+// and HTML-escaped {{path}} values. Lookup follows Handlebars: a bare path
+// reads only the current context (inside #each, the item), and `this`, `../`,
+// `@root` and #each's @index/@first/@last reach the rest. Any other mustache,
+// and an unclosed, stray or mismatched block, throws.
 function renderHandlebars(source,context) {
-  const tokens=source.split(/({{[^}]*}})/);let at=0;
-  const parse=()=>{
-    const body=[];let current=body,otherwise=[];
+  const tokens=source.split(/({{[^}]*}})/),path="((?:\\.\\.\\/)*[\\w@.]+)";let at=0;
+  const parse=open=>{
+    const yes=[],no=[];let current=yes,otherwise=false,match;
     while(at<tokens.length){
-      const token=tokens[at++],block=token.match(/^{{#(if|unless|each) ([\w.@]+)}}$/);
-      if(block){const [yes,no]=parse();current.push({kind:block[1],path:block[2],yes,no});}
-      else if(/^{{\/\w+}}$/.test(token))return [body,otherwise];
-      else if(token==="{{else}}")current=otherwise;
-      else current.push(token);
+      const token=tokens[at++];
+      if(!token.startsWith("{{"))current.push(token);
+      else if((match=token.match(new RegExp(`^{{#(if|unless|each) ${path}}}$`)))){const [inner,alternative]=parse(match[1]);current.push({kind:match[1],path:match[2],yes:inner,no:alternative});}
+      else if((match=token.match(/^{{\/(\w+)}}$/))){if(match[1]!==open)throw new Error(`${token} closes ${open?`{{#${open}}}`:"no block"}`);return [yes,no];}
+      else if(token==="{{else}}"){if(!open||otherwise)throw new Error("stray {{else}}");otherwise=true;current=no;}
+      else if((match=token.match(new RegExp(`^{{${path}}}$`))))current.push({kind:"value",path:match[1]});
+      else throw new Error(`unsupported ${token}`);
     }
-    return [body,otherwise];
+    if(open)throw new Error(`unclosed {{#${open}}}`);
+    return [yes,no];
   };
-  const value=(frames,path)=>{const [head,...rest]=path.split(".");const frame=frames.find(candidate=>candidate&&typeof candidate==="object"&&head in candidate);return rest.reduce((found,key)=>found?.[key],frame?.[head]);};
+  const lookup=(frames,name)=>{
+    let depth=frames.length-1,rest=name;
+    if(rest==="@root"||rest.startsWith("@root.")){depth=0;rest=rest.slice(6);}
+    while(rest.startsWith("../")){depth--;rest=rest.slice(3);}
+    if(depth<0)throw new Error(`${name} climbs above the root context`);
+    if(rest.startsWith("@"))return frames[depth].data?.[rest.slice(1)];
+    const keys=rest===""||rest==="this"?[]:rest.replace(/^this\./,"").split(".");
+    return keys.reduce((found,key)=>found?.[key],frames[depth].context);
+  };
   const truthy=found=>Array.isArray(found)?found.length>0:Boolean(found);
-  const escape=found=>String(found??"").replace(/[&<>"]/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[character]);
+  const escape=found=>String(found??"").replace(/[&<>"'`=]/g,character=>`&#${character.charCodeAt(0)};`);
   const run=(nodes,frames)=>nodes.map(node=>{
-    if(typeof node==="string"){const path=node.match(/^{{([\w.@]+)}}$/);return path?escape(value(frames,path[1])):node;}
-    const found=value(frames,node.path);
-    if(node.kind==="each")return truthy(found)?found.map(item=>run(node.yes,[item,...frames])).join(""):run(node.no,frames);
-    return truthy(found)===(node.kind==="if")?run(node.yes,frames):run(node.no,frames);
+    if(typeof node==="string")return node;
+    const found=lookup(frames,node.path);
+    if(node.kind==="value")return escape(found);
+    if(node.kind!=="each")return truthy(found)===(node.kind==="if")?run(node.yes,frames):run(node.no,frames);
+    if(!truthy(found))return run(node.no,frames);
+    if(!Array.isArray(found))throw new Error(`{{#each ${node.path}}} needs a list`);
+    return found.map((item,index)=>run(node.yes,[...frames,{context:item,data:{index,first:index===0,last:index===found.length-1}}])).join("");
   }).join("");
-  return run(parse()[0],[context]);
+  return run(parse(null)[0],[{context}]);
 }
+
+test("the Handlebars stand-in follows Handlebars lookup and rejects malformed blocks",()=>{
+  assert.equal(renderHandlebars(`{{#each list}}[{{name}}|{{../name}}|{{@root.name}}|{{this.name}}|{{@index}}]{{else}}none{{/each}}{{#unless list.length}}empty{{/unless}}`,{name:"Outer",list:[{},{name:"<In>"}]}),"[|Outer|Outer||0][&#60;In&#62;|Outer|Outer|&#60;In&#62;|1]");
+  assert.equal(renderHandlebars(`{{#each list}}x{{else}}none{{/each}}`,{list:[]}),"none");
+  for(const [source,message] of [["{{#if a}}x{{/each}}",/closes \{\{#if\}\}/],["{{#if a}}x",/unclosed/],["x{{/if}}",/closes no block/],["{{else}}",/stray/],["{{#if a}}{{else}}{{else}}{{/if}}",/stray/],["{{lookup a b}}",/unsupported/],["{{../a}}",/climbs above/]])
+    assert.throws(()=>renderHandlebars(source,{a:true}),message);
+});
 
 test("the rendered obstacle controls send the selected obstacle and each correction's entry id",async()=>{
   const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");

@@ -1949,3 +1949,28 @@ test("a cancellation that leaves only a pending action doesn't suggest Put down"
   try{assert.match(await command("cancelObstaclePickUp",p,{entryId:"r"}),/its pending action still shows and is cleared at the next phase\.$/);}finally{p.update=update;}
   assert.deepEqual(p.system.carriedObstacle,{});
 });
+
+test("cancelling an interrupted pick-up refreshes another character on the source Region's scene",async()=>{
+  const {p}=walker(),obstacle=crate(),q=driver("Bystander");game.actors.push(q);Object.assign(token(q,100,150,0),{width:0.25,height:0.25});
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let saves=0;
+  game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  const id=carriedEntry(p).id,{store}=sheetRefresh(p,q),current=()=>game.settings.get("ballistic-asphalt","carriedObstacles");
+  store(current());
+  assert.match(await command("cancelObstaclePickUp",p,{entryId:id}),/cancelled/);
+  assert.deepEqual(store(current()),["Bystander","Carrier"]);
+});
+
+test("deleting a carrier's actor or unlinked counter refreshes the GM's sheets that may offer a correction",async()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  const gone=driver("Departed"),unlinked="Scene.scene.Token.t9.Actor.d99";
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:gone.uuid},y:{id:"y",name:"Drum",carrier:p.uuid}});
+  const {fire}=sheetRefresh(p,q);
+  assert.deepEqual(fire("deleteActor",q),[],"no stored carrier left");
+  documents.delete(gone.uuid);
+  assert.deepEqual(fire("deleteActor",gone),["Bystander","Carrier"]);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:unlinked}});
+  assert.deepEqual(fire("deleteToken",{actor:{type:"driver",uuid:unlinked,apps:{}}}),["Bystander","Carrier"]);
+  const user=game.user;game.user=owner;
+  try{assert.deepEqual(fire("deleteActor",gone),[],"a player's client has no corrections to offer");}finally{game.user=user;}
+});
