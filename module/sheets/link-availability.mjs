@@ -7,7 +7,7 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 const EMPTY={fireUnavailable:"",fireHelpId:"",raiseUnavailable:"",raiseHelpId:"",lowerUnavailable:"",lowerHelpId:""};
 
 function sentence({reason,remedy,memberId},labels,items) {
-  const member=memberId?labels?.get(memberId)?.label??items.find(item=>(item.id??item._id)===memberId)?.name??"Unnamed weapon":"";
+  const member=memberId?labels?.get(memberId)?.label||items.find(item=>(item.id??item._id)===memberId)?.name||"Unnamed weapon":"";
   return [reason,member&&`Affected weapon: ${member}.`,remedy].filter(Boolean).join(" ");
 }
 
