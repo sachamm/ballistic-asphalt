@@ -1325,3 +1325,30 @@ test("a post-write check that throws is rolled back like one that fails",async()
   assert.equal(scene.regions.length,0,"the new Region was removed");assert.equal(carriedEntry(p).name,"Crate","the stored copy is kept");
   assert.match(await command("putDownObstacle",p),/put down Crate/);
 });
+
+test("a put-down rollback keeps a placed Region another GM edited meanwhile",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,set=game.settings.set;
+  // While the copy is being consumed, the GM renames the placed Region, and the consuming write fails.
+  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&!(id in value)){scene.regions[0].source.name="Renamed by the GM";throw new Error("disconnected");}return set(scope,key,value);};
+  await assert.rejects(command("putDownObstacle",p),/^Error: disconnected; the put-down stopped: the placed obstacle Region was edited during the put-down, so the placed copy was left for the active GM to check against this character's carried obstacle$/);
+  game.settings.set=set;
+  assert.equal(scene.regions.length,1);assert.equal(scene.regions[0].source.name,"Renamed by the GM");
+  assert.ok(carriedEntry(p),"the stored copy is kept for the GM to reconcile");
+});
+
+test("a GM release never erases an obstacle action saved during it",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},set=game.settings.set;
+  // A replacement operation is saved as the release saves its destination.
+  game.settings.set=async(scope,k,value)=>{await set(scope,k,value);if(k==="carriedObstacles"&&Object.values(value).some(entry=>entry?.placing)){game.settings.set=set;await set(scope,k,{...game.settings.get(scope,k),[key]:newer});p.system.personalOperation={...newer};}};
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/The put-down stopped: another obstacle action was saved for this character during the release; the placed obstacle Region was left/);
+  game.settings.set=set;
+  assert.equal(obstacleOperation(p).attempt,"newer","the replacement record survives");
+  assert.equal(p.system.personalOperation.attempt,"newer","and its mirror");
+});

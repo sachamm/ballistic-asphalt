@@ -406,13 +406,16 @@ const MISSING_RECORD=NO_CARRIED_RECORD.replace(/\.$/,"");
 // obstacle operation. The placed Region must be within the carrier's reach on
 // its own floor and level. Consuming the copy is what completes the transfer,
 // so a later failure can't leave a copy that would place a second Region.
-// With endOperation (a GM release), the character's pending obstacle
-// operation is removed in the same store write that consumes the copy, so a
-// placed obstacle never leaves an operation behind.
-async function completePutDown(actor,token,tokenPose,entry,{endOperation=false}={}) {
+// With endOperation (a GM release: the character's pending obstacle
+// operation as the release found it), that operation is removed in the same
+// store write that consumes the copy, so a placed obstacle never leaves it
+// behind. A different operation saved meanwhile stops the release rather
+// than being erased.
+async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={}) {
   if(!entry)throw new Error(MISSING_RECORD);
-  const guard=tracked("put-down",entry.id,entry);
-  const consume=()=>writeStoreKeys({[entry.id]:null,...(endOperation?{[OPERATION+actor.uuid]:null}:{})},"The GM's carried-obstacle record was not saved",guard);
+  const guard=tracked("put-down",entry.id,entry),key=OPERATION+actor.uuid;
+  const consuming=endOperation?{...guard,expect:()=>guard.expect()??(JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation)?null:"another obstacle action was saved for this character during the release")}:guard;
+  const consume=()=>writeStoreKeys({[entry.id]:null,...(endOperation?{[key]:null}:{})},"The GM's carried-obstacle record was not saved",consuming);
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
@@ -433,8 +436,15 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=false}=
   // Region is created only after it.
   const placing={id:foundry.utils.randomID(),scene:scene.id,data:structuredClone(data)};
   await writeCarried(entry.id,{...entry,placing},guard);
-  // Removes copies this put-down made; returns why it couldn't, if it was stopped.
-  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guard);}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
+  // Removes copies this put-down made; returns why it couldn't, if it was
+  // stopped. Once a copy is verified, it is removed only while it is still
+  // exactly as verified, so an edit another GM made meanwhile is kept.
+  let verified=null;
+  const remove=async ids=>{
+    const unchanged=verified?{...guard,expect:()=>guard.expect()??(ids.every(candidate=>JSON.stringify(scene.regions?.get(candidate)?.toObject(true)??null)===verified)?null:"the placed obstacle Region was edited during the put-down")}:guard;
+    try{if(ids.length)await deleteRegions(scene,ids,unchanged);}catch(error){if(error instanceof TransferStopped)return error.message;}
+    return "";
+  };
   let failure,created;
   // Creation gets its own copy: a hook editing the request in place can't
   // change what the result is checked against.
@@ -454,6 +464,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=false}=
   const placed=checked(()=>{
     const persisted=document?.toObject(true);
     if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return failure?.message??"The obstacle Region was not placed on the carrier's square";
+    verified=JSON.stringify(persisted);
   });
   if(placed)return undo(placed,ids);
   // The counter may have moved, been removed or changed hands meanwhile: the
@@ -544,8 +555,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
     // A GM release also ends any pending obstacle operation, in the write
     // that consumes the stored copy; nothing is removed afterwards, so an
-    // operation saved since is never erased.
-    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:gmRelease});
+    // operation saved since is never erased. The operation a GM release
+    // ends is the one found as it begins.
+    const releasing=gmRelease?obstacleOperation(actor):null;
+    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:releasing});
   }
   // The expected operation is frozen; every write gets its own copy.
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
