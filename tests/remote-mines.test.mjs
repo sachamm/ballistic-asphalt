@@ -513,3 +513,70 @@ test("the encounter cannot end while a detonated mine counter is still on the sc
   assert.equal(await command("end"),"Encounter ended.");
   assert.equal(saved.active,false);assert.deepEqual(saved.mineCleanup,[]);
 });
+
+test("a tire-loss hazard that ran is not repeated when the mine plan's progress save fails",async()=>{
+  const run=await crossing();
+  for(const tire of run.b.system.tires)tire.value=1;
+  const write=game.settings.set;let armed=true,total=null;
+  game.settings.set=async(...args)=>{
+    const plan=args[2]?.mineDamage?.[0];
+    if(plan&&total===null)total=plan.hits.length;
+    if(armed&&plan&&plan.hits.length===total-1){armed=false;throw new Error("settings unavailable");}
+    return write(...args);
+  };
+  let first;
+  try{await assert.rejects(run.move(),error=>{first=error.message;return /settings unavailable/.test(error.message);});}
+  finally{game.settings.set=write;run.restore();}
+  const handling=run.b.system.handling,hc=run.b.system.handlingClass;
+  run.b.system.speed=0;
+  const report=await command("next");
+  assert.match(report,/the tire-loss hazard already applied|the wheel-loss crash already applied/);
+  assert.equal(run.b.system.handlingClass,hc,"the tire loss is not applied again");
+  assert.deepEqual(saved.mineDamage??[],[]);
+  assert.ok(handling<=3);
+});
+
+test("overlapping detonations keep separate progress, so an interrupted first hit is not applied twice",async()=>{
+  const run=await crossing();
+  const {getFlag,setFlag,update:drawingUpdate,id,...data}=run.drawing;const field=structuredClone(data);
+  const update=run.b.update.bind(run.b);let armed=true;
+  run.b.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(armed&&Object.hasOwn(changes,"system.armor.underbody.value")){armed=false;throw new Error("socket lost");}return result;};
+  await assert.rejects(run.move(),/Mine damage was interrupted \(socket lost\)/);
+  run.b.update=update;run.b.system.speed=0;
+  assert.equal(run.b.system.armor.underbody.value,14);
+  // A second dual field beside the first car; a third car crossing it sets it
+  // off, and its blast reaches the first car's tires, writing that car's
+  // progress for a new hit before the first plan resumes.
+  const second=roadDrawing({...field,x:run.u.x+55,y:run.u.y});second.flags["ballistic-asphalt"].hazard.checked=[];second.flags["ballistic-asphalt"].hazard.contacts={};
+  const r=driver("Third"),c=vehicle("Third car",r);game.actors.push(r,c);const w=token(c,run.u.x+55,run.u.y+100,0);
+  saved.participants.push(c.uuid);c.system.speed=10;
+  const tires=run.b.system.tires.map(tire=>tire.value);
+  const report=await command("move",c,{tokenUuid:w.uuid,kind:"straight",distance:1});
+  assert.match(report,/Crosser car, tire \d:/,"the second blast reaches the first car");
+  assert.notDeepEqual(run.b.system.tires.map(tire=>tire.value),tires);
+  c.system.speed=0;await command("next");
+  assert.equal(run.b.system.armor.underbody.value,14,"the first plan's underbody hit is not applied again");
+  assert.deepEqual(saved.mineDamage??[],[]);
+});
+
+test("a partly saved ammunition charge is refunded field by field when the field is withdrawn",async()=>{
+  // The charge saves the ammunition but a hook rejects lastFired, then throws.
+  const run=await layer();
+  const update=run.item.update.bind(run.item);let armed=true;
+  run.item.update=async(changes,...rest)=>{
+    if(armed&&"system.lastFired" in changes){armed=false;const {"system.lastFired":dropped,...kept}=changes;await update(kept,...rest);throw new Error("hook rejected lastFired");}
+    return update(changes,...rest);
+  };
+  try{await assert.rejects(run.fire(),/ammunition was not charged \(hook rejected lastFired\); the field was withdrawn and nothing was spent/);}finally{run.item.update=update;}
+  nothingLeft(run);
+  // The other way round: lastFired saves, the ammunition does not, and no error is reported.
+  resetGameplay();
+  const again=await layer(),write=again.item.update.bind(again.item);let once=true;
+  const prior=again.item.system.lastFired;
+  again.item.update=async(changes,...rest)=>{
+    if(once&&"system.lastFired" in changes){once=false;return write({"system.lastFired":changes["system.lastFired"]},...rest);}
+    return write(changes,...rest);
+  };
+  try{await assert.rejects(again.fire(),/ammunition was not charged; the field was withdrawn and nothing was spent/);}finally{again.item.update=write;}
+  nothingLeft(again);assert.equal(again.item.system.lastFired??null,prior??null);
+});

@@ -1717,8 +1717,10 @@ unlinked token's light is the one damaged. A pedestrian has no light to target.
 Phase-end component hits (a light, a tire or a turret) are made retry-safe;
 this is bookkeeping, not a rule. Each pending hit gets a key from the
 encounter id and the count of hits resolved so far, which is saved with the
-queue shift. The damage write carries a progress marker
-(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
+queue shift. The damage write carries a progress marker in the same update,
+in that hit's own slot of `flags.ballistic-asphalt.hitProgress` (named by the
+hit's key), so overlapping hits on one vehicle never overwrite each
+other's record. The record is removed once the hit leaves its queue. The marker names
 the component and records every field the write sets, before the hit and after
 it: the light's DP; the tire's DP and loss flags, HC and any handling change
 (with its tire-loss events); the wheelguard's armor and DP; or the turret's
@@ -1745,14 +1747,18 @@ any effect.
 Since #163 every keyed armor hit (a pending phase-end hit or a saved mine
 damage plan hit), not only a turret hit, writes the same marker. It also
 records the far face of a penetrating hit, every damaged component, the
-airfoil impact damage and the crew it injures. Crew injuries come after the
-armor write. Once a keyed hit's crew injuries or hazard have run, its marker
-is marked settled, and a retry repeats neither. A retry of an unsettled hit
-never repeats crew injuries: it names the crew for the GM to check, since
-whether the interrupted attempt reached them is not known. Damage to cycles
-and trikes from weapon hits is not yet covered.
-Limitations: later steps that had partly run, such as a tire-loss hazard
-check before the one that failed, run again on retry. If a hook drops the
+airfoil impact damage, and each crew member it injures with the interception
+dice rolled for them. Crew injuries come after the armor write. Each
+follow-up step of a keyed hit (each crew injury, the damage hazard, a tire
+loss's crash or each of its hazards) is marked started and then done in the
+record, each mark confirmed by read-back. A retry runs only the steps not yet
+done, in order, with the recorded dice. A step that threw is retried cleanly
+only when read-back shows it changed nothing (for a control check: it never
+reached its write, or the vehicle is unchanged and its handling is not the
+value the check set). Otherwise it is never repeated, and the report hands
+it to the GM to reconcile. Damage to cycles and trikes from weapon hits is
+not yet covered.
+Limitations: if a hook drops the
 marker from a write that changes the value, the hit goes on without retry
 protection, so a later failure in the same hit would apply it again. A direct
 GM damage command writes no marker.
@@ -3178,7 +3184,8 @@ mines off takes the underbody damage, and the counter is removed.
   found and withdrawn), a remote or dual
   field is registered, then the ammunition and the crew member's firing action
   are charged. If a later step fails, the earlier ones are rolled back (the
-  counter removed, the registration and any ammunition charge undone) and
+  counter removed, the registration undone, and each field of the weapon's
+  charge that saved, even partly, put back) and
   nothing is spent.
 - **Contact.** Remote-only fields are never set off by crossing them. Dual
   fields keep the ordinary p. 32 crossing check. A mine set off by contact

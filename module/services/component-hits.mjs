@@ -8,8 +8,19 @@
 // overwriting it. If a later step throws, the hit stays pending and the retry
 // writes the recorded "to" for each missing field; with a marker it never
 // recomputes the damage. A malformed marker stops before any effect.
-const ID="ballistic-asphalt",FLAG="componentHit";
-export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
+// Each hit's progress record lives in its own slot, keyed by the hit's key,
+// so overlapping hits on one document never overwrite each other's record.
+// Besides the damage marker, a record lists the hit's follow-up steps
+// (injuries, hazards, tire-loss events) as started and done. The record is
+// cleared once the hit leaves its queue.
+const ID="ballistic-asphalt",FLAG="hitProgress";
+export const HIT_PROGRESS_PATH=`flags.${ID}.${FLAG}`;
+// A slot name safe in a document update path: the key's characters in hex.
+export const progressSlot=key=>[...key].map(character=>character.codePointAt(0).toString(16).padStart(4,"0")).join("");
+const slot=progressSlot;
+export const progressPath=key=>`${HIT_PROGRESS_PATH}.${slot(key)}`;
+const progressOf=(document,key)=>document?.flags?.[ID]?.[FLAG]?.[slot(key)];
+const slotsMalformed=document=>{const slots=document?.flags?.[ID]?.[FLAG];return slots!==undefined&&!plain(slots);};
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
@@ -28,11 +39,11 @@ export function pendingHitKey(state) {
 // The stored marker when it belongs to this hit, else null. Fields maps each
 // required field to its check; consistent checks the record as a whole.
 export function hitMarker(document,key,fields,consistent=()=>true) {
-  const raw=document?.flags?.[ID]?.[FLAG];
-  if(raw===undefined)return null;
   const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  if(!plain(raw)||!isText(raw.key))throw malformed();
-  if(raw.key!==key)return null;
+  if(slotsMalformed(document))throw malformed();
+  const raw=progressOf(document,key);
+  if(raw===undefined)return null;
+  if(!plain(raw)||raw.key!==key||!isSteps(raw.steps))throw malformed();
   for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
   if(!consistent(raw))throw malformed();
   return raw;
@@ -79,13 +90,54 @@ export function unconfirmedWrite(document,saved,marker,changed=false) {
 
 // The update entry for a marker. It replaces the whole flag, so no field of an
 // earlier hit's marker lingers in it.
-export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
+export const markerUpdate=marker=>({[progressPath(marker.key)]:new foundry.data.operators.ForcedReplacement(marker)});
 // Whether exactly this marker saved. A write that leaves the values unchanged,
 // such as a turret hit on bare armor, is confirmed only by its marker. The
 // whole marker is compared, so a same-key marker left by an earlier failed
 // attempt does not confirm a cancelled write.
 const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
-export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
+export const markerSaved=(document,marker)=>same(progressOf(document,marker.key),marker);
+
+// A record's steps: absent, or step names each listed once.
+const isSteps=value=>value===undefined||(Array.isArray(value)&&value.every(isText)&&new Set(value).size===value.length);
+const stepsOf=(document,key)=>progressOf(document,key)?.steps??[];
+async function writeSteps(document,key,steps,what) {
+  let error=null;
+  try{await document.update({[`${progressPath(key)}.steps`]:steps});}catch(caught){error=caught;}
+  if(!same(stepsOf(document,key),steps))throw new Error(`${document.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+}
+// Runs one follow-up step of a keyed hit at most once, from its saved record.
+// A step marked done is not run again. A step marked started but not done may
+// or may not have applied: it is never run again, and the result says so for
+// the GM to reconcile. Otherwise the step is marked started, run, then marked
+// done, each mark confirmed by read-back. A step that throws is left marked
+// started unless `untouched` confirms by read-back that it changed nothing;
+// then the mark is removed and a retry runs it cleanly. Without a record (a
+// hook dropped the marker) the step just runs.
+export async function runHitStep(document,key,step,run,untouched=()=>false) {
+  if(!plain(progressOf(document,key)))return {status:"ran",value:await run()};
+  const steps=stepsOf(document,key);
+  if(steps.includes(`done:${step}`))return {status:"done"};
+  if(steps.includes(`start:${step}`))return {status:"unknown"};
+  await writeSteps(document,key,[...steps,`start:${step}`],`${step} started`);
+  let value;
+  try{value=await run();}
+  catch(error) {
+    if(untouched())await writeSteps(document,key,stepsOf(document,key).filter(entry=>entry!==`start:${step}`),`${step} not applied`);
+    throw error;
+  }
+  await writeSteps(document,key,[...stepsOf(document,key),`done:${step}`],`${step} done`);
+  return {status:"ran",value};
+}
+export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
+// Removes a settled hit's record from a document (and its items). Best effort:
+// a record left behind names a key that is never used again.
+export async function clearHitProgress(actor,key) {
+  for(const document of [actor,...(actor?.items??[])]) {
+    if(progressOf(document,key)===undefined)continue;
+    try{await document.update({[progressPath(key)]:new foundry.data.operators.ForcedDeletion()});}catch(error){console.warn("ballistic-asphalt | hit progress not cleared",error);}
+  }
+}
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
