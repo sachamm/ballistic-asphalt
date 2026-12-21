@@ -1749,8 +1749,9 @@ nothing is written; the retry recomputes the hit. A tire write sets only the
 struck tire, from its value after any wheelguard interception, leaving the
 others as they stand. A wheelguard's record is found by the hit, so a guard
 removed or moved since still counts its confirmed interception (an unconfirmed
-one goes to the GM). A light removed after its damage was confirmed lets the
-hit finish. Turret weapon values are checked again after each armor write, first or
+one goes to the GM), and a guard that moves while its plan saves withdraws
+the plan. A light removed after its damage was confirmed lets the hit finish,
+and a hit on a light with nothing left to absorb is recorded as done. Turret weapon values are checked again after each armor write, first or
 retry, so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. A malformed record, one filed under another actor, key or component, or
 one whose after values would raise a value or clear a loss flag, stops the hit
@@ -1766,13 +1767,16 @@ nothing); otherwise it is not repeated and the report asks the GM to reconcile
 it. A steps record must name its actor and hit and list each start before its
 done; any other stops the hit before any effect. The records are cleared once
 the hit leaves the queue. Upgrade: in an encounter started before this change
-(without the encounter's `hitRecords` mark), the first phase advance saves how
-many hits were queued then; only those hits still read a marker an earlier
+(without the encounter's `hitRecords` mark), the first phase advance saves which
+hit was at the queue's head, the only one the earlier version could have left
+interrupted; only that hit still reads a marker an earlier
 version saved in a light's, wheelguard's or vehicle's flags (`componentHit`),
 reconciled field by field as that version did, then copied into the encounter
 so the flag is not read again. A turret marker carrying crew or a far face is
-malformed. Later hits and new encounters ignore such flags. Sidecar hits, part
-of the cycle path, are not yet covered. Limitations: a direct GM damage command keeps no
+malformed. Other hits and new encounters ignore such flags. Sidecar hits, part
+of the cycle path, are not yet covered. A "may or may not have applied" note
+appears only in the report of the phase advance that settles the hit; if a
+later hit in the same advance fails, that report is not shown. Limitations: a direct GM damage command keeps no
 record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other

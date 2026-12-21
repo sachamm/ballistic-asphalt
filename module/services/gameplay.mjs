@@ -1677,9 +1677,11 @@ async function updateTires(actor,tires,state,heading,progress) {
   const result=progress?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[],marker=progress?.key&&!progress.events?{...tireMarker(actor,tires,progress.tire,result,progress),events:result}:null,key=progress?.key??null;
   if(marker) {
-    await planHit(state,actor,key,"tire",marker,()=>same(tireState(actor,marker.tire,marker),marker.from));
-    // Only the struck tire changes; the others are written as they now stand.
-    tires=actor.system.tires.map((tire,index)=>index===marker.tire?tires[index]:{...tire.toObject?.()??tire});
+    const corners=JSON.stringify(actor.system.tires.map(tire=>tire.corner));
+    await planHit(state,actor,key,"tire",marker,()=>same(tireState(actor,marker.tire,marker),marker.from)&&JSON.stringify(actor.system.tires.map(tire=>tire.corner))===corners);
+    // Only the struck tire's damage fields change; the rest is written as it now stands.
+    const struck=tires[marker.tire];
+    tires=actor.system.tires.map((tire,index)=>({...tire.toObject?.()??tire,...(index===marker.tire?{value:struck.value,wheelLost:Boolean(struck.wheelLost),missing:Boolean(struck.missing)}:{})}));
   }
   if(!progress?.events)await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
   const unconfirmed=marker&&unconfirmedWrite(tireState(actor,marker.tire,marker),marker);
