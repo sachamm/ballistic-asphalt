@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Retry safety for phase-end component hits (light, tire, turret). Each hit's
-// damage write carries a progress marker in the same document update. If a
-// later step throws, the hit stays pending; the retry finds the marker, checks
-// that the saved values still match it, and skips the write instead of
-// applying the damage again. A marker whose values no longer match is not
-// treated as applied. A malformed marker stops the hit before any effect.
+// damage write carries a progress marker in the same document update. The
+// marker records the written values before the hit (from) and after it (to).
+// One rule compares saved values with them, field by field, after the write
+// and again on retry: equal to "to" is applied, equal to "from" is still
+// missing, and anything else is a conflict that stops for GM review without
+// overwriting it. If a later step throws, the hit stays pending and the retry
+// writes only what is missing. A malformed marker stops before any effect.
 const ID="ballistic-asphalt",FLAG="componentHit";
 export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
@@ -26,12 +28,46 @@ export function pendingHitKey(state) {
 // required field to its check.
 export function hitMarker(document,key,fields) {
   const raw=document?.flags?.[ID]?.[FLAG];
-  if(raw===undefined||raw===null)return null;
+  if(raw===undefined)return null;
   const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   if(!plain(raw)||!isText(raw.key))throw malformed();
   if(raw.key!==key)return null;
   for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
   return raw;
+}
+
+// The from/to records of one written document: the same counted fields.
+export const isValues=fields=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>isCount(value[field]));
+
+// The one comparison rule. Returns the fields still missing, or null for a
+// conflict: a saved value that is neither the value before nor after the hit.
+export function missingFields(saved,from,to) {
+  const missing=[];
+  for(const field of Object.keys(to)) {
+    if(saved[field]===to[field])continue;
+    if(saved[field]!==from[field])return null;
+    missing.push(field);
+  }
+  return missing;
+}
+const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
+const values=record=>Object.values(record).join("/");
+export const conflictError=(label,saved,marker)=>new Error(`${label} is ${values(saved)}, neither its value before this hit (${values(marker.from)}) nor after it (${values(marker.to)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);
+
+// On retry, a marker for this hit: "applied", "missing" (nothing saved, write
+// it) or a thrown conflict.
+export function recordedState(saved,marker,label) {
+  const missing=missingFields(saved,marker.from,marker.to);
+  if(!missing)throw conflictError(label,saved,marker);
+  return missing.length?"missing":"applied";
+}
+// After a write: null when confirmed, else why it was not. A changed value
+// confirms itself; a hit that changes nothing is confirmed only by its whole
+// saved marker, so a cancelled write is never taken as applied.
+export function unconfirmedWrite(document,saved,marker) {
+  const missing=missingFields(saved,marker.from,marker.to);
+  if(!missing||missing.length)return `saved ${values(saved)}, expected ${values(marker.to)}`;
+  return changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
 }
 
 // The update entry for a marker. It replaces the whole flag, so no field of an
@@ -46,4 +82,10 @@ export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],m
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
-export const isItemValues=value=>Array.isArray(value)&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.value));
+// Turret weapon records: each names a turret weapon of this vehicle once, with
+// matching durability (and, for a rocket pod, rockets) before and after.
+export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
+  const item=plain(entry)&&isText(entry.id)&&actor.items.get(entry.id);
+  const fields=item?.system.rocketPod?["durability","rockets"]:["durability"];
+  return Boolean(item)&&item.type==="weapon"&&item.system.mount==="turret"&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+});
