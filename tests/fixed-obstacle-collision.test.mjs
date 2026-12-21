@@ -687,6 +687,26 @@ test("a reversing vehicle that loses control after an obstacle collision crashes
   assert.equal(car.system.turnState.crash?.travelHeading,180);
 });
 
+test("a collision whose inputs cannot be read is refused before any dice or writes",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const regions=scene.regions,get=regions.get.bind(regions);let dice=0;
+  // The obstacle resolves for the command but cannot be read by the guard.
+  const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
+  let reads=0;regions.get=id=>{if(id===tree.id&&++reads>1)throw new Error("unreadable");return get(id);};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/could not be read, so the collision was not resolved and no dice were rolled/);}
+  finally{regions.get=get;globalThis.Roll=Previous;}
+  assert.equal(dice,0);assert.equal(car.system.speed,40);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("an admission that leaves unreadable contact records asks the GM to repair them, not to retry",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++saves===1)saved.collisionContacts=[...saved.collisionContacts,{key:"broken"}];};
+  let error;try{await collide({type:"head-on",obstacleDm:"1"});}catch(caught){error=caught;}finally{game.settings.set=set;}
+  assert.match(error.message,/No collision effects were applied, and the saved collision records cannot be read.*repair or remove the malformed contact record/);
+  assert.doesNotMatch(error.message,/Try again/);assert.equal(car.system.speed,40);
+});
+
 test("a completion save that does not persist says the collision was fully applied",async()=>{
   const {car,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;

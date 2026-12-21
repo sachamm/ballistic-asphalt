@@ -2025,6 +2025,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const PARTS=["token","region","scene","road","speed","handling","vehicle","remote","encounter"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
+  if(!baseline)throw new Error(`The counter, ${obstacle.name}, the vehicle or the encounter could not be read, so the collision was not resolved and no dice were rolled.`);
   // Another resolution of this pair may have saved its contact record while
   // this one rolled or waited. Its roll is then the one that counts: this
   // command's numbers are not offered for adjudication or a retry.
@@ -2174,6 +2175,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
   if(savedStatus()==="foreign")throw new Error(refusal(`${conflictKept} ${recordState()}.`));
+  if(savedStatus()===undefined)throw new Error(`No collision effects were applied, and ${recordState()}.`);
   if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   const written=canonical(state),admitted=fingerprint();
   // Someone else's encounter change during that save, or any other change,
