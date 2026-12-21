@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {legacyRules} from "../rules/profiles.mjs";
 import {RawRulesField} from "./rules-field.mjs";
+import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
@@ -19,7 +20,7 @@ const rules = () => new RawRulesField({required:true,nullable:true,initial:legac
 // transaction id. The balance is derived by fundsBalance and never stored.
 const fundsFields = () => ({
   fundsBase:number({min:0}),
-  ledger:new ObjectField({initial:() => ({})}),
+  ledger:new RawLedgerField({required:true,nullable:true,initial:() => ({})}),
   ledgerVersion:number({integer:true,min:0,initial:FUNDS_LEDGER_VERSION})
 });
 // Moves a stored legacy `funds` total into the opening base. Foundry also runs

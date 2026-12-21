@@ -287,6 +287,18 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
     model.updateSource(foundry.utils.expandObject({[key]:{log:[{note:"paid"}]},[`${key}.ledger.c`]:{delta:-40,kind:"x",label:"",at:3}}));
     assert.deepEqual(Object.keys(model._source[key].ledger).sort(),["a","b","c"]);assert.equal(fundsBalance(model._source[key]),60);
     assert.deepEqual(model._source[key].log,[{note:"paid"}]);
+    // A malformed stored ledger is kept as stored, refused, and never merged into or replaced.
+    for(const malformed of [[],"text",null,7]) {
+      for(const source of [{fundsBase:10,ledger:structuredClone(malformed),ledgerVersion:FUNDS_LEDGER_VERSION},{funds:10,ledger:structuredClone(malformed)}]) {
+        const broken=new Model({[key]:source});
+        assert.deepEqual(broken.toObject()[key].ledger,malformed,`${Model.name}: a malformed ledger survives cleaning and migration`);
+        assert.throws(()=>fundsBalance(broken._source[key]),/malformed/);
+        assert.throws(()=>broken.updateSource({[key]:{ledger:{z:{delta:5,kind:"x",label:"",at:1}}}}),/malformed/);
+        assert.deepEqual(broken._source[key].ledger,malformed);
+      }
+    }
+    // A whole-ledger replacement value is refused on a well-formed ledger too.
+    assert.throws(()=>model.updateSource({[key]:{ledger:"reset"}}),/own keys/);
   }
-  console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge and a repeated key is a no-op.");
+  console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge, a repeated key is a no-op, and a malformed ledger is kept and refused.");
 }

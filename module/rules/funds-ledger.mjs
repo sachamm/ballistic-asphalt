@@ -39,8 +39,8 @@ export function fundsBase(record) {
 
 export function ledgerEntries(record) {
   const ledger=record?.ledger;
-  if(ledger===undefined||ledger===null)return [];
-  if(typeof ledger!=="object"||Array.isArray(ledger))throw new FundsRefusal("The funds ledger is malformed; review it before changing funds.","funds-malformed");
+  if(ledger===undefined)return [];
+  if(ledger===null||typeof ledger!=="object"||Array.isArray(ledger))throw new FundsRefusal("The funds ledger is malformed; review it before changing funds.","funds-malformed");
   // Key order fixes the summation order, so every client derives the same value.
   return Object.keys(ledger).sort().map(txId=>{
     const entry=ledger[txId];
@@ -64,7 +64,9 @@ export function migrateFundsRecord(record) {
   if((record.ledgerVersion??0)>=FUNDS_LEDGER_VERSION)return record;
   const base=record.fundsBase??record.funds;
   record.fundsBase=typeof base==="number"&&Number.isFinite(base)?base:0;
-  if(!record.ledger||typeof record.ledger!=="object"||Array.isArray(record.ledger))record.ledger={};
+  // Only an absent ledger is created; a present malformed one is kept for
+  // review, and fundsBalance refuses it rather than treating it as empty.
+  if(record.ledger===undefined)record.ledger={};
   delete record.funds;
   record.ledgerVersion=FUNDS_LEDGER_VERSION;
   return record;

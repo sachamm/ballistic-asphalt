@@ -35,40 +35,67 @@ export function nextTransactionId() {
   return validTransactionId(`${foundry.utils.randomID(16)}-${(++fallback).toString(36)}`);
 }
 
+// A command already resolved for this actor: any ledger key from the current
+// command scope, including a zero-change marker. execute checks this before a
+// command touches anything, so a replay rolls no dice and writes nothing.
+export function assertCommandFresh(actor) {
+  if(!scope?.id||!ROOT[actor?.type])return;
+  const ledger=actor.system?.[ROOT[actor.type]]?.ledger;
+  if(!plainObject(ledger))return;
+  const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix));
+  if(seen)throw replayed(seen);
+}
+const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const replayed=txId=>new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
+
+// Every write on this client runs one at a time: a transaction plans against
+// the balance its predecessor left, so two debits cannot both pass the same
+// affordability check here. Writes from a second GM client are not ordered
+// with these; keep one responding GM client (see docs/architecture.md).
+let writes=Promise.resolve();
+const serialized=task=>{const run=writes.then(task);writes=run.catch(()=>{});return run;};
+
 // Applies one funds change. `effects` are actor update paths written in the
 // same update as the ledger entry. A whole funds-record object in `effects` has
 // its funds fields removed: the ledger is written only under its own key.
-// A zero change writes the effects alone. Returns the plan and new balance.
+// Returns the plan and new balance.
 // An explicit txId that is already recorded is an idempotent no-op that
 // writes nothing (its same-update effects were applied with the entry).
 // A command-scoped id that is already recorded means the same command
 // message is being resolved again; services cannot safely resume their item
 // steps or dice from that point, so the replay is refused before any write.
-// Zero changes still take their scoped position, so a replay is detected
-// wherever the original run paid.
+// Inside a command scope a zero change also records a zero-delta marker, so a
+// replay of unpaid work is detected too. Outside a scope it writes the effects
+// alone. A malformed ledger is never written: unpaid work then proceeds
+// without a marker, and paid work is refused.
 export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient},effects={}) {
   const root=fundsRoot(actor),path=`system.${root}`,scoped=txId===undefined;
   txId??=nextTransactionId();
   const update={...effects};
-  if(update[path])update[path]=withoutFunds(update[path]);
   if(update.system!==undefined)throw new Error("Pass actor update paths, not a nested system object.");
-  for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`)||key.startsWith(`${path}.-=`)||(key===path&&update[key]===null))throw new Error("Funds change only through their ledger entry.");
-  const recorded=actor.system[root]?.ledger;
-  if(scoped&&scope&&recorded&&typeof recorded==="object"&&Object.hasOwn(recorded,txId))throw new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
-  if(delta===0) {
-    // Unpaid work does not depend on the ledger, so it proceeds even when a
-    // malformed ledger leaves the balance unavailable (null).
-    if(Object.keys(update).length)await actor.update(update);
-    let balance=null;try{balance=actorFunds(actor);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
-    return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
+  if(update[path]!==undefined) {
+    if(!plainObject(update[path])||Object.keys(update[path]).some(key=>key.startsWith("-=")||key.includes(".")))throw new Error("Funds change only through their ledger entry.");
+    update[path]=withoutFunds(update[path]);
   }
-  const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);
-  if(plan.duplicate)return plan;
-  update[`${path}.ledger.${plan.txId}`]=plan.entry;
-  await actor.update(update);
-  const ledger=actor.system[root]?.ledger,written=ledger&&Object.hasOwn(ledger,plan.txId)?ledger[plan.txId]:undefined;
-  if(written?.delta!==plan.entry.delta||written?.kind!==plan.entry.kind)throw new FundsRefusal(`Funds transaction ${plan.txId} was not confirmed; review the ledger before retrying.`,"funds-unconfirmed");
-  return {...plan,after:actorFunds(actor)};
+  for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`)||key.startsWith(`${path}.-=`))throw new Error("Funds change only through their ledger entry.");
+  return serialized(async()=>{
+    const recorded=actor.system[root]?.ledger,wellFormed=plainObject(recorded);
+    if(scoped&&scope&&wellFormed&&Object.hasOwn(recorded,txId))throw replayed(txId);
+    if(delta===0) {
+      let balance=null;try{balance=actorFunds(actor);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
+      if(!(scoped&&scope&&balance!==null)) {
+        if(Object.keys(update).length)await actor.update(update);
+        return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
+      }
+    }
+    const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);
+    if(plan.duplicate)return plan;
+    update[`${path}.ledger.${plan.txId}`]=plan.entry;
+    await actor.update(update);
+    const ledger=actor.system[root]?.ledger,written=plainObject(ledger)&&Object.hasOwn(ledger,plan.txId)?ledger[plan.txId]:undefined;
+    if(written?.delta!==plan.entry.delta||written?.kind!==plan.entry.kind)throw new FundsRefusal(`Funds transaction ${plan.txId} was not confirmed; review the ledger before retrying.`,"funds-unconfirmed");
+    return {...plan,after:actorFunds(actor)};
+  });
 }
 
 // A character's campaign purchase: debits `cost` and appends the campaign log

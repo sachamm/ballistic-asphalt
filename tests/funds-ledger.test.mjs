@@ -175,6 +175,71 @@ test("character purchases and campaign entries add ledger entries and keep the c
   assert.equal(actorFunds(p),400);
 });
 
+// PR #142 review: replays are refused before any effect, for both launcher
+// replacement stages, unpaid repairs and noncash campaign awards.
+const scopedCommand=(id,action,actor,payload)=>withFundsScope(id,()=>command(action,actor,payload));
+test("replaying either launcher replacement stage is refused before its item changes",async()=>{
+  const m=driver("Mechanic"),car=vehicle("Car",m);m.system.mechanic=3;game.actors.push(m,car);
+  await command("preset",car,{preset:"rocket"});const launcher=car.items.at(-1);launcher.system.ammunition.value=0;
+  car.system.service={...record(5000),minutes:0,log:[],salvaged:[],replacements:[]};
+  const payload={operation:"replaceDisposable",target:launcher.id,person:m.id,tools:"basic"};
+  await scopedCommand("stage1","service",car,payload);
+  assert.equal(car.system.service.replacements.length,1);assert.equal(launcher.system.durability.value,0);
+  const removed=structuredClone(car.system.service);
+  await assert.rejects(scopedCommand("stage1","service",car,payload),error=>error.code==="funds-replayed");
+  assert.deepEqual(car.system.service,removed);assert.equal(launcher.system.durability.value,0,"the replay installs nothing");
+  await scopedCommand("stage2","service",car,payload);
+  const installed=structuredClone(car.system.service),durability=launcher.system.durability.value;
+  assert.equal(installed.log.at(-1).stage,"install");assert.equal(installed.ledger["stage2-1"].delta,0,"unpaid work leaves a zero marker");
+  await assert.rejects(scopedCommand("stage2","service",car,payload),error=>error.code==="funds-replayed");
+  assert.deepEqual(car.system.service,installed);assert.equal(launcher.system.durability.value,durability);
+  assert.equal(actorFunds(car),5000-launcher.system.cost);
+});
+
+test("replaying an unpaid jury-rig or a noncash campaign award changes nothing",async()=>{
+  const m=driver("Mechanic"),car=vehicle("Car",m);m.system.mechanic=1;game.actors.push(m,car);
+  await command("preset",car,{preset:"rocket"});const launcher=car.items.at(-1);launcher.system.durability.value=0;launcher.system.repairClass="rocket";
+  car.system.service={...record(100),minutes:0,log:[],salvaged:[]};
+  const jury={operation:"juryRig",target:launcher.id,person:m.id,tools:"basic"};
+  await scopedCommand("jury","service",car,jury);
+  const after=structuredClone(car.system.service);
+  await assert.rejects(scopedCommand("jury","service",car,jury),error=>error.code==="funds-replayed");
+  assert.deepEqual(car.system.service,after);
+  const p=driver("Driver");game.actors.push(p);p.system.campaign={...record(0),general:0,months:0,prestige:0,skillPoints:[],skills:[],log:[]};
+  await scopedCommand("award","recordCampaign",p,{kind:"general",amount:5,note:"Win"});
+  await assert.rejects(scopedCommand("award","recordCampaign",p,{kind:"general",amount:5,note:"Win"}),error=>error.code==="funds-replayed");
+  assert.equal(p.system.campaign.general,5);assert.equal(p.system.campaign.log.length,1);
+});
+
+test("two concurrent debits that together exceed the balance cannot both pass",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(1000);
+  const results=await Promise.allSettled([
+    applyFundsTransaction(p,{delta:-600,kind:"a",insufficient:"Too much A."}),
+    applyFundsTransaction(p,{delta:-600,kind:"b",insufficient:"Too much B."})
+  ]);
+  assert.deepEqual(results.map(result=>result.status),["fulfilled","rejected"]);
+  assert.equal(results[1].reason.message,"Too much B.");
+  assert.equal(actorFunds(p),400);assert.equal(Object.keys(p.system.campaign.ledger).length,1);
+});
+
+test("a malformed ledger is kept, refused for paid work and never overwritten",async()=>{
+  for(const ledger of [null,[],"text"]) {
+    const p=driver("Buyer");p.system.campaign={...record(100),ledger,log:[]};
+    assert.equal(migrateFundsRecord({funds:5,ledger}).ledger,ledger,"migration keeps a present malformed ledger");
+    await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"}),/malformed/);
+    await withFundsScope("unpaid",()=>applyFundsTransaction(p,{delta:0,kind:"x"},{"system.campaign.log":[{note:"done"}]}));
+    assert.equal(p.system.campaign.ledger,ledger);assert.deepEqual(p.system.campaign.log,[{note:"done"}]);
+  }
+});
+
+test("whole-record effects may not carry deletion operators or dotted funds keys",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  for(const record of [{"-=ledger":null},{"-=fundsBase":null},{"ledger.x":{delta:5,kind:"x"}}])
+    await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"},{"system.campaign":record}),/ledger entry/);
+  await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"},{"system.campaign":null}),/ledger entry/);
+  assert.equal(actorFunds(p),100);
+});
+
 // Acceptance: every funds writer goes through applyFundsTransaction. No module
 // source writes a stored funds total or ledger key directly.
 test("no module source writes funds directly",()=>{

@@ -96,14 +96,26 @@ overlapping transactions with different ids both survive. A transaction id
 given explicitly and already present is a no-op, so a retry with that id
 charges once; a reused id with a different amount or kind is refused. While
 the GM resolves a shared command, ids derive from the command's chat message
-id and their order within it (unpaid steps take a position too), and these
-scopes are queued so two never overlap. Resolving the same message again
-meets its own recorded id and is refused before any write, so it cannot
-charge twice, repeat unpaid time or log entries, or deliver a second item.
-Services do not resume an interrupted command from that point: the GM reviews
-the record and submits a new command. Elsewhere ids are random. A malformed ledger refuses
-paid work with the same text in the service and its readiness explanation;
-unpaid work proceeds. Item changes the payment covers follow the payment, so an
+id and their order within it, and these scopes are queued so two never
+overlap. Inside a command, unpaid steps record a zero-delta marker entry.
+`execute` refuses a command whose actor already holds an entry from the same
+message before it rolls or writes anything, so resolving a message again
+cannot charge twice, repeat unpaid time, log entries or points, or deliver a
+second item. Services do not resume an interrupted command: the GM reviews
+the record and submits a new command. Elsewhere ids are random.
+
+All funds writes on one client run one at a time, so each plans against the
+balance its predecessor left and two debits cannot both pass the same
+affordability check. Writes from a second GM client are not ordered with
+these, so an overdraft remains possible there; keep one responding GM client,
+as for the command gate above.
+
+The ledger uses `RawLedgerField`: a malformed stored ledger (an array, string,
+number or null) is kept as stored rather than cast to `{}`, which would drop
+its history and expose the base as spendable. Migration keeps it too. A
+malformed ledger refuses paid work with the same text in the service and its
+readiness explanation, is never merged into or replaced by an update, and
+unpaid work proceeds without a marker. Item changes the payment covers follow the payment, so an
 interruption leaves paid work rather than free work; unpaid work keeps its
 previous order. The GM changes vehicle service funds with the
 `adjustServiceFunds` command (amount and reason), which replaces the old
