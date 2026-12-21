@@ -242,7 +242,7 @@ test("a retry after all the damage was restored still reports the Region already
 });
 
 test("a read-back whose shape or floor changed is not confirmed",async()=>{
-  for(const change of [data=>{data.shapes[0].points[0]+=10;},data=>{data.elevation.bottom=5;},data=>{data.elevation.topInclusive=false;}]) {
+  for(const change of [data=>{data.shapes[0].points[0]+=10;},data=>{data.elevation.bottom=5;},data=>{data.elevation.topInclusive=false;},data=>{data.shapes[0].hole=true;}]) {
     resetGameplay();
     const {fire}=await duel();
     await fire("4d6");
@@ -399,6 +399,31 @@ test("the explosion reminder survives a failed phase save and clears with the ad
   assert.deepEqual({...saved.explosionReminders},{});
   assert.equal(saved.turn,2);
   assert.doesNotMatch(await command("next"),/exploded/);
+});
+
+test("a failed reminder save stops the phase end before the explosion changes anything",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="encounter"&&args[2]?.explosionReminders?.[b.uuid])throw new Error("lost reminder save");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/lost reminder save/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  assert.equal(bGun.system.durability.value,3,"the explosion has not destroyed anything yet");
+  assert.equal(b.system.destroyed,false);
+});
+
+test("the first placement uses the counter's own scene, even while the GM views another with a different grid",async()=>{
+  const {b,fire}=await duel();
+  const other={...otherScene(),grid:{size:50,distance:5}};game.scenes={contents:[other,scene]};canvas.scene=other;
+  await fire("4d6");
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed in front of it/);
+  assert.equal(other.regions.length,0);
+  assert.deepEqual(bounds(produced()[0]),[0,100,50,125],"in the counter's scene's own pixels");
+  assert.equal(saved.damageBaseline[b.uuid].sceneId,"scene");
 });
 
 test("a read failure with no message still blocks placement",async()=>{

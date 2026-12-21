@@ -389,7 +389,8 @@ and the service `module/services/debris-production.mjs`:
   level and exactly its elevation, so a road above or below is unaffected. A
   vehicle whose counter cannot be found is reported for the GM to place by
   hand, and so is a Region that could not be created or read back (its kind,
-  source, placement, polygon and floor are all checked). The phase still ends.
+  source, placement, polygon (not a subtractive hole) and floor are all
+  checked). The phase still ends.
 - **Retries.** Each Region records the encounter, turn, phase and vehicle it
   came from, and its id is derived from that source, so a phase end that is
   retried after a failed save finds it (by id only when its record was lost:
@@ -412,9 +413,12 @@ and the service `module/services/debris-production.mjs`:
   so the retry places another; the GM removes it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated). The
-  reminder is saved in the encounter (`explosionReminders`) as soon as the
-  car explodes, repeated by every attempt at that phase end, and cleared in
-  the same save that advances the phase, so a failed save does not lose it.
+  reminder is saved in the encounter (`explosionReminders`) when the
+  explosion is rolled, before it changes anything, repeated by every attempt
+  at that phase end, and cleared in the same save that advances the phase, so
+  a failed save does not lose it. Limit: like the rest of the end-of-turn fire
+  step, a retried phase end rolls fire again; an explosion whose effects were
+  interrupted is not re-applied, but its reminder still stands.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor included),

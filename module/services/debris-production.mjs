@@ -136,7 +136,8 @@ function matchesRequest(saved,request) {
   const flags=saved?.flags?.[ID],want=request.flags[ID];
   if(flags?.producedBy?.source!==want.producedBy.source||flags?.producedBy?.placement!==want.producedBy.placement||flags?.terrain?.kind!==want.terrain.kind)return false;
   const shape=saved.shapes?.length===1?saved.shapes[0]:null,points=request.shapes[0].points;
-  if(shape?.type!=="polygon"||shape.points?.length!==points.length||!shape.points.every((value,index)=>Math.abs(value-points[index])<=1))return false;
+  // A subtractive (hole) polygon has no area, so it is not the counter.
+  if(shape?.type!=="polygon"||shape.hole||shape.points?.length!==points.length||!shape.points.every((value,index)=>Math.abs(value-points[index])<=1))return false;
   const elevation=saved.elevation??{};
   if(elevation.bottom!==request.elevation.bottom||elevation.top!==request.elevation.top||elevation.topInclusive!==true)return false;
   // A counter with no level gets a Region with none (every level).
