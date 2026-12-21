@@ -7,7 +7,7 @@ import {fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygo
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -242,4 +242,22 @@ test("a failed lookup at phase end keeps the obstacle contact",async()=>{
   const previous=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid)throw new Error("lookup failed");return previous(uuid);};
   try{await command("next");}finally{globalThis.fromUuid=previous;}
   assert.equal(saved.collisionContacts.length,1);
+});
+
+test("phase end forgets a contact whose obstacle was destroyed in place",async()=>{
+  const {car,tree,collide}=await setup({speed:80,dp:5});
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.ok(scene.regions.includes(tree));assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);
+  assert.equal(saved.collisionContacts.length,1);car.system.speed=0;
+  await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});
+
+test("an exterior-excess decision preserves the rolled impact and writes nothing",async()=>{
+  const {car,tree,collide}=await setup({speed:20,dp:40});
+  await gun(car);await gun(car);car.items.filter(item=>item.type==="weapon")[0].system.durability.value=1;car.system.armor.front.value=0;
+  const before=JSON.stringify([car.system,tree.source]);let writes=0;
+  for(const record of new Set(documents.values()))if(record.update)record.update=async()=>{writes++;throw new Error("Unexpected write");};
+  tree.update=async()=>{writes++;throw new Error("Unexpected Region write");};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code==="collision-exterior-excess"&&error.details.impact.region===`Scene.scene.Region.${tree.id}`&&error.details.impact.total===3&&/planned damage \d+ to the vehicle and \d+ to Tree\. No collision effects were applied/.test(error.message));
+  assert.equal(writes,0);assert.equal(JSON.stringify([car.system,tree.source]),before);assert.equal(saved.collisionContacts,undefined);
 });

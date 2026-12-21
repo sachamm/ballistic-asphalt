@@ -1848,7 +1848,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
   assertContactCapacity(state.collisionContacts,actor.uuid,reference);
   const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
-  const design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(actor.system.speed);
+  const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
   const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
   const initial=fixedObstacleCollision(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
@@ -1865,7 +1865,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
     }
     throw error;
   }
-  const finalSpeed=(Math.sign(actor.system.speed)*result.finalSpeed)||0;
+  const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
   // The Region may have been edited while the dice rolled. Damage was worked
   // out from the DP read above, so a changed or removed obstacle is refused
   // instead of being overwritten with stale results.

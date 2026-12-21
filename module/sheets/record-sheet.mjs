@@ -815,7 +815,7 @@ function recordSheet(Base) {
           select.value=kept?previous:"";
           if(previous&&!kept&&view.available)select._baObstacleLost=true;
         }
-        if(select.value)select._baObstacleLost=false;
+        if(select.value||!view.available)select._baObstacleLost=false;
         if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
         select.disabled=!view.available;
       }
@@ -825,6 +825,8 @@ function recordSheet(Base) {
       if(help&&help._baObstacleNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baObstacleNotes=JSON.stringify(view.notes);}
     }
     _bindSceneSources(options) {
+      // The obstacle select's status follows the GM's own choice too.
+      this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
