@@ -1311,12 +1311,14 @@ test("cancelling an orphaned pick-up keeps another character's pick-up of the sa
   const pending={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"own",entry:""};
   store[`operation:${p.uuid}`]=pending;store["operation:Actor.gone"]={...pending,owner:"Actor.gone",attempt:"orphan"};
   await game.settings.set("ballistic-asphalt","carriedObstacles",store);
-  p.system.personalOperation={...pending};
+  // A stale mirror naming the orphaned entry doesn't tie p's own pick-up to it.
+  p.system.personalOperation={...pending};p.system.carriedObstacle={id:"x.orphan",name:"Crate"};
   assert.deepEqual(obstacleCorrections(p,scene),[{entryId:"x.orphan",name:"Crate",mode:"cancel"}]);
   assert.match(await command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/interrupted pick-up of Crate cancelled/);
   const after=game.settings.get("ballistic-asphalt","carriedObstacles");
   assert.equal(after["x.orphan"],undefined);assert.equal(after["operation:Actor.gone"],undefined,"the orphan's own operation goes");
   assert.equal(obstacleOperation(p).attempt,"own","this character's pick-up stays");assert.equal(p.system.personalOperation.attempt,"own");
+  assert.equal(carryingObstacle(p.system),false,"the stale mirror of the cancelled entry is cleared");
   // An entry past its pick-up (a saved destination) is never offered for cancelling.
   after["x.placed"]={...store["x.orphan"],id:"x.placed",placing:{id:"dest",scene:scene.id,data:{}}};
   await game.settings.set("ballistic-asphalt","carriedObstacles",after);
@@ -1393,11 +1395,17 @@ test("recovery refuses a placement made before the GM changed the stored obstacl
   assert.equal(carriedStatus(p,{gm:true}).placed,false);
   await assert.rejects(command("putDownObstacle",p),/^Error: The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept, and once the GM removes the placed Region the obstacle can be put down again$/);
   assert.equal(scene.regions.length,1,"the placed Region stays");assert.equal(carriedEntry(p).name,"Corrected crate","the corrected copy stays");
-  // Nor does the GM's reconciliation offer it; once the Region is removed, the put-down runs again.
-  assert.deepEqual(obstacleCorrections(p,scene),[]);
+  // With the carrier gone, a replacement character can't reconcile the stale
+  // placement; once the GM removes it, the copy is adopted and put down.
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  assert.deepEqual(obstacleCorrections(copy,scene),[],"no reconcile for a stale placement");
+  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/No orphaned put-down/);
   await scene.deleteEmbeddedDocuments("Region",[scene.regions[0].id]);
-  assert.match(await command("putDownObstacle",p),/put down Corrected crate/);
-  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+  assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Corrected crate",mode:"adopt"}]);
+  await command("adoptCarriedObstacle",copy,{entryId:id});
+  assert.match(await command("putDownObstacle",copy),/put down Corrected crate/);
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(copy),null);
 });
 
 test("a player can't handle an obstacle through an owned counter on a scene they can't view",async()=>{
@@ -1418,4 +1426,19 @@ test("a pick-up keeps the mirror of an obstacle action saved while its copy is s
   game.settings.set=async(scope,k,value)=>{const result=await set(scope,k,value);if(k==="carriedObstacles"&&Object.values(value).some(entry=>entry?.carrier===p.uuid)){game.settings.set=set;await set(scope,k,{...game.settings.get(scope,k),[key]:newer});p.system.personalOperation={...newer};}return result;};
   try{assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);}finally{game.settings.set=set;}
   assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
+});
+
+test("an adoption whose undos both fail says it stands instead of advising a retry",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const update=copy.update.bind(copy),set=game.settings.set;
+  // The adoption saves a renamed record; putting the record back is refused, and so is restoring the stored copy.
+  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}throw new Error("refused");};
+  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.carrier===p.uuid)throw new Error("disconnected");return set(scope,key,value);};
+  try{await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/the stored copy could not be put back \(disconnected\), so the adoption stands: this character now carries Crate\.$/);}
+  finally{copy.update=update;game.settings.set=set;}
+  assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
+  assert.doesNotMatch(String(obstacleCorrections(copy,scene).map(candidate=>candidate.mode)),/adopt/,"no retry is offered");
 });
