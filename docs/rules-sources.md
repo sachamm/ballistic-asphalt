@@ -487,8 +487,8 @@ and the service `module/services/debris-production.mjs`:
   saves its list of vehicles first, so an interrupted discard is finished
   from that list; the list holds the vehicles marked by this phase end and
   those with its five-counter reminder, and a mark that cannot be cleared
-  leaves the discard to be finished. A pedestrian already moved on to the
-  next phase by a failed advance counts as having finished this phase's
+  leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
+  on to the next phase counts as having finished this phase's
   movement and cannot move again in it. With a damaged or discarded record,
   movement and casualty selection (what the advance needs first) stay
   possible; other play waits for the advance.

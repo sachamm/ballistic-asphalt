@@ -251,11 +251,8 @@ export async function discardPhaseDebris(state) {
     // discard to be finished.
     for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)throw new Error(`${actor.name}'s explosion mark could not be cleared; use "Discard and re-run" again.`);}
   }
-  const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
-  let error=null,confirmed=false;
-  try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
-  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(marker);}catch(caught){error??=caught;}
-  if(!confirmed)throw new Error(`The debris record could not be discarded (${readFailure(error)}); try again.`);
+  const problem=await saveLedger({discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))});
+  if(problem)throw new Error(`The debris record could not be discarded (${problem}); try again.`);
   return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?` ${RERUN_WARNING}.`:""}`;
 }
 
@@ -388,7 +385,7 @@ function matchesRequest(saved,request) {
   if(flags?.producedBy?.source!==want.producedBy.source||flags?.producedBy?.placement!==want.producedBy.placement||flags?.terrain?.kind!==want.terrain.kind)return false;
   const shape=saved.shapes?.length===1?saved.shapes[0]:null,points=request.shapes[0].points;
   // A subtractive (hole) polygon has no area, so it is not the counter.
-  if(shape?.type!=="polygon"||shape.hole||shape.points?.length!==points.length||!shape.points.every((value,index)=>Math.abs(value-points[index])<=1))return false;
+  if(shape?.type!=="polygon"||shape.hole||shape.points?.length!==points.length||!shape.points.every((value,index)=>Number.isFinite(value)&&Math.abs(value-points[index])<=1))return false;
   const elevation=saved.elevation??{};
   if(elevation.bottom!==request.elevation.bottom||elevation.top!==request.elevation.top||elevation.topInclusive!==true)return false;
   // A counter with no level gets a Region with none (every level).

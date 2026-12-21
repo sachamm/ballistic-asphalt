@@ -2008,7 +2008,9 @@ async function automaticFire(state) {
   return reports;
 }
 
-const pedestrianMovedOn=(actor,state)=>actor?.type==="driver"&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state);
+// Only a record of this encounter counts: one left from an earlier
+// encounter (at a later turn or phase) is not this phase's.
+const pedestrianMovedOn=(actor,state)=>actor?.type==="driver"&&actor.system.pedestrian?.encounter===state.id&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state);
 async function assertMovementComplete(state) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;

@@ -984,6 +984,29 @@ test("a refused mark update leaves the discard to be finished",async()=>{
   assert.doesNotMatch(await command("next"),/exploded/);
 });
 
+test("a driver's pedestrian record from an earlier encounter does not count as moved on in a new one",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"run",speed:12.5};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
+  await command("start");
+  // An earlier encounter left the record at a later turn and phase.
+  await p.update({"system.pedestrian":{...p.system.pedestrian,encounter:"earlier",phase:"earlier:4:3",stamp:18,spent:0}});
+  // The new encounter's id differs from the earlier one.
+  await game.settings.set(ID,"encounter",{...saved,id:"fresh"});
+  await command("movePedestrian",p,{dx:1,dy:0});
+  await command("finishPedestrianMove",p);
+  await command("next");
+  assert.equal(saved.phase,2);
+});
+
+test("a read-back point that is not a number does not pass as 0",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const regions=await create(...args);for(const region of regions){const points=region.source.shapes[0].points;const at=points.findIndex(value=>Math.abs(value)<=1);assert.ok(at>=0,"a vertex at 0");points[at]=null;}return regions;};
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
+});
+
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;
