@@ -136,11 +136,14 @@ async function writeStoreKeys(changes,label,guard) {
 // hook altered that request to. A key already at its `before` value needs
 // nothing. Any other value, say a GM correction saved meanwhile, is kept;
 // once the rest is restored, a TransferStopped reports the conflict. Region
-// removals get the same treatment in completePutDown's remove().
+// removals get the same treatment in completePutDown's remove(). An entry is
+// not put back while another stored copy was picked up from its source or
+// placed Region (scene and Region id), which would duplicate the obstacle.
 async function rollBack(what,changes,before,error=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
-  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&key in error.submitted&&holds(key,error.submitted[key]));
-  const conflict=`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
+  const twin=key=>{const was=before[key],refs=[was?.from,was?.placing].filter(ref=>ref?.region??ref?.id);return refs.length>0&&Object.values(carriedStore()).some(other=>other?.id!==key&&refs.some(ref=>other?.from?.scene===ref.scene&&other.from.region===(ref.region??ref.id)));};
+  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&key in error.submitted&&holds(key,error.submitted[key]))&&!twin(key);
+  const conflict=Object.keys(changes).some(twin)?`another character picked up this obstacle's Region during the ${what}`:`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(own)?null:conflict));
   if(Object.keys(changes).some(key=>!keys.includes(key)&&!holds(key,before[key])))throw new TransferStopped(what,conflict);
 }

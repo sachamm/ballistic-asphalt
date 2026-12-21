@@ -1311,7 +1311,7 @@ test("a correction is undone when what it relied on changes during its write, ke
   let once=true;game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await remove.call(scene,"Region",[obstacle.id]);}return result;};
   try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back\.$/);}finally{game.settings.set=set;}
   assert.deepEqual(carriedStore(),store);
-  const other={...orphan,id:"x.other",name:"Barrel",carrier:p.uuid};once=true;
+  const other={...orphan,id:"x.other",name:"Barrel",carrier:p.uuid,from:{...orphan.from,region:"barrel"}};once=true;
   game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;const now=carriedStore();now["x.other"]=other;await set("ballistic-asphalt","carriedObstacles",now);p.system.carriedObstacle={id:"x.other",name:"Barrel"};}return result;};
   try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: another obstacle was given to this character meanwhile; the GM's records were put back\.$/);}finally{game.settings.set=set;}
   const after=carriedStore();
@@ -2050,5 +2050,20 @@ test("a cancellation clears a copy of the cancelled attempt that appears during 
     game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;copy.system.personalOperation={...operation,attempt:late};return result;};
     try{assert.match(await command("cancelObstaclePickUp",copy,{entryId:id}),/cancelled; the obstacle stays where it is\.$/);}finally{game.settings.set=set;}
     assert.equal(copy.system.personalOperation?.attempt,late==="a"?undefined:"other",late);resetGameplay();
+  }
+});
+
+test("a rollback never puts back an obstacle another character picked up meanwhile",async()=>{
+  for(const kind of ["cancel","reconcile","put-down"]){
+    let id,run,regionOf;
+    if(kind==="cancel"){const {obstacle,copy}=await orphanedReservation();id=Object.keys(carriedStore())[0];regionOf=()=>obstacle;run=()=>command("cancelObstaclePickUp",copy,{entryId:id});}
+    else if(kind==="reconcile"){const {copy,id:entryId,placed}=await orphanedPlacement();id=entryId;regionOf=()=>placed;run=()=>command("reconcileObstaclePutDown",copy,{entryId:id});}
+    else{const {p}=walker(),obstacle=crate();await command("pickUpObstacle",p,{regionId:obstacle.id});id=carriedEntry(p).id;regionOf=()=>scene.regions[0];run=()=>command("putDownObstacle",p);}
+    // Once the copy is consumed, another character picks up its Region.
+    const set=game.settings.set,twin={id:"twin",name:"Crate",carrier:"Actor.someone",region:{},from:{scene:scene.id,region:""}};
+    game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;const region=regionOf();twin.from.region=region.id;await saveStore({...carriedStore(),twin});await scene.deleteEmbeddedDocuments("Region",[region.id]);}return result;};
+    try{await assert.rejects(run(),/another character picked up this obstacle's Region during the /,kind);}finally{game.settings.set=set;}
+    assert.equal(carriedStore()[id],undefined,kind);assert.deepEqual(carriedStore().twin,twin,kind);
+    resetGameplay();
   }
 });
