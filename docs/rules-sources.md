@@ -135,8 +135,11 @@ unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle
 for the GM, not applied. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
 the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
-Region configuration UI, pedestrian terrain effects and live Foundry v14
-verification remain open under issue #13.
+Pedestrian terrain effects and live Foundry v14 verification remain open under
+issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
+whose admission (`terrainTagAdmission`) is the same conversion the movement
+engine applies, so the form cannot store a tag movement would ignore.
 
 ### Surface Regions, December 21, 2026
 
@@ -291,6 +294,41 @@ Interpretations, flagged for Sacha on #13:
   stays a GM step until the next slice.
 
 Tests: `tests/water-travel.test.mjs`.
+
+### Water and off-road combat effects, December 21, 2026
+
+Classic p. 24 also covers fighting in water and rolling off-road. The pure
+functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
+(`module/rules/terrain.mjs`, December 14) are now applied, together with
+`submergedTireRefusal`, `waterPortFlooded`/`WATER_PORT_DAMAGE` and
+`offroadRollDamage`:
+
+- **Tire targets.** `tireWaterTargeting` (`module/services/terrain-regions.mjs`)
+  is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
+  when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
+  the attack's modifiers); over a foot refuses the shot before anything is spent.
+- **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
+  disperses, so no field is placed, but the shot is used. Mines and spikes are
+  placed as hidden drawings, and the report says only that they were dropped
+  in water, not where they lie. Smoke and paint, which p. 24 doesn't mention, are
+  placed as usual. Every use in water rolls 1d; on 1 or 2 the weapon takes
+  1d-3 durability damage (never less than 0), in the same update as the shot.
+- **Off-road rolls** (`resolveCrash`): a rolling vehicle whose road surface is
+  off-road takes 1d-2 on each side that hits the ground, and 1d-2 to each
+  tire when the underbody lands. Tire damage from any formula is now floored
+  at 0, so a negative roll never repairs a tire.
+
+Interpretations, flagged for Sacha on #13:
+- **Which water.** A tire is in the deepest water Region its vehicle's counter
+  overlaps; all tires count as equally deep. A dropped weapon is "used in
+  water" when the dropping vehicle's counter overlaps any water Region, at any
+  depth, wherever the field itself lands.
+- **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
+  by players); they trigger as usual.
+- **Off-road** means the vehicle's road-conditions surface is off-road (set by
+  hand or by a surface Region) when each roll step resolves.
+
+Tests: `tests/water-offroad-combat.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 

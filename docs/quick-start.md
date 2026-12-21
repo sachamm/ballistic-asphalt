@@ -214,8 +214,18 @@ clear pavement. Ordinary car wear is checked at turn beginnings.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region with one shape: an unrotated rectangle or a
-polygon, with no holes and no behaviors. Then tag it from a GM macro or the
-console:
+polygon, with no holes and no behaviors. Then open the Region's configuration
+sheet and choose **Ballistic Asphalt terrain** from its header menu (GMs only).
+Pick the kind, fill in the values it asks for and select **Save terrain**;
+**Remove terrain tag** clears it. The form explains, as you type, why a tag
+would be refused, using the same checks movement applies, and it warns when a
+saved tag is one movement ignores (for example after the shape was changed to
+an ellipse). If the Region changes while the form is open, the save is refused
+so that you can review it first. Foundry cannot make a save conditional on the
+Region being unchanged, so if another GM's change lands while your save is
+being written, the form says so and asks you to check the result.
+
+A GM macro or the console can do the same:
 
 ```js
 const region = canvas.scene.regions.getName("Creek");
@@ -244,6 +254,13 @@ Regions in the order they are touched:
   water loses 5 mph per half foot of the deepest water it is in (with off-road
   suspension, only water over 1.5 ft counts). The GM sets the loss for other
   depths and records a vehicle that drowns out.
+- Aiming at a tire of a vehicle whose counter is in water deeper than 6 inches
+  takes -2, and tires in over a foot of water cannot be targeted.
+- A dropped weapon used while the dropping vehicle's counter is in water: oil
+  (and burning oil) has no effect, mines and spikes are placed hidden from
+  players, and each use rolls a die; on 1 or 2 the weapon takes 1d-3 damage.
+- A vehicle rolling while its road surface is off-road takes 1d-2, not 1d, on
+  each side that hits the ground and on its tires.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle

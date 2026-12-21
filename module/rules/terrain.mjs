@@ -607,6 +607,25 @@ export function submergedTireTargeting(depthFeet) {
   return { targetable: true, toHitModifier: 0 };
 }
 
+// Classic p. 24: the refusal for a tire target in over a foot of water.
+export function submergedTireRefusal(names, depthFeet) {
+  return `Tires in over a foot of water cannot be targeted (${names.join(", ")}: ${depthFeet} ft).`;
+}
+
+// Classic p. 24: each use of a dropped weapon in water rolls 1d; on 1 or 2
+// water backs up through the open port and the weapon takes 1d-3 damage.
+export const WATER_PORT_DAMAGE = "1d6-3";
+export function waterPortFlooded(die) {
+  finite(die, "Port roll", { min: 1, max: 6, integer: true });
+  return die <= 2;
+}
+
+// Classic p. 24: a roll off-road does 1d-2 to each side that hits the ground,
+// and to the tires, instead of 1d.
+export function offroadRollDamage(damage, offroad) {
+  return offroad && damage === "1d6" ? "1d6-2" : damage;
+}
+
 // Classic p. 24: oil/burning oil ineffective in water; mines and spikes remain active and hidden.
 export function waterDroppedWeaponEffect(kind, depthFeet) {
   choice(kind, WATER_DROPPED_WEAPONS, "dropped weapon");
