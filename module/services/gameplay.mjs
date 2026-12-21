@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {produceDebris,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -311,6 +311,9 @@ export function registerGameplay() {
   }});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
+  // The last phase end's debris records and reports, so a retried advance
+  // does not count later damage against the phase that ended.
+  game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{}});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
@@ -1223,7 +1226,7 @@ async function advancePhase(user,payload) {
   }
   // Debris and obstacles from this phase's damage (Classic pp. 22-23).
   summaries.push(...Object.values(state.explosionReminders??{}).map(explosionDebrisNote),...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
-  summaries.push(...await produceDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));

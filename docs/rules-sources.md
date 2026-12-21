@@ -391,7 +391,18 @@ and the service `module/services/debris-production.mjs`:
   hand, and so is a Region that could not be created or read back (its kind,
   source, placement, polygon (not a subtractive hole) and floor are all
   checked). The phase still ends.
-- **Retries.** Each Region records the encounter, turn, phase and vehicle it
+- **Saved once per phase end.** Steps after the debris (the next phase's
+  grenades, for example) can damage vehicles before the phase advance is
+  saved. So straight after the debris step, the new phase-start records and
+  the reports are saved in their own GM setting (`phaseDebris`), marked with
+  the encounter, turn and phase and confirmed by read-back. A retry after a
+  failed advance repeats those reports and takes those records, so damage
+  dealt after the debris step counts toward the next phase. If that save
+  fails, the phase end stops before the grenades, and the retry runs the
+  debris step again as below. (The encounter itself can't take a separate save
+  before the advance, because the store refuses a phase change made over a
+  save it did not read.)
+- **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it
   came from, and its id is derived from that source, so a phase end that is
   retried after a failed save finds it (by id only when its record was lost:
   a Region recording another source is never taken for it; Foundry also

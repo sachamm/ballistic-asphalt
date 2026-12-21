@@ -73,6 +73,39 @@ export async function produceDebris(state,{counter,tokenPose,participants,scenes
   return summaries;
 }
 
+/** World setting: the last phase end's debris records and reports (GM-written). */
+export const PHASE_DEBRIS="phaseDebris";
+const json=value=>JSON.stringify(value??null);
+
+/**
+ * Debris for this phase end, done once. Steps after it (the next phase's
+ * grenades, for example) can damage vehicles before the phase advance is
+ * saved. So the new records and the reports are saved straight away in their
+ * own setting, marked with this phase end and confirmed by read-back. A retry
+ * after a failed advance finds the mark, repeats the reports and takes the
+ * saved records, so later damage counts toward the next phase, not this one.
+ * (The encounter itself cannot take a separate save before the advance: the
+ * store refuses a phase change over a save it did not read.)
+ */
+export async function phaseEndDebris(state,options) {
+  const stamp=`${state.id}:${state.turn}:${state.phase}`,ledger=game.settings.get(ID,PHASE_DEBRIS);
+  if(ledger?.stamp===stamp&&ledger.baseline&&typeof ledger.baseline==="object") {
+    state.damageBaseline=structuredClone(ledger.baseline);
+    return [...(Array.isArray(ledger.summaries)?ledger.summaries:[])];
+  }
+  const summaries=await produceDebris(state,options);
+  const record={stamp,baseline:state.damageBaseline,summaries:[...summaries]};
+  let error=null;
+  try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
+  let confirmed=false;
+  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
+  // Without the record, grenades resolved next could be counted against
+  // this phase on a retry, so the phase end stops here. The retry finds any
+  // Region already placed.
+  if(!confirmed)throw Object.assign(new Error(`The debris record for this phase end could not be saved (${readFailure(error)}); ${summaries.length?`reports so far: ${summaries.join("; ")}. `:""}Try advancing the phase again.`),{cause:error});
+  return summaries;
+}
+
 // Each produced Region's id is derived from its source, so a retried phase
 // end finds it even if its flags were lost, and Foundry refuses to create a
 // second Region with the same id. 16 letters and digits, as Foundry's own ids.
@@ -174,7 +207,9 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   if(placed) {
     const flags=placed.data.flags?.[ID],kind=flags?.terrain?.kind,at=flags?.producedBy?.placement;
     if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
-    if(request&&placed.scene===scene&&matchesRequest(placed.data,request))return `${produced}, already placed ${where}`;
+    let matches=false;
+    try{matches=Boolean(request)&&placed.scene===scene&&matchesRequest(placed.data,request);}catch{matches=false;}
+    if(matches)return `${produced}, already placed ${where}`;
     return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is ${label} ${where}`;
   }
   if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;

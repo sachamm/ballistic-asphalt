@@ -127,7 +127,7 @@ test("a retried phase end does not place the counter twice",async()=>{
   const {fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   assert.equal(saved.phase,1);
@@ -136,11 +136,45 @@ test("a retried phase end does not place the counter twice",async()=>{
   assert.equal(produced().length,1);
 });
 
+test("damage after the debris step (a next-phase grenade) counts toward the next phase when the advance is retried",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  // The advance save fails after a step past the debris (such as a grenade
+  // resolved at the next phase's start) has damaged B again.
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;await b.update({"system.armor.front.value":0});throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  assert.equal(saved.phase,1);
+  // The retry repeats the saved report: debris for the 12 points, no obstacle
+  // for the 8 that came after.
+  const report=await command("next");
+  assert.match(report,/B produced debris \(12 damage this phase\), placed in front of it/);
+  assert.doesNotMatch(report,/obstacle/);
+  assert.equal(saved.phase,2);
+  assert.equal(produced().length,1);
+  // The 8 points count toward phase 2: below 10, nothing more is produced.
+  assert.doesNotMatch(await command("next"),/produced/);
+  assert.equal(produced().length,1);
+});
+
+test("a retry checks a found Region whose saved shape cannot be read and asks the GM to verify it",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost debris record/);
+  game.settings.set=set;
+  const [region]=produced();region.source.levels=5; // not a list: checking it throws
+  assert.match(await command("next"),/a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is debris in front of it/);
+  assert.equal(saved.phase,2);
+});
+
 test("a retry that now calls for an obstacle, or a scene that cannot be read, is reported and the phase ends",async()=>{
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":0});
@@ -159,7 +193,7 @@ test("a retry whose damage now points at another side asks the GM to move the Re
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.left.value":7});
@@ -171,7 +205,7 @@ test("a retry whose damage was lowered below 10 reports the Region already place
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":11});
@@ -201,7 +235,7 @@ test("an unclear point hit is said in a by-hand report too",async()=>{
 // Fails the save that would move the encounter to phase 2, once.
 function failPhaseSave() {
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   return ()=>{game.settings.set=set;};
 }
 const otherScene=()=>({id:"other",grid:scene.grid,levels:scene.levels,tokens:new Collection(),drawings:new Collection(),regions:new Collection()});
