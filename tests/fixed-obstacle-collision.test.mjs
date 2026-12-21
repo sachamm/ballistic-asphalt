@@ -191,7 +191,7 @@ test("a negative modified ram roll deals no damage instead of failing",async()=>
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6-2"){this.total=-1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
   try {
     const report=await collide({type:"sideswipe",side:"right"});
-    assert.match(report,/impact 1d6-2 \[1\] = 0; 0 damage given, 0 taken by each\. Tree has 30 DP left/);
+    assert.match(report,/impact 1d6-2 \[1\] = -1; combined 0; 0 damage given, 0 taken by each\. Tree has 30 DP left/);
     assert.equal(dpOf(tree),30);assert.equal(car.system.speed,40);
   } finally {globalThis.Roll=Previous;}
 });
@@ -283,7 +283,7 @@ test("a speed edited while the Region saves is not overwritten; the collision is
   const {car,tree,collide}=await setup({dp:40});
   const armor=JSON.stringify(car.system.armor),update=tree.update;
   tree.update=async data=>{const result=await update(data);car.system.speed=25;return result;};
-  await assert.rejects(collide({type:"sideswipe",side:"left"}),/the vehicle's speed changed while the obstacle was saved; the final speed was not written over it\. The collision with Tree .* is recorded as interrupted/);
+  await assert.rejects(collide({type:"sideswipe",side:"left"}),/Tree, the counter or the vehicle changed while the obstacle's remaining DP was saved; nothing more was written\. The collision with Tree .* is recorded as interrupted/);
   assert.equal(car.system.speed,25);assert.equal(JSON.stringify(car.system.armor),armor,"no vehicle effect after the conflict");
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
@@ -302,7 +302,7 @@ test("a speed edited during vehicle damage is not overwritten; the collision is 
   const update=car.update.bind(car);let edited=false;
   car.update=async data=>{const result=await update(data);if(!edited&&Object.keys(data).some(key=>key.startsWith("system.armor"))){edited=true;car.system.speed=25;}return result;};
   const handling=car.system.handling;
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the vehicle's speed changed while the collision was being applied; the control roll and final speed were not applied\. The collision with Tree .* is recorded as interrupted/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter or the vehicle changed while vehicle damage was applied; nothing more was written\. The collision with Tree .* is recorded as interrupted/);
   assert.ok(edited);assert.equal(car.system.speed,25);assert.equal(car.system.handling,handling,"no control roll after the conflict");
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
@@ -357,4 +357,51 @@ for(const [label,change]of [
   try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
   finally{game.settings.set=set;}
   assert.equal(dpOf(tree),40);assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts,[]);
+});
+
+// An outside edit lands right after each write step; the next step must not run.
+// Steps and the hook that ends each one (Region save, handling refresh, vehicle
+// damage, control roll, final speed).
+const outsideEdits=[["speed",car=>{car.system.speed+=5;}],["armor",car=>{car.system.armor.left.value-=1;}],["equipment",car=>{car.items.push({id:"late",system:{kind:"bumperSpikes",mount:"rear",location:"equipment",durability:{value:1,max:1}}});}],["token pose",(car,counter)=>{counter.rotation=90;}],["Region shape",(car,counter,tree)=>{tree.source.shapes=[rect(150,480,40,20)];}]];
+for(const [label,edit]of outsideEdits)test(`an outside ${label} edit after the Region save stops the collision before any vehicle effect`,async()=>{
+  const {car,counter,tree,collide}=await setup({dp:40});
+  const update=tree.update;tree.update=async data=>{const result=await update(data);edit(car,counter,tree);return result;};
+  const front=car.system.armor.front.value;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved; nothing more was written\. The collision with Tree .* is recorded as interrupted/);
+  assert.equal(car.system.armor.front.value,front);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+// Vehicle damage owns the vehicle's armor and items; an edit to any other part is caught.
+for(const [label,edit]of outsideEdits.filter(([label])=>!["armor","equipment"].includes(label)))test(`an outside ${label} edit during vehicle damage stops the collision before the control roll`,async()=>{
+  const {car,counter,tree,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async data=>{const result=await update(data);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;edit(car,counter,tree);}return result;};
+  const handling=car.system.handling,speed=car.system.speed;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
+  assert.ok(done);assert.equal(car.system.handling,handling,"no control roll");
+  if(label!=="speed")assert.equal(car.system.speed,speed,"no final speed written");
+});
+test("an outside edit during a handling or control write stops the final speed write",async()=>{
+  const {car,counter,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async data=>{const result=await update(data);if(!done&&"system.handling" in data){done=true;counter.rotation=90;}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while (handling was refreshed|the control roll); nothing more was written/);
+  assert.ok(done);assert.equal(car.system.speed,40,"the stop was not written");
+});
+
+test("an outside edit to the vehicle during the final speed write is caught",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);
+  car.update=async data=>{const result=await update(data);if("system.speed" in data)car.system.armor.left.value-=1;return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the final speed was written; nothing more was written/);
+});
+
+test("a Region shape edited during the Region save is caught by the exact Region check",async()=>{
+  const {tree,collide}=await setup({dp:40});
+  const update=tree.update;tree.update=async data=>{const result=await update(data);tree.source.shapes=[rect(150,480,40,20)];return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved/);
+});
+test("only unusable obstacles: the command gives the sheet's availability text",async()=>{
+  const {tree,collide}=await setup();
+  tree.source.shapes=[rect(160,480,30,20),rect(160,300,30,20)];
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1",regionId:""}),{message:UNSUPPORTED_OBSTACLES});
 });

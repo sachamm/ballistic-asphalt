@@ -1834,9 +1834,11 @@ function fixedObstacleRegion(token,regionId) {
 async function collideFixedObstacle(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
-  if(!fixedObstacleChoices(terrainRegionSources(scene,source)).tagged)throw new Error(NO_FIXED_OBSTACLE);
+  const choices=fixedObstacleChoices(terrainRegionSources(scene,source));
+  if(!choices.tagged)throw new Error(NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
-  if(!obstacle)throw new Error(CHOOSE_OBSTACLE);
+  // Same availability text as the sheet when only unusable obstacles exist.
+  if(!obstacle)throw new Error(choices.available?CHOOSE_OBSTACLE:choices.status);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
   const shape=tokenPose(source);
   if(!counterTouchesPolygon(shape,obstacle.points))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
@@ -1848,10 +1850,30 @@ async function collideFixedObstacle(actor,payload,state,user) {
   assertContactCapacity(state.collisionContacts,actor.uuid,reference);
   const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
-  // Collision-relevant vehicle state: armor and installed equipment decide the
-  // damage preparation and the ramplate/spike rules used below.
-  const damageInputs=()=>JSON.stringify([actor.system.armor,actor.items.contents.map(item=>[item.id,item.system.kind,item.system.mount,item.system.location,item.system.durability?.value])]);
-  const initialInputs=damageInputs();
+  // One guard for every write. The fingerprint covers every input the outcome
+  // depends on, in four parts: the token (identity, vehicle, pose, size,
+  // elevation), the Region (identity, terrain, shape, elevation), the speed,
+  // and the rest of the vehicle (system data and items). Before each write all
+  // parts must match what this command last saw. Each write names the parts it
+  // changes; every other part must be identical after it, and the Region
+  // terrain and final speed must be exactly what was written. Only the
+  // damage, handling and control effects on the vehicle part are taken as
+  // written, since their result is not known in advance.
+  const fingerprint=()=>{
+    try {
+      const token=scene.tokens.get(source.id),region=scene.regions.get(obstacle.id),pose=token?.toObject?.(true),area=region?.toObject?.(true);
+      const {speed:current,...vehicle}=actor.toObject().system;
+      return {
+        token:JSON.stringify([token===source,token?.actor?.uuid,pose&&[pose.x,pose.y,pose.rotation,pose.elevation,pose.width,pose.height]]),
+        region:JSON.stringify([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
+        speed:JSON.stringify(current),
+        vehicle:JSON.stringify([vehicle,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])])
+      };
+    } catch {return null;}
+  };
+  const PARTS=["token","region","speed","vehicle"];
+  const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
+  const baseline=fingerprint();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
   const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
   const initial=fixedObstacleCollision(input);
@@ -1861,44 +1883,39 @@ async function collideFixedObstacle(actor,payload,state,user) {
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
   const combined=Math.max(0,signedRoll+(spikes?.total??0));
   const result=fixedObstacleCollision({...input,damageRoll:combined,spike:0});
-  const impact=`impact ${rollReport(formula,damage)}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}`;
+  // Report the signed modified roll, any spike die and the combined total used.
+  const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
+  const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}`;
   const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
   let prepared;
   try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
   catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:damage.total,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage};
+      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage};
       error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
   const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
-  // The Region may have been edited while the dice rolled. Damage was worked
-  // out from the DP read above, so a changed or removed obstacle is refused
-  // instead of being overwritten with stale results.
-  // The counter must also still touch the obstacle (position, elevation and
-  // Region shape) and the vehicle keep the speed the result was worked out from.
-  const unchanged=()=>{
-    try {
-      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||scene.tokens.get(source.id)!==source||source.actor?.uuid!==actor.uuid||actor.system.speed!==initialSpeed||damageInputs()!==initialInputs)return false;
-      // The facing and heading were taken from this exact saved pose.
-      const pose=tokenPose(source).pose;
-      if(pose.x!==shape.pose.x||pose.y!==shape.pose.y||pose.rotation!==shape.pose.rotation)return false;
-      const now=fixedObstacleRegion(source,obstacle.id);
-      // The impact facing was chosen against this exact obstacle outline.
-      const same=Boolean(now)&&now.points.length===obstacle.points.length&&now.points.every((point,index)=>point.x===obstacle.points[index].x&&point.y===obstacle.points[index].y);
-      return same&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
-    } catch {return false;}
-  };
   const conflict=`${obstacle.name}, the counter's position, or the vehicle's speed, armor or equipment changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
-  if(!unchanged())throw new Error(conflict);
+  if(!sameParts(fingerprint(),baseline))throw new Error(conflict);
+  let expected=baseline;
+  // owns: parts the write may change; exact: the value an owned part must then have.
+  const commit=async(step,owns,write,exact={})=>{
+    if(!sameParts(fingerprint(),expected))throw new Error(`${obstacle.name}, the counter or the vehicle changed before ${step}; nothing more was written.`);
+    await write();
+    const now=fingerprint();
+    if(!sameParts(now,expected,owns)||Object.entries(exact).some(([part,value])=>now[part]!==value))throw new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
+    expected=now;
+  };
+  const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return JSON.stringify([identity,terrain,shapes,elevation]);};
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);
   // A change during that save is still before any effect: withdraw the new
   // record so a corrected retry is not blocked. If the withdrawal cannot be
   // saved, the record stays and the collision is reported as interrupted.
-  if(!unchanged()) {
+  if(!sameParts(fingerprint(),expected)) {
     const key=contactKey(actor.uuid,reference);
     state.collisionContacts=readContacts(state.collisionContacts).filter(record=>record.key!==key);
     try{await saveEncounter(state);}
@@ -1906,24 +1923,21 @@ async function collideFixedObstacle(actor,payload,state,user) {
     throw new Error(conflict);
   }
   try {
-    if(!unchanged())throw new Error(`${obstacle.name} changed before its remaining DP was saved; it was not overwritten.`);
-    await configureTerrainRegion(document,terrain,user);
-    const saved=document.toObject(true).flags?.[ID]?.terrain;
-    if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
-    // A speed edited while the Region saved would otherwise be overwritten below.
-    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the obstacle was saved; the final speed was not written over it.`);
-    await refreshHandlingEquipment(actor);
-    await damageVehicle(actor,hit,state,prepared);
-    // The control roll is made at the original speed (p. 20).
-    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the collision was being applied; the control roll and final speed were not applied.`);
-    await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
-    // Damage and control rolls here never write speed, so any change since the
-    // start is someone else's edit and is not overwritten. A sideswipe keeps
-    // its speed and writes nothing.
-    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the collision was being applied; the final speed was not written over it.`);
-    if(finalSpeed!==initialSpeed)await actor.update({"system.speed":finalSpeed});
-    if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
-    await refreshHandlingEquipment(actor);
+    await commit("the obstacle's remaining DP was saved",["region"],async()=>{
+      await configureTerrainRegion(document,terrain,user);
+      const saved=document.toObject(true).flags?.[ID]?.terrain;
+      if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
+    },{region:regionAfter()});
+    await commit("handling was refreshed",["vehicle"],()=>refreshHandlingEquipment(actor));
+    await commit("vehicle damage was applied",["vehicle"],()=>damageVehicle(actor,hit,state,prepared));
+    // The control roll is made at the original speed (p. 20); the guard keeps it.
+    await commit("the control roll",["vehicle"],()=>applyControl(actor,result.hazard,2,state,shape.pose.rotation));
+    // A sideswipe keeps its speed and writes nothing.
+    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],async()=>{
+      await actor.update({"system.speed":finalSpeed});
+      if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
+    },{speed:JSON.stringify(finalSpeed)});
+    await commit("handling was refreshed after the speed change",["vehicle"],()=>refreshHandlingEquipment(actor));
   } catch(error) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, final speed ${finalSpeed} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
