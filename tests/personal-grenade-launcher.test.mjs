@@ -112,6 +112,12 @@ test("the sheet validates launcher target, modifier and timer inputs as one gren
   const {attackNumberKeys,attackNumberGroup}=await import("../module/sheets/attack-inputs.mjs");
   assert.deepEqual(attackNumberGroup("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
   assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher"),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
+  assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher",{fuse:"timer"}),["grenadeX","grenadeY","grenadeModifier","grenadeDelay"]);
+  assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher",{fuse:"impact"}),["grenadeX","grenadeY","grenadeModifier"]);
+  const {personalLauncherNextFuse}=await import("../module/rules/personal-grenade-launcher.mjs");
+  assert.equal(personalLauncherNextFuse(loaded(["smoke:impact","thermal"])),"impact");assert.equal(personalLauncherNextFuse(loaded(["thermal"])),"timer");assert.equal(personalLauncherNextFuse(empty()),"");
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="firePersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-fuse="\{\{launcherNextFuse\}\}"/);
 });
 
 test("setup can append, unload or repair a mismatched record, and the sheet readouts describe the load",async()=>{
@@ -479,4 +485,30 @@ test("the sheet offers firing only for a valid, nonempty launcher",async()=>{
   assert.equal(personalLauncherFireable({...loaded(["smoke"]),toHit:13}),false);
   const {readFileSync}=await import("node:fs");
   assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherFireable\}\}<button type="button" data-action="firePersonalGrenadeLauncher"/);
+});
+
+test("a firing action spent while the token is resolved refuses the shot and spends nothing",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const active=p.getActiveTokens.bind(p);let calls=0;
+  p.getActiveTokens=(...args)=>{if(++calls===2)p.system.lastFired=`${saved.id}:${saved.turn}`;return active(...args);};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/already used this turn's firing action/);
+  assert.equal(calls,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a launcher write and its restoration that both persist before rejecting still refund the purchase",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const update=item.update.bind(item);
+  item.update=async changes=>{const result=await update(changes);if("system.grenadeRounds" in changes)throw new Error(changes["system.grenadeRounds"].length?"launcher hook failed":"restore hook failed");return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher hook failed$/);
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+  assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
+});
+
+test("a refund that persists before its call rejects is not reported as missing",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  failNext(item,changes=>"system.grenadeRounds" in changes,"launcher write failed");
+  applyThenFail(p,changes=>Object.keys(changes).some(key=>key.endsWith("-refund")),"refund response lost");
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher write failed$/);
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+  assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
 });

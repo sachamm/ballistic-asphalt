@@ -44,7 +44,11 @@ async function rollback(steps) {
     try {
       const updated=await step.document.update(step.changes(step.document.system,step.before));
       if(!updated||!step.is(step.before))problems.push(step.label);
-    } catch { problems.push(step.label); }
+    } catch {
+      // A restoration that persisted before its call rejected (a throwing post-update hook)
+      // still counts once the document is re-read at its earlier state.
+      if(!step.is(step.before))problems.push(step.label);
+    }
   }
   return problems;
 }
@@ -112,6 +116,9 @@ async function loadLauncher(actor,payload,state,user) {
       try {
         await applyFundsTransaction(actor,{txId:`${payment.txId}-refund`,delta:plan.addedCost,kind:"personalAmmunitionRefund",label:item.name},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunitionRefund",...record,amount:plan.addedCost,refunds:payment.txId}]});
       } catch(refundError) {
+        // A refund whose ledger entry persisted before the call rejected is already credited.
+        const refund=actor.system.campaign?.ledger?.[`${payment.txId}-refund`];
+        if(refund?.delta===plan.addedCost&&refund?.kind==="personalAmmunitionRefund")throw error;
         throw Object.assign(incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`),{txId:payment.txId});
       }
       throw error;
@@ -144,6 +151,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
+  // Token and scene lookups above can yield, so the firing action is checked again just before
+  // the snapshots are taken: one spent meanwhile must refuse the shot, not look like a no-op.
+  if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const steps=[
     tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),
     tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"})

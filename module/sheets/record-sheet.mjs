@@ -46,7 +46,7 @@ import {conscious,personalImpairment,effectDurations} from "../rules/personal-ef
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
 import {personalLoad,personalLoadedPrice,personalPresetAmmoNote} from "../rules/personal-equipment.mjs";
-import {personalLauncherSummary,personalLauncherLimits,personalLauncherFireable} from "../rules/personal-grenade-launcher.mjs";
+import {personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse} from "../rules/personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
@@ -140,7 +140,7 @@ function personalReloadSpares(items,weapon) {
 // Effective launcher limits for the sheet; an invalid record shows no firing text.
 function launcherLimits(launcher,data) {
   if(!launcher)return {};
-  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:personalLauncherFireable(data)};}catch{return {launcherCapacity:data.ammunition?.max,launcherFireable:false};}
+  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
 function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});
@@ -235,7 +235,7 @@ function recordSheet(Base) {
         elapsePersonalEffects: function() {return this._command("elapsePersonalEffects",{seconds:this._input("personalEffectSeconds",true)});},
         throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:String(this._input(`launcherRounds-${target.dataset.itemId}`)??"").split(",").map(entry=>entry.trim()).filter(Boolean)});},
-        firePersonalGrenadeLauncher: function(event,target) {return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),delay:this._input("grenadeDelay",true)});},
+        firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
         setGrenadeTimer: function(event,target) {return this._command("setGrenadeTimer",{itemId:target.dataset.itemId,delay:this._input("grenadeDelay",true)});},
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
@@ -849,7 +849,7 @@ function recordSheet(Base) {
       for(const key of group)this._attackInputErrors.delete(key);
       const hasAim=action==="personalAttack"||action==="attack"&&this._usesSceneTarget("attack",{...payload,targetType:"body"});
       const exitAutomatic=["disembark","jumpFromVehicle"].includes(action)&&group.every(key=>{const input=this.element?.querySelector(`[data-input="${key}"]`);return input&&!input.matches(":disabled")&&input.value.trim()===""&&!input.validity.badInput&&!this._attackBadInputs.has(key);});
-      const keys=attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind,pace:payload.pace,exitAutomatic});
+      const keys=attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind,pace:payload.pace,exitAutomatic,fuse:payload.fuse});
       let first;
       for(const key of keys) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);

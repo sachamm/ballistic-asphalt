@@ -38,7 +38,9 @@ export const ATTACK_NUMBERS={
 const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],personalAttack:["personalModifier","personalTire","personalSearchlight"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],firePersonalGrenadeLauncher:["grenadeX","grenadeY","grenadeModifier","grenadeDelay"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"],jumpFromVehicle:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
-export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false}={}) {
+export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false,fuse}={}) {
+  // An impact-fused launcher round ignores the timer, so its input is not validated.
+  if(action==="firePersonalGrenadeLauncher"&&fuse==="impact")return attackNumberGroup(action).filter(key=>key!=="grenadeDelay");
   if(action==="pedestrianPace")return pace==="run"?["pedestrianSpeed"]:[];
   if(action==="disembark"||action==="jumpFromVehicle")return exitAutomatic?[]:attackNumberGroup(action);
   if(action==="move")return movementNumberKeys(kind);

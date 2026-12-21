@@ -2736,7 +2736,9 @@ nothing is refunded and the error says so. After a failed write, only writes thi
 command attempted are rolled back, and only while the document still holds what it
 wrote. A document changed elsewhere in between is reported, not overwritten, and a
 write is refused when its document no longer matches the state the command planned
-against. A setup
+against. The firing action is checked again just before the shot's snapshots are
+taken, and a restoration or refund whose call rejects after it persisted is recognised
+by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.
 
 A purchase pays first through the keyed funds ledger (#141): one entry under the
@@ -2752,7 +2754,8 @@ Launcher commands run one at a time and plan against fresh state, a write
 that would change nothing is skipped, and a shot appends its grenade to the
 encounter as re-read just before saving, within the same phase. The sheet shows
 the rule-computed landing roll and maximum range, and offers Fire only for a
-launcher with a valid, nonempty load.
+launcher with a valid, nonempty load; the timer input is checked only when the next
+round is timer-fused.
 
 Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
 hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
