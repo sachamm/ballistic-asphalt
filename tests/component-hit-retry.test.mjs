@@ -1426,3 +1426,28 @@ test("an airdam moved to cargo during the armor write is not destroyed as struck
   await assert.rejects(command("next"),/Airdam changed \(remounted or reconfigured\)/);
   assert.equal(dam.system.durability.value,4);assert.equal(saved.pending.length,1);
 });
+
+// #164 agent-review 7925689557.
+test("a cancelled item write leaves the hit pending, and the retry writes it once",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;return [];}return original(type,updates);};
+  await assert.rejects(command("next"),/turret weapon damage not recorded \(Test gun durability still 3, expected 1\)/);
+  assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+  await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,0);
+});
+
+const airdam=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Airdam",type:"equipment",system:{kind:"airdam",durability:{value:4,max:4},impactDamage:0}}]);return b.items.at(-1);};
+test("a body hit resumed after its armor write failed settles its airfoil damage once",async()=>{
+  const {b}=await setup();const dam=await airdam(b);queue(frontHit(b,6));
+  await realArmor(b);assert.equal(dam.system.impactDamage,0);
+  await command("next");assert.equal(dam.system.impactDamage,6);assert.equal(saved.pending.length,0);
+});
+
+test("a crew member whose health and armor trade places before the retry is not injured against the new values",async()=>{
+  const {p,b}=await setup();p.system.health.value=3;p.system.bodyArmor={value:2,max:4};queue(frontHit(b,25));
+  const restore=failInjuryOnce(p);await assert.rejects(command("next"),/socket lost/);restore();
+  p.system.health.value=2;p.system.bodyArmor={value:3,max:4};
+  await assert.rejects(command("next"),/the protection of a crew member this hit injures changed since it struck/);
+  assert.equal(p.system.health.value,2);assert.equal(saved.pending.length,1);
+});
