@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes,pathBeforeStop} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -38,11 +38,10 @@ function noteText(step) {
   }
 }
 
-// Read-only first pass: the terrain plan and the part of the path before its
-// first stop (`reach`). processZones checks road fields against `reach` and
-// applies nothing until both passes are known.
+// Read-only pass: ordered terrain events for this move and the first stop.
+// processZones merges these with road-field events into one path-ordered list.
 export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
-  const none={reports:[],plan:null,reach:path,stop:null};
+  const none={reports:[],events:[],stop:null,phase:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
@@ -50,19 +49,19 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   if(!regions.length)return {...none,reports};
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
-  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,path,length:geometry.length,width:geometry.width});
-  return {reports,plan,phase,stop:plan.stop,reach:pathBeforeStop(path,plan.stop)};
+  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
+  return {reports,events:plan.events,stop:plan.stop,phase};
 }
 
-// Every automated step happens at its own contact pose. The caller supplies
-// `hazardAt(difficulty, pose)` and `tiresAt(tires, pose)`, which must resolve
-// control, tire-loss hazards and crash headings at that pose; this module never
-// reaches a lookup that defaults to the token's saved final position.
-export async function applyTerrainPlan(actor,planned,{roll,rollReport,hazardAt,tiresAt}) {
-  const {plan,phase}=planned,reports=[...planned.reports];
-  if(!plan)return reports;
-  if(plan.debrisTriggered)await actor.update({"system.turnState.terrainDebrisPhase":phase});
-  for(const step of plan.steps) {
+// Resolves one terrain event. Every automated step happens at its own contact
+// pose: the caller supplies `hazardAt(difficulty, pose)` and
+// `tiresAt(tires, pose)`, which must resolve control, tire-loss hazards and
+// crash headings at that pose; this module never reaches a lookup that
+// defaults to the token's saved final position.
+export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,hazardAt,tiresAt}) {
+  const reports=[];
+  if(event.debrisHit)await actor.update({"system.turnState.terrainDebrisPhase":phase});
+  for(const step of event.steps) {
     if(step.type!=="note"&&!step.pose)throw new Error("Terrain effects need their contact position.");
     const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
     if(step.type==="tires") {

@@ -50,9 +50,9 @@ into rule regions. It reads one shape per Region: an unrotated, top-left-anchore
 pixel-sized rectangle or an absolute-point polygon. The shape model was checked
 against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
 grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
-approximated. `terrainMovementPlan` orders the per-contact outcomes, and
-`module/services/terrain-regions.mjs` applies them after vehicle movement
-through `processZones` (tests: `tests/terrain-regions.test.mjs`). The
+approximated. `terrainMovementPlan` turns contacts into ordered terrain events,
+and `processZones` resolves them with road-field events after vehicle movement
+through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The
 following are automated from the same Classic pp. 22–24 text:
 
 - Debris (p. 22): every tire takes `1d6 − 3` and the hit is a D1 hazard. A
@@ -63,26 +63,46 @@ following are automated from the same Classic pp. 22–24 text:
 - Water (p. 24): a D2 hazard when the vehicle hits water deeper than 1/2 ft.
 - Ditches (p. 24): the crossing hazard by width and speed.
 
-Once a contact stops or redirects the vehicle (rubble, fixed obstacle, drowning
-out, or any ditch result other than a crossing), later contacts in that move are
-listed for the GM and not applied. Terrain is planned before Drawing-based road
-fields in `processZones`; fields first touched after the stop (on the same
-0.05 in sampling) are reported and left unchanged, and the stop pose stands in
-for the final pose when checking field occupancy. Every control check caused by terrain or by a road field before
-the stop resolves at its own contact pose. This covers direct hazards, tire-loss
-hazards, underbody-damage hazards and crash headings: `applyControl` reads oil
-at the supplied `at` pose instead of the saved final pose, and the terrain
-service can only reach it through pose-taking callbacks. The vehicle's selected
-road conditions are actor settings, not a position, and still apply. A road field's
-contact pose (and a mine's detonation point, used for its 1 in tire check) is
-found on the 0.05 in sampled path; it never defaults to the final pose.
-Regions are skipped when their saved elevation
-range (matching the 14.371 `RegionDocument._testElevation` bounds) or scene
-levels exclude the token's saved elevation and level. `terrainMovementPlan` walks every entry
-(re-entries included, each at its own sampled position) and every rubble or
-fixed-obstacle touch in order. Re-entering water or a ditch could drown out the
-vehicle or drop it into the ditch, so it is reported and treated as a stop.
-Later entries into an obstacle are reported; debris stays once per phase. Hazards use the ordinary control workflow, so road conditions still modify them
+Regions are skipped when their saved elevation range (matching the 14.371
+`RegionDocument._testElevation` bounds) or scene levels exclude the token's
+saved elevation and level.
+
+**Chronological zone resolution.** `processZones` resolves every zone event of
+a move in one path-ordered loop. Events are terrain Region entries, re-entries
+included, rubble or fixed-obstacle touches, and contacts with the system's
+Drawing road fields (mines, spikes, oil, smoke, paint).
+
+- **Positions:** each event has an exact entry position, a fractional index into
+  the 0.05 in sampled path (`sampleMovementPath`). Terrain entries and
+  re-entries come from `detectTerrainRegions`' earliest-contact search
+  (`entryPoints`). Road-field contacts come from `firstContact`, which scans
+  between samples and bisects to the boundary. Neither is rounded to a sample.
+- **Ordering:** events resolve strictly by position, one at a time.
+- **Tie policy:** at the same position, terrain events resolve before road
+  fields. Terrain events then keep scene Region order, and road fields keep
+  scene Drawing order.
+- **Stops:** the move stops being automated at the first event that stops or
+  could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
+  result other than a crossing, or any repeat entry into water or a ditch.
+  Re-entering water or a ditch could drown out the vehicle or drop it into the
+  ditch. Automation also stops once an event costs the vehicle control: a
+  failed or forced control check, or a forced wheel-loss crash. That crash
+  result begins at that point. Every later event, terrain or road field, is
+  reported for the GM and not applied, so mines are not set off and nothing
+  changes. A road field at exactly the stop's position comes after it under
+  the tie policy.
+- **Where effects are read:** each event's effects, including direct hazards,
+  tire damage and the tire-loss hazards that follow, underbody hazards and
+  crash headings, resolve at that event's own entry pose. `applyControl` reads
+  oil at the supplied `at` pose, never the saved final pose. A mine detonates
+  at its entry pose, which is also where its 1 in tire check is measured. The
+  vehicle's selected road conditions are actor settings, not a position, and
+  still apply. Field occupancy is recorded at the stop pose when there is a
+  stop.
+- **Repeat entries:** later entries into an obstacle are reported, and debris
+  stays once per phase.
+
+Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported

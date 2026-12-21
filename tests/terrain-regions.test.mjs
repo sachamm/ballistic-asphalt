@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
-import {configureTerrainRegion,terrainRegionSources,applyTerrainPlan} from "../module/services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
 
@@ -94,7 +94,7 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   // A stop before debris leaves the debris unapplied and the phase marker unset.
   const blocked=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("heap","rubble",square(-0.25,7)),region("junk","debris",square(-0.25,5))]));
   assert.equal(blocked.stop.id,"heap");assert.equal(blocked.stop.pose.y<8,true);
-  delete blocked.stop;
+  delete blocked.stop;delete blocked.events;
   assert.deepEqual(blocked,{steps:[{type:"note",id:"heap",name:"heap",kind:"rubble",code:"rubble-blocked"},{type:"note",id:"junk",name:"junk",kind:"debris",code:"after-stop",after:"heap"}],debrisTriggered:false});
   const deep=detectTerrainRegions(path,{length:1,width:0.5},[region("lake","water",square(-0.25,4),{depthFeet:2})]);
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
@@ -213,8 +213,13 @@ test("a second entry into a concave Region from outside is a possible stop; late
   const plan=terrainMovementPlan(contacts,{speed:20,...dims});
   assert.deepEqual(plan.steps.map(step=>[step.id,step.type,step.difficulty??step.code]),[["marsh","hazard",2],["marsh","note","water-travel"],["marsh","note","reentry"],["junk","note","after-stop"]]);
   assert.equal(plan.debrisTriggered,false);
-  // The stop is at (never after) the second arm's entry: front reaches y 4.2.
-  assert.ok(plan.stop.pose.y>=4.7-1e-9&&plan.stop.pose.y<4.8,String(plan.stop.pose.y));
+  // The re-entry is timed at the true boundary crossing: the counter's front
+  // (center + 0.5) reaches the second arm's edge at y 4.2, so the center is at
+  // y 4.7 and the index is 106 samples of 0.05 in. It is not rounded to the
+  // previous sample (0.05 in early) or the next one.
+  assert.ok(Math.abs(plan.stop.pose.y-4.7)<1e-3,String(plan.stop.pose.y));
+  assert.ok(Math.abs(plan.stop.index-106)<0.02,String(plan.stop.index));
+  assert.equal(contacts[0].entryPoints.length,2);
 });
 
 test("re-entering a Region the vehicle started in halts automation before later debris (agent-review)",()=>{
@@ -370,16 +375,117 @@ test("a mine struck mid-move detonates at its contact pose, not the final pose (
   assert.equal(dry.tires[1],6);assert.equal(dry.tires[2],6);
 });
 
+// Chronological zone processing: one path-ordered loop over terrain and road fields.
+const order=(report,...patterns)=>patterns.map(pattern=>{const at=report.search(pattern);assert.ok(at>=0,`missing ${pattern}`);return at;});
+
+test("chronology: a terrain Region reached first resolves before a later road field",async()=>{
+  const {move}=await moving({speed:10});
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,460,30,10)]);
+  field("spikes",420,10);
+  const [debris,spikes]=order(await move(1),/Car, Scrap \(debris\): tire 1/,/Car, tire spikes: direct contact/);
+  assert.ok(debris<spikes);
+});
+
+test("chronology: a road field reached first resolves before a later terrain Region",async()=>{
+  const {move}=await moving({speed:10});
+  field("spikes",460,10);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,420,30,10)]);
+  const [spikes,debris]=order(await move(1),/Car, tire spikes: direct contact/,/Car, Scrap \(debris\): tire 1/);
+  assert.ok(spikes<debris);
+});
+
+test("chronology: a field just before an exact re-entry boundary still resolves",async()=>{
+  const {car,move}=await moving({speed:10});
+  // Start in the lower arm of a U-shaped water Region; the front re-enters the
+  // upper arm at y 420 px after 0.80 in. Spikes are touched at y 422 px, after
+  // 0.78 in: 0.02 in earlier, inside the 0.05 in a rounded-down re-entry would lose.
+  terrainRegion("Marsh",{kind:"water",depthFeet:1},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
+  field("spikes",412,10);
+  const report=await move(1);
+  const [spikes,marsh]=order(report,/Car, tire spikes: direct contact/,/Car, Marsh \(water\): entered again during this move/);
+  assert.ok(spikes<marsh);
+  assert.doesNotMatch(report,/tire spikes: touched after/);
+  assert.ok(car.system.tires.every(tire=>tire.value===6));
+});
+
+test("chronology: an early terrain stop suppresses every later terrain and road-field event",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  field("spikes",440,10);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,420,30,10)]);
+  const report=await move(1);
+  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.match(report,/Car, tire spikes: touched after Heap; not applied/);
+  assert.match(report,/Car, Pothole \(obstacle\): also touched after Heap; not applied/);
+  assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);assert.equal(car.system.handling,3);
+});
+
+test("chronology: losing control at one event suppresses later events in the move",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,460,30,10)]);
+  field("spikes",380,10);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,340,30,10)]);
+  const report=await move(2);
+  assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/);
+  assert.ok(car.system.turnState.crash);
+  assert.match(report,/Car, tire spikes: touched after loss of control at Pothole; not applied/);
+  assert.match(report,/Car, Scrap \(debris\): also touched after loss of control at Pothole; not applied/);
+  assert.equal(car.system.turnState.terrainDebrisPhase,undefined);
+});
+
+test("chronology tie policy: at the same position terrain resolves before road fields, then scene order",async()=>{
+  // Both touched at the start of the move (position 0): the wall stops the
+  // move first, so the spikes at the same position are not applied.
+  let {car,move}=await moving({speed:10});
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,580,30,30)]);
+  field("spikes",590,10);
+  let report=await move(1);
+  const [wall,spikes]=order(report,/Car, Wall \(fixed obstacle\): contact/,/Car, tire spikes: touched after Wall; not applied/);
+  assert.ok(wall<spikes);assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);
+  // Two road fields at the same position resolve in scene (Drawing) order.
+  for(const kinds of [["paint","spikes"],["spikes","paint"]]) {
+    resetGameplay();({move}=await moving({speed:10}));
+    for(const kind of kinds)field(kind,590,10);
+    report=await move(1);
+    const [first,second]=order(report,new RegExp(`Car, ${kinds[0]==="paint"?"paint":"tire spikes"}: direct contact`),new RegExp(`Car, ${kinds[1]==="paint"?"paint":"tire spikes"}: direct contact`));
+    assert.ok(first<second);
+  }
+});
+
+test("chronology: overlapping tire damage resolves in path order, each under its own conditions",async()=>{
+  const layout=async({spikesFirst,oil})=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:10});
+    car.system.tires=[{label:"Inner",corner:"rear-left",value:3,max:9},{label:"Outer",corner:"rear-left",value:9,max:9},{label:"Front left",corner:"front-left",value:9,max:9},{label:"Front right",corner:"front-right",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    if(spikesFirst){field("spikes",460,10);terrainRegion("Scrap",{kind:"debris"},[rect(160,420,30,10)]);}
+    else{terrainRegion("Scrap",{kind:"debris"},[rect(160,460,30,10)]);field("spikes",420,10);}
+    // Oil only under the counter at the first contact (front at y 470 px).
+    if(oil)field("oil",560,10);
+    const report=await move(1);
+    return {report,handling:car.system.handling,debrisLine:report.match(/Car, Scrap \(debris\): tire[^;]*/)[0]};
+  };
+  // Spikes first destroy the inner tire (3 damage), so the later debris roll skips it.
+  const spikes=await layout({spikesFirst:true,oil:false});
+  assert.doesNotMatch(spikes.debrisLine,/tire 1 1d6/);
+  // Debris first rolls the inner tire (1d6 - 3 = 0) before the spikes destroy it.
+  const debris=await layout({spikesFirst:false,oil:false});
+  assert.match(debris.debrisLine,/tire 1 1d6 \[3\] = 3 - 3: 0 damage/);
+  // The spikes' tire loss resolves where the spikes were hit: oil there adds D2.
+  const oiled=await layout({spikesFirst:true,oil:true});
+  assert.equal(spikes.handling-oiled.handling,2);
+});
+
 test("terrain effects are applied only through contact-pose callbacks",async()=>{
   const actor={name:"Car",system:{tires:[{corner:"front-left",value:1,max:9}],turnState:{}},async update(){}};
   const pose={x:1,y:2,rotation:30},calls=[];
-  const planned={reports:[],phase:"p",plan:{debrisTriggered:false,steps:[{type:"tires",id:"j",name:"Junk",kind:"debris",pose},{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1,pose}]}};
+  const event={id:"j",name:"Junk",kind:"debris",index:3,pose,debrisHit:false,steps:[{type:"tires",id:"j",name:"Junk",kind:"debris",pose},{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1,pose}]};
   const roll=async()=>({total:6,dice:[6]}),rollReport=()=>"1d6 [6] = 6";
-  const reports=await applyTerrainPlan(actor,planned,{roll,rollReport,tiresAt:async(tires,at)=>{calls.push(["tires",at,tires[0].value]);return [];},hazardAt:async(difficulty,at)=>{calls.push(["hazard",at,difficulty]);return "ok";}});
+  const reports=await resolveTerrainEvent(actor,event,"p",{roll,rollReport,tiresAt:async(tires,at)=>{calls.push(["tires",at,tires[0].value]);return [];},hazardAt:async(difficulty,at)=>{calls.push(["hazard",at,difficulty]);return "ok";}});
   assert.deepEqual(calls,[["tires",pose,0],["hazard",pose,1]]);
   assert.match(reports.at(-1),/D1 hazard; ok/);
-  planned.plan.steps=[{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1}];
-  await assert.rejects(applyTerrainPlan(actor,planned,{roll,rollReport,tiresAt:async()=>[],hazardAt:async()=>""}),/contact position/);
+  event.steps=[{type:"hazard",id:"j",name:"Junk",kind:"debris",difficulty:1}];
+  await assert.rejects(resolveTerrainEvent(actor,event,"p",{roll,rollReport,tiresAt:async()=>[],hazardAt:async()=>""}),/contact position/);
 });
 
 test("only a GM can store validated terrain data on a Region",async()=>{

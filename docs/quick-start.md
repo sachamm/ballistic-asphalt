@@ -210,12 +210,18 @@ Regions in the order they are touched:
 - Touching rubble or a fixed obstacle is reported. Use the collision tools for
   fixed-obstacle impacts.
 
-Rubble, fixed obstacles, a drowned-out vehicle, any ditch result other than a
-plain crossing, and any second entry into the same water or ditch Region stop
-the automation, at the point the vehicle reaches them. Regions touched after that point are
-listed but not applied. The same applies to system road fields (mines, spikes,
-oil, smoke, paint) first touched after that point; mines there are not set off.
-The GM applies them only if the vehicle got that far.
+Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
+resolve in the order the vehicle reaches them along its move. At the same
+point, terrain comes first. Automation stops at the first of these:
+- rubble or a fixed obstacle
+- a drowned-out vehicle
+- any ditch result other than a plain crossing
+- a second entry into the same water or ditch Region
+- any loss of control
+
+Everything the vehicle touches after that point is listed but not applied, and
+mines there are not set off. The GM applies those only if the vehicle got that
+far.
 Tagging a Region with an unsupported shape is refused. A Region whose
 elevation range or scene levels exclude the vehicle's token is skipped.
 

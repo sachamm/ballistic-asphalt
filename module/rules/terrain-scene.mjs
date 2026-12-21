@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
-import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,polygonsOverlapInterior} from "./terrain.mjs";
+import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
-import {sweptPoses,counterCorners} from "./geometry.mjs";
+import {sweptPoses,normalizeAngle} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
@@ -86,58 +86,42 @@ export function sampleMovementPath(path,step=0.05) {
   return samples;
 }
 
-// Entry positions (sample indices) for one contact. The first entry from
-// outside keeps detectTerrainRegions' exact firstContactIndex; later entries
-// use the last clear sample before overlap, which is never later than the true
-// entry. Entries detection counted but sampling missed are placed at the first
-// contact, so nothing is timed later than it happened.
-function entryEvents(contact,samples,length,width) {
-  const fresh=contact.entered&&!contact.startedInside,count=contact.entries??0,events=[];
-  if(samples&&Array.isArray(contact.region?.points)) {
-    let inside=polygonsOverlapInterior(counterCorners(samples[0],length,width),contact.region.points);
-    for(let index=1;index<samples.length;index++) {
-      const now=polygonsOverlapInterior(counterCorners(samples[index],length,width),contact.region.points);
-      if(now&&!inside)events.push({index:index-1,pose:samples[index-1]});
-      inside=now;
-    }
-  }
-  if(fresh) {
-    const first={index:contact.firstContactIndex,pose:contact.firstContactPose};
-    if(events.length&&events[0].index<=first.index)events.shift();
-    events.unshift(first);
-  }
-  while(events.length<count)events.splice(fresh?1:0,0,{index:contact.firstContactIndex,pose:contact.firstContactPose});
-  return events.slice(0,Math.max(count,0)).map((event,ordinal)=>({...event,first:fresh&&ordinal===0}));
+// Entry events for one contact, from detectTerrainRegions' entryPoints: each
+// entry (re-entries included) at its earliest-contact position, a fractional
+// index into sampleMovementPath(path). Hand-built contacts without entryPoints
+// place their entries at the first contact.
+function entryEvents(contact) {
+  const fresh=contact.entered&&!contact.startedInside,count=Math.max(0,contact.entries??0);
+  const points=(Array.isArray(contact.entryPoints)?contact.entryPoints:[]).slice(0,count);
+  while(points.length<count)points.push({index:contact.firstContactIndex,pose:contact.firstContactPose});
+  return points.map((point,ordinal)=>({index:point.index,pose:point.pose,first:fresh&&ordinal===0}));
 }
 
-// Ordered effects of one movement segment's terrain contacts. Every entry
-// (including re-entries) and every rubble/fixed-obstacle touch becomes an
-// event at its own position; events are walked in order. Steps of type
-// "tires" and "hazard" are automated by the service; "note" steps describe
-// outcomes left to the GM. The first event that stops or could stop the
-// vehicle (rubble, fixed obstacle, drowning out, a ditch result other than a
-// crossing, or any re-entry into water or a ditch) ends automation: later
-// events are only listed, and `stop` gives its position for road fields.
-// Pass `path`, `length` and `width` to time re-entries; without them every
-// re-entry is placed at the Region's first contact.
+// Terrain events of one movement segment, in path order. Every entry
+// (re-entries included) and every rubble/fixed-obstacle touch is an event at
+// its own position; ties keep scene Region order. Each event lists its steps:
+// "tires" and "hazard" are automated, "note" goes to the GM. The first event
+// that stops or could stop the vehicle (rubble, fixed obstacle, drowning out,
+// a ditch result other than a crossing, or any repeat entry into water or a
+// ditch) is `stop`; later terrain events only carry an after-stop note.
+// `steps` flattens the events' steps in order.
 const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-requires-ramp-or-traverse","ditch-jump-required","ditch-adjudicate","reentry"]);
-export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false,path=null,length=1,width=0.5}={}) {
+export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
   const mph=Math.abs(finite(speed,"Speed"));
-  const samples=path?sampleMovementPath(path):null;
-  const events=[];
+  const raw=[];
   contacts.forEach((contact,order)=>{
     if(["rubble","fixedObstacle"].includes(contact.kind)) {
-      if(contact.entered||contact.contactAfterStart)events.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
+      if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
     } else if(["debris","obstacle","water","ditch"].includes(contact.kind)) {
-      for(const event of entryEvents(contact,samples,length,width))events.push({contact,order,...event});
+      for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
   });
-  events.sort((a,b)=>a.index-b.index||a.order-b.order);
-  let steps=[],debrisTriggered=false,halted=null,stop=null;
+  raw.sort((a,b)=>a.index-b.index||a.order-b.order);
+  let events=[],debrisTriggered=false,halted=null,stop=null;
   const hitDebris=new Set(),noted=new Set();
-  for(const event of events) {
-    const {contact,first}=event,{id,kind,region={}}=contact,name=region.name||id,own=[];
+  for(const event of raw) {
+    const {contact,first,index,pose}=event,{id,kind,region={}}=contact,name=region.name||id,own=[];
     let hitsDebris=false;
     if(kind==="debris") {
       if(first&&!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
@@ -161,9 +145,9 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     if(!own.length)continue;
     // Automated steps keep their contact pose: conditions (oil) and the crash
     // heading are read there, never at the saved final position.
-    for(const step of own)if(step.type!=="note")step.pose=event.pose;
+    for(const step of own)if(step.type!=="note")step.pose=pose;
     if(halted) {
-      if(!noted.has(`after:${id}`)){noted.add(`after:${id}`);steps.push({type:"note",id,name,kind,code:"after-stop",after:halted});}
+      if(!noted.has(`after:${id}`)){noted.add(`after:${id}`);events.push({id,name,kind,index,pose,afterStop:true,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]});}
       continue;
     }
     // One note per Region for repeated re-entries.
@@ -171,19 +155,30 @@ export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debr
     if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))continue;
     for(const note of notes)noted.add(`${note.code}:${id}`);
     if(hitsDebris){debrisTriggered=true;hitDebris.add(id);}
-    steps.push(...own);
-    const halt=own.find(step=>HALTS.has(step.code));
-    if(halt){halted=name;stop={id,name,index:event.index,pose:event.pose};}
+    events.push({id,name,kind,index,pose,afterStop:false,debrisHit:hitsDebris,steps:own});
+    if(own.some(step=>HALTS.has(step.code))){halted=name;stop={id,name,index,pose};}
   }
   // Debris is hit once per phase: a debris hit settles any re-entry question.
-  if(debrisTriggered)steps=steps.filter(step=>step.code!=="debris-reentry");
-  return {steps,debrisTriggered,stop};
+  if(debrisTriggered)events=events.map(event=>({...event,steps:event.steps.filter(step=>step.code!=="debris-reentry")})).filter(event=>event.steps.length);
+  return {events,steps:events.flatMap(event=>event.steps),debrisTriggered,stop};
 }
 
-// The part of a movement path up to a terrain stop, on the same sampling as
-// sampleMovementPath. Road fields are checked against this prefix so nothing
-// beyond an unresolved stop is applied.
-export function pathBeforeStop(path,stop,step=0.05) {
-  if(!stop)return path;
-  return [...sampleMovementPath(path,step).slice(0,Math.floor(stop.index)+1),stop.pose];
+// Exact entry position of a moving counter into something tested per pose:
+// the first sample (index into `samples`) where `touches` holds, refined to
+// the boundary crossing by scanning and bisecting between samples, so a brief
+// contact between samples is found and the position is never rounded early.
+// Returns {index, pose} or null when no tested pose touches.
+export function firstContact(samples,touches) {
+  if(!samples.length)return null;
+  if(touches(samples[0]))return {index:0,pose:samples[0]};
+  const at=(a,b,t)=>{const delta=normalizeAngle(b.rotation-a.rotation+180)-180;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:normalizeAngle(a.rotation+delta*t)};};
+  for(let index=1;index<samples.length;index++) {
+    const a=samples[index-1],b=samples[index];
+    let low=null,high=null;
+    for(let step=1;step<=16;step++)if(touches(at(a,b,step/16))){low=(step-1)/16;high=step/16;break;}
+    if(high===null)continue;
+    for(let round=0;round<40;round++){const mid=(low+high)/2;if(touches(at(a,b,mid)))high=mid;else low=mid;}
+    return {index:index-1+high,pose:at(a,b,high)};
+  }
+  return null;
 }
