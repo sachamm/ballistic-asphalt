@@ -340,3 +340,84 @@ test("the sheet leaves out a field whose drawing no longer matches its recorded 
   drawing.flags["ballistic-asphalt"].hazard.kind="improvedMine";
   assert.deepEqual(remoteMineFields(a,saved),[]);
 });
+
+// A crossing car sets off a dual field by contact (all dice 1 trigger it).
+async function crossing({remove}={}) {
+  const run=await laid("dualMine");run.t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
+  const original=scene.deleteEmbeddedDocuments;if(remove)scene.deleteEmbeddedDocuments=remove;
+  return {...run,b,u,restore:()=>{scene.deleteEmbeddedDocuments=original;},move:()=>command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1})};
+}
+
+test("contact mine damage interrupted mid-plan resumes at phase end without applying anything twice",async()=>{
+  const run=await crossing();
+  const update=run.b.update.bind(run.b);let armed=true;
+  // The underbody write fails once, after the tire damage was applied.
+  run.b.update=async(changes,...rest)=>{if(armed&&Object.keys(changes).some(key=>key.startsWith("system.armor"))){armed=false;throw new Error("socket lost");}return update(changes,...rest);};
+  await assert.rejects(run.move(),/Mine damage was interrupted \(socket lost\); the rest of it resolves at phase end/);
+  run.b.update=update;run.restore();
+  const tires=run.b.system.tires.map(tire=>tire.value);
+  assert.equal(saved.mineDamage.length,1);assert.ok(saved.mineDamage[0].hits.some(hit=>hit.side==="underbody"));
+  assert.ok(saved.detonatedMines.length===1);
+  run.b.system.speed=0;await command("next");
+  assert.deepEqual(run.b.system.tires.map(tire=>tire.value),tires,"tire damage is not applied again");
+  assert.ok(run.b.system.armor.underbody.value<20,"the underbody damage resumes");
+  assert.deepEqual(saved.mineDamage??[],[]);
+});
+
+test("a contact mine counter that is not removed is reported for the GM and the move completes",async()=>{
+  for(const remove of [async()=>[],async()=>{throw new Error("socket lost");}]) {
+    resetGameplay();
+    const run=await crossing({remove});
+    let report;try{report=await run.move();}finally{run.restore();}
+    assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
+    assert.equal(scene.drawings.length,1);assert.equal(saved.movementStarted,true);
+    assert.ok(run.b.system.armor.underbody.value<20);
+  }
+});
+
+test("a field counter saved before its creation call rejected is found by its deployment id and withdrawn",async()=>{
+  const run=await layer();
+  const create=scene.createEmbeddedDocuments;scene.createEmbeddedDocuments=async(...args)=>{await create(...args);throw new Error("socket lost");};
+  try{await assert.rejects(run.fire(),/counter was not placed \(socket lost\); nothing was spent/);}finally{scene.createEmbeddedDocuments=create;}
+  nothingLeft(run);
+});
+
+test("a passenger cannot set off the mines",async()=>{
+  const {a,drawing}=await laid();
+  const rider=driver("Rider");game.actors.push(rider);a.system.crew.push({actorId:rider.id,role:"passenger"});
+  nextTurn();
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:rider.id}),/Passengers cannot use vehicle weapon controls/);
+  assert.equal(scene.drawings.length,1);
+});
+
+test("mines cannot be set off while movement remains in the phase",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();a.system.speed=40;
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/movement to resolve/);
+  assert.equal(scene.drawings.length,1);assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
+
+test("reinforced remote mines use their own damage",async()=>{
+  const {p,a,drawing}=await laid("remoteImprovedMine");
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.match(report,/set off the reinforced mines field/i);
+  assert.match(report,/Victim car: underbody 2d6\+3 \[3, 3\] = 9/);assert.match(report,/Victim car, tire 1: 1d6-3 \[3\] = 0/);
+});
+
+test("a linked volley of two remote layers lays and registers both fields with one crew action",async()=>{
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"remoteMine"});await command("preset",a,{preset:"dualMine"});
+  const [first,second]=a.items.filter(item=>["remote","dual"].includes(item.system.mineTrigger));
+  await a.createEmbeddedDocuments("Item",[{name:"Layer link",type:"component",system:{kind:"smartLink",location:"equipment",durability:{value:1,max:1},linkMembers:[first.id,second.id],linkAimedWeapon:first.id}}]);
+  const link=a.items.at(-1);
+  await command("start");
+  const update=p.update.bind(p);let writes=0;p.update=async(changes,...rest)=>{if("system.lastFired" in changes)writes++;return update(changes,...rest);};
+  try{await command("attack",a,{tokenUuid:t.uuid,itemId:link.id,person:p.id});}finally{p.update=update;}
+  assert.equal(scene.drawings.length,2);
+  assert.deepEqual(saved.remoteMines.map(entry=>entry.trigger).sort(),["dual","remote"]);
+  assert.equal(writes,1);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});

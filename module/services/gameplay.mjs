@@ -505,6 +505,24 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
 
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
+// Resolves the remaining hits of one saved mine damage plan, in order, each
+// with its own progress key; each resolved hit is removed in a confirmed
+// save. `context` adds the triggering move's control callbacks to a hit.
+async function resolveMineDamage(state,planId,context=()=>({})) {
+  const summaries=[];
+  for(;;) {
+    const plan=(state.mineDamage??[]).find(entry=>entry.id===planId);
+    if(!plan||!plan.hits.length){state.mineDamage=(state.mineDamage??[]).filter(entry=>entry.id!==planId);break;}
+    const hit=plan.hits[0],target=await fromUuid(hit.actorUuid);
+    try{if(target&&!target.system.destroyed)summaries.push(await damageVehicle(target,{...hit,...context(hit)},state,undefined,hit.key));}
+    catch(error){throw new Error(`Mine damage was interrupted (${error.message}); the rest of it resolves at phase end, without applying any part twice.`);}
+    plan.hits=plan.hits.slice(1);
+    if(!plan.hits.length)state.mineDamage=state.mineDamage.filter(entry=>entry.id!==planId);
+    await saveEncounter(state);
+  }
+  return summaries.filter(Boolean);
+}
+
 async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,headingOf=pose=>travelHeadingOf(pose,actor.system.speed),inheritAt=()=>true) {
   const {zone,mine,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
   const checked=zone.data.checked??[];
@@ -515,29 +533,49 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
-  // A detonating mine is recorded as gone off, with its pedestrian burst hits,
-  // in one encounter save before any damage: if that save fails nothing is
-  // applied and the field stays live, and once it lands the field can never
-  // go off again (by contact or remote control) even if its counter remains.
-  let mineBurst=null;
+  // A detonating mine (Classic p. 32) rolls everything first, then one
+  // encounter save records the field as gone off together with its damage
+  // plan and pedestrian burst hits. The plan's hits are then resolved at once
+  // through the keyed hit machinery (each write carries a progress marker), so
+  // an interrupted hit resumes at phase end and never applies twice; if the
+  // save fails, nothing is applied and the field stays live.
   if(detonation) {
-    mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
-    const key=mineFieldKey(token.parent,zone.drawing);
+    const plan=[],key=mineFieldKey(token.parent,zone.drawing),seen=new Set();
+    for(const other of token.parent.tokens) {
+      if(other.actor?.type!=="vehicle"||seen.has(other.actor.uuid))continue;
+      seen.add(other.actor.uuid);
+      const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose,own=other.id===token.id;
+      for(const [index,tire] of other.actor.system.tires.entries()) {
+        if(tire.missing||zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)>1+1e-9)continue;
+        const damage=await roll(effect.tireDamage);
+        summaries.push(`${other.actor.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}; ${Math.min(damage.total,tire.value)} damage`);
+        if(damage.total>0)plan.push({actorUuid:other.actor.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,travelHeading:own?headingOf(at):travelHeadingOf(shape.pose,other.actor.system.speed),mine:true,own});
+      }
+    }
+    if(effect.underbodyDamage!=="0") {
+      const damage=await roll(effect.underbodyDamage);
+      summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`);
+      plan.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,travelHeading:headingOf(at),mine:true,own:true});
+    }
+    const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
+    const planId=`${state.id}:mine:${key}`;
     state.pending.push(...mineBurst.hits);
     state.detonatedMines=[...(state.detonatedMines??[]),key];
-    try{await saveEncounter(state);}
-    catch(error){if(!(readEncounter().detonatedMines??[]).includes(key))throw new Error(`${actor.name}: the mine detonation could not be recorded (${error.message}); no mine damage was applied and the field stays live. The GM reviews it.`);}
+    state.mineDamage=[...(state.mineDamage??[]),{id:planId,hits:plan.map((hit,index)=>({...hit,key:`${planId}:${index}`}))}];
+    const recorded=await confirmedWrite(()=>saveEncounter(state),()=>(readEncounter().detonatedMines??[]).includes(key));
+    if(!recorded.saved)throw new Error(`${actor.name}: the mine detonation could not be recorded${recorded.error?` (${recorded.error.message})`:""}; no mine damage was applied and the field stays live. The GM reviews it.`);
+    summaries.push(...await resolveMineDamage(state,planId,hit=>hit.own?{controlAt:at,control:fieldControl,onLoss,inherit:inheritAt(at)}:{}));
+    summaries.push(...mineBurst.reports);
+    if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
+    // Removing the counter is judged by read-back; a failure never undoes the
+    // detonation or stops the move: the field is recorded as gone off.
+    const removed=await confirmedWrite(()=>token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]),()=>!token.parent.drawings?.get?.(zone.drawing.id));
+    if(removed.error)console.warn("ballistic-asphalt | mine counter removal reported an error",removed.error);
+    summaries.push(removed.saved?"mine field removed":"the mine counter could not be removed; it is recorded as gone off, and the GM removes it");
+    field.consumed=true;return summaries;
   }
   if(effect.tireDamage!=="0") {
-    if(mine&&effect.consumed) {
-      const damaged=new Set();
-      for(const other of token.parent.tokens) {
-        if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
-        damaged.add(other.actor.uuid);
-        const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
-        summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9,...(other.id===token.id?{control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}:{})}));
-      }
-    } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+    summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   }
   if(effect.underbodyDamage!=="0") {
     const damage=await roll(effect.underbodyDamage);
@@ -546,7 +584,6 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    if(mineBurst)summaries.push(...mineBurst.reports);
     await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");field.consumed=true;return summaries;
   }
   contacts[actor.uuid]={kind:zone.data.kind,stamp};
@@ -798,7 +835,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
       const unconfirmed=unconfirmedWrite(actor,tireState(actor,tireIndex,recorded),recorded);
       if(unconfirmed)throw new Error(`${actor.name}: tire ${tireIndex+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     }
-    intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events});
+    intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events,...movementContext(hit)});
   } else {
     // Wheelguards do not stop mines (see docs/rules-sources.md), so a mine hit skips interception.
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key);
@@ -806,10 +843,11 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,key?{key,tire:tireIndex,amount:intercepted.amount,summary:intercepted.summary}:undefined);
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,key?{key,tire:tireIndex,amount:intercepted.amount,summary:intercepted.summary,...movementContext(hit)}:movementContext(hit));
   }
   const replay=recorded;
-  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
+  // Mine tire damage takes only its tire-loss hazards, as for contact mines.
+  const control=hit.wheelDamage&&!hit.mine&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // The fields a tire damage write sets (component-hits.mjs): the struck tire's
@@ -823,10 +861,14 @@ function tireState(actor,index,marker) {
 }
 function tireMarker(actor,tires,index,result,progress) {
   const fields=tire=>({durability:tire.value,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)});
-  return {...progress,
+  const {control,onLoss,inherit,...saved}=progress??{};
+  return {...saved,
     from:{...fields(actor.system.tires[index]),handlingClass:actor.system.handlingClass,...(result.handlingLost?{handling:actor.system.handling}:{})},
     to:{...fields(tires[index]),handlingClass:actor.system.handlingClass+result.classChange,...(result.handlingLost?{handling:-6}:{})}};
 }
+// A mine hit resolved during the move that set it off carries the move's
+// control callbacks (never saved); a resumed or phase-end hit has none.
+const movementContext=hit=>hit.control||hit.onLoss||hit.inherit===false?{control:hit.control,onLoss:hit.onLoss,inherit:hit.inherit!==false}:{};
 async function damageTireIndex(actor, index, hit, state, key) {
   return (await damageTireDetailed(actor, index, hit, state, key)).report;
 }
@@ -1114,6 +1156,8 @@ async function advancePhase(user,payload) {
   await assertMovementComplete(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
+  // Mine damage interrupted during a move resumes first, with its saved keys.
+  for(const plan of [...(state.mineDamage??[])])summaries.push(...await resolveMineDamage(state,plan.id));
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state), target = await fromUuid(hit.actorUuid);
     if(target) {
@@ -2455,13 +2499,25 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   if(validateOnly)return;
   beforeEffect?.();
-  const placed=await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}]);
+  // A unique id for this deployment, saved in the counter's flags.
+  const deployment=`${foundry.utils.randomID()}:${weapon.id}:${phaseKey(state)}`;
+  let placed,createError=null;
+  try{placed=await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{deployment,hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}]);}catch(error){createError=error;}
   // Three steps, each confirmed by read-back, and later failures roll back the
-  // earlier ones: the counter is placed; a remote or dual field is registered
-  // in the encounter (only a registered field can be set off by remote
-  // control, p. 32); then the ammunition and firing action are charged.
-  const drawing=placed?.[0],scene=token.parent;
-  if(!drawing?.id||!scene.drawings?.get?.(drawing.id))throw new Error("The field's counter was not placed; nothing was spent.");
+  // earlier ones: the counter is placed (found by its deployment id, so a
+  // creation that saved and then failed is still found and withdrawn); a
+  // remote or dual field is registered in the encounter (only a registered
+  // field can be set off by remote control, p. 32); then the ammunition and
+  // firing action are charged.
+  const scene=token.parent,onScene=()=>(scene.drawings?.contents??[...(scene.drawings??[])]).find(entry=>entry?.flags?.[ID]?.deployment===deployment)??null;
+  const drawing=onScene();
+  if(createError||!drawing) {
+    if(drawing) {
+      const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!onScene());
+      if(!removed.saved)throw new Error(`The field's counter reported an error${createError?` (${createError.message})`:""} and could not be withdrawn; nothing was spent, and the GM removes the counter.`);
+    }
+    throw new Error(`The field's counter was not placed${createError?` (${createError.message})`:""}; nothing was spent.`);
+  }
   const remote=remoteMineRecord(actor,weapon),key=mineFieldKey(scene,drawing),entry={key,layer:actor.uuid,kind,trigger:remote.trigger};
   const registered=()=>(readEncounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,{key,layer:actor.uuid,kind,trigger:remote.trigger}));
   let isRegistered=false,weaponCharged=false;

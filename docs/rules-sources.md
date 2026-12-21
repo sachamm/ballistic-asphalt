@@ -3164,17 +3164,25 @@ mines off takes the underbody damage, and the counter is removed.
   the deployment (field UUID, layer, kind and trigger). Only a field whose
   drawing matches a recorded deployment can be set off by remote control, so
   hazard flags on a hand-made drawing are not enough. Laying runs three
-  steps, each confirmed by read-back: the counter is placed, a remote or dual
+  steps, each confirmed by read-back: the counter is placed (with a unique
+  deployment id in its flags, so a creation that saved and then failed is
+  found and withdrawn), a remote or dual
   field is registered, then the ammunition and the crew member's firing action
   are charged. If a later step fails, the earlier ones are rolled back (the
   counter removed, the registration and any ammunition charge undone) and
   nothing is spent.
 - **Contact.** Remote-only fields are never set off by crossing them. Dual
-  fields keep the ordinary p. 32 crossing check. A mine set off by contact is
-  recorded as gone off, together with its pedestrian burst hits, in one
-  encounter save before any damage. If that save fails, nothing is applied and
-  the field stays live; once it lands, the field cannot go off again by
-  contact or remote control, even if its counter cannot be removed.
+  fields keep the ordinary p. 32 crossing check. A mine set off by contact
+  rolls all its damage first; one encounter save then records the field as
+  gone off together with a damage plan (its tire and underbody hits) and its
+  pedestrian burst hits. If that save fails, nothing is applied and the field
+  stays live. The plan's hits are then applied at once, during the move, each
+  with its own progress marker (the same keyed machinery as phase-end hits);
+  an interrupted hit, and those after it, resume at phase end and nothing
+  applies twice. Mine tire damage takes only its tire-loss hazards, not the
+  weapon-hit tire hazard. Removing the counter is judged by read-back; if it
+  fails the GM is told and the move continues, and the field can never go off
+  again by contact or remote control.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets a
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
