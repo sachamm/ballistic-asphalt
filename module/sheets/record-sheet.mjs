@@ -42,8 +42,11 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
+// Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
+const concealmentNotice=(item,user)=>itemConcealedFrom(item,user)?RAM_FACE_INSPECTION_NOTICE:weaponConcealedFrom(item,user)?WEAPON_CONCEALMENT_NOTICE:"";
 const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
   [`${path}.max`, "BA.Maximum", "number", 0, 1]
@@ -170,7 +173,7 @@ function recordSheet(Base) {
         },
         editItem(event, target) {
           const item=this.document.items?.get(target.dataset.itemId);
-          if(itemConcealedFrom(item,game.user)){ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);return;}
+          const notice=concealmentNotice(item,game.user);if(notice){ui.notifications?.warn(notice);return;}
           item?.sheet.render({ force: true });
         },
         start: function() {return this._command("start");},
@@ -278,14 +281,16 @@ function recordSheet(Base) {
     };
 
     // A ram face's own record would reveal whether it is a decoy (Classic p. 58),
-    // so it does not render for a viewer who cannot inspect its vehicle. A record
+    // and a vehicle weapon's record would name more than its declared port (p. 55),
+    // so neither renders for a viewer who cannot inspect its vehicle. A record
     // left open when inspection rights are withdrawn closes instead of refreshing.
     // Only an explicit open by someone Foundry would otherwise let view the record
     // explains the refusal; background refreshes and unviewable records stay silent.
     _canRender(options) {
-      if(itemConcealedFrom(this.document,game.user)) {
+      const notice=concealmentNotice(this.document,game.user);
+      if(notice) {
         if(this.rendered)this.close();
-        else if(options?.force&&super._canRender?.(options)!==false)ui.notifications?.warn(RAM_FACE_INSPECTION_NOTICE);
+        else if(options?.force&&super._canRender?.(options)!==false)ui.notifications?.warn(notice);
         return false;
       }
       return super._canRender?.(options);
@@ -1037,14 +1042,15 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
-        automaticGroundProfiles:vehicle?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
+        automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
         weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
-        equipment: document.items?.contents.map(item => {
+        // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.
+        equipment: concealEquipmentRows(document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
           const aimingAid=AIMING_KINDS.includes(item.system.kind);
           const explicitLink=LINK_KINDS.includes(item.system.kind);
@@ -1060,7 +1066,8 @@ function recordSheet(Base) {
             aimingPeople:aimingAid?(document.system.crew??[]).filter(member=>crewPosition(member)).map(person=>({value:person.actorId,label:`${game.actors.get(person.actorId)?.name??"Missing crew"} · ${person.role}`,selected:person.actorId===(item.system.kind==="aimingComputer"||item.system.kind==="vehicleComputer"?member?.actorId:item.system.assignedCrew)})):[],
             aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.assignedWeapon})):[],
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
-        }) ?? [],
+        }) ?? [],document.items?.contents??[],{inspector}),
+        weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
@@ -1131,10 +1138,11 @@ export class BallisticItemSheet extends recordSheet(ItemSheetV2) {}
 
 // Losing inspection rights (a vehicle ownership change, including one inherited
 // by unlinked token Actors, or losing the GM role) does not refresh open Item
-// records, so close every open ram face record the viewer may no longer inspect.
+// records, so close every open ram face or vehicle weapon record the viewer may
+// no longer inspect.
 export function closeConcealedRecords(user=game.user,apps=foundry.applications.instances?.values?.()??[]) {
   let closed=0;
-  for(const app of apps)if(app instanceof BallisticItemSheet&&app.rendered&&itemConcealedFrom(app.document,user)){app.close();closed++;}
+  for(const app of apps)if(app instanceof BallisticItemSheet&&app.rendered&&concealmentNotice(app.document,user)){app.close();closed++;}
   return closed;
 }
 export const inspectionRightsChanged={

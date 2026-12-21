@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {equipmentInspector,LINK_KINDS,AIMING_KINDS} from "../module/rules/equipment.mjs";
+import {declaredWeaponPorts,weaponDeclaration} from "../module/rules/weapon-declaration.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "../module/sheets/weapon-concealment.mjs";
+
+class BaseSheet {
+  constructor(){this.rendered=false;this.isEditable=false;this.events=[];}
+  _canRender(){this.events.push("base");return undefined;}
+  async close(){this.rendered=false;this.events.push("closed");return this;}
+}
+globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object)}};
+const warnings=[];
+globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
+// Foundry's LIMITED and OBSERVER viewers both fall short of OWNER.
+const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false},limited={id:"limited",isGM:false};
+globalThis.game={i18n:{localize:key=>key},user:observer};
+const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords}=await import("../module/sheets/record-sheet.mjs");
+
+const LEVELS={limited:1,observer:2};
+const vehicle=(items=[])=>{
+  const actor={documentName:"Actor",type:"vehicle",testUserPermission:(user,level)=>level==="OWNER"?Boolean(user?.isGM||user?.id==="owner"):Boolean(user?.isGM||user?.id==="owner"||LEVELS[user?.id]>=(level==="OBSERVER"?2:1))};
+  actor.items=new Map(items.map(item=>[item.id,Object.assign(item,{documentName:"Item",parent:actor})]));
+  actor.items[Symbol.iterator]=actor.items.values;
+  actor.items.contents=items;
+  return actor;
+};
+const record=(id,type,key,name,extra={})=>{const made={id,name,type,system:{...structuredClone(PRESETS[key].system),...extra},opened:0};made.sheet={render(){made.opened++;}};return made;};
+const weapon=(id,key,name,extra)=>record(id,"weapon",key,name,extra);
+const component=(id,key,name,extra)=>record(id,"component",key,name,extra);
+// The sheet's own row shape, reduced to the fields concealment inspects.
+// Link and aiming rows carry the weapon names the sheet would put in them.
+const row=item=>{const explicitLink=LINK_KINDS.includes(item.system.kind),aimingAid=AIMING_KINDS.includes(item.system.kind);return {id:item.id,name:item.name,weapon:item.type==="weapon",weaponDisplayName:item.type==="weapon"?item.name:undefined,explicitLink,aimingAid,
+  ...(explicitLink?{linkSummary:"Machine gun, Secret rocket",hasLinkControls:true,linkAimChoices:[{label:"Machine gun · front"}],linkChoices:[{label:"Machine gun"}],linkAimNotes:["Aiming Machine gun together is unavailable"],linkIssue:"Machine gun is missing",weaponLink:true}:{}),
+  ...(aimingAid?{aimingWeapons:[{label:"Machine gun · front"}],aimingNeedsWeapon:true,aimingSummary:"Assigned: Ace, front"}:{})};};
+const rowsFor=items=>items.map(row);
+const visibleText=rows=>JSON.stringify(rows);
+
+test("only the vehicle's owner or the GM sees its exact weapons",()=>{
+  const actor=vehicle([weapon("gun","gun","Machine gun")]);
+  assert.equal(equipmentInspector(actor,owner),true);
+  assert.equal(equipmentInspector(actor,gm),true);
+  assert.equal(equipmentInspector(actor,observer),false);
+  assert.equal(equipmentInspector(actor,limited),false);
+  for(const user of [observer,limited])assert.equal(weaponConcealedFrom(actor.items.get("gun"),user),true);
+  for(const user of [owner,gm])assert.equal(weaponConcealedFrom(actor.items.get("gun"),user),false);
+});
+
+test("an owner's or GM's equipment rows are unchanged",()=>{
+  const actor=vehicle([weapon("gun","gun","Machine gun"),component("link","weaponLink","Link")]);
+  const rows=rowsFor(actor.items.contents);
+  assert.equal(concealEquipmentRows(rows,actor.items.contents,{inspector:true}),rows);
+  assert.equal(weaponsConcealed(actor.items.contents,{inspector:true}),false);
+});
+
+// Classic p. 55: other players are told only each weapon's port class and location.
+test("an outside viewer sees no weapon row and no weapon name in other rows",()=>{
+  const items=[weapon("gun","gun","Machine gun"),weapon("rocket","rocket","Secret rocket",{mount:"rear"}),weapon("packed","laser","Spare laser",{location:"cargo"}),
+    component("link","weaponLink","Fire link",{linkMembers:["gun","rocket","packed","ext","gone"]}),component("computer","singleComputer","Targeting computer"),component("ext","extinguisher","Extinguisher")];
+  const actor=vehicle(items);
+  const rows=concealEquipmentRows(rowsFor(items),items);
+  assert.deepEqual(rows.map(entry=>entry.id),["link","computer","ext"]);
+  const shown=visibleText(rows);
+  for(const secret of ["Machine gun","Secret rocket","Spare laser"])assert(!shown.includes(secret),secret);
+  const link=rows.find(entry=>entry.id==="link");
+  // Linked weapons appear as their declared ports; a packed weapon declares none.
+  assert.equal(link.linkSummary,"small-bore projectile, front, rocket, rear, Undeclared weapon, Extinguisher, Missing installed item");
+  assert.deepEqual([link.hasLinkControls,link.linkAimChoices,link.linkChoices,link.linkAimNotes,link.linkIssue,link.weaponLink],[false,[],[],[],"",false]);
+  const computer=rows.find(entry=>entry.id==="computer");
+  assert.deepEqual([computer.aimingWeapons,computer.aimingNeedsWeapon,computer.aimingSummary],[[],false,"Assigned: Ace, front"]);
+  // The extinguisher row is untouched.
+  assert.deepEqual(rows.find(entry=>entry.id==="ext"),row(actor.items.get("ext")));
+  assert.equal(weaponsConcealed(items),true);
+  assert.equal(weaponsConcealed([component("ext","extinguisher","Extinguisher")]),false);
+});
+
+test("concealment does not change the declared ports themselves",()=>{
+  const items=[weapon("gun","gun","Machine gun"),weapon("pod","rocketPod","Pod"),component("ext","extinguisher","Extinguisher"),weapon("side","gun","Sidecar gun",{onSidecar:true,mount:"right"})];
+  assert.deepEqual(declaredWeaponPorts(items).map(port=>port&&`${port.label}|${port.location}|${port.count}`),["Small-bore projectile|front|1","Rocket|front|1",null,"Small-bore projectile|sidecar right|1"]);
+  assert.deepEqual(weaponDeclaration(items).map(entry=>entry.text),["small-bore projectile, front","small-bore projectile, sidecar right","rocket, front"]);
+});
+
+test("malformed items and rows are concealed without exposing or crashing",()=>{
+  const broken={id:"broken",type:"weapon",name:"Hidden prototype",system:null};
+  const odd={id:"odd",type:"weapon",name:"Odd gun",system:{kind:"projectile",mount:"roof"}};
+  const link={id:"link",type:"component",name:"Link",system:{kind:"link",linkMembers:"broken"}};
+  const items=[broken,odd,link,null,"junk"];
+  assert.deepEqual(declaredWeaponPorts(items).map(port=>port&&port.location),[null,"unrecorded location",null,null,null]);
+  const rows=concealEquipmentRows([{id:"broken",name:"Hidden prototype"},{id:"odd",name:"Odd gun"},{id:"link",name:"Link",explicitLink:true,linkSummary:"Hidden prototype"},null].filter(Boolean),items);
+  assert.deepEqual(rows.map(entry=>entry.id),["link"]);
+  assert.equal(rows[0].linkSummary,"No linked items");
+  assert.deepEqual(concealEquipmentRows(undefined,undefined),[]);
+  assert.equal(weaponsConcealed(undefined),false);
+  assert.throws(()=>declaredWeaponPorts("items"),/installed items/);
+});
+
+test("an outside viewer cannot open a vehicle weapon's record",()=>{
+  const actor=vehicle([weapon("gun","gun","Machine gun"),component("ext","extinguisher","Extinguisher")]);
+  const sheet=new BallisticActorSheet();sheet.document=actor;
+  const editItem=id=>BallisticActorSheet.DEFAULT_OPTIONS.actions.editItem.call(sheet,null,{dataset:{itemId:id}});
+  for(const user of [observer,limited]) {
+    warnings.length=0;game.user=user;
+    editItem("gun");
+    assert.equal(actor.items.get("gun").opened,0);
+    assert.deepEqual(warnings,[WEAPON_CONCEALMENT_NOTICE]);
+  }
+  editItem("ext");
+  assert.equal(actor.items.get("ext").opened,1);
+  for(const user of [owner,gm]){game.user=user;editItem("gun");}
+  assert.equal(actor.items.get("gun").opened,2);
+  game.user=observer;
+});
+
+test("a vehicle weapon's own record does not render for an outside viewer, and closes when rights are lost",()=>{
+  const actor=vehicle([weapon("gun","gun","Machine gun")]);
+  const sheet=new BallisticItemSheet();sheet.document=actor.items.get("gun");
+  warnings.length=0;game.user=observer;
+  assert.equal(sheet._canRender({force:true}),false);
+  assert.deepEqual(warnings,[WEAPON_CONCEALMENT_NOTICE]);
+  assert.doesNotMatch(warnings[0],/machine|gun/i);
+  sheet.rendered=true;sheet.events.length=0;
+  assert.equal(sheet._canRender({}),false);
+  assert.deepEqual(sheet.events,["closed"]);
+  game.user=gm;sheet.events.length=0;
+  assert.equal(sheet._canRender({force:true}),undefined);
+  // A personal weapon carried by a driver is not a vehicle weapon.
+  const person={documentName:"Actor",type:"driver",testUserPermission:()=>false};
+  assert.equal(weaponConcealedFrom({...weapon("pistol","gun","Pistol"),documentName:"Item",parent:person},observer),false);
+  const open=new BallisticItemSheet();open.document=actor.items.get("gun");open.rendered=true;
+  assert.equal(closeConcealedRecords(owner,[open]),0);
+  assert.equal(closeConcealedRecords(limited,[open]),1);
+  game.user=observer;
+});
+
+test("the vehicle sheet routes its equipment rows through concealment and explains it",()=>{
+  const source=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  assert.match(source,/equipment: concealEquipmentRows\(document\.items\?\.contents\.map\(/);
+  assert.match(source,/\}\) \?\? \[\],document\.items\?\.contents\?\?\[\],\{inspector\}\),/);
+  assert.match(source,/automaticGroundProfiles:vehicle&&inspector\?/);
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/\{\{#if weaponsConcealed\}\}<p data-weapons-concealed>Only this vehicle's owner and the GM see its exact weapons\./);
+});
