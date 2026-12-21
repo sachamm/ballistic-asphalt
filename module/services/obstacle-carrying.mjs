@@ -143,14 +143,15 @@ async function writeStoreKeys(changes,label,guard) {
 // once the rest is restored, a TransferStopped reports the conflict. Region
 // removals get the same treatment in completePutDown's remove(). An entry is
 // not put back while another stored copy was picked up from its source or
-// placed Region (twinned), which would duplicate the obstacle. A key a hook
+// placed Region (twinned), which would duplicate the obstacle, nor then an
+// operation of the same write. A key a hook
 // deleted from the failed request counts as submitted. An entry whose carrier
 // now holds another obstacle goes back without a carrier, reported for
 // adoptCarriedObstacle.
 async function rollBack(what,changes,before,error=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
   const twin=key=>twinned(key,before[key]?.from,before[key]?.placing);
-  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&(key in error.submitted?holds(key,error.submitted[key]):!rawStore()[key]))&&!twin(key);
+  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&(key in error.submitted?holds(key,error.submitted[key]):!rawStore()[key]))&&!twin(key)&&!(key.startsWith(OPERATION)&&Object.keys(changes).some(twin));
   const conflict=Object.keys(changes).some(twin)?`another character picked up this obstacle's Region during the ${what}`:`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
   const orphan=key=>Boolean(before[key]?.carrier)&&holdsOther(before[key].carrier,key),orphans=keys.filter(orphan);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,orphans.includes(key)?{...before[key],carrier:""}:before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(key=>own(key)&&orphan(key)===orphans.includes(key))?null:conflict));
@@ -509,9 +510,11 @@ function adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,failure})
   const again=done=>offered?`, so give the obstacle to this character again to ${done}`:`; it can't be given again because ${blocked()}, so the GM must check this character's record`;
   if(stored?.carrier===actor.uuid&&!conflict)
     return new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back${why(storeError)}, so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy could not be put back${why(storeError)}, so the adoption stands and only the character's record is missing${offered?": give the obstacle to this character again to restore it (no Region is placed)":again("")}.`);
-  const left=conflict?`; the stored copy was left as it is, because ${storeError.reason}`:"";
+  const left=conflict?`; ${stoppedNote(storeError,"the stored copy was left as it is")}`:"";
   if(JSON.stringify(stored??null)===JSON.stringify(entry)&&names)return new Error(`${head}; the character's record still names the obstacle${mirrorError}${again("finish the adoption")}.`);
   if(left)return new Error(`${head}${names?`; the character's record still names the obstacle${mirrorError}`:""}${left}.`);
+  // A stored copy lost, or not put back, is reported, never hidden.
+  if(!stored||storeError)return new Error(`${head}${names?`; the character's record still names the obstacle${mirrorError}`:""}; the stored copy ${stored?"could not be put back":"is gone"}${why(storeError)}, so the GM must check it${stored?"":` and recreate ${entry.name} if it should still exist`}.`);
   return failure;
 }
 
@@ -615,7 +618,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   // A failed save is reported with what the GM must fix by hand.
   const otherId=Object.values(carriedStore()).find(copy=>copy?.carrier===actor.uuid&&copy.id!==record.id)?.id;
   if(failed)note+=` Saving ${record.name} (${record.id}) again failed (${failed.message.replace(/\.$/,"")}); ${other&&rawStore()[record.id]?.carrier===actor.uuid?`${record.id} and ${otherId} are both stored for this character, so the GM must edit the stored record to remove one carrier`:"the GM must check it and recreate the obstacle if it should still exist"}.`;
-  else if(lostRecord||resaved)note+=resaved==="orphan"?` This character now holds another obstacle, so ${record.name} was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle.`:resaved?` The GM's record of ${record.name} was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it.`:` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it${rawStore()[record.id]||!unplaced()?"":" and recreate the obstacle if it should still exist"}.`;
+  else if(lostRecord||resaved)note+=resaved==="orphan"?` This character now holds another obstacle, so ${record.name} was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle.${actor.system.carriedObstacle?.id===record.id?` The character's record still names it; repair the record with adoptCarriedObstacle for ${otherId}.`:""}`:resaved?` The GM's record of ${record.name} was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it.`:` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it${rawStore()[record.id]||!unplaced()?"":" and recreate the obstacle if it should still exist"}.`;
   // The departed carrier's pending operation ends only while the takeover
   // still holds; a carrier back meanwhile keeps it, and the GM is told.
   if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",transferred));}catch(error){note+=error instanceof TransferStopped&&resume&&!carrierGone(resume)?` The character it was reserved for exists again, so that character's pending action was kept; the GM must check which character carries ${record.name}.`:lostRecord?"":" The former carrier's pending action is cleared when the next encounter starts.";}
