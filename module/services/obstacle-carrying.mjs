@@ -123,7 +123,8 @@ export function obstacleCorrections(actor,scene) {
   const list=[];
   for(const entry of Object.values(carriedStore())) {
     const sourceExists=Boolean(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region));
-    const mine=entry.carrier===actor.uuid||entry.id===mirrored,gone=carrierGone(entry);
+    // A mirrored id reaches another carrier's entry only once that carrier is gone.
+    const gone=carrierGone(entry),mine=entry.carrier===actor.uuid||entry.id===mirrored&&gone;
     if(sourceExists&&(mine||gone&&entry.from.scene===scene?.id))list.push({entryId:entry.id,name:entry.name,mode:"cancel"});
     else if(!sourceExists&&gone&&!holds&&!placedRegions(entry.id,globalThis.game?.scenes?.contents??[scene].filter(Boolean)).length)list.push({entryId:entry.id,name:entry.name,mode:"adopt"});
   }
@@ -312,7 +313,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // orphaned copy, whose carrier is then rebound to this character.
   // The GM can also take over an orphaned reservation found by its source
   // Region, when the recreated carrier has no record of it.
-  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
+  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&candidate.from.scene===correctionScene(actor)?.id&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
   const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:orphanReservation;
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
@@ -339,7 +340,9 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // Recovering an orphaned copy (a GM correction) and finishing an
   // interrupted pick-up complete at once.
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
-  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed) {
+  // A put-down whose Region was already placed is reconciled at once.
+  const placedBefore=kind==="putDown"&&entry&&placedRegions(entry.id,game.scenes?.contents??[token.parent]).length>0;
+  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
     const report=await (kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry));
     // A GM release also ends any pending obstacle operation.
     if(gmRelease&&obstacleOperation(actor))await writeOperation(actor,null);
@@ -349,11 +352,17 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // Saved uncommitted first, and committed only once the character's mirror
   // and pace are saved, so a command that fails can never run later.
   await writeOperation(actor,{...operation,committed:false});
+  const previous={operation:structuredClone(actor.system.personalOperation??{}),pace:actor.system.pedestrian?.pace};
   try{
     await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");
     await writeOperation(actor,{...operation,committed:true});
   }catch(error){
     try{await writeOperation(actor,null);}catch{/* An uncommitted record is discarded when next checked. */}
+    // Put the character back as it was if the mirror of this failed operation saved.
+    if(JSON.stringify(actor.system.personalOperation??{})===JSON.stringify(operation)) {
+      try{await confirmedUpdate(actor,{"system.personalOperation":replace(previous.operation),...(previous.pace?{"system.pedestrian.pace":previous.pace}:{})},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(previous.operation),"The character's previous action");}
+      catch{/* The mirror has no committed GM record and is cleared at the next phase. */}
+    }
     throw error;
   }
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;

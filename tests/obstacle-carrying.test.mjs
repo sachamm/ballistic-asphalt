@@ -782,3 +782,30 @@ test("the GM gives an orphaned carried obstacle to a recreated carrier with no r
   assert.match(await command("putDownObstacle",copy),/put down Crate/);
   assert.equal(scene.regions.length,1);
 });
+
+test("pre-review follow-ups: failed commits restore the character, forged mirrors reach nothing, placed put-downs reconcile at once",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  // The mirror saves but committing the GM record fails.
+  const set=game.settings.set;let writes=0;
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  game.settings.set=set;
+  assert.deepEqual(p.system.personalOperation,{},"the character's previous (empty) action is restored");assert.equal(obstacleOperation(p),null);
+  // Another live character copying p's mirrored id sees no correction for it.
+  await command("end");await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const twin=driver("Twin");twin.system.pedestrian={pace:"stationary"};twin.system.carriedObstacle={...p.system.carriedObstacle};game.actors.push(twin);
+  Object.assign(token(twin,100,100,0),{width:0.25,height:0.25});
+  assert.deepEqual(obstacleCorrections(twin,scene),[]);
+  await assert.rejects(command("cancelObstaclePickUp",twin,{entryId:carriedEntry(p).id}),/No interrupted pick-up/);
+  assert.ok(carriedEntry(p));
+  // A put-down that placed its Region but kept the copy reconciles at once,
+  // even in an encounter, instead of taking another turn.
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")throw new Error("disconnected");return set(...args);};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p),/must remove one copy/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  assert.match(await command("putDownObstacle",p),/already put down/);
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.filter(region=>region.name!=="Twin").length,1);
+});
