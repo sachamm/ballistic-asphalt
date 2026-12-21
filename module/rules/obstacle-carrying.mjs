@@ -283,6 +283,8 @@ export function obstacleRegionData(source) {
   const clean=shape.type==="rectangle"
     ?{type:"rectangle",x:shape.x,y:shape.y,width:shape.width,height:shape.height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}
     :{type:"polygon",points:[...shape.points],gridBased:false,hole:false};
+  // An outline that crosses or touches itself could never be put down again.
+  if(!simplePolygon(shapeOutline(clean)))throw new RangeError("Obstacle outlines must not cross or touch themselves.");
   interiorPoint(shapeOutline(clean));
   const data={name:typeof source.name==="string"&&source.name.trim()?source.name:"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
   if(typeof source.color==="string"&&/^#[0-9a-f]{6}$/i.test(source.color))data.color=source.color;
