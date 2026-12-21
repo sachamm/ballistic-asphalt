@@ -151,7 +151,7 @@ test("scaling refuses a shape that would collapse",()=>{
   // A thin neck of a concave outline collapses onto itself when scaled down.
   const hourglass={type:"polygon",points:[0,0,10,0,10,4,6,4,6,6,10,6,10,10,0,10,0,6,4,6,4,4,0,4]};
   assert.doesNotThrow(()=>shapesCenteredAt([hourglass],{x:50,y:50},1));
-  assert.throws(()=>shapesCenteredAt([hourglass],{x:50,y:50},0.2),/collapse/);
+  assert.throws(()=>shapesCenteredAt([hourglass],{x:50,y:50},0.2),/collapse|too small/);
   assert.equal(simplePolygon([{x:0,y:0},{x:4,y:0},{x:0,y:4},{x:4,y:4}]),false,"a bow-tie crosses itself");
   assert.equal(simplePolygon([{x:0,y:0},{x:4,y:0},{x:4,y:4}]),true);
 });
@@ -185,4 +185,41 @@ test("invalid terrain, extra shape settings and lossy scaling are refused",()=>{
   for(const factor of [0.5,0.75])assert.throws(()=>shapesCenteredAt([rect(0,0,1,10)],{x:50,y:50},factor),/too small to place/);
   // Rounding that would leave the drop point outside the outline is refused.
   assert.throws(()=>shapesCenteredAt([{type:"polygon",points:[0,0,2,0,6,6]}],{x:100,y:100},0.5),/can't be placed over the carrier's square/);
+});
+
+test("polygons scaled under a pixel, drop points on an edge and inherited key names are refused",()=>{
+  // A half-pixel-wide polygon would round up to double its tabletop width.
+  assert.throws(()=>shapesCenteredAt([{type:"polygon",points:[0,0,1,0,1,40,0,40]}],{x:112.5,y:112.5},0.5),/too small to place/);
+  assert.doesNotThrow(()=>shapesCenteredAt([{type:"polygon",points:[0,0,4,0,4,40,0,40]}],{x:112.5,y:112.5},0.5));
+  // The drop point must be strictly inside, for rectangles and polygons alike.
+  assert.throws(()=>shapesCenteredAt([rect(0,0,1,10)],{x:100,y:100}),/over the carrier's square/);
+  assert.deepEqual(shapesCenteredAt([rect(0,0,2,10)],{x:100,y:100}),[rect(99,95,2,10)]);
+  assert.throws(()=>shapesCenteredAt([{type:"polygon",points:[0,0,1,0,1,10,0,10]}],{x:100,y:100}),/over the carrier's square/);
+  // Allowlist membership ignores inherited property names.
+  assert.match(carriedRegionLoss(obstacle({constructor:{}})),/Region settings \("constructor"\) that carrying can't keep/);
+  assert.match(carriedRegionLoss({...JSON.parse('{"__proto__":{"x":1}}'),...obstacle()}),/Region settings \("__proto__"\)/);
+  const parsed=JSON.parse(`{"__proto__":{"x":1},"name":"Crate"}`);
+  assert.match(carriedRegionLoss(Object.assign(parsed,{shapes:[rect(125,100,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}})),/"__proto__"/);
+});
+
+test("polygon size, omitted display settings, nested inherited names and exact one-pixel edges",()=>{
+  // A polygon may not grow or shrink beyond a pixel, whatever each point's tolerance.
+  const want=[{type:"polygon",points:[10,0,13,0,13,10,10,10],gridBased:false,hole:false}];
+  for(const anyPosition of [false,true]) {
+    assert.equal(shapesEquivalent([{...want[0],points:[9,0,14,0,14,10,9,10]}],want,{anyPosition}),false,"wider");
+    assert.equal(shapesEquivalent([{...want[0],points:[11,0,12,0,12,10,11,10]}],want,{anyPosition}),false,"narrower");
+    assert.equal(shapesEquivalent([{...want[0],points:[10,0,14,0,14,10,10,10]}],want,{anyPosition}),true,"within a pixel");
+  }
+  // A copy that omits locking or visibility can't gain them on placement.
+  const expected=obstacleRegionData(obstacle());
+  for(const placed of [true,false]) {
+    assert.equal(placedConfigMatches({...structuredClone(expected),locked:true},expected,{placed}),false);
+    assert.equal(placedConfigMatches({...structuredClone(expected),visibility:2},expected,{placed}),false);
+    assert.equal(placedConfigMatches({...structuredClone(expected),locked:false,visibility:0},expected,{placed}),true);
+  }
+  // Nested allowlists ignore inherited names too.
+  assert.equal(shapesEquivalent([{...rect(0,0,10,10),constructor:"x"}],[rect(0,0,10,10)]),false);
+  assert.equal(sameSettings({enabled:true,toString:"x"},{enabled:true}),false);
+  // An edge of exactly one scaled pixel passes wherever the shape sat.
+  for(const x of [0,2])assert.doesNotThrow(()=>shapesCenteredAt([{type:"polygon",points:[x,0,x+3,0,x+3,30,x,30]}],{x:100.5,y:100.5},1/3));
 });
