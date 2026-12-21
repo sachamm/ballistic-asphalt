@@ -203,15 +203,19 @@ too.
   under a counter, word the cap and compute the per-turn loss.
 - `planVehicleMove` refuses a maneuver over D3 if any pose of its path
   overlaps a water Region. It reads the terrain Regions in the movement scene
-  read set (added in PR #147), so the preview refuses it too. A speed change
+  read set (added in PR #147), so the preview refuses it too. For a
+  bootlegger or T-stop, the later stages are checked before it starts, along
+  the path the continuation will take: the bootlegger's second stage, or the
+  T-stop's whole slide of speed/20 inches. A speed change
   refuses braking over D3 while the vehicle's counter is in water. Outside a
   move command, that counter is the token actor's own token or the vehicle's
-  single linked counter (preferring the viewed scene). Unlinked copies are
+  single linked counter in any scene (the viewed scene first). Unlinked copies are
   ignored, and two linked counters are refused as ambiguous.
 - `settleWaterDeceleration` (`module/services/terrain-regions.mjs`) runs in
   the end-of-turn vehicle pass, after the existing engine-out and crash
   slowdowns. It takes one snapshot (speed, suspension and counter pose),
-  compares it before the write and reads the saved speed back. A failure
+  compares it before the write and reads the saved speed back. A counter or
+  suspension changed during the write is flagged for the GM. A failure
   becomes a GM note, and the turn still ends.
 - The vehicle sheet shows the first sentence of the service's refusal while the
   counter is in water, linked to the maneuver select and the speed button.

@@ -38,7 +38,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // modifiers are modifications, so they are left out of that difficulty.
   const base=special?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
-    const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,path,geometry);
+    // A special maneuver's later stages are checked now, along the path its
+    // continuation will take (as continueSpecial previews it): a bootlegger's
+    // second stage, or a T-stop's whole slide of speed/20 inches.
+    const later=special?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,distance:Math.max(Number.EPSILON,Math.abs(speed)/20)})):[];
+    const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,[...path,...later],geometry);
     if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
   }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
