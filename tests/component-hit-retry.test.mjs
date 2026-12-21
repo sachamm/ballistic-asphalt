@@ -1176,13 +1176,14 @@ test("a tire write a hook skips while reordering the tires is read back on the s
   assert.equal(b.system.tires.find(tire=>tire.corner===corner).value,9);assert.equal(saved.pending.length,1);
 });
 
-test("a keyed tire write a hook saves but reorders is reported on the tire's new slot",async()=>{
-  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});queue(tireHit(b));
+for(const struck of [0,1])test(`a keyed tire write a hook saves but reorders is reported on the tire's new slot (tire ${struck+1})`,async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});queue({...tireHit(b),tire:struck});
   const original=b.update.bind(b);let armed=true;
   b.update=async update=>{if(armed&&"system.tires" in update){armed=false;return original({...update,"system.tires":[...update["system.tires"]].reverse()});}return original(update);};
   const report=await command("next");
-  assert.match(report,/Target car: tire 2 took \d+ damage/);assert.doesNotMatch(report,/tire 1 took/);
-  assert.equal(b.system.tires[1].label,"Tire 1");assert.ok(b.system.tires[1].value<9);assert.equal(saved.pending.length,0);
+  const now=1-struck;
+  assert.match(report,new RegExp(`Target car: tire ${now+1} took \\d+ damage`));assert.doesNotMatch(report,new RegExp(`tire ${struck+1} took`));
+  assert.equal(b.system.tires[now].label,`Tire ${struck+1}`);assert.ok(b.system.tires[now].value<9);assert.equal(saved.pending.length,0);
 });
 
 test("a tire damage record whose target record is missing is malformed, so it is not applied to another tire",async()=>{
