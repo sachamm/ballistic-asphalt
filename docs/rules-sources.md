@@ -1826,21 +1826,18 @@ that do not add up to it, an injury larger than what penetrated, or a face
 other than the hit's (or, for the far face, its opposite), is malformed. One
 check, run on the plan before it saves and on every retry, also recomputes each
 face's change with the armor rules (Classic pp. 41, 48–49): the near face must
-lose exactly what the share of the hit's damage its recorded door state sends
-to the armor takes, with the recorded absorption (the plan keeps whether the
-door was open and its roll; a collision never passes a door, and a planned
-record's door must match the unchanged vehicle's), and the far face what some
-damage up to the penetrating total takes, only when some penetrated. Struck
-items lose no more durability, together, than penetrated (an airfoil's impact
-damage aside). The same check allows
+lose exactly what the share of the damage its recorded door (open with its
+roll, or closed; never for a collision; for a planned record, the vehicle's
+door) sends to it takes, with the recorded absorption, and the far face what
+some damage up to the penetrating total takes. Items lose no more DP in all
+than penetrated (an airfoil's impact damage aside, bounded by the faces'
+damage), and a rocket pod 2 rockets per DP. The same check allows
 only the steps a record's status can have: none while planned, only the item
 write while applied, any once written. The fire effect carries the
 hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review. The plan keeps a digest of the fire
-effects; if the hit's effect is missing on retry but the effects changed (one
-saved without its key, say), the hit stops for the GM rather than adding
-another. A keyed tire hit first saves the struck tire's identity: its corner, its
+expiry stops the hit for GM review, as does a missing one when the fire
+effects changed since the plan (one saved without its key, say). A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums and DP (but its
 own). Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
@@ -1904,10 +1901,9 @@ acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
 acknowledgment; a note lost without one is saved again. The acknowledgment is
 consumed in the save that releases the hold, so it never releases a later
-one. A hold is saved only while its hit is still the queue head of the same
-encounter, and replaces the hit's stop note. A held hit whose target is gone
-stops for the GM to discard it, never settling on its own; a target lookup
-that fails stops the hit with its note, and the GM can still discard it. If even
+one; each hold has its own note id. A hold is saved only while its hit is still the queue head of the same
+encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
+stops for the GM to discard it; so does a failed target lookup. If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change

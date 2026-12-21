@@ -203,15 +203,15 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
   try{await withdraw();return;}
   catch(withdrawError) {
     const text=`${actor.name}: hit ${key} was refused after its ${what} was saved, and that mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-    const id=recordId(actor,key,"conflict");
+    // Each hold has its own note id.
+    const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID();
     try {
       await mutateEncounter(draft=>{
         // Only while this hit is still this encounter's queue head.
         if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
         draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
-        noteForGM(draft,`conflict:${key}`,text,key);
-        if(Array.isArray(draft.holdAcks))draft.holdAcks=draft.holdAcks.filter(entry=>entry!==`conflict:${key}`);
-        draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key}}};
+        noteForGM(draft,`conflict:${key}:${hold}`,text,key);
+        draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
       });
       if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
       error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
@@ -227,8 +227,8 @@ export async function holdConflictedHit(state,actor,key) {
   const id=recordId(actor,key,"conflict"),raw=records(state,actor)[id];
   if(raw===undefined)return;
   // Checked in full, so an incomplete entry never clears the hit's records.
-  if(!plain(raw)||Object.keys(raw).some(field=>!["actor","key","part","status","marker","attempt"].includes(field))||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict"||raw.status!=="written"||!plain(raw.marker)||Object.keys(raw.marker).length!==1||raw.marker.key!==key)throw malformedRecord(actor);
-  const noteId=`conflict:${key}`,note=(state.reconcile??[]).find(entry=>entry?.id===noteId);
+  if(!plain(raw)||Object.keys(raw).some(field=>!["actor","key","part","status","marker","attempt"].includes(field))||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict"||raw.status!=="written"||!plain(raw.marker)||Object.keys(raw.marker).length!==2||raw.marker.key!==key||!isText(raw.marker.hold))throw malformedRecord(actor);
+  const noteId=`conflict:${key}:${raw.marker.hold}`,note=(state.reconcile??[]).find(entry=>entry?.id===noteId);
   if(note)throw Object.assign(new Error(`${note.text}. Nothing was applied.`),{held:true});
   // Released only by the GM's recorded acknowledgment; a note lost without one
   // is saved again and the hit stays held.
