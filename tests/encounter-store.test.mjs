@@ -217,14 +217,17 @@ test("a stale save is refused once the encounter it read has ended or moved to a
   }
 });
 
-test("an edit made to a snapshot while its save waits is kept and saved by the next save",async()=>{
-  const state=readEncounter(),set=game.settings.set;let release;const gate=new Promise(resolve=>{release=resolve;});
-  game.settings.set=async(...args)=>{await gate;return set(...args);};
+test("an edit made to a snapshot while its write is in progress is kept and saved by the next save",async()=>{
+  const state=readEncounter(),set=game.settings.set,written=[];let release,entered;
+  const gate=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{entered=resolve;});
+  game.settings.set=async(scope,key,value,options)=>{written.push(value.pending.map(hit=>hit.actorUuid));entered();await gate;return set(scope,key,value,options);};
   state.pending.push({actorUuid:"A",amount:1});
   const first=saveEncounter(state);
+  await started;// the first write has begun
   state.pending.push({actorUuid:"B",amount:2});
   const second=saveEncounter(state);
   release();await first;await second;game.settings.set=set;
+  assert.deepEqual(written,[["A"],["A","B"]]);
   assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A","B"]);
   assert.deepEqual(state.pending.map(hit=>hit.actorUuid),["A","B"]);
 });
@@ -234,4 +237,47 @@ test("adding a field set to null is not mistaken for leaving it missing",async()
   other.turn=(other.turn??1)+0;other.nightCombat=true;await saveEncounter(other);
   stale.special=null;await saveEncounter(stale);
   assert.equal(live().special,null);assert.ok("special" in live());
+});
+
+test("a phase change or ending saved from a stale snapshot is refused",async()=>{
+  await mutateEncounter(state=>{state.id="e1";state.active=true;state.turn=1;state.phase=1;state.pending=[];});
+  for(const move of [state=>{state.phase=2;},state=>{state.active=false;}]) {
+    const advancing=readEncounter(),other=readEncounter();
+    other.pending.push({actorUuid:"A",amount:1});await saveEncounter(other);
+    move(advancing);
+    await assert.rejects(saveEncounter(advancing),/another save landed before this phase change, ending or new encounter/);
+    assert.equal(live().phase,1);assert.equal(live().active,true);
+    await mutateEncounter(state=>{state.pending=[];});
+  }
+});
+
+test("a snapshot whose edits cannot be carried onto its save is retired, so nothing is duplicated",async()=>{
+  await mutateEncounter(state=>{state.pending=[];state.grenades=[{id:"g1",countdown:3}];});
+  const stale=readEncounter(),other=readEncounter();
+  other.grenades[0].countdown=2;await saveEncounter(other);
+  const set=game.settings.set;let entered;const started=new Promise(resolve=>{entered=resolve;});let release;const gate=new Promise(resolve=>{release=resolve;});
+  game.settings.set=async(...args)=>{entered();await gate;return set(...args);};
+  stale.pending.push({actorUuid:"A",amount:1});
+  const saving=saveEncounter(stale);
+  await started;stale.grenades[0].countdown=1;// conflicts with the other save's 2
+  release();await saving;game.settings.set=set;
+  assert.equal(live().pending.length,1);
+  await assert.rejects(saveEncounter(stale),/no longer known/);
+  assert.equal(live().pending.length,1,"the hit is not added twice");
+});
+
+test("a write that persists and then reports an error counts as saved; an uncertain one retires the snapshot",async()=>{
+  const state=readEncounter(),set=game.settings.set;let calls=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++calls===1)throw new Error("Socket closed.");};
+  state.pending.push({actorUuid:"A",amount:1});
+  const first=saveEncounter(state),second=saveEncounter(state);
+  await first;await second;game.settings.set=set;
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+  // A write whose outcome cannot be confirmed retires the snapshot.
+  game.settings.set=async()=>{};
+  state.pending.push({actorUuid:"B",amount:2});
+  await assert.rejects(saveEncounter(state),error=>error.code==="encounter-unconfirmed");
+  game.settings.set=set;
+  await assert.rejects(saveEncounter(state),/no longer known/);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
 });

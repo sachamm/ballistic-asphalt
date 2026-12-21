@@ -134,8 +134,11 @@ export function mutateEncounter(change,{options={}}={}) {
     // may have awaited, and only another client could have saved meanwhile.
     if(!activeGM())throw new Error(NOT_ACTIVE);
     if(writeIdOf(stored())!==current.writeId)throw new EncounterConflict("","another client saved the encounter");
-    await game.settings.set(ID,KEY,next,options);
-    if(json(stored())!==json(next))throw Object.assign(new Error("The encounter save could not be confirmed; refresh and check the encounter before continuing."),{code:"encounter-unconfirmed"});
+    // A write that persisted and then reported an error still counts; any
+    // other failure after the write started leaves its outcome uncertain.
+    try{await game.settings.set(ID,KEY,next,options);}
+    catch(error){if(json(stored())!==json(next))throw Object.assign(error,{writeAttempted:true});}
+    if(json(stored())!==json(next))throw Object.assign(new Error("The encounter save could not be confirmed; refresh and check the encounter before continuing."),{code:"encounter-unconfirmed",writeAttempted:true});
     remember(next);
     return copy(next);
   });
@@ -163,21 +166,34 @@ export function saveEncounter(state,options) {
   pendingSaves.set(state,run);
   return run;
 }
+// A snapshot whose last save may or may not have landed, or whose edits could
+// not be carried onto what was saved, is no longer a safe base: its next save
+// is refused instead of replaying or duplicating what it holds.
+const retire=state=>{state.writeId=`retired-${newWriteId()}`;};
 async function saveSnapshot(state,options) {
   // What is saved is the snapshot as it stands when its turn comes; the
   // caller may keep editing it while the write is in progress.
   const submitted=copy(state),base=snapshots.get(submitted?.writeId);
-  const saved=await mutateEncounter(fresh=>{
-    if(fresh.writeId===submitted.writeId)return copy(submitted);
-    if(base===undefined)throw new EncounterConflict("","the state this action read is no longer known");
-    const from=strip(JSON.parse(base)),now=strip(fresh),ours=strip(copy(submitted));
-    if(epoch(from)!==epoch(now))throw new EncounterConflict("","the encounter this action read has moved to another phase, ended or been replaced");
-    return merge(from,now,ours);
-  },{options});
+  let saved;
+  try {
+    saved=await mutateEncounter(fresh=>{
+      if(fresh.writeId===submitted.writeId)return copy(submitted);
+      if(base===undefined)throw new EncounterConflict("","the state this action read is no longer known");
+      const from=strip(JSON.parse(base)),now=strip(fresh),ours=strip(copy(submitted));
+      if(epoch(from)!==epoch(now))throw new EncounterConflict("","the encounter this action read has moved to another phase, ended or been replaced");
+      // Moving to another phase, ending or replacing the encounter must be
+      // decided against the latest state, not merged over saves it never saw.
+      if(epoch(ours)!==epoch(from))throw new EncounterConflict("","another save landed before this phase change, ending or new encounter");
+      return merge(from,now,ours);
+    },{options});
+  } catch(error) {
+    if(error.writeAttempted)retire(state);
+    throw error;
+  }
   // Bring the snapshot up to date, keeping any edit made to it during the save.
   let current;
   try{current=merge(strip(submitted),strip(saved),strip(copy(state)));}
-  catch{return saved;}// The edits stay on the old base; the next save merges them.
+  catch{retire(state);return saved;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,current,{revision:saved.revision,writeId:saved.writeId});
   return saved;

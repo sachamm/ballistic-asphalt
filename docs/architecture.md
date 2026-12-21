@@ -164,13 +164,18 @@ the setting directly.
   - a snapshot read before the encounter moved to another turn or phase,
     ended, or was replaced (a different `id`) is refused, since its action was
     decided against a state that no longer holds;
+  - a phase change, ending or new encounter saved from a stale snapshot is
+    refused: it must be decided against the latest state;
   - a missing value and an explicit `null` are different values;
   - if both saves changed the same value differently, the save is refused with
     an `EncounterConflict` and nothing is written.
 
   A successful save updates the snapshot in place, keeping any edit made to it
   while the save was in progress, so the command can keep using and saving it.
-  Saves of one snapshot run in order. A new encounter (`start`) is based on the write it
+  Saves of one snapshot run in order. A write that persisted and then reported
+  an error counts as saved. A snapshot whose last write has an uncertain
+  outcome, or whose later edits could not be carried onto its save, is retired:
+  its next save is refused rather than replaying or duplicating what it holds. A new encounter (`start`) is based on the write it
   replaces.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
