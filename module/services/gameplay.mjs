@@ -1851,27 +1851,36 @@ async function collideFixedObstacle(actor,payload,state,user) {
   const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
   // One guard for every write. The fingerprint covers every input the outcome
-  // depends on, in four parts: the token (identity, vehicle, pose, size,
-  // elevation), the Region (identity, terrain, shape, elevation), the speed,
-  // and the rest of the vehicle (system data and items). Before each write all
+  // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
+  // level), the Region (identity, terrain, shape, elevation), the scene (grid
+  // scale, level membership), the speed, the handling state (handling and
+  // turn state) and the rest of the vehicle (system data and items). Before each write all
   // parts must match what this command last saw. Each write names the parts it
   // changes; every other part must be identical after it, and the Region
-  // terrain and final speed must be exactly what was written. Only the
-  // damage, handling and control effects on the vehicle part are taken as
-  // written, since their result is not known in advance.
+  // terrain and final speed must be exactly what was written. Handling refreshes
+  // and the control roll may change only the handling part; only vehicle damage
+  // may change armor and items, since its result is not known in advance.
+  // Canonical JSON (sorted keys) so a saved key order never reads as a change.
+  const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
+  const HANDLING_FIELDS=["handling","handlingClass","equipmentHandling","activeSuspension","turnState"];
   const fingerprint=()=>{
     try {
       const token=scene.tokens.get(source.id),region=scene.regions.get(obstacle.id),pose=token?.toObject?.(true),area=region?.toObject?.(true);
-      const {speed:current,...vehicle}=actor.toObject().system;
+      const {speed:current,...system}=actor.toObject().system;
+      const handling=Object.fromEntries(HANDLING_FIELDS.map(name=>[name,system[name]??null]));
+      for(const name of HANDLING_FIELDS)delete system[name];
       return {
-        token:JSON.stringify([token===source,token?.actor?.uuid,pose&&[pose.x,pose.y,pose.rotation,pose.elevation,pose.width,pose.height]]),
-        region:JSON.stringify([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
-        speed:JSON.stringify(current),
-        vehicle:JSON.stringify([vehicle,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])])
+        token:canonical([token===source,token?.actor?.uuid,pose&&[pose.x,pose.y,pose.rotation,pose.elevation,pose.width,pose.height,pose.level??null]]),
+        region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
+        // Contact and eligibility also depend on the grid scale and level membership.
+        scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
+        speed:canonical(current),
+        handling:canonical(handling),
+        vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])])
       };
     } catch {return null;}
   };
-  const PARTS=["token","region","speed","vehicle"];
+  const PARTS=["token","region","scene","speed","handling","vehicle"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
@@ -1908,7 +1917,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
     if(!sameParts(now,expected,owns)||Object.entries(exact).some(([part,value])=>now[part]!==value))throw new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
     expected=now;
   };
-  const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return JSON.stringify([identity,terrain,shapes,elevation]);};
+  const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return canonical([identity,terrain,shapes,elevation]);};
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);
@@ -1928,16 +1937,17 @@ async function collideFixedObstacle(actor,payload,state,user) {
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
-    await commit("handling was refreshed",["vehicle"],()=>refreshHandlingEquipment(actor));
-    await commit("vehicle damage was applied",["vehicle"],()=>damageVehicle(actor,hit,state,prepared));
+    await commit("handling was refreshed",["handling"],()=>refreshHandlingEquipment(actor));
+    // Damage is the one write whose effect on armor and items is not known in advance.
+    await commit("vehicle damage was applied",["vehicle","handling"],()=>damageVehicle(actor,hit,state,prepared));
     // The control roll is made at the original speed (p. 20); the guard keeps it.
-    await commit("the control roll",["vehicle"],()=>applyControl(actor,result.hazard,2,state,shape.pose.rotation));
+    await commit("the control roll",["handling"],()=>applyControl(actor,result.hazard,2,state,shape.pose.rotation));
     // A sideswipe keeps its speed and writes nothing.
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],async()=>{
       await actor.update({"system.speed":finalSpeed});
       if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
-    },{speed:JSON.stringify(finalSpeed)});
-    await commit("handling was refreshed after the speed change",["vehicle"],()=>refreshHandlingEquipment(actor));
+    },{speed:canonical(finalSpeed)});
+    await commit("handling was refreshed after the speed change",["handling"],()=>refreshHandlingEquipment(actor));
   } catch(error) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, final speed ${finalSpeed} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;

@@ -405,3 +405,37 @@ test("only unusable obstacles: the command gives the sheet's availability text",
   tree.source.shapes=[rect(160,480,30,20),rect(160,300,30,20)];
   await assert.rejects(collide({type:"head-on",obstacleDm:"1",regionId:""}),{message:UNSUPPORTED_OBSTACLES});
 });
+
+test("a terrain flag saved with its keys in another order resolves normally",async()=>{
+  const {tree,collide}=await setup({dp:40});
+  tree.source.flags["ballistic-asphalt"].terrain={dp:40,kind:"fixedObstacle"};
+  assert.match(await collide({type:"head-on",obstacleDm:"1"}),/Car, head-on with Tree:/);
+  assert.ok(dpOf(tree)<40);
+});
+
+for(const [label,edit]of [["armor",car=>{car.system.armor.left.value-=1;}],["equipment",car=>{car.items.push({id:"late",system:{kind:"bumperSpikes",mount:"rear",location:"equipment",durability:{value:1,max:1}}});}]])
+  for(const [step,key,pattern]of [["the first handling refresh","system.equipmentHandling",/changed while handling was refreshed; nothing more was written/],["the control roll","system.handling",/changed while (the control roll|handling was refreshed); nothing more was written/]])
+    test(`an outside ${label} edit during ${step} is caught`,async()=>{
+      const {car,collide}=await setup({dp:40});
+      car.system.equipmentHandling=5;// forces the handling refresh to write
+      const update=car.update.bind(car);let done=false,armorWritten=false;
+      car.update=async data=>{const result=await update(data);if(Object.keys(data).some(k=>k.startsWith("system.armor")))armorWritten=true;if(!done&&key in data&&(step==="the control roll"?armorWritten:true)){done=true;edit(car);}return result;};
+      await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),pattern);
+      assert.ok(done);
+      if(step==="the first handling refresh")assert.equal(armorWritten,false,"no vehicle damage after the conflict");
+      assert.equal(car.system.speed,40,"no final speed");
+    });
+
+for(const [label,change]of [["the grid scale",()=>{scene.grid.size=200;}],["the Region's level membership",(tree)=>{tree.includedInLevel=()=>false;}]])
+  test(`a change to ${label} while the dice roll is refused before any effect`,async()=>{
+    const {car,tree,collide}=await setup({dp:40}),armor=JSON.stringify(car.system.armor);
+    const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();change(tree);return this;}};
+    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+    finally{globalThis.Roll=Previous;scene.grid.size=100;}
+    assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),40);assert.equal(saved.collisionContacts,undefined);
+  });
+
+test("obstacles with the same name and DP get the Region id in their labels",()=>{
+  const tree=id=>({id,name:"Tree",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:20}});
+  assert.deepEqual(fixedObstacleChoices([tree("a1"),tree("b2"),{...tree("c3"),name:"Oak"}]).options.map(option=>option.label),["Tree (20 DP) · a1","Tree (20 DP) · b2","Oak (20 DP)"]);
+});

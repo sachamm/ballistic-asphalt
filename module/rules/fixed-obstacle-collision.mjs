@@ -42,6 +42,9 @@ export function fixedObstacleChoices(sources) {
     else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
+  // Same name and DP would be indistinguishable: add the Region id to those labels.
+  const counts = options.reduce((map, option) => map.set(option.label, (map.get(option.label) ?? 0) + 1), new Map());
+  for (const option of options) if (counts.get(option.label) > 1) option.label = `${option.label} · ${option.value}`;
   return { options, unsupported, tagged: tagged.length > 0, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene and level.` : NO_FIXED_OBSTACLE };
 }
 
