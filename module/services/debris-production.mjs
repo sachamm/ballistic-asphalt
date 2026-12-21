@@ -71,8 +71,8 @@ async function produceDebrisDetailed(state,{counter,tokenPose,participants,scene
     next[actor.uuid]={...now,sceneId:found.token?.parent?.id??null};
     if(!before)continue;
     const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
+    if(!result.kind){if(placed)summaries.push(placed.others?`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, but its damage this phase (${taken.phaseDamage}) no longer produces one; remove them all by hand`:staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
     if(placed?.others)summaries.push(`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, which should have one; keep one and remove the others by hand`);
-    if(!result.kind){if(placed)summaries.push(staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
     const outcome=await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose});
     if(typeof outcome==="string"){summaries.push(outcome);continue;}
     placements.push({index:summaries.length,...outcome.check});
@@ -130,7 +130,7 @@ export function phaseDebrisStatus(state) {
   return {status:"baseline" in ledger?"use":"fireDone",ledger};
 }
 
-const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found`;
+const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. At the end of phase 5, end-of-turn fire is then rolled and applied again too: if it was already applied, undo the repeated fire damage by hand`;
 
 /** Throws the GM note when the record is damaged; otherwise returns the status. */
 export function assertPhaseDebrisUsable(state) {
@@ -146,7 +146,9 @@ export function assertPhaseDebrisUsable(state) {
  * are refused until the phase is advanced.
  */
 export function phaseEndInProgress(state) {
-  return ["use","fireDone"].includes(phaseDebrisStatus(state).status);
+  // A damaged record stops the advance, so it stops play too until the GM
+  // discards it.
+  return ["use","fireDone","damaged"].includes(phaseDebrisStatus(state).status);
 }
 
 /**
@@ -188,7 +190,7 @@ export async function discardPhaseDebris(state) {
   try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
   try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(marker);}catch(caught){error??=caught;}
   if(!confirmed)throw new Error(`The debris record could not be discarded (${readFailure(error)}); try again.`);
-  return "Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.";
+  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?" End-of-turn fire is rolled and applied again too; if it was already applied, undo the repeated fire damage by hand.":""}`;
 }
 
 // A replayed report checks each Region it says is in place; one missing or

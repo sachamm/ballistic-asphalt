@@ -1303,7 +1303,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   // While a saved phase-end step waits on the advance, the old phase is over:
   // play now could change what that step recorded.
-  if(current.active&&phaseEndInProgress(current))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way.");
+  if(current.active&&phaseEndInProgress(current))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
   const actor=await fromUuid(actorUuid);
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);

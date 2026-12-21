@@ -424,9 +424,11 @@ and the service `module/services/debris-production.mjs`:
   button shown only then), and the next advance works the debris out again.
   A repeated report checks that each Region it says is in place (by the id
   it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
-  steps before the debris (end-of-turn fire included) are not resumable, so
-  a retry rolls them again, and damage they deal on the retry counts toward
-  the next phase (resumable phase ends are #149/#164's scope). The records
+  other steps before the debris (and the fire step when its own save fails,
+  or when a damaged record holding it is discarded) are not resumable, so a
+  retry runs them again, and damage they deal on the retry counts toward the
+  next phase (resumable phase ends are #149/#164's scope). A damaged record
+  also refuses actor commands until it is discarded. The records
   hold the same values as the vehicles' own data, which every client
   already receives. (The encounter itself can't take a separate save
   before the advance, because the store refuses a phase change made over a

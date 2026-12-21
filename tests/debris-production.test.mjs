@@ -712,6 +712,46 @@ test("after a failed advance, the old phase cannot be played until the phase is 
   await command("damage",a,{side:"front",amount:1});
 });
 
+test("an unreadable record after a failed advance refuses play too, and changes nothing",async()=>{
+  const {a,b,fire}=await duel();
+  await fire("4d6");
+  const restore=failAdvance();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  const before=JSON.stringify([a.system,b.system,saved]);
+  const get=game.settings.get;
+  game.settings.get=function(...args){if(args[1]==="phaseDebris")throw new Error("storage fault");return get.apply(this,args);};
+  try{
+    await assert.rejects(command("damage",b,{side:"front",amount:5}),/Finish advancing the phase first/);
+    await assert.rejects(fire("4d6"),/Finish advancing the phase first/);
+  }finally{game.settings.get=get;}
+  assert.equal(JSON.stringify([a.system,b.system,saved]),before);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed in front of it/);
+});
+
+test("discarding a damaged phase-5 record warns that the fire will be applied again",async()=>{
+  const {b}=await duel();
+  for(let phase=1;phase<5;phase++)await command("next");
+  await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:5`,fire:{summaries:[]},digest:"forged"});
+  await assert.rejects(command("next"),/At the end of phase 5, end-of-turn fire is then rolled and applied again too/);
+  assert.match(await command("discardPhaseDebris"),/End-of-turn fire is rolled and applied again too; if it was already applied, undo the repeated fire damage by hand/);
+  assert.equal(b.system.destroyed,false);
+});
+
+test("several Regions recording a counter no longer due are all to be removed",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost debris record/);
+  game.settings.set=set;
+  const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
+  await b.update({"system.armor.front.value":20});
+  const report=await command("next");
+  assert.match(report,/2 Regions record B's counter for this phase end, but its damage this phase \(0\) no longer produces one; remove them all by hand/);
+  assert.doesNotMatch(report,/keep one/);
+});
+
 test("several Regions recording the same counter are reported, not silently ignored",async()=>{
   const {fire}=await duel();
   await fire("4d6");
