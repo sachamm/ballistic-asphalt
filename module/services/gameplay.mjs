@@ -2008,10 +2008,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
         region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
         // Contact and eligibility also depend on the grid scale and level membership.
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
-        // Road hazards set the control roll's difficulty: every Drawing with a
-        // hazard flag, by its id, placement, shape and flag. Other Drawings
-        // (annotations) do not count.
-        road:canonical([...(scene.drawings?.contents??scene.drawings??[])].flatMap(drawing=>{const data=drawing?.toObject?.(true)??drawing,hazard=data?.flags?.[ID]?.hazard;return hazard?[[data.id??drawing.id??null,data.x??null,data.y??null,data.rotation??null,data.shape??null,data.elevation??null,hazard]]:[];})),
+        // Road hazards add to the control roll's difficulty only through oil or
+        // burning oil under the counter (applyControl): those zones, by id and
+        // kind, read as applyControl reads them. Hazards elsewhere do not count.
+        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state).filter(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
         speed:canonical(current),
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
@@ -2146,7 +2146,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // pair replaced it, null when absent, or undefined when unreadable.
   const savedStatus=()=>{try{const record=readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key);return !record?null:record.operation===watch.id?record.status:"foreign";}catch{return undefined;}};
   const liveEncounter=()=>{try{return canonical(game.settings.get(ID,"encounter")??null);}catch{return null;}};
-  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied",foreign:"the saved record for this pair belongs to another resolution and was left as it is"}[savedStatus()]??"its record is missing or unreadable, so repeating the command would not be refused; do not repeat it");
+  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied",foreign:"the saved record for this pair belongs to another resolution and was left as it is"}[savedStatus()]??(savedStatus()===null?"its record is missing, so repeating the command would not be refused; do not repeat it":"the saved collision records cannot be read, so repeating the command would not be refused; repair or remove the malformed contact record before resolving anything else, and do not repeat this collision"));
   // Withdraws this resolution's record from the live encounter, keeping
   // anything else in it, including another resolution's record for the pair.
   // Another writer's encounter save that overlaps one of these saves may have

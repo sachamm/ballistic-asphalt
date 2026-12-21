@@ -736,7 +736,23 @@ test("an interrupted collision whose record someone removed says a repeat would 
   const {car,collide}=await setup({dp:40});
   const update=car.update.bind(car);let done=false;
   car.update=async(data,options)=>{const result=await update(data,options);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;saved.collisionContacts=[];}return result;};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/may be partly applied, and its record is missing or unreadable, so repeating the command would not be refused; do not repeat it/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/may be partly applied, and its record is missing, so repeating the command would not be refused; do not repeat it/);
+});
+
+test("an interrupted collision whose saved records became unreadable asks the GM to repair them first",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async(data,options)=>{const result=await update(data,options);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;saved.collisionContacts=[{key:"broken"}];}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/may be partly applied, and the saved collision records cannot be read, so repeating the command would not be refused; repair or remove the malformed contact record before resolving anything else, and do not repeat this collision/);
+});
+
+test("oil added far from the counter during the control roll does not interrupt the collision",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const Previous=globalThis.Roll;let placed=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&!placed){placed=true;roadDrawing({x:1500,y:1500,rotation:0,shape:{width:150,height:200},flags:{"ballistic-asphalt":{hazard:{kind:"oil"}}}});}return this;}};
+  car.system.handling=0;
+  try{await collide({type:"head-on",obstacleDm:"1"});}finally{globalThis.Roll=Previous;}
+  assert.ok(placed,"the control die was rolled");assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
 
 test("removing a destroyed obstacle's tag through a Foundry-style unsetFlag is the collision's own write",async()=>{
