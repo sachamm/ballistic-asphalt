@@ -1800,6 +1800,9 @@ test("a Region change refreshes the sheets of characters on its scene and of its
   // With the copy consumed, a character whose record still names it is refreshed when its placed Region goes.
   await game.settings.set("ballistic-asphalt","carriedObstacles",{});q.system.carriedObstacle={id:"x",name:"Crate"};
   assert.deepEqual(fire("deleteRegion",marked,{},{}),["Elsewhere"]);
+  // And when an edit removes its marker, whose earlier value the hook no longer has.
+  delete marked.source.flags["ballistic-asphalt"].placedFrom;
+  assert.deepEqual(fire("updateRegion",marked,{flags:{"ballistic-asphalt":{"-=placedFrom":null}}},{}),["Elsewhere"]);
 });
 
 test("a counter's movement or selection refreshes only its character's sheet, so another sheet keeps its selection and drafts",()=>{
@@ -2142,6 +2145,8 @@ test("a retry is only of a reservation on the counter's own scene, even with a t
   await saveStore({[id]:{...store[id],from:{...store[id].from,scene:"elsewhere"}}});copy.system.carriedObstacle={id,name:"Crate"};
   const before=structuredClone(carriedStore());
   await assert.rejects(pickingUp(copy,obstacle),/interrupted pick-up is of an obstacle on another scene/);
+  // Named before a sheet choice from another scene, which choosing again can't fix.
+  await assert.rejects(command("pickUpObstacle",copy,{regionId:obstacle.id,sceneId:"elsewhere"}),/interrupted pick-up is of an obstacle on another scene/);
   storeIs(before);regionCount(1);assert.equal(other.regions.length,1);
 });
 

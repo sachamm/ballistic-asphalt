@@ -343,8 +343,10 @@ export function registerGameplay() {
     // A flag edit includes removing the whole namespace ("-=" key).
     const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
     // A character whose record still names a consumed copy finds its recovery
-    // through this placed Region, on whichever scene it is.
-    const mirrored=marker?everyone().filter(actor=>actor?.system?.carriedObstacle?.id===marker):[];
+    // through this placed Region, on whichever scene it is. A flag edit may
+    // have removed or replaced an earlier marker, which is no longer known:
+    // then every character naming a copy no longer stored is refreshed too.
+    const mirrored=everyone().filter(actor=>{const id=actor?.system?.carriedObstacle?.id;return Boolean(id)&&(id===marker||flagged&&!store.some(entry=>entry?.id===id));});
     if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
   };

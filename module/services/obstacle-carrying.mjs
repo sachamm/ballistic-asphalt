@@ -889,8 +889,9 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // A retry is of the reservation on this counter's own scene only.
   // A choice made from the sheet names its scene: a stale one, sent after the
   // counter changed scene, is refused rather than meeting a same-id Region.
-  if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
+  // An interrupted pick-up on another scene is named first: choosing again can't fix it.
   if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error("This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.");
+  if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
     // A departed carrier's stored copy is resolved only by a GM correction.
