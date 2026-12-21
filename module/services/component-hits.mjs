@@ -186,10 +186,14 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
 // A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
 // among that corner's tires (same), and their labels, maximums and DP (but its own).
 export const tireSpec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
+export const lossFlags=tire=>[Boolean(tire?.wheelLost),Boolean(tire?.missing)];
 export function tireTarget(actor,index,key) {
   const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
-  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),same};
+  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),flags:lossFlags(actor.system.tires[index]),same};
 }
+// A keyed tire hit's saved target, and its text as tire and guard records name it.
+export const savedTarget=(state,actor,key)=>recordMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText),flags:value=>Array.isArray(value)&&value.length===2&&value.every(flag=>typeof flag==="boolean")},raw=>raw.nth<raw.tires.length);
+export const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires]);
 // A hit's target identity (gameplay.mjs struckTire), saved before any plan.
 export const recordHitTarget=(state,actor,key,{same:_,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
