@@ -801,7 +801,11 @@ function recordSheet(Base) {
     }
     // The assigned driver is a separate Actor. Its health and effects feed the
     // movement explanations, so re-render when an update changes them.
-    _assignedDriver() {return game.actors?.get(this.document?.system?.crew?.find(member=>member.role==="driver")?.actorId)??null;}
+    // Malformed crew data yields no driver; the service reports it when a command is sent.
+    _assignedDriver() {
+      try{const crew=this.document?.system?.crew,member=Array.isArray(crew)?crew.find(entry=>entry?.role==="driver"):undefined;return member?.actorId?game.actors?.get(member.actorId)??null:null;}
+      catch{return null;}
+    }
     _movementAvailabilityView(state=encounter()) {
       const document=this.document;
       const view=document?.documentName==="Actor"&&document.type==="vehicle"&&this._rulesSupported!==false&&state?.active&&state.participants?.includes(document.uuid)?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:this._assignedDriver(),state}):{};

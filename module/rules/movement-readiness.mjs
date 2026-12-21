@@ -53,6 +53,16 @@ function driverAtControls({vehicle,driver,vehicleUuid,state}) {
   return {available:person.system.health?.value>=2,busy:Boolean(person.system.boarding?.encounter)};
 }
 
+// The next phase with scheduled movement at the current speed, after this one.
+// Phase schedules repeat each turn, so a later phase may fall in the next turn.
+export function nextMovementPhase(speed,phase) {
+  const schedule=movementSchedule(speed);
+  for(let next=phase+1;next<=schedule.length;next++)if(schedule[next-1]>0)return {phase:next,nextTurn:false};
+  const first=schedule.findIndex(allowance=>allowance>0);
+  return first<0?null:{phase:first+1,nextTurn:true};
+}
+const nextMovementText=(speed,phase)=>{const next=nextMovementPhase(speed,phase);return next?`At its current speed it next moves in phase ${next.phase}${next.nextTurn?" of the next turn":""}.`:"";};
+
 const destroyed=vehicle=>vehicle.destroyed?blocker("This vehicle is destroyed."):null;
 
 // Returns null when no vehicle-, driver- or phase-level rule blocks a speed
@@ -91,7 +101,10 @@ export function vehicleMoveBlocker({vehicle,state}) {
   if(local.crash&&!(local.crash.notBefore>phaseStamp(state)))return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",CRASH_REMEDY);
   const allowance=movementSchedule(vehicle.speed)[state.phase-1];
   try{consumeMovement({allowance,spent:local.spent,maneuvered:local.maneuvered},{distance:0.25,kind:"straight",speed:vehicle.speed});}
-  catch(error){return blocker(error.message,allowance===0?"This vehicle has no movement this phase at its current speed. Change speed before movement starts, or wait for a phase with movement.":"This vehicle has used its movement for this phase. It can move again next phase.");}
+  catch(error){
+    if(vehicle.speed===0)return blocker(error.message,"A stopped vehicle has no movement. Change speed before movement starts to move this phase.");
+    return blocker(error.message,[allowance===0?"This vehicle has no movement scheduled this phase.":"This vehicle has used its movement for this phase.",nextMovementText(vehicle.speed,state.phase)].join(" "));
+  }
   return null;
 }
 
@@ -110,7 +123,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};
   const ordinary=attempt(1,"bend");
   if(!ordinary||!attempt(0.25,"pivot"))return null;
-  if(/one maneuver/.test(ordinary))return blocker(ordinary,"Move straight now. Another maneuver is possible next phase.");
+  if(/one maneuver/.test(ordinary))return blocker(ordinary,"Move straight now. Another maneuver is possible in a later phase with enough movement.");
   return blocker(ordinary,"A maneuver needs a full one-inch move from this phase's whole inches. Move straight now, or maneuver in a later phase.");
 }
 

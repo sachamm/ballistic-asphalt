@@ -42,3 +42,20 @@ test("item and non-vehicle sheets do not bind the driver refresh",()=>{
   const sheet=new BallisticActorSheet();sheet.document=driver("Walker");sheet._bindMovementAvailability();
   assert.equal(bound,0);assert.deepEqual(sheet._movementAvailabilityView(),{});
 });
+
+test("malformed crew data yields no driver without throwing during render or a driver update",async()=>{
+  resetGameplay();
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  await car.createEmbeddedDocuments("Item",[{name:"Power unit",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+  token(car,0,400,0);canvas.scene=scene;await command("start");
+  const registered=[];let renders=0;globalThis.Hooks={on:(event,callback)=>{registered.push(callback);return registered.length;},off:()=>{}};
+  const sheet=new BallisticActorSheet();sheet.document=car;sheet.render=()=>{renders++;};sheet._bindMovementAvailability();
+  for(const crew of [null,undefined,{role:"driver",actorId:pilot.id},[null],[undefined,{role:"driver"}],[{role:"driver",actorId:null}]]) {
+    car.system.crew=crew;
+    assert.equal(sheet._assignedDriver(),null,JSON.stringify(crew));
+    assert.doesNotThrow(()=>sheet._movementAvailabilityView());
+    await assert.doesNotReject(async()=>{for(const callback of registered)callback(pilot,{});await Promise.resolve();});
+  }
+  car.system.crew=[null,{role:"driver",actorId:pilot.id}];
+  assert.equal(sheet._assignedDriver(),pilot,"a valid driver after a null entry is still found");
+});
