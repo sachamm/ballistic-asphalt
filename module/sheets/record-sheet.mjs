@@ -18,6 +18,7 @@ import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
+import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -413,6 +414,35 @@ function recordSheet(Base) {
       if(help.textContent!==text)help.textContent=text;
       help.hidden=!text;
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
+    }
+    // GM encounter controls: the phase advance depends on every participant,
+    // whose records can change without rendering this sheet, so the panel
+    // re-checks every sentence when one of its controls gains focus or the
+    // pointer. Sentences sit below the buttons, so showing or hiding one never
+    // moves a button under the pointer. View-only; the commands stay enabled
+    // and the services stay authoritative.
+    _gmEncounterSources() {
+      return {actors:game.actors,scenes:game.scenes?.contents??[canvas.scene].filter(Boolean),viewed:canvas.scene??null,resolve:uuid=>foundry.utils.fromUuidSync(uuid)};
+    }
+    _gmEncounterHelp(state=encounter()) {
+      if(this._rulesSupported===false)return {};
+      return gmEncounterHelpContext({sheetId:this.id,user:game.user,state,...this._gmEncounterSources()});
+    }
+    _refreshGmEncounterHelp(action) {
+      const help=this.element?.querySelector(`[data-gm-encounter-unavailable="${action}"]`),button=this.element?.querySelector(`[data-action="${action}"]`);
+      if(!help||!button)return;
+      const text=this._rulesSupported===false?"":gmEncounterControlText(action,{user:game.user,state:encounter(),...this._gmEncounterSources()});
+      if(help.textContent!==text)help.textContent=text;
+      help.hidden=!text;
+      if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
+    }
+    _bindGmEncounterHelp(options) {
+      const actions=[...this.element?.querySelectorAll("[data-gm-encounter-unavailable]")??[]].map(help=>help.dataset.gmEncounterUnavailable);
+      const refresh=()=>{for(const action of actions)this._refreshGmEncounterHelp(action);};
+      for(const action of actions) {
+        const button=this.element.querySelector(`[data-action="${action}"]`);
+        button?.addEventListener("focus",refresh,options);button?.addEventListener("pointerenter",refresh,options);
+      }
     }
     _bindServiceAvailability(options) {
       if(!this.element?.querySelector("[data-service-unavailable]"))return;
@@ -979,6 +1009,7 @@ function recordSheet(Base) {
       this._bindActionControlDrafts(listenerOptions);
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
+      this._bindGmEncounterHelp(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -1194,7 +1225,7 @@ function recordSheet(Base) {
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
-        vehicle, gm:game.user.isGM, active, encounterActive:state.active,initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",
