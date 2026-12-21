@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- During an encounter, explain beside a vehicle's Continue special maneuver,
+  Resolve next crash movement and Waive remaining movement controls why the
+  command would be refused, and link that sentence to the control for screen
+  readers.
 - Hand weapons can target a vehicle's searchlight at −3, numbered as for
   vehicle weapons. A light is a vehicle component other than a tire, so it
   takes damage only from weapons that affect vehicles, or 1 point from a

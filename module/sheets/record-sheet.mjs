@@ -5,6 +5,7 @@ const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback } from "../services/gameplay.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
+import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
 import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
@@ -1168,6 +1169,7 @@ function recordSheet(Base) {
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
+        maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],

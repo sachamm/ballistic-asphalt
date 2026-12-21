@@ -399,6 +399,9 @@ Vehicle Change speed, Commit movement, maneuver and hazard controls now
 [explain refusals in advance](sheet-verification.md#movement-and-hazard-command-explanations)
 that depend only on the vehicle, its driver and the current phase. Movement
 order, typed values and scene contacts are still reported only after sending.
+Continue special maneuver, Resolve next crash movement and Waive remaining
+movement [explain their refusals the same way](sheet-verification.md#pending-movement-command-explanations);
+movement order and scene contacts are still reported only after sending.
 
 [Inert annotation Regions](inert-regions-verification.md) now pass that native
 gate when prepared/stored behavior, attachment and restriction checks agree.
