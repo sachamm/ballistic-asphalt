@@ -198,9 +198,13 @@ this to rubble Regions:
 
 - A step counts as rubble movement when the pedestrian's quarter-inch square
   overlaps a rubble Region's interior at the start, during or at the end of the
-  step. Touching the Region's edge does not count.
+  step. "During" is checked continuously with the terrain detector's swept
+  footprint, so a diagonal step that clips a Region's corner counts. Touching the
+  Region's edge does not count.
 - A rubble step is allowed only in phase 1, and only if the pedestrian has not
-  moved, or finished moving, yet that turn. It is the pedestrian's whole
+  moved, or finished moving, yet that turn. Finishing movement records an
+  explicit marker for the turn, so a crawler that declines in phase 1 (where its
+  schedule gives it nothing) has still given up the square. It is the pedestrian's whole
   movement for the turn, so no open-ground step follows it.
 - The square replaces the pace's phase schedule. Any pace that can move
   (running, sprinting, or crawling while prone) may take it. Standing still,

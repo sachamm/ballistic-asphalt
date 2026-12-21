@@ -42,7 +42,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state))});return `${actor.name}: ${payload.pace}, ${pedestrianSpeed(actor.system)} mph.`;
   }
   if(action==="finishPedestrianMove") {
-    await actor.update({"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.spent":pedestrianAllowance(actor.system,state)});return `${actor.name}: remaining movement declined.`;
+    await actor.update({"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.spent":pedestrianAllowance(actor.system,state),"system.pedestrian.declinedTurn":`${state.id}:${state.turn}`});return `${actor.name}: remaining movement declined.`;
   }
   if(action==="dropProne") {
     if(resting(data))throw new Error("Finish resting before another action.");
@@ -63,14 +63,15 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const movementTurn=`${state.id}:${state.turn}`,sameTurn=data.movementTurn===movementTurn;
   // Classic p. 37: a step that starts in or enters rubble is the pedestrian's
   // one square for the turn, taken in phase 1, in place of the pace schedule.
-  // Movement declined this phase counts as spent.
+  // Movement declined earlier this turn rules the step out, through an explicit
+  // marker, since a crawler can decline in a phase that allots it nothing.
   const sources=terrainRegionSources(token.parent,token),{regions,unsupported}=sceneTerrainRegions(sources,geometry.scale);
-  const rubble=rubbleUnder(regions,path).map(region=>region.name);
+  const rubble=rubbleUnder(regions,[geometry.pose,preview]).map(region=>region.name);
   // A rubble Region whose shape cannot be read is named rather than skipped silently.
   const rubbleIds=new Set(sources.filter(source=>source.terrain?.kind==="rubble").map(source=>source.id));
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   if(rubble.length) {
-    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),canMove:pedestrianCanMove(actor.system,state)});
+    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
   } else if(spent+0.25>allowance+1e-8)throw new Error("No quarter-inch step remains this phase.");
   for(const uuid of state.participants) {

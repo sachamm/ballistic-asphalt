@@ -131,3 +131,36 @@ test("one open-ground square leaves melee available, unlike a rubble square",asy
   const report=await command("meleeAttack",p,{targetUuid:target.uuid});
   assert.match(report,/vs \d+/);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
 });
+
+test("a crawler that declines phase-1 movement cannot then crawl into rubble",async()=>{
+  const {p,t,x0,step}=await walker();
+  await command("dropProne",p);await command("pedestrianPace",p,{pace:"crawl"});
+  // Crawling allots nothing in phase 1, so declining spends nothing there.
+  assert.equal(pedestrianAllowance(p.system,saved),0);
+  await command("finishPedestrianMove",p);
+  assert.equal(p.system.pedestrian.declinedTurn,`${saved.id}:${saved.turn}`);
+  await assert.rejects(step(1),/already moved or finished moving/);
+  assert.equal(t.x,x0);assert.equal(p.system.pedestrian.rubbleTurn,undefined);
+});
+
+// The square's corner path on a diagonal step sweeps past a Region corner
+// between the sampled positions (every 0.05 inch): only positions about
+// 46-48% of the way along overlap it.
+const CLIP={x:0.24,y:-0.005};
+test("rubble clipped at a corner between sampled positions is still entered",()=>{
+  const region={kind:"rubble",name:"corner",points:[CLIP,{x:0.6,y:-0.005},{x:0.6,y:-0.5},{x:0.24,y:-0.5}]};
+  const start={x:0,y:0,rotation:0},end={x:0.25,y:0.25,rotation:0};
+  assert.deepEqual(rubbleUnder([region],[start]),[]);assert.deepEqual(rubbleUnder([region],[end]),[]);
+  assert.deepEqual(rubbleUnder([region],[start,end]),[region]);
+});
+
+test("a diagonal step that clips a rubble corner is a rubble step",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;
+  await command("start");
+  // Square centre in pixels; the Region's top-left corner sits at CLIP from it.
+  const cx=t.x+12.5,cy=t.y+12.5;
+  terrainRegion("Fallen wall",{kind:"rubble"},[rect(cx+CLIP.x*100,cy-50,60,50+CLIP.y*100)]);
+  const report=await command("movePedestrian",p,{dx:1,dy:1});
+  assert.match(report,/through rubble \(Fallen wall\)/);
+  assert.equal(p.system.pedestrian.rubbleTurn,`${saved.id}:${saved.turn}`);
+});
