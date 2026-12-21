@@ -954,6 +954,9 @@ async function startEncounter(user) {
       reflex=check.handlingBonus;reflexCheck={version:1,status:"rolled",encounterId:state.id,driverUuid:driver.uuid,formula:"1d6",dice:[...result.dice],...check,skillModifier:ability.skill,personalPenalty};
       reflexReports.push(`${actor.name}: reflex ${rollReport("1d6",result)}, modifier ${check.modifier}, total ${check.total}, handling bonus ${check.handlingBonus}`);
     }
+    // The reflex roll and the resets above wait on other work, so authority and
+    // the saved encounter are checked again before this encounter's phase key is written.
+    stillStarting();
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck})});
   }
   // The new encounter replaces whatever is saved when its turn in the queue

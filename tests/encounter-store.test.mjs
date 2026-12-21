@@ -449,3 +449,21 @@ test("off-road wear after the start stops when the active GM changes",async()=>{
   finally{game.users=users;game.settings.set=set;}
   assert.equal(live().active,true);
 });
+
+test("encounter setup does not write a vehicle's turn state after the active GM changes during its reflex roll",async()=>{
+  const p=driver("One"),a=vehicle("First",p);game.actors.push(p,a);token(a,400,450,0);canvas.scene=scene;
+  const before=JSON.stringify(a.system.turnState),users=game.users,Previous=globalThis.Roll;let rolled=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(!rolled){rolled=true;game.users={...users,activeGM:{id:"another-gm"}};}return this;}};
+  try{await assert.rejects(command("start"),/The active GM changed while the encounter was being set up/);}
+  finally{game.users=users;globalThis.Roll=Previous;}
+  assert.ok(rolled,"the driver's reflex was rolled");
+  assert.equal(JSON.stringify(a.system.turnState),before);
+  assert.equal(live().active,false);
+});
+
+test("an uncontested save keeps nested objects, so a record held across it can still be edited",async()=>{
+  const state=readEncounter();state.grenades=[{id:"g1",hits:[]}];await saveEncounter(state);
+  const held=state.grenades[0];await saveEncounter(state);
+  held.hits.push({actorUuid:"A"});await saveEncounter(state);
+  assert.deepEqual(readEncounter().grenades[0].hits,[{actorUuid:"A"}]);
+});

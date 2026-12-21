@@ -226,6 +226,9 @@ export function saveEncounter(state,options) {
 function reconcile(state,submitted,saved,rebased) {
   {
     const edited=strip(copy(state));
+    // An uncontested save with no edit made meanwhile keeps the caller's nested
+    // objects, so a record held across the save can still be edited.
+    if(!rebased&&json(edited)===json(strip(submitted))){state.revision=saved.revision;state.writeId=saved.writeId;return copy(saved);}
     if(rebased&&epoch(edited)!==epoch(strip(submitted))){retire(state);return copy(saved);}
     // The same holds for removing an entry without identity: once carried onto
     // the latest write it would skip the stale-removal check.

@@ -167,6 +167,8 @@ aliased `set` function would pass it.
     since it cannot be told apart from an equal entry queued since;
     deleting a keyed record counts as removing the entries in its lists;
   - a collection that was missing or `null` merges as if it were empty;
+  - the order of records already in a list follows the latest save: a stale
+    snapshot can add and change records, but not reorder existing ones;
   - a snapshot read before the encounter moved to another turn or phase,
     ended, or was replaced (a different `id`) is refused, since its action was
     decided against a state that no longer holds;
