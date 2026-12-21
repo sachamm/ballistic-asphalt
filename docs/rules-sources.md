@@ -401,7 +401,17 @@ and the service `module/services/debris-production.mjs`:
   fails, the phase end stops before the grenades without giving the
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
-  debris step again as below. Limit: a record reset to empty by hand is
+  debris step again as below. At the end of phase 5, the end-of-turn fire
+  step is saved the same way before the debris step (its reports, in the
+  same record), so a retry repeats its reports instead of rolling and
+  applying the fire again; if that save fails the phase end stops before the
+  debris (that retry rolls the fire again). Only this step is checkpointed:
+  general resumable phase ends remain #149/#164's scope. While a saved step
+  waits on the advance, every actor command is refused ("Finish advancing
+  the phase first"), so play in the old phase cannot change what was
+  recorded; the GM encounter controls still work. Starting an encounter
+  clears the record. When several Regions record the same counter, the
+  report says so and asks the GM to keep one. Limit: a record reset to empty by hand is
   taken as no record, so the next advance works the debris out again and
   may count damage dealt after the debris step toward this phase; wiping the
   GM-only setting is a deliberate GM action. The record's digest covers its phase mark,

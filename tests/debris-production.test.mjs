@@ -678,6 +678,53 @@ test("a Region whose flags cannot be read makes the earlier-counter check inconc
   assert.match(report,/could not all be checked/);
 });
 
+test("end-of-turn fire is applied once when the debris save fails and the phase end is retried",async()=>{
+  const {b}=await duel();
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const start=JSON.stringify(b.system.armor);
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/lost debris record/);}
+  finally{game.settings.set=set;}
+  const afterFire=JSON.stringify(b.system.armor);
+  assert.notEqual(afterFire,start,"the fire burned the armor");
+  const lost=Object.values(b.system.armor).reduce((sum,side)=>sum+side.value,0);
+  const report=await command("next");
+  assert.equal(JSON.stringify(b.system.armor),afterFire,"the retry does not burn it again");
+  assert.equal(Object.values(b.system.armor).reduce((sum,side)=>sum+side.value,0),lost);
+  assert.equal(saved.turn,2);
+  // The debris counts the one fire: 6 armor points plus component DP.
+  const counted=report.match(/B produced \w+ \((\d+) damage this phase/);
+  assert.ok(!counted||Number(counted[1])<12,report);
+});
+
+test("after a failed advance, the old phase cannot be played until the phase is advanced",async()=>{
+  const {a,weapon,ta,tb,fire}=await duel();
+  await fire("4d6");
+  const restore=failAdvance();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:a.system.crew?.[0]?.actorId,side:"front"}),/Finish advancing the phase first/);
+  await assert.rejects(command("damage",a,{amount:5}),/Finish advancing the phase first/);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed in front of it/);
+  assert.equal(saved.phase,2);
+  await command("damage",a,{side:"front",amount:1});
+});
+
+test("several Regions recording the same counter are reported, not silently ignored",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost debris record/);
+  game.settings.set=set;
+  const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
+  const report=await command("next");
+  assert.match(report,/2 Regions record B's counter for this phase end, which should have one; keep one and remove the others by hand/);
+  assert.match(report,/already placed in front of it/);
+});
+
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;

@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -1099,6 +1099,8 @@ async function startEncounter(user) {
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
+  // No phase end is in progress in a new encounter.
+  await clearPhaseDebris();
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat keeps its latest value.
@@ -1160,7 +1162,11 @@ async function advancePhase(user,payload) {
     // The count advances with the shift, in the same save, so the next hit gets a new key.
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1; await saveEncounter(state);
   }
-  if(state.phase===5) for(const uuid of state.participants) {
+  // End-of-turn fire is applied once per phase end: a retry after the fire
+  // step was saved repeats its reports instead of rolling it again.
+  const fireDone=state.phase===5?endTurnFireDone(state):null,fireFrom=summaries.length;
+  if(fireDone)summaries.push(...fireDone);
+  if(state.phase===5&&!fireDone) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
     if(actor.type==="driver") {
       const token=actor.getActiveTokens(false,true)[0];
@@ -1215,6 +1221,7 @@ async function advancePhase(user,payload) {
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
+  if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
   if(state.phase===5&&(state.detachedSidecars?.length??0)>0) {
     const remainingSidecars=[];
     for(const entry of state.detachedSidecars) {
@@ -1294,6 +1301,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="next") return advancePhase(user,payload);
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
   if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
+  // While a saved phase-end step waits on the advance, the old phase is over:
+  // play now could change what that step recorded.
+  if(current.active&&phaseEndInProgress(current))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way.");
   const actor=await fromUuid(actorUuid);
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);

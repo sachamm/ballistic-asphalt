@@ -71,6 +71,7 @@ async function produceDebrisDetailed(state,{counter,tokenPose,participants,scene
     next[actor.uuid]={...now,sceneId:found.token?.parent?.id??null};
     if(!before)continue;
     const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
+    if(placed?.others)summaries.push(`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, which should have one; keep one and remove the others by hand`);
     if(!result.kind){if(placed)summaries.push(staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
     const outcome=await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose});
     if(typeof outcome==="string"){summaries.push(outcome);continue;}
@@ -89,13 +90,28 @@ const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(val
 // The digest covers the phase mark too, so a record whose mark was changed
 // (to another phase or to nothing) fails its check instead of passing as
 // some other phase's record.
-const recordDigest=({stamp,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,baseline,summaries,placements])}`);
+const recordDigest=({stamp,fire,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,fire,baseline,summaries,placements])}`);
 const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
-const wholeRecord=record=>{try{return typeof record.stamp==="string"&&isPlain(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&Array.isArray(record.placements)&&record.placements.every(isPlain)&&record.digest===recordDigest(record);}catch{return false;}};
+const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
+// A record holds this phase end's end-of-turn fire (phase 5), its debris, or
+// both; each part present must be whole.
+const wholeRecord=record=>{try{
+  const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
+  const debris=["baseline","summaries","placements"].filter(key=>key in record);
+  const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);
+  return typeof record.stamp==="string"&&fireOk&&debrisOk&&record.digest===recordDigest(record);
+}catch{return false;}};
+async function saveLedger(record) {
+  let error=null,confirmed=false;
+  try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
+  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
+  return confirmed?null:readFailure(error);
+}
 
 /**
- * The saved record as it bears on this phase end: `use` (a whole record for
- * it), `fresh` (none for it, or the GM discarded it) or `damaged` (one that
+ * The saved record as it bears on this phase end: `use` (a whole record of
+ * its debris), `fireDone` (a whole record of its end-of-turn fire only),
+ * `fresh` (none for it, or the GM discarded it) or `damaged` (one that
  * cannot be read, or one for this phase end, or of unknown kind, that fails
  * its check). A damaged record stops the phase advance: running the debris
  * step again would count damage dealt after it (a next-phase grenade) against
@@ -110,7 +126,8 @@ export function phaseDebrisStatus(state) {
   // The record is checked before its phase mark is trusted.
   if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:"fresh"}:{status:"damaged",problem:"its check failed"};
   if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
-  return ledger.stamp===stamp?{status:"use",ledger}:{status:"fresh"};
+  if(ledger.stamp!==stamp)return {status:"fresh"};
+  return {status:"baseline" in ledger?"use":"fireDone",ledger};
 }
 
 const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found`;
@@ -120,6 +137,43 @@ export function assertPhaseDebrisUsable(state) {
   const status=phaseDebrisStatus(state);
   if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
   return status;
+}
+
+/**
+ * True while a record of this phase end waits on its advance (the advance
+ * failed after the fire or debris step was saved). Play in the old phase
+ * then could change what that record says happened, so gameplay commands
+ * are refused until the phase is advanced.
+ */
+export function phaseEndInProgress(state) {
+  return ["use","fireDone"].includes(phaseDebrisStatus(state).status);
+}
+
+/**
+ * End-of-turn fire (phase 5) is applied once per phase end: the reports of a
+ * fire step already saved for this phase end, or null when it must run.
+ */
+export function endTurnFireDone(state) {
+  const {status,ledger}=assertPhaseDebrisUsable(state);
+  return ["use","fireDone"].includes(status)&&ledger.fire?[...ledger.fire.summaries]:null;
+}
+
+/**
+ * Saves that this phase end's end-of-turn fire was applied, with its reports,
+ * before the debris step; a retry then skips the fire. If the save fails the
+ * phase end stops here (the retry rolls the fire again).
+ */
+export async function recordEndTurnFire(state,summaries) {
+  const record={stamp:phaseStamp(state),fire:{summaries:[...summaries]}};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`End-of-turn fire was applied, but its record could not be saved (${problem}), so the phase was not advanced. Advancing again rolls the fire again; check the burning vehicles first.`);
+}
+
+/** Clears the record when an encounter starts (confirmed; throws if not). */
+export async function clearPhaseDebris() {
+  const problem=await saveLedger({});
+  if(problem)throw new Error(`The previous encounter's debris record could not be cleared (${problem}); try starting the encounter again.`);
 }
 
 /**
@@ -171,18 +225,16 @@ export async function phaseEndDebris(state,options) {
     return replayed(ledger);
   }
   const {summaries,placements}=await produceDebrisDetailed(state,options);
-  const record={stamp,baseline:state.damageBaseline,summaries:[...summaries],placements};
+  // The fire step's record is kept, so a retry skips the fire as well.
+  const record={stamp,...(status==="fireDone"?{fire:ledger.fire}:{}),baseline:state.damageBaseline,summaries:[...summaries],placements};
   record.digest=recordDigest(record);
-  let error=null;
-  try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
-  let confirmed=false;
-  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
+  const problem=await saveLedger(record);
   // Without the record, grenades resolved next could be counted against
   // this phase on a retry, so the phase end stops here. The reports are not
   // given: a counter placed by hand now has no record of its source, so the
   // retry would place another. The retry finds any Region already placed
   // and gives the reports once its record is saved.
-  if(!confirmed)throw Object.assign(new Error(`The debris record for this phase end could not be saved (${readFailure(error)}), so the phase was not advanced. Don't place any debris or obstacle by hand yet: advance the phase again, and its report says what was placed and what is still needed.`),{cause:error});
+  if(problem)throw new Error(`The debris record for this phase end could not be saved (${problem}), so the phase was not advanced. Don't place any debris or obstacle by hand yet: advance the phase again, and its report says what was placed and what is still needed.`);
   return summaries;
 }
 
@@ -229,7 +281,9 @@ function phaseRegions(scenes,sources) {
       // record is missing. A Region recording another source is not ours.
       const flagged=data?.flags?.[ID]?.producedBy?.source;
       const source=typeof flagged==="string"?(wanted.has(flagged)?flagged:null):ids.get(region.id)??null;
-      if(source&&!found.has(source))found.set(source,{data,scene,id:region.id});
+      // More than one Region for a source is reported, not silently ignored.
+      if(source&&found.has(source))found.get(source).others+=1;
+      else if(source)found.set(source,{data,scene,id:region.id,others:0});
     }
   }
   return {found,problem};
