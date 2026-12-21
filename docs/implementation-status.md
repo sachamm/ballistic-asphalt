@@ -376,6 +376,9 @@ in advance. Other commands still report refusals only after they are sent.
 A character's Fire personal weapon, Start reload and Roll skill check buttons
 [explain character- and weapon-level refusals](sheet-verification.md#personal-combat-command-explanations)
 the same way.
+Strike adjacent target and the GM's Attempt first aid also [explain
+character-level and selection refusals](sheet-verification.md#melee-and-first-aid-command-explanations)
+in advance. The melee target, method and held item are still checked only after sending.
 
 Concealed turret and retractable wheelguard pair buttons also [explain
 mechanism-level refusals](sheet-verification.md#crew-mechanism-command-explanations)

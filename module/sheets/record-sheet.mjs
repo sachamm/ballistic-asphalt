@@ -15,6 +15,7 @@ import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
+import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -416,6 +417,24 @@ function recordSheet(Base) {
       for(const key of Object.values(SERVICE_INPUTS))for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
       // Records outside this sheet (the mechanic) can change without a render.
       this.element.querySelector('[data-action="service"]')?.addEventListener("focus",refresh,options);
+    }
+    // Attempt first aid: explains the current helper and contact selection's
+    // refusal. View-only; the command stays enabled.
+    _refreshFirstAidAvailability() {
+      const help=this.element?.querySelector("[data-first-aid-unavailable]"),button=this.element?.querySelector('[data-action="firstAid"]');
+      if(!help||!button)return;
+      const text=firstAidAvailabilityText({patient:this.document,helperId:this._input(FIRST_AID_INPUTS.helper),inContact:this.element.querySelector(`[data-input="${FIRST_AID_INPUTS.contact}"]`)?.checked===true,state:encounter(),actors:game.actors});
+      if(help.textContent!==text)help.textContent=text;
+      help.hidden=!text;
+      if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
+    }
+    _bindFirstAidAvailability(options) {
+      if(!this.element?.querySelector("[data-first-aid-unavailable]"))return;
+      this._refreshFirstAidAvailability();
+      const refresh=()=>this._refreshFirstAidAvailability();
+      for(const key of Object.values(FIRST_AID_INPUTS))for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
+      // The helper's own record can change without a render of this sheet.
+      this.element.querySelector('[data-action="firstAid"]')?.addEventListener("focus",refresh,options);
     }
     _bindReloadInputs(options) {
       this._refreshReloadErrors();
@@ -917,6 +936,7 @@ function recordSheet(Base) {
       this._bindReloadInputs(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
       this._bindServiceAvailability(listenerOptions);
+      this._bindFirstAidAvailability(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -1154,6 +1174,8 @@ function recordSheet(Base) {
         boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         openDoors:vehicle?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
+        ...(document.type==="driver"?meleeAvailabilityContext({sheetId:this.id,person:document,state,owner:document.testUserPermission(game.user,"OWNER")}):{}),
+        firstAidHelpId:`${this.id}-first-aid-unavailable`,
         medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})):[],
         pedestrian:document.type==="driver"?{onFoot:document.system.onFoot,prone:document.system.pedestrian.prone,standing:Boolean(document.system.pedestrian.standingUntil),speed:pedestrianSpeed(document.system),chosenSpeed:Math.min(document.system.pedestrian.speed??normalRunningSpeed(document.system),normalRunningSpeed(document.system)),sprintSeconds:(document.system.pedestrian.sprintPhases??0)/5,restSeconds:Math.max(0,restRequired(document.system.pedestrian)-(document.system.pedestrian.restPhases??0))/5}:null,
         pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(document.system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],
