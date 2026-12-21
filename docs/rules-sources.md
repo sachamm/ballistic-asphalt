@@ -1187,9 +1187,10 @@ this is bookkeeping, not a rule. Each pending hit gets a key from the
 encounter id and the count of hits resolved so far, which is saved with the
 queue shift. The damage write carries a progress marker
 (`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
-the component and records the written values before the hit and after it: the
-light's DP, the tire's DP (with its tire-loss events), the wheelguard's armor,
-or the turret's armor and each turret weapon's DP and rockets. One rule
+the component and records every field the write sets, before the hit and after
+it: the light's DP; the tire's DP and loss flags, HC and any handling change
+(with its tire-loss events); the wheelguard's armor and DP; or the turret's
+armor, fire effect and each turret weapon's DP and rockets. One rule
 compares saved values with the marker, after the write and again on retry. A
 value equal to the after value is applied. A value still equal to the before
 value is missing, and the retry writes the marker's recorded value for it, even

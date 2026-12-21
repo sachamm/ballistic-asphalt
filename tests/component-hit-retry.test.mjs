@@ -318,7 +318,7 @@ test("a wheelguard saved with only one armor field is completed from the marker 
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
   await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:1});
   await command("start");queue({...tireHit(b),amount:6,dice:[6]});dropField(guard,"system.guardMetal.value");
-  await assert.rejects(command("next"),/damage not recorded \(saved 0\/1, expected 0\/0\)/);
+  await assert.rejects(command("next"),/damage not recorded \(saved 0\/1\/0, expected 0\/0\/0\)/);
   const recorded=marker(guard);assert.notDeepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
   const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
   await command("next");
@@ -332,4 +332,70 @@ test("a turret weapon removed during its damage write fails with the unconfirmed
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   b.updateEmbeddedDocuments=async()=>{await b.deleteEmbeddedDocuments("Item",[weapon.id]);};
   await assert.rejects(command("next"),/turret weapon damage not recorded \(weapon .* is no longer installed\); the hit stays pending/);
+});
+
+// Drops the given fields from the first update that sets the first of them, keeping the marker.
+function dropFields(document,fields) {
+  const original=document.update.bind(document);let armed=true;
+  document.update=async update=>{if(armed&&fields[0] in update){armed=false;return original(Object.fromEntries(Object.entries(update).filter(([field])=>!fields.includes(field))));}return original(update);};
+}
+
+test("HC saved without the tire write is not applied again on retry",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;queue(tireHit(b));dropFields(b,["system.tires"]);
+  await assert.rejects(command("next"),/tire 1 damage not recorded/);
+  assert.equal(b.system.handlingClass,0);assert.equal(b.system.tires[0].value,3);
+  await command("next");
+  assert.equal(b.system.handlingClass,0,"HC drops once, 3 to 0");assert.equal(b.system.tires[0].value,0);assert.equal(b.system.tires[0].wheelLost,true);assert.equal(saved.pending.length,0);
+});
+
+test("a tire write saved without its HC and handling fields completes them on retry",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;queue(tireHit(b));dropFields(b,["system.handlingClass","system.handling"]);
+  await assert.rejects(command("next"),/tire 1 damage not recorded/);
+  assert.equal(b.system.tires[0].value,0);assert.equal(b.system.handlingClass,3);
+  await command("next");
+  assert.equal(b.system.handlingClass,0);assert.equal(b.system.tires[0].value,0);assert.equal(saved.pending.length,0);
+});
+
+// Every field each damage write sets must be recorded in its marker, so none can escape the retry rule.
+function capture(document) {
+  const payloads=[],original=document.update.bind(document);
+  document.update=async update=>{payloads.push(update);return original(update);};
+  return payloads;
+}
+const MARKER=`flags.${FLAG}.componentHit`;
+function assertCovered(payloads,marked,paths) {
+  const writes=payloads.filter(update=>MARKER in update);
+  assert.ok(writes.length>0,"the damage write carries a marker");
+  for(const update of writes)for(const path of Object.keys(update).filter(path=>path!==MARKER)) {
+    assert.ok(path in paths,`${path} is mapped to a marker field`);
+    for(const field of [paths[path]].flat())assert.ok(field==="fire"?marked.fire:Object.hasOwn(marked.to,field)&&Object.hasOwn(marked.from,field),`${path} is recorded as ${field}`);
+  }
+}
+
+test("every field of each component damage write is recorded in its marker",async()=>{
+  const {b,lamp,weapon}=await setup({light:true,turret:true});
+  Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=1;b.system.tires[0].value=3;
+  const actorWrites=capture(b),lampWrites=capture(lamp),itemWrites=[];
+  const embedded=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async(type,updates)=>{itemWrites.push(...updates);return embedded(type,updates);};
+  queue(lightHit(b,lamp));await command("next");
+  assertCovered(lampWrites,marker(lamp),{"system.durability.value":"durability"});
+  queue(tireHit(b));await command("next");
+  assertCovered(actorWrites,marker(b),{"system.tires":["durability","wheelLost","missing"],"system.handlingClass":"handlingClass","system.handling":"handling"});
+  assert.ok(Object.hasOwn(marker(b).to,"handling"),"a lost wheel's handling is recorded");
+  actorWrites.length=0;
+  queue({...turretHit(b),fireModifier:1,burnDuration:1});await command("next");
+  const turret=marker(b);
+  assertCovered(actorWrites,turret,{"system.armor.top.value":"plastic","system.armor.top.metal":"metal","system.turnState.fireEffects":"fire"});
+  const paths={"system.durability.value":"durability","system.rockets":"rockets"};
+  assert.ok(itemWrites.length>0);
+  for(const update of itemWrites){const record=turret.items.find(entry=>entry.id===update._id);assert.ok(record);for(const path of Object.keys(update).filter(path=>path!=="_id"))assert.ok(Object.hasOwn(record.to,paths[path]),`${path} is recorded`);}
+});
+
+test("every field of a wheelguard damage write is recorded in its marker",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:5});
+  const writes=capture(guard);await command("next");
+  assertCovered(writes,marker(guard),{"system.guardArmor.value":"plastic","system.guardMetal.value":"metal","system.durability.value":"durability"});
 });

@@ -62,16 +62,18 @@ export async function removeEquipment(actor,itemId,state) {
 // key: a pending phase-end hit's progress key. The guard write then carries
 // its marker, and a retry reuses that saved interception instead of rolling
 // and damaging the guard again (the guard may since have been destroyed).
-const guardArmor=item=>({plastic:item?.system.guardArmor.value,metal:item?.system.guardMetal.value});
+// The fields a guard damage write sets, as recorded in its marker.
+const guardArmor=item=>({plastic:item?.system.guardArmor.value,metal:item?.system.guardMetal.value,durability:item?.system.durability.value});
+const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.value",durability:"system.durability.value"};
 export async function interceptWheelguard(actor,index,hit,roll,key) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0)for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner)) {
-    const armor=isValues(["plastic","metal"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor});
+    const armor=isValues(["plastic","metal","durability"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor});
     if(!recorded)continue;
     // With a marker, complete any armor field still missing from its recorded values; never roll again.
     const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
     if(missing.length) {
-      await item.update({...Object.fromEntries(missing.map(field=>[field==="plastic"?"system.guardArmor.value":"system.guardMetal.value",recorded.to[field]])),"system.durability.value":recorded.to.plastic+recorded.to.metal>0?1:0});
+      await item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])));
       const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(saved,guardArmor(saved),recorded);
       if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     }
@@ -82,8 +84,8 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal}};
-  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0,...(key?markerUpdate(marker):{})});
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
+  await guard.update({...Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])),...(key?markerUpdate(marker):{})});
   const saved=actor.items.get(guard.id),unconfirmed=key&&unconfirmedWrite(saved,guardArmor(saved),marker);
   if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   await refreshHandlingEquipment(actor);

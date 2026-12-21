@@ -38,7 +38,11 @@ export function hitMarker(document,key,fields) {
 }
 
 // The from/to records of one written document: the same counted fields.
-export const isValues=fields=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>isCount(value[field]));
+// Every field a damage write sets is recorded, so a retry can complete exactly
+// the ones that did not save. check defaults to a count; a tire record also has
+// flags and handling values.
+export const isValues=(fields,check=isCount)=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>check(value[field]));
+export const isSetting=value=>Number.isSafeInteger(value)||typeof value==="boolean";
 
 // The one comparison rule. Returns the fields still missing, or null for a
 // conflict: a saved value that is neither the value before nor after the hit.
