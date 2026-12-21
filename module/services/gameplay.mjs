@@ -186,10 +186,16 @@ function headingOfTravel(actor,fallback,token=actor.getActiveTokens(false,true)[
 }
 // A vehicle already in a crash (one under way, or pending from an earlier
 // phase) keeps moving along that crash's heading, so a crash that replaces it
-// keeps the recorded heading. A crash first recorded this phase has not moved
-// the vehicle yet, so its replacement uses its own heading.
+// keeps the recorded heading, and so does each later replacement
+// (`ongoingHeading` marks an inherited heading). A crash first recorded this
+// phase has not moved the vehicle yet, so its replacement uses its own heading.
 function ongoingCrashHeading(crash,state) {
-  return crash&&(crash.started||!(crash.notBefore>phaseStamp(state)))?crash.travelHeading:undefined;
+  return crash&&(crash.started||crash.ongoingHeading||!(crash.notBefore>phaseStamp(state)))?crash.travelHeading:undefined;
+}
+// The heading fields of a replacement crash record.
+function replacementHeading(old,state,heading) {
+  const ongoing=ongoingCrashHeading(old,state);
+  return ongoing===undefined?{travelHeading:heading(),ongoingHeading:false}:{travelHeading:ongoing,ongoingHeading:true};
 }
 const localState = (actor,state) => actor.system.turnState.phase === phaseKey(state) ? clone(actor.system.turnState) : {
   ...clone(actor.system.turnState),phase: phaseKey(state),spent: 0,maneuvered: false,maneuver: 0
@@ -701,7 +707,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     }
     const old = actor.system.turnState.crash;
     if (!old || crash.total >= old.total) {
-      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,travelHeading: ongoingCrashHeading(old,state) ?? travelHeading ?? headingOfTravel(actor,undefined,token),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
+      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>travelHeading ?? headingOfTravel(actor,undefined,token)),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
     }
@@ -1547,7 +1553,7 @@ async function updateTires(actor,tires,state,heading,progress) {
     onLoss?.();
     const person=vehicleDriver(actor,state);
     const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,travelHeading:ongoingCrashHeading(actor.system.turnState.crash,state)??heading??headingOfTravel(actor),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
+    if(!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor)),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }

@@ -1217,7 +1217,8 @@ also read the counter's current facing rather than the facing recorded at the
 last move, because crash movement such as a fishtail can turn the counter
 without recording a move.
 A crash that replaces one under way, or pending from an earlier phase, keeps the
-recorded heading, since the vehicle is still moving that way. A crash recorded
+recorded heading, since the vehicle is still moving that way. Later replacements
+in the same phase keep it too (the record marks the heading as inherited). A crash recorded
 earlier in the same phase has not moved the vehicle yet, so a worse one replacing
 it (for example a maneuver's crash after a road hazard on the same move) uses its
 own heading. After a skid's slide, the rest of

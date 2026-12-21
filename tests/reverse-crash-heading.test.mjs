@@ -92,6 +92,18 @@ test("a crash that replaces an ongoing skid keeps the skid's direction of travel
   assert.equal(a.system.turnState.crash.travelHeading,0,"still sliding north, not east along the facing");
 });
 
+test("a second replacement in the same phase still keeps the ongoing slide's direction",async()=>{
+  const {a}=await car(90,30);
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:0,followup:0,travelHeading:0,direction:1};
+  await command("hazard",a,{difficulty:6});
+  assert.equal(a.system.turnState.crash.travelHeading,0);
+  // Let a second hazard's crash replace the first one.
+  a.system.turnState.crash.total=0;
+  await command("hazard",a,{difficulty:6});
+  assert.notEqual(a.system.turnState.crash.total,0);
+  assert.equal(a.system.turnState.crash.travelHeading,0);
+});
+
 test("a worse crash replaces one recorded earlier this phase with its own heading",async()=>{
   const {a}=await car(90,-30);
   // Recorded during this phase's move (say by a road hazard); it has not moved the vehicle yet.
