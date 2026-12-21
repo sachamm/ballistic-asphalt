@@ -3034,6 +3034,65 @@ rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
 
+## Carrying obstacles
+
+Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
+up takes one turn, the carrier moves one square per turn and cannot use a
+weapon, and putting it down takes one turn. Fixed hazards such as potholes
+cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
+tested in `tests/obstacle-carrying-rules.test.mjs`; the pick-up and put-down
+commands follow separately.
+
+- Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
+  pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
+  carried.
+- A carried obstacle is recorded on the carrier as an id and a name
+  (`carriedObstacle`); the movement and weapon limits read that record.
+- One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
+  multiply mph by four for the movement-chart row), so the carrier moves one
+  quarter inch once a turn. The one-square limit also applies when the pace is
+  set to crawling by gas or a fall rather than by choice. Stairs are also
+  limited to one square per turn. Choosing to sprint or crawl is refused.
+- A carried copy of the Region keeps only the name, display settings,
+  movement restriction settings (copied whole), one supported shape,
+  elevation, levels and the movable-obstacle terrain flag. Admission is a
+  positive allowlist: every key of the Region must either be kept unchanged
+  by the copy, or sit at its inert value (no behaviors, no token attachment,
+  no shape constraints). Anything else, such as another module's flags,
+  terrain data beyond the supported fields, elevation fields other than the
+  bounds, more than 64 levels, shape settings beyond the supported fields,
+  invalid obstacle data, or a setting the copy can't keep, refuses the
+  pick-up rather than being stripped.
+- A placed Region is compared with the copy field by field, point for point
+  in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
+  anchors and rotation, ignoring field order and inert native defaults. A
+  copy that omits locking or visibility can't gain them. It may gain no active movement restriction
+  the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
+  attachment, other flags), and keeps the copy's display, restriction,
+  elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
+  elevation span and open bounds and is on at most one level. A placement that
+  may have moved is accepted only if the translation of its first point
+  brings every other point within that pixel.
+
+Interpretations for confirmation:
+- "In or beside": the Region must overlap the carrier's square or one of the
+  eight adjacent squares.
+- The obstacle is put down with an interior point of its shape on the centre
+  of the carrier's square (for a rectangle, its centre), keeping its saved
+  shape and tabletop size. A concave shape therefore always lands partly
+  under the carrier. A shape that would collapse at the new scene's scale
+  (a side or edge under one pixel before rounding, an outline that touches
+  itself, or a drop point that isn't strictly inside the rounded shape) is
+  refused. Scaled offsets are taken from the shape's first corner, so the
+  result doesn't depend on where it sat. A pick-up first runs the same
+  placement at the carrier's own centre and scale (`putDownRefusal`), so an
+  admitted obstacle can always be put down where it was picked up.
+- "Cannot use a weapon" refuses every weapon command, on foot and aboard a
+  vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
+  which the obstacle commands register with the shared weapon-use guard).
+- A carrier who becomes unable to act keeps the obstacle until it is set
+  down. Page 23 doesn't say whether an injured carrier drops it.
+
 ## Graded Climbing checks
 
 Classic (2014), p. 40, gives everyone Climbing at base level and grades the
