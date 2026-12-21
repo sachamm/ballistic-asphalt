@@ -960,3 +960,49 @@ test("an older encounter with an empty queue at load reads no flag marker for la
   queue(lightHit(b,lamp));lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
   await command("next");assert.equal(lamp.system.durability.value,2);
 });
+
+test("an older encounter whose cutoff was not saved at load saves it before the first command, so the head's saved damage is not repeated",async()=>{
+  const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;
+  // The earlier version saved the head's tire damage, then failed; the load-time save did not run.
+  const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
+  b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
+  assert.match(await command("next"),/tire 1 damage was already recorded \(3 damage, DP 6\)/);
+  assert.equal(saved.legacyHitsBefore,1);assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+test("a turret weapon another write damages while the item step's issue saves is not overwritten",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.durability.value=2;}return result;};
+  await assert.rejects(command("next"),/Test gun durability is 2, neither its value before this hit \(3\) nor after it \(1\); nothing more was applied/);
+  assert.equal(weapon.system.durability.value,2);assert.equal(saved.pending.length,1);
+});
+
+test("a turret weapon remounted while the item step's issue saves is not damaged as the turret weapon",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.mount="front";}return result;};
+  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/);
+  assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+});
+
+test("a confirmed wheelguard interception does not transfer to a different tire after the tires are reordered",async()=>{
+  const {b,guard}=await guardInterrupted();
+  b.system.tires.unshift({label:"Tire 2",corner:"rear-left",value:9,max:9});guard.system.guardCorner="rear-left";
+  await assert.rejects(command("next"),/tire 1 is no longer the tire this hit's wheelguard interception covered \(front-left\); nothing more was applied/);
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
+});
+
+test("open reconciliation notes carry into the next encounter until the GM acknowledges them",async()=>{
+  await setup();saved.reconcile=[{id:"x",text:"Target car: the damage hazard from hit duel:0 was interrupted and may or may not have applied"}];
+  await command("end");await command("start");
+  assert.equal(saved.reconcile.length,1);assert.match(await command("next"),/GM to reconcile/);
+  await execute({action:"acknowledgeReconciliation",payload:{id:"x"}},gm);assert.deepEqual(saved.reconcile,[]);
+});
+
+test("a hit on an actor removed since it was interrupted settles its progress records",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  game.actors.splice(game.actors.indexOf(b),1);
+  await command("next");assert.equal(saved.pending.length,0);assert.deepEqual(saved.hitProgress??{},{});
+});

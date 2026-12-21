@@ -76,6 +76,8 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
       const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
       const recorded=hitMarker(state,actor,key,part,{guard:guard=>guard===id,amount:isCount,summary:isText,from:armor,to:armor},lowers,item);
       if(!recorded)continue;
+      // The interception belongs to the tire it covered, by corner.
+      if(isText(recorded.corner)&&recorded.corner!==corner)throw new Error(`${actor.name}: tire ${index+1} is no longer the tire this hit's wheelguard interception covered (${recorded.corner}); nothing more was applied. The hit stays pending for GM review.`);
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
         // unconfirmed one cannot be checked, so the GM reconciles it.
@@ -100,7 +102,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,corner,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,()=>{const now=actor.items.get(guard.id);return now?.system.kind==="wheelguard"&&now.system.guardCorner===corner&&same(guardArmor(now),marker.from);});
   await guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])));
   const saved=actor.items.get(guard.id),unconfirmed=key&&unconfirmedWrite(guardArmor(saved),marker);

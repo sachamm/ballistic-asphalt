@@ -927,8 +927,9 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(marker)confirmFire(actor,marker);
   // A keyed hit checks its items again after the armor write, whose hooks may change them.
-  const itemWrites=marker?markedItemWrites(actor,itemRecords,hit.turret,false):itemRecords.map(record=>itemWrite(record));
-  if(marker&&itemWrites.length)await issueStep(state,actor,markerKey,"items");
+  let itemWrites=marker?markedItemWrites(actor,itemRecords,hit.turret,false):itemRecords.map(record=>itemWrite(record));
+  // Checked again after the issue save, which other writes may overtake.
+  if(marker&&itemWrites.length){await issueStep(state,actor,markerKey,"items");itemWrites=markedItemWrites(actor,itemRecords,hit.turret,false);}
   if (itemWrites.length) await actor.updateEmbeddedDocuments("Item",itemWrites);
   if(marker){confirmItemDamage(actor,itemRecords,hit.turret);if(itemWrites.length)await finishStep(state,actor,markerKey,"items");await markWritten(state,actor,markerKey,"armor");}
   // Crew injuries follow the recorded armor damage, so a failed armor write
@@ -965,6 +966,10 @@ const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapo
 // write, so the GM reconciles it rather than this hit's damage being lost.
 function markedItemWrites(actor,records,turret=true,issued=true) {
   const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
+  // An outstanding write goes only to the item as it was struck: still a
+  // turret weapon for a turret hit, with the same rocket-pod configuration.
+  const moved=records.filter(record=>{const item=actor.items.get(record.id);return item&&((turret&&(item.type!=="weapon"||item.system.mount!=="turret"))||Boolean(item.system.rocketPod)!==Object.hasOwn(record.from,"rockets"));});
+  if(moved.length)throw new Error(`${actor.name}: ${moved.map(record=>actor.items.get(record.id).name).join(", ")} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
   if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
     const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
@@ -1064,8 +1069,10 @@ async function resumeArmorHit(actor,hit,state,key) {
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
   }
-  const writes=markedItemWrites(actor,items,turret,issued);
-  if(writes.length){await issueStep(state,actor,key,"items");await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,items,turret);await finishStep(state,actor,key,"items");}
+  let writes=markedItemWrites(actor,items,turret,issued);
+  if(writes.length){await issueStep(state,actor,key,"items");writes=markedItemWrites(actor,items,turret,issued);await actor.updateEmbeddedDocuments("Item",writes);}
+  // An issued write confirmed in full (even one that lost its acknowledgment) is done.
+  if(items.length){confirmItemDamage(actor,items,turret);if(stepIssued(state,actor,key,"items"))await finishStep(state,actor,key,"items");}
   if(!recorded.written)await markWritten(state,actor,key,"armor",recorded);
   // Airfoil impact damage is part of the recorded items (turret hits strike
   // the top, and only front and rear airfoils take hits).
@@ -1141,7 +1148,7 @@ async function startEncounter(user) {
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // hitRecords: hit progress lives in this state; old flag markers are not read.
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -1254,7 +1261,8 @@ async function advancePhase(user,payload) {
     // a new key; the hit's progress records leave with it (any interrupted step
     // becoming a GM reconciliation note).
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
-    if(target)settleHitProgress(state,target,key);
+    // A removed target's records settle by its UUID.
+    settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},key);
     await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
@@ -1351,6 +1359,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const participant=await fromUuid(uuid);if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }
+  // An encounter started before hit records moved to the encounter is used
+  // only once its legacy cutoff is saved (if loading did not save it).
+  if(current.active&&legacyHitCutoff(current))await saveEncounter(current);
   if(action==="next") {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));

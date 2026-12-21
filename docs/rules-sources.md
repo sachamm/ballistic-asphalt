@@ -1749,10 +1749,12 @@ nothing is written; the retry recomputes the hit. A tire write sets only the
 struck tire, from its value after any wheelguard interception, leaving the
 others as they stand. A wheelguard's record is found by the hit, so a guard
 removed or moved since still counts its confirmed interception (an unconfirmed
-one goes to the GM), and a guard that moves while its plan saves withdraws
+one goes to the GM) but only on the tire corner it covered, and a guard that moves while its plan saves withdraws
 the plan. An item write is marked
 issued before it is sent: an item already at this hit's result before then was
-set by another write, and the GM reconciles it. An unconfirmed tire write
+set by another write, and the GM reconciles it. The items are checked again
+after that mark saves, including a turret weapon still being a turret weapon
+with the same rocket-pod configuration. An unconfirmed tire write
 completes only on the tire it struck, identified by its corner. A completed
 record is checked for shape only, so a remounted or removed item does not
 block it; the live vehicle is checked only for writes and injuries still
@@ -1773,12 +1775,14 @@ nothing); otherwise it is not repeated and the GM reconciles it. The
 write that takes the settled hit out of its queue also stores a reconciliation
 note for each such step in the encounter; every phase-advance report repeats
 it until the GM acknowledges it (an Acknowledge button on a vehicle or driver
-sheet). An open note never blocks play; ending the encounter reports it. A steps record must name its actor and hit and list each start before its
+sheet). An open note never blocks play; ending the encounter reports it, and it
+carries into the next encounter until acknowledged. A steps record must name its actor and hit and list each start before its
 done; any other stops the hit before any effect. The records are cleared once
 the hit leaves the queue. Upgrade: in an encounter started before this change
 (without the encounter's `hitRecords` mark), a GM's client saves on load which
 hit is at the queue's head, the only one the earlier version could have left
-interrupted, before any new hit is accepted; only that hit still reads a marker an earlier
+interrupted, before any new hit is accepted (if that save did not happen, the
+next encounter command saves it first); only that hit still reads a marker an earlier
 version saved in a light's, wheelguard's or vehicle's flags (`componentHit`),
 reconciled field by field as that version did, then copied into the encounter
 so the flag is not read again. Since an owner can edit flags, a hit completed
