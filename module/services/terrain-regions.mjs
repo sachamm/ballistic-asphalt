@@ -206,7 +206,12 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
     catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
     if(actor.system.speed!==result.speed)return [`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
     // The loss was computed for the snapshot's counter, water and suspension.
-    if(record()!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed}))return [`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`];
+    // The speed is saved from here on, so no failure may ask for it again.
+    const changed=`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`;
+    let after;
+    try{after=record();}
+    catch(error){console.warn("ballistic-asphalt | water speed loss read-back failed",error);return [`${changed} (the vehicle's counter could not be read back: ${error.message})`];}
+    if(after!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed}))return [changed];
     return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph`];
   } catch(error) {
     console.warn("ballistic-asphalt | water speed loss failed",error);

@@ -252,3 +252,23 @@ test("a T-stop whose slide would enter water is refused before it starts, and on
   terrainRegion("Lake",{kind:"water",depthFeet:1},[rect(0,200,400,50)]);
   assert.match(await second.move({kind:"tStop",angle:15}),/Car: moved/);
 });
+
+test("a counter that cannot be read back after a saved water loss reports the saved speed, never asks to apply it again (agent-review)",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update,warn=console.warn;console.warn=()=>{};
+  // A second linked counter appears during the write, so the counter is ambiguous afterwards.
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))token(car,2000,2000,0);return result;};
+  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss (the vehicle's counter could not be read back: ${AMBIGUOUS_COUNTER})`),report);
+  assert.doesNotMatch(report,/GM applies it/);
+  assert.equal(car.system.speed,25);
+});
+
+test("water touched only between a maneuver's start and end footprints still refuses it (agent-review)",async()=>{
+  const {car,counter,move}=await moving({speed:35});car.system.turnState.turnStartSpeed=35;
+  // Start footprint y 5.0-6.0; first-stage end footprint y 3.5-4.0; the strip lies between them.
+  terrainRegion("Rivulet",{kind:"water",depthFeet:1},[rect(0,430,400,40)]);
+  await assert.rejects(move({kind:"tStop",angle:15}),error=>error.message===waterManeuverRefusal(["Rivulet"],"T-stop",4));
+  assert.equal(counter.y,500);assert.equal(car.system.turnState.special??null,null);
+});
