@@ -96,8 +96,12 @@ overlapping transactions with different ids both survive. A transaction id
 already present is a no-op, so a retry charges once; a reused id with a
 different amount or kind is refused. While the GM resolves a shared command,
 ids derive from the command's chat message id and their order within it, so
-resolving the same message again cannot charge twice. Elsewhere ids are
-random. Item changes the payment covers follow the payment, so an
+resolving the same message again cannot charge twice. These scopes are queued
+so two never overlap. Elsewhere ids are random. A duplicate writes nothing,
+and the caller's later item effects still run, so a retried command whose
+item step failed completes without a new charge. A malformed ledger refuses
+paid work with the same text in the service and its readiness explanation;
+unpaid work proceeds. Item changes the payment covers follow the payment, so an
 interruption leaves paid work rather than free work; unpaid work keeps its
 previous order. The GM changes vehicle service funds with the
 `adjustServiceFunds` command (amount and reason), which replaces the old
@@ -113,7 +117,10 @@ resets the base. Records not yet migrated read their legacy total as the base.
 Limits: the ledger makes the funds amount safe, but whole arrays such as the
 service and campaign logs are still replaced by each writer, so overlapping
 writers can lose a log line. The ledger entry itself records each change.
-Changes to separate documents (embedded Items) are not one transaction.
+Changes to separate documents (embedded Items) are not one transaction. A
+retried vehicle purchase re-checks affordability and picks a new stock id, so
+it does not resume a paid purchase whose installation step failed; the paid
+part stays in stock for the normal install service.
 Campaign-state `resources.fundsDollars` (the paused campaign review store and
 Mechanic settlement) is a separate decimal-text record with its own write
 path and revision checks; it does not share this path and is out of scope.

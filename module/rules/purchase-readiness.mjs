@@ -16,7 +16,6 @@ import {mechanicToolChoice} from "./personal-tools.mjs";
 import {installationProcedure,weaponPlan,weaponPurchaseQuote} from "./purchases.mjs";
 import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./service-readiness.mjs";
 import {PRESETS} from "../data/equipment.mjs";
-import {fundsBalance} from "./funds-ledger.mjs";
 
 export const PURCHASE_KINDS=Object.freeze(["weapon","accessory"]);
 const WEAPON_MOUNTS=["front","rear","left","right","turret"];
@@ -39,7 +38,7 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
   const proposed=designFor([...items.map(plain),part]);
   if(!proposed.valid)refuse(proposed.errors.join(" "));
   mechanicCanAttempt(mechanic,installationProcedure(part).difficulty,tools);
-  requireFunds(fundsBalance(system.service),quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  requireFunds(system.service,quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
 }
 
 function weaponChecks({preset,mount,items,system}) {

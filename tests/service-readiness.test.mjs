@@ -206,3 +206,13 @@ test("a shortfall from ledger debits still matches the service refusal and remed
   await command("service",f.car,payload(f));
   assert.equal(Object.keys(f.car.system.service.ledger).length,4);
 });
+
+test("a malformed ledger gives the service's own refusal for paid work and leaves unpaid work available",async()=>{
+  const f=await fixture({funds:5000});f.weapon.system.durability.value=2;
+  f.car.system.service.ledger={bad:{delta:"ten",kind:"purchase"}};
+  const explained=await sameRefusal(f,payload(f));
+  assert.equal(explained.reason,"Funds ledger entry bad must be a finite number.");
+  assert.equal(explain(f,payload(f,{operation:"salvage"})),null);
+  await command("service",f.car,payload(f,{operation:"salvage"}));
+  assert.equal(f.car.system.service.log.at(-1).operation,"salvage");
+});

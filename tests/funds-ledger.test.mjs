@@ -5,6 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 import {fundsBalance,migrateFundsRecord,planFundsTransaction,withoutFunds,FUNDS_LEDGER_VERSION} from "../module/rules/funds-ledger.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {applyFundsTransaction,withFundsScope,nextTransactionId,actorFunds} from "../module/services/funds.mjs";
@@ -70,6 +71,32 @@ test("resolving the same command message again reuses its transaction ids and ch
   assert.notEqual(nextTransactionId(),nextTransactionId());
 });
 
+test("overlapping command scopes are queued, so neither takes the other's ids",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,1));
+  const a=withFundsScope("msgA",async()=>{await tick();await applyFundsTransaction(p,{delta:-1,kind:"a"});await tick();await applyFundsTransaction(p,{delta:-2,kind:"a"});});
+  const b=withFundsScope("msgB",async()=>{await applyFundsTransaction(p,{delta:-3,kind:"b"});});
+  await Promise.all([a,b]);
+  assert.deepEqual(Object.entries(p.system.campaign.ledger).map(([id,entry])=>[id,entry.delta]).sort(),[["msgA-1",-1],["msgA-2",-2],["msgB-1",-3]]);
+  // A failed scope does not block the next one.
+  await assert.rejects(withFundsScope("msgC",async()=>{throw new Error("boom");}),/boom/);
+  await withFundsScope("msgD",()=>applyFundsTransaction(p,{delta:-4,kind:"d"}));
+  assert.ok(Object.hasOwn(p.system.campaign.ledger,"msgD-1"));
+});
+
+test("a retried command whose debit is recorded completes without an insufficient-funds refusal",async()=>{
+  const p=driver("Buyer");game.actors.push(p);p.system.campaign={...record(100),general:0,months:0,prestige:0,skillPoints:[],skills:[],log:[]};
+  const run=()=>withFundsScope("retry",()=>command("recordCampaign",p,{kind:"funds",amount:-80,note:"Bill"}));
+  await run();await run();
+  assert.equal(actorFunds(p),20);assert.equal(p.system.campaign.log.length,1);
+  assert.equal(planFundsTransaction(p.system.campaign,{txId:"retry-1",delta:-80,kind:"campaign-entry"}).duplicate,true);
+});
+
+test("prototype property names are not transaction ids or ledger hits",()=>{
+  for(const txId of ["__proto__","constructor","prototype"])assert.throws(()=>planFundsTransaction(record(10),{txId,delta:-1,kind:"x"}),/transaction id/);
+  assert.equal(planFundsTransaction(record(10),{txId:"toString",delta:-1,kind:"x"}).duplicate,false);
+});
+
 test("two interleaved transactions with different ids both apply",async()=>{
   // Each writer plans against the same snapshot before either update lands,
   // as two overlapping commands would. Updates merge key by key, as Foundry's
@@ -130,7 +157,7 @@ test("character purchases and campaign entries add ledger entries and keep the c
 test("no module source writes funds directly",()=>{
   const root=new URL("../module/",import.meta.url),files=[];
   const walk=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())walk(path);else if(path.endsWith(".mjs"))files.push(path);}};
-  walk(root.pathname.replace(/^\/([A-Za-z]:)/,"$1"));
+  walk(fileURLToPath(root));
   const direct=[/["'`]system\.(service|campaign)\.(funds|fundsBase|ledger)\b/,/\.funds\s*(?:[-+*/]?=)(?!=)/,/\.fundsBase\s*(?:[-+*/]?=)(?!=)/];
   assert.ok(files.length>50,"the module tree was scanned");
   const allowed=new Set(["funds-ledger.mjs","funds.mjs"]);

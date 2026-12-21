@@ -201,3 +201,9 @@ test("a purchase shortfall from ledger debits names the service's own refusal",a
   const explained=await sameRefusal(f,"weapon",weapon(f),{remedy:/^Add \$1500 to this vehicle's service funds\.$/});
   assert.equal(explained.reason,"Purchase requires $1600 from the vehicle's service funds ($100 retrofit surcharge).");
 });
+
+test("a malformed ledger gives the purchase service's own refusal",async()=>{
+  const f=await fixture({funds:5000});f.car.system.service.ledger=[];
+  const explained=await sameRefusal(f,"weapon",weapon(f));
+  assert.equal(explained.reason,"The funds ledger is malformed; review it before changing funds.");
+});

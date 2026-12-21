@@ -283,6 +283,10 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
     // A whole-record write without funds fields (as services send) keeps the ledger.
     model.updateSource({[key]:{log:[{note:"stale copy"}]}});
     assert.equal(fundsBalance(model._source[key]),100);
+    // The exact shape applyFundsTransaction sends: a stripped whole record plus a dotted ledger key.
+    model.updateSource(foundry.utils.expandObject({[key]:{log:[{note:"paid"}]},[`${key}.ledger.c`]:{delta:-40,kind:"x",label:"",at:3}}));
+    assert.deepEqual(Object.keys(model._source[key].ledger).sort(),["a","b","c"]);assert.equal(fundsBalance(model._source[key]),60);
+    assert.deepEqual(model._source[key].log,[{note:"paid"}]);
   }
   console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge and a repeated key is a no-op.");
 }

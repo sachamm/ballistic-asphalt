@@ -12,7 +12,6 @@ import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -237,7 +236,6 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
     if((paid||actor.system.initialized)&&!stats.valid)throw new Error(stats.errors.join(" "));
   }
   const insufficient=`Loading these grenades requires $${plan.addedCost} from the vehicle's service funds.`;
-  if(paid&&fundsBalance(actor.system.service)<plan.addedCost)throw new Error(insufficient);
   // Pay and record before loading, so an interruption leaves a paid load to
   // complete rather than free grenades.
   if(paid)await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"loadGrenadeLauncher",label:weapon.name,insufficient},{

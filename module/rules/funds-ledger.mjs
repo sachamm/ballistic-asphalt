@@ -23,7 +23,7 @@ function finiteNumber(value,name) {
 }
 
 export function validTransactionId(txId) {
-  if(typeof txId!=="string"||!TX_ID.test(txId))throw new FundsRefusal("A funds transaction id must be 1-64 letters, digits, hyphens or underscores.","funds-invalid-id");
+  if(typeof txId!=="string"||!TX_ID.test(txId)||["__proto__","constructor","prototype"].includes(txId))throw new FundsRefusal("A funds transaction id must be 1-64 letters, digits, hyphens or underscores.","funds-invalid-id");
   return txId;
 }
 
@@ -84,7 +84,7 @@ export function withoutFunds(record) {
 export function planFundsTransaction(record,{txId,delta,kind,label="",at=null},insufficient="Insufficient funds.") {
   validTransactionId(txId);finiteNumber(delta,"A funds change");
   if(typeof kind!=="string"||!kind)throw new FundsRefusal("A funds change needs a kind.","funds-invalid");
-  const balance=fundsBalance(record),existing=record?.ledger?.[txId];
+  const balance=fundsBalance(record),existing=record?.ledger&&Object.hasOwn(record.ledger,txId)?record.ledger[txId]:undefined;
   if(existing) {
     if(existing.delta!==delta||existing.kind!==kind)throw new FundsRefusal(`Funds transaction ${txId} is already recorded with a different amount or kind.`,"funds-conflict");
     return {duplicate:true,txId,entry:existing,before:balance,after:balance};

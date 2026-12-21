@@ -17,11 +17,17 @@ export const actorFunds=actor=>fundsBalance(actor?.system?.[fundsRoot(actor)]);
 // Transaction ids. While the GM resolves a shared command, ids derive from the
 // command's chat message id and their order within it, so resolving the same
 // message again reuses the same ids and cannot charge twice. Commands are
-// resolved one at a time, so one scope is active at once.
-let scope=null,fallback=0;
-export async function withFundsScope(scopeId,task) {
-  const previous=scope;scope=scopeId?{id:String(scopeId).replace(/[^A-Za-z0-9_-]/g,"").slice(0,48),next:0}:null;
-  try{return await task();}finally{scope=previous;}
+// resolved one at a time; scopes are also queued here, so two scopes never
+// overlap and one command cannot take another's ids. Not reentrant: a task
+// must not open another scope.
+let scope=null,fallback=0,queue=Promise.resolve();
+export function withFundsScope(scopeId,task) {
+  const run=queue.then(async()=>{
+    scope=scopeId?{id:String(scopeId).replace(/[^A-Za-z0-9_-]/g,"").slice(0,48),next:0}:null;
+    try{return await task();}finally{scope=null;}
+  });
+  queue=run.catch(()=>{});
+  return run;
 }
 export function nextTransactionId() {
   if(scope?.id)return validTransactionId(`${scope.id}-${++scope.next}`);
@@ -41,15 +47,17 @@ export async function applyFundsTransaction(actor,{txId=nextTransactionId(),delt
   if(update[path])update[path]=withoutFunds(update[path]);
   for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`))throw new Error("Funds change only through their ledger entry.");
   if(delta===0) {
+    // Unpaid work does not depend on the ledger, so it proceeds even when a
+    // malformed ledger leaves the balance unavailable (null).
     if(Object.keys(update).length)await actor.update(update);
-    const balance=actorFunds(actor);
+    let balance=null;try{balance=actorFunds(actor);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
     return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
   }
   const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);
   if(plan.duplicate)return plan;
   update[`${path}.ledger.${plan.txId}`]=plan.entry;
   await actor.update(update);
-  const written=actor.system[root]?.ledger?.[plan.txId];
+  const ledger=actor.system[root]?.ledger,written=ledger&&Object.hasOwn(ledger,plan.txId)?ledger[plan.txId]:undefined;
   if(written?.delta!==plan.entry.delta||written?.kind!==plan.entry.kind)throw new FundsRefusal(`Funds transaction ${plan.txId} was not confirmed; review the ledger before retrying.`,"funds-unconfirmed");
   return {...plan,after:actorFunds(actor)};
 }

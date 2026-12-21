@@ -18,7 +18,7 @@ import {portableShopCases} from "./portable-shop.mjs";
 import {characterSkill} from "./characters.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {validateRulesContext} from "./profiles.mjs";
-import {fundsBalance} from "./funds-ledger.mjs";
+import {fundsBalance,FundsRefusal} from "./funds-ledger.mjs";
 
 export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"]);
 // Untrained (-1) is never a remedy: if it could attempt the job, so could any level.
@@ -30,7 +30,10 @@ export class Refusal extends Error {
 export const refuse=(reason,remedy="")=>{throw new Refusal(reason,remedy);};
 const money=value=>Math.round(value*100)/100;
 // The service's funds refusals; the remedy is the exact shortfall.
-export function requireFunds(funds,cost,reason) {
+// Takes the funds record and derives its ledger balance; a malformed ledger
+// gives the same refusal the service raises when it reads the balance.
+export function requireFunds(record,cost,reason) {
+  let funds;try{funds=fundsBalance(record);}catch(error){if(error instanceof FundsRefusal)refuse(error.message);throw error;}
   // A shortfall below one cent rounds away; the refusal stands without a remedy.
   if(funds<cost)refuse(reason,money(cost-funds)>0?`Add $${money(cost-funds)} to this vehicle's service funds.`:"");
 }
@@ -68,7 +71,7 @@ function transferChecks({system,target,destination,vehicleUuid,user}) {
 // inventoryService repeats the tool choice and portable-shop check already
 // made by performService with the same inputs, so they are not repeated here.
 function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,tools,designFor}) {
-  const service=system.service??{minutes:0,log:[],salvaged:[]},funds=fundsBalance(service);
+  const service=system.service??{minutes:0,log:[],salvaged:[]};
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
   const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
@@ -100,7 +103,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
     if(operation==="salvageTire"&&tire.missing)refuse("This tire was already removed.");
     if(operation==="replaceTire") {
       if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
-      requireFunds(funds,stats.tireCost,`A new matching tire requires $${stats.tireCost}.`);
+      requireFunds(service,stats.tireCost,`A new matching tire requires $${stats.tireCost}.`);
     }
   }
   mechanicCanAttempt(mechanic,difficulty,tools);
@@ -119,7 +122,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?system.armor[side]:item.system.durability;
-  const funds=fundsBalance(system.service);
+  const fundsRecord=system.service;
   const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
   if(action==="reload") {
@@ -131,13 +134,13 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     const missing=feed.ammunition.max-feed.ammunition.value;
     if(!missing)refuse("The selected magazine is full.");
     const cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
-    requireFunds(funds,cost,`Reloading requires $${cost} from the vehicle's service funds.`);
+    requireFunds(fundsRecord,cost,`Reloading requires $${cost} from the vehicle's service funds.`);
   }
   if(action==="replaceDisposable") {
     if(item.type!=="weapon"||!item.system.disposable)refuse("Choose a disposable launcher.");
     if(item.system.ammunition.value)refuse("This launcher still contains its round.");
     const cost=pending?0:finite(item.system.cost,"Replacement cost",{min:Number.EPSILON});
-    requireFunds(funds,cost,`Replacement requires $${cost} from service funds.`);
+    requireFunds(fundsRecord,cost,`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
@@ -149,7 +152,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
     const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
-    requireFunds(funds,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
+    requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   // resolvePortableShop repeats the portable-shop check made earlier.
   mechanicCanAttempt(mechanic,difficulty,tools);
