@@ -9,13 +9,14 @@ export const NO_OBSTACLE_TOKEN="Select this character's owned scene token first.
 export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
 
 // Each item's visible label: its name, or, when another item in the list has
-// the same name, the name with its scene, grid square and (for the GM's stored
-// copies) a short record id, so the GM never picks the wrong one.
+// the same name, the name with its scene, grid square (for the GM's stored
+// copies, the inch at their pick-up scale) and (for those) a short record id,
+// so the GM never picks the wrong one.
 export function labelled(items) {
   const count=new Map();for(const item of items)count.set(item.name,(count.get(item.name)??0)+1);
   const located=items.map(item=>{
     if(count.get(item.name)<2)return {...item,label:item.name};
-    const where=[item.scene,item.square?`square ${item.square.x}, ${item.square.y}`:"",item.record?`record ${item.record}`:""].filter(Boolean).join(", ");
+    const where=[item.scene,item.square?`square ${item.square.x}, ${item.square.y}`:item.inches?`inch ${item.inches.x}, ${item.inches.y}`:"",item.record?`record ${item.record}`:""].filter(Boolean).join(", ");
     return {...item,label:where?`${item.name} (${where})`:item.name};
   });
   // Obstacles in one grid square (smaller than a square, or a coarse grid)

@@ -1268,7 +1268,7 @@ test("the rendered obstacle controls send the selected obstacle and each correct
     BallisticActorSheet.DEFAULT_OPTIONS.actions[action].call(sheet,null,{dataset:entryId===undefined?{}:{entryId}});
   }return sent;};
   press(html);
-  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2"}],["cancelObstaclePickUp",{entryId:"s.cancel"}],["adoptCarriedObstacle",{entryId:"s.adopt"}],["reconcileObstaclePutDown",{entryId:"s.placed"}]]);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"s"}],["cancelObstaclePickUp",{entryId:"s.cancel"}],["adoptCarriedObstacle",{entryId:"s.adopt"}],["reconcileObstaclePutDown",{entryId:"s.placed"}]]);
   // A carried obstacle offers Put down, and the GM's release once the carrier can't act.
   const carrier={...person,system:{...person.system,health:{value:0,max:3}}},entry={id:"s.held",name:"Crate"};
   assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:carrier,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
@@ -1326,6 +1326,13 @@ test("a chosen obstacle isn't carried over to another scene's Region with the sa
   sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:()=>null};
   await sheet._onRender({},{});input.value="a/r2";input.dispatchEvent(new Event("input"));
   input=select(["b/r1","b/r2"]);await sheet._onRender({},{});assert.equal(input.value,"");
+});
+
+test("a stale obstacle choice clicked before the sheet rerenders sends its own scene, for the command to check",()=>{
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:{type:"driver"},element:{querySelector:selector=>selector==='[data-input="obstacleRegion"]'?{value:"old/r2"}:null}});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"old"}]]);
 });
 
 test("the obstacle choice offers an empty option yet selects the first obstacle by default",async()=>{

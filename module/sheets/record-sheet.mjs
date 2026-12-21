@@ -227,8 +227,10 @@ function recordSheet(Base) {
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
         // Options are "scene id/Region id", so a choice kept from another scene
+        // with a same-id Region is no longer offered and is cleared; one sent
+        // before the sheet rerenders carries its scene, which the command checks.
         // with a same-id Region is no longer offered and is cleared.
-        pickUpObstacle: function() {return this._command("pickUpObstacle",{regionId:String(this._input("obstacleRegion")??"").split("/").pop()});},
+        pickUpObstacle: function() {const [sceneId,regionId]=String(this._input("obstacleRegion")??"").includes("/")?String(this._input("obstacleRegion")).split("/"):[undefined,String(this._input("obstacleRegion")??"")];return this._command("pickUpObstacle",{regionId,...(sceneId!==undefined?{sceneId}:{})});},
         putDownObstacle: function() {return this._command("putDownObstacle");},
         releaseObstacle: function() {return this._command("putDownObstacle",{release:true});},
         cancelObstaclePickUp: function(event,target) {return this._command("cancelObstaclePickUp",{entryId:target.dataset.entryId});},

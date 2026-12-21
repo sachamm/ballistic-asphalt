@@ -288,7 +288,9 @@ export function locatedCorrections(corrections) {
   const store=carriedStore();
   return corrections.map(fix=>{
     const entry=store[fix.entryId],source=sceneById(entry?.from?.scene);
-    return {...fix,scene:source?.name??"",square:obstacleSquare(entry?.region?.shapes,source?.grid?.size),record:String(fix.entryId).split(".").pop().slice(0,6)};
+    // Measured in inches at the scale recorded at the pick-up, so resizing the
+    // scene's grid later doesn't move the label.
+    return {...fix,scene:source?.name??"",inches:obstacleSquare(entry?.region?.shapes,entry?.from?.scale),record:String(fix.entryId).split(".").pop().slice(0,6)};
   });
 }
 // The one statement of what each GM correction of the stored copy `entry`
@@ -811,6 +813,9 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(!userCanViewScene(token.parent,user))throw new Error(SCENE_NOT_VISIBLE);
   if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
   // A retry is of the reservation on this counter's own scene only.
+  // A choice made from the sheet names its scene: a stale one, sent after the
+  // counter changed scene, is refused rather than meeting a same-id Region.
+  if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
   if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error("This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.");
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {

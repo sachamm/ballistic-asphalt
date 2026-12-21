@@ -2195,11 +2195,14 @@ test("same-named obstacles carry their scene, grid square and short record id fo
   const choices=labelled(locatedChoices([first,second,drum].map(({id,name})=>({id,name})),scene));
   assert.deepEqual(choices.map(choice=>choice.label),["Crate (Yard, square 1, 1)","Crate (Yard, square 2, 3)","Drum"]);
   await game.settings.set("ballistic-asphalt","carriedObstacles",{
-    "scene.r1.abcdef12":{id:"scene.r1.abcdef12",name:"Crate",carrier:"Actor.gone",region:first.toObject(true),from:{scene:"scene",region:"r1"}},
+    "scene.r1.abcdef12":{id:"scene.r1.abcdef12",name:"Crate",carrier:"Actor.gone",region:first.toObject(true),from:{scene:"scene",region:"r1",scale:100}},
     "scene.r1.123456zz":{id:"scene.r1.123456zz",name:"Crate",carrier:"Actor.gone",region:first.toObject(true),from:{scene:"lost",region:"r1"}}});
   const fixes=labelled(locatedCorrections([{entryId:"scene.r1.abcdef12",name:"Crate",mode:"cancel"},{entryId:"scene.r1.123456zz",name:"Crate",mode:"adopt"}]));
   // A copy whose scene is gone keeps only its record id.
-  assert.deepEqual(fixes.map(fix=>fix.label),["Crate (Yard, square 1, 1, record abcdef)","Crate (record 123456)"]);
+  assert.deepEqual(fixes.map(fix=>fix.label),["Crate (Yard, inch 1, 1, record abcdef)","Crate (record 123456)"]);
+  // The stored copy is placed by its recorded pick-up scale, not the grid as resized since.
+  scene.grid.size=50;
+  assert.deepEqual(labelled(locatedCorrections([{entryId:"scene.r1.abcdef12",name:"Crate",mode:"cancel"},{entryId:"scene.r1.123456zz",name:"Crate",mode:"adopt"}])).map(fix=>fix.label),["Crate (Yard, inch 1, 1, record abcdef)","Crate (record 123456)"]);
 });
 
 test("an edit to a Region that isn't an obstacle and isn't stored refreshes no sheet",()=>{
@@ -2352,4 +2355,11 @@ test("a cancellation put back does not restore a mirror over a newer GM operatio
   assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[key].attempt,"b","the newer operation is kept");
   assert.deepEqual(p.system.personalOperation,{},"the old mirror is not restored over it");
   assert.equal(p.system.carriedObstacle.id,"r","the record goes back with the stored copy");
+});
+
+test("a pick-up chosen on another scene is refused rather than taking a same-id Region",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,sceneId:"elsewhere"}),/This obstacle was chosen on another scene; choose it again from this character's sheet\./);
+  assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id,sceneId:scene.id}),/picked up Crate/);
 });
