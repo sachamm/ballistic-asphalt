@@ -331,6 +331,23 @@ test("a failed rollback of the landing counter is reported for the GM",async()=>
   const {p,a,foot,payload}=await customSeated();a.system.speed=30;
   // The landing move saves, then the visibility write and the move back are both ignored.
   const original=foot.update;let moved=false;foot.update=async function(changes){if("hidden" in changes)return undefined;if("x" in changes){if(moved)return undefined;moved=true;}return original.call(this,changes);};
-  try{await assert.rejects(command("jumpFromVehicle",p,payload),/landing counter visibility was not saved; the landing counter was not restored \(the earlier counter's size, position or visibility did not save\), so the GM must reset it/);}finally{foot.update=original;}
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/landing counter visibility was not saved; the landing counter was not restored \(the earlier counter's size, position, facing or visibility did not save\), so the GM must reset it/);}finally{foot.update=original;}
   assert.equal(p.system.onFoot,false);assert.equal(p.system.health.value,3);
+});
+
+test("a synthetic occupant whose counter is on another scene is refused before any roll or write",async()=>{
+  const {p,a,payload}=await customSeated();a.system.speed=30;
+  Object.assign(p,{isToken:true,token:{parent:{id:"another-scene"}}});
+  const participants=[...saved.participants];
+  const BaseRoll=Roll;let rolls=0;globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);rolls++;}};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/own counter is not on this scene/);}finally{globalThis.Roll=BaseRoll;}
+  assert.equal(rolls,0);assert.equal(p.system.onFoot,false);assert.deepEqual(saved.participants,participants);
+});
+
+test("a rollback that leaves the earlier counter's facing unrestored is reported",async()=>{
+  const {p,a,foot,payload}=await customSeated();a.system.speed=30;foot.rotation=90;
+  // Visibility is ignored, and the move back keeps position but drops the facing.
+  const original=foot.update;foot.update=async function(changes){if("hidden" in changes)return undefined;if(changes.rotation===90){const {rotation,...rest}=changes;return original.call(this,rest);}return original.call(this,changes);};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/not restored \(the earlier counter's size, position, facing or visibility did not save\)/);}finally{foot.update=original;}
+  assert.equal(p.system.onFoot,false);
 });

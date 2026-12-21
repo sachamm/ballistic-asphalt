@@ -14,7 +14,7 @@ const clone=value=>foundry.utils.deepClone(value??{});
 // are separate synthetic actors. A synthetic actor is represented by the token it
 // is bound to.
 export function linkedFoot(person,scene) {
-  if(person.isToken)return person.token?.parent?.id===scene.id?person.token:undefined;
+  if(person.isToken)return scene?.id&&person.token?.parent?.id===scene.id?person.token:undefined;
   // Read the target scene directly: getActiveTokens only sees the scene on the
   // executing client's canvas, which may be a different one.
   return scene?.tokens?.find(token=>token.actorLink&&(token.actorId===person.id||token.actor===person));
@@ -102,8 +102,8 @@ async function placeLandingCounter(person,token,point,helpers) {
   const undo=async()=>{
     try{await foot.update({width:before.width,height:before.height});await helpers.updatePose(foot,before.pose,shape.scale);await foot.update({hidden:before.hidden});}
     catch(error){return `restoring the earlier counter failed: ${error.message}`;}
-    const pose=helpers.tokenPose(foot).pose;
-    return Math.abs(foot.width-before.width)>1e-9||Math.abs(foot.height-before.height)>1e-9||Math.abs(pose.x-before.pose.x)>1e-6||Math.abs(pose.y-before.pose.y)>1e-6||(foot.hidden??false)!==before.hidden?"the earlier counter's size, position or visibility did not save":"";
+    const pose=helpers.tokenPose(foot).pose,turned=Math.abs(((pose.rotation-before.pose.rotation)%360+540)%360-180)>1e-6;
+    return turned||Math.abs(foot.width-before.width)>1e-9||Math.abs(foot.height-before.height)>1e-9||Math.abs(pose.x-before.pose.x)>1e-6||Math.abs(pose.y-before.pose.y)>1e-6||(foot.hidden??false)!==before.hidden?"the earlier counter's size, position, facing or visibility did not save":"";
   };
   try {
     await confirmedUpdate(foot,size,document=>Math.abs(document.width-size.width)<1e-9&&Math.abs(document.height-size.height)<1e-9,"The landing counter size");
@@ -137,6 +137,8 @@ function checkBeside(person,vehicleToken,side,helpers,state) {
   return foot;
 }
 async function destination(person,token,payload,helpers) {
+  // Checked before any roll or write: a synthetic actor cannot get a new counter.
+  if(person.isToken&&!linkedFoot(person,token.parent))throw new Error("This character's own counter is not on this scene.");
   const shape=helpers.tokenPose(token),side=choice(payload.side,["left","right"],"exit side");
   if(payload.exitX===undefined&&payload.exitY===undefined) {
     const angle=shape.pose.rotation*Math.PI/180,sign=side==="left"?-1:1,offset=shape.width/2+0.125;
