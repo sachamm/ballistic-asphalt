@@ -98,6 +98,8 @@ test("the wheelguard pair context uses raise and retract keys",async()=>{
   const f=await guardFixture();
   const context=guardPairAvailabilityContext({sheetId:"sheet",actuator:f.actuator,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved});
   assert.deepEqual(context,{raiseUnavailable:"This pair is already in that position. Choose Retract wheelguards to lower it.",raiseHelpId:`sheet-guard-pair-raise-unavailable-${f.actuator.id}`,retractUnavailable:"",retractHelpId:""});
+  f.car.system.design=undefined;
+  assert.deepEqual(guardPairAvailabilityContext({sheetId:"sheet",actuator:f.actuator,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved}),{raiseUnavailable:"",raiseHelpId:"",retractUnavailable:"",retractHelpId:""},"an unreadable design is left to the service");
 });
 
 test("the sheet's help map covers every listed turret and wheelguard pair row",async()=>{

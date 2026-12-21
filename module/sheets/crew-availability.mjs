@@ -38,7 +38,7 @@ export function guardPairAvailabilityContext({sheetId,actuator,items,vehicle,veh
 export function crewMechanismHelp({sheetId,items=[],vehicle,vehicleUuid,state}) {
   const help={};
   for(const item of items) {
-    if(item.system?.location==="cargo")continue;
+    if(!item?.system||item.system.location==="cargo")continue;
     const id=item.id??item._id;
     if(item.system.kind==="turret"&&item.system.popUp)help[id]=turretAvailabilityContext({sheetId,turret:item,vehicle,vehicleUuid,state});
     else if(item.system.kind==="guardActuator")help[id]=guardPairAvailabilityContext({sheetId,actuator:item,items,vehicle,vehicleUuid,state});

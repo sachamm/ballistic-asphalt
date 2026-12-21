@@ -37,9 +37,14 @@ export function guardPairBlocker({actuator,raised,items=[],vehicle}) {
   if(wrecked)return wrecked;
   const data=actuator?.system;
   if(!data||data.kind!=="guardActuator"||data.location==="cargo")return blocker("Choose an installed pair of shroud actuators.");
+  const design=vehicle.design;
   let guards;
-  try{guards=wheelguardPair(items,data.guardMembers,vehicle.design);}
-  catch(error){return blocker(error.message,"Choose this pair's wheelguards again between encounters.");}
+  try{guards=wheelguardPair(items,data.guardMembers,design);}
+  catch(error){
+    // Only the rule's own refusals are explained; unreadable records are not.
+    if(error?.constructor!==Error)throw error;
+    return blocker(error.message,"Choose this pair's wheelguards again between encounters.");
+  }
   if(data.durability.value<=0)return blocker("The shroud actuators are disabled.","Repair the actuators between encounters.");
   if(guards.some(guard=>guard.system.durability.value<=0))return blocker("Replace the destroyed wheelguard before operating this pair.","Replacement happens between encounters.");
   if(data.guardOperation?.encounter)return blocker("This pair is already moving.",MOVING_REMEDY);

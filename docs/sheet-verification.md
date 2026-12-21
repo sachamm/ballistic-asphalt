@@ -775,7 +775,9 @@ everything again when a command is sent. The crew member chosen in the Firer
 list is not predicted: being absent, unable to act, on foot, in another
 vehicle, busy, a passenger or having already acted this turn is still reported
 only after sending, and those refusals come before the mechanism's own.
-Unreadable records produce no sentence and are left to the service. Crew
+Unreadable records produce no sentence and are left to the service. A
+mechanism that is already moving hides its buttons, so that refusal is covered
+for parity but not shown. Crew
 assignment, seat and aiming-aid controls are offered only between encounters,
 so they have no encounter explanation.
 
