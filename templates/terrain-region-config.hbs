@@ -1,0 +1,36 @@
+{{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
+<section class="record-body ba-terrain-region" aria-labelledby="{{ids.heading}}">
+  <h2 id="{{ids.heading}}">Terrain for {{regionName}}</h2>
+  <p id="{{ids.saved}}">{{view.saved}}</p>
+  {{#if view.ignored}}<p id="{{ids.ignored}}" class="ba-error">{{view.ignored}}</p>{{/if}}
+  {{!-- Live regions stay outside the aria-busy wrapper so pending text is announced. --}}
+  <div data-terrain-busy{{#if pending}} aria-busy="true"{{/if}}>
+    <div class="form-group">
+      <label for="{{ids.kind}}">Terrain kind</label>
+      <select id="{{ids.kind}}" name="kind" aria-describedby="{{ids.problem}} {{ids.saved}}">
+        {{#each view.options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="form-group" data-terrain-field="water"{{#unless view.show.water}} hidden{{/unless}}>
+      <label for="{{ids.depthFeet}}">Water depth (feet)</label>
+      <input id="{{ids.depthFeet}}" type="number" name="depthFeet" min="0" step="any" value="{{view.values.depthFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.show.water}} disabled{{/unless}}>
+    </div>
+    <div class="form-group" data-terrain-field="ditch"{{#unless view.show.ditch}} hidden{{/unless}}>
+      <label for="{{ids.widthFeet}}">Ditch width (feet)</label>
+      <input id="{{ids.widthFeet}}" type="number" name="widthFeet" min="0" step="any" value="{{view.values.widthFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.show.ditch}} disabled{{/unless}}>
+      <label for="{{ids.hasRamp}}"><input id="{{ids.hasRamp}}" type="checkbox" name="hasRamp"{{#if view.values.hasRamp}} checked{{/if}}{{#unless view.show.ditch}} disabled{{/unless}}> Has a ramp</label>
+    </div>
+    <div class="form-group" data-terrain-field="obstacle"{{#unless view.show.obstacle}} hidden{{/unless}}>
+      <label for="{{ids.immovable}}"><input id="{{ids.immovable}}" type="checkbox" name="immovable"{{#if view.values.immovable}} checked{{/if}}{{#unless view.show.obstacle}} disabled{{/unless}}> Cannot be carried (for example, a pothole)</label>
+    </div>
+    <div class="form-group" data-terrain-field="fixedObstacle"{{#unless view.show.fixedObstacle}} hidden{{/unless}}>
+      <label for="{{ids.dp}}">Damage points (DP)</label>
+      <input id="{{ids.dp}}" type="number" name="dp" min="1" step="any" value="{{view.values.dp}}" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>
+    </div>
+    <button type="submit" data-terrain-save aria-describedby="{{ids.problem}} {{ids.error}}"{{#if pending}} disabled{{/if}}>Save terrain</button>
+    <button type="button" data-action="clear" aria-describedby="{{ids.error}}"{{#if pending}} disabled{{/if}}>Remove terrain tag</button>
+  </div>
+  <p id="{{ids.problem}}" class="ba-error" data-terrain-problem aria-live="polite" aria-atomic="true">{{view.problem}}</p>
+  <p id="{{ids.status}}" data-terrain-status role="status" aria-live="polite" aria-atomic="true">{{status}}</p>
+  <p id="{{ids.error}}" class="ba-error" data-terrain-error role="alert" aria-atomic="true">{{error}}</p>
+</section>

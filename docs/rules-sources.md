@@ -135,8 +135,11 @@ unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle
 for the GM, not applied. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
 the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
-Region configuration UI, pedestrian terrain effects and live Foundry v14
-verification remain open under issue #13.
+Pedestrian terrain effects and live Foundry v14 verification remain open under
+issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
+whose admission (`terrainTagAdmission`) is the same conversion the movement
+engine applies, so the form cannot store a tag movement would ignore.
 
 ### Surface Regions, December 21, 2026
 
