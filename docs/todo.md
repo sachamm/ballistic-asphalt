@@ -56,6 +56,23 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add night searchlights (plain and armored): per-turn tracking that removes
+  the darkness penalty, blinding at −10 to fire, and −3 shots at the light
+  (vehicle and hand weapons; hand weapons damage the light only through their
+  vehicle-damage profile or a point-blank hit on a stationary vehicle).
+- [x] Apply searchlight tracking and blinding to area sweeps, tripods and melee,
+  and +D3 to a blinded driver's maneuvers.
+- [ ] Apply searchlight tracking and blinding to grenades.
+- [x] Add portable shop cases ($1,000, 75 lb, one space, 2 DP; at most four) and
+  require a working case for the +1 field tool, with a per-attempt part search.
+- [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
+  the front armor and clearing D2/D3 small trees without a hazard roll.
+- [x] Add car/trike body blades priced as three plastic armor points, with the
+  adjacent-pass strike, roll destruction and $20 imitation blades.
+- [x] Add front/rear bumper spikes priced as five armor points, with a separate
+  collision die at the contact facing and facing-armor destruction.
+- [x] Add decoy ram faces priced as five front armor points, with no collision
+  effect, front-armor destruction and the cycle/ordinary-trike exclusion.
 - [x] Add original-construction roll frames with family-specific cost/weight,
   roll immunity for internals and rounded-up half internal ram damage.
 - [x] Assign impact seats to pre-seated crew, persist harness state and halve
@@ -80,6 +97,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   penetration; preserve the distinct called-turret side-shot overflow rule.
 - [x] Add concealed turret construction and timed crew deployment, prevent hidden
   turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
+- [x] Add universal turret variants (+$1,000, no weight or space) and the street-level
+  elevated-target check they bypass; apply it to attacks once scenes model elevation.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 

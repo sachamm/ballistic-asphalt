@@ -16,7 +16,7 @@ playtest observations or waive source, privacy, recovery or release requirements
 | P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, [12/100 and 48/400 browser measurements](browser-movement-benchmark.md), actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); complete performance/rendering matrices, projection and independent oracle gates remain. |
 | P1 Inventory and profiles | Started, gates open | Existing external ledger retained with a [reviewed unfrozen source-range map](classic-inventory.md); [bounded procedure/oracle records](rule-audit.md) and [explicit legacy admission](rules-profiles.md). Complete enumeration, independent checks and certified Classic contracts remain. |
 | P2 Command recovery | Pending | [Persisted receipt experiment](receipt-storage-experiment.md) and [native write-barrier audit](recovery-write-barriers.md) remain outside runtime; full admission/read sets, durable failure barriers, handoff, archive/migration and private storage remain. |
-| P3 Accessible cockpit | Pending | Draft conflict choices, changed-field saves, keyboard focus, [session-local save-error recovery](sheet-verification.md#persistent-record-save-recovery), [heading/button theme contrast](sheet-verification.md#heading-and-button-contrast), [noncanvas scene targeting](sheet-verification.md#noncanvas-scene-targets) and [text movement previews](sheet-verification.md#text-movement-previews) implemented with bounded native/archive evidence. Full cockpit, durable recovery, ground/geometry parity, complete legal-action explanations, remaining contrast and human/AT gates remain. |
+| P3 Accessible cockpit | Pending | Draft conflict choices, changed-field saves, keyboard focus, [session-local save-error recovery](sheet-verification.md#persistent-record-save-recovery), [heading/button theme contrast](sheet-verification.md#heading-and-button-contrast), [noncanvas scene targeting](sheet-verification.md#noncanvas-scene-targets), [text movement previews](sheet-verification.md#text-movement-previews), [practice setup request state](sheet-verification.md#practice-setup-request-state), [forced-colors and reflow styling](sheet-verification.md#forced-colors-and-zoom-styling) and [vehicle weapon command explanations with a window height cap](sheet-verification.md#weapon-command-explanations-and-window-height) implemented with bounded native/archive evidence. Full cockpit, durable recovery, ground/geometry parity, legal-action explanations beyond vehicle weapon commands, rendered contrast/forced-colors/zoom checks and human/AT gates remain. |
 | P4 Complete Classic | Pending | Alpha workflows are not a complete source-conformance claim. See the [TODO list](todo.md). |
 | P5 Designer/catalogue | Pending | Existing alpha retained while profile and recovery contracts are established. |
 | P6 Compendium/catalogues | Pending | Depends on Classic conformance and checked printing reconciliation. |
@@ -366,6 +366,33 @@ rejection windows, repeated narrow error/notes renders and held newer scrolling
 have bounded evidence; the probe also exposed and corrected focused text's
 internal-scroll reset. The ordinary matrix passes. Post-save dependency changes,
 full legal-action explanations, human/AT and complete cockpit gates stay open.
+Configured links' Fire link and Raise/Lower all linked mechanisms buttons also
+[explain encounter refusals](sheet-verification.md#link-command-explanations)
+in advance, as does a weapon row's [Fire linked group](sheet-verification.md#fire-linked-group-explanations)
+button. The selected Firer and the target are still checked only after sending.
+Vehicle Fire weapon and Start auto buttons now [explain weapon-level
+refusals](sheet-verification.md#weapon-command-explanations-and-window-height)
+in advance. Other commands still report refusals only after they are sent.
+A character's Fire personal weapon, Start reload and Roll skill check buttons
+[explain character- and weapon-level refusals](sheet-verification.md#personal-combat-command-explanations)
+the same way.
+Strike adjacent target and the GM's Attempt first aid also [explain
+character-level and selection refusals](sheet-verification.md#melee-and-first-aid-command-explanations)
+in advance. The melee target, method and held item are still checked only after sending.
+
+Concealed turret and retractable wheelguard pair buttons also [explain
+mechanism-level refusals](sheet-verification.md#crew-mechanism-command-explanations)
+in advance. The selected crew member is still checked only after sending.
+
+The GM's Campaign service Attempt service button also [explains the current
+selection's refusal](sheet-verification.md#campaign-service-explanations)
+in advance. The campaign Buy weapon and Buy accessory buttons also [explain
+the current selection's refusal](sheet-verification.md#campaign-purchase-explanations)
+in advance. Paid armor purchases are not covered.
+
+Select feed, Use extinguisher on target and Start/Switch off targeted vehicle
+also [explain encounter refusals](sheet-verification.md#utility-command-explanations)
+in advance. The target and unfinished movement are still checked only after sending.
 
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
@@ -376,6 +403,14 @@ annotation-only relaxation below follows it. History, this Token's started core
 combat, pending movement and unsupported Token contexts still reject. Later hooks,
 post-allowance changes, other adapters, full geometry parity and recovery remain
 open; the new compatibility limits are explicit.
+
+Vehicle Change speed, Commit movement, maneuver and hazard controls now
+[explain refusals in advance](sheet-verification.md#movement-and-hazard-command-explanations)
+that depend only on the vehicle, its driver and the current phase. Movement
+order, typed values and scene contacts are still reported only after sending.
+Continue special maneuver, Resolve next crash movement and Waive remaining
+movement [explain their refusals the same way](sheet-verification.md#pending-movement-command-explanations);
+movement order and scene contacts are still reported only after sending.
 
 [Inert annotation Regions](inert-regions-verification.md) now pass that native
 gate when prepared/stored behavior, attachment and restriction checks agree.

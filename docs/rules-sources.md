@@ -76,9 +76,70 @@ conventions rather than printed publisher formulas:
   reporting.
 
 No new source-approved collision damage, speed-table, or involuntary-spin
-formula is introduced. Wiring these helpers into `module/services/gameplay.mjs`,
-fixed-object/barrier and chained-collision geometry, sheet/canvas previews, and
-live Foundry v14 verification remain open under Issue #22.
+formula is introduced.
+
+### Collision command geometry and continuing contact, December 20, 2026
+
+`module/rules/collision-contact.mjs` connects the GM collision command in
+`module/services/gameplay.mjs` to these helpers. Checked against Classic 2014
+(PDF SHA-256 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`):
+
+- p. 18: every collision is one of the four types, and the type is decided with
+  common sense when "front" or "side" is unclear. The command accepts "auto" for
+  the type and for each facing. It then uses the classification from the saved
+  token poses and signed speeds above. That classification is an implementation
+  convention; it is not a reproduction of the Figure 9 arcs.
+- p. 20: when a collision sits on the border between two types, the defender
+  decides. An explicit GM selection therefore always wins over geometry, and
+  the report lists any field where the GM selection and the geometry differ,
+  including the sideswipe direction.
+- pp. 20–21: in Rear-End and T-Bone collisions, V1 is the ramming vehicle, and
+  `collisionResult` treats the commanding vehicle as V1. For either type,
+  whether geometry or the GM chose it, the command rejects the request before
+  rolling when the geometry identifies the target as the rammer. It asks for the
+  collision to be resolved from the rammer's record. It does not swap roles silently.
+  On a border case the GM can instead confirm that the commanding vehicle rammed.
+  The report always lists that confirmation as an override of the geometric rammer.
+- p. 21: Figures 9d and 9e separate same-direction from opposite-direction
+  sideswipes. When the GM leaves the direction unset, it comes from the travel
+  headings (more than 90 degrees apart counts as opposite). The sheet now offers
+  this choice. Before, it never sent one, so every sheet sideswipe counted as
+  same-direction.
+- p. 20: later phases in which the same vehicles remain in contact are not new
+  collisions. A resolved collision records the vehicle pair and its tokens in
+  the encounter state. A repeat collision command for that pair is rejected
+  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  are missing, fail to resolve, no longer represent the recorded vehicles, or are
+  on different scenes. The references are resolved before any phase-end effect
+  is applied. At most 64 pairs are recorded. A full list rejects a new pair
+  before any dice instead of evicting a contact that may still be active.
+  The record is saved after damage is prepared and before the first effect is
+  applied, marked as applying. It is marked as applied only after every effect
+  has been saved. If the first save fails, nothing is applied. If a later effect
+  fails, the report says the collision is interrupted and may be partly applied,
+  with the signed final speeds, and a repeated command is refused so nothing
+  applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
+  overlong saved lists stop mutation for GM review.
+- Limit: the command does not tell a genuine second impact between vehicles
+  that are still touching apart from continued contact. Classic p. 20 treats a
+  vehicle hitting "something else" as a new collision, but a same-pair second
+  impact during contact, or a separation and fresh contact within one phase,
+  needs its own design. That is deferred to a later, separately designed slice.
+  Until then the GM adjudicates it with the damage tools.
+
+Not implemented, and still open under Issue #22:
+
+- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
+  its driver selects from Figure 10 until regular movement ends the contact. The
+  extracted text gives no corner choices because Figure 10 is an image, so the
+  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
+  unwired and the GM positions counters.
+- Fixed objects and barriers (p. 22). `fixedObstacleImpact` in
+  `module/rules/terrain.mjs` covers the damage cap. The service still lacks a scene
+  representation of fixed objects. The text also gives no obstacle DM for the
+  Temporary Speed Table after a breach, so barrier collisions are not wired.
+- Collisions that involve more than two vehicles at once, sheet/canvas
+  previews, and live Foundry v14 verification.
 
 ## Jumping, falling, and edge drops, December 14, 2026
 
@@ -129,6 +190,38 @@ Implementation policies and open obligations (distinct from source approval):
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
   remain open.
+
+### Jump-landing service command, December 20, 2026
+
+`module/services/jumping.mjs` wires `jumpLaunch` and `jumpLanding` into a
+GM-only `jumpLanding` encounter command with a GM sheet control. It is tested
+in `tests/jump-landing-workflow.test.mjs`. It uses the same Classic 2014
+source and pages (pp. 15–16). Crash Table 2 is used for the landing hazard
+because Classic p. 10 assigns Table 2 to hazards. The GM places the counter
+at the landing point first, as with collision positioning.
+
+Implementation policies (not settled source contracts):
+- The takeoff speed is the vehicle's saved speed magnitude when the command
+  runs. Airborne vehicles cannot change speed, so this equals the launch speed
+  if the GM resolves the landing before the vehicle's next speed change.
+  Reverse travel uses the magnitude; the source does not distinguish direction.
+- Solid tires are exempt when the vehicle design's tire type is `solid`.
+  Missing, wheel-lost and zero-DP tires are skipped (the existing pure-rule
+  policy). Landing tire damage bypasses wheelguard interception because it is
+  not an attack.
+- Tire damage and its tire-loss consequences resolve before the landing
+  hazard. Pp. 15–16 do not order the two.
+- A slope-reduced D0 landing still goes through the normal control check,
+  matching the existing GM hazard command. Road-condition difficulty applies
+  as it does for other hazards.
+
+Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
+and new jumps, and the −2 fire modifier during flight), phase-accurate flight
+and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
+markers. P. 16 does not name the armor location for a plain fall
+("collision damage assessed to the vehicle"), and it does not say whether the
+collision damage modifier applies. Fall impact therefore needs a source
+decision before it is automated.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -573,6 +666,20 @@ replacement remains recorded across failed installation attempts. Mixed grenade
 loads remain a separate, explicit TODO until their individual effects are ready.
 `tests/ammunition.test.mjs` and saved gameplay tests cover these relationships.
 
+The p. 57 magazine switch entry also says a weapon on automatic fires all of one
+magazine before moving to the next feed the player programmed before combat.
+During an encounter the selector therefore refuses to change the feed of a
+weapon on automatic; taking it off automatic (p. 31, a firing action) makes the
+selector available again. Programming the order stays a between-encounter
+action. The page does not say what happens when a firer selects an empty feed,
+or what a weapon without a selector does when its feed runs dry. The existing
+behaviour is kept and recorded as an interpretation: the shot comes from the
+first loaded feed in the programmed order, then in record order, and that feed
+becomes the selected one. No weapon draws more than one round from a magazine
+feed per firing (rocket pods are single-use with no extra magazines), so a burst
+split across two feeds cannot arise and is not modelled.
+`tests/ramplate-magazine.test.mjs` covers these cases.
+
 The campaign maintenance procedure uses Classic (2014), p. 41, in
 `module/rules/maintenance.mjs`: dedicated repair thresholds, tools, time,
 three-point armor work, one-point component work, one-time jury-rigging and
@@ -583,6 +690,37 @@ not substituted for that chart. Unsupported component repairs are rejected.
 attempt time, authority, salvage transfer and avoiding repeated jury rigs.
 Recalculating a design preserves existing damage and consumables. Reference
 records and campaign histories remain distinct from free-form GM resource edits.
+
+The portable shop uses rendered Classic p. 59 with the p. 41 tool modifier, in
+`module/rules/portable-shop.mjs`. The p. 59 entry lists four separate cases of
+2 DP with $1,000, 75 lb and one space. The page leaves it unclear whether the
+price, weight and space are per case or for the whole shop. This project reads
+them per case, as the 1985 Deluxe Edition rules state outright and as
+the procedure inventory already records, so a full shop costs $4,000, weighs
+300 lb and fills four spaces. Each case is one separately recorded vehicle item
+("Field workshop case"), fitted or stowed as cargo; construction refuses grouped
+case records and more than four cases. Cases take ordinary component damage and
+keep working until their second DP is gone.
+
+The +1 "Portable workshop" service tool is no longer an unchecked GM
+declaration. It needs at least one working case on the vehicle being serviced,
+and that check runs before any roll, payment or write, including campaign
+purchases with installation. With all four cases working, the mechanic gets +1
+with no search. With one to three, a 1d100 roll at or below 25% per working
+case finds the part; otherwise the shop is no use for that attempt and the
+mechanic falls back to the tools they carry (a tool kit at +0, a compact kit
+at -1, or improvised tools at -2). The page states a percentage, so this is the
+only non-d6 roll the gameplay roller accepts. Each attempt searches again,
+reading "the particular repair attempted" as the single attempt. The search is
+rolled on the GM client and saved only in that attempt's service-log entry, in
+the same update as the attempt; a search result in the request is ignored, and
+malformed case records block the shop rather than raising its chance.
+
+Not implemented: a shop carried in a different vehicle from the one being
+repaired, cases carried by pedestrians, and campaign retrofit purchases of
+cases, which stay refused because no installation roll is verified. Interpretations
+to confirm: per-case pricing; the search is repeated for every attempt; a
+damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
 
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
 AI-assisted naming and original wording. The [active TODO list](todo.md) and
@@ -862,6 +1000,87 @@ line (p. 31). Pedestrians and automatic projected-spike ground placement now hav
 their own implemented workflows below. Buildings and other missed-shot terrain
 effects remain outstanding.
 
+Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Each
+costs and weighs five points of the vehicle's front armor, using the vehicle's
+plastic material multipliers. A front facing carrying only metal armor uses
+metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
+uses the plastic material, as an explicit interpretation because the page does
+not address layered fronts. A decoy has no collision effect and uses no space.
+Like a real face it mounts only at the front (construction and campaign
+retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
+none is enforced), and front-armor depletion destroys
+it through the same dependency as the real plate. Cargo spares neither operate
+nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
+and reversed trikes) is now enforced in construction for cycles as well as
+ordinary trikes, matching the campaign purchase check. Page 58 says a fake
+plate cannot be told from a real one without a close inspection. A viewer who
+is neither the vehicle's owner nor the GM therefore sees every real or decoy
+face the vehicle carries under the neutral name "Ram face" on the vehicle
+sheet, with no link to its record, and that ram face's own record does not open
+for them; an open one closes if an ownership change (including one an unlinked
+token inherits) or losing the GM role removes their right to inspect it. The owner and GM keep the true names. This is presentation only:
+Foundry still sends the full Item data to any client that may view the Actor,
+so it does not hide the decoy from someone reading document data directly.
+Page 58 defines no close-inspection procedure, so revealing a decoy remains a
+GM ruling and has no automation. Campaign retrofits reject the decoy rather
+than quote a price. Bumper spikes and the brush cutter,
+which also follow armor destruction on p. 57, are implemented below.
+
+Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
+weighs five armor points of the vehicle's material at the body's armor rates
+(p. 49). A facing carrying only metal armor uses metal's 2.5 cost and five
+weight factors, following the decoy face's documented interpretation. Separate
+front and rear presets record the only two permitted facings; construction
+rejects other facings, more than one set per end, sidecar mounting and any
+vehicle that also carries a real ram face. The page says spikes cannot be
+mounted "in conjunction with" a ramplate; this is applied to the whole vehicle,
+as an explicit interpretation, because the page does not limit it to one facing.
+The decoy face is not a ramplate and is allowed. The page does not state that
+the facing must be armored, but it prices spikes from that armor and destroys
+them with it, so construction requires armor on the spiked facing rather than
+let an unarmored facing count as already destroyed.
+
+In a collision, spikes participate only when their facing is the adjudicated
+contact facing, as the ram face does. Each participating set rolls its own 1d6,
+which is added to the shared impact roll for the damage that vehicle gives,
+before that vehicle's damage modifier and any ram-face transformation. An impact
+with no damage dice (zero relative speed) rolls no spike die. The roll is made
+before any write, and a blocked exterior-excess decision records it with the
+impact dice so the collision is never repeated. Depleting all plastic and metal
+armor on a facing destroys the spikes there; cargo spares neither operate nor
+follow that dependency. Not implemented: the doubled damage to pedestrians,
+because vehicle-pedestrian impacts are not modelled here and the page does not
+fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
+the decoy face because no installation roll is verified for spikes.
+
+Body blades implement the rendered Classic p. 57 entry, which defines them by
+reference to the p. 53 cycle blades. A set costs and weighs three points of
+plastic armor at the body's rate (p. 49), whatever armor the vehicle carries,
+because the page says they need not match its armor. Construction admits one
+installed set on the main body of a car or trike. Cycles are refused because
+they have their own cycle blades; trikes are admitted because p. 54 lets them
+use car or cycle accessories. The adjacent-pass action used for cycle blades now
+also serves a car or trike with working body blades: the same 1d6 (hit on 1–3),
+one point per full 20 mph and D2 hazard for the striking vehicle, queued for phase
+end. Adjacency for body blades uses the existing adjacent-square test against the
+vehicle's counter (the melee rule), since the cycle's 0.75-inch centre distance
+assumes a cycle-sized counter; the cycle test is unchanged. As for cycle blades,
+adjacency is checked at the counter's position when the action is taken, not along
+the path moved during the phase. A roll destroys body
+blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
+pp. 53 and 57) are one record for both families with no effect, and survive a
+roll because neither page destroys them. Not implemented: the +2 damage to a
+pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
+not modelled; campaign retrofits, which quote the plastic-armor price but are
+refused because no installation roll is verified; a sheet control for the pass,
+which, like the cycle-blade pass, is reached only as a command.
+
+Vehicle communications was rechecked for this slice. Classic 2014 has no
+vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
+walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
+computer leaves "data communications" programs to the referee, so
+`equipment.vehicle-communications` stays open and no radio action is added.
+
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
 Cycles have two facings; cars and trikes have six. The first-build installation
@@ -872,6 +1091,32 @@ Weapons, plants, occupants and cargo inside the armor receive that protection;
 tires and exterior armor do not. Ordinary weapon hits and vault landing impacts
 are distinct causes and receive no cage reduction. The frame's one-point saved
 durability is an installed/disabled marker, not a new damage-point rating.
+
+The front brush blade implements the brushcutter entry on rendered Classic
+p. 57: $100, 20 lb and no space, whatever the body or armor material. It mounts
+only at the front of the main vehicle (not a sidecar), one per vehicle, and
+construction rejects it alongside bumper spikes at either end, which also
+covers the bumper-spike entry's exclusion of this accessory. As with spikes,
+"not with bumper spikes" is applied to the whole vehicle. The page gives no
+family restriction, so cars, cycles and trikes may carry it. It also does not
+state that the front must be armored, but because the blade is destroyed with
+the front armor, construction requires front armor (plastic or metal) rather
+than treat an unarmored front as already destroyed. The ramplate pairing is not
+addressed on p. 57 and is left unrestricted. Depleting all front plastic and
+metal armor destroys an installed blade; cargo spares are unaffected.
+
+The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
+Trees are not map features, so the hazard command takes an explicit small-tree
+flag that is accepted only with D2 or D3. A working installed front blade then
+mows the tree down with no control roll and no document write. Without one,
+the flagged request is the ordinary hazard. Only forward travel uses the
+blade; a reversing vehicle takes the hazard. The flag is for frontal travel
+through a small tree; the GM adjudicates side contacts and larger trees
+(fixed barriers) as before. The blade's lack of effect on rocks and vehicles
+needs no code: it has no collision or debris effect. Not implemented: the two
+extra damage to a pedestrian struck by the front of the vehicle, because
+vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
+listed price but cannot be bought, because no installation roll is verified.
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
 cycles and future sidecars cannot install them. Between encounters each seat
@@ -885,6 +1130,133 @@ sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
+
+Searchlights implement rendered Classic p. 59 with the p. 27 to-hit entries
+that name them. The plain light is $200, 50 lb, one space and 1 DP; the armored
+light is $500, 75 lb, one space and 5 DP and otherwise behaves the same. Page 59
+gives no mounting, facing, family or count restriction, so construction only
+counts price, weight and space. Night is the existing encounter night-combat
+setting (see the personal optics section below); with it off, the operate
+command is refused and no recorded light has any effect.
+
+During an encounter a crew member other than a passenger operates the light
+against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
+range, stationary, speed, target-size (cycle/trike and pedestrian), the
+operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
+a paint coating on the operator's vehicle, the operator's own impairment and
+paint, any searchlight blinding the operator's own vehicle, posture and an
+explicit extra modifier. Like aimed fire, it is refused after a crash that
+prevents aimed fire, and while a bootlegger reversal or sideways stop keeps
+the vehicle moving. The darkness entry is left out, as p. 59 directs. Aiming
+computers and sustained fire are left out because they belong to weapons. A natural 2 misses. A total of 3 or
+more tracks the target. On a blinding attempt (vehicles only), 6 or more also
+blinds the occupants of the target vehicle. Blinding is refused when any
+smoke cloud lies between the light and the target. Interpretations:
+
+- A missed blinding attempt records no lesser tracking effect.
+- Each light rolls once per encounter turn, and its result lasts until that
+  turn ends. This reads "only as long as the searchlight hits him" as the
+  turn's roll.
+- Operating the light does not use up the operator's weapon fire for the turn.
+  Page 59 requires a crewman but does not say whether operating counts as his
+  action.
+- The page gives no arc or range for the light. Only walls and vehicles
+  between the light and the target block it, as they block a firing line.
+
+The roll result is saved as one replacement of the light's own
+`searchlightState` record, which carries a digest of its written fields. One
+validity rule decides the record's effect, the once-per-turn limit and the
+command's report: the record must belong to the current turn, match its
+digest, and show an outcome consistent with its roll. The command reads the
+record back after saving:
+
+- A cancelled update, or a record whose written fields a hook changed, is
+  reported as not recorded. It has no effect, and the light may roll again.
+- Extra fields a hook adds are ignored, so the record still counts.
+- If a hook replaces it with a different but valid record, the report gives
+  that saved outcome, which is the one that applies.
+- An error raised after the matching record was saved is reported as recorded,
+  with the error shown.
+
+On the read side, an attack against a target that a working light tracked this
+turn takes no night penalty. That includes the reduced −1 for night optics,
+since the entry is "no penalty for darkness". Vehicle weapon fire (aimed,
+linked and fixed automatic), hand-weapon fire, area sweeps, tripod weapons and
+melee read searchlight state. An area sweep checks each pedestrian in its
+cluster separately, so only the tracked ones lose the night entry. Thrown or
+launched grenades still take the night penalty against a tracked target.
+
+A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
+blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
+fired from the vehicle, area sweeps and tripods fired by a tripod gunner inside
+the vehicle. Page 59 states no exemption: "A blinded character can still fire,
+but with a −10 modifier". Fixed automatic fire is exempt, consistent with its
+exemption from personal impairment, because no character aims it (an
+interpretation). Area sweeps and tripods are never automatic, so the −10 always
+applies to them. Page 59 blinds "the driver and crew of another vehicle", and a
+blinding attempt at a pedestrian is refused. An on-foot tripod gunner and a
+melee attacker, who is always on foot, are therefore never blinded by a light.
+Melee takes only the tracking effect. A destroyed or packed light stops having
+any effect at once.
+
+A blinded driver's maneuvers are "at +D3" (p. 59). Classic writes maneuver
+difficulty in this D-notation, as in the p. 8 controlled skid's "+D3
+difficulty", so this is a flat +3 difficulty, not a die roll. The movement plan
+adds it to every maneuver, special maneuvers included, after road, weather,
+bank and aerodynamic adjustments and alongside the oil +D2. A braking
+deceleration that is itself a maneuver (D1 or more, p. 8) also takes +D3.
+Straight movement and hazards are not maneuvers and take nothing. The vehicle's
+driver counts as blinded when its occupants are. The higher difficulty decides
+the control roll, and it is recorded as the phase's maneuver difficulty, as
+weather and oil already are. That record also sets the existing fire penalty
+for maneuvering, an interpretation to confirm. The move and speed reports say
+when the +D3 applied.
+
+Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
+checks like a turret. The sheet's target searchlight number counts the
+target's installed lights in item order, and the chosen one must be working.
+A light on a detached sidecar can't be operated or targeted and has no effect.
+At phase end the hit reduces the
+light's DP. Page 59 does not route excess
+damage, so it is reported and not applied (an interpretation to confirm). The
+saved DP is read back. If the write was cancelled, adjusted or refused, the
+command raises an error, the hit stays pending and the phase does not
+advance, so the GM can review it. Once the damage is recorded, the target
+vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
+rates it by the hits the vehicle takes, with no exception for components), as
+turret hits already do.
+
+Hand weapons can also target a light. Page 59 says lights "can be targeted at
+−3" without limiting the weapon, and p. 34 applies every vehicular-weapon
+modifier to hand weapons except computer aiming, so the personal attack takes
+the same −3 and chooses the light by the same number. Like a turret, the light
+is exempt from the armor-facing checks and the off-facing −2. A light is
+treated as a non-tire vehicle component: p. 34 gives hand weapons full effect
+on tires only, and otherwise affects components through the weapon's p. 47
+vehicle profile. A weapon with no vehicle effect therefore does nothing to a
+light, except the p. 45 point-blank hit on a stationary vehicle, which does 1
+point. Half-effect weapons do half, rounded down, and full-effect weapons do
+full damage. That is the profile that turret and body hits already use. A hit
+that does damage is queued like a vehicle weapon's hit on the light. At phase
+end it goes through the same confirmed DP write and the same control check,
+with no second write path. The light is chosen before the roll and before any
+write, and the hit is queued against the target token's own actor, so an
+unlinked token's light is the one damaged. A pedestrian has no light to target.
+
+Relative target speed (p. 27) treats two vehicles as moving toward each other
+when their headings differ by more than 90°, measured the short way round.
+Before this change the comparison didn't wrap, so headings of 0° and 10°
+counted as approaching while 0° and 350° did not. The fix applies to vehicle
+weapons, hand weapons, tripods, area sweeps and searchlights.
+
+Not implemented:
+
+- The table convention that a blinded player turns away from the board.
+- Tracking's removal of the darkness penalty, and the −10 for blinded
+  characters, for thrown or launched grenades. PRs #108 and #110 own those
+  paths.
+- Campaign retrofits, which quote the listed price but cannot be bought
+  because no installation roll is verified.
 
 The anti-lock brake controller uses rendered Classic p. 59 ($1,000, no weight
 or space). A working installed controller prevents tire wear from rapid braking.
@@ -1109,6 +1481,76 @@ vertical damage still follows p. 29. Installed operational hardware is required
 for turret fire; a cargo spare cannot operate weapons. Classic p. 31 excludes
 turrets from automatic fire, including legacy saved flags on dropped weapons.
 Those flags can be switched off without being allowed to fire automatically.
+
+Universal turrets implement the rendered Classic p. 58 entry: any turret,
+including a concealed one, can be upgraded for an extra $1,000 with no added
+weight or space. Ordinary turrets are limited to 45 degrees of elevation, while a
+universal turret can fire straight up. Each of the six turret presets has a
+universal variant with the surcharge included and a saved `universal` flag;
+body capacity, the one-turret limit and concealment work as for the base turret.
+Construction refuses the flag on any installed component other than a turret.
+Campaign purchase plans add a universal marker to the turret's design key only
+when the flag is set, so keys recorded for ordinary turrets are unchanged. The
+p. 37 building rule supplies what the elevation limit decides: each building level
+is ten feet high, and a target on a third-story rooftop or the fourth floor and
+above cannot be hit by regular vehicle weapons at street level unless the vehicle
+is farther away than the target is high; universal turrets and hand weapons are
+the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
+greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
+because p. 37 states the specific test; p. 58's general "no higher than 45°" would
+admit it, so this boundary is an interpretation to confirm. The item sheet shows
+each turret's elevation reach. Not implemented: scenes have no building or target
+elevation, so the check is not yet applied to attack commands and the elevation
+limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
+height difference for thrown weapons, and searchlights stay open.
+
+Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
+description to other players gives only the class and location of each weapon's
+firing port. The exact weapon stays unknown until it fires, and a multi-fire
+rocket pod counts as a single rocket. The classes are the eight pp. 55–56 weapon
+headings: small-bore projectile (autocannon, machine gun, recoilless rifle, Vulcan
+machine gun), large-bore projectile (anti-tank gun, grenade launcher, spike gun),
+rocket (every rocket, the micromissile and rocket launchers and the pod), laser
+(including infrared), flamethrower, and dropped solid, liquid and gas.
+`weaponDeclarationClass` assigns non-projectile kinds by kind and rockets by their
+rocket repair class. The plain projectile kind covers both bore classes, so it
+uses an exact match with a catalogue preset's weapon signature. An edited record
+that matches no preset is reported as an unclassified weapon instead of being
+guessed into a class. `weaponDeclaration` counts installed vehicle weapons by
+class and location, with sidecar locations kept separate. It leaves out packed
+and personal weapons, records with a zero quantity, and turret weapons on a hull
+(main vehicle or sidecar) whose installed turrets are all lowered concealed
+turrets. That omission
+follows p. 58, which says the pop-up turret hides inside the vehicle so an
+opponent may think it lightly armed; it is an interpretation to confirm. A
+missing mount takes the schema's front default; an unknown mount is reported as
+an unrecorded location. The vehicle sheet shows the declaration as read-only
+text and writes nothing. Fired single-shot rockets and destroyed weapons stay
+declared until their records are removed.
+
+Weapon concealment applies the same p. 55 rule to the rest of the vehicle sheet.
+It uses the decoy ram face's inspection check (p. 58): only the vehicle's owner
+or the GM may inspect it. Any other viewer, at observer or limited permission,
+gets no weapon rows in the equipment list. They see the vehicle's weapons only
+as the declared ports above, with a note saying so. A weapon link's member list
+names each linked weapon by its declared port and leaves out a weapon with no
+declared port (packed, or in a lowered pop-up turret). The note appears only
+when the vehicle declares at least one weapon, so a vehicle whose weapons are all
+hidden looks unarmed, as p. 58 intends. The link's controls, aimed-weapon
+choices, aiming notes and command explanations are left out, and so is an
+aiming aid's weapon choice. The automatic
+projected-spike distance list is also left out. A vehicle weapon's own record
+doesn't open for these viewers. An open one closes if an ownership change, or
+losing the GM role, removes the right to inspect it, as with the decoy. The owner
+and the GM see every weapon as before. This is presentation only: Foundry still
+sends the full Item data to any client that may view the Actor, so it doesn't
+hide weapons from someone reading document data directly. Chat reports of
+attacks, construction totals and validation messages in the vehicle designer
+aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
+says the exact weapon stays unknown until it fires, but not how long it stays
+known after that, for example whether to the end of the encounter or for good,
+so no reveal is recorded.
 
 ## Bootlegger reversals and T-stops
 
@@ -2025,6 +2467,46 @@ and mechanism groups remain unsupported here, not source-forbidden. The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
+## Design-time link validation
+
+Classic (2014), pp. 33, 54, 57 and 58 (original PDF in the external library).
+`module/rules/link-validation.mjs` checks a saved link against its current
+members before an encounter. It reuses the fire-time weapon checks rather than
+adding new outcomes. Page 33 lets the firer choose which direct-fire type a link
+aims, so each distinct type is checked as a candidate. An ordinary link stays
+usable while at least one candidate passes. Candidates that fail are shown on
+the record sheet. These include identical weapons in different locations, which
+need the p. 58 smart link. A link with no passing candidate shows its reason and
+no fire control. All-dropped links have no aimed candidate (p. 33). The p. 54
+trike common-front-arc case is noted on the sheet because it depends on where
+the target is.
+
+Saving a link's members also checks every link that contains it, directly or
+through nesting. Before this, reconfiguring a nested link could leave a parent
+link that only failed when fired. A save is refused if a containing link that
+fired as saved before would no longer do so. This includes the case where only
+the parent's saved aimed weapon stops passing or stops being a member. The
+parent is never rewritten; the message asks for that link to be reconfigured
+first. Containing links that already failed are left for their own
+reconfiguration. When a save names no aimed weapon, the saved choice is kept
+while it still passes; otherwise the first passing type is stored. This is
+application integrity policy, not a source rule.
+
+Page 57 lets one link activate any equipment, including weapons together with
+other equipment. This system cannot yet activate a link that mixes weapons with
+raise/lower mechanisms in one firing action. Such graphs are classified and
+refused with one explicit reason at configuration, on the record sheet, at fire
+time and in the deployment service. This is an application limit, not a source
+prohibition. The p. 58 smart-link treatment of mechanisms is still awaiting a
+decision and is unchanged.
+
+Classic does not define a link that moves some members up and others down at the
+same time. A link activates its equipment with one firing action, and p. 58 gives
+each concealed turret or retractable guard a single raise or lower operation. The
+application therefore keeps one requested direction for every member of a
+deployment link. It does not implement per-member opposite directions, and it
+uses individual controls or separate links instead.
+
 ## Tripod weapons and gunshields
 
 Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod
@@ -2231,8 +2713,67 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   a report and must resolve interior effects. No automatic blast, cloud or
   damage is invented. Retrieving such a grenade from inside the vehicle is not
   implemented.
-- Not yet covered: setting a timer while seated during combat (a timer can still
-  be set between encounters), velocity carry, live in-flight obstacle history,
-  ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
+- Not yet covered: velocity carry (live in-flight obstacle history is described
+  below), ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Setting a grenade timer while seated
+
+The `setGrenadeTimer` command now accepts a seated gunner, passenger or
+attached-sidecar passenger in an active encounter. Sources and choices:
+
+- Classic p. 34 says setting or changing a grenade's delay takes one second, and
+  that any occupant may use a hand weapon in a turn they do not fire a vehicle
+  weapon. The seated setting therefore uses the same five-phase operation as the
+  on-foot one and spends the shared crew firing action for the turn it starts.
+  The grenade is not activated, the previous delay stays until the operation
+  completes, and an interruption or a new encounter cancels it.
+- While the operation runs, the occupant is busy with personal equipment, so
+  they cannot fire vehicle weapons, throw or take other crew actions. A moving
+  vehicle must finish the phase's movement first, as for a throw.
+- Interpretation: drivers are refused during combat. The existing busy-crew rule
+  would leave the vehicle without an available driver for five phases, and
+  Classic does not say what happens to the vehicle meanwhile. A driver can still
+  set a timer between encounters and throw a pre-set grenade.
+- The operation and the firing action are recorded in one actor update, which is
+  re-read; an update cancelled by a hook is reported and nothing is claimed.
+- `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay
+  fixture. It has not been verified live in Foundry v14.
+
+### Vehicles crossing a grenade's flight
+
+Classic p. 35 says a grenade that hits a large solid object, such as a building
+or a car, while in flight bounces `1d - 1` squares, and an impact-fused grenade
+goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
+flight with the landing roll at touchdown. The saved workflow now tracks vehicle
+counters across that second instead of only where they stand at touchdown:
+
+- At the end of each phase a grenade is in the air (after that phase's movement
+  is final), the encounter records where every other vehicle counter stands
+  (`recordGrenadeFlightCounters`). The record for the end of the throw phase
+  covers the first fifth of the flight, and so on, so the fifth share uses the
+  positions at touchdown. The thrower's own counter is left out, as before.
+- At touchdown the landing roll fixes the actual path from the thrower to the
+  landing square. Each fifth of that path is checked only against the counters
+  recorded for its phase (`grenadeFlightImpacts`, using the existing
+  `recordGrenadeFlightObstacles` helper). Walls do not move and are checked along
+  the whole path. The earliest contact along the path wins
+  (`resolveGrenadeFlightHistory`), and the existing bounce, impact-fuse and
+  never-behind-the-thrower handling applies to it.
+- Interpretation: Classic does not say how the grenade's position is divided
+  across the second. Equal fifths of a straight path, sampled at the end of each
+  phase, are an implementation convention. A placed grenade has no flight and is
+  checked against counters as they stand when it is placed.
+- Gap, not invented: a counter is detected only when one of its edges crosses
+  that phase's share of the path. A counter that covers a whole share without an
+  edge crossing it in that phase's record does not deflect the grenade, because
+  Classic gives no rule for where or how such a grenade would bounce.
+- A grenade saved before this change, or one whose scene was unavailable at an
+  end of phase, has no record for some shares. Those shares use the counters at
+  touchdown (the earlier behaviour), and the landing report lists them.
+- Records are validated strictly. A malformed record stops the phase advance
+  before anything is applied, and an end of phase that repeats never replaces an
+  earlier record for the same share.
+- `tests/grenade-flight-obstacles.test.mjs` covers the helpers and the saved
+  workflow in the gameplay fixture. It has not been verified live in Foundry v14.
