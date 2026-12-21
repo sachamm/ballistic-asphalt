@@ -1082,7 +1082,14 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     chosen="Scene.s.Token.t";source.value=chosen;
     listener();
     assert.equal(button.disabled,false);assert.equal(obstacle.disabled,false);
-    assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["r1","Tree (20 DP)"]]);
-    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene.");assert.equal(help.children.length,2);
+    assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["","Choose an obstacle"],["r1","Tree (20 DP)"]]);
+    assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
+    // A chosen obstacle that disappears is not replaced by another one.
+    obstacle.value="r1";sheet._refreshFixedObstacles();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene.");
+    const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
+    counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
+    assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene. Choose a fixed-obstacle Region on this counter's scene and level.");
   } finally {foundry.utils.fromUuidSync=previous;}
 });

@@ -24,7 +24,7 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {fixedObstacleChoices,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -806,11 +806,17 @@ function recordSheet(Base) {
       if(select) {
         const signature=JSON.stringify(view.options);
         if(select._baObstacleSignature!==signature) {
-          const previous=select.value,dom=select.ownerDocument;
-          select.replaceChildren(...view.options.map(row=>{const option=dom.createElement("option");option.value=row.value;option.textContent=row.label;return option;}));
+          // A selection that disappears is never replaced by another obstacle:
+          // the placeholder is selected and the command refuses it.
+          const previous=select.value,dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
+          select.replaceChildren(option("","Choose an obstacle"),...view.options.map(row=>option(row.value,row.label)));
           select._baObstacleSignature=signature;
-          if(view.options.some(row=>row.value===previous))select.value=previous;
+          const kept=view.options.some(row=>row.value===previous);
+          select.value=kept?previous:"";
+          if(previous&&!kept&&view.available)select._baObstacleLost=true;
         }
+        if(select.value)select._baObstacleLost=false;
+        if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
         select.disabled=!view.available;
       }
       if(button)button.disabled=!view.available;

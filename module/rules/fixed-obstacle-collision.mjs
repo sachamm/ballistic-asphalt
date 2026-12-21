@@ -20,6 +20,7 @@ export const TOUCH_TOLERANCE = 1e-6;
 export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene. Tag a Region as a fixed obstacle with its DP first.";
 export const OBSTACLE_DM_REQUIRED = "A head-on collision with a fixed obstacle needs the obstacle's damage modifier (DM). The rules give no DM for fixed objects, so the GM enters it; it sets the vehicle's Temporary Speed if the obstacle is destroyed.";
 export const SIDESWIPE_SIDE_REQUIRED = "Select the side (left or right) that scrapes the obstacle.";
+export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's scene and level.";
 export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
 export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another vehicle only (Classic p. 57), so a ramplate impact with a fixed obstacle is not automated. The GM adjudicates it with the damage tools.";
 

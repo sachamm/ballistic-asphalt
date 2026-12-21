@@ -72,7 +72,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,resolveTerrainEvent,terrainRegionSources,configureTerrainRegion} from "./terrain-regions.mjs";
-import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -1836,7 +1836,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
   if(!fixedObstacleChoices(terrainRegionSources(scene,source)).available)throw new Error(NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
-  if(!obstacle)throw new Error("Choose a fixed-obstacle Region on this counter's scene and level.");
+  if(!obstacle)throw new Error(CHOOSE_OBSTACLE);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
   const shape=tokenPose(source);
   if(!counterTouchesPolygon(shape,obstacle.points))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
@@ -1866,10 +1866,16 @@ async function collideFixedObstacle(actor,payload,state,user) {
     throw error;
   }
   const finalSpeed=(Math.sign(actor.system.speed)*result.finalSpeed)||0;
+  // The Region may have been edited while the dice rolled. Damage was worked
+  // out from the DP read above, so a changed or removed obstacle is refused
+  // instead of being overwritten with stale results.
+  const unchanged=()=>{const now=document.parent===scene&&scene.regions.get(obstacle.id)===document?document.toObject(true).flags?.[ID]?.terrain:null;return now?.kind==="fixedObstacle"&&now.dp===obstacle.dp;};
+  if(!unchanged())throw new Error(`${obstacle.name} changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`);
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);
   try {
+    if(!unchanged())throw new Error(`${obstacle.name} changed before its remaining DP was saved; it was not overwritten.`);
     await configureTerrainRegion(document,terrain,user);
     const saved=document.toObject(true).flags?.[ID]?.terrain;
     if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
@@ -1900,9 +1906,10 @@ async function resolveContactTokens(records) {
   for(const record of readContacts(records)) {
     if(record.kind===FIXED_OBSTACLE_CONTACT) {
       // The Region is looked up on the vehicle counter's own scene.
-      const token=await resolve(record.tokens[0]);
-      let region=null;try{region=token?.parent?.regions?.get?.(record.region)??null;}catch{region=null;}
-      resolved.set(record.key,[token,region]);
+      // A lookup that throws is not confirmed removal: keep the record.
+      let token=null,region=null,failed=false;
+      try{token=await fromUuid(record.tokens[0])??null;region=token?.parent?.regions?.get?.(record.region)??null;}catch{failed=true;}
+      resolved.set(record.key,failed?"unknown":[token,region]);
     } else resolved.set(record.key,await Promise.all(record.tokens.map(resolve)));
   }
   return resolved;
@@ -1910,7 +1917,9 @@ async function resolveContactTokens(records) {
 async function settleContacts(state,contactTokens) {
   if(state.collisionContacts===undefined||state.collisionContacts===null)return;
   state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
-    const [first,second]=contactTokens.get(record.key)??[];
+    const entry=contactTokens.get(record.key);
+    if(entry==="unknown")return true;
+    const [first,second]=entry??[];
     if(record.kind===FIXED_OBSTACLE_CONTACT) {
       if(!first||!second||first.parent?.id!==record.scene||first.actor?.uuid!==record.actors[0])return false;
       // Only confirmed separation, or a Region that is gone or no longer a

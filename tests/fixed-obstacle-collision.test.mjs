@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import {fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
-import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {phaseKey,execute} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -210,4 +210,36 @@ test("a reversing vehicle strikes with its rear and keeps its reverse sign; spik
   assert.match(report,/20 mph impact on the rear \(leading face\); impact 1d6 \[3\] = 3; bumper spikes 1d6 \[3\] = 3;/);
   const given=Math.floor(6*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
   assert.equal(dpOf(tree),40-given);assert.ok(car.system.armor.rear.value<rear);assert.equal(car.system.speed,0);assert.ok(counter);
+});
+
+test("a Region edited while the dice roll is refused without overwriting it",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};return this;}};
+  const armor=JSON.stringify(car.system.armor);
+  try {
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
+  } finally {globalThis.Roll=Previous;}
+  assert.equal(dpOf(tree),7,"the edit is kept");assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("a destroyed obstacle leaves a reversing vehicle at a negative Temporary Speed",async()=>{
+  const {car,collide}=await setup({speed:-60,dp:3,shape:rect(160,600,30,20)});
+  const report=await collide({type:"head-on",obstacleDm:"1"});
+  const expected=-temporarySpeed(60,damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])),1);
+  assert.ok(expected<0);assert.equal(car.system.speed,expected);assert.match(report,new RegExp(`Final speed ${expected} mph`));
+});
+
+test("a non-GM cannot resolve a fixed-obstacle collision",async()=>{
+  const {car,counter,tree}=await setup();
+  const before=JSON.stringify([car.system,tree.source]);
+  await assert.rejects(execute({action:"obstacleCollision",actorUuid:car.uuid,payload:{tokenUuid:counter.uuid,regionId:tree.id,phase:phaseKey(saved),type:"head-on",obstacleDm:"1"}},owner),/Only the GM can perform this action/);
+  assert.equal(JSON.stringify([car.system,tree.source]),before);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("a failed lookup at phase end keeps the obstacle contact",async()=>{
+  const {car,counter,collide}=await setup({dp:40});
+  await collide({type:"head-on",obstacleDm:"1"});car.system.speed=0;
+  const previous=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===counter.uuid)throw new Error("lookup failed");return previous(uuid);};
+  try{await command("next");}finally{globalThis.fromUuid=previous;}
+  assert.equal(saved.collisionContacts.length,1);
 });
