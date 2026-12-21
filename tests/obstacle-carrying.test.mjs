@@ -272,7 +272,7 @@ test("the GM can set down an obstacle whose unlinked carrier's counter was recre
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle=structuredClone(p.system.carriedObstacle);
   game.actors.push(copy);scene.tokens[0].actor=copy;
   await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/record of this carried obstacle is missing/);
-  // A live carrier's copy isn't reachable through another actor.
+  // A live carrier's copy isn't reachable.
   assert.equal(carriedEntry(copy,{gm:true}),null);
   documents.delete(p.uuid);
   // Recovery is a GM correction and completes at once, even in an encounter.
@@ -527,7 +527,7 @@ test("the GM takes over an orphaned reservation even when the new counter has no
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
   game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
   await assert.rejects(execute({action:"pickUpObstacle",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/Another character's pick-up of this obstacle isn't finished/);
-  // The named counter's scene, not the GM's view or first counter.
+  // The named counter's scene is searched.
   const real=scene.tokens[0],other={id:"other",regions:new Collection()};game.scenes={contents:[scene,other],get:id=>[scene,other].find(s=>s.id===id)};
   copy.getActiveTokens=()=>[{documentName:"Token",actor:copy,parent:other},real];canvas.scene=other;
   assert.match(await command("pickUpObstacle",copy,{regionId:obstacle.id,tokenUuid:real.uuid}),/picked up Crate/);
