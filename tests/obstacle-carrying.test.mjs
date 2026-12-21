@@ -411,16 +411,6 @@ test("a pick-up rollback says which records the GM must clear",async()=>{
   assert.equal(carryingObstacle(p.system),false);
 });
 
-test("open character sheets refresh when the carried store or a Region changes",()=>{
-  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="carriedObstacles")registration=options;};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
-  registerGameplay();
-  registration.onChange();
-  for(const action of ["create","update","delete"])hooks[`${action}Region`]();
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
-});
-
 test("an interrupted put-down is only reconciled with a placement on the carrier's own scene",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});
@@ -449,19 +439,6 @@ test("only the GM's record authorises an obstacle operation; the mirror is displ
   await phases(4);
   assert.equal(carryingObstacle(p.system),true);
   assert.equal(obstacleOperation(p),null);
-});
-
-test("character sheets refresh when a character's counter moves or is selected",()=>{
-  const registered={};globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
-  game.items=new Collection();game.settings.register=()=>{};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
-  registerGameplay();
-  for(const callback of registered.updateToken)callback({actor:p});
-  for(const callback of registered.controlToken)callback({document:{actor:p}});
-  for(const callback of registered.updateToken)callback({actor:{type:"vehicle"}});
-  for(const callback of [...registered.createToken,...registered.deleteToken])callback({actor:p});
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
 });
 
 test("a handling command that failed before committing never runs later",async()=>{

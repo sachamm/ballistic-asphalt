@@ -308,22 +308,12 @@ export function registerGameplay() {
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
-  // Open character sheets show obstacle choices and carried state; refresh
-  // them when the store or any Region changes, so a finished or rolled-back
-  // transfer never leaves stale controls.
-  const refreshCharacterSheets=()=>{
-    const people=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)].filter(actor=>actor.type==="driver"));
-    for(const person of people)for(const app of Object.values(person.apps))if(app.rendered)app.render({force:true});
-  };
-  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:refreshCharacterSheets});
-  // A character's counter moving or being selected changes what is in reach.
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>{if(token?.actor?.type==="driver")refreshCharacterSheets();});
-  Hooks.on("controlToken",token=>{if((token?.document??token)?.actor?.type==="driver")refreshCharacterSheets();});
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
-  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);refreshCharacterSheets();});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>noteOutsideEdit(document,change==="update"?rest[1]:rest[0]));
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
