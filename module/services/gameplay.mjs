@@ -303,17 +303,20 @@ function taggedDocument(document,id,overrides={}) {
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
-  game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: () => {
+  // Open sheets re-render when the encounter or its phase-end record changes
+  // (the GM's recovery controls follow the record).
+  const refreshSheets=()=>{
     clearPreview();
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
-    const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
+    const records=[...actors,...(game.items??[]),...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
-  }});
+  };
+  game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
   // The last phase end's debris records and reports, so a retried advance
   // does not count later damage against the phase that ended.
-  game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{}});
+  game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.

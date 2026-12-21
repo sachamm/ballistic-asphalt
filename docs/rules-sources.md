@@ -485,8 +485,8 @@ and the service `module/services/debris-production.mjs`:
   the re-run decides afresh; explosions of earlier phases stay recorded.
   After a discard, play stays refused until the phase is advanced. The discard
   saves its list of vehicles first, so an interrupted discard is finished
-  from that list; the list holds the vehicles marked by this phase end and
-  those with its five-counter reminder, and a mark that cannot be cleared
+  from that list; the list holds every vehicle with explosion provenance from
+  this phase end (a pending note, a five-counter reminder or its mark), and a mark that cannot be cleared
   leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
   on to the next phase counts as having finished this phase's
   movement and cannot move again in it. With a damaged or discarded record,

@@ -7,7 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
-import {execute} from "../module/services/gameplay.mjs";
+import {execute,registerGameplay} from "../module/services/gameplay.mjs";
 import {owner,resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {producedRegionId,phaseEndRecoveryControls} from "../module/services/debris-production.mjs";
@@ -609,7 +609,7 @@ test("an unrelated unreadable Region is not read and does not block a counter",a
   assert.equal(reads,0);
 });
 
-test("an explosion whose vehicle update fails leaves a check-this-vehicle note, not the five-counter instruction",async()=>{
+test("an explosion whose vehicle update fails leaves a check-this-vehicle note, which a discard and a clean re-run clear",async()=>{
   const {b}=await duel();
   const bGun=await gun(b);
   await bGun.update({"system.explosive":true});
@@ -623,11 +623,13 @@ test("an explosion whose vehicle update fails leaves a check-this-vehicle note, 
   assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
   assert.deepEqual({...(saved.explosionReminders??{})},{});
   await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
-  // The GM finds the effects not applied and re-runs them; no explosion now.
+  // Confirming would keep the note for the GM: the explosion was rolled.
+  // Here the GM finds the effects not applied and re-runs them; the
+  // pending-only explosion is part of what is discarded.
   await command("discardPhaseDebris");
+  assert.deepEqual({...saved.explosionPending},{});
   const report=await command("next");
-  assert.match(report,/Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for B, but its effects were not confirmed; check this vehicle/);
-  assert.doesNotMatch(report,/B exploded: drop five/);
+  assert.doesNotMatch(report,/Possible incomplete explosion|exploded|five debris counters/);
   assert.deepEqual({...saved.explosionPending},{});
   assert.equal(saved.turn,2);
 });
@@ -1031,6 +1033,24 @@ test("a phase-start record that cannot be read is reported and does not stop the
   assert.match(report,/B's damage record from the phase start could not be read/);
   assert.equal(saved.phase,2);
   assert.ok(saved.damageBaseline[b.uuid].armor.front,"replaced by a fresh record");
+});
+
+test("a change to the phase-end record re-renders open sheets, so the GM's recovery buttons appear",async()=>{
+  const registered={},register=game.settings.register;
+  game.settings.register=(scope,key,options)=>{registered[key]=options;};
+  try{registerGameplay();}finally{game.settings.register=register;}
+  const {b}=await duel();
+  let renders=0;b.apps={sheet:{rendered:true,render(){renders++;}}};
+  for(let phase=1;phase<5;phase++)await command("next");
+  b.system.speed=50;await command("skipMovement",b);
+  const set=game.settings.set;
+  // Foundry calls a setting's onChange after each saved change.
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");const result=await set.apply(this,args);if(args[1]==="phaseDebris")registered.phaseDebris.onChange?.(args[2]);return result;};
+  renders=0;
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied/);}
+  finally{game.settings.set=set;}
+  assert.ok(renders>0,"the open sheet re-rendered");
+  assert.deepEqual(phaseEndRecoveryControls(saved,game.user),{debrisRecordDamaged:true,phaseEndUnconfirmed:true});
 });
 
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{

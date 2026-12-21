@@ -169,6 +169,20 @@ export function phaseEndInProgress(state,action) {
   if(["damaged","discarded"].includes(status)&&PHASE_PREREQUISITES.has(action))return false;
   return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded","discarding"].includes(status);
 }
+/**
+ * Every vehicle with explosion provenance from this phase end: a pending
+ * note (an explosion rolled whose wreck update may not have landed), a
+ * five-counter reminder, or this phase end's mark on the vehicle. Pending
+ * notes and reminders are cleared at each advance, so they are all this
+ * phase end's; `exploded` also holds earlier phases' explosions, which are
+ * kept, so it is not a source here (its entries for these vehicles go).
+ */
+async function phaseExplosions(state) {
+  const stamp=phaseStamp(state),vehicles=[...Object.keys(state.explosionPending??{}),...Object.keys(state.explosionReminders??{})];
+  for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)vehicles.push(uuid);}
+  return [...new Set(vehicles)];
+}
+
 /** The GM sheet's recovery controls: which buttons to show. */
 export function phaseEndRecoveryControls(state,user) {
   if(!user?.isGM||!state.active)return {debrisRecordDamaged:false,phaseEndUnconfirmed:false};
@@ -239,11 +253,7 @@ export async function discardPhaseDebris(state) {
     const stamp=phaseStamp(state);
     let vehicles=status==="discarding"?ledger.vehicles:null;
     if(!vehicles) {
-      // Vehicles marked by this phase end, and any with this phase end's
-      // reminder (a vehicle the GM restored has no mark).
-      vehicles=Object.keys(state.explosionReminders??{});
-      for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)vehicles.push(uuid);}
-      vehicles=[...new Set(vehicles)];
+      vehicles=await phaseExplosions(state);
       const pending={stamp,step:"discard",vehicles};pending.digest=recordDigest(pending);
       const problem=await saveLedger(pending);
       if(problem)throw new Error(`The discard could not be started (${problem}); nothing was changed. Try again.`);
