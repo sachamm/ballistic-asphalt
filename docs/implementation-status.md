@@ -384,6 +384,10 @@ The GM's Campaign service Attempt service button also [explains the current
 selection's refusal](sheet-verification.md#campaign-service-explanations)
 in advance. Campaign purchases still report refusals only after sending.
 
+Select feed, Use extinguisher on target and Start/Switch off targeted vehicle
+also [explain encounter refusals](sheet-verification.md#utility-command-explanations)
+in advance. The target and unfinished movement are still checked only after sending.
+
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
 substitutions are reproduced and blocked; clear controls, Preview, refreshed-wall

@@ -977,6 +977,55 @@ explained admission and ownership refusals, its silence on unsupported vehicle
 records, and the template and `aria-describedby` wiring. No
 live Foundry render, screen-reader announcement or human/AT check was done.
 
+## Utility command explanations
+
+A #36 slice explains three encounter-time utility commands before they are
+sent. During an encounter, the record sheet shows a sentence before the
+button when the service would refuse it. The sentence gives the service's own
+refusal and, where its rules compute one, what would make the command legal.
+The button's `aria-describedby` points at it. Ready buttons get no extra text.
+
+- Select feed (vehicle weapon rows, for viewers who may inspect the weapons):
+  the sentence describes choosing any magazine other than the current one,
+  because every other feed meets the same checks and reselecting the current
+  feed is always accepted. It covers a destroyed vehicle or weapon, a missing
+  current feed, a weapon on automatic (#127) and a nonempty feed without a
+  magazine selector. Remedies come from `ammunitionSupply` (an automatic
+  weapon moves on to the next loaded feed when its magazine empties) and
+  `selectMagazine` (an empty current feed may be changed; selectors are
+  installed between encounters). Program next feed is offered only between
+  encounters, so it has no encounter explanation.
+- Use extinguisher on target (character sheet): a character who is
+  incapacitated or busy, the turn's firing action already used, an
+  unavailable or grouped extinguisher record, and an empty extinguisher, with
+  the $20 refill between encounters as its remedy.
+- Start / Switch off targeted vehicle (character sheet): the sentence names
+  the one encounter vehicle this seated character occupies, when the viewer
+  owns it, and describes targeting that vehicle. It covers an unconscious,
+  stunned or busy character, a moving or destroyed vehicle, a seat other than
+  the driver's, a vehicle already running or starting, and a missing working
+  power unit or fuel.
+
+`module/rules/utility-readiness.mjs` runs the same checks as
+`configureMagazines`/`selectMagazine`, `usePortableExtinguisher` and the
+ignition branch of `boardingAction`, in the same order, and calls the same
+leaf rules. Nothing is gated client-side and the services are unchanged; they
+check everything again when a command is sent. The targeted token, the fire
+source, reach, walls and unfinished movement are not predicted. A character
+on foot, or holding seats in several encounter vehicles without a recorded
+seat, gets no ignition sentence, because the service checks the target and
+door position first. Ownership of the character is not predicted. Unreadable records
+produce no sentence and are left to the service.
+
+`tests/utility-readiness.test.mjs` sends the real `magazine`,
+`usePortableExtinguisher`, `startVehicle` and `stopVehicle` commands
+through the gameplay fixture for each explained state. It asserts that the
+refusal message equals the explanation's reason and that the refused command
+writes none of the checked state. It also checks remedies, check order,
+legal states, stable sheet-unique description ids, template wiring and
+escaping. No live Foundry render, screen-reader announcement or human/AT
+check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
