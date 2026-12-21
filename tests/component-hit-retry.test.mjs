@@ -956,7 +956,7 @@ for(const [label,change,durability] of [["a repair",weapon=>{weapon.system.durab
   await command("next");assert.equal(weapon.system.durability.value,durability);assert.equal(saved.pending.length,0);
 });
 
-for(const [label,leave] of [["deleted",(p,b)=>game.actors.splice(game.actors.indexOf(p),1)],["moved off the roster",(p,b)=>{b.system.crew=b.system.crew.filter(member=>member.actorId!==p.id);}]])test(`a crew member ${label} mid-hit is not injured; a stored GM note records it`,async()=>{
+for(const [label,leave] of [["deleted",(p,b)=>game.actors.splice(game.actors.indexOf(p),1)],["moved off the roster",(p,b)=>{b.system.crew=b.system.crew.filter(member=>member.actorId!==p.id);}],["seated in another vehicle",p=>{p.system.seatedVehicle="Actor.elsewhere";}]])test(`a crew member ${label} mid-hit is not injured; a stored GM note records it`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));queue(frontHit(b,6));const health=p.system.health.value;
   // The first hit's armor write lets the roster change; the second hit's armor write fails.
   const update=b.update.bind(b);let first=true,second=true;

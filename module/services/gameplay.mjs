@@ -1064,7 +1064,7 @@ async function injureCrew(actor,hit,state,key,crew) {
     // marks the step done, so a later attempt never applies it (even if they rejoin).
     reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,async()=>{
       const now=game.actors.get(id);
-      if(!(now&&actor.system.crew.some(member=>member.actorId===id))) {
+      if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
         const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
         if(key)noteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
         return text;
