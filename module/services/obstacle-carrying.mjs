@@ -94,10 +94,17 @@ async function writeStoreKeys(changes,label,guard) {
   if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null))){const error=failure??new Error(label);error.submitted=store;throw error;}
   guard.moved?.(changes);
 }
-// Undoing a write that failed its read-back: only while `key` still holds
-// what this write sent, or what a hook altered that request to; anything
-// else (say, a GM correction) is kept and reported.
-const ownWrite=(what,key,written,error)=>guardOf(what,()=>[written??null,error?.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value))?null:`the GM's record of this obstacle changed during the ${what}`);
+// The one compare-and-swap rollback of a store write: each key written in
+// `changes` goes back to its `before` value only while it still holds what
+// this attempt wrote (or, after a failed write, what a hook altered that
+// request to). Any other value, say a GM correction, is kept; once the
+// rest is restored, a TransferStopped reports the conflict.
+async function rollBack(what,changes,before,error=null) {
+  const own=key=>[changes[key]??null,error?.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value));
+  const conflict=`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
+  if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(own)?null:conflict));
+  if(keys.length<Object.keys(changes).length)throw new TransferStopped(what,conflict);
+}
 const writeStoreKey=(key,value,label,guard)=>writeStoreKeys({[key]:value},label,guard);
 // The authorised pending obstacle operation for this character, or null.
 export const obstacleOperation=actor=>rawStore()[OPERATION+actor.uuid]??null;
@@ -251,14 +258,16 @@ async function correctionWrite(what,changes,holds=()=>null) {
   const before=rawStore(),keys=Object.keys(changes);
   const same=values=>keys.every(key=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(values[key]??null));
   const changed=`the GM's record of this obstacle changed during the ${what}`;
-  const putBack=async(message,guard)=>{
-    try{await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guard);return message;}
-    catch(error){return `${message.replace(/\.$/,"")}; ${error instanceof TransferStopped?`the GM's records were left as they are, because ${error.reason}`:"the GM's records could not be put back, so the GM must check them"}.`;}
+  // Only this write's own keys go back (rollBack); the outcome is said once.
+  const putBack=async(message,failed=null)=>{
+    const head=message.replace(/\.$/,"");
+    try{await rollBack(what,changes,before,failed);return `${head}; the GM's records were put back.`;}
+    catch(error){return `${head}; ${error instanceof TransferStopped?`the GM's records it still held were put back and the others left as they are, because ${error.reason}`:"the GM's records could not be put back, so the GM must check them"}.`;}
   };
   try{await writeStoreKeys(changes,"The GM's carried-obstacle record was not saved",guardOf(what,()=>same(before)?holds():changed));}
-  catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,guardOf(what,()=>keys.every(key=>[changes[key]??null,error.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value)))?null:changed));throw error;}
+  catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,error);throw error;}
   const reason=checked(holds);
-  if(reason)throw new Error(await putBack(`The ${what} stopped: ${reason.message.replace(/\.$/,"")}; the GM's records were put back.`,guardOf(what,()=>same(changes)?null:changed)));
+  if(reason)throw new Error(await putBack(`The ${what} stopped: ${reason.message}`));
   return guardOf(what,()=>same(changes)?null:changed);
 }
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
@@ -324,14 +333,21 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
 // stored as `payload.entryId`.
 async function adoptCarriedObstacle(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can give a character an orphaned obstacle.");
-  const target=obstacleCorrections(actor,requestedScene(actor,payload)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
+  const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
   const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
   // The recipient must still carry nothing: no other stored copy and the
   // same record, rechecked after the store write and before its record.
   const recipient=JSON.stringify(previous);
-  const free=()=>JSON.stringify(actor.system.carriedObstacle??{})===recipient&&!Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id)?null:"another obstacle was given to this character meanwhile";
+  // The copy must also still be orphaned: its carrier gone, and neither its
+  // source Region nor a placed copy back on any scene.
+  const free=()=>{
+    if(JSON.stringify(actor.system.carriedObstacle??{})!==recipient||Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id))return "another obstacle was given to this character meanwhile";
+    if(!carrierGone(entry))return "its carrier exists again";
+    if(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region))return "its source Region is back";
+    return entryPlacements(entry,scenesOf(scene)).length?"a placed copy of it exists":null;
+  };
   const guard=await correctionWrite("adoption",{[entry.id]:{...entry,carrier:actor.uuid}},free);
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",{...guard,expect:()=>guard.expect()??free()});}
   catch(error){
@@ -403,8 +419,8 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   // Undo only what this pick-up wrote, and only while it still has the
   // authority to: the character's record and pace, then the stored copy (put
   // back as it was), saying plainly which of them the GM must still clear.
-  // After a first write that failed its read-back, see ownWrite.
-  const undo=async(error,storeGuard=guard)=>{
+  // `failed`: a first write that failed its read-back (see rollBack).
+  const undo=async(error,failed=null)=>{
     let message=error.message.replace(/\.$/,"");
     if(!primaryGM())throw new Error(`${message}; nothing more was changed, so the active GM must check this character's carried obstacle and the obstacle Region.`);
     // The record this pick-up wrote is known by its id, even if a hook changed the rest.
@@ -417,7 +433,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
         if(restorePace&&actor.system.pedestrian?.pace!==previousPace)message+=`; the character's previous pace (${previousPace}) was not restored`;
       }
     }
-    try{await writeCarried(record.id,resume,storeGuard);}
+    try{await (failed?rollBack("pick-up",{[record.id]:entry},{[record.id]:resume},failed):writeCarried(record.id,resume,guard));}
     catch(rollback){message+=rollback instanceof TransferStopped?`; the GM's stored copy was left as it is, because ${rollback.reason}`:"; the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up";}
     throw new Error(`${message}.`);
   };
@@ -427,7 +443,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   // encounter starts.
   // Every write, the first included, is inside the rollback.
   try{await writeCarried(record.id,entry,guard);}
-  catch(error){if(error instanceof TransferStopped)throw error;return undo(error,ownWrite("pick-up",record.id,entry,error));}
+  catch(error){if(error instanceof TransferStopped)throw error;return undo(error,error);}
   const pending=actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt);
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...pace,...(pending?{"system.personalOperation":replace({})}:{})},document=>carriedSaved(record)(document)&&(!pace["system.pedestrian.pace"]||document.system.pedestrian?.pace==="stationary"),"The carried obstacle",pending?mirrorClearing(guard,actor,startAttempt,"pick-up"):guard);}
   catch(error){return undo(error);}
@@ -515,7 +531,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   try{await writeCarried(entry.id,{...entry,placing},guard);}
   catch(error){
     if(error instanceof TransferStopped)throw error;
-    try{await writeCarried(entry.id,entry,ownWrite("put-down",entry.id,{...entry,placing},error));}
+    try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry},error);}
     catch(rollback){error.message+=rollback instanceof TransferStopped?`; the GM's stored copy was left as it is, because ${rollback.reason}`:"; the GM's stored copy could not be put back, so the GM must check it";}
     throw error;
   }
