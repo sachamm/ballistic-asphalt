@@ -1524,8 +1524,21 @@ turn takes no night penalty. That includes the reduced −1 for night optics,
 since the entry is "no penalty for darkness". Vehicle weapon fire (aimed,
 linked and fixed automatic), hand-weapon fire, area sweeps, tripod weapons and
 melee read searchlight state. An area sweep checks each pedestrian in its
-cluster separately, so only the tracked ones lose the night entry. Thrown or
-launched grenades still take the night penalty against a tracked target.
+cluster separately, so only the tracked ones lose the night entry.
+
+Grenades (thrown on foot or from a vehicle, vehicle grenade launchers and the
+hand-held launcher) read searchlight state too. A grenade is aimed at a point
+(p. 35), not at an object. Interpretation: it attacks a tracked object when the
+aimed point lies on that object's counter, edges included, so it then takes no
+night penalty. A point off every tracked counter keeps the night entry, even if
+the blast would reach a tracked object. A grenade placed in an adjacent square
+makes no landing roll, so no modifier applies to it. A grenade thrown from a
+vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
+occupants are blinded this turn. A launcher fired from the lamp car is not
+blinded by its own light, and on-foot throwers and hand-held launchers are
+never blinded, as above. The throw or launch report names either adjustment.
+Counter levels are not compared, because grenades do not yet model scene
+levels.
 
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons

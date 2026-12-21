@@ -62,7 +62,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   vehicle-damage profile or a point-blank hit on a stationary vehicle).
 - [x] Apply searchlight tracking and blinding to area sweeps, tripods and melee,
   and +D3 to a blinded driver's maneuvers.
-- [ ] Apply searchlight tracking and blinding to grenades.
+- [x] Apply searchlight tracking and blinding to grenades: no night penalty at a
+  point on a tracked counter, and −10 for a thrower or launcher in a blinded vehicle.
 - [x] Add portable shop cases ($1,000, 75 lb, one space, 2 DP; at most four) and
   require a working case for the +1 field tool, with a per-attempt part search.
 - [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
