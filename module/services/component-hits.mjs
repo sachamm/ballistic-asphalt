@@ -96,7 +96,7 @@ export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators
 // such as a turret hit on bare armor, is confirmed only by its marker. The
 // whole marker is compared, so a same-key marker left by an earlier failed
 // attempt does not confirm a cancelled write.
-const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
+export const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
 export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
