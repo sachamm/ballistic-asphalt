@@ -188,7 +188,7 @@ function prepareSpeedChange(actor,payload,state) {
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
   // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
   if(speed.difficulty>WATER_MANEUVER_CAP) {
-    const token=actor.getActiveTokens(false,true)[0],water=token?vehicleWater(token,{tokenPose}):[];
+    const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
     if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
   }
   return {local,speed};
@@ -499,6 +499,18 @@ function ownMovementInputs(actor,state) {
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
+}
+// The vehicle's own counter for scene rules read outside a move command: a
+// token actor's token, otherwise its one linked counter, preferring the viewed
+// scene. Unlinked copies of the base actor are never it. More than one linked
+// counter is ambiguous and refused, since the rules cannot tell which is real.
+export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter in the scene; remove the extra counter so its position is unambiguous.";
+function encounterCounter(actor) {
+  if(actor.isToken)return actor.token??null;
+  const linked=(actor.getActiveTokens(false,true)??[]).map(token=>token.document??token).filter(token=>token.actorLink);
+  const viewed=linked.filter(token=>token.parent?.id===canvas.scene?.id),pool=viewed.length?viewed:linked;
+  if(pool.length>1)throw new Error(AMBIGUOUS_COUNTER);
+  return pool[0]??null;
 }
 // Names of the water Regions the token's saved counter is in, for sheet notes;
 // unreadable scenes give none (the services check again on each command).
@@ -1033,7 +1045,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    {const token=actor.getActiveTokens(false,true)[0];if(token)summaries.push(...await settleWaterDeceleration(actor,token,{tokenPose}));}
+    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor)}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);

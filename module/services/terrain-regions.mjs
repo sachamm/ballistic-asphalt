@@ -181,11 +181,15 @@ export function vehicleWater(token,{tokenPose}) {
 // 5 mph per half foot of the deepest water it is in (per half foot over 1.5 ft
 // with off-road suspension). One snapshot (speed, suspension, counter pose)
 // is compared immediately before the write, and the saved speed is read back.
+// `counter()` may throw (an ambiguous counter); that is a GM note too.
 // Depths the rules don't give, drowned-out depths and every failure become GM
 // notes; the turn's other bookkeeping always continues.
-export async function settleWaterDeceleration(actor,token,{tokenPose}) {
-  if(actor?.type!=="vehicle"||!token||actor.system.destroyed)return [];
+// `counter()` resolves the vehicle's counter (null when it has none) inside
+// the same protection.
+export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
+  if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
   try {
+    const token=counter();if(!token)return [];
     const record=()=>JSON.stringify({speed:actor.system.speed,suspension:actor.system.design?.suspension??null,pose:tokenPose(token).pose});
     const snapshot=record(),water=vehicleWater(token,{tokenPose});
     if(!water.length)return [];

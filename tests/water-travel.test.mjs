@@ -7,7 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {waterUnder,waterManeuverLimit,waterManeuverRefusal,waterTurnDeceleration} from "../module/rules/terrain-scene.mjs";
 import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
-import {phaseKey,previewMove,clearPreview} from "../module/services/gameplay.mjs";
+import {phaseKey,previewMove,clearPreview,AMBIGUOUS_COUNTER} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
@@ -154,4 +154,41 @@ test("the sheet's water note is the first sentence of the service refusal",async
   assert.equal(view.waterLimit,waterManeuverLimit(["Creek"]));assert.equal(view.waterHelpId,"s-water-limit");
   assert.ok(waterManeuverRefusal(["Creek"],"maneuver",4).startsWith(view.waterLimit));
   assert.equal(movementAvailabilityContext(input).waterLimit,"");
+});
+
+test("an adverse road modifier does not count toward the cap's original difficulty (pre-review)",async()=>{
+  const {move}=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await move({kind:"bend",angle:45,road:2}),/Car: moved 1 inches/);
+});
+
+test("the water checks read the vehicle's linked counter, never an unlinked copy, in either order (pre-review)",async()=>{
+  for(const copyFirst of [true,false]) {
+    resetGameplay();
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+    const place=(x,y,linked)=>{const counter=token(car,x,y,0);counter.actorLink=linked;return counter;};
+    // The linked counter is in the water; the unlinked copy is on dry ground.
+    if(copyFirst){place(2000,2000,false);place(150,500,true);}else{place(150,500,true);place(2000,2000,false);}
+    canvas.scene=scene;await command("start");
+    terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+    await assert.rejects(command("speed",car,{speed:10}),error=>error.message===waterManeuverRefusal(["Creek"],"braking",5));
+    assert.match(await endTurn(car),/Car, Creek: 1 ft of water/);
+  }
+  resetGameplay();
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+  const copy=token(car,150,500,0);copy.actorLink=false;token(car,2000,2000,0).actorLink=true;
+  canvas.scene=scene;await command("start");
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await command("speed",car,{speed:10}),/Car: speed 10 mph/);
+});
+
+test("two linked counters are ambiguous: braking over D3 is refused and the turn's water step becomes a note (pre-review)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+  token(car,150,500,0);token(car,2000,2000,0);canvas.scene=scene;await command("start");
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  await assert.rejects(command("speed",car,{speed:10}),error=>error.message===AMBIGUOUS_COUNTER);
+  const warn=console.warn;console.warn=()=>{};
+  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car: water speed loss not settled (${AMBIGUOUS_COUNTER}); GM applies it`));
+  assert.equal(saved.turn,2);
 });
