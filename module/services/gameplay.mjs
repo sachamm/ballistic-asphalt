@@ -316,44 +316,56 @@ async function processZones(actor,token,path,state) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
-  // in path order through one loop. Ties at the same position resolve terrain
-  // before road fields, then in scene order (Regions, then Drawings). After a
-  // terrain stop, or once an event costs the vehicle control, later events are
-  // reported and not applied.
+  // in path order through one loop; terrain state (debris once per phase,
+  // repeat-entry notes) changes only for events actually reached. Ties at the
+  // same position resolve terrain before road fields, then in scene order
+  // (Regions, then Drawings). After a terrain stop, or once an event costs the
+  // vehicle control, later events are reported and not applied.
   const geometry=tokenPose(token),summaries=[];
   const terrain=planTerrainRegions(actor,token,path,state,{tokenPose});
   summaries.push(...terrain.reports);
-  const samples=sampleMovementPath(path);
+  const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   const fields=roadZones(token.parent,geometry.scale,state).map(zone=>{
     const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
+    // A field already checked this occupancy is a no-op unless burning oil repeats.
+    const prior=zone.data.contacts?.[actor.uuid],repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
+    const noop=(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
     const touches=padding=>pose=>mine?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(pose,tire.corner,geometry.length,geometry.width)],0,0,zone,padding)):zoneContact([pose],geometry.length,geometry.width,zone,padding);
     const direct=firstContact(samples,touches(0)),adjacent=!direct&&proximity>0?firstContact(samples,touches(proximity)):null;
-    return {zone,mine,proximity,contact:direct??adjacent,adjacent:Boolean(adjacent)};
+    return {zone,mine,proximity,noop,contact:direct??adjacent,adjacent:Boolean(adjacent)};
   });
-  const events=[...terrain.events.map(event=>({terrain:event,index:event.index})),...fields.filter(field=>field.contact).map(field=>({field,index:field.contact.index}))];
-  events.sort((first,second)=>first.index-second.index||(first.terrain?0:1)-(second.terrain?0:1));
-  let halted=null,lostControl=false;
-  const onLoss=()=>{lostControl=true;};
+  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index}))]);
+  let halted=null,stopPose=null,lostControl=false;
+  const onLoss=()=>{lostControl=true;},reentryNotes=[];
   // Control is resolved where each event happened: oil at that pose and its heading.
   const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,pose.rotation,{at:pose,onLoss});
   const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,pose.rotation,{control:controlAt(pose),onLoss})};
   for(const event of events) {
-    const name=event.terrain?event.terrain.name:roadNames[event.field.zone.data.kind];
-    if(halted) {
-      if(event.field){event.field.skipped=true;summaries.push(`${actor.name}, ${name}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);}
-      else summaries.push(`${actor.name}, ${name} (${event.terrain.kind==="fixedObstacle"?"fixed obstacle":event.terrain.kind}): also touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);
+    if(event.terrain) {
+      const resolved=terrain.resolver.next(event.terrain,halted);
+      if(!resolved)continue;
+      if(halted){summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));continue;}
+      lostControl=false;
+      const crashBefore=JSON.stringify(actor.system.turnState?.crash??null),from=summaries.length;
+      summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
+      if(resolved.steps.some(step=>step.code==="debris-reentry"))for(let line=from;line<summaries.length;line++)reentryNotes.push(line);
+      if(resolved.halts){halted=resolved.name;stopPose=resolved.pose;}
+      else if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${resolved.name}`;stopPose=resolved.pose;}
       continue;
     }
+    const name=roadNames[event.field.zone.data.kind];
+    if(halted){event.field.skipped=true;summaries.push(`${actor.name}, ${name}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
     lostControl=false;
     const crashBefore=JSON.stringify(actor.system.turnState?.crash??null);
-    if(event.terrain)summaries.push(...await resolveTerrainEvent(actor,event.terrain,terrain.phase,deps));
-    else summaries.push(...await resolveRoadField(actor,token,event.field,state,path,controlAt,onLoss));
-    if(event.terrain&&terrain.stop&&event.terrain.id===terrain.stop.id&&event.index===terrain.stop.index)halted=terrain.stop.name;
-    if(!halted&&(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore))halted=`loss of control at ${name}`;
+    summaries.push(...await resolveRoadField(actor,token,event.field,state,path,controlAt,onLoss));
+    if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${name}`;stopPose=event.field.contact.pose;}
   }
-  // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle ends (the stop, if any).
-  const end=terrain.stop?.pose??path.at(-1);
+  // A debris hit reached later in the move settles an earlier re-entry question.
+  if(terrain.resolver?.debrisTriggered)for(const line of reentryNotes.reverse())summaries.splice(line,1);
+  // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
+  // ends, which is the stop or loss-of-control position when there is one.
+  const end=stopPose??path.at(-1);
   for(const field of fields) {
     if(field.ignored||field.skipped||field.consumed)continue;
     const {zone,mine,proximity}=field,data=field.data??zone.data;
@@ -366,15 +378,28 @@ async function processZones(actor,token,path,state) {
   return summaries;
 }
 
+// Path order for zone events. Positions closer than ZONE_TIE samples (0.0002 in,
+// inside both contact searches' precision) are ties: chained into one group,
+// where terrain resolves before road fields and each kind keeps its order.
+const ZONE_TIE=0.004;
+function orderZoneEvents(events) {
+  const sorted=[...events].sort((first,second)=>first.index-second.index),ordered=[];
+  for(let start=0;start<sorted.length;) {
+    let end=start+1;
+    while(end<sorted.length&&sorted[end].index-sorted[end-1].index<=ZONE_TIE)end++;
+    ordered.push(...sorted.slice(start,end).sort((first,second)=>(first.terrain?0:1)-(second.terrain?0:1)));
+    start=end;
+  }
+  return ordered;
+}
+
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
 async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss) {
   const {zone,mine,proximity,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
   const checked=zone.data.checked??[];
-  const contacts={...(zone.data.contacts??{})},prior=contacts[actor.uuid],stamp=phaseStamp(state);
+  const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
   field.contacts=contacts;
-  const repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
-  if(checked.includes(actor.uuid)&&!repeat)return summaries;
   const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
   const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);

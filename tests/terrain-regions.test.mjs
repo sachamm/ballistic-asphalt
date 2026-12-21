@@ -3,7 +3,7 @@
 // follow Classic (2014) pp. 22-24 as recorded in docs/rules-sources.md.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
@@ -474,6 +474,86 @@ test("chronology: overlapping tire damage resolves in path order, each under its
   // The spikes' tire loss resolves where the spikes were hit: oil there adds D2.
   const oiled=await layout({spikesFirst:true,oil:true});
   assert.equal(spikes.handling-oiled.handling,2);
+});
+
+test("chronology: debris beyond a loss of control neither hides an earlier re-entry note nor is dropped (pre-review)",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  // U-shaped debris: the car starts in the lower arm, leaves it and re-enters
+  // the upper arm (y 420 px) before losing control at the pothole (y 370 px).
+  terrainRegion("Junk",{kind:"debris"},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,360,30,10)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,330,30,10)]);
+  terrainRegion("Litter",{kind:"debris"},[rect(160,310,30,10)]);
+  const report=await move(2);
+  const [junk,pothole]=order(report,/Car, Junk \(debris\): debris the vehicle started on was left and re-entered/,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/);
+  assert.ok(junk<pothole);
+  assert.match(report,/Car, Scrap \(debris\): also touched after loss of control at Pothole; not applied/);
+  assert.match(report,/Car, Litter \(debris\): also touched after loss of control at Pothole; not applied/);
+  assert.equal(car.system.turnState.terrainDebrisPhase,undefined);
+  // Without the loss of control, the later debris hit settles the re-entry question.
+  resetGameplay();
+  const calm=await moving({speed:100});
+  terrainRegion("Junk",{kind:"debris"},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,330,30,10)]);
+  const settled=await calm.move(2);
+  assert.match(settled,/Car, Scrap \(debris\): D1 hazard/);
+  assert.doesNotMatch(settled,/started on was left and re-entered/);
+});
+
+test("chronology: a Region re-entered after a loss of control is noted once",()=>{
+  const resolver=terrainEventResolver({speed:30});
+  const contact={id:"hole",kind:"obstacle",region:{name:"Hole"},startedInside:false};
+  const first=resolver.next({contact,index:3,pose:{x:0,y:0,rotation:0},first:true},"loss of control at Oil");
+  assert.deepEqual(first.steps,[{type:"note",id:"hole",name:"Hole",kind:"obstacle",code:"after-stop",after:"loss of control at Oil"}]);
+  assert.equal(resolver.next({contact,index:5,pose:{x:0,y:0,rotation:0},first:false},"loss of control at Oil"),null);
+  assert.equal(resolver.debrisTriggered,false);
+});
+
+test("chronology: field occupancy is recorded where control was lost, not at the planned end (pre-review)",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  // Paint under the counter from the start up to y 420 px; the planned end
+  // (front at y 300 px) is off it, the loss-of-control pose is on it.
+  const paint=field("paint",420,180);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,460,30,10)]);
+  const report=await move(2);
+  assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/);
+  assert.deepEqual(paint.flags["ballistic-asphalt"].hazard.checked,[car.uuid]);
+});
+
+test("chronology: a field already checked is not an event, so a tied stop does not report it (pre-review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,580,30,30)]);
+  const spikes=field("spikes",590,10);
+  spikes.flags["ballistic-asphalt"].hazard.checked=[car.uuid];
+  const report=await move(1);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact/);
+  assert.doesNotMatch(report,/tire spikes/);
+  assert.deepEqual(spikes.flags["ballistic-asphalt"].hazard.checked,[car.uuid]);
+});
+
+test("chronology: rubble grazed at the start and left stops the move at its re-entry, not at the start (pre-review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  // The lower arm overlaps the rear edge by 0.02 in and is clear at the first
+  // sample; spikes come next; the upper arm is re-entered at y 420 px.
+  terrainRegion("Heap",{kind:"rubble"},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,598,210,598,210,420,150,420],hole:false}]);
+  field("spikes",460,10);
+  const report=await move(1);
+  const [spikes,heap]=order(report,/Car, tire spikes: direct contact; trigger 1d6 \[3\] = 3, tire strike/,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.ok(spikes<heap);
+  assert.ok(car.system.tires.some(tire=>tire.value<9));
+});
+
+test("chronology tie policy holds mid-move where a Region and a road field share an edge",async()=>{
+  const {car,move}=await moving({speed:10});
+  // Both lower edges at y 470 px: reached together after 0.3 in.
+  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  field("paint",460,10);
+  const report=await move(1);
+  const [heap,paint]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, paint: touched after Heap; not applied/);
+  assert.ok(heap<paint);
+  assert.equal(car.system.turnState.paintedUntil,undefined);
 });
 
 test("terrain effects are applied only through contact-pose callbacks",async()=>{

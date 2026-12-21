@@ -97,68 +97,99 @@ function entryEvents(contact) {
   return points.map((point,ordinal)=>({index:point.index,pose:point.pose,first:fresh&&ordinal===0}));
 }
 
-// Terrain events of one movement segment, in path order. Every entry
-// (re-entries included) and every rubble/fixed-obstacle touch is an event at
-// its own position; ties keep scene Region order. Each event lists its steps:
-// "tires" and "hazard" are automated, "note" goes to the GM. The first event
-// that stops or could stop the vehicle (rubble, fixed obstacle, drowning out,
-// a ditch result other than a crossing, or any repeat entry into water or a
-// ditch) is `stop`; later terrain events only carry an after-stop note.
-// `steps` flattens the events' steps in order.
-const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-requires-ramp-or-traverse","ditch-jump-required","ditch-adjudicate","reentry"]);
-export function terrainMovementPlan(contacts,{speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
+// Terrain event candidates of one movement segment, in path order: every
+// entry (re-entries included) at its own position, a fractional index into
+// sampleMovementPath(path); ties keep scene Region order. Rubble and fixed
+// obstacles are one candidate: at the start if contact persisted from there,
+// otherwise at their first entry from outside, or at the start when a start
+// contact was left with no entry after it.
+export function terrainEventCandidates(contacts) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
-  const mph=Math.abs(finite(speed,"Speed"));
   const raw=[];
   contacts.forEach((contact,order)=>{
     if(["rubble","fixedObstacle"].includes(contact.kind)) {
-      if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
+      const entry=contact.persistedFromStart===false?contact.entryPoints?.[0]:null;
+      if(entry)raw.push({contact,order,index:entry.index,pose:entry.pose,first:true});
+      else if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
     } else if(["debris","obstacle","water","ditch"].includes(contact.kind)) {
       for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
   });
-  raw.sort((a,b)=>a.index-b.index||a.order-b.order);
-  let events=[],debrisTriggered=false,halted=null,stop=null;
+  return raw.sort((a,b)=>a.index-b.index||a.order-b.order);
+}
+
+// Resolves terrain candidates one at a time, as the caller reaches them in
+// path order, so state only changes for events actually reached. `next(
+// candidate, halted)` returns the candidate's event, or null when it has
+// nothing to report. `halted` names what stopped the vehicle earlier in the
+// move (a terrain stop or a loss of control); after it, each Region gets one
+// after-stop note and nothing is automated. An event's steps are "tires" and
+// "hazard" (automated, carrying the contact pose) or "note" (for the GM).
+// `halts` marks an event that stops or could stop the vehicle: rubble, a
+// fixed obstacle, drowning out, a ditch result other than a crossing, or any
+// repeat entry into water or a ditch. Debris is hit once per phase.
+const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-requires-ramp-or-traverse","ditch-jump-required","ditch-adjudicate","reentry"]);
+export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
+  const mph=Math.abs(finite(speed,"Speed"));
+  let debrisTriggered=false;
   const hitDebris=new Set(),noted=new Set();
-  for(const event of raw) {
-    const {contact,first,index,pose}=event,{id,kind,region={}}=contact,name=region.name||id,own=[];
-    let hitsDebris=false;
-    if(kind==="debris") {
-      if(first&&!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
-      else if(!first&&contact.startedInside&&!debrisTriggeredThisPhase&&!hitDebris.has(id))own.push({type:"note",id,name,kind,code:"debris-reentry"});
-    } else if(kind==="obstacle") {
-      if(first)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
-      else own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
-    } else if(kind==="water"||kind==="ditch") {
-      if(!first)own.push({type:"note",id,name,kind,code:"reentry"});
-      else if(kind==="water") {
-        const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
-        if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
-        own.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
-      } else {
-        const effect=ditchCrossingResult({widthFeet:region.widthFeet,speed:mph,hasRamp:Boolean(region.hasRamp)});
-        if(effect.outcome==="cross")own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
-        else own.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
+  return {
+    get debrisTriggered(){return debrisTriggered;},
+    next(candidate,halted=null) {
+      const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
+      if(halted) {
+        if(noted.has(`after:${id}`))return null;
+        noted.add(`after:${id}`);
+        return {id,name,kind,index,pose,afterStop:true,halts:false,debrisHit:false,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]};
       }
-    } else if(kind==="rubble")own.push({type:"note",id,name,kind,code:"rubble-blocked"});
-    else if(kind==="fixedObstacle")own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
-    if(!own.length)continue;
-    // Automated steps keep their contact pose: conditions (oil) and the crash
-    // heading are read there, never at the saved final position.
-    for(const step of own)if(step.type!=="note")step.pose=pose;
-    if(halted) {
-      if(!noted.has(`after:${id}`)){noted.add(`after:${id}`);events.push({id,name,kind,index,pose,afterStop:true,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]});}
-      continue;
+      const own=[];let hitsDebris=false;
+      if(kind==="debris") {
+        if(first&&!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
+        else if(!first&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered&&!hitDebris.has(id))own.push({type:"note",id,name,kind,code:"debris-reentry"});
+      } else if(kind==="obstacle") {
+        if(first)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
+        else own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
+      } else if(kind==="water"||kind==="ditch") {
+        if(!first)own.push({type:"note",id,name,kind,code:"reentry"});
+        else if(kind==="water") {
+          const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
+          if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+          own.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
+        } else {
+          const effect=ditchCrossingResult({widthFeet:region.widthFeet,speed:mph,hasRamp:Boolean(region.hasRamp)});
+          if(effect.outcome==="cross")own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+          else own.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
+        }
+      } else if(kind==="rubble")own.push({type:"note",id,name,kind,code:"rubble-blocked"});
+      else if(kind==="fixedObstacle")own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
+      if(!own.length)return null;
+      // Automated steps keep their contact pose: conditions (oil) and the crash
+      // heading are read there, never at the saved final position.
+      for(const step of own)if(step.type!=="note")step.pose=pose;
+      // One note per Region for repeated re-entries.
+      const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
+      if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))return null;
+      for(const note of notes)noted.add(`${note.code}:${id}`);
+      if(hitsDebris){debrisTriggered=true;hitDebris.add(id);}
+      return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own};
     }
-    // One note per Region for repeated re-entries.
-    const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
-    if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))continue;
-    for(const note of notes)noted.add(`${note.code}:${id}`);
-    if(hitsDebris){debrisTriggered=true;hitDebris.add(id);}
-    events.push({id,name,kind,index,pose,afterStop:false,debrisHit:hitsDebris,steps:own});
-    if(own.some(step=>HALTS.has(step.code))){halted=name;stop={id,name,index,pose};}
+  };
+}
+
+// Terrain alone, with no other events: resolves every candidate in order.
+// The first halting event is `stop`. A debris hit anywhere settles an earlier
+// debris re-entry question, so those notes are dropped. `steps` flattens the
+// events' steps in order.
+export function terrainMovementPlan(contacts,options={}) {
+  const resolver=terrainEventResolver(options);
+  let events=[],stop=null;
+  for(const candidate of terrainEventCandidates(contacts)) {
+    const event=resolver.next(candidate,stop?.name??null);
+    if(!event)continue;
+    events.push(event);
+    if(event.halts&&!stop)stop={id:event.id,name:event.name,index:event.index,pose:event.pose};
   }
-  // Debris is hit once per phase: a debris hit settles any re-entry question.
+  const debrisTriggered=resolver.debrisTriggered;
   if(debrisTriggered)events=events.map(event=>({...event,steps:event.steps.filter(step=>step.code!=="debris-reentry")})).filter(event=>event.steps.length);
   return {events,steps:events.flatMap(event=>event.steps),debrisTriggered,stop};
 }

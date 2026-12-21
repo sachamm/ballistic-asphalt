@@ -77,10 +77,20 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   re-entries come from `detectTerrainRegions`' earliest-contact search
   (`entryPoints`). Road-field contacts come from `firstContact`, which scans
   between samples and bisects to the boundary. Neither is rounded to a sample.
-- **Ordering:** events resolve strictly by position, one at a time.
+- **Ordering:** events resolve strictly by position, one at a time. Terrain
+  state changes only when the loop reaches an event: debris counts once per
+  phase from the first debris hit actually resolved, so debris beyond a stop
+  neither suppresses earlier events nor is dropped from the report.
 - **Tie policy:** at the same position, terrain events resolve before road
   fields. Terrain events then keep scene Region order, and road fields keep
-  scene Drawing order.
+  scene Drawing order. Positions within 0.004 samples (0.0002 in) of each
+  other count as the same position. That is inside the precision of both
+  contact searches, so a Region and a road field that share an edge always
+  tie.
+- **Rubble and fixed obstacles:** the event is at the start of the move when the
+  vehicle starts touching one and is still touching it at the first sample.
+  If the vehicle starts touching one, leaves it and reaches it again, the
+  event is at that later entry.
 - **Stops:** the move stops being automated at the first event that stops or
   could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
   result other than a crossing, or any repeat entry into water or a ditch.
@@ -97,10 +107,13 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   oil at the supplied `at` pose, never the saved final pose. A mine detonates
   at its entry pose, which is also where its 1 in tire check is measured. The
   vehicle's selected road conditions are actor settings, not a position, and
-  still apply. Field occupancy is recorded at the stop pose when there is a
-  stop.
+  still apply. Field occupancy is recorded where automation stopped (the
+  terrain stop or the loss-of-control event), or at the end of the move.
 - **Repeat entries:** later entries into an obstacle are reported, and debris
-  stays once per phase.
+  stays once per phase. An earlier note about re-entering debris the vehicle
+  started on is withdrawn only when a later debris hit is actually resolved.
+  After a stop, each Region is listed once. A road field the vehicle already
+  occupied is not an event, unless burning oil is due to burn again.
 
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the

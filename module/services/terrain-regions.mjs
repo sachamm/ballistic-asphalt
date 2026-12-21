@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -14,7 +14,7 @@ export function terrainRegionSources(scene,token) {
   const position=token?.toObject(true);
   return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
-    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
+    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
   });
 }
@@ -38,10 +38,10 @@ function noteText(step) {
   }
 }
 
-// Read-only pass: ordered terrain events for this move and the first stop.
-// processZones merges these with road-field events into one path-ordered list.
+// Read-only pass: this move's terrain candidates in path order and a resolver
+// that settles each one as processZones reaches it among the road-field events.
 export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
-  const none={reports:[],events:[],stop:null,phase:null};
+  const none={reports:[],candidates:[],resolver:null,phase:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
@@ -49,8 +49,8 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   if(!regions.length)return {...none,reports};
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
-  const plan=terrainMovementPlan(contacts,{speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
-  return {reports,events:plan.events,stop:plan.stop,phase};
+  const resolver=terrainEventResolver({speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
+  return {reports,candidates:terrainEventCandidates(contacts),resolver,phase};
 }
 
 // Resolves one terrain event. Every automated step happens at its own contact
