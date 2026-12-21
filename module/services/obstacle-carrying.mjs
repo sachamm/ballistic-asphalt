@@ -487,14 +487,14 @@ async function adopt(actor,entry,scene) {
   const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)},before={[entry.id]:entry,...former},snapshot=rawStore();
   const copied=copyOf(former);
   const guard=await correctionWrite("adoption",changes,free);
-  let failure,late=false,cleared=[],prior={};
+  let failure,cleared=[],prior={};
   try{
     written=true;
     // A copy of the ended operation is cleared only if the mirror still is one at the write.
     ({cleared,prior}=await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard}));
     const reason=checked(guard.expect);
     if(!reason)return `${actor.name}: now carries ${entry.name}.`;
-    failure=new Error(`The adoption stopped: ${reason.message}`);late=true;
+    failure=new Error(`The adoption stopped: ${reason.message}`);
   }catch(error){failure=error;cleared=error.result?.cleared??cleared;prior=error.result?.prior??prior;}
   // The mirror this adoption cleared, as it was at that write.
   const previousOperation=prior["system.personalOperation"]??{};
@@ -510,37 +510,39 @@ async function adopt(actor,entry,scene) {
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
   try{await rollBack("adoption",changes,before,null,snapshot);}catch(rollback){storeError=rollback;}
-  throw adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,snapshot,late,failure,operation:restoreOperation&&previousOperation});
+  throw adoptionOutcome({actor,entry,scene,head,before,snapshot,previous:restoreRecord?previous:null,operation:restoreOperation?previousOperation:null,errors:{store:storeError,mirror:mirrorError}});
 }
-// A failed adoption's outcome, from what persisted (read back from the store
-// and the character's record and pending action). A retry is advised only
-// while the sheet would offer it: the same adopt correction the command requires.
-function adoptionAdvice(context) {
-  const error=adoptionOutcome(context),{actor,mirrorError,operation}=context;
-  // A pending action this adoption cleared and meant to put back, not read
-  // back as restored, is always reported.
-  if(operation&&actor.system.personalOperation?.attempt!==operation.attempt)error.message=`${error.message.replace(/\.$/,"")}; the character's pending action could not be put back${error.message.includes(mirrorError)?"":mirrorError}, so the GM must check it.`;
-  return error;
-}
-function adoptionOutcome({actor,entry,scene,head,mirrorError,storeError,snapshot,late,failure,operation}) {
-  const stored=rawStore()[entry.id],names=actor.system.carriedObstacle?.id===entry.id,conflict=storeError instanceof TransferStopped;
-  const pending=operation&&actor.system.personalOperation?.attempt!==operation.attempt;
-  const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"";
+// A failed adoption's outcome, decided only from a read-back of every field
+// its rollback was to put back, each compared with what it was before:
+// the stored copy and the departed carrier's pending action (`before`), the
+// character's record (`previous`, when this adoption wrote it) and its
+// mirrored pending action (`operation`, when this adoption cleared it). It
+// says "undone" exactly when none is left unconfirmed; the rollback errors
+// only add their reasons. A retry is advised only while the sheet would
+// offer it: the same adopt correction the command requires.
+function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,operation,errors}) {
+  const store=rawStore(),stored=store[entry.id],record=actor.system.carriedObstacle,names=record?.id===entry.id;
+  const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"",storeWhy=why(errors.store),conflict=errors.store instanceof TransferStopped;
+  const unconfirmed=[];
+  for(const [key,value] of Object.entries(before))if(JSON.stringify(store[key]??null)!==JSON.stringify(value??null)) {
+    if(key!==entry.id)unconfirmed.push(`the former carrier's pending action could not be put back${storeWhy}`);
+    // A lost copy (not placed, nor picked up again under another id) is
+    // reported before a conflict, never hidden behind it.
+    else if(!stored&&!twinned(entry.id,snapshot,entry.from)&&!placedRegions(entry.id,scenesOf(scene)).length)unconfirmed.push(`the stored copy is gone${storeWhy}, so the GM must check it and recreate ${entry.name} if it should still exist`);
+    else unconfirmed.push(conflict?stoppedNote(errors.store,"the stored copy was left as it is"):`the stored copy could not be put back${storeWhy}`);
+  }
+  if(previous&&record?.id!==previous.id)unconfirmed.push(`the character's record ${names?"still names the obstacle":"was not put back"}${errors.mirror}`);
+  if(operation&&actor.system.personalOperation?.attempt!==operation.attempt)unconfirmed.push(`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
+  // The remedy follows the state left: a standing adoption, a record to
+  // repair, a retry, or a check by the GM.
   const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);
-  // Why the retry isn't offered: the same orphanHolds the correction uses.
   const blocked=()=>(stored?.carrier===actor.uuid?orphanHolds(stored,"repair",actor,scene):orphanHolds(entry,"adopt",actor,scene))??"this character's record names another obstacle";
-  const again=done=>offered?`, so give the obstacle to this character again to ${done}`:`; it can't be given again because ${blocked()}, so the GM must check this character's record`;
-  if(stored?.carrier===actor.uuid&&!conflict)
-    return new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back${why(storeError)}, so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy could not be put back${why(storeError)}, so the adoption stands and only the character's record is missing; ${repairAdvice(actor,stored)}.`);
-  const left=conflict?`; ${stoppedNote(storeError,"the stored copy was left as it is")}`:"";
-  if(JSON.stringify(stored??null)===JSON.stringify(entry)&&names)return new Error(`${head}; the character's record still names the obstacle${mirrorError}${again("finish the adoption")}.`);
-  // A stored copy lost (not placed, nor picked up again under another id), or
-  // not put back, is reported, never hidden behind a conflict.
-  const lost=!stored&&!twinned(entry.id,snapshot,entry.from)&&!placedRegions(entry.id,scenesOf(scene)).length,record=names?`; the character's record still names the obstacle${mirrorError}`:"";
-  if(lost||left)return new Error(`${head}${record}${lost?`; the stored copy is gone${why(storeError)}, so the GM must check it and recreate ${entry.name} if it should still exist`:left}.`);
-  if(!stored||storeError)return new Error(`${head}${record}; the stored copy ${stored?"could not be put back":"is gone"}${why(storeError)}, so the GM must check it.`);
-  // "Undone" only once every restore is read back.
-  return late?new Error(`${head}; ${pending?"the stored copy and the character's record were put back":"the adoption was undone"}.`):failure;
+  const retry=JSON.stringify(stored??null)===JSON.stringify(entry)&&names?(offered?", so give the obstacle to this character again to finish the adoption":`; it can't be given again because ${blocked()}, so the GM must check this character's record`):"";
+  // Everything read back as it was: a record that named the copy before still does.
+  if(!unconfirmed.length)return new Error(`${head}; the adoption was undone${retry?`; the character's record still names the obstacle${retry}`:""}.`);
+  const remedy=stored?.carrier===actor.uuid&&!conflict?(names?`, so the adoption stands: this character now carries ${entry.name}`:`, so the adoption stands and only the character's record is missing; ${repairAdvice(actor,stored)}`)
+    :retry||(unconfirmed.at(-1).includes("the GM must")?"":`, so the GM must check ${unconfirmed.length>1?"them":"it"}`);
+  return new Error(`${head}; ${unconfirmed.join("; ")}${remedy}.`);
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
