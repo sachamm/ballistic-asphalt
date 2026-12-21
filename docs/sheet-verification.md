@@ -711,8 +711,44 @@ Against the previous stylesheet, 9 of these 11 tests fail.
 These are source-level checks. The ratios compare token pairs, not rendered
 pixels against Foundry's surrounding chrome. No real forced-colors or High
 Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader or
-human/AT check was done. The clamp limits width only; it does not limit a
-window's stored height. Those remain open gates.
+human/AT check was done. That clamp limited width only; the next section adds
+a height cap. The other checks remain open gates.
+
+## Weapon command explanations and window height
+
+A follow-up #36 slice explains why a vehicle weapon command would be refused.
+During an encounter, each weapon's Fire weapon and Start auto buttons get a
+visible sentence when a vehicle- or weapon-level rule blocks them. The sentence
+gives the reason and, where one exists, what would make the command legal. The
+button's `aria-describedby` points at it. Ready commands get no extra text.
+
+`module/rules/weapon-readiness.mjs` runs the same leaf rules as the fire command,
+in the same order: `spendShot`, `rocketPodSize`, `ammunitionSupply`,
+`requireWeaponMount` and `installedWorking`. It also repeats the fire command's
+own checks for location, grouping, grenade launchers, detached sidecars,
+automatic weapons, maneuver and crash aim limits. The automatic-fire toggle
+explains the rotating-mount refusal. The fire service and the explanations
+share one turn key. The service is unchanged otherwise.
+
+The buttons stay enabled, and nothing is gated client-side. The service checks
+everything again when a command is sent, including checks that depend on the
+gunner, target, arc, range, line of fire and other vehicles' movement. The sheet
+does not predict those. Encounter changes and record updates already re-render
+open sheets, so the sentences follow the current turn.
+
+Window height. The viewport clamp now also sets `max-height: calc(100dvh - 1rem)`
+for record sheets, the practice dialog and campaign review. Their window
+content gets `min-height: 0` and vertical scrolling, so a capped window scrolls
+rather than clipping. Minimized windows are still excluded.
+
+`tests/weapon-readiness.test.mjs` covers each explained refusal, the
+reason/remedy text and the turn boundary. It also checks that records are not
+mutated and that description ids are stable and unique per sheet. Source-level
+checks cover the template wiring, escaping and the service still raising each
+explained refusal. `tests/stylesheet-accessibility.test.mjs` checks the height
+cap. No live Foundry render, real browser zoom, screen-reader announcement or
+human/AT check was done. Other sheet commands, such as movement, hazards,
+personal combat and linked groups, do not yet explain refusals in advance.
 
 ## Remaining acceptance boundaries
 
