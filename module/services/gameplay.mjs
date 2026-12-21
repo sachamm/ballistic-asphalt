@@ -63,6 +63,7 @@ import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-t
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
+import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
@@ -1158,6 +1159,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
   if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
+  // One guard for every weapon command, before any of them runs.
+  assertMayUseWeapons(actor,action,payload,{actors:game.actors});
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
