@@ -39,9 +39,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const base=special?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
     // A special maneuver's later stages are checked now, along the path its
-    // continuation will take (as continueSpecial previews it): a bootlegger's
-    // second stage, or a T-stop's whole slide of speed/20 inches.
-    const later=special?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,distance:Math.max(Number.EPSILON,Math.abs(speed)/20)})):[];
+    // continuation will take (as continueSpecial previews it, on the travel
+    // heading beginSpecial saves): a bootlegger's second stage, or the rest of
+    // a T-stop's slide after its first 1 in step (20 mph a inch, p. 13).
+    const slide=special?.kind==="tStop"?Math.max(0,Math.abs(speed)-20)/20:1;
+    const later=special&&slide>0?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,travelHeading:geometry.pose.rotation,distance:slide})):[];
     const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,[...path,...later],geometry);
     if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
   }

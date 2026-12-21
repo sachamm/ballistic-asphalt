@@ -501,18 +501,17 @@ function verifyOwnMovement(actor,readSet) {
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
 }
 // The vehicle's own counter for scene rules read outside a move command: a
-// token actor's token, otherwise its one linked counter in any scene (the
-// viewed scene first; getActiveTokens sees only the viewed canvas). Unlinked
-// copies of the base actor are never it. More than one linked counter is
-// ambiguous and refused, since the rules cannot tell which is real.
-export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter in the scene; remove the extra counter so its position is unambiguous.";
+// token actor's token, otherwise its one linked counter across all scenes
+// (getActiveTokens would see only the viewed canvas). Unlinked copies of the
+// base actor are never it. More than one linked counter, in any scenes, is
+// ambiguous and refused, so the viewed scene never decides which is real.
+export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter across the scenes; remove the extra counter so its position is unambiguous.";
 function encounterCounter(actor) {
   if(actor.isToken)return actor.token??null;
   const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);
   const linked=scenes.flatMap(scene=>(scene?.tokens?.contents??[]).filter(token=>token.actorLink&&(token.actorId===actor.id||token.actor===actor)));
-  const viewed=linked.filter(token=>token.parent?.id===canvas.scene?.id),pool=viewed.length?viewed:linked;
-  if(pool.length>1)throw new Error(AMBIGUOUS_COUNTER);
-  return pool[0]??null;
+  if(linked.length>1)throw new Error(AMBIGUOUS_COUNTER);
+  return linked[0]??null;
 }
 // Names of the water Regions the token's saved counter is in, for sheet notes;
 // unreadable scenes give none (the services check again on each command).

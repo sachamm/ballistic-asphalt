@@ -189,9 +189,11 @@ export function vehicleWater(token,{tokenPose}) {
 export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
   if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
   try {
-    const token=counter();if(!token)return [];
-    const record=()=>JSON.stringify({speed:actor.system.speed,suspension:actor.system.design?.suspension??null,pose:tokenPose(token).pose});
-    const snapshot=record(),water=vehicleWater(token,{tokenPose});
+    // Everything the loss derives from: speed, suspension, which counter it
+    // is, where it is (pose and elevation) and the water it is in.
+    const read=()=>{const token=counter();return {token,record:JSON.stringify({speed:actor.system.speed,suspension:actor.system.design?.suspension??null,counter:token?.uuid??null,pose:token?tokenPose(token).pose:null,elevation:token?.elevation??null,water:token?vehicleWater(token,{tokenPose}):[]})};};
+    const first=read(),token=first.token;if(!token)return [];
+    const snapshot=first.record,record=()=>read().record,water=vehicleWater(token,{tokenPose});
     if(!water.length)return [];
     const names=water.map(region=>region.name).join(", ");
     const result=waterTurnDeceleration({speed:actor.system.speed,depths:water.map(region=>region.depthFeet),suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"});
@@ -203,8 +205,8 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
     try{await actor.update({"system.speed":result.speed});}
     catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
     if(actor.system.speed!==result.speed)return [`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
-    // The loss was computed for the snapshot's counter and suspension.
-    if(record()!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed}))return [`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter or suspension changed during the write; GM checks the water speed loss`];
+    // The loss was computed for the snapshot's counter, water and suspension.
+    if(record()!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed}))return [`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`];
     return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph`];
   } catch(error) {
     console.warn("ballistic-asphalt | water speed loss failed",error);
