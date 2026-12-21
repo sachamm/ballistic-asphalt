@@ -1213,6 +1213,12 @@ collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
 target's speed when the hit is queued. A control roll given no heading (sidecar
 jettison, area-sweep and mine-burst hits, or a hazard before the vehicle's first
 move) reads the counter's current facing and speed. It used to default to 0 degrees.
+A crash that replaces one still pending or under way keeps the recorded heading,
+since the vehicle is still moving that way. After a skid's slide, the rest of
+the phase's move is ordinary travel, so a reversing vehicle continues backwards.
+Limit: a road zone met during the final phase of a crash's movement, after its
+record is cleared, reads the counter's facing and speed rather than the slide's
+direction.
 
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.

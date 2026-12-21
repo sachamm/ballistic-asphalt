@@ -5,6 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,gun} from "./support/gameplay-fixture.mjs";
+import {CYCLE_ACCESSORIES} from "../module/data/equipment.mjs";
 
 beforeEach(resetGameplay);
 
@@ -61,4 +62,36 @@ test("a hit on a reversing vehicle queues its travel direction for the hazard",a
   await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
   assert.equal(saved.pending.at(-1).actorUuid,b.uuid);
   assert.equal(saved.pending.at(-1).travelHeading,0,"the target backs north while facing south");
+});
+
+test("a crash that replaces an ongoing skid keeps the skid's direction of travel",async()=>{
+  const {a}=await car(90,30);
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:0,followup:0,travelHeading:0,direction:1};
+  await command("hazard",a,{difficulty:6});
+  assert.notEqual(a.system.turnState.crash.total,0,"a worse crash replaced the skid");
+  assert.equal(a.system.turnState.crash.travelHeading,0,"still sliding north, not east along the facing");
+});
+
+test("a reversing vehicle's skid and the rest of its move both go backwards",async()=>{
+  // At 50 mph the vehicle moves one inch every phase.
+  const {a,t}=await car(0,-50);
+  a.system.turnState.crash={kind:"skid",total:7,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:null,followup:0,travelHeading:180,direction:1};
+  const before=t.y;
+  await command("crash",a,{tokenUuid:t.uuid});
+  // A quarter-inch skid south, then three quarters of ordinary reverse travel.
+  assert.equal(t.y-before,100);assert.equal(t.rotation,0);
+});
+
+test("a sidecar jettison with no heading reads the cycle's facing instead of north",async()=>{
+  const rider=driver("Rider"),cycle=vehicle("Sidecar bike",rider);
+  cycle.system.design={...cycle.system.design,body:"cycleHeavy",plant:"cycle3",wheels:2,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:"plastic"};
+  for(const face of ["left","right","top","underbody"])cycle.system.armor[face]={value:0,max:0,metal:0,metalMax:0};
+  for(const face of ["front","rear"])cycle.system.armor[face]={value:10,max:10,metal:0,metalMax:0};
+  await cycle.createEmbeddedDocuments("Item",[structuredClone(CYCLE_ACCESSORIES.jettisonJoining)]);
+  await command("build",cycle);game.actors.push(rider,cycle);token(cycle,400,400,90);canvas.scene=scene;
+  await command("start");cycle.system.speed=60;cycle.system.handling=-6;
+  await command("skipMovement",cycle);
+  await command("jettisonSidecar",cycle,{});
+  assert.ok(cycle.system.turnState.crash,"the D2 jettison hazard caused a crash");
+  assert.equal(cycle.system.turnState.crash.travelHeading,90);
 });
