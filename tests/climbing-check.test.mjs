@@ -49,6 +49,8 @@ test("climbing tasks are refused on other skills and unknown tasks are refused b
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){rolled++;this.total=7;this.dice=[];return this;}};
   await assert.rejects(command("skillCheck",p,{skill:"running",climbingTask:"tree"}),/A climbing task applies only to Climbing checks\./);
   await assert.rejects(command("skillCheck",p,{skill:"climbing",climbingTask:"cliff"}),/climbing task/);
+  await assert.rejects(command("skillCheck",p,{skill:"climbing",climbingTask:0}),/climbing task/);
+  await assert.rejects(command("skillCheck",p,{skill:"running",climbingTask:false}),/only to Climbing/);
   assert.equal(rolled,0);
   assert.match(await command("skillCheck",p,{skill:"climbing"}),/^Climber, Climbing: 2d6 7, additional modifier 0, total 7; success\.$/);
   assert.match(await command("skillCheck",p,{skill:"climbing",climbingTask:""}),/^Climber, Climbing: /);

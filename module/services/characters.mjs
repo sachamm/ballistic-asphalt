@@ -19,9 +19,9 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(actor.system))throw new Error("This character cannot operate vehicle or weapon controls.");
     const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0,modifier=finite(payload.modifier??0,"Skill modifier");
     // Classic p. 40 task difficulty; an empty choice is an ungraded check.
-    const taskKey=payload.climbingTask??"";
-    if(taskKey&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
-    const task=taskKey?climbingTask(taskKey):null;
+    const taskKey=payload.climbingTask,graded=taskKey!==undefined&&taskKey!==null&&taskKey!=="";
+    if(graded&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
+    const task=graded?climbingTask(taskKey):null;
     const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:modifier+(task?.modifier??0)+equipmentBonus-(actor.system.health.value===2?2:0)});
     return `${actor.name}, ${SKILLS[skill]}${task?` (${task.label}, ${task.modifier})`:""}: 2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;
   }
