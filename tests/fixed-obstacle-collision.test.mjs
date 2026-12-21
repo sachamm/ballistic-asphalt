@@ -3,7 +3,7 @@
 // it points to) through the pure rules and the GM collision command.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute} from "../module/services/gameplay.mjs";
@@ -320,6 +320,18 @@ test("obstacles with unsupported shapes are listed with their reason, not offere
   const both=fixedObstacleChoices([good,bad]);
   assert.deepEqual(both.options,[{value:"r1",label:"Tree (20 DP)"}]);assert.deepEqual(both.unsupported,["Wall: Terrain regions need exactly one shape."]);
   const only=fixedObstacleChoices([bad]);
-  assert.deepEqual([only.available,only.tagged,only.status],[false,true,NO_FIXED_OBSTACLE]);
+  assert.deepEqual([only.available,only.tagged,only.status],[false,true,UNSUPPORTED_OBSTACLES]);
+  assert.deepEqual(fixedObstacleChoices([]).status,NO_FIXED_OBSTACLE);
   assert.deepEqual(fixedObstacleChoices([{id:"x",terrain:{kind:"water",depthFeet:1}}]).tagged,false);
+});
+
+test("a change during the first encounter save withdraws the record so a corrected retry works",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const set=game.settings.set.bind(game.settings);let once=true;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:35};}return result;};
+  const armor=JSON.stringify(car.system.armor);
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  finally{game.settings.set=set;}
+  assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),35);assert.deepEqual(saved.collisionContacts,[]);
+  assert.match(await collide({type:"head-on",obstacleDm:"1"}),/Car, head-on with Tree:/);
 });

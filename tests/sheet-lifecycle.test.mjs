@@ -1112,3 +1112,23 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
   } finally {foundry.utils.fromUuidSync=previous;}
 });
+
+test("a full render keeps a valid obstacle choice and its DM",async()=>{
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},addEventListener(){},focus(){},...extra});
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  sheet._tokenUuid=()=>"Scene.home.Token.t";sheet._controlValues=new Map();
+  const mount=()=>{const parts={obstacle:node(),dm:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-input="obstacleDm"]':parts.dm,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    let parts=mount();sheet._refreshFixedObstacles();
+    parts.obstacle.value="r1";sheet._controlValues.set("obstacleRegion","r1");sheet._refreshFixedObstacles();
+    parts.dm.value="2";sheet._controlValues.set("obstacleDm","2");
+    // The sheet replaces its DOM; the new controls come up on their defaults.
+    parts=mount();parts.dm.value="2";sheet._refreshFixedObstacles();
+    assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});

@@ -21,6 +21,7 @@ export const TOUCH_TOLERANCE = 1e-6;
 export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene and level. Tag a Region as a fixed obstacle with its DP first.";
 export const OBSTACLE_DM_REQUIRED = "A head-on collision with a fixed obstacle needs the obstacle's damage modifier (DM). The rules give no DM for fixed objects, so the GM enters it; it sets the vehicle's Temporary Speed if the obstacle is destroyed.";
 export const SIDESWIPE_SIDE_REQUIRED = "Select the side (left or right) that scrapes the obstacle.";
+export const UNSUPPORTED_OBSTACLES = "The fixed-obstacle Regions on this counter's scene and level cannot be used as drawn. Redraw each as one rectangle or polygon (see the listed reasons).";
 export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's scene and level.";
 export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
 export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another vehicle only (Classic p. 57), so a ramplate impact with a fixed obstacle is not automated. The GM adjudicates it with the damage tools.";
@@ -40,6 +41,7 @@ export function fixedObstacleChoices(sources) {
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
     else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` });
   }
+  if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   return { options, unsupported, tagged: tagged.length > 0, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene and level.` : NO_FIXED_OBSTACLE };
 }
 

@@ -10,7 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
-import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -1883,10 +1883,21 @@ async function collideFixedObstacle(actor,payload,state,user) {
       return same&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
     } catch {return false;}
   };
-  if(!unchanged())throw new Error(`${obstacle.name}, the counter's position or the vehicle's speed changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`);
+  const conflict=`${obstacle.name}, the counter's position or the vehicle's speed changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
+  if(!unchanged())throw new Error(conflict);
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);
+  // A change during that save is still before any effect: withdraw the new
+  // record so a corrected retry is not blocked. If the withdrawal cannot be
+  // saved, the record stays and the collision is reported as interrupted.
+  if(!unchanged()) {
+    const key=contactKey(actor.uuid,reference);
+    state.collisionContacts=readContacts(state.collisionContacts).filter(record=>record.key!==key);
+    try{await saveEncounter(state);}
+    catch(error){error.message=`${error.message} ${conflict} The collision record could not be withdrawn, so it reads as interrupted; the GM adjudicates with the damage tools.`;throw error;}
+    throw new Error(conflict);
+  }
   try {
     if(!unchanged())throw new Error(`${obstacle.name} changed before its remaining DP was saved; it was not overwritten.`);
     await configureTerrainRegion(document,terrain,user);

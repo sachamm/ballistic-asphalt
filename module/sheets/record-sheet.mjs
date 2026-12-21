@@ -812,11 +812,14 @@ function recordSheet(Base) {
         if(select._baObstacleSignature!==signature) {
           // A selection that disappears is never replaced by another obstacle:
           // the placeholder is selected and the command refuses it.
-          const previous=select.value,dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
+          // A freshly rendered select starts on the placeholder; its cached choice is the previous one.
+          const fresh=select._baObstacleSignature===undefined;
+          const previous=(fresh&&!select.value?this._controlValues?.get("obstacleRegion"):select.value)??"",dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
           select.replaceChildren(option("","Choose an obstacle"),...view.options.map(row=>option(row.value,row.label)));
           select._baObstacleSignature=signature;
-          const kept=select._baObstacleScene===view.sceneId&&view.options.some(row=>row.value===previous);
-          select._baObstacleScene=view.sceneId;
+          // Scene identity lives on the sheet so a re-rendered select keeps a valid choice.
+          const kept=(this._obstacleScene===undefined||this._obstacleScene===view.sceneId)&&view.options.some(row=>row.value===previous);
+          this._obstacleScene=view.sceneId;
           select.value=kept?previous:"";
           // Keep the cached control value in step so a later render cannot restore it.
           if(!kept&&this._controlValues)this._controlValues.set("obstacleRegion","");
@@ -825,11 +828,11 @@ function recordSheet(Base) {
         if(select.value||!view.available)select._baObstacleLost=false;
         // The obstacle DM belongs to one obstacle: a different choice clears it.
         const identity=`${view.sceneId}|${select.value}`;
-        if(select._baLastObstacle!==undefined&&select._baLastObstacle!==identity) {
+        if(this._obstacleIdentity!==undefined&&this._obstacleIdentity!==identity) {
           const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";
           this._controlValues?.set("obstacleDm","");
         }
-        select._baLastObstacle=identity;
+        this._obstacleIdentity=identity;
         if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
         select.disabled=!view.available;
       }
