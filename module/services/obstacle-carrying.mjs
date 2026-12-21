@@ -378,14 +378,27 @@ async function adoptCarriedObstacle(actor,payload,user) {
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
   try{await rollBack("adoption",{[entry.id]:adopted},{[entry.id]:entry});}catch(rollback){storeError=rollback;}
-  // The advice follows what persisted, read back from the store and the record.
-  const stored=rawStore()[entry.id],names=actor.system.carriedObstacle?.id===entry.id,orphan=JSON.stringify(stored??null)===JSON.stringify(entry);
-  if(stored?.carrier===actor.uuid&&!(storeError instanceof TransferStopped))
-    throw new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back (${storeError?.message.replace(/\.$/,"")}), so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy could not be put back${storeError?` (${storeError.message.replace(/\.$/,"")})`:""}, so the adoption stands and only the character's record is missing: give the obstacle to this character again to restore it (no Region is placed).`);
-  const left=storeError instanceof TransferStopped?`; the stored copy was left as it is, because ${storeError.reason}`:"";
-  if(orphan&&names)throw new Error(`${head}; the character's record still names the obstacle${mirrorError}, so give the obstacle to this character again to finish the adoption.`);
-  if(left)throw new Error(`${head}${names?`; the character's record still names the obstacle${mirrorError}`:""}${left}.`);
-  throw late?new Error(`${head}; the adoption was undone.`):failure;
+  throw adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,failure:late?new Error(`${head}; the adoption was undone.`):failure});
+}
+// A failed adoption's outcome, from what persisted (read back from the store
+// and the character's record). A retry is advised only while the sheet would
+// offer it: the same adopt correction the command requires.
+function adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,failure}) {
+  const stored=rawStore()[entry.id],names=actor.system.carriedObstacle?.id===entry.id,conflict=storeError instanceof TransferStopped;
+  const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"";
+  const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);
+  const blocked=()=>{
+    if(!carrierGone(entry))return "its carrier exists again";
+    if(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region))return "its source Region is back";
+    return entryPlacements(entry,scenesOf(scene)).length?"a placed copy of it exists":"this character carries another obstacle";
+  };
+  const again=done=>offered?`, so give the obstacle to this character again to ${done}`:`; it can't be given again because ${blocked()}, so the GM must check this character's record`;
+  if(stored?.carrier===actor.uuid&&!conflict)
+    return new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back${why(storeError)}, so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy could not be put back${why(storeError)}, so the adoption stands and only the character's record is missing${offered?": give the obstacle to this character again to restore it (no Region is placed)":again("")}.`);
+  const left=conflict?`; the stored copy was left as it is, because ${storeError.reason}`:"";
+  if(JSON.stringify(stored??null)===JSON.stringify(entry)&&names)return new Error(`${head}; the character's record still names the obstacle${mirrorError}${again("finish the adoption")}.`);
+  if(left)return new Error(`${head}${names?`; the character's record still names the obstacle${mirrorError}`:""}${left}.`);
+  return failure;
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
