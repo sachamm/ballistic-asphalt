@@ -69,7 +69,7 @@ import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {evenOut,maneuverRecord,levelOf as levelOfToken,tokenStamp,confirmedWrite} from "./evening-out.mjs";
+import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite} from "./evening-out.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -1417,7 +1417,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // Evening-out eligibility needs the maneuver to have actually moved the
     // counter: an update a hook cancels leaves it where it was. The landing
     // pose and scene level are read together, before any later await.
-    const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{pose:saved.pose,level:levelOfToken(token),stamp:tokenStamp(token)}:null;})():null;
+    const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
@@ -1437,9 +1437,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // fails closed), so it is not written and the result says so.
     if(landed&&landed.stamp===null)reports.push("evening-out is not available after this maneuver (the counter has no modification time)");
     else if(landed) {
-      const record=maneuverRecord(phaseKey(state),token.uuid,landed.pose,landed.level,landed.stamp);
-      const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>actor.system.turnState?.maneuverPhase===record.maneuverPhase&&actor.system.turnState?.maneuverToken===record.maneuverToken&&actor.system.turnState?.maneuverPose?.stamp===landed.stamp);
-      if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);reports.push(`evening-out is not available after this maneuver (${result.error?.message??"the record was not saved"})`);}
+      const record=maneuverRecord(phaseKey(state),token.uuid,landed.snapshot,landed.stamp);
+      const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
+      if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);reports.push(`evening-out is not available after this maneuver (${result.error?.message??"its record did not read back as written"})`);}
     }
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }

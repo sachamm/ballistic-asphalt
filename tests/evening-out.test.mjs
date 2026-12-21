@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-out.mjs";
-import {evenOutRefusal} from "../module/services/evening-out.mjs";
+import {evenOutRefusal,poseSnapshot} from "../module/services/evening-out.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
@@ -103,8 +103,8 @@ test("only the counter that made the maneuver can even out",async()=>{
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
 });
 
-// The counter's saved centre pose in tabletop inches.
-const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation,level:t.level,stamp:t._stats.modifiedTime};};
+// The counter's saved snapshot and modification time, as a maneuver records them.
+const poseOf=t=>({...poseSnapshot(t),stamp:t._stats.modifiedTime});
 
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
@@ -224,7 +224,7 @@ test("ending edge to edge with another counter is allowed and spends no movement
 test("evening-out is refused after the counter changes level",async()=>{
   const {a,t}=await drifted();
   t.level="upperLevel";
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or been edited since/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or size, or been edited since/);
   assert.equal(t.x,435);
 });
 
@@ -238,7 +238,7 @@ test("the maneuver's landing level is the one it landed on, not one set during r
   oil.setFlag=async(...args)=>{const result=await setFlag(...args);t.level="upperLevel";return result;};
   await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
   assert.equal(a.system.turnState.maneuverPose.level,"defaultLevel0000");
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or been edited since/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or size, or been edited since/);
   assert.equal(t.x,435);
 });
 
@@ -359,7 +359,7 @@ test("the checks are repeated after the record write; a refusal then refunds the
   const q=driver("Walker");game.actors.push(q);const walker=token(q,900,300,0);
   const update=a.update.bind(a);let once=true;
   a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once){once=false;walker.x=380;}return result;};
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/contact with Walker .*The counter was not moved; this phase's evening-out is still available/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/contact with Walker .*The counter was not moved; this phase's evening-out use was refunded, and the counter can still even out\./);
   assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,null);
   walker.x=900;a.update=update;
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
@@ -369,7 +369,7 @@ test("a counter moved during the record write is not moved, and the use is refun
   const {a,t}=await drifted();
   const update=a.update.bind(a);let once=true;
   a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once){once=false;t.x=900;}return result;};
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/has moved, turned, changed level or been edited since\. The counter was not moved; this phase's evening-out is still available/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/has moved, turned, changed level or size, or been edited since\. The counter was not moved; this phase's evening-out use was refunded, but the counter can no longer even out this phase \(Evening-out comes straight out/);
   a.update=update;assert.equal(t.x,900);
 });
 
@@ -393,7 +393,7 @@ test("moving the counter away and back after the maneuver does not restore eveni
   // A drag away and back: two ordinary token updates that end at the landing pose.
   await t.update({x:600});await t.update({x:435});
   assert.equal(t.x,435);
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved, turned, changed level or been edited since/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved, turned, changed level or size, or been edited since/);
   assert.equal(t.x,435);
 });
 
@@ -447,4 +447,24 @@ test("a landing without a modification time says evening-out is unavailable",asy
   t.update=update;
   assert.match(report,/evening-out is not available after this maneuver \(the counter has no modification time\)/);
   assert.equal(a.system.turnState.maneuverPhase,undefined);
+});
+
+test("an update that resizes the counter about an unchanged centre is reported for GM review",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update.bind(t);
+  // A hook widens the counter by 10 px and shifts it 5 px left: same centre.
+  t.update=async(changes,...rest)=>{const result=await update(changes,...rest);t.width=0.6;t.x-=5;return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/saved at \([\d.]+, [\d.]+\) at another size, not the checked evened-out position/);
+  assert.equal(a.system.turnState.evenedOut,phaseKey(saved));
+});
+
+test("an eligibility record that does not read back whole (its level lost) is reported, and evening-out is refused",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("maneuverPose")))delete a.system.turnState.maneuverPose.level;return result;};
+  const report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
+  a.update=update;
+  assert.match(report,/evening-out is not available after this maneuver \(its record did not read back as written\)/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or size, or been edited since/);
 });

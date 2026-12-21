@@ -468,8 +468,10 @@ Interpretations for confirmation:
   the phase's one maneuver, since it is part of coming out of one. Only the
   counter that made the maneuver may even out, and only while it is still
   where the maneuver left it (not after it has moved, turned or changed scene
-  level). Its landing pose and level are read together as it lands, before
-  road effects, along with the token's last modification time. Any later
+  level, or been resized). Its landing snapshot (saved position, size,
+  rotation, scene level and elevation) is read as it lands, before road
+  effects, along with the token's last modification time. Every pose
+  confirmation compares that whole snapshot. Any later
   change to the token, even a move away and back, changes that time and ends
   eligibility. A token without a modification time cannot even out, so the
   check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
@@ -497,12 +499,15 @@ Interpretations for confirmation:
 - **Recording.** A maneuver move allows evening-out only when the counter is
   saved at the maneuver's end. The record is written after the move's road
   effects, so a failure there is reported and the move still completes.
+  The record is confirmed by reading back all of it, the whole snapshot
+  included.
   The phase's use is the source of truth. Evening-out runs every check, then
   spends the use with a confirmed write before the counter moves. It then
   repeats the same checks against the scene as it now stands, with no await
   before the counter update. If that second check refuses, nothing moved and
-  the use is refunded through a guarded write. If the refund cannot be saved,
-  the use stays spent. Every write is judged by reading it back, whether or not
+  the use is refunded through a guarded write; the report then says separately
+  whether the counter can still even out, since an edit in between may have
+  ended its eligibility. If the refund cannot be saved, the use stays spent. Every write is judged by reading it back, whether or not
   the call threw. A spend that is saved but reports an error is refunded
   (nothing has moved); if that refund cannot be confirmed, the outcome is
   reported as uncertain for the GM. A counter update that is saved but reports
@@ -510,7 +515,8 @@ Interpretations for confirmation:
   records no eligibility, and the move result says evening-out is unavailable.
   Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
-  counter anywhere but the checked position or level is reported to the GM for
+  counter anywhere but the checked snapshot (position, size, rotation, level
+  or elevation) is reported to the GM for
   review. Moving the counter back to where the maneuver left it never regains
   the use.
 
