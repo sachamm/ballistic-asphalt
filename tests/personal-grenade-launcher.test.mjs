@@ -687,3 +687,19 @@ test("a launcher made unusable during the purchase's launcher write is unloaded 
     assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
   }
 });
+
+test("a skill change or a lost token during the shot's writes records no grenade and restores both writes",async()=>{
+  const cases=[
+    p=>{p.system.campaign.skills=[{key:"handgunner",level:2}];},
+    p=>{const own=p.getActiveTokens(false,true)[0];scene.tokens.splice(scene.tokens.indexOf(own),1);},
+    p=>{const own=p.getActiveTokens(false,true)[0];own.toObject=()=>{throw new Error("token unavailable");};}
+  ];
+  for(const change of cases) {
+    resetGameplay();
+    const {p,item}=await launcherInEncounter();
+    const update=p.update.bind(p);let armed=true;
+    p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;change(p);}return result;};
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: The launcher, character or token changed before the grenade was recorded; nothing was fired\.$/);
+    assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");
+  }
+});

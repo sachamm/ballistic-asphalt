@@ -20,7 +20,7 @@ function rest(system,paths) {
   for(const path of paths){const parts=path.split("."),last=parts.pop(),parent=parts.reduce((node,part)=>node?.[part],copy);if(parent&&typeof parent==="object")delete parent[last];}
   return stable(copy);
 }
-const LAUNCHER_FIELDS=["ammunition","grenadeRounds","lastFired"],ACTION_FIELDS=["lastFired","pedestrian.pace","campaign"];
+const LAUNCHER_FIELDS=["ammunition","grenadeRounds","lastFired"],ACTION_FIELDS=["lastFired","pedestrian.pace","campaign.funds","campaign.fundsBase","campaign.ledger","campaign.log"];
 const launcherState=system=>({ammunition:system.ammunition?.value,capacity:system.ammunition?.max,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
 const launcherChanges=(system,value)=>({"system.ammunition":{value:value.ammunition,max:value.capacity},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
@@ -213,9 +213,14 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // kept. Nothing has been saved yet, so a failure here can safely roll back.
   // Both documents must still show this shot: a launcher refilled or an action changed while
   // the other write was pending would otherwise fire a grenade without its cost.
-  // The token must also still stand where the shot was planned from.
-  const now=deps.tokenPose?.(token)?.pose;
-  if(!steps.every(step=>step.is(step.written)&&step.intact())||now&&(now.x!==pose.x||now.y!==pose.y))await recover(new Error("The launcher, character or token changed before the grenade was recorded; nothing was fired."),steps);
+  // The token must also still be this character's, in the scene, where the shot was planned
+  // from. A lookup that throws is a conflict too, never an unrecovered failure.
+  let placed=false;
+  try {
+    const now=deps.tokenPose(token).pose;
+    placed=token.parent===scene&&scene.tokens?.get?.(token.id)===token&&token.actor?.uuid===actor.uuid&&now?.x===pose.x&&now?.y===pose.y;
+  } catch { placed=false; }
+  if(!placed||!steps.every(step=>step.is(step.written)&&step.intact()))await recover(new Error("The launcher, character or token changed before the grenade was recorded; nothing was fired."),steps);
   // Eligibility outside the snapshots is checked again too, as it stands after both writes.
   try { if(firingChecks(actor,payload)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;

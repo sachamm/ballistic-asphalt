@@ -2748,8 +2748,9 @@ is recorded only while both the launcher and the firing action still show it, an
 while every firing check (on foot, controls, carrying limit, an available launcher
 with a valid record) still passes. Each tracked document is also fingerprinted apart from the
 fields the command writes, so any other edit to the launcher or character (range,
-to-hit, storage, durability, magazines, wounds and so on) while a command runs is a
-conflict, and the token must still stand where the shot was planned from. Encounter
+to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
+campaign log are left to the funds service) while a command runs is a conflict, and the
+token must still be the character's, in the scene, where the shot was planned from. Encounter
 and campaign-log persistence are shared with the other grenade and funds services,
 whose writes are serialized by the primary GM's command queue. A queued command still carries its requested phase, which
 is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
