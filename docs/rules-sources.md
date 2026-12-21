@@ -3037,11 +3037,14 @@ Commands and records:
   removal fails, it is tried again next phase. Cleanup failures are reported,
   never thrown. A put-down operation names its carried record and is
   cancelled if the carrier then holds a different one.
-- A put-down creates the Region, checks it against the copy (see above;
-  anything else is removed and the copy kept), then consumes the copy and
-  clears the mirror. A put-down interrupted after placing is finished, not
-  repeated, once that placement checks out; a placement that doesn't is
-  never accepted in its place. A pick-up interrupted before the Region was
+- A put-down first saves its destination (a new Region id, the scene and the
+  exact Region data) with the copy, creates the Region under that id, checks
+  it against the copy (see above; anything else is removed and the copy
+  kept), then consumes the copy and clears the mirror. A put-down interrupted
+  after placing is finished, not repeated, only if the Region at the saved
+  destination matches it exactly; it is found by id even without its transfer
+  marker, and can't be picked up meanwhile. Completion reads what is carried
+  from the GM's store, not the mirror. A pick-up interrupted before the Region was
   removed is finished by picking it up again; nobody else can take that Region
   meanwhile. A Region edited during the pick-up's final writes is left in
   place.

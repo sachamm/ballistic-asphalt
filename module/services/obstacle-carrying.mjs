@@ -79,6 +79,14 @@ function carriedState(actor,entry,gm) {
 }
 // Regions a put-down of this record created, on any scene.
 const placedRegions=(id,scenes)=>scenes.flatMap(scene=>scene?.regions?.filter?.(region=>region.toObject(true).flags?.[ID]?.placedFrom===id)??[]);
+// Those, plus the Region at the destination a put-down saved before creating
+// it, found by id even if a hook removed its transfer marker.
+function entryPlacements(entry,scenes) {
+  const found=placedRegions(entry.id,scenes),saved=entry.placing&&scenes.find(scene=>scene?.id===entry.placing.scene)?.regions?.get(entry.placing.id);
+  return saved&&!found.includes(saved)?[...found,saved]:found;
+}
+// Regions belonging to an unfinished put-down's saved destination.
+const savedDestination=region=>Object.values(carriedStore()).some(entry=>entry?.placing?.id===region.id&&entry.placing.scene===region.parent?.id);
 // The scene's pixels per tabletop inch, as tokenPose computes it.
 const sceneScale=scene=>(scene?.grid?.size??NaN)*15/(scene?.grid?.distance??NaN);
 // Whether a Region placed by an earlier put-down is the carried obstacle as
@@ -89,6 +97,12 @@ const sceneScale=scene=>(scene?.grid?.size??NaN)*15/(scene?.grid?.distance??NaN)
 function placementMatches(region,entry,scale) {
   const source=region.toObject(true);
   if(source.flags?.[ID]?.terrain?.kind!=="obstacle"||source.flags?.[ID]?.placedFrom!==entry.id)return false;
+  // A put-down saves its destination before creating the Region: recovery
+  // accepts only that exact Region, where it was meant to go.
+  if(entry.placing) {
+    const data=entry.placing.data;
+    return region.id===entry.placing.id&&region.parent?.id===entry.placing.scene&&placedConfigMatches(source,data)&&shapesEquivalent(source.shapes,data.shapes);
+  }
   const from=entry.from?.scale,factor=Number.isFinite(from)&&from>0&&Number.isFinite(scale)&&scale>0?scale/from:1;
   try{return placedConfigMatches(source,obstacleRegionData(entry.region),{placed:false})&&shapesEquivalent(source.shapes,shapesCenteredAt(obstacleRegionData(entry.region).shapes,{x:0,y:0},factor),{anyPosition:true});}
   catch{return false;}
@@ -112,7 +126,7 @@ const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
-  if(placedFrom&&carriedStore()[placedFrom])return UNFINISHED_PUT_DOWN;
+  if(placedFrom&&carriedStore()[placedFrom]||savedDestination(region))return UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
   // The GM may take over a reservation whose carrier no longer exists.
   if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)))return OTHER_PICK_UP;
@@ -144,7 +158,7 @@ export function obstacleCorrections(actor,scene) {
     const gone=carrierGone(entry),mine=entry.carrier===actor.uuid||entry.id===mirrored&&gone;
     if(sourceExists&&(mine||gone&&entry.from.scene===scene?.id))list.push({entryId:entry.id,name:entry.name,mode:"cancel"});
     else if(!sourceExists&&gone) {
-      const placed=(globalThis.game?.scenes?.contents??[scene].filter(Boolean)).flatMap(candidate=>placedRegions(entry.id,[candidate]).map(region=>({region,scene:candidate})));
+      const placed=(globalThis.game?.scenes?.contents??[scene].filter(Boolean)).flatMap(candidate=>entryPlacements(entry,[candidate]).map(region=>({region,scene:candidate})));
       // Placed by an interrupted put-down: the GM only needs to finish it,
       // if the placed Region is the stored obstacle. A changed placement
       // must be removed first; the copy can then be given to a character.
@@ -250,14 +264,14 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null) {
   // which of them the GM must still clear.
   const undo=async error=>{
     let message=error.message.replace(/\.$/,"");
-    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The carried obstacle");}
+    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pace["system.pedestrian.pace"]?{"system.pedestrian.pace":previousPace}:{})},carriedSaved({}),"The carried obstacle");}
     catch{message+="; the character's carried-obstacle record was not cleared, so the GM must clear it with Put down";}
     try{await writeCarried(record.id,null);}
     catch{message+="; the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up";}
     throw new Error(`${message}.`);
   };
   // A saved sprint or crawl would otherwise carry into the next encounter.
-  const pace=["sprint","crawl"].includes(actor.system.pedestrian?.pace)?{"system.pedestrian.pace":"stationary"}:{};
+  const previousPace=actor.system.pedestrian?.pace,pace=["sprint","crawl"].includes(previousPace)?{"system.pedestrian.pace":"stationary"}:{};
   // Clear a finished or stale obstacle operation in the same write. Only the
   // carried record decides success; a leftover operation is cleared by the
   // phase that finishes it, or when the next encounter starts.
@@ -309,21 +323,26 @@ async function completePutDown(actor,token,tokenPose,entry) {
   if(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null))throw new Error("The original obstacle Region is still on its scene; pick it up again to finish the pick-up");
   // An earlier, interrupted put-down already placed it: finish that one, if
   // that placement is a valid obstacle in this carrier's reach.
-  const earlier=placedRegions(entry.id,game.scenes?.contents??[scene]);
+  const earlier=entryPlacements(entry,game.scenes?.contents??[scene]);
   if(earlier.length) {
     if(earlier.length!==1||scene.regions?.get(earlier[0].id)!==earlier[0]||!placementMatches(earlier[0],entry,shape.scale)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
     await writeCarried(entry.id,null);
     return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
   }
+  // Save the destination first (its id, scene and data), so the Region can
+  // be found by id and checked against it even if creation is interrupted
+  // or a hook removes the transfer marker.
+  const placing={id:foundry.utils.randomID(),scene:scene.id,data:structuredClone(data)};
+  await writeCarried(entry.id,{...entry,placing});
   let failure,created;
-  try{created=await scene.createEmbeddedDocuments("Region",[data]);}catch(error){failure=error;}
+  try{created=await scene.createEmbeddedDocuments("Region",[{...data,_id:placing.id}],{keepId:true});}catch(error){failure=error;}
   // Find what was actually created, even if the call threw after saving.
-  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id)])];
+  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id),...(scene.regions?.get(placing.id)?[placing.id]:[])])];
   const id=ids[0],document=id&&scene.regions?.get(id);
   // The persisted Region must be the one asked for: obstacle terrain, its
   // transfer marker and the expected shape, in the carrier's reach.
   const persisted=document?.toObject(true);
-  if(ids.length!==1||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,data.shapes)||!placedConfigMatches(persisted,data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
+  if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,data.shapes)||!placedConfigMatches(persisted,data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
     await remove(ids);
     const error=failure??new Error("The obstacle Region was not placed on the carrier's square");
     if(ids.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the misplaced copy was not removed, so the GM must remove it`);
@@ -388,7 +407,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // interrupted pick-up complete at once.
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
   // A put-down whose Region was already placed is reconciled at once.
-  const placedBefore=kind==="putDown"&&entry&&placedRegions(entry.id,game.scenes?.contents??[token.parent]).length>0;
+  const placedBefore=kind==="putDown"&&entry&&entryPlacements(entry,game.scenes?.contents??[token.parent]).length>0;
   if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
     const report=await (kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry));
     // A GM release also ends any pending obstacle operation.
@@ -470,7 +489,8 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
     if(operation.action==="pickUp") {
-      if(carryingObstacle(actor.system)||carriedEntry(actor))throw new Error("the character is already carrying an obstacle");
+      // The GM's store, not the owner-editable mirror, says what is carried.
+      if(carriedEntry(actor))throw new Error("the character is already carrying an obstacle");
       report=await completePickUp(actor,token,reachableRegion(token,operation.region,tokenPose,actor),tokenPose);
     } else {
       const entry=carriedEntry(actor);
