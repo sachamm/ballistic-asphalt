@@ -6,6 +6,11 @@
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can
   be chosen by hand again once it is taken off automatic.
+- Searchlights now affect area sweeps, tripods and melee. A tracked target takes
+  no darkness penalty from them, and an area sweep checks each pedestrian
+  separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod
+  fire. A blinded driver's maneuvers, including braking of D1 or more, are at
+  +D3. Grenades don't use searchlights yet.
 - Add the searchlight ($200, 50 lb, 1 space, 1 DP) and the armored searchlight
   ($500, 75 lb, 1 space, 5 DP). At night a crew member rolls to track a target
   (3 or more), which removes the darkness penalty for vehicle-weapon and

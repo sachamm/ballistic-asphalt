@@ -9,6 +9,7 @@ import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
+import {searchlightConditions} from "./searchlights.mjs";
 
 const facing = (source, target) => {
   const angle = targetBearing(source, target);
@@ -144,6 +145,9 @@ export async function areaSweep(actor, payload, state, user, {
       targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
       approaching: headingsApproaching(first.rotation,entry.second.rotation)
     });
+    // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
+    // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
+    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid});
     const modifiers = attackModifiers({
       range: entry.range,
       firerSpeed: Math.abs(actor.system.speed),
@@ -154,7 +158,7 @@ export async function areaSweep(actor, payload, state, user, {
       maneuver: local.maneuver ?? 0,
       sustained: 0,
       target: "pedestrian",
-      visibility: personalImpairment(gunner.system).penalty + vision.night + vision.paint - Math.ceil(entry.obscured / 0.5),
+      visibility: personalImpairment(gunner.system).penalty + lit.night + lit.blinded + vision.paint - Math.ceil(entry.obscured / 0.5),
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));

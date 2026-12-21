@@ -16,6 +16,7 @@ import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,
   tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
 } from "../rules/personal-tripods.mjs";
+import {searchlightConditions} from "./searchlights.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -304,6 +305,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const key = `${state.id}:${state.turn}`;
   const sustained = data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
   const vision = personalVision(actor, {night: state.nightCombat});
+  // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
+  // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
+  const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? ""});
   const modifiers = attackModifiers({
     range,
     firerSpeed: speed,
@@ -314,7 +318,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     sustained,
     target: person ? "pedestrian" : part,
     size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
-    visibility: personalImpairment(actor.system).penalty + vision.night + vision.paint - cloudMeasures,
+    visibility: personalImpairment(actor.system).penalty + lit.night + lit.blinded + vision.paint - cloudMeasures,
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
   const attacks = [];

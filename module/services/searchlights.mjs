@@ -33,6 +33,13 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
   return {...searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic}),tracked:effects.tracked};
 }
 
+// Read-side: are this vehicle's occupants, its driver included, blinded by a
+// light whose record belongs to the current turn? Daylight disables it.
+export function crewBlinded(state,vehicleUuid) {
+  if(state?.nightCombat!==true||!vehicleUuid)return false;
+  return searchlightEffects(encounterLights(state),{turn:turnOf(state),firerVehicleUuid:vehicleUuid}).blinded;
+}
+
 // The light chosen as an attack's target part: by item ID, by its 0-based
 // position among the vehicle's installed lights, or the only working one.
 export function targetSearchlight(actor,{id,index}={}) {
