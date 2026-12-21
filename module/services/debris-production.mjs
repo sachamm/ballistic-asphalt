@@ -52,8 +52,13 @@ const sourceKey=(state,actor)=>`${state.id}:${state.turn}:${state.phase}:${actor
  * GM instead of stopping the phase. `counter(actor)` returns the vehicle's
  * token on any scene, or null; `scenes()` lists every scene.
  */
-export async function produceDebris(state,{counter,tokenPose,participants,scenes}) {
-  const previous=state.damageBaseline??{},next={},summaries=[];
+export async function produceDebris(state,options) {
+  return (await produceDebrisDetailed(state,options)).summaries;
+}
+// As produceDebris, also listing each Region confirmed in place, so a report
+// replayed later can check it is still there.
+async function produceDebrisDetailed(state,{counter,tokenPose,participants,scenes}) {
+  const previous=state.damageBaseline??{},next={},summaries=[],placements=[];
   const vehicles=participants.filter(actor=>actor?.type==="vehicle").map(actor=>({actor,found:findCounter(counter,actor),before:previous[actor.uuid],source:sourceKey(state,actor)}));
   // One read of every Region an earlier attempt at this phase end placed, on
   // the recorded scenes, the counters' scenes and every other scene.
@@ -67,41 +72,96 @@ export async function produceDebris(state,{counter,tokenPose,participants,scenes
     if(!before)continue;
     const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
     if(!result.kind){if(placed)summaries.push(staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
-    summaries.push(await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose}));
+    const outcome=await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose});
+    if(typeof outcome==="string"){summaries.push(outcome);continue;}
+    placements.push({index:summaries.length,...outcome.check});
+    summaries.push(outcome.text);
   }
   state.damageBaseline=next;
-  return summaries;
+  return {summaries,placements};
 }
-
-const recordDigest=({baseline,summaries})=>producedRegionId(`ledger:${json([baseline,summaries])}`);
-const wholeRecord=record=>{try{return Boolean(record.baseline)&&typeof record.baseline==="object"&&!Array.isArray(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&record.digest===recordDigest(record);}catch{return false;}};
 
 /** World setting: the last phase end's debris records and reports (GM-written). */
 export const PHASE_DEBRIS="phaseDebris";
 const json=value=>JSON.stringify(value??null);
+const phaseStamp=state=>`${state.id}:${state.turn}:${state.phase}`;
+const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+const recordDigest=({baseline,summaries,placements})=>producedRegionId(`ledger:${json([baseline,summaries,placements])}`);
+const wholeRecord=record=>{try{return isPlain(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&Array.isArray(record.placements)&&record.placements.every(isPlain)&&record.digest===recordDigest(record);}catch{return false;}};
+
+/**
+ * The saved record as it bears on this phase end: `use` (a whole record for
+ * it), `fresh` (none for it, or the GM discarded it) or `damaged` (one that
+ * cannot be read, or one for this phase end, or of unknown kind, that fails
+ * its check). A damaged record stops the phase advance: running the debris
+ * step again would count damage dealt after it (a next-phase grenade) against
+ * this phase.
+ */
+export function phaseDebrisStatus(state) {
+  const stamp=phaseStamp(state);
+  let ledger;
+  try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch(error){return {status:"damaged",problem:readFailure(error)};}
+  if(ledger==null||(isPlain(ledger)&&!Object.keys(ledger).length))return {status:"fresh"};
+  if(!isPlain(ledger))return {status:"damaged",problem:"not a record"};
+  if(typeof ledger.discarded==="string"&&!("stamp" in ledger))return {status:"fresh"};
+  if(typeof ledger.stamp!=="string")return {status:"damaged",problem:"no phase mark"};
+  if(ledger.stamp!==stamp)return {status:"fresh"};
+  return wholeRecord(ledger)?{status:"use",ledger}:{status:"damaged",problem:"its check failed"};
+}
+
+const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found`;
+
+/**
+ * GM only: discards a damaged debris record, so the next advance works the
+ * debris step out again. Refused when the record is not damaged.
+ */
+export async function discardPhaseDebris(state) {
+  const {status}=phaseDebrisStatus(state);
+  if(status!=="damaged")throw new Error("The debris record for this phase end is not damaged; nothing was discarded.");
+  const marker={discarded:phaseStamp(state)};
+  let error=null,confirmed=false;
+  try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
+  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(marker);}catch(caught){error??=caught;}
+  if(!confirmed)throw new Error(`The debris record could not be discarded (${readFailure(error)}); try again.`);
+  return "Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.";
+}
+
+// A replayed report checks each Region it says is in place; one missing or
+// changed since gets the GM a note to check it instead.
+function replayed({summaries,placements}) {
+  const reports=[...summaries];
+  for(const {index,sceneId,request,note} of placements) {
+    let ok=false;
+    try{
+      const scene=game.scenes?.get?.(sceneId)??(canvas?.scene?.id===sceneId?canvas.scene:null);
+      ok=matchesRequest(scene?.regions?.get(request._id)?.toObject(true),request);
+    }catch{ok=false;}
+    if(!ok&&Number.isInteger(index)&&index>=0&&index<reports.length)reports[index]=note;
+  }
+  return reports;
+}
 
 /**
  * Debris for this phase end, done once. Steps after it (the next phase's
  * grenades, for example) can damage vehicles before the phase advance is
  * saved. So the new records and the reports are saved straight away in their
- * own setting, marked with this phase end and confirmed by read-back. A retry
- * after a failed advance finds the mark, repeats the reports and takes the
- * saved records, so later damage counts toward the next phase, not this one.
+ * own setting, marked with this phase end, with a digest, and confirmed by
+ * read-back. A retry after a failed advance finds the mark, repeats the
+ * reports (checking each Region they say is in place) and takes the saved
+ * records, so later damage counts toward the next phase, not this one. A
+ * damaged record stops the advance until the GM discards it.
  * (The encounter itself cannot take a separate save before the advance: the
  * store refuses a phase change over a save it did not read.)
  */
 export async function phaseEndDebris(state,options) {
-  const stamp=`${state.id}:${state.turn}:${state.phase}`;
-  // A record is used only if it is whole: its digest covers the records and
-  // the reports, so a truncated or edited one runs the debris step again
-  // (which finds any Region already placed).
-  let ledger=null;try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch{ledger=null;}
-  if(ledger?.stamp===stamp&&wholeRecord(ledger)) {
+  const stamp=phaseStamp(state),{status,ledger,problem}=phaseDebrisStatus(state);
+  if(status==="damaged")throw Object.assign(new Error(damagedNote(problem)),{code:"phase-debris-damaged"});
+  if(status==="use") {
     state.damageBaseline=structuredClone(ledger.baseline);
-    return [...ledger.summaries];
+    return replayed(ledger);
   }
-  const summaries=await produceDebris(state,options);
-  const record={stamp,baseline:state.damageBaseline,summaries:[...summaries]};
+  const {summaries,placements}=await produceDebrisDetailed(state,options);
+  const record={stamp,baseline:state.damageBaseline,summaries:[...summaries],placements};
   record.digest=recordDigest(record);
   let error=null;
   try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
@@ -205,6 +265,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const side=placement=>`${PLACEMENT_NAMES[placement]??"beside"} it`;
   const where=`${side(result.placement)}${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
   const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
+  const recheck=`${produced}, but the Region placed for this phase could not be found as placed when this report was repeated; check it and make sure it is ${label} ${where}`;
   const token=found.token,scene=token?.parent;
   let request=null,requestError=null,readable=false;
   try{readable=Boolean(scene?.regions);}catch(error){requestError=readFailure(error);}
@@ -217,7 +278,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
     if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
     let matches=false;
     try{matches=Boolean(request)&&placed.scene===scene&&matchesRequest(placed.data,request);}catch{matches=false;}
-    if(matches)return `${produced}, already placed ${where}`;
+    if(matches)return {text:`${produced}, already placed ${where}`,check:{sceneId:scene.id,request,note:recheck}};
     return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is ${label} ${where}`;
   }
   if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
@@ -232,7 +293,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
   try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}
   catch{return unconfirmed;}
-  return `${produced}, placed ${where}`;
+  return {text:`${produced}, placed ${where}`,check:{sceneId:scene.id,request,note:recheck}};
 }
 
 // Classic p. 22: an exploding car scatters five random debris counters.

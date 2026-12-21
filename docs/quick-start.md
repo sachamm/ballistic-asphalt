@@ -277,6 +277,11 @@ When the side is unclear the counter goes behind and the report says so; move
 it if it belongs elsewhere. An exploding vehicle's report reminds you to drop
 five debris counters over the site and mark them as debris Regions.
 
+If the debris record saved for a phase end is damaged or unreadable, the
+phase will not advance. Check the vehicles and their debris Regions, press
+**Discard debris record** in the GM encounter controls, and advance again; the
+phase end's debris is then worked out again from the phase start.
+
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same
 point, terrain comes first. Automation stops at the first of these:

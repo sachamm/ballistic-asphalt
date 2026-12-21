@@ -159,16 +159,51 @@ test("damage after the debris step (a next-phase grenade) counts toward the next
   assert.equal(produced().length,2);
 });
 
-test("a truncated debris record is not used: the retry runs the debris step again and finds the Region",async()=>{
+const failAdvance=(b,damage)=>{const set=game.settings.set;let failed=false;game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;if(damage)await b.update(damage);throw new Error("lost phase save");}return set.apply(this,args);};return ()=>{game.settings.set=set;};};
+
+test("a damaged debris record stops the advance until the GM discards it, even with damage dealt after the debris step",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  // A next-phase step deals 8 more before the advance save fails.
+  const restore=failAdvance(b,{"system.armor.front.value":0});
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  const ledger=game.settings.get(ID,"phaseDebris");delete ledger.baseline[b.uuid];await game.settings.set(ID,"phaseDebris",ledger);
+  await assert.rejects(command("next"),/The debris record saved for this phase end is damaged or unreadable \(its check failed\), so the phase was not advanced[^]*use "Discard debris record" and advance again/);
+  assert.equal(saved.phase,1);
+  assert.equal(produced().length,1);
+  assert.deepEqual(produced().map(region=>region.toObject().flags[ID].terrain.kind),["debris"],"the debris is not turned into an obstacle");
+  // The GM checks the table and discards the record; the advance then works
+  // the phase end out again from its start, as the GM was told.
+  assert.match(await command("discardPhaseDebris"),/Debris record discarded/);
+  assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it/);
+  assert.equal(saved.phase,2);
+  await assert.rejects(command("discardPhaseDebris"),/not damaged; nothing was discarded/);
+});
+
+test("an unreadable debris record also stops the advance",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const get=game.settings.get;
+  game.settings.get=function(...args){if(args[1]==="phaseDebris")throw new Error("storage fault");return get.apply(this,args);};
+  try{await assert.rejects(command("next"),/damaged or unreadable \(storage fault\)/);}
+  finally{game.settings.get=get;}
+  assert.equal(saved.phase,1);
+  assert.equal(produced().length,0,"nothing placed before the check");
+  assert.equal(b.system.armor.front.value,8);
+});
+
+test("a repeated report checks its Region is still there, and asks the GM to check one that was removed",async()=>{
   const {fire}=await duel();
   await fire("4d6");
-  const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  const restore=failAdvance();
   await assert.rejects(command("next"),/lost phase save/);
-  game.settings.set=set;
-  const ledger=game.settings.get(ID,"phaseDebris");delete ledger.baseline[Object.keys(ledger.baseline)[0]];await game.settings.set(ID,"phaseDebris",ledger);
-  assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
-  assert.equal(produced().length,1);
+  restore();
+  const [region]=produced();scene.regions.delete?scene.regions.delete(region.id):scene.regions.splice(scene.regions.indexOf(region),1);
+  assert.equal(produced().length,0);
+  const report=await command("next");
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region placed for this phase could not be found as placed when this report was repeated; check it and make sure it is debris in front of it/);
+  assert.doesNotMatch(report,/placed in front of it[.;]/);
   assert.equal(saved.phase,2);
 });
 
