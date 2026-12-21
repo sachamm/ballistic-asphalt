@@ -18,6 +18,11 @@ export function terrainRegionData(raw) {
     return {kind,widthFeet:positive(raw.widthFeet,"Ditch width (feet)"),hasRamp:raw.hasRamp===true};
   }
   if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
+  // Classic p. 23: some obstacles, such as potholes, cannot be carried.
+  if(kind==="obstacle") {
+    if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");
+    return raw.immovable?{kind,immovable:true}:{kind};
+  }
   return {kind};
 }
 

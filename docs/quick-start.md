@@ -204,9 +204,10 @@ const region = canvas.scene.regions.getName("Creek");
 await game.ballisticAsphalt.configureTerrainRegion(region, {kind: "water", depthFeet: 1});
 ```
 
-Kinds and their extra values: `debris`, `obstacle`, `rubble`,
-`water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
+Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
+`rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
 `fixedObstacle` (`dp`). Pass `null` instead of the data to remove the tag.
+Mark a pothole or anything else that can't be lifted with `immovable: true`.
 
 After each vehicle move, the system checks the swept counter against tagged
 Regions in the order they are touched:

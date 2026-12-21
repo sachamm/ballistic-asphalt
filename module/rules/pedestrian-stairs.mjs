@@ -3,6 +3,7 @@ import {characterSkill} from "./characters.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {choice,finite} from "./validation.mjs";
+import {carryingObstacle} from "./obstacle-carrying.mjs";
 
 export const MAX_STAIR_SQUARES_PER_TURN = 5;
 export const ROOF_HATCH_EXIT_PHASES = 5;
@@ -12,7 +13,9 @@ export const STAIR_DESTINATION_KINDS = ["floor", "roofHatch"];
 const stairPhaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const isResting = data => data.pace === "rest" && (data.restPhases ?? 0) < Math.ceil((data.sprintPhases ?? 0) / 2);
 
+// Classic p. 23 limits an obstacle carrier to one square per turn.
 export function stairSquaresPerTurn(system) {
+  if (carryingObstacle(system)) return 1;
   return Math.min(MAX_STAIR_SQUARES_PER_TURN, 1 + Math.max(0, characterSkill(system, "running")));
 }
 
