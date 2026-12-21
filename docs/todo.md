@@ -124,7 +124,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
-  cap, ditch falls, pedestrian rubble movement, the GM Region terrain form, tire
+  cap, ditch falls, pedestrian rubble movement and fire, the GM Region terrain form, tire
   targeting and dropped weapons in water, off-road roll damage, and debris and
   obstacles produced by damage are done.
   Drowning out remains under #13.)
