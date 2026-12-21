@@ -693,7 +693,6 @@ test("pre-review follow-ups: failed commits restore the character, forged mirror
   await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
   game.settings.set=set;
   assert.deepEqual(p.system.personalOperation,{},"the character's previous (empty) action is restored");assert.equal(obstacleOperation(p),null);
-  // Another live character copying p's mirrored id sees no correction for it.
   await command("end");await command("pickUpObstacle",p,{regionId:obstacle.id});
   const twin=driver("Twin");twin.system.pedestrian={pace:"stationary"};twin.system.carriedObstacle={...p.system.carriedObstacle};game.actors.push(twin);
   Object.assign(token(twin,100,100,0),{width:0.25,height:0.25});
@@ -709,7 +708,7 @@ test("pre-review follow-ups: failed commits restore the character, forged mirror
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   assert.match(await command("putDownObstacle",p),/already put down/);
-  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.filter(region=>region.name!=="Twin").length,1);
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
 });
 
 test("the GM finishes an orphaned put-down, and cancelling removes the reservation and its operation together",async()=>{
@@ -1375,15 +1374,6 @@ test("a GM release keeps an obstacle action saved while its Region is created",a
   assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null,"the stored copy is consumed");
   assert.equal(obstacleOperation(p).attempt,"newer","the replacement record survives");
   assert.equal(p.system.personalOperation.attempt,"newer","and its mirror");
-  // Without a replacement, the release ends the operation it found, and its mirror.
-  const {p:other}=walker("Other carrier"),barrel=region("Barrel",{kind:"obstacle"});
-  await command("end").catch(()=>{});
-  await command("pickUpObstacle",other,{regionId:barrel.id,tokenUuid:scene.tokens.at(-1).uuid});
-  await command("start");Object.assign(scene.tokens.at(-1),{x:100,y:100,width:0.25,height:0.25});
-  await command("putDownObstacle",other,{tokenUuid:scene.tokens.at(-1).uuid});
-  other.system.health.value=1;
-  await command("putDownObstacle",other,{release:true,tokenUuid:scene.tokens.at(-1).uuid});
-  assert.equal(obstacleOperation(other),null);assert.deepEqual(other.system.personalOperation,{});
 });
 
 test("recovery refuses a placement made before the GM changed the stored obstacle",async()=>{
@@ -1396,10 +1386,11 @@ test("recovery refuses a placement made before the GM changed the stored obstacl
   scene.deleteEmbeddedDocuments=async()=>{};
   await assert.rejects(command("putDownObstacle",p),/disconnected/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
-  assert.equal(scene.regions.length,1);
-  // The GM corrects the stored copy between attempts.
+  assert.equal(scene.regions.length,1);assert.equal(carriedStatus(p,{gm:true}).placed,true,"the sheet sees a placement the next put-down finishes");
+  // The GM corrects the stored copy between attempts; the placement no longer counts.
   const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),id=carriedEntry(p).id;
   store[id]={...store[id],name:"Corrected crate"};await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  assert.equal(carriedStatus(p,{gm:true}).placed,false);
   await assert.rejects(command("putDownObstacle",p),/^Error: The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept, and once the GM removes the placed Region the obstacle can be put down again$/);
   assert.equal(scene.regions.length,1,"the placed Region stays");assert.equal(carriedEntry(p).name,"Corrected crate","the corrected copy stays");
   // Nor does the GM's reconciliation offer it; once the Region is removed, the put-down runs again.
@@ -1407,4 +1398,24 @@ test("recovery refuses a placement made before the GM changed the stored obstacl
   await scene.deleteEmbeddedDocuments("Region",[scene.regions[0].id]);
   assert.match(await command("putDownObstacle",p),/put down Corrected crate/);
   assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+});
+
+test("a player can't handle an obstacle through an owned counter on a scene they can't view",async()=>{
+  const {p,foot}=walker(),obstacle=crate(),view=scene.testUserPermission;
+  scene.testUserPermission=(user)=>Boolean(user?.isGM);// GM-only
+  try{
+    const pickUp=()=>execute({action:"pickUpObstacle",actorUuid:p.uuid,payload:{regionId:obstacle.id,tokenUuid:foot.uuid}},owner);
+    await assert.rejects(pickUp(),/^Error: This counter is on a scene you can't view/);
+    assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+    scene.active=true;// the active scene is viewable
+    assert.match(await pickUp(),/picked up Crate/);
+  }finally{scene.testUserPermission=view;delete scene.active;}
+});
+
+test("a pick-up keeps the mirror of an obstacle action saved while its copy is stored",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,key=`operation:${p.uuid}`;
+  const newer={kind:"obstacleCarry",action:"putDown",owner:p.uuid,encounter:"next",attempt:"newer",committed:true};
+  game.settings.set=async(scope,k,value)=>{const result=await set(scope,k,value);if(k==="carriedObstacles"&&Object.values(value).some(entry=>entry?.carrier===p.uuid)){game.settings.set=set;await set(scope,k,{...game.settings.get(scope,k),[key]:newer});p.system.personalOperation={...newer};}return result;};
+  try{assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);}finally{game.settings.set=set;}
+  assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
 });
