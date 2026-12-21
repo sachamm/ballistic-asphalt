@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,saveNoteForGM,recordHitTarget} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,saveNoteForGM,recordHitTarget,tireTarget,tireSpec} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -859,20 +859,15 @@ function tireState(actor,index,marker) {
 // tire by it: a reorder is followed; another change there stops for GM review.
 async function struckTire(state,actor,key,index,legacy=false) {
   const target=hitMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText)},raw=>raw.nth<raw.tires.length);
-  const spec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
-  const at=corner=>actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]);
   if(!target) {
-    // Legacy markers predate targets.
-    const tire=actor.system.tires[index];
-    if(!tire||legacy)return index;
-    const same=at(tire.corner);
-    const nth=same.indexOf(index);
-    await recordHitTarget(state,actor,key,{key,corner:tire.corner,nth,tires:same.map((other,place)=>spec(actor.system.tires[other],place===nth))});
+    // A legacy marker without a target copied at the upgrade keeps its index.
+    if(!actor.system.tires[index]||legacy)return index;
+    await recordHitTarget(state,actor,key,tireTarget(actor,index,key));
     return struckTire(state,actor,key,index);
   }
-  const same=at(target.corner);
-  if(same.length!==target.tires.length||!same.every((other,nth)=>spec(actor.system.tires[other],nth===target.nth)===target.tires[nth]))throw new Error(`${actor.name}: the tires at ${target.corner} changed since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
-  return same[target.nth];
+  const now=tireTarget(actor,actor.system.tires.findIndex(tire=>tire.corner===target.corner),key);
+  if(now.tires.length!==target.tires.length||!now.same.every((other,nth)=>tireSpec(actor.system.tires[other],nth===target.nth)===target.tires[nth]))throw new Error(`${actor.name}: the tires at ${target.corner} changed since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
+  return now.same[target.nth];
 }
 function tireMarker(actor,tires,index,result,progress) {
   const fields=tire=>({durability:tire.value,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)});
@@ -1088,15 +1083,14 @@ async function resumeArmorHit(actor,hit,state,key) {
   const armor=isValues(["plastic","metal"]),turret=Boolean(hit.turret),face=value=>isText(value)&&Object.hasOwn(actor.system.armor,value);
   const extra=turret?{}:{
     far:value=>value===null||(plain(value)&&Object.keys(value).length===3&&face(value.side)&&armor(value.from)&&armor(value.to)&&lowers(value)),
-    // No one is injured by more than penetrated (the roster is checked as each injury runs).
+    // No one is injured by more than penetrated.
     crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.received)&&[entry.kit,entry.vest].every(die=>die===null||(Number.isSafeInteger(die)&&die>=1&&die<=6)))
   };
   // Only turret hits have legacy flag markers.
   const recorded=hitMarker(state,actor,key,"armor",{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isHitItems(actor,{turret,live:false}),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)),turret?actor:null);
   if(!recorded)return null;
-  // Only outstanding item writes are checked against the live vehicle: not
-  // once written or done (a done item step stands even if the armor record's
-  // own mark was lost). Injuries are checked against the roster as each runs.
+  // Only outstanding item writes are checked against the live vehicle (a done
+  // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
   const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=Boolean(recorded.legacy)||steps.has("items");
   if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
@@ -1770,7 +1764,8 @@ async function updateTires(actor,tires,state,heading,progress) {
   const summaries=[],marker=progress?.key&&!progress.events?{...tireMarker(actor,tires,progress.tire,result,progress),events:result}:null,key=progress?.key??null;
   if(marker) {
     // Loss events depend on every tire.
-    const read=()=>JSON.stringify(actor.system.tires.map(tire=>[tire.corner,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])),before=read();
+    // Other tires' labels and maximums too, so paired tires swapped meanwhile are caught.
+    const read=()=>JSON.stringify(actor.system.tires.map((tire,index)=>[tire.corner,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing),...(index===marker.tire?[]:[tire.label,tire.max])])),before=read();
     await planHit(state,actor,key,"tire",marker,()=>same(tireState(actor,marker.tire,marker),marker.from)&&read()===before);
     // Only the struck tire's damage fields change; the rest is written as it now stands.
     const struck=tires[marker.tire];

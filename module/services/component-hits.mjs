@@ -62,7 +62,8 @@ async function saveRecord(state,actor,id,value,what) {
   if(value===undefined)delete all[id];else all[id]=value;
   state.hitProgress=all;
   let error=null;
-  try{await saveEncounter(state);}catch(caught){error=caught;}
+  // A save refused before writing (a stale snapshot) is never taken as ours.
+  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
   if(!same(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Saves a marker as planned before its write; refused while another hit on the
@@ -77,8 +78,15 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
     throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
   }
 }
+// A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
+// among that corner's tires (same), and their labels, maximums and DP (but its own).
+export const tireSpec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
+export function tireTarget(actor,index,key) {
+  const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
+  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),same};
+}
 // A hit's target identity (gameplay.mjs struckTire), saved before any plan.
-export const recordHitTarget=(state,actor,key,marker)=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
+export const recordHitTarget=(state,actor,key,{same,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Records that the damage write was confirmed. A legacy flag marker
@@ -104,9 +112,14 @@ export async function legacyHitCutoff(state) {
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
   const markers={},target=state.pending?.length?await fromUuid(state.pending[0].actorUuid):null,key=pendingHitKey(state);
   for(const document of target?[target,...(target.items??[])]:[]) {
+    // A flag without a key may be this hit's, damaged: copied as malformed.
     const old=document.flags?.[ID]?.[LEGACY];
-    if(plain(old)&&old.key===key)markers[legacySlot(target,document)]=structuredClone(old);
+    if(old!==undefined&&!(plain(old)&&isText(old.key)))markers[legacySlot(target,document)]=null;
+    else if(old?.key===key)markers[legacySlot(target,document)]=structuredClone(old);
   }
+  // A tire marker's tire gets its identity now, so a later reorder is followed.
+  const tire=markers.actor?.tire;
+  if(isCount(tire)&&target.system.tires?.[tire])state.hitProgress={...records(state,target),[recordId(target,key,"target")]:{actor:target.uuid,key,part:"target",status:"written",marker:tireTarget(target,tire,key)}};
   state.legacyMarkers=markers;
   return true;
 }
@@ -226,7 +239,7 @@ export function noteForGM(state,id,text) {
 export async function saveNoteForGM(state,id,text) {
   noteForGM(state,id,text);
   let error=null;
-  try{await saveEncounter(state);}catch(caught){error=caught;}
+  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
   if(!(readEncounter().reconcile??[]).some(note=>note?.id===id))throw new Error(`A note for the GM (${text}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // The GM's unacknowledged reconciliation notes, for each phase-advance report.

@@ -1759,10 +1759,9 @@ queue shift. Before its damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". It records every field the write
-sets, before and after (with tire-loss events, the wheelguard's armor, armor
-faces, fire effect, each damaged item's DP and rockets, and each crew
-injury with its interception dice). An injury larger than what penetrated is
-malformed. The fire effect carries the hit's key, so a retry finds it by that id and never mistakes an identical effect from an earlier hit for it; it is read back after each write, and an effect with that key whose modifier or expiry differs from the record stops the hit for GM review.
+sets, before and after, and each crew injury with its interception dice. An injury larger than what penetrated is
+malformed. The fire effect carries the hit's key; one with that key but another
+modifier or expiry stops the hit for GM review.
 
 A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A planned record is compared with the saved
@@ -1784,15 +1783,11 @@ corner's tires and their labels, maximums and (but its own) DP. Every attempt
 finds the tire by it, never by index: a reorder is followed, while any other
 change at the corner (paired tires swapped) stops for GM review. A confirmed
 tire hit settles even if the tire is gone. A completed record or step is
-checked for shape only, so a remounted or removed item does not block it. A
-light removed after its confirmed damage lets the hit finish, and a light hit
-with nothing to absorb is recorded as done. Turret weapon values are checked
-again after each armor write. A malformed record, or one whose after values
+checked for shape only, so a remounted or removed item does not block it. A malformed record, or one whose after values
 would raise a value or clear a loss flag, stops the hit before any effect.
 
-Each follow-up step (an injury, the damage hazard, a tire loss's crash or
-hazards) is marked started, then done; a retry runs only steps not done, and
-injuries use their recorded dice. A hazard or crash is done only when every
+Follow-up steps (injuries, hazards, a wheel-loss crash) are marked started,
+then done; a retry runs only steps not done. A hazard or crash is done only when every
 value its write set reads back. A step that threw reruns only if read-back
 shows it changed nothing; otherwise it is not repeated. An injury goes only to
 a person still aboard, checked once its start saves; otherwise it is not
@@ -1801,16 +1796,16 @@ a settled hit out of its queue stores a reconciliation note for each step left
 uncertain; every phase-advance report repeats it until the GM acknowledges it
 (an Acknowledge button on a record sheet). Notes never block play; ending
 reports them, and they carry into the next encounter. Upgrade: an encounter
-started before this change (no `hitRecords` mark) saves, on GM load or before
-its next command, through the serialized store, which hit is at the queue's
+started before this change (no `hitRecords` mark) saves (on GM load or its next
+command) which hit is at the queue's
 head (the only one the earlier version could have left interrupted) and a
 copy of that hit's `componentHit` flag markers on its vehicle and items, or
 that there were none. Only that copy is used, reconciled field by field as that
 version did; a flag marker appearing later is ignored and noted for the GM, and
 a completion from a copied marker also leaves a note. A legacy turret marker
 with crew or a far face, or a tire marker naming another tire, is malformed.
-Sidecar hits, part of the cycle path, are not yet covered. Limitations: a
-direct GM damage command and queued pedestrian injuries keep no record.
+Not covered: sidecar hits, direct GM damage commands and queued pedestrian
+injuries.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
