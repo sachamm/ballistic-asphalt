@@ -1470,3 +1470,16 @@ test("cancelling a pick-up keeps the mirror of a newer attempt saved during the 
   await command("cancelObstaclePickUp",p,{entryId:"x.own"});
   assert.deepEqual(p.system.personalOperation,{});assert.equal(obstacleOperation(p),null);
 });
+
+test("GM corrections work on the named counter's scene, not the GM's view or a first listed counter",async()=>{
+  const {p,foot}=walker(),obstacle=crate(),stranger=walker("Stranger").foot;
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  store["x.orphan"]={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  const other={id:"other",regions:new Collection()};game.scenes={contents:[scene,other],get:id=>[scene,other].find(s=>s.id===id)};
+  p.getActiveTokens=()=>[{documentName:"Token",actor:p,parent:other},foot];canvas.scene=other;
+  await assert.rejects(command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/No interrupted pick-up/);
+  for(const action of ["cancelObstaclePickUp","reconcileObstaclePutDown","adoptCarriedObstacle"])await assert.rejects(command(action,p,{entryId:"x.orphan",tokenUuid:stranger.uuid}),/Select this vehicle's owned scene token first/);
+  assert.match(await command("cancelObstaclePickUp",p,{entryId:"x.orphan",tokenUuid:foot.uuid}),/interrupted pick-up of Crate cancelled/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
+});
