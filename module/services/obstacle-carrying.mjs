@@ -3,7 +3,7 @@
 // sanitised copy in a GM-only setting, records it on the carrier and removes
 // the Region; a put-down recreates it on the carrier's square. Every write is
 // read back, and a failure undoes only what persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -364,9 +364,10 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   const owner=entry.carrier===actor.uuid;
   const removals={[entry.id]:null},live=rawStore()[OPERATION+entry.carrier],mirror=actor.system.personalOperation;
   if(matches(live))removals[OPERATION+entry.carrier]=null;
-  // The attempt being cancelled, fixed before the write: a mirror saved for a
-  // newer attempt meanwhile is that attempt's, and is kept.
-  const attempt=owner?(matches(live)?live.attempt:mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null):matches(live)&&mirror?.kind==="obstacleCarry"&&matches(mirror)&&mirror.attempt===live.attempt?live.attempt:null;
+  // The attempt being cancelled, fixed before the write from the GM's record
+  // (or the carrier's own mirror): a copy of it that appears meanwhile is
+  // cleared too, and a mirror saved for another attempt is kept.
+  const attempt=matches(live)?live.attempt:owner&&mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null;
   const cancelled=operation=>attempt!==null&&operation?.kind==="obstacleCarry"&&matches(operation)&&operation.attempt===attempt;
   // The original Region must still be there, or cancelling would lose both copies.
   const guard=await correctionWrite("cancellation",removals,()=>orphanHolds(entry,"cancel",actor,scene));
@@ -384,6 +385,9 @@ async function clearCorrected(actor,guard,entry,pendingOf,what) {
   try{({cleared}=await clearIfUnchanged(actor,{"system.carriedObstacle":value=>value?.id===entry.id,"system.personalOperation":value=>pendingOf(value)},{label:"The character's obstacle record",guard}));}
   catch(error){cleared=error.result?.cleared??[];const left=leftOnCharacter(actor,entry.id,pendingOf);note=` ${error.message.replace(/\.$/,"")}${left?`; ${left}`:""}.`;}
   await settleFields(actor,guard,cleared,before,entry,what);
+  // Another obstacle this character holds and its record doesn't name is reported.
+  const held=carriedEntry(actor,{gm:true});
+  if(held&&held.id!==entry.id&&actor.system.carriedObstacle?.id!==held.id&&!note.includes(held.id))note+=` The character holds ${held.name||"another obstacle"} (${held.id}) but its record doesn't name it; repair the record with adoptCarriedObstacle for ${held.id}.`;
   return note;
 }
 

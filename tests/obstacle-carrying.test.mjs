@@ -492,7 +492,6 @@ test("the GM sees and can take over orphaned reservations from the sheet, or can
   const foot=scene.tokens[0];
   assert.deepEqual(obstacleChoices(foot),[],"hidden from players");
   assert.deepEqual(obstacleChoices(foot,{gm:true}).map(choice=>choice.id),[obstacle.id],"offered to the GM");
-  const status=carriedStatus(copy,{gm:true});
   const entryId=Object.keys(carriedStore())[0];
   // The Region gains behaviors and becomes immovable: it can't be picked up,
   // but the GM can still cancel the reservation, leaving it as it is.
@@ -2031,4 +2030,25 @@ test("an adoption rollback does not restore a copied mirror over the recipient's
   try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/adoption stopped/);}finally{p.update=update;}
   assert.deepEqual(carriedStore()[`operation:${p.uuid}`],own);
   assert.deepEqual(p.system.personalOperation,{},"the copied mirror is not restored over the recipient's own operation");
+});
+
+test("a correction reports another obstacle the character holds that its record doesn't name",async()=>{
+  for(const when of ["before","during"]){
+    const {copy,id}=await orphanedPlacement(),barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}},update=copy.update.bind(copy);
+    if(when==="before")await saveStore({...carriedStore(),barrel});
+    else copy.update=async changes=>{const result=await update(changes);copy.update=update;await saveStore({...carriedStore(),barrel});return result;};
+    try{assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),/finished.* The character holds Barrel \(barrel\) but its record doesn't name it; repair the record with adoptCarriedObstacle for barrel\.$/,when);}finally{copy.update=update;}
+    assert.deepEqual(carriedStore().barrel,barrel);resetGameplay();
+  }
+});
+
+test("a cancellation clears a copy of the cancelled attempt that appears during its write, and keeps another attempt's",async()=>{
+  for(const late of ["a","other"]){
+    const {p,obstacle,copy}=await orphanedReservation(),key=`operation:${p.uuid}`,id=Object.keys(carriedStore())[0];
+    const operation={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"a",entry:"",committed:true,encounter:"x",at:0};
+    await saveStore({...carriedStore(),[key]:operation});const set=game.settings.set;
+    game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;copy.system.personalOperation={...operation,attempt:late};return result;};
+    try{assert.match(await command("cancelObstaclePickUp",copy,{entryId:id}),/cancelled; the obstacle stays where it is\.$/);}finally{game.settings.set=set;}
+    assert.equal(copy.system.personalOperation?.attempt,late==="a"?undefined:"other",late);resetGameplay();
+  }
 });
