@@ -129,6 +129,8 @@ test("setup can append, unload or repair a mismatched record, and the sheet read
   assert.deepEqual(planPersonalLauncherLoad(loaded(["smoke"]),{rounds:[]}).ammunition,{value:0,max:5});
   assert.equal(personalLauncherSummary(loaded(["smoke:impact","thermal"])),"2 / 5 rounds; fires in order: smoke:impact, thermal");
   assert.equal(personalLauncherSummary(empty()),"0 / 5 rounds; empty");
+  assert.match(personalLauncherSummary({...loaded(["smoke"]),toHit:13}),/^Invalid launcher record \(Launcher to-hit number/);
+  assert.match(personalLauncherSummary({...loaded(["smoke"]),maxRange:-1}),/^Invalid launcher record \(Launcher maximum range/);
   assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:Number.NaN},{origin:{x:0,y:0},target:{x:0,y:30}}),/maximum range/);
 });
 
@@ -389,8 +391,10 @@ test("a double fire from one launcher spends one round, one firing action and re
   assert.deepEqual(item.system.grenadeRounds,["paint"]);assert.equal(saved.grenades.length,1);
 });
 
-test("two characters firing launchers in the same phase both keep their grenades",async()=>{
+test("two characters firing launchers in the same phase both keep their grenades, even with a slow encounter save",async()=>{
   const {p,item}=await grenadier();
+  // An encounter save that settles on a later tick, as over Foundry's socket.
+  const set=game.settings.set;game.settings.set=(...args)=>new Promise((resolve,reject)=>setTimeout(()=>set.apply(game.settings,args).then(resolve,reject),5));
   const q=driver("Second grenadier");q.system.campaign={funds:0,log:[]};q.system.pedestrian={pace:"stationary"};game.actors.push(q);token(q,200,400,0);
   await command("setupPersonal",q,{preset:"grenadeLauncher"});const other=q.items.at(-1);
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
@@ -400,6 +404,7 @@ test("two characters firing launchers in the same phase both keep their grenades
     command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),
     command("firePersonalGrenadeLauncher",q,{itemId:other.id,x:2.25,y:2.5})
   ]);
+  game.settings.set=set;
   assert.deepEqual(saved.grenades.map(grenade=>grenade.type).sort(),["paint","smoke"]);
   assert.equal(item.system.ammunition.value,0);assert.equal(other.system.ammunition.value,0);
 });

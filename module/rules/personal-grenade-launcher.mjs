@@ -68,7 +68,7 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
 // round list that disagrees with the loaded count can be repaired by a setup replacement;
 // an invalid capacity, extra magazines or the wrong kind need the record itself corrected.
 export function personalLauncherSummary(data) {
-  try { launcherCapacity(data); }
+  try { launcherCapacity(data);personalLauncherLimits(data); }
   catch(error) { return `Invalid launcher record (${error.message}); correct the item record or replace the launcher`; }
   try {
     const {capacity,rounds}=personalLauncherRounds(data);

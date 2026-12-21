@@ -12,7 +12,7 @@ import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const launcherState=system=>({ammunition:system.ammunition?.value,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
-const launcherChanges=(system,value)=>({"system.ammunition":{...system.ammunition,value:value.ammunition},"system.grenadeRounds":value.grenadeRounds,"system.lastFired":value.lastFired});
+const launcherChanges=(system,value)=>({"system.ammunition":{...system.ammunition,value:value.ammunition},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
 const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system.pedestrian.pace":value.pace});
 // One tracked document write. Foundry resolves update() without a document when a
@@ -52,12 +52,13 @@ async function recover(error,steps) {
   throw problems.length?incomplete(error,problems):error;
 }
 // Shared commands already resolve one at a time on the primary GM client. Launcher commands
-// are also queued per character, and each reads the encounter afresh once its turn comes,
-// so two calls made directly (a double click, tests, macros) never plan from one baseline.
-const queues=new Map();
-function queued(actor,task) {
-  const key=actor?.uuid??"",run=(queues.get(key)??Promise.resolve()).then(task),tail=run.catch(()=>{});
-  queues.set(key,tail);tail.then(()=>{if(queues.get(key)===tail)queues.delete(key);});
+// also run one at a time here, for every character, and each reads the encounter afresh once
+// its turn comes. Calls made directly (a double click, tests, macros) therefore never plan
+// from one baseline, and one shot's encounter read, save and confirmation finish before
+// another's begin.
+let launcherQueue=Promise.resolve();
+function queued(task) {
+  const run=launcherQueue.then(task);launcherQueue=run.catch(()=>{});
   return run;
 }
 const fresh=(state,deps)=>deps?.readEncounter?deps.readEncounter():state;
@@ -77,7 +78,7 @@ function launcher(actor,itemId) {
 // to that payment refunds it, so a failed load never costs anything. If the launcher may
 // already hold the rounds, the payment is kept and the error names the transaction.
 export function loadPersonalGrenadeLauncher(actor,payload,state,user,deps) {
-  return queued(actor,()=>loadLauncher(actor,payload,fresh(state,deps),user));
+  return queued(()=>loadLauncher(actor,payload,fresh(state,deps),user));
 }
 async function loadLauncher(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load the grenade launcher.");
@@ -110,7 +111,7 @@ async function loadLauncher(actor,payload,state,user) {
 // re-read encounter is the commit point: the shot succeeded exactly when its grenade ID is
 // saved there, whether or not the save call itself reported an error.
 export function firePersonalGrenadeLauncher(actor,payload,state,user,deps) {
-  return queued(actor,()=>fireLauncher(actor,payload,fresh(state,deps),user,deps));
+  return queued(()=>fireLauncher(actor,payload,fresh(state,deps),user,deps));
 }
 async function fireLauncher(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire the grenade launcher.");
