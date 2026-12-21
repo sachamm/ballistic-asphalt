@@ -10,7 +10,7 @@ import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay} from "../module/services/gameplay.mjs";
-import {placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
+import {NO_OBSTACLE_IN_REACH,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
@@ -62,8 +62,12 @@ test("immovable, fixed, unreachable and missing obstacles are refused",async()=>
   await assert.rejects(command("pickUpObstacle",p,{regionId:pothole.id}),/This obstacle can't be moved\./);
   await assert.rejects(command("pickUpObstacle",p,{regionId:wall.id}),/Only obstacle Regions can be picked up\./);
   await assert.rejects(command("pickUpObstacle",p,{regionId:far.id}),/Stand in or beside the obstacle to pick it up\./);
-  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),new RegExp(NO_OBSTACLE_CHOSEN.replace(/\./g,"\\.")));
+  // Nothing chosen: with nothing in reach the refusal says so.
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),/No movable obstacle is within reach of this character\./);
   assert.deepEqual(obstacleChoices(scene.tokens[0]),[]);
+  const near=region("Crate",{kind:"obstacle"});
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),/Choose an obstacle Region on this character's scene\./);
+  await scene.deleteEmbeddedDocuments("Region",[near.id]);
   assert.equal(scene.regions.length,3);assert.equal(carryingObstacle(p.system),false);
 });
 
@@ -153,8 +157,9 @@ test("the sheet explains the same refusals the service gives",async()=>{
   const {p}=walker();
   const view=choices=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices,...carriedStatus(p)}).obstacleCarry;
   assert.equal(view(null).pickUpUnavailable,NO_OBSTACLE_TOKEN);
-  assert.equal(view([]).pickUpUnavailable,NO_OBSTACLE_CHOSEN);
-  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),error=>error.message===NO_OBSTACLE_CHOSEN);
+  // Nothing in reach: the sheet and the service give the same explanation.
+  assert.equal(view([]).pickUpUnavailable,NO_OBSTACLE_IN_REACH);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),error=>error.message===NO_OBSTACLE_IN_REACH);
   const obstacle=crate();
   assert.equal(view(obstacleChoices(scene.tokens[0])).pickUpUnavailable,"");
   await command("pickUpObstacle",p,{regionId:obstacle.id});
@@ -495,8 +500,8 @@ test("a retried pick-up finishes an interrupted one instead of copying the Regio
   await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene; pick it up again/);
   // The sheet offers to finish it with the pick-up controls.
   const view=obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0]),...carriedStatus(p)}).obstacleCarry;
-  assert.deepEqual([view.resuming,view.carrying,view.pickUpUnavailable,view.choices.map(choice=>choice.id)],[true,"",'',[obstacle.id]]);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-obstacle-resume/);
+  assert.deepEqual([view.resuming,view.resumeName,view.carrying,view.pickUpUnavailable,view.choices.map(choice=>choice.id)],[true,"Crate","",'',[obstacle.id]]);
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-obstacle-resume>An earlier pick-up of \{\{obstacleCarry\.resumeName\}\}/);
   // Picking it up again finishes the transfer, even during an encounter, and
   // refreshes where it was picked up from.
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25,elevation:12});
@@ -1036,4 +1041,17 @@ test("a pick-up is refused where the same obstacle couldn't be put down again",a
   const post=region("Wide post",{kind:"obstacle"},rect(250,240,10,20));
   assert.match(await command("pickUpObstacle",p,{regionId:post.id}),/picked up Wide post/);
   assert.match(await command("putDownObstacle",p),/put down Wide post/);
+});
+
+test("the template uses no numeric path segments, and a seated character's sheet keeps the GM's corrections",async()=>{
+  // Handlebars paths are safest without numeric segments such as `.0.`; the
+  // sheet precomputes what it shows instead.
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.deepEqual([...template.matchAll(/\{\{[^}]*\.\d+(\.|\}|\s)[^}]*\}\}/g)].map(match=>match[0]),[]);
+  const {p}=walker();p.system.onFoot=false;
+  const fix={entryId:"x",name:"Crate",mode:"cancel"};
+  const view=(gm,corrections)=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[],corrections,gm}).obstacleCarry;
+  assert.equal(view(false,[]),null,"nothing to show a seated player");
+  assert.deepEqual(view(true,[fix]).cancellable,[fix],"the GM still sees the correction");
+  assert.equal(view(true,[fix]).pickUpUnavailable,"Leave the vehicle before handling an obstacle.");
 });
