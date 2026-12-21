@@ -4,7 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
-import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections} from "../services/obstacle-carrying.mjs";
+import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
@@ -1270,6 +1270,14 @@ function recordSheet(Base) {
       if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(item=>!DROPPED_KINDS.includes(item.system.kind));
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }
+    // Why a pick-up has no obstacle: with none offered, the availability
+    // explanation shown on the sheet; otherwise a lost or missing choice.
+    _noObstacleChosen() {
+      const select=this.element?.querySelector?.('[data-input="obstacleRegion"][data-clear-missing]');
+      if([...(select?.options??[])].some(option=>option.value))return "Obstacle: choose an obstacle in reach first; the one chosen is no longer offered.";
+      const shown=this.element?.querySelector?.('[data-obstacle-unavailable="pickUp"]')?.textContent?.replace(/^Pick up obstacle unavailable now:\s*/,"").trim();
+      return `Obstacle: ${shown||NO_OBSTACLE_IN_REACH}`;
+    }
     async _command(action,payload={}) {
       const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"checking"};
       this._lastActionRequest=request;this._actionReportOpenError=false;
@@ -1278,7 +1286,7 @@ function recordSheet(Base) {
       try {
         const numericKeys=this._validateAttackInputs(action,payload,{request});
         this._validateReloadInput(action,payload);
-        if(action==="pickUpObstacle"&&!payload.regionId)throw new Error("Obstacle: choose an obstacle in reach first; the one chosen is no longer offered.");
+        if(action==="pickUpObstacle"&&!payload.regionId)throw new Error(this._noObstacleChosen());
         // Convert action numbers only after their current controls and retained
         // incomplete-entry intent have passed local admission, before any await.
         if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}

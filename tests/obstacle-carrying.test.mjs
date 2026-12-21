@@ -2265,12 +2265,19 @@ test("a carrier restored after deletion refreshes the GM's sheets, and a resume 
   assert.equal(view("old"),"");
 });
 
-test("a Region behavior change refreshes as a flag edit would, and an unrelated deletion leaves an earlier orphan's sheets alone",async()=>{
+test("a Region behavior change refreshes only for an obstacle or a stored copy's Region, and an unrelated deletion leaves an earlier orphan's sheets alone",async()=>{
   const {p}=walker(),q=driver("Bystander");game.actors.push(q);
   const {fire}=sheetRefresh(p,q);
-  const road=region("Road",{kind:"debris"});road.parent=scene;
-  for(const hook of ["createRegionBehavior","updateRegionBehavior","deleteRegionBehavior"])assert.deepEqual(fire(hook,{parent:road}),["Carrier"],hook);
+  const road=region("Road",{kind:"debris"}),box=region("Box",{kind:"obstacle"});road.parent=scene;box.parent=scene;
+  for(const hook of ["createRegionBehavior","updateRegionBehavior","deleteRegionBehavior"]){
+    assert.deepEqual(fire(hook,{parent:box}),["Carrier"],hook);
+    assert.deepEqual(fire(hook,{parent:road}),[],`${hook}: other terrain refreshes nothing`);
+  }
   assert.deepEqual(fire("createRegionBehavior",{parent:null}),[]);
+  // Terrain a stored copy was picked up from still refreshes its carrier's sheet.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{r:{id:"r",name:"Crate",carrier:q.uuid,from:{scene:scene.id,region:road.id}}});
+  assert.deepEqual(fire("updateRegionBehavior",{parent:road}),["Bystander","Carrier"]);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{});
   // An orphan already exists; deleting someone else neither carrier nor counter of it refreshes nothing.
   await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:"Actor.d99"}});
   const other=driver("Other");documents.delete(other.uuid);
