@@ -246,6 +246,9 @@ async function adoptCarriedObstacle(actor,payload,user) {
   await writeCarried(entry.id,{...entry,carrier:actor.uuid});
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle");}
   catch(error){
+    // Only this adoption is undone, and only while it still holds.
+    const stopped=lostAuthority(entry.id,{...entry,carrier:actor.uuid},"adoption");
+    if(stopped)throw new Error(`${error.message.replace(/\.$/,"")}; the stored copy was left as it is, because ${stopped}.`);
     try{await writeCarried(entry.id,entry);}
     catch{throw new Error(`${error.message.replace(/\.$/,"")}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);}
     throw error;
@@ -404,6 +407,16 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=false}=
     if(ids.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the misplaced copy was not removed, so the GM must remove it`);
     throw error;
   }
+  // The counter may have moved, been removed or changed hands meanwhile: the
+  // placement recomputed from it now must still be the one made.
+  const counter=scene.tokens?.get?.(token.id),now=counter?.actor?.uuid===actor.uuid?tokenPose(counter):null;
+  const expected=now&&placedObstacleData(entry,counter,{x:now.pose.x*now.scale,y:now.pose.y*now.scale},now.scale);
+  if(!expected||!shapesEquivalent(expected.shapes,placing.data.shapes)||JSON.stringify(expected.elevation??null)!==JSON.stringify(placing.data.elevation??null)||JSON.stringify(expected.levels??null)!==JSON.stringify(placing.data.levels??null)) {
+    await remove([id]);
+    const error=new Error("The character moved during the put-down");
+    if(scene.regions?.get(id))throw new Error(`${error.message}, and the placed copy was not removed, so the GM must remove it`);
+    throw error;
+  }
   try{assertAuthority(entry.id,placed,"put-down");await consume();}
   catch(error){
     if(error instanceof TransferStopped)throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
@@ -485,7 +498,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     return report;
   }
   // The expected operation is frozen; every write gets its own copy.
-  const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
+  const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
   // Saved uncommitted first, and committed only once the character's mirror
   // and pace are saved, so a command that fails can never run later.
   const key=OPERATION+actor.uuid,uncommitted={...operation,committed:false};
@@ -504,7 +517,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     // Without authority nothing more is changed; the uncommitted record and
     // any mirror are discarded by the active GM when next checked.
     if(!primaryGM())throw error;
-    if(!lostAuthority(key,uncommitted,"obstacle command"))try{await writeOperation(actor,null);}catch{/* An uncommitted record is discarded when next checked. */}
+    // This attempt's record is removed whatever a hook made of it, so a
+    // failed command can never run later; another attempt's is left alone.
+    let note="";
+    if(rawStore()[key]?.attempt===operation.attempt)try{await writeOperation(actor,null);}catch{if(rawStore()[key]?.committed===true)note="; its GM record could not be removed and may still run, so cancel it as the GM";}
     const restoreMirror=mirrored(actor),restorePace=Boolean(previous.pace)&&previous.pace!=="stationary"&&stationary(actor);
     if(restoreMirror||restorePace) {
       const changes={...(restoreMirror?{"system.personalOperation":replace(previous.operation)}:{}),...(restorePace?{"system.pedestrian.pace":previous.pace}:{})};
@@ -512,10 +528,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
       catch{
         // A mirror with no committed GM record is cleared at the next phase;
         // a pace that didn't come back is reported.
-        if(restorePace&&actor.system.pedestrian?.pace!==previous.pace)throw new Error(`${error.message.replace(/\.$/,"")}; the character's previous pace (${previous.pace}) was not restored.`);
+        if(restorePace&&actor.system.pedestrian?.pace!==previous.pace)throw new Error(`${error.message.replace(/\.$/,"")}; the character's previous pace (${previous.pace}) was not restored${note}.`);
       }
     }
-    throw error;
+    throw note?new Error(`${error.message.replace(/\.$/,"")}${note}.`):error;
   }
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;
 }

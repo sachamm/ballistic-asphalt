@@ -1142,3 +1142,39 @@ test("a pick-up doesn't remove the obstacle once the carrier has moved out of re
   p.update=update;
   assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);assert.equal(carryingObstacle(p.system),false);
 });
+
+test("a settings hook that changes the committed operation leaves nothing to run",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  game.settings.set=async(scope,key,value)=>{const record=value?.[`operation:${p.uuid}`];if(record?.committed===true)record.at+=100;return set(scope,key,value);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The GM's obstacle-operation record was not saved/);
+  game.settings.set=set;
+  assert.equal(obstacleOperation(p),null,"this attempt's record was removed");
+  await phases(5);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("a put-down is undone when the carrier moves while it is placed",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const create=scene.createEmbeddedDocuments.bind(scene);
+  scene.createEmbeddedDocuments=async(...args)=>{const result=await create(...args);scene.tokens[0].x+=25;return result;};
+  await assert.rejects(command("putDownObstacle",p),/The character moved during the put-down/);
+  scene.createEmbeddedDocuments=create;
+  assert.equal(scene.regions.length,0,"the copy placed at the old square was removed");
+  assert.equal(carriedEntry(p).name,"Crate","the character still carries it");
+  assert.match(await command("putDownObstacle",p),/put down Crate/);
+});
+
+test("an adoption rollback leaves a stored copy another GM changed meanwhile",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const update=copy.update.bind(copy);
+  copy.update=async()=>{await setCarried(copy,entry=>{entry.name="Corrected";});throw new Error("disconnected");};
+  await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/disconnected; the stored copy was left as it is, because the GM's record of this obstacle changed during the adoption/);
+  copy.update=update;
+  const stored=game.settings.get("ballistic-asphalt","carriedObstacles")[id];
+  assert.equal(stored.name,"Corrected");assert.equal(stored.carrier,copy.uuid);
+});
