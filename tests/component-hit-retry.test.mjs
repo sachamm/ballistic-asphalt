@@ -20,7 +20,7 @@ const marker=(actor,part)=>[...history].reverse().find(([id])=>id.startsWith(`${
 const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 // Seeds a raw progress record, or a damage marker wrapped in a record.
 const seedRaw=(actor,key,part,raw)=>{saved.hitProgress={[recordId(actor,key,part)]:raw};};
-const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...value}});
+const seed=(actor,key,part,value,status="issued")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...value}});
 const MALFORMED=name=>new RegExp(`progress record for ${name} is malformed; nothing was applied`);
 // The next command refuses the target car's malformed record.
 const malformedNext=()=>assert.rejects(command("next"),MALFORMED("Target car"));
@@ -248,7 +248,7 @@ test("a turret hit on bare armor is planned in the encounter before any write an
   const original=b.updateEmbeddedDocuments.bind(b);let armed=true,planned;
   b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;planned=structuredClone(saved.hitProgress);throw new Error("item write failed");}return original(type,updates);};
   await assert.rejects(command("next"),/item write failed/);
-  assert.equal(Object.values(planned)[0].status,"planned");assert.equal(weapon.system.durability.value,3);
+  assert.equal(Object.values(planned)[0].status,"issued");assert.equal(weapon.system.durability.value,3);
   await command("next");
   assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,0);
 });
@@ -659,11 +659,15 @@ test("a malformed or mismatched steps record stops before any effect",async()=>{
   }
 });
 
-test("a turret weapon that another write damages while the plan saves withdraws the plan, so its own damage is not lost",async()=>{
+for(const failed of [false,true])test(`a turret weapon that another write damages while the plan saves withdraws the plan${failed?", even if the withdrawal is not saved":""}, so its own damage is not lost`,async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   // The other write lands exactly on this hit's planned value (3 to 1).
-  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{weapon.system.durability.value=1;});
+  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{
+    weapon.system.durability.value=1;
+    if(failed){const set=game.settings.set;game.settings.set=async()=>{game.settings.set=set;throw new Error("withdrawal failed");};}
+  });
   await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  if(failed)assert.ok(Object.values(saved.hitProgress).some(entry=>entry.status==="planned"),"the unchecked plan stays");
   assert.equal(b.system.armor.top.value,1);
   await command("next");
   assert.equal(weapon.system.durability.value,0,"this hit's 2 penetrating damage still applies");assert.equal(saved.pending.length,0);
@@ -831,13 +835,21 @@ test("the GM discards a queue head held by a malformed record; the queue goes on
   await command("next");assert.equal(lamp.system.durability.value,5);assert.equal(b.system.tires[0].value,6);
 });
 
-test("any stop of a queued hit, such as its light removed before the damage was confirmed, leaves the one discardable note",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));queue(tireHit(b));const key=`${saved.id}:0`;
-  seed(b,key,"light",{light:lamp.id,from:{durability:5},to:{durability:2}});await b.deleteEmbeddedDocuments("Item",[lamp.id]);
-  await assert.rejects(command("next"),/no longer installed/);await assert.rejects(command("next"),/no longer installed/);
-  assert.equal(saved.reconcile.filter(note=>note.hit===key).length,1,"one note, kept current");
-  await execute({action:"discardPendingHit",payload:{key}},gm);
-  await command("next");assert.equal(b.system.tires[0].value,6);assert.deepEqual(saved.reconcile,[]);
+// Every stop of a queued hit, whatever its cause, leaves one note the GM can
+// answer with Discard.
+const top={side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},fire:null};
+for(const [cause,stop] of [
+  ["its light removed before the damage was confirmed",async({b,lamp},key)=>{queue(lightHit(b,lamp));seed(b,key,"light",{light:lamp.id,from:{durability:5},to:{durability:2}});await b.deleteEmbeddedDocuments("Item",[lamp.id]);}],
+  ["a malformed record",async({b,lamp},key)=>{queue(lightHit(b,lamp));seed(b,key,"light",{light:"bad"});}],
+  ["a turret record naming a weapon no longer in the turret",async({b,weapon},key)=>{queue(turretHit(b));seed(b,key,"armor",{...top,items:[{id:weapon.id,mount:"turret",from:{durability:3},to:{durability:1}}]});weapon.system.mount="front";}],
+  ["armor at neither its value before nor after the hit",async({b},key)=>{queue(turretHit(b));seed(b,key,"armor",{...top,items:[]});b.system.armor.top.value=15;}],
+  ["an interrupted tire hit",async({b},key)=>{queue(tireHit(b));seedRaw(b,key,"steps",{actor:b.uuid,key,part:"steps",steps:["start:tire"]});}],
+])test(`a queued hit stopped by ${cause} leaves the one note, and the GM can discard it`,async()=>{
+  const run=await setup({light:true,turret:true}),key=`${saved.id}:0`;await stop(run,key);
+  await assert.rejects(command("next"));await assert.rejects(command("next"));
+  assert.equal(saved.reconcile.filter(note=>note.hit===key&&note.id===`stop:${key}`).length,1,"one note, kept current");
+  assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
+  assert.equal(saved.pending.length,0);assert.ok(!saved.reconcile.some(note=>note.hit===key));assert.equal(Object.keys(saved.hitProgress??{}).length,0);
 });
 
 test("a change made while a keyed hit's damage is prepared stops it before any plan; the retry recomputes it",async()=>{
