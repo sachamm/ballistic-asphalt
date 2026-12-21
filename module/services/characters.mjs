@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,climbingTask,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
@@ -17,9 +17,13 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     if(!conscious(actor.system))throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
     if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(actor.system))throw new Error("This character cannot operate vehicle or weapon controls.");
-    const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0;
-    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")+equipmentBonus-(actor.system.health.value===2?2:0)});
-    return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;
+    const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0,modifier=finite(payload.modifier??0,"Skill modifier");
+    // Classic p. 40 task difficulty; an empty choice is an ungraded check.
+    const taskKey=payload.climbingTask??"";
+    if(taskKey&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
+    const task=taskKey?climbingTask(taskKey):null;
+    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:modifier+(task?.modifier??0)+equipmentBonus-(actor.system.health.value===2?2:0)});
+    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.label}, ${task.modifier})`:""}: 2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;
   }
   if(state.active)throw new Error("Resolve campaign advancement between encounters.");
   if(action==="startingSkills") {
