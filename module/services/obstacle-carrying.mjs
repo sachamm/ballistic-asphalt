@@ -580,10 +580,22 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
   const former=given??formerOperation(entry,actor);let consumed=false;
   const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(former)?null:"the former carrier's pending action changed during the put-down"),key=OPERATION+actor.uuid;
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
+  let consumedWrite=null;
   const consume=async()=>{
     const ending=Boolean(endOperation)&&unchanged();
     const both=ending?{...guard,expect:()=>guard.expect()??(unchanged()?null:"another obstacle action was saved for this character during the release")}:guard;
-    await writeStoreKeys({[entry.id]:null,...ended(former),...(ending?{[key]:null}:{})},"The GM's carried-obstacle record was not saved",both);consumed=true;
+    const written={[entry.id]:null,...ended(former),...(ending?{[key]:null}:{})},store=rawStore();
+    consumedWrite={written,prior:Object.fromEntries(Object.keys(written).map(name=>[name,store[name]??null]))};
+    await writeStoreKeys(written,"The GM's carried-obstacle record was not saved",both);consumed=true;
+  };
+  // Once consumed, the placed copy must still be there as checked; if it went
+  // meanwhile, what the consuming write changed goes back (compare-and-swap).
+  const confirmPlaced=async present=>{
+    const lost=checked(()=>present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
+    if(!lost)return;
+    try{await rollBack("put-down",consumedWrite.written,consumedWrite.prior);}
+    catch(rollback){throw new Error(`${lost.message}; the GM's stored copy could not be put back (${rollback.message.replace(/\.$/,"")}), so the GM must check it`);}
+    throw new Error(`${lost.message}; the GM's stored copy was put back`);
   };
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
@@ -597,6 +609,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
     if(earlier.length!==1||scene.regions?.get(earlier[0].id)!==earlier[0]||!placementMatches(earlier[0],entry))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
     if(!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down already placed this obstacle out of this character's reach; move back into reach and put it down again to finish");
     await consume();
+    await confirmPlaced(()=>scene.regions?.get(earlier[0].id)===earlier[0]&&placementMatches(earlier[0],entry));
     return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,guard,entry.id)}`;
   }
   // Save the destination first, so the Region can be found by id and checked
@@ -611,10 +624,11 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
   }
   // Region compare-and-swap: a placed copy is removed only while it is as this
   // attempt found it after creation; a changed one is kept and reported. As a
-  // rollback it needs only the primary GM's authority, not the transfer's
-  // forward conditions, so a put-down stopped by them still removes its copy.
+  // rollback it needs the primary GM's authority and the stored copy still
+  // holding this attempt's destination (so the last copy is never removed),
+  // not the transfer's forward conditions.
   let snaps={};
-  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guardOf(guard.what,()=>(ids.some(id=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)!==snaps[id])?`the placed copy changed during the ${guard.what}`:null)));}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
+  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guardOf(guard.what,()=>JSON.stringify(rawStore()[entry.id]??null)!==JSON.stringify({...entry,placing})?`the GM's stored copy changed during the ${guard.what}`:(ids.some(id=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)!==snaps[id])?`the placed copy changed during the ${guard.what}`:null)));}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
   // An unfinished put-down drops its destination once no placed copy is left.
   const unplace=async error=>{
     try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry});}
@@ -659,6 +673,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
     return unplace(error);
   }
+  await confirmPlaced(()=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)===snaps[id]);
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id)}`;
 }
 
@@ -719,6 +734,9 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
+    // A departed carrier's stored copy is resolved only by a GM correction.
+    const backing=carriedStore()[actor.system.carriedObstacle?.id];
+    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it from this character's sheet.");
     // Cleared only while this character has no stored copy and mirrors this id.
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
