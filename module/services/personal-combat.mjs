@@ -51,7 +51,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
-  const source=await tokenFor(carrier??actor,carrier?undefined:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  const source=await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
   const person=target.actor.type==="driver",posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
   if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");

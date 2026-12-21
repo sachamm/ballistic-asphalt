@@ -81,7 +81,7 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   if(local.firePenalty===null)throw new Error("The crash prevents aimed fire this turn.");
   const item=ready(actor,payload.itemId);
   await deps.assertMovementComplete(state);
-  const token=await deps.tokenFor(carrier,undefined,user),scene=token.parent,shape=deps.tokenPose(token),origin={x:shape.pose.x,y:shape.pose.y};
+  const token=await deps.tokenFor(carrier,payload.carrierTokenUuid,user),scene=token.parent,shape=deps.tokenPose(token),origin={x:shape.pose.x,y:shape.pose.y};
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");

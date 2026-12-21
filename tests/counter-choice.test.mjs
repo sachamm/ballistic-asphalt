@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {counterChoiceBlocker} from "../module/rules/counter-choice.mjs";
-import {resetGameplay,driver,token,command,scene,Collection,documents} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection,documents} from "./support/gameplay-fixture.mjs";
 beforeEach(()=>resetGameplay());
 
 function runner(name="Runner") {
@@ -71,4 +71,30 @@ test("an unlinked copy on the scene doesn't make the character's own counter amb
   const before=at([own,copy]);
   await command("movePedestrian",p,{dx:1,dy:0});
   assert.notDeepEqual(at([own])[0],before[0]);assert.deepEqual(at([copy])[0],before[1]);
+});
+
+// A seated character fires or throws through its vehicle's counter; with two
+// such counters it must name one, and only a counter of that vehicle counts.
+async function seatedIn(preset) {
+  const p=driver("Seated"),q=driver("Foot target"),a=vehicle("Carrier car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=10;
+  game.actors.push(p,q,a);const first=token(a,400,400,0),second=token(a,800,400,0),target=token(q,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset});await command("start");
+  return {p,q,a,first,second,target,item:p.items.at(-1)};
+}
+
+test("a seated character's hand weapon needs its carrier counter named when there are two",async()=>{
+  const {p,q,target,first,item}=await seatedIn("rifle");
+  await assert.rejects(command("personalAttack",p,{itemId:item.id,targetUuid:target.uuid,firingSide:"left",modifier:10}),/This record has 2 counters on one scene/);
+  assert.equal(item.system.ammunition.value,20,"nothing fired");
+  await assert.rejects(command("personalAttack",p,{itemId:item.id,targetUuid:target.uuid,firingSide:"left",modifier:10,carrierTokenUuid:target.uuid}),/Select this vehicle's owned scene token first/,"a counter of another record is refused");
+  await command("personalAttack",p,{itemId:item.id,targetUuid:target.uuid,firingSide:"left",modifier:10,carrierTokenUuid:first.uuid});
+  assert.equal(item.system.ammunition.value,19);
+});
+
+test("a seated character's grenade throw needs its carrier counter named when there are two",async()=>{
+  const {p,a,first,item}=await seatedIn("smokeGrenade");
+  await assert.rejects(command("throwGrenade",p,{itemId:item.id,x:4,y:4.5,firingSide:"left"}),/This record has 2 counters on one scene/);
+  assert.equal(item.system.charges.value,1);
+  assert.match(await command("throwGrenade",p,{itemId:item.id,x:4,y:4.5,firingSide:"left",carrierTokenUuid:first.uuid}),/thrown from Carrier car/);
+  assert.deepEqual(saved.grenades[0].origin,{x:4.25,y:4.5},"from the named counter");assert.equal(saved.grenades[0].vehicle,a.uuid);
 });

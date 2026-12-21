@@ -1219,7 +1219,17 @@ function recordSheet(Base) {
     // choice. Unlinked copies are other actors and never count.
     _characterCounter() {
       if(this.document.token?.uuid)return this.document.token.uuid;
-      const counters=(this.document.getActiveTokens?.(false,true)??[]).filter(token=>token.actor?.uuid===this.document.uuid);
+      return this._counterOf(this.document);
+    }
+    // A seated character acts through its vehicle's counter, chosen by the
+    // same rule; with no single recorded vehicle none is named.
+    _carrierCounter() {
+      const id=this.document.id,seat=this.document.system?.seatedVehicle;
+      const vehicles=game.actors?.filter?.(other=>other.type==="vehicle"&&(other.system.crew?.some(member=>member.actorId===id)||other.system.sidecar?.passengerId===id)&&(!seat||seat===other.uuid))??[];
+      return vehicles.length===1?this._counterOf(vehicles[0]):undefined;
+    }
+    _counterOf(actor) {
+      const counters=(actor.getActiveTokens?.(false,true)??[]).filter(token=>token.actor?.uuid===actor.uuid);
       const selected=counters.filter(token=>token.object?.controlled);
       if(selected.length)return selected.length===1?selected[0].uuid:undefined;
       return counters.length===1?counters[0].uuid:undefined;
@@ -1256,7 +1266,7 @@ function recordSheet(Base) {
         await this.submit();
         if(needsSource)this._requireSourceCounter(source,{request});
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
-        const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),phase:phaseKey(encounter())};
+        const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),...(this.document.type==="driver"?{carrierTokenUuid:this._carrierCounter()}:{}),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();

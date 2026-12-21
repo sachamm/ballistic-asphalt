@@ -1171,7 +1171,8 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
 });
 
 test("a character sheet names its selected or only counter, and none when several are unselected",()=>{
-  const choose=document=>BallisticActorSheet.prototype._characterCounter.call({document});
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const choose=document=>sheet(document)._characterCounter();
   const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
   const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
   const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
@@ -1184,4 +1185,18 @@ test("a character sheet names its selected or only counter, and none when severa
   assert.equal(choose(person([counter("linked"),copy("unlinked")])),"linked","an unlinked copy isn't this character");
   assert.equal(choose(person([counter("linked"),copy("unlinked",true)])),"linked","nor is a selected copy");
   assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
+});
+
+test("a seated character's sheet names its vehicle's selected or only counter",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const car=(uuid,counters)=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}]},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};
+  const person={id:"p",type:"driver",uuid:"Actor.p",system:{seatedVehicle:"Actor.car"}};
+  const previous=game.actors;
+  try{
+    game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person)._carrierCounter(),"one");
+    game.actors=[car("Actor.car",[["a",false],["b",true]])];assert.equal(sheet(person)._carrierCounter(),"b","the selected counter");
+    game.actors=[car("Actor.car",[["a",false],["b",false]])];assert.equal(sheet(person)._carrierCounter(),undefined,"several: the command asks");
+    game.actors=[car("Actor.car",[["a",false]]),car("Actor.other",[["c",false]])];assert.equal(sheet(person)._carrierCounter(),"a","only the seated vehicle");
+    game.actors=[];assert.equal(sheet(person)._carrierCounter(),undefined);
+  }finally{game.actors=previous;}
 });

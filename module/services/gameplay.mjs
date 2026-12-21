@@ -141,7 +141,9 @@ function requireEncounter(actor, state) {
 // Conservative local checkpoints, not a transaction or a complete input read set.
 // Keep the original encounter/source identity through preparation and refresh.
 function liveActionAdmission(actor,payload,state,user) {
-  const expected=JSON.stringify(state),source=payload.tokenUuid?foundry.utils.fromUuidSync(payload.tokenUuid):actor.getActiveTokens(false,true)[0];
+  // An unnamed source resolves like every other command: through the only
+  // counter, never by picking one of several.
+  const expected=JSON.stringify(state),named=payload.tokenUuid||singleCounter(actor),source=named?foundry.utils.fromUuidSync(named):undefined;
   const check=()=>{
     if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");
     const requester=game.users.get(user.id);
