@@ -266,7 +266,8 @@ for(const [label,change]of [
   ["the counter moves away",({counter})=>{counter.y=700;}],
   ["the obstacle is moved",({tree})=>{tree.source.shapes=[rect(160,300,30,20)];}],
   ["the obstacle moves to another touching face",({tree})=>{tree.source.shapes=[rect(160,600,30,20)];}],
-  ["the counter changes elevation",({tree})=>{tree.source.elevation={bottom:5,top:10};}],
+  ["the obstacle changes elevation",({tree})=>{tree.source.elevation={bottom:5,top:10};}],
+  ["the counter changes elevation",({counter})=>{counter.elevation=5;}],
   ["the vehicle's speed changes",({car})=>{car.system.speed=10;}],
   ["the counter rotates in place",({counter})=>{counter.rotation=180;}],
   ["the counter is deleted",({counter})=>{scene.tokens.splice(scene.tokens.indexOf(counter),1);}],
@@ -504,18 +505,27 @@ test("another user's DP edit landing inside the Region save is caught even when 
   assert.equal(car.system.armor.front.value,front,"no vehicle effect after the conflict");
 });
 
-test("another user's vehicle or item edit during damage is caught; the GM's own writes are not",async()=>{
-  for(const [hook,target]of [["updateActor",car=>car],["updateItem",car=>Object.assign(car.items[0],{parent:car})]]) {
+// Foundry passes a write's options to its hooks; the stubs below do the same.
+test("an untagged vehicle or item edit during damage is caught, from another user or the same GM; the collision's own writes are not",async()=>{
+  for(const [hook,target,user]of [["updateActor",car=>car,"other-user"],["updateItem",car=>Object.assign(car.items[0],{parent:car}),"other-user"],["updateActor",car=>car,"gm"]]) {
     resetGameplay();
     const {car,collide}=await setup({dp:40,speed:60});car.system.armor.front.value=1;await gun(car);registerGameplay();
     const update=car.update.bind(car);let sent=false;
-    car.update=async data=>{const result=await update(data);hooks.updateActor(car,data,{},game.user.id);if(!sent&&Object.keys(data).some(key=>key.startsWith("system.armor"))){sent=true;hooks[hook](target(car),{},{}, "other-user");}return result;};
+    car.update=async(data,options)=>{const result=await update(data);hooks.updateActor(car,data,options,game.user.id);if(!sent&&Object.keys(data).some(key=>key.startsWith("system.armor"))){sent=true;hooks[hook](target(car),{},{},user==="gm"?game.user.id:user);}return result;};
     await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
   }
   resetGameplay();
   const {car,collide}=await setup({dp:40});registerGameplay();const update=car.update.bind(car);
-  car.update=async data=>{const result=await update(data);hooks.updateActor(car,data,{},game.user.id);return result;};
+  car.update=async(data,options)=>{const result=await update(data);hooks.updateActor(car,data,options,game.user.id);return result;};
   await collide({type:"head-on",obstacleDm:"1"});assert.equal(car.system.speed,0);
+});
+
+test("an encounter change during the collision stops it, and the completion save never overwrites one",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async(data,options)=>{const result=await update(data,options);if(!done&&"system.speed" in data){done=true;saved.nightCombat=!saved.nightCombat;}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the final speed was written; nothing more was written/);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"],"the other change is kept");
 });
 
 test("a control write that saves an unnamed field instead of its own is caught",async()=>{

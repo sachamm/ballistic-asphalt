@@ -215,13 +215,30 @@ export async function requestAction(action, actorUuid, payload = {}) {
   });
 }
 
-// Edits other users make to the documents a collision in progress watches,
-// counted per document, so it can tell an edit that landed inside one of its
-// own writes from that write. A watch ends with its collision.
-const remoteWatches=new Set();
-function noteRemoteEdit(document,userId) {
-  if(typeof userId!=="string"||userId===game.user?.id)return;
-  for(const watch of remoteWatches)for(const target of [document,document?.parent])if(target?.uuid&&watch.has(target.uuid))watch.set(target.uuid,watch.get(target.uuid)+1);
+// Every write a collision makes carries its operation id. Any other create,
+// update or delete of a document it watches (from any user or window) is
+// counted, so an edit that lands inside one of the collision's own writes is
+// told apart from that write. A watch ends with its collision.
+const editWatches=new Set();
+function noteOutsideEdit(document,options) {
+  for(const watch of editWatches)if(options?.[ID]?.collision!==watch.id)for(const target of [document,document?.parent])if(target?.uuid&&watch.counts.has(target.uuid))watch.counts.set(target.uuid,watch.counts.get(target.uuid)+1);
+}
+// A view of a document whose writes carry the operation id. Methods run on the
+// document itself, except unsetFlag, which must reach update through the view.
+function taggedDocument(document,id,overrides={}) {
+  const tag=options=>({...options,[ID]:{...options?.[ID],collision:id}});
+  const writes={
+    update:(data,options)=>document.update(data,tag(options)),
+    updateEmbeddedDocuments:(type,rows,options)=>document.updateEmbeddedDocuments(type,rows,tag(options)),
+    ...overrides
+  };
+  const view=new Proxy(document,{get(target,key){
+    if(Object.hasOwn(writes,key))return writes[key];
+    if(key==="unsetFlag")return (...args)=>target.unsetFlag.apply(view,args);
+    const value=Reflect.get(target,key,target);
+    return typeof value==="function"&&key!=="constructor"?value.bind(target):value;
+  }});
+  return view;
 }
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
@@ -232,9 +249,9 @@ export function registerGameplay() {
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
-  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,...rest)=>{noteRemoteEdit(document,rest.at(-1));clearPreview();});
-  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,...rest)=>{noteRemoteEdit(document,rest.at(-1));clearPreview();});
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,(document,...rest)=>noteRemoteEdit(document,rest.at(-1)));
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,(document,...rest)=>noteOutsideEdit(document,action==="update"?rest[1]:rest[0]));
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
@@ -1841,9 +1858,9 @@ function fixedObstacleRegion(token,regionId) {
 // the Region's remaining DP is read back after saving, and an interrupted
 // collision is never repeated.
 async function collideFixedObstacle(actor,payload,state,user) {
-  const watch=new Map();remoteWatches.add(watch);
+  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
   try{return await resolveFixedObstacle(actor,payload,state,user,watch);}
-  finally{remoteWatches.delete(watch);}
+  finally{editWatches.delete(watch);}
 }
 async function resolveFixedObstacle(actor,payload,state,user,watch) {
   requireGM(user);
@@ -1892,12 +1909,13 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
         // Another user's edit counts even when it leaves the same values.
-        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>watch.get(uuid)??0))
+        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>watch.counts.get(uuid)??0)),
+        encounter:canonical(game.settings.get(ID,"encounter")??null)
       };
     } catch {return null;}
   };
-  for(const uuid of [actor.uuid,source.uuid,document.uuid])if(uuid&&!watch.has(uuid))watch.set(uuid,0);
-  const PARTS=["token","region","scene","speed","handling","vehicle","remote"];
+  for(const uuid of [actor.uuid,source.uuid,document.uuid])if(uuid&&!watch.counts.has(uuid))watch.counts.set(uuid,0);
+  const PARTS=["token","region","scene","speed","handling","vehicle","remote","encounter"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
@@ -1951,16 +1969,17 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     const start=expected;let last=fingerprint(),wrote=false;
     const guarded=(method,fields)=>async(...args)=>{
       if(!sameParts(fingerprint(),last))throw changed();
-      const before=vehicleSource(),result=await actor[method](...args),after=vehicleSource(),named=fields(args),now=fingerprint();
+      const before=vehicleSource(),result=await tagged[method](...args),after=vehicleSource(),named=fields(args),now=fingerprint();
       if(changedPaths(before,after,"").some(path=>!covered(path,named))||!sameParts(now,start,owns))throw changed();
       if(!persisted(after,named))throw new Error(`${actor.name}: a vehicle write while ${step} did not save.`);
       last=now;wrote=true;return result;
     };
+    const tagged=taggedDocument(actor,watch.id);
     const writes={
       update:guarded("update",([data])=>namedFields(data)),
       updateEmbeddedDocuments:guarded("updateEmbeddedDocuments",([type,rows])=>type==="Item"?(rows??[]).flatMap(({_id,...data})=>namedFields(data,`items.${_id}.`)):[["documents"]])
     };
-    const view=new Proxy(actor,{get(target,key){if(Object.hasOwn(writes,key))return writes[key];const value=Reflect.get(target,key,target);return typeof value==="function"?value.bind(target):value;}});
+    const view=taggedDocument(actor,watch.id,writes);
     await write(view);
     if(wrote&&!sameParts(fingerprint(),last))throw changed();
   };
@@ -1986,7 +2005,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // A change during that save is still before any effect: withdraw the new
   // record so a corrected retry is not blocked. If the withdrawal cannot be
   // saved, the record stays and the collision is reported as interrupted.
-  if(!sameParts(fingerprint(),expected)) {
+  // The encounter itself changed by that save; it is the new expectation.
+  const admitted=fingerprint();
+  if(admitted)expected={...expected,encounter:admitted.encounter};
+  if(!sameParts(admitted,expected)) {
     state.collisionContacts=readContacts(state.collisionContacts).filter(record=>record.key!==key);
     const kept=`${conflict} The collision record could not be withdrawn, so it reads as interrupted and a retry is refused; the GM adjudicates with the damage tools.`;
     try{await saveEncounter(state);}
@@ -1996,7 +2018,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   }
   try {
     await commit("the obstacle's remaining DP was saved",["region"],async()=>{
-      await configureTerrainRegion(document,terrain,user);
+      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user);
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
@@ -2013,8 +2035,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
   }
-  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
   const stale=`The collision was fully applied (final speed ${finalSpeed} mph), but its record still reads as interrupted; do not reapply any of its effects.`;
+  // Saving over an encounter someone else changed would discard their change.
+  if(!sameParts(fingerprint(),expected,PARTS.filter(part=>part!=="encounter")))throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale}`);
+  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
   try{await saveEncounter(state);}
   catch(error){error.message=`${error.message} ${stale}`;throw error;}
   if(savedStatus()!=="applied")throw new Error(stale);

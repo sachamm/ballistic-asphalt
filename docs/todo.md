@@ -221,9 +221,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
   - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
-  - [ ] Fixed-obstacle limits: an edit that lands inside one of the collision's own
-    writes is detected afterwards, not prevented (Foundry has no conditional
-    update), and the encounter setting is saved whole, as by every command.
+  - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
+    collision's own writes (documents or the encounter setting) is detected
+    afterwards and interrupts the collision, but is not prevented: Foundry has
+    no conditional update.
   - [ ] Automate corner-pivot conforming (blocked: Figure 10 choices unverified),
     multi-vehicle collisions (no Classic procedure), and sheet/canvas previews.
 - [x] Record original chassis/suspension, lock the sheet choices after first build
