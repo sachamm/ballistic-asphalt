@@ -152,10 +152,11 @@ async function writeStoreKeys(changes,label,guard) {
 // adoptCarriedObstacle.
 async function rollBack(what,changes,before,error=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
-  const twin=key=>twinned(key,before[key]?.from,before[key]?.placing);
+  // Only a missing entry can duplicate one; reverting a stored one can't.
+  const twin=key=>!rawStore()[key]&&twinned(key,before[key]?.from,before[key]?.placing);
   const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&(key in error.submitted?holds(key,error.submitted[key]):!rawStore()[key]))&&!twin(key)&&!(key.startsWith(OPERATION)&&Object.keys(changes).some(twin));
   const conflict=Object.keys(changes).some(twin)?`another character picked up this obstacle's Region during the ${what}`:`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
-  const orphan=key=>Boolean(before[key]?.carrier)&&holdsOther(before[key].carrier,key),orphans=keys.filter(orphan);
+  const orphan=key=>Boolean(before[key]?.carrier)&&!carrierGone(before[key])&&holdsOther(before[key].carrier,key),orphans=keys.filter(orphan);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,orphans.includes(key)?{...before[key],carrier:""}:before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(key=>own(key)&&orphan(key)===orphans.includes(key))?null:conflict));
   if(Object.keys(changes).some(key=>!keys.includes(key)&&!holds(key,before[key])))throw new TransferStopped(what,conflict);
   if(orphans.length)throw new TransferStopped(what,`its carrier now holds another obstacle, so ${orphans.map(key=>`${before[key].name} (${key})`).join(", ")} went back without a carrier; the GM can give it to a character with adoptCarriedObstacle`,true);
@@ -350,7 +351,7 @@ async function correctionWrite(what,changes,holds,transferred) {
     const head=message.replace(/\.$/,"");
     try{await rollBack(what,changes,before,failed);return `${head}; the GM's records were put back.`;}
     catch(error){
-      const gone=error instanceof TransferStopped&&keys.some(key=>!key.startsWith(OPERATION)&&!rawStore()[key]&&twinned(key,before[key]?.from,before[key]?.placing)),note=gone?await transferred():"";
+      const gone=error instanceof TransferStopped&&keys.some(key=>!key.startsWith(OPERATION)&&!rawStore()[key]&&twinned(key,before[key]?.from,before[key]?.placing)),note=gone?await transferred?.()??"":"";
       return `${head}; ${error instanceof TransferStopped?stoppedNote(error,"the GM's records it still held were put back and the others left as they are"):"the GM's records could not be put back, so the GM must check them"}${gone?`; this character no longer carries it, ${note?`but its record was not cleared.${note}`:"so its record was cleared."}`:"."}`;
     }
   };
@@ -635,10 +636,12 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   else if(lostRecord||resaved)note+=resaved==="orphan"?` This character now holds another obstacle, so ${record.name} was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle.${actor.system.carriedObstacle?.id===record.id?` The character's record still names it; ${repairAdvice(actor,carriedStore()[otherId])}.`:""}`:resaved?` The GM's record of ${record.name} was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it.`:` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it${rawStore()[record.id]||!unplaced()?"":" and recreate the obstacle if it should still exist"}.`;
   // The departed carrier's pending operation ends only while the takeover
   // still holds; a carrier back meanwhile keeps it, and the GM is told.
+  // A copy lost in these cleanup writes (a hook) is reported, never hidden.
+  const kept=Boolean(rawStore()[record.id]),lost=()=>kept&&!rawStore()[record.id]&&unplaced()?` The GM's record of ${record.name} was removed while the former carrier's pending action was cleared; the GM must check which character carries it and recreate the obstacle if it should still exist.`:"";
   if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",transferred));}catch(error){note+=error instanceof TransferStopped&&resume&&!carrierGone(resume)?` The character it was reserved for exists again, so that character's pending action was kept; the GM must check which character carries ${record.name}.`:lostRecord?"":" The former carrier's pending action is cleared when the next encounter starts.";}
   else if(resume&&resume.carrier!==actor.uuid&&!carrierGone(resume))note+=` The character it was reserved for exists again; the GM must check which character carries ${record.name}.`;
   if(endOperation)try{await writeOperation(actor,null,guardOf("pick-up",()=>JSON.stringify(obstacleOperation(actor))===JSON.stringify(endOperation)?null:"a newer obstacle action was saved"));}catch{note+=" Its earlier obstacle action is cleared when the next encounter starts.";}
-  return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}`;
+  return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}${lost()}`;
 }
 
 // The carried Region's data on the carrier's square, floor and level, scaled
