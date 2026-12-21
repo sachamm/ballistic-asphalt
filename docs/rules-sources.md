@@ -3398,6 +3398,32 @@ reports only success or failure. Moving the counter, timing and any fall
 injury stay with the GM (see "Explicit GM personal-fall amount").
 `tests/climbing-check.test.mjs` drives the command path.
 
+## Contests of skill
+
+Classic (2014), p. 39, lets the referee set two characters against each other
+in a contest of skills. In an ordinary contest each side makes the usual skill
+check with whatever modifiers the referee sets. One success against one
+failure wins. Two failures are inconclusive, and so are two successes unless
+one side succeeds by 5 or more than the other. A quick contest is a single
+roll each with modifiers, and the higher score wins; a tie is inconclusive.
+`CONTEST_KINDS` and `skillContest` in `module/rules/characters.mjs` decide
+the result from both sides' rolls on the existing `skillCheck` rule. The
+GM-only `skillContest` command rolls 2d6 for this character and for another
+conscious world character. Each side has its own skill and whole-number modifier, plus
+its own wounded −2, untrained −4 and Paramedic equipment bonus, and passes the
+same readiness checks as a single skill check. Nothing is saved: the report
+names the winner, or says the contest was inconclusive and may go on. The GM
+section of the sheet's skill controls picks the opponent, their skill and
+modifier, and the kind of contest.
+
+Interpretations for confirmation: both sides need 7, so "succeeds by 5 or
+more" compares modified totals. A quick contest compares scores only, so a
+natural 2 is just a low score there rather than an automatic loss. The
+opponent is a world character, as for first-aid helpers; an unlinked counter's
+own copy isn't offered. Whether an inconclusive contest continues is left to
+the GM, who rolls it again.
+`tests/skill-contests.test.mjs` drives the command path.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the

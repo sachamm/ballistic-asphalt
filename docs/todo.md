@@ -214,6 +214,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
   ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
+- [x] Add GM-called ordinary and quick contests of skills between two characters,
+  each side rolling its own skill, wounds and modifiers.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field
