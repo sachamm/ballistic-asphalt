@@ -9,6 +9,7 @@ import {attackModifiers,attackResult} from "../rules/combat.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
@@ -49,6 +50,6 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(attack.hit){result=await roll("1d6");const spikes=Boolean(person&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes);amount=mode==="blade"?bladeDamage(result.total,{martialDamage:arts.damage,armorSpikes:spikes}):meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage+(spikes?1:0)});}
   if(!person&&held)await held.update({"system.durability.value":0});
   await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary","system.pedestrian.melee":new foundry.data.operators.ForcedReplacement({turn:key,count:previous.count+1,vehicles:previous.vehicles+(person?0:1)})});
-  if(amount>0){state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:target.rotation});await saveEncounter(state);}
+  if(amount>0){state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});await saveEncounter(state);}
   return `${actor.name} → ${target.name??target.actor.name}: ${person?`melee 2d6 ${attack.dice}, total ${attack.total} vs ${mode==="blade"?held.system.toHit:2}; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"}; ${result?`damage die ${result.total}; `:""}${amount} damage queued for phase end; ${previous.count+1}/${arts.attacks} melee attacks used.${!person&&held?` ${held.name} is now usable only as a club.`:""}`;
 }
