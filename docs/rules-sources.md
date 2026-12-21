@@ -3540,7 +3540,11 @@ Commands and records:
 - GM corrections, by stored entry: take over a reservation or give a copy
   whose carrier no longer exists to another character (a recreated unlinked
   counter included); cancel an interrupted pick-up (the Region stays); finish
-  an orphaned put-down whose placement matches; clear a record no copy backs.
+  an orphaned put-down whose placement matches; clear a record no copy backs;
+  repair a character's record that misses the stored copy it holds. A failed
+  adoption puts the stored copy back first, and the character's record and
+  cleared pending action only once that is confirmed; its message comes from
+  reading every restored field back, and says it was undone only when all are.
   The GM release for a carrier who can't act, and a put-down through a
   recreated carrier, follow in a stacked change; until then they are refused
   and the obstacle stays carried.

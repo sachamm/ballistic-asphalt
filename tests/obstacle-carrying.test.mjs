@@ -1230,17 +1230,21 @@ test("a pick-up keeps the mirror of an obstacle action saved while its copy is s
   assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
 });
 
-test("an adoption whose undos both fail says it stands instead of advising a retry",async()=>{
-  const {p,obstacle}=await carrying();
-  const id=carriedEntry(p).id,copy=carrierCopy();
-  replaces(copy,p);
-  const update=copy.update.bind(copy),set=game.settings.set;
-  // The adoption saves a renamed record; putting the record back is refused, and so is restoring the stored copy.
-  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}throw new Error("refused");};
+test("an adoption whose store rollback fails stands whole: its record and cleared pending action are left as adopted",async()=>{
+  const {p}=await carrying();
+  const id=carriedEntry(p).id,copy=carrierCopy(),key=`operation:${p.uuid}`;
+  // The departed carrier's pending put-down, copied onto the recreated carrier.
+  const pending={kind:"obstacleCarry",action:"putDown",owner:p.uuid,entry:id,attempt:"a",committed:true,encounter:"x",at:0};
+  await saveStore({...carriedStore(),[key]:pending});replaces(copy,p);copy.system.personalOperation={...pending};
+  const update=copy.update.bind(copy),set=game.settings.set;let restores=0;
+  // The adoption saves a renamed record (so it fails), and restoring the stored copy is refused.
+  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}restores++;return update(changes);};
   refuseCarrier(id,p,set);
-  try{await adoptRefused(copy,id,/the stored copy could not be put back \(disconnected\); the character's record still names the obstacle \(refused\), so the adoption stands: this character now carries Crate\.$/);}
+  try{await adoptRefused(copy,id,/; the stored copy could not be put back \(disconnected\), so the adoption stands: this character now carries Crate\.$/);}
   finally{copy.update=update;game.settings.set=set;}
+  assert.equal(restores,0,"the character is not touched once the store rollback fails");
   assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
+  assert.deepEqual(copy.system.personalOperation,{},"no stale pending action is written back");assert.equal(carriedStore()[key],undefined);
   assert.doesNotMatch(String(obstacleCorrections(copy,scene).map(candidate=>candidate.mode)),/adopt/,"no retry is offered");
 });
 
@@ -2061,10 +2065,15 @@ test("a put-down through a recreated carrier whose placement exists points the G
 test("a recreated carrier's put-down advice follows the correction offered for its stored copy",async()=>{
   // A placed copy that no longer matches: no correction is offered yet.
   let {copy,placed}=await orphanedPlacement();placed.source.name="Moved";
-  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now, so the GM must check it; a placed Region that no longer matches must be removed first, and a put-down through a recreated carrier is not yet available\.$/);
+  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because a placed copy of it exists, so the GM must check it; a placed Region that no longer matches must be removed first, and a put-down through a recreated carrier is not yet available\.$/);
   // Once the placed copy is gone, the stored one (still naming its destination) can be given to the character.
   await removeRegion(placed);
   await assert.rejects(puttingDown(copy),/no longer exists; the GM can give it to this character first with adoptCarriedObstacle, and a put-down/);
+  // A recreated carrier that may not take it names its own reason, not a placed Region.
+  copy.system.pedestrian.pace="sprint";
+  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because the character is sprinting or crawling, so the GM must check it, and a put-down/);
+  copy.system.pedestrian.pace="stationary";copy.system.onFoot=false;
+  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because the character is not on foot, so the GM must check it, and a put-down/);
 });
 
 test("a takeover reports a stored record changed while its Region was removed",async()=>{
