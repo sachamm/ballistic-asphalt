@@ -365,14 +365,14 @@ async function saveNoteForGM(state,id,text,hit=null) {
 export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
 
 // Any keyed armor hit's item records: as for a turret hit, but any installed
-// item, and an airfoil may also record its cumulative impact damage.
+// item.
 // live=false checks the records' shape only (a completed record's items may
 // since have been removed or remounted).
 export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   if(!plain(entry)||!isText(entry.id)||(entry.mount!==undefined&&!isText(entry.mount)))return false;
-  const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
-  const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
+  const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
+  const fields=pod?["durability","rockets"]:["durability"];
   if(present&&!item)return false;
   return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });
