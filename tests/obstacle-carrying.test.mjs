@@ -142,6 +142,10 @@ test("the GM sets an obstacle down for a carrier who can't act",async()=>{
   await assert.rejects(command("putDownObstacle",p,{release:true}),/Only a carrier who can't act/);
   p.system.health.value=1;
   await assert.rejects(command("putDownObstacle",p),/This character cannot act\./);
+  // An owner asking for a release is refused, with nothing changed.
+  const before=[JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)];
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/cannot act/);
+  assert.deepEqual([JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)],before);assert.equal(scene.regions.length,0);
   assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
   assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
 });
@@ -1789,4 +1793,31 @@ test("an adoption refuses a recipient inside a vehicle",async()=>{
   await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/No orphaned obstacle with that record/);
   p.system.onFoot=true;
   assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/now carries x\.b/);
+});
+
+test("recovering an orphan ends its departed carrier's pending operation and keeps others",async()=>{
+  const unrelated={kind:"obstacleCarry",action:"putDown",owner:"Actor.other",entry:"other",attempt:"u",committed:true,encounter:"x",at:0};
+  // Adoption.
+  {const {p}=walker(),obstacle=crate();await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const pending={...unrelated,owner:"Actor.gone",entry:"x.b"};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{"x.b":{id:"x.b",name:"x.b",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},"operation:Actor.gone":pending,"operation:Actor.other":unrelated});
+  assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/now carries x\.b/);
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.deepEqual(Object.keys(store).sort(),["operation:Actor.other","x.b"]);assert.equal(store["x.b"].carrier,p.uuid);}
+  // A put-down through the recreated carrier.
+  {const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{[id]:carriedEntry(p),[`operation:${p.uuid}`]:{...unrelated,owner:p.uuid,entry:id},"operation:Actor.other":unrelated});
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  assert.match(await command("putDownObstacle",copy),/put down Crate/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"operation:Actor.other":unrelated});}
+});
+
+test("a cancellation that leaves only a pending action doesn't suggest Put down",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{r:{id:"r",name:"Crate",carrier:p.uuid,region:{},from:{scene:scene.id,region:obstacle.id}},[`operation:${p.uuid}`]:{kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"a",committed:true,encounter:"x",at:0}});
+  p.system.carriedObstacle={id:"r",name:"Crate"};p.system.personalOperation={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"a"};
+  p.update=async changes=>{delete changes["system.personalOperation"];return update(changes);};
+  try{assert.match(await command("cancelObstaclePickUp",p,{entryId:"r"}),/its pending action still shows and is cleared at the next phase\.$/);}finally{p.update=update;}
+  assert.deepEqual(p.system.carriedObstacle,{});
 });

@@ -163,6 +163,11 @@ const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
+// A departed carrier's pending operation on this copy ({key: record} or {}),
+// ended with any recovery of the copy by another character; others stay.
+const formerOperation=(entry,actor)=>{const key=OPERATION+entry?.carrier,live=rawStore()[key];return entry&&entry.carrier!==actor.uuid&&carrierGone(entry)&&live?.kind==="obstacleCarry"&&(live.entry===entry.id||live.region===entry.from?.region&&live.scene===entry.from?.scene)?{[key]:live}:{};};
+const ended=records=>Object.fromEntries(Object.keys(records).map(key=>[key,null]));
+const stillHeld=records=>Object.entries(records).every(([key,value])=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value));
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
   const putDown=placedFrom&&carriedStore()[placedFrom]||savedDestination(region);
@@ -306,7 +311,7 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   let note="";
   if(Object.keys(changes).length) {
     try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!cancelled(document.system.personalOperation),"The character's obstacle record",guard);}
-    catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
+    catch(error){note=` ${error.message.replace(/\.$/,"")}; ${actor.system.carriedObstacle?.id===entry.id?"use Put down as GM to clear it":"its pending action still shows and is cleared at the next phase"}.`;}
     await settleFields(actor,guard,changes,before,entry,"cancellation");
   }
   return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${note}`;
@@ -338,9 +343,7 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
   // The placed Region must still be the stored obstacle, or the last copy goes.
   // The departed carrier's pending put-down of it ends with it; others stay.
-  const key=OPERATION+entry.carrier,live=rawStore()[key],removals={[entry.id]:null};
-  if(live?.entry===entry.id&&live.kind==="obstacleCarry"&&"putDown"===live.action)removals[key]=null;
-  const guard=await correctionWrite("correction",removals,()=>orphanHolds(entry,"reconcile",actor,scene));
+  const guard=await correctionWrite("correction",{[entry.id]:null,...ended(formerOperation(entry,actor))},()=>orphanHolds(entry,"reconcile",actor,scene));
   // A recreated carrier that still mirrors this record is cleared too.
   let note="";
   if(actor.system.carriedObstacle?.id===target.entryId) {
@@ -381,7 +384,7 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // write and after the last.
   let written=false;
   const free=()=>JSON.stringify(actor.system.carriedObstacle??{})!==JSON.stringify(previous)&&!(written&&actor.system.carriedObstacle?.id===entry.id)?"another obstacle was given to this character meanwhile":orphanHolds(entry,"adopt",actor,scene);
-  const guard=await correctionWrite("adoption",{[entry.id]:adopted},free);
+  const guard=await correctionWrite("adoption",{[entry.id]:adopted,...ended(formerOperation(entry,actor))},free);
   let failure,late=false;
   try{
     written=true;
@@ -452,7 +455,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   const held=resumeEntry??carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
   if(held&&!resume)throw new Error("This character is already carrying an obstacle.");
   if(resume?.placing)throw new Error(UNFINISHED_PUT_DOWN);
-  const snapshot=JSON.stringify(region.toObject(true));
+  const snapshot=JSON.stringify(region.toObject(true)),former=formerOperation(resume,actor);
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
   const record={id:resume?.id??`${token.parent.id}.${region.id}.${foundry.utils.randomID()}`,name:data.name};
   const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
@@ -499,6 +502,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   try{await deleteRegions(token.parent,[region.id],guard);}catch(error){if(error instanceof TransferStopped)return undo(error);failure=error;}
   if(token.parent.regions?.get(region.id))return undo(failure??new Error("The obstacle Region was not removed"));
   let note=pending&&actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt)?" The character's earlier pending action still shows; it is cleared when next checked.":"";
+  if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",()=>stillHeld(former)?null:"it changed"));}catch{note+=" The former carrier's pending action is cleared when the next encounter starts.";}
   if(endOperation)try{await writeOperation(actor,null,guardOf("pick-up",()=>JSON.stringify(obstacleOperation(actor))===JSON.stringify(endOperation)?null:"a newer obstacle action was saved"));}catch{note+=" Its earlier obstacle action is cleared when the next encounter starts.";}
   return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}`;
 }
@@ -531,10 +535,11 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   if(!entry)throw new Error(MISSING_RECORD);
   const guard=tracked("put-down",entry.id,entry,actor.uuid),key=OPERATION+actor.uuid;
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
+  const former=formerOperation(entry,actor);
   const consume=()=>{
-    const ending=Boolean(endOperation)&&unchanged();
+    const ending=Boolean(endOperation)&&unchanged(),formerEnds=stillHeld(former)?ended(former):{};
     const both=ending?{...guard,expect:()=>guard.expect()??(unchanged()?null:"another obstacle action was saved for this character during the release")}:guard;
-    return writeStoreKeys({[entry.id]:null,...(ending?{[key]:null}:{})},"The GM's carried-obstacle record was not saved",both);
+    return writeStoreKeys({[entry.id]:null,...formerEnds,...(ending?{[key]:null}:{})},"The GM's carried-obstacle record was not saved",both);
   };
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
