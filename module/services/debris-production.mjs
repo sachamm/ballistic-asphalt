@@ -178,9 +178,11 @@ export async function phaseEndDebris(state,options) {
   let confirmed=false;
   try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
   // Without the record, grenades resolved next could be counted against
-  // this phase on a retry, so the phase end stops here. The retry finds any
-  // Region already placed.
-  if(!confirmed)throw Object.assign(new Error(`The debris record for this phase end could not be saved (${readFailure(error)}); ${summaries.length?`reports so far: ${summaries.join("; ")}. `:""}Try advancing the phase again.`),{cause:error});
+  // this phase on a retry, so the phase end stops here. The reports are not
+  // given: a counter placed by hand now has no record of its source, so the
+  // retry would place another. The retry finds any Region already placed
+  // and gives the reports once its record is saved.
+  if(!confirmed)throw Object.assign(new Error(`The debris record for this phase end could not be saved (${readFailure(error)}), so the phase was not advanced. Don't place any debris or obstacle by hand yet: advance the phase again, and its report says what was placed and what is still needed.`),{cause:error});
   return summaries;
 }
 

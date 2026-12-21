@@ -398,8 +398,13 @@ and the service `module/services/debris-production.mjs`:
   the encounter, turn and phase and confirmed by read-back. A retry after a
   failed advance repeats those reports and takes those records, so damage
   dealt after the debris step counts toward the next phase. If that save
-  fails, the phase end stops before the grenades, and the retry runs the
-  debris step again as below. The record's digest covers its phase mark,
+  fails, the phase end stops before the grenades without giving the
+  reports (a counter placed by hand then would have no source record, and the
+  retry would place another); the GM advances again, and the retry runs the
+  debris step again as below. Limit: a record reset to empty by hand is
+  taken as no record, so the next advance works the debris out again and
+  may count damage dealt after the debris step toward this phase; wiping the
+  GM-only setting is a deliberate GM action. The record's digest covers its phase mark,
   records, reports and placements, and is checked before the mark is trusted.
   A record that fails its check, or one that cannot be read, stops the
   advance before any phase-end effect (and again at the debris step), with a

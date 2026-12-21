@@ -136,6 +136,24 @@ test("a retried phase end does not place the counter twice",async()=>{
   assert.equal(produced().length,1);
 });
 
+test("a failed placement and a failed record save give no by-hand instruction, and the retry places exactly one counter",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments,set=game.settings.set;
+  scene.createEmbeddedDocuments=async()=>{throw new Error("lost Region write");};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris")throw new Error("lost debris record");return set.apply(this,args);};
+  let message="";
+  try{await command("next");}catch(error){message=error.message;}
+  finally{scene.createEmbeddedDocuments=create;game.settings.set=set;}
+  assert.match(message,/The debris record for this phase end could not be saved \(lost debris record\), so the phase was not advanced\. Don't place any debris or obstacle by hand yet: advance the phase again/);
+  assert.doesNotMatch(message,/by hand if|place debris/);
+  assert.equal(saved.phase,1);
+  assert.equal(produced().length,0);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed in front of it/);
+  assert.equal(produced().length,1);
+  assert.equal(saved.phase,2);
+});
+
 test("damage after the debris step (a next-phase grenade) counts toward the next phase when the advance is retried",async()=>{
   const {b,fire}=await duel();
   await fire("4d6");
