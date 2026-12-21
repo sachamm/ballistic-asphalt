@@ -713,7 +713,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
   // If another character picked up the placed copy meanwhile, this carrier no
   // longer holds it: its record is cleared while unchanged (clearCarrier).
   const confirmPlaced=async(present,created=null)=>{
-    const lost=checked(()=>released?.()?`The release stopped: ${released()}`:orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
+    const lost=checked(()=>{const stopped=released?.();return stopped?`The release stopped: ${stopped}`:orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile";});
     if(!lost)return;
     const note=await reverseConsume();
     if(note&&!rawStore()[entry.id]&&twinned(entry.id,entry.placing,{id:created,scene:scene.id})){const clear=await clearCarrier(actor,guardOf("put-down",()=>null),entry.id);throw new Error(`${lost.message}${note}; this character no longer carries it, ${clear?"but its record was not cleared, so the GM must clear it with Put down as GM":"so its record was cleared"}.`);}

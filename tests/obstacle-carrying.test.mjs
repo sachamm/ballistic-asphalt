@@ -1982,6 +1982,26 @@ test("a consuming write that saves only part of a release is put back key by key
   }
 });
 
+test("a direct put-down through a recreated carrier is refused, changing nothing, for an interrupted pick-up or a mismatched earlier placement",async()=>{
+  const unchanged=async(copy,pattern)=>{
+    const store=structuredClone(carriedStore()),regions=JSON.stringify([...scene.regions].map(region=>region.toObject?.()??region)),record=structuredClone(copy.system.carriedObstacle);
+    await assert.rejects(puttingDown(copy),pattern);
+    assert.deepEqual(carriedStore(),store);assert.equal(JSON.stringify([...scene.regions].map(region=>region.toObject?.()??region)),regions);assert.deepEqual(copy.system.carriedObstacle,record);
+  };
+  // An orphaned interrupted pick-up: the source Region and the reservation stay.
+  const {obstacle,copy}=await orphanedReservation(),entryId=Object.keys(carriedStore())[0];
+  copy.system.carriedObstacle={id:entryId,name:"Crate"};
+  await unchanged(copy,/^Error: The original obstacle Region is still on its scene; pick it up again to finish the pick-up$/);
+  assert.equal(scene.regions.includes(obstacle),true);
+  // An earlier placement that no longer matches the stored copy.
+  resetGameplay();{
+    const {copy,id}=await orphanedPlacement();
+    await saveStore({...carriedStore(),[id]:{...carriedStore()[id],name:"Corrected crate"}});
+    await unchanged(copy,/^Error: The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept/);
+    regionCount(1);
+  }
+});
+
 test("a departed carrier's pending action saved during a put-down through a recreated carrier is kept",async()=>{
   for(const when of ["placing","consuming"]){
     const {p}=await carrying(),id=carriedEntry(p).id,stored=carriedEntry(p),set=game.settings.set,key=`operation:${p.uuid}`;
