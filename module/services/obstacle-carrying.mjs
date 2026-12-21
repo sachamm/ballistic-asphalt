@@ -481,24 +481,56 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // write and after the last.
   let written=false;
   const free=()=>JSON.stringify(actor.system.carriedObstacle??{})!==JSON.stringify(previous)&&!(written&&actor.system.carriedObstacle?.id===entry.id)?"another obstacle was given to this character meanwhile":orphanHolds(entry,"adopt",actor,scene);
-  // The keys it writes: the stored copy and the departed carrier's pending
-  // operation on it.
-  const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)};
+  // Every key it writes is snapshotted here, before the first await: the
+  // stored copy and the departed carrier's pending operation on it.
+  const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)},before={[entry.id]:entry,...former},snapshot=rawStore();
   const copied=copyOf(former);
   const guard=await correctionWrite("adoption",changes,free,{actor,record:structuredClone(previous)});
-  let failure;
+  let failure,late=false,cleared=[],prior={};
   try{
     written=true;
     // A copy of the ended operation is cleared only if the mirror still is one at the write.
-    await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard});
+    ({cleared,prior}=await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard}));
     const reason=checked(guard.expect);
     if(!reason)return `${actor.name}: now carries ${entry.name}.`;
-    failure=new Error(`The adoption stopped: ${reason.message}`);
-  }catch(error){failure=error;}
-  // The stored copy was already saved. Undoing a failed adoption
-  // (the stored copy, the record and a cleared mirror) arrives in the stacked
-  // adoption-recovery PR; until then the GM checks what persisted.
-  throw new Error(`${failure.message.replace(/\.$/,"")}; this adoption already saved the stored copy, and undoing a failed adoption is not yet available, so the GM must check this character's record and the stored copy.`);
+    failure=new Error(`The adoption stopped: ${reason.message}`);late=true;
+  }catch(error){failure=error;cleared=error.result?.cleared??cleared;prior=error.result?.prior??prior;}
+  // The mirror this adoption cleared, as it was at that write.
+  const previousOperation=prior["system.personalOperation"]??{};
+  // Only this adoption is undone, and only while it still holds: the
+  // character's record if it saved this adoption's id (even renamed by a hook)
+  // and was not that id before, then the stored copy, through rollBack.
+  const head=failure.message.replace(/\.$/,"");
+  let mirrorError="",storeError=null;
+  const restoreRecord=actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=cleared.includes("system.personalOperation")&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor);
+  if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
+    const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor))?null:"the character's record changed during the adoption");
+    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||document.system.personalOperation?.attempt===previousOperation.attempt),"The character's previous record",unchanged);}
+    catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
+  }
+  try{await rollBack("adoption",changes,before,null,snapshot);}catch(rollback){storeError=rollback;}
+  throw adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,snapshot,failure:late?new Error(`${head}; the adoption was undone.`):failure});
+}
+// A failed adoption's outcome, from what persisted (read back from the store
+// and the character's record). A retry is advised only while the sheet would
+// offer it: the same adopt correction the command requires.
+function adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,snapshot,failure}) {
+  const stored=rawStore()[entry.id],names=actor.system.carriedObstacle?.id===entry.id,conflict=storeError instanceof TransferStopped;
+  const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"";
+  const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);
+  // Why the retry isn't offered: the same orphanHolds the correction uses.
+  const blocked=()=>(stored?.carrier===actor.uuid?orphanHolds(stored,"repair",actor,scene):orphanHolds(entry,"adopt",actor,scene))??"this character's record names another obstacle";
+  const again=done=>offered?`, so give the obstacle to this character again to ${done}`:`; it can't be given again because ${blocked()}, so the GM must check this character's record`;
+  if(stored?.carrier===actor.uuid&&!conflict)
+    return new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back${why(storeError)}, so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy could not be put back${why(storeError)}, so the adoption stands and only the character's record is missing${offered?": give the obstacle to this character again to restore it (no Region is placed)":again("")}.`);
+  const left=conflict?`; ${stoppedNote(storeError,"the stored copy was left as it is")}`:"";
+  if(JSON.stringify(stored??null)===JSON.stringify(entry)&&names)return new Error(`${head}; the character's record still names the obstacle${mirrorError}${again("finish the adoption")}.`);
+  // A stored copy lost (not placed, nor picked up again under another id), or
+  // not put back, is reported, never hidden behind a conflict.
+  const lost=!stored&&!twinned(entry.id,snapshot,entry.from)&&!placedRegions(entry.id,scenesOf(scene)).length,record=names?`; the character's record still names the obstacle${mirrorError}`:"";
+  if(lost||left)return new Error(`${head}${record}${lost?`; the stored copy is gone${why(storeError)}, so the GM must check it and recreate ${entry.name} if it should still exist`:left}.`);
+  if(!stored||storeError)return new Error(`${head}${record}; the stored copy ${stored?"could not be put back":"is gone"}${why(storeError)}, so the GM must check it.`);
+  return failure;
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
