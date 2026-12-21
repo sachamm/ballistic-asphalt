@@ -1819,6 +1819,49 @@ test("a scene switch refreshes every open character sheet without a counter bein
   assert.deepEqual(fire("canvasReady",{}),["Bystander","Carrier"]);
 });
 
+test("every client judges the encounter's scene by the primary GM's view, as the command does",async()=>{
+  const {offEncounterScene,encounterSceneId,OFF_ENCOUNTER_SCENE}=await import("../module/services/obstacle-carrying.mjs");
+  const {p}=walker(),token=scene.tokens[0],state={active:true},user=game.user;
+  // The primary GM's own client reads its canvas, as the command does.
+  canvas.scene=scene;game.users.activeGM={...game.users.activeGM,viewedScene:"elsewhere"};
+  assert.equal(encounterSceneId(),scene.id);assert.equal(offEncounterScene(token,state),false);
+  // A player viewing another scene, while the GM views the counter's scene: available.
+  game.user=owner;canvas.scene={id:"elsewhere"};game.users.activeGM.viewedScene=scene.id;
+  try{
+    assert.equal(offEncounterScene(token,state),false);
+    // A player viewing the counter's scene, while the GM views another: unavailable.
+    canvas.scene=scene;game.users.activeGM.viewedScene="elsewhere";
+    assert.equal(offEncounterScene(token,state),true);
+    assert.equal(obstacleCarryContext({sheetId:"s",person:p,state:{active:true,id:"x",turn:1,phase:1,participants:[p.uuid]},choices:[],offScene:offEncounterScene(token,state)}).obstacleCarry.pickUpUnavailable,OFF_ENCOUNTER_SCENE);
+  }finally{game.user=user;}
+});
+
+test("the primary GM viewing another scene refreshes sheets, the characters on both scenes included",()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  // An unlinked counter's character on the GM's scene, which this player isn't viewing.
+  const unlinked=driver("Unlinked");scene.tokens.push({actor:unlinked,parent:scene});
+  const {fire}=sheetRefresh(p,q,unlinked),user=game.user,other={id:"other",tokens:new Collection()};
+  game.scenes={get:id=>[scene,other].find(found=>found.id===id),contents:[scene,other]};
+  game.user=owner;canvas.scene=other;game.users.activeGM={...game.users.activeGM,viewedScene:scene.id};
+  try{
+    assert.deepEqual(fire("renderSceneNavigation",{}),["Bystander","Carrier","Unlinked"]);
+    assert.deepEqual(fire("renderSceneNavigation",{}),[],"no refresh while the GM's scene stays");
+    game.users.activeGM.viewedScene="other";
+    assert.deepEqual(fire("renderSceneNavigation",{}),["Bystander","Carrier","Unlinked"],"the departed scene's characters too");
+    // Another GM becoming primary moves it as well.
+    game.users.activeGM={id:"gm2",isGM:true,viewedScene:scene.id};
+    assert.deepEqual(fire("userConnected",game.users.activeGM,true),["Bystander","Carrier","Unlinked"]);
+  }finally{game.user=user;}
+});
+
+test("a scene switch refreshes the departing scene's unlinked characters' sheets too",()=>{
+  const {p}=walker(),unlinked=driver("Unlinked");scene.tokens.push({actor:unlinked,parent:scene});
+  const {fire}=sheetRefresh(p,unlinked);canvas.scene=scene;
+  fire("canvasTearDown",{});canvas.scene={id:"other",tokens:new Collection()};
+  assert.deepEqual(fire("canvasReady",{}),["Carrier","Unlinked"]);
+  assert.deepEqual(fire("canvasReady",{}),["Carrier"],"only once");
+});
+
 test("every GM correction rechecks the orphan's state after each write",async()=>{
   const store=()=>carriedStore(),set=game.settings.set;
   const orphanOf=(obstacle,extra={})=>({id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100},...extra});

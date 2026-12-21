@@ -63,7 +63,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -379,8 +379,22 @@ export function registerGameplay() {
   Hooks.on("deleteActor",actor=>carrierLeft(uuid=>uuid===actor?.uuid));
   Hooks.on("deleteToken",token=>carrierLeft(uuid=>uuid===token?.actor?.uuid||Boolean(token?.uuid)&&uuid.startsWith(`${token.uuid}.`)));
   Hooks.on("deleteScene",scene=>carrierLeft(uuid=>Boolean(scene?.id)&&uuid.startsWith(`Scene.${scene.id}.`),scene?.id?scene:null));
-  // A scene switch changes the counters and scene every sheet works from.
-  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
+  // A scene switch changes the counters and scene every sheet works from:
+  // the departing scene's unlinked counters' sheets are refreshed too. On
+  // the primary GM's client it also moves the encounter's scene (below).
+  let departing=[];
+  Hooks.on("canvasTearDown",()=>{departing=(canvas.scene?.tokens.contents??[]).map(token=>token.actor);});
+  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}encounterScene=encounterSceneId();refreshObstacleSheets([...everyone(),...departing]);departing=[];});
+  // The encounter's scene (encounterSceneId) moves when the primary GM views
+  // another scene, which Foundry reports by rerendering the scene navigation,
+  // or when another GM becomes primary: the characters on both scenes, and
+  // every sheet's own character, are refreshed.
+  let encounterScene=null;
+  const encounterMoved=()=>{
+    const before=encounterScene,now=encounterSceneId();if(now===before)return;encounterScene=now;
+    refreshObstacleSheets([...everyone(),...[before,now].flatMap(id=>id?sceneOf(id)?.tokens?.contents??[]:[]).map(token=>token.actor)]);
+  };
+  for(const event of ["renderSceneNavigation","userConnected","updateUser"])Hooks.on(event,encounterMoved);
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.

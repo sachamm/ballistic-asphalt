@@ -15,7 +15,12 @@ export const CARRIED_OBSTACLES="carriedObstacles";
 // Pending #158, during an encounter obstacles are handled only on the scene
 // its phase processing reads, the primary GM's viewed scene.
 export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
-const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===globalThis.canvas?.scene?.id;
+// That scene, read the same way on every client: the command runs on the
+// primary GM's client, from its canvas; another client reads the scene that
+// GM reports viewing, so a sheet agrees with the command whatever its own
+// user is viewing.
+export const encounterSceneId=()=>{const gm=globalThis.game?.users?.activeGM;return (gm&&gm.id!==globalThis.game?.user?.id?gm.viewedScene:globalThis.canvas?.scene?.id)??null;};
+const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===encounterSceneId();
 // During an encounter, obstacles are handled only through a counter on its
 // scene; the command and the sheet's availability both use this.
 export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token);
