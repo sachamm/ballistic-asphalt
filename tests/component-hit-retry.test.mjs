@@ -399,3 +399,54 @@ test("every field of a wheelguard damage write is recorded in its marker",async(
   const writes=capture(guard);await command("next");
   assertCovered(writes,marker(guard),{"system.guardArmor.value":"plastic","system.guardMetal.value":"metal","system.durability.value":"durability"});
 });
+
+const fireHit=actor=>({...turretHit(actor),fireModifier:1,burnDuration:1});
+const fireOf=(actor,key)=>(actor.system.turnState.fireEffects??[]).filter(effect=>effect.hit===key);
+
+test("an identical earlier fire effect does not stand in for this hit's missing one",async()=>{
+  const {b}=await setup({turret:true});b.system.turnState.fireEffects=[{modifier:1,expires:2}];
+  queue(fireHit(b));dropFields(b,["system.turnState.fireEffects"]);
+  await assert.rejects(command("next"),/Target car: fire effect not recorded; the hit stays pending/);
+  assert.equal(b.system.armor.top.value,17);assert.equal(b.system.turnState.fireEffects.length,1);
+  await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(b.system.turnState.fireEffects.length,2);
+  assert.equal(fireOf(b,`${saved.id}:0`).length,1);assert.equal(saved.pending.length,0);
+});
+
+test("a failure between the damage write and the fire write applies each once on retry",async()=>{
+  const {b}=await setup({turret:true});queue(fireHit(b));dropFields(b,["system.turnState.fireEffects"]);
+  await assert.rejects(command("next"),/fire effect not recorded/);
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.turnState.fireEffects" in update){armed=false;return undefined;}return original(update);};
+  await assert.rejects(command("next"),/fire effect not recorded/);
+  assert.equal(b.system.armor.top.value,17);assert.equal((b.system.turnState.fireEffects??[]).length,0);
+  await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(b.system.turnState.fireEffects.length,1);assert.equal(fireOf(b,`${saved.id}:0`).length,1);assert.equal(saved.pending.length,0);
+});
+
+test("a failure after both writes adds neither the damage nor the fire effect again",async()=>{
+  const {b}=await setup({turret:true});b.system.turnState.fireEffects=[{modifier:1,expires:2}];queue(fireHit(b));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.equal(b.system.turnState.fireEffects.length,2);
+  assert.match(await command("next"),/already recorded/);
+  assert.equal(b.system.armor.top.value,17);assert.equal(b.system.turnState.fireEffects.length,2);assert.equal(fireOf(b,`${saved.id}:0`).length,1);assert.equal(saved.pending.length,0);
+});
+
+test("a light marker that would raise DP and a tire marker with mistyped flags are malformed",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  lamp.system.durability.value=2;lamp.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:2},to:{durability:5}}}};
+  await assert.rejects(command("next"),/progress marker on Armored vehicle spotlight is malformed/);assert.equal(lamp.system.durability.value,2);
+  saved.pending.length=0;queue(tireHit(b));
+  const fields={durability:9,wheelLost:1,missing:false,handlingClass:3};
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0,from:fields,to:{...fields,durability:6},amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
+  await assert.rejects(command("next"),/progress marker on Target car is malformed/);assert.equal(b.system.tires[0].value,9);
+});
+
+test("a retry after a damaged turret weapon was removed says so instead of calling the marker malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async()=>{await b.deleteEmbeddedDocuments("Item",[weapon.id]);};
+  await assert.rejects(command("next"),/no longer installed/);
+  b.updateEmbeddedDocuments=original;
+  await assert.rejects(command("next"),/a turret weapon this hit damaged \(.*\) is no longer installed; nothing more was applied/);
+  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
+});

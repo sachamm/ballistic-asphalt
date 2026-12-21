@@ -65,6 +65,7 @@ export async function damageSearchlight(actor,hit,key) {
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),dp=isValues(["durability"]);
   const recorded=key?hitMarker(light,key,{light:id=>id===light.id,from:dp,to:dp}):null;
+  if(recorded&&recorded.to.durability>recorded.from.durability)throw new Error(`The progress marker on ${light.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length)return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;
   // With a marker whose DP is still missing, write its recorded DP, not a new result.
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});

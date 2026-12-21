@@ -1190,7 +1190,9 @@ queue shift. The damage write carries a progress marker
 the component and records every field the write sets, before the hit and after
 it: the light's DP; the tire's DP and loss flags, HC and any handling change
 (with its tire-loss events); the wheelguard's armor and DP; or the turret's
-armor, fire effect and each turret weapon's DP and rockets. One rule
+armor, fire effect and each turret weapon's DP and rockets. The fire effect
+carries the hit's key, so a retry finds it by that id and never mistakes an
+identical effect from an earlier hit for it; it is read back after each write. One rule
 compares saved values with the marker, after the write and again on retry. A
 value equal to the after value is applied. A value still equal to the before
 value is missing, and the retry writes the marker's recorded value for it, even

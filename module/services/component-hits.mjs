@@ -39,10 +39,8 @@ export function hitMarker(document,key,fields) {
 
 // The from/to records of one written document: the same counted fields.
 // Every field a damage write sets is recorded, so a retry can complete exactly
-// the ones that did not save. check defaults to a count; a tire record also has
-// flags and handling values.
+// the ones that did not save. check defaults to a count.
 export const isValues=(fields,check=isCount)=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>check(value[field]));
-export const isSetting=value=>Number.isSafeInteger(value)||typeof value==="boolean";
 
 // The one comparison rule. Returns the fields still missing, or null for a
 // conflict: a saved value that is neither the value before nor after the hit.
@@ -90,8 +88,15 @@ export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],m
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
 // Turret weapon records: each names a turret weapon of this vehicle once, with
 // matching durability (and, for a rocket pod, rockets) before and after.
+// A recorded weapon that is no longer installed is not malformed: the caller
+// reports it, since the armor damage may already be saved.
 export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
-  const item=plain(entry)&&isText(entry.id)&&actor.items.get(entry.id);
-  const fields=item?.system.rocketPod?["durability","rockets"]:["durability"];
-  return Boolean(item)&&item.type==="weapon"&&item.system.mount==="turret"&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+  if(!plain(entry)||!isText(entry.id))return false;
+  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
+  const fields=pod?["durability","rockets"]:["durability"];
+  return (!item||(item.type==="weapon"&&item.system.mount==="turret"&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });
+// A turret hit's fire effect carries the hit's key, so a retry finds this
+// hit's effect by id, never by an identical modifier and expiry.
+export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
+export const fireSaved=(actor,key)=>(actor.system.turnState?.fireEffects??[]).some(effect=>effect?.hit===key);
