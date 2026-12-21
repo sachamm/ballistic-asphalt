@@ -52,6 +52,15 @@ const MALFORMED=name=>new RegExp(`progress record for ${name} is malformed; noth
 const malformedNext=()=>assert.rejects(command("next"),MALFORMED("Target car"));
 // A saved change whose write was never confirmed holds for the GM.
 const HELD=what=>new RegExp(`${what}\\S* already shows this hit's damage, but its write was never confirmed`);
+// A real planned armor record for the queue head, its armor write refused
+// once; tamper changes exactly one thing in a copy of it.
+async function realArmor(b) {
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&Object.keys(update).some(path=>path.startsWith("system.armor."))){armed=false;throw new Error("socket lost");}return original(update);};
+  try{await assert.rejects(command("next"),/socket lost/);}finally{b.update=original;}
+  const id=Object.keys(saved.hitProgress).find(id=>id.endsWith("|armor"));return {id,entry:structuredClone(saved.hitProgress[id])};
+}
+const tamper=({id,entry},change=()=>{},status=entry.status)=>{const copy=structuredClone(entry);change(copy.marker);copy.status=status;saved.hitProgress[id]=copy;};
 // A saved encounter's progress records and their ids.
 const entries=value=>Object.values(value?.hitProgress??{}),ids=value=>Object.keys(value?.hitProgress??{});
 // Runs action once, after the first encounter save matching cond lands.
@@ -95,18 +104,6 @@ test("a turret hit whose control check throws after the damage saved applies the
   assert.match(await command("next"),/3 damage to top was already recorded; armor absorbed 3; 0 penetrated/);
   assert.equal(b.system.armor.top.value,17,"the turret armor is not damaged a second time");
   assert.equal(weapon.system.durability.value,3);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
-});
-
-test("turret weapon damage saved before a failure is not repeated, and a missed item write is completed on retry",async()=>{
-  const {b,weapon}=await setup({turret:true});
-  b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
-  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
-  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;throw new Error("item write failed");}return original(type,updates);};
-  await assert.rejects(command("next"),/item write failed/);
-  assert.equal(b.system.armor.top.value,0);assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
-  await command("next");
-  // 4 damage: 2 to armor, 2 penetrate to the 3-DP turret weapon, once.
-  assert.equal(b.system.armor.top.value,0);assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
 });
 
 test("a cancelled damage write is not treated as applied and is written on retry",async()=>{
@@ -239,17 +236,6 @@ test("a penetrating turret hit whose control check throws does not damage the tu
   assert.equal(weapon.system.durability.value,1);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
 });
 
-test("a turret hit on bare armor is planned in the encounter before any write and damages the weapon once",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=0;queue(turretHit(b));
-  const original=b.updateEmbeddedDocuments.bind(b);let armed=true,planned;
-  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;planned=structuredClone(saved.hitProgress);throw new Error("item write failed");}return original(type,updates);};
-  await assert.rejects(command("next"),/item write failed/);
-  // The armor write is recorded as confirmed before the item write.
-  assert.equal(Object.values(planned)[0].status,"applied");assert.equal(weapon.system.durability.value,3);
-  await command("next");
-  assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,0);
-});
-
 test("a destroyed tire's loss events are recorded with the hit and replayed on retry without changing HC again",async()=>{
   const {b}=await setup();b.system.tires[0].value=3;queue(tireHit(b));failControlOnce(b);
   await assert.rejects(command("next"),/control hook failed/);
@@ -298,30 +284,6 @@ test("wheelguard armor saved without its marker counts as applied, so it is not 
   assert.equal(guard.system.guardArmor.value,2);assert.equal(marker(guard),undefined);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,0);
 });
 
-test("a turret weapon a hook drops to 0 DP is not restored on retry; the hit stops for GM review",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const original=b.updateEmbeddedDocuments.bind(b);
-  b.updateEmbeddedDocuments=async(type,updates)=>{await original(type,updates);weapon.system.durability.value=0;};
-  await assert.rejects(command("next"),/Test gun durability is 0, neither its value before this hit \(3\) nor after it \(1\)/);
-  b.updateEmbeddedDocuments=original;
-  await assert.rejects(command("next"),/Test gun durability is 0, neither/);
-  assert.equal(weapon.system.durability.value,0,"the destroyed weapon is kept");assert.equal(b.system.armor.top.value,0);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);
-});
-
-test("a partly saved rocket pod update holds for the GM, then writes its damage once after it is restored",async()=>{
-  const {b,weapon}=await setup({turret:true});Object.assign(weapon.system,{rocketPod:true,rockets:10});
-  b.system.armor.top.value=1;queue(turretHit(b));
-  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
-  b.updateEmbeddedDocuments=async(type,updates)=>original(type,armed?(armed=false,updates.map(({"system.rockets":dropped,...rest})=>rest)):updates);
-  await assert.rejects(command("next"),/turret weapon damage not recorded \(Test gun rockets still 10, expected 6\)/);
-  assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.rockets,10);
-  await assert.rejects(command("next"),HELD("Test gun"));
-  weapon.system.durability.value=3;
-  await command("next");
-  // 2 DP lost, so 4 rockets lost, once.
-  assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.rockets,6);assert.equal(saved.pending.length,0);
-});
-
 test("a null marker or one naming another component or a non-turret item is malformed",async()=>{
   const {b,lamp,weapon}=await setup({light:true,turret:true});queue(lightHit(b,lamp));
   lamp.flags={[FLAG]:{componentHit:null}};
@@ -330,12 +292,7 @@ test("a null marker or one naming another component or a non-turret item is malf
   await assert.rejects(command("next"),/progress marker on Armored vehicle spotlight is malformed/);
   assert.equal(lamp.system.durability.value,5);
   lamp.flags={};await command("next");
-  const record=item=>({id:item.id,from:{durability:1},to:{durability:0}});
-  queue(turretHit(b));
-  seed(b,`${saved.id}:1`,"armor",{side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},items:[record(lamp)],fire:null});
-  await malformedNext();
-  seed(b,`${saved.id}:1`,"armor",{side:"front",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},items:[record(weapon)],fire:null});
-  await malformedNext();
+  queue(turretHit(b));const real=await realArmor(b);
   assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
 });
 
@@ -356,7 +313,6 @@ test("turret armor saved with only one of plastic and metal holds for the GM, th
   b.system.armor.top.value=20;
   assert.match(await command("next"),/6 damage to top was already recorded/);
   assert.deepEqual([b.system.armor.top.value,b.system.armor.top.metal],[16,1]);
-  assert.deepEqual(recorded.items.map(record=>weapon.id===record.id?weapon.system.durability.value:null),recorded.items.map(record=>record.to.durability));
   assert.equal(saved.pending.length,0);
 });
 
@@ -376,12 +332,6 @@ test("a wheelguard saved with only one armor field holds for the GM, then comple
   assert.deepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
   assert.equal(guard.system.durability.value,recorded.to.plastic+recorded.to.metal>0?1:0);
   assert.equal(b.system.tires[0].value,9-recorded.amount);assert.equal(saved.pending.length,0);
-});
-
-test("a turret weapon removed during its damage write fails with the unconfirmed-write error",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  b.updateEmbeddedDocuments=async()=>{await b.deleteEmbeddedDocuments("Item",[weapon.id]);};
-  await assert.rejects(command("next"),/turret weapon damage not recorded \(weapon .* is no longer installed\); the hit stays pending/);
 });
 
 // Drops the given fields from the first update that sets the first of them, keeping the marker.
@@ -438,10 +388,8 @@ function assertRecorded(payloads,marked,paths) {
 }
 
 test("every field of each component damage write is recorded in its marker",async()=>{
-  const {b,lamp,weapon}=await setup({light:true,turret:true});
-  Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=1;b.system.tires[0].value=3;
-  const actorWrites=capture(b),lampWrites=capture(lamp),itemWrites=[];
-  const embedded=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async(type,updates)=>{itemWrites.push(...updates);return embedded(type,updates);};
+  const {b,lamp}=await setup({light:true,turret:true});b.system.tires[0].value=3;
+  const actorWrites=capture(b),lampWrites=capture(lamp);
   queue(lightHit(b,lamp));await command("next");
   assertCovered(lampWrites,marker(lamp),{"system.durability.value":"durability"});
   queue(tireHit(b));await command("next");
@@ -449,11 +397,7 @@ test("every field of each component damage write is recorded in its marker",asyn
   assert.ok(Object.hasOwn(markerOf(b,"tire").to,"handling"),"a lost wheel's handling is recorded");
   actorWrites.length=0;
   queue({...turretHit(b),fireModifier:1,burnDuration:1});await command("next");
-  const turret=markerOf(b,"armor");
-  assertRecorded(actorWrites,turret,{"system.armor.top.value":"plastic","system.armor.top.metal":"metal","system.turnState.fireEffects":"fire"});
-  const paths={"system.durability.value":"durability","system.rockets":"rockets"};
-  assert.ok(itemWrites.length>0);
-  for(const update of itemWrites){const record=turret.items.find(entry=>entry.id===update._id);assert.ok(record);for(const path of Object.keys(update).filter(path=>path!=="_id"))assert.ok(Object.hasOwn(record.to,paths[path]),`${path} is recorded`);}
+  assertRecorded(actorWrites,markerOf(b,"armor"),{"system.armor.top.value":"plastic","system.armor.top.metal":"metal","system.turnState.fireEffects":"fire"});
 });
 
 test("every field of a wheelguard damage write is recorded in its marker",async()=>{
@@ -508,15 +452,6 @@ test("a light marker that would raise DP and a tire marker with mistyped flags a
   await malformedNext();assert.equal(b.system.tires[0].value,9);
 });
 
-test("a retry after a damaged turret weapon was removed says so instead of calling the marker malformed",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const original=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async()=>{await b.deleteEmbeddedDocuments("Item",[weapon.id]);};
-  await assert.rejects(command("next"),/no longer installed/);
-  b.updateEmbeddedDocuments=original;
-  await assert.rejects(command("next"),/a turret weapon this hit damaged \(.*\) is no longer installed; nothing more was applied/);
-  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
-});
-
 test("a bare-armor fire hit whose marker is stripped counts its saved fire effect and adds no second copy",async()=>{
   const {b}=await setup({turret:true});b.system.armor.top.value=0;queue(fireHit(b));
   stripMarker(b,update=>"system.armor.top.value" in update);failControlOnce(b);
@@ -532,7 +467,7 @@ test("a plan none of whose writes saved is recomputed once the vehicle changed, 
   await assert.rejects(command("next"),/top armor damage not recorded/);
   const stale=markerOf(b,"armor");weapon.system.durability.value=2;
   await command("next");
-  assert.ok(stale.items.every(item=>item.from.durability===3),"the stale plan was made against the old weapon");
+  assert.equal(stale.inputs.near[0].value,3,"the stale plan was made against the old weapon");
   assert.equal(b.system.armor.top.value,0);assert.equal(b.system.turnState.fireEffects.length,1);
   assert.ok(weapon.system.durability.value<2,"the weapon as it now is takes the hit");assert.equal(saved.pending.length,0);
 });
@@ -546,17 +481,6 @@ test("a fire effect a hook changes while keeping this hit's id is a conflict, no
   assert.equal(b.system.turnState.fireEffects.length,1);assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,1);
 });
 
-test("a turret weapon a hook changes during the retry's armor write is not overwritten",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  dropFields(b,["system.armor.top.value"]);
-  await assert.rejects(command("next"),/top armor damage not recorded/);
-  assert.equal(weapon.system.durability.value,3);
-  const original=b.update.bind(b);
-  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)weapon.system.durability.value=0;return result;};
-  await assert.rejects(command("next"),/Test gun durability is 0, neither its value before this hit \(3\) nor after it \(1\)/);
-  assert.equal(weapon.system.durability.value,0,"the hook's value is kept");assert.equal(b.system.armor.top.value,0);
-});
-
 test("markers that would raise a value or clear a loss flag are malformed",async()=>{
   const {b,weapon}=await setup({turret:true});queue(tireHit(b));
   const fields={durability:9,wheelLost:false,missing:false,handlingClass:3},events={classChange:0,handlingLost:false,forcedCrash:false,hazards:[]};
@@ -566,10 +490,8 @@ test("markers that would raise a value or clear a loss flag are malformed",async
   seed(b,`${saved.id}:0`,"tire",{tire:0,tires:"",from:{...fields,wheelLost:true},to:{...fields,durability:6},amount:3,summary:"",events});seedTarget(b,`${saved.id}:0`);
   await malformedNext();assert.equal(b.system.tires[0].value,9);
   saved.pending.length=0;queue(turretHit(b));
-  const turret=(items,armor={plastic:17,metal:0})=>({side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:armor,items,fire:null});
-  seed(b,`${saved.id}:0`,"armor",turret([],{plastic:25,metal:0}));
-  await malformedNext();
-  seed(b,`${saved.id}:0`,"armor",turret([{id:weapon.id,from:{durability:1},to:{durability:3}}]));
+  b.flags={};const real=await realArmor(b);
+  tamper(real,m=>{m.to={plastic:25,metal:0};});
   await malformedNext();
   assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
 });
@@ -592,24 +514,6 @@ test("two identical hits on the same light are both applied; a retry of the seco
   assert.equal(lamp.system.durability.value,0,"both hits applied: 5, then 2, then 0");assert.equal(saved.pending.length,1);assert.equal(saved.resolvedHits,1);
   assert.match(await command("next"),/damage was already recorded \(DP 0\)/);
   assert.equal(lamp.system.durability.value,0);assert.equal(saved.pending.length,0);assert.equal(saved.resolvedHits,2);
-});
-
-test("a turret weapon a hook changes during the first armor write is not overwritten",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const original=b.update.bind(b);
-  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)weapon.system.durability.value=0;return result;};
-  await assert.rejects(command("next"),/Test gun durability is 0, neither its value before this hit \(3\) nor after it \(1\)/);
-  assert.equal(weapon.system.durability.value,0,"the hook's value is kept");assert.equal(saved.pending.length,1);
-});
-
-test("a turret weapon removed during the retry's armor write stops with the no-longer-installed error",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  dropFields(b,["system.armor.top.value"]);
-  await assert.rejects(command("next"),/top armor damage not recorded/);
-  const original=b.update.bind(b);
-  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)await b.deleteEmbeddedDocuments("Item",[weapon.id]);return result;};
-  await assert.rejects(command("next"),/a turret weapon this hit damaged \(.*\) is no longer installed; nothing more was applied/);
-  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
 });
 
 test("a tire loss that sets handling to -6 from below -6 is retried from its own marker",async()=>{
@@ -721,7 +625,8 @@ test("a keyed armor hit whose crew injury failed resumes the injury from the rec
 test("crew injuries interrupted after they started are not repeated; the hit holds until the GM discards it",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));
   const update=p.update.bind(p);let armed=true;
-  p.update=async changes=>{const result=await update(changes);if(armed){armed=false;throw new Error("socket lost");}return result;};
+  // It saves, then a hook changes the person and the write throws.
+  p.update=async changes=>{const result=await update(changes);if(armed){armed=false;p.system.health.value-=1;throw new Error("socket lost");}return result;};
   await assert.rejects(command("next"),/socket lost/);
   p.update=update;
   const health=p.system.health.value,armor=structuredClone(b.system.armor),held=/Target car: the crew injuries from this hit were interrupted and are not repeated\. Apply what is missing by hand, then discard the hit/;
@@ -729,6 +634,14 @@ test("crew injuries interrupted after they started are not repeated; the hit hol
   assert.equal(p.system.health.value,health);assert.deepEqual(b.system.armor,armor);assert.equal(saved.pending.length,1);
   assert.match(await execute({action:"discardPendingHit",payload:{key:`${saved.id}:0`}},gm),/Discarded hit/);
   assert.equal(saved.pending.length,0);assert.equal(p.system.health.value,health);assert.deepEqual(b.system.armor,armor);
+});
+
+test("an injury write that saves but throws is read back and confirmed",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed){armed=false;throw new Error("socket lost");}return result;};
+  assert.match(await command("next"),/Driver: 0 body armor absorbed; -2 DP, dead/);
+  assert.equal(p.system.health.value,-2);assert.equal(saved.pending.length,0);
 });
 
 test("crew injuries that failed before anything changed run on retry",async()=>{
@@ -740,6 +653,21 @@ test("crew injuries that failed before anything changed run on retry",async()=>{
   const armor=structuredClone(b.system.armor);
   await command("next");
   assert.ok(p.system.health.value<health,"the injuries apply once");assert.deepEqual(b.system.armor,armor);assert.equal(saved.pending.length,0);
+});
+
+// Codex r5006329846: a cancelled injury update is not marked done.
+test("a crew injury update cancelled without saving is retried, not skipped (with the hazard failing once)",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const person=p.update.bind(p),car=b.update.bind(b);let cancel=true,fail=true;
+  p.update=async changes=>{if(cancel&&"system.health.value" in changes){cancel=false;return p;}return person(changes);};
+  b.update=async changes=>{if(fail&&"system.handling" in changes){fail=false;throw new Error("hazard lost");}return car(changes);};
+  const health=p.system.health.value;
+  await assert.rejects(command("next"),/the injury was not saved/);
+  assert.equal(p.system.health.value,health);assert.ok(!stepsSaved(b).some(step=>step.endsWith(":injuries")));
+  // The retry applies the recorded 5-point injury (3 to -2 DP); the bug left
+  // the driver at 3 after the hazard, which this fixture fails once, threw.
+  assert.match(await command("next"),/Driver: 0 body armor absorbed; -2 DP, dead/);
+  assert.equal(p.system.health.value,health-5);assert.equal(saved.pending.length,0);
 });
 
 test("a keyed armor hit whose hazard ran repeats neither it nor its damage when the queue save fails",async()=>{
@@ -861,33 +789,6 @@ test("a keyed penetrating hit on a body-mounted weapon is not treated as a turre
   assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3,"the front weapon takes its share");
 });
 
-// Another write changes the turret weapon before or while its item write is issued.
-const ISSUED=value=>entries(value).some(entry=>entry.steps?.includes("start:items"));
-for(const [label,when,change,error,retry=error] of [
-  ["lowered to this hit's result before its issue","armor",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
-  ["lowered to this hit's result while its issue saves","issue",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
-  ["damaged to another value while its issue saves","issue",weapon=>{weapon.system.durability.value=2;},/Test gun durability is 2, neither its value before this hit \(3\) nor after it \(1\); nothing more was applied/],
-  ["remounted while its issue saves","issue",weapon=>{weapon.system.mount="front";},/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/,MALFORMED("Target car")]
-])test(`a turret weapon ${label} is kept, and the retry does not take the change as this hit's`,async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  let armed=true;const fire=()=>{if(armed){armed=false;change(weapon);}};
-  if(when==="armor"){const original=b.update.bind(b);b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)fire();return result;};}
-  else{const set=game.settings.set;game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(ISSUED(value))fire();return result;};}
-  await assert.rejects(command("next"),error);const kept=structuredClone(weapon.system);
-  assert.ok(!ISSUED(saved),"no issue mark stands for a write never sent");
-  await assert.rejects(command("next"),retry);
-  assert.deepEqual(weapon.system,kept);assert.equal(saved.pending.length,1);
-});
-
-for(const [label,change,durability] of [["a repair",weapon=>{weapon.system.durability.value=3;},3],["a remount",weapon=>{weapon.system.mount="front";},1]])test(`a done item step is neither repeated nor rechecked after ${label}`,async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const set=game.settings.set;let armed=true;
-  game.settings.set=async(scope,key,value)=>{if(armed&&entries(value).some(entry=>entry.part==="armor"&&entry.status==="written")){armed=false;throw new Error("settings unavailable");}return set(scope,key,value);};
-  await assert.rejects(command("next"),/settings unavailable/);
-  assert.equal(weapon.system.durability.value,1);change(weapon);
-  await command("next");assert.equal(weapon.system.durability.value,durability);assert.equal(saved.pending.length,0);
-});
-
 for(const [label,change] of [["remounted",weapon=>{weapon.system.mount="front";}],["given a rocket pod",weapon=>{weapon.system.rocketPod=true;}]])test(`a turret weapon ${label} while the armor plan saves withdraws the plan before any armor write`,async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const top=structuredClone(b.system.armor.top);
   afterSave(value=>entries(value).some(entry=>entry?.part==="armor"),()=>change(weapon));
@@ -915,13 +816,6 @@ test("a record another client saved equal to ours after our write failed is not 
   assert.equal(b.system.armor.top.value,20);
 });
 
-for(const [label,side,far] of [["another face","rear",null],["a far face not opposite the hit","front","left"]])test(`a body armor record naming ${label} is malformed`,async()=>{
-  const {b}=await setup();queue(frontHit(b,6));
-  const face=side=>({plastic:b.system.armor[side].value,metal:b.system.armor[side].metal??0});
-  seed(b,`${saved.id}:0`,"armor",{side,amount:6,absorbed:6,remaining:0,from:face(side),to:face(side),items:[],fire:null,far:far&&{side:far,from:face(far),to:face(far)},crew:[]});
-  await malformedNext();
-});
-
 test("the GM discards a queue head held by a malformed record; the queue goes on and nothing of it is applied",async()=>{
   const {b,weapon}=await setup({turret:true});queue(turretHit(b));queue(tireHit(b));
   const key=`${saved.id}:0`;seed(b,key,"armor",{side:"top",amount:3,items:"x"});
@@ -939,8 +833,7 @@ test("the GM discards a queue head held by a malformed record; the queue goes on
 const top={side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},fire:null};
 for(const [cause,stop] of [
   ["a malformed record",async({b},key)=>{queue(turretHit(b));seed(b,key,"armor",{...top,items:"x"});}],
-  ["a turret record naming a weapon no longer in the turret",async({b,weapon},key)=>{queue(turretHit(b));seed(b,key,"armor",{...top,items:[{id:weapon.id,mount:"turret",from:{durability:3},to:{durability:1}}]});weapon.system.mount="front";}],
-  ["armor at neither its value before nor after the hit",async({b},key)=>{queue(turretHit(b));seed(b,key,"armor",{...top,items:[]});b.system.armor.top.value=15;}],
+  ["armor at neither its value before nor after the hit",async({b})=>{queue(turretHit(b));tamper(await realArmor(b));b.system.armor.top.value=15;}],
   ["interrupted crew injuries",async({b},key)=>{queue(frontHit(b,25));seedRaw(b,key,"steps",{actor:b.uuid,key,part:"steps",steps:["start:injuries"]});}],
 ])test(`a queued hit stopped by ${cause} leaves the one note, and the GM can discard it`,async()=>{
   const run=await setup({turret:true}),key=`${saved.id}:0`;await stop(run,key);
@@ -959,22 +852,6 @@ test("a change made while a keyed hit's damage is prepared stops it before any p
   await command("next");assert.ok(b.system.armor.front.value<front);assert.equal(saved.pending.length,0);
 });
 
-test("a body-mounted weapon remounted after the plan saves is not damaged as struck",async()=>{
-  const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");b.system.armor.front.value=1;queue(frontHit(b,6));
-  const original=b.update.bind(b);let armed=true;
-  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;weapon.system.mount="rear";}return result;};
-  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
-  assert.equal(weapon.system.durability.value,3);
-});
-
-test("a door that closes while a keyed hit's door roll is made stops the hit before any plan",async()=>{
-  const {b}=await setup();b.system.doors={front:true};queue(frontHit(b,6));const Base=Roll;let armed=true;
-  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed){armed=false;b.system.doors.front=false;}return result;}};
-  try{await assert.rejects(command("next"),/changed while this hit's damage was being prepared; nothing was applied/);}finally{globalThis.Roll=Base;}
-  assert.equal(b.system.armor.front.value,20);assert.equal(Object.keys(saved.hitProgress??{}).length,0);
-  await command("next");assert.equal(b.system.armor.front.value,14,"the retry reads the closed door");assert.equal(saved.pending.length,0);
-});
-
 test("a hook that edits the control update in place cannot make it read back as saved",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   const original=b.update.bind(b);let armed=true;
@@ -990,34 +867,6 @@ test("a steps record without this hit's armor record is malformed, so applied da
     seedRaw(b,key,"steps",{actor:b.uuid,key,part:"steps",steps});
     await malformedNext();assert.deepEqual(b.system.armor,armor);assert.equal(saved.pending.length,1);
   }
-});
-
-test("a door that closes while a keyed hit's plan saves withdraws the plan; the retry reads the closed door",async()=>{
-  const {b}=await setup();b.system.doors={front:true};queue(frontHit(b,6));
-  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{b.system.doors.front=false;});
-  await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
-  assert.equal(b.system.armor.front.value,20);assert.deepEqual(openRecords(b),[]);
-  await command("next");assert.equal(b.system.armor.front.value,14);assert.equal(saved.pending.length,0);
-});
-
-// A hook that edits the outgoing fire effect in place.
-function editFireInPlace(actor) {
-  const original=actor.update.bind(actor);let armed=true;
-  actor.update=async update=>{const effects=update["system.turnState.fireEffects"];if(armed&&effects){armed=false;effects.at(-1).modifier=5;}return original(update);};
-}
-for(const retry of [false,true])test(`a fire effect a hook edits in place on the ${retry?"retry's":"first"} write does not change what is expected`,async()=>{
-  const {b}=await setup({turret:true});queue(fireHit(b));
-  if(retry){dropField(b,"system.turnState.fireEffects");await assert.rejects(command("next"));assert.deepEqual(fireOf(b,`${saved.id}:0`),[]);b.system.armor.top.value=20;}
-  editFireInPlace(b);
-  await assert.rejects(command("next"),/the fire effect saved for this hit differs from the one recorded \(modifier 1,/);
-  assert.equal(markerOf(b,"armor").fire.modifier,1);assert.equal(saved.pending.length,1);
-});
-
-for(const [label,change] of [["a total other than the queued hit's",{amount:99,absorbed:20,remaining:79}],["absorbed and penetrated not adding up to its total",{amount:3,absorbed:3,remaining:2}]])test(`an armor record with ${label} is malformed`,async()=>{
-  const {p,b}=await setup();queue(frontHit(b,3));const health=p.system.health.value;
-  seed(b,`${saved.id}:0`,"armor",{side:"front",...change,from:{plastic:20,metal:0},to:{plastic:0,metal:0},items:[],fire:null,far:null,crew:[{id:p.id,received:2,kit:null,vest:null}]});
-  await malformedNext();
-  assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,health);
 });
 
 test("an upgrade with a malformed hit count saves no cutoff until the count is repaired, so the head still waits",async()=>{
@@ -1483,24 +1332,6 @@ test("a refused plan whose withdrawal and hold both fail stops for the GM when i
   assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,1);
 });
 
-test("a refused item write whose issue mark cannot be withdrawn holds the hit for the GM",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const restore=refuseAfter(ISSUED,()=>{weapon.system.durability.value=1;},1);
-  await assert.rejects(command("next"),/Test gun was changed by another write.*could not be withdrawn \(.*\), so the hit is held for the GM/);restore();
-  assert.ok(ISSUED(saved),"the issue mark is still saved");assert.ok(conflictNote());
-  await assert.rejects(command("next"),/undo any part of the hit already applied, then acknowledge this note/);
-  assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
-});
-
-test("a refused item write whose issue withdrawal and hold both fail stops for the GM, never taking the change as this hit's",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const restore=refuseAfter(ISSUED,()=>{weapon.system.durability.value=1;},2);
-  await assert.rejects(command("next"),/nor the hit held/);restore();
-  assert.ok(ISSUED(saved));
-  await assert.rejects(command("next"),HELD("Test gun"));
-  assert.equal(weapon.system.durability.value,1);assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
-});
-
 test("an empty steps record without an armor record is malformed",async()=>{
   const {b}=await setup();queue(frontHit(b,6));
   seedRaw(b,`${saved.id}:0`,"steps",{actor:b.uuid,key:`${saved.id}:0`,part:"steps",steps:[]});
@@ -1563,18 +1394,6 @@ test("a recorded crew member removed before the injuries run stops the hit, neve
   assert.ok(saved.reconcile.some(note=>note.id===`stop:${saved.id}:0`),"the GM can discard it");
 });
 
-test("a bare-armor hit whose applied and written marks each fail once damages its weapon once",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=0;queue(turretHit(b));
-  failRecordSave("applied");
-  await assert.rejects(command("next"),/damage applied\) was not saved/);
-  assert.equal(weapon.system.durability.value,3);
-  failRecordSave("written");
-  await assert.rejects(command("next"),/damage written\) was not saved/);
-  const damaged=weapon.system.durability.value;assert.ok(damaged<3);
-  await command("next");
-  assert.equal(weapon.system.durability.value,damaged,"the weapon is damaged once");assert.equal(saved.pending.length,0);
-});
-
 for(const change of ["remounted","made a rocket pod"])test(`an untouched plan is recomputed when its weapon is ${change} between attempts, not called malformed`,async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   const original=b.update.bind(b);let armed=true;
@@ -1596,7 +1415,7 @@ for(const [label,progress] of [["a null progress container",()=>null],["an incom
 
 test("an incomplete conflict entry beside a written armor record never clears it, so the damage is not applied again",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
-  seed(b,key,"armor",{side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},items:[],fire:null},"written");
+  tamper(await realArmor(b),()=>{},"written");
   b.system.armor.top.value=17;
   for(const conflict of [{actor:b.uuid,key,part:"conflict"},{actor:b.uuid,key,part:"conflict",status:"planned",marker:{key}},{actor:b.uuid,key,part:"conflict",status:"written",marker:{key:"other"}}]) {
     saved.hitProgress[recordId(b,key,"conflict")]=conflict;
@@ -1658,10 +1477,10 @@ for(const when of ["while the plan saves","between attempts"])test(`a crew membe
     b.update=async update=>{if(armed&&"system.armor.front.value" in update){armed=false;throw new Error("socket lost");}return original(update);};
     await assert.rejects(command("next"),/socket lost/);gear();
   }
-  assert.equal(b.system.armor.front.value,20);const stale=markerOf(b,"armor").seen;
+  assert.equal(b.system.armor.front.value,20);const stale=markerOf(b,"armor").inputs;
   await command("next");
   assert.equal(b.system.armor.front.value,0);assert.equal(saved.pending.length,0);
-  assert.notEqual(markerOf(b,"armor").seen,stale,"the hit was planned again against the changed gear");
+  assert.notDeepEqual(markerOf(b,"armor").inputs,stale,"the hit was planned again against the changed gear");
 });
 
 test("an outstanding tire write stops when another wheel was lost since its loss events were computed",async()=>{
@@ -1767,15 +1586,6 @@ test("an unkeyed tire hit whose paired tires are swapped during the write report
 });
 
 // #164 agent-review on 7153071.
-test("a fire effect saved without its hit id is held for the GM, never added a second time",async()=>{
-  const {b}=await setup({turret:true});b.system.armor.top.value=0;queue(fireHit(b));
-  const original=b.update.bind(b);let armed=true;
-  b.update=async update=>{if(armed&&"system.turnState.fireEffects" in update){armed=false;update={...update,"system.turnState.fireEffects":update["system.turnState.fireEffects"].map(({hit:_,...rest})=>rest)};}return original(update);};
-  await assert.rejects(command("next"),/fire effect not recorded/);
-  await assert.rejects(command("next"),HELD("Target car: the fire effects"));
-  assert.equal(b.system.turnState.fireEffects.length,1);assert.equal(saved.pending.length,1);
-});
-
 test("an acknowledgment is consumed by the release, so a later hold on the same hit stays held",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   let restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
@@ -1786,39 +1596,6 @@ test("an acknowledgment is consumed by the release, so a later hold on the same 
   saved.reconcile=[];
   await assert.rejects(command("next"),/is held because a refused write's mark could not be withdrawn/);
   assert.equal(b.system.armor.top.value,16);assert.equal(saved.pending.length,1);assert.ok(conflictNote());
-});
-
-for(const [label,hit,record] of [
-  ["near-face armor reduced past its absorbed damage",turretHit,{...top,to:{plastic:0,metal:0},items:[]}],
-  ["far-face armor reduced past the damage that penetrated",b=>frontHit(b,6),{side:"front",amount:6,absorbed:3,remaining:3,from:{plastic:3,metal:0},to:{plastic:0,metal:0},items:[],fire:null,crew:[],far:{side:"rear",from:{plastic:20,metal:0},to:{plastic:0,metal:0}}}],
-])test(`an armor record with ${label} is malformed though its totals match`,async()=>{
-  const {b}=await setup({turret:true});b.system.armor.front.value=3;b.system.armor.rear.value=20;queue(hit(b));seed(b,`${saved.id}:0`,"armor",record);
-  await malformedNext();
-  assert.equal(b.system.armor.top.value,20);assert.equal(b.system.armor.rear.value,20);assert.equal(b.system.armor.front.value,3);
-});
-
-test("an armor record whose far face loses no more than penetrated is not malformed",async()=>{
-  const {b}=await setup();b.system.armor.front.value=3;b.system.armor.rear.value=20;queue(frontHit(b,6));
-  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:3,remaining:3,from:{plastic:3,metal:0},to:{plastic:0,metal:0},items:[],fire:null,crew:[],far:{side:"rear",from:{plastic:20,metal:0},to:{plastic:17,metal:0}}});
-  await command("next");
-  assert.equal(b.system.armor.front.value,0);assert.equal(b.system.armor.rear.value,17);assert.equal(saved.pending.length,0);
-});
-
-const weaponHit=(b,weapon)=>({...top,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,mount:"turret",from:{durability:3},to:{durability:1}}]});
-test("a planned armor record with item steps is malformed, so the item damage is never skipped",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const key=`${saved.id}:0`;
-  seed(b,key,"armor",weaponHit(b,weapon));
-  saved.hitProgress[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items","done:items"]};
-  await malformedNext();
-  assert.equal(b.system.armor.top.value,1);assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
-});
-
-test("an applied armor record whose item write is done settles without writing again",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=0;weapon.system.durability.value=1;queue(turretHit(b));const key=`${saved.id}:0`;
-  seed(b,key,"armor",weaponHit(b,weapon),"applied");
-  saved.hitProgress[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items","done:items"]};
-  await command("next");
-  assert.equal(b.system.armor.top.value,0);assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
 });
 
 test("a queue save that fails after a hit settles leaves the stop note while the hit is still at the head",async()=>{
@@ -1833,27 +1610,6 @@ test("a queue save that fails after a hit settles leaves the stop note while the
 
 // #164 pre-review round 10.
 const lookupOf=(b,result)=>{const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>uuid===b.uuid?result():lookup(uuid);return ()=>{globalThis.fromUuid=lookup;};};
-test("an armor record whose weapon loses durability though nothing penetrated is malformed",async()=>{
-  const {b,weapon}=await setup({turret:true});queue(turretHit(b));
-  seed(b,`${saved.id}:0`,"armor",{...top,items:[{id:weapon.id,mount:"turret",from:{durability:3},to:{durability:0}}]});
-  await malformedNext();
-  assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
-});
-
-for(const [label,hit,door] of [["a closed door",b=>frontHit(b,6),undefined],["a collision",b=>({...frontHit(b,6),collision:true}),2]])test(`an armor record letting ${label} bypass intact armor is malformed`,async()=>{
-  const {b}=await setup();queue(hit(b));
-  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,...(door?{door}:{})});
-  await malformedNext();
-  assert.equal(saved.pending.length,1);
-});
-
-test("an armor record whose open door's roll let the hit bypass the armor resumes",async()=>{
-  const {b}=await setup();b.system.doors={front:true};queue(frontHit(b,6));
-  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,door:2});
-  await command("next");
-  assert.equal(b.system.armor.front.value,20);assert.equal(saved.pending.length,0);
-});
-
 test("a held hit whose target is gone stays held until the GM discards it",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
   const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
@@ -1875,12 +1631,14 @@ test("a legacy hold whose target is gone stays held until the GM discards it",as
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });
 
-test("a target lookup that fails leaves the stop note, and the GM can still discard the hit",async()=>{
-  const {b}=await setup({turret:true});queue({...turretHit(b),actorUuid:"Actor.malformed"});const key=`${saved.id}:0`;
-  const back=lookupOf({uuid:"Actor.malformed"},()=>{throw new Error("lookup failed");});
+test("a participant lookup that fails leaves the stop note, and the GM can still acknowledge and discard the hit",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  assert.ok(saved.participants.includes(b.uuid));
+  const back=lookupOf(b,()=>{throw new Error("lookup failed");});
   try{
-    await assert.rejects(command("next"),/lookup failed/);
+    await assert.rejects(command("next"),/cannot be read \(lookup failed\)/);
     assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`));
+    await execute({action:"acknowledgeReconciliation",payload:{}},gm);
     assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit .* on a removed actor/);
   }finally{back();}
   assert.equal(saved.pending.length,0);
@@ -1901,20 +1659,6 @@ test("a vehicle removed while its hit's injuries are outstanding stops for the G
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });
 
-test("an armor record without its snapshot digest still needs the door it recorded",async()=>{
-  const {b}=await setup();queue(frontHit(b,6));
-  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,door:2});
-  await malformedNext();
-  assert.equal(saved.pending.length,1);
-});
-
-test("a weapon record carrying impact damage is malformed",async()=>{
-  const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");queue(frontHit(b,3));
-  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},items:[{id:weapon.id,mount:weapon.system.mount,from:{durability:3,impactDamage:0},to:{durability:0,impactDamage:0}}],fire:null,crew:[],far:null});
-  await malformedNext();
-  assert.equal(weapon.system.durability.value,3);
-});
-
 test("a replayed acknowledgment of an earlier hold does not release a later one",async t=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   const randomID=foundry.utils.randomID;let n=0;foundry.utils.randomID=()=>`id${n++}`;t.after(()=>{foundry.utils.randomID=randomID;});
@@ -1930,11 +1674,70 @@ test("a replayed acknowledgment of an earlier hold does not release a later one"
   assert.equal(b.system.armor.top.value,16);assert.equal(saved.pending.length,1);
 });
 
-test("a rocket pod record losing rockets without losing durability is malformed",async()=>{
-  const {b,weapon}=await setup({turret:true});weapon.system.rocketPod=true;weapon.system.rockets=6;b.system.armor.top.value=1;queue(turretHit(b));
-  seed(b,`${saved.id}:0`,"armor",{...top,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,mount:"turret",from:{durability:3,rockets:6},to:{durability:3,rockets:0}}]});
+
+// #164 agent-review on 8075c7d: a record is exactly the plan its inputs and
+// rolls give, so any one change to a real record is malformed.
+const box=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Box",type:"component",system:{kind:"box",location:"equipment",weight:0,cost:0,spaces:0,durability:{value:3,max:3}}}]);return b.items.at(-1);};
+for(const [label,prepare,change] of [
+  ["near-face armor reduced past its absorbed damage",({b})=>queue(turretHit(b)),m=>{m.to={plastic:0,metal:0};}],
+  ["a far face damaged by penetration the interior spent",({b})=>queue(frontHit(b,25)),m=>{m.far={side:"rear",from:{plastic:20,metal:0},to:{plastic:17,metal:0}};}],
+  ["a total other than the queued hit's",({b})=>queue(turretHit(b)),m=>{m.amount=99;}],
+  ["another face",({b})=>queue(turretHit(b)),m=>{m.side="front";}],
+])test(`a real armor record changed to show ${label} is malformed`,async()=>{
+  const run=await setup({turret:true});run.item=await box(run.b);prepare(run);
+  const record=await realArmor(run.b),before=structuredClone(run.b.system.armor),dp=run.weapon.system.durability.value;
+  tamper(record,m=>change(m,run));
   await malformedNext();
-  assert.equal(weapon.system.rockets,6);
+  assert.deepEqual(run.b.system.armor,before);assert.equal(run.weapon.system.durability.value,dp);assert.equal(saved.pending.length,1);
+  tamper(record);await command("next");assert.equal(saved.pending.length,0,"the real record resumes");
+});
+
+test("a planned armor record whose inputs differ from the vehicle is withdrawn and the hit recomputed",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));const record=await realArmor(b);
+  // A self-consistent plan made against another turn: never applied as saved.
+  tamper(record,m=>{m.inputs.turn+=1;});
+  await command("next");
+  assert.equal(b.system.armor.front.value,14);assert.notEqual(markerOf(b,"armor").inputs.turn,record.entry.marker.inputs.turn+1,"planned again");assert.equal(saved.pending.length,0);
+});
+
+test("a planned armor record with item steps is malformed, so the item damage is never skipped",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const key=`${saved.id}:0`;
+  const record=await realArmor(b);tamper(record);
+  saved.hitProgress[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items","done:items"]};
+  await malformedNext();
+  assert.equal(b.system.armor.top.value,1);assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+});
+
+
+// #164 pre-review round 12.
+for(const during of [false,true])test(`a crew member whose protection changes ${during?"while the injuries' start saves":"before the retry"} is not injured against the new protection`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,armor=()=>{p.system.bodyArmor={value:4,max:4};};
+  if(during)afterSave(value=>entries(value).some(entry=>entry.steps?.includes("start:injuries")),armor);
+  else{const restore=failInjuryOnce(p);await assert.rejects(command("next"),/socket lost/);restore();armor();}
+  await assert.rejects(command("next"),/the protection of a crew member this hit injures changed since it struck/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+
+test("a worn armor write a hook cancels leaves the injury unsaved",async()=>{
+  const {p}=await setup();await p.createEmbeddedDocuments("Item",[{name:"Vest",type:"equipment",system:{kind:"personalArmor",durability:{value:4,max:4}}}]);
+  const vest=p.items.at(-1);p.system.wornArmor=vest.id;p.system.bodyArmor={value:4,max:4};vest.update=async()=>vest;
+  await assert.rejects(command("injurePerson",p,{amount:2}),/Driver: the injury was not saved \(Vest\)/);
+  assert.equal(vest.system.durability.value,4);
+});
+
+test("an acknowledgment of every note leaves a conflict hold held",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  await execute({action:"acknowledgeReconciliation",payload:{}},gm);
+  assert.ok(conflictNote());await assert.rejects(command("next"),/then acknowledge this note, and the hit applies in full/);
+});
+
+test("an upgraded queue head whose target is already gone waits for the GM",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });
 
 // #172 agent-review on 1231728.

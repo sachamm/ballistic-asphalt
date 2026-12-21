@@ -1816,28 +1816,18 @@ Tire, wheelguard, turret and armor hits: before the damage write, the hit saves 
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". Each save carries its own attempt
-id, so another client's record never reads back as this one's. It records
-every field the write sets, before and after (armor, fire effect, each
-struck weapon's DP and rockets; the tire's DP and loss flags, HC and any
-handling change, with its tire-loss events; the wheelguard's armor and DP),
-and each crew injury with its interception
-dice. A total other than the queued hit's, absorbed and penetrated damage
-that do not add up to it, an injury larger than what penetrated, or a face
-other than the hit's (or, for the far face, its opposite), is malformed. One
-check, run on the plan before it saves and on every retry, also recomputes each
-face's change with the armor rules (Classic pp. 41, 48–49): the near face must
-lose exactly what the share of the damage its recorded door (open with its
-roll, or closed; never for a collision; for a planned record, the vehicle's
-door) sends to it takes, with the recorded absorption, and the far face what
-some damage up to the penetrating total takes. Items lose no more DP in all
-than penetrated (an airfoil's impact damage aside, bounded by the faces'
-damage), and a rocket pod 2 rockets per DP. The same check allows
-only the steps a record's status can have: none while planned, only the item
-write while applied, any once written. The fire effect carries the
-hit's key, so a retry finds it by that id and never mistakes an identical
-effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review, as does a missing one when the fire
-effects changed since the plan (one saved without its key, say). A keyed tire hit first saves the struck tire's identity: its corner, its
+id, so another client's record never reads back as this one's. It stores the
+plain inputs the hit reads (the struck and opposite faces, door, items, crew
+gear, turn) and every die rolled for it (door, layer selections,
+location, interception dice). A record is valid only if it equals exactly the
+plan recomputed from those inputs and dice by the same pure function that made
+it (Classic pp. 41, 48–49): each face's armor, the far face, crew injuries,
+and the fire effect with its modifier, expiry and hit key; steps need a written
+record. Item damage is not recorded: it is written, as before, once the armor
+reads back, and the record is marked written only after it, so a failed item
+write leaves the hit held for the GM. The vehicle is read before any roll, and a change made while the
+damage is prepared stops the hit before any plan.
+A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums and DP (but its
 own). Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
@@ -1875,14 +1865,10 @@ an outstanding guard write stops if the guard's armor type changed. Every
 keyed tire write, fresh or retried, reads back all the tires, so another
 wheel's change during it stops the hit before any loss effect. A retried
 report names the tire's current slot; an unkeyed hit whose paired tires were
-swapped during its write names none. The vehicle is read before any roll (such
-as an open door's), and a change made while the damage is prepared stops the
-hit before any plan.
+swapped during its write names none.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component is kept. A record is marked applied once its armor and
-fire writes read back (when item writes follow), and written once every write
-does. A write that throws is read back at once, so one that saved anyway is
+to the same component is kept. A write that throws is read back at once, so one that saved anyway is
 confirmed in the same run. On retry, a change found already saved (even partly)
 whose write was never confirmed stops for the GM, since it may be this hit's or
 another write's: the GM restores the value before the hit and advances again,
@@ -1892,35 +1878,33 @@ withdrawn and the hit recomputed. A hit that changes nothing, such as a turret
 hit on bare armor, is confirmed by its record. Only a GM encounter record's
 written mark ends these checks; an actor flag's never does. While one hit's
 write on an actor is unconfirmed, a new hit on it waits. If another write
-changes the vehicle (armor, fire effects, items and their identities, doors,
-crew, or the people aboard and their protective gear) while the plan saves, or a recorded item is gone, the plan is withdrawn
-before any write and the retry recomputes the hit. If that withdrawal (or an
-item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
+changes the vehicle (armor, items and their identities, doors,
+crew, or the people aboard and their protective gear) while the plan saves, the plan is withdrawn
+before any write and the retry recomputes the hit. If that withdrawal cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
 acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
 acknowledgment; a note lost without one is saved again. The acknowledgment is
 consumed in the save that releases the hold, so it never releases a later
-one; each hold has its own note id. A hold is saved only while its hit is still the queue head of the same
+one; each hold has its own note id, and acknowledging every note at once
+releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
-stops for the GM to discard it; so does a failed target lookup. If even
+(or an upgraded head whose target is gone)
+stops for the GM to discard it; so does a failed participant or target lookup
+(the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
-malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
-the record. An item write is marked issued before it is sent: an
-item already at this hit's result before then was set by another write, and
-the GM reconciles it, as for one found so before the item write was confirmed. Items are checked again after that mark saves and after
-each armor write (a turret weapon must still be one, with the same rocket
-pod), so a change made meanwhile (or a weapon removed) is kept and stops the
-hit. A completed record or step is checked for shape only, so a remounted or
-removed item does not block it. A malformed record, or one whose after values
+malformed, so damage that may be applied is never computed again. A written record is recomputed from its own inputs, not the
+vehicle. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked started, then done; a retry runs
 only steps not done. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
-is not repeated and the GM reconciles it. A hit's crew injuries (or a queued
+is not repeated and the GM reconciles it. An injury is done only when the person
+and their worn armor read back its values, and runs only against the
+protection (gear, health and armor) the hit was computed with. A hit's crew injuries (or a queued
 pedestrian's injury) run as one step, started only if every recorded person
 still exists (else the hit stops for the GM): after a throw they rerun only if the
 vehicle and the people are unchanged; otherwise they are not repeated, and the
