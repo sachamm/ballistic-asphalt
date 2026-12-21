@@ -255,3 +255,17 @@ test("the pick-up preflight guarantees the put-down at the same centre, and plac
   assert.match(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:1}})),/topInclusive must be true or false/);
   assert.equal(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:true}})),null);
 });
+
+test("shape equivalence is point for point within a pixel, with one common translation",()=>{
+  // The reviewer's triangle: same bounding box, half the area.
+  const want=[{type:"polygon",points:[0,0,4,0,2,20],gridBased:false,hole:false}];
+  for(const anyPosition of [false,true])assert.equal(shapesEquivalent([{...want[0],points:[0,0,2,0,4,20]}],want,{anyPosition}),false);
+  assert.equal(shapesEquivalent([{...want[0],points:[50,50,54,50,52,70]}],want,{anyPosition:true}),true,"moved as a whole");
+  assert.equal(shapesEquivalent([{...want[0],points:[50,50,54,50,54,70]}],want,{anyPosition:true}),false,"a point two pixels off the common translation");
+  assert.equal(shapesEquivalent([{...want[0],points:[0,0,4,0,2,20,1,10]}],want),false,"another point");
+  assert.equal(shapesEquivalent([{...want[0],points:[4,0,2,20,0,0]}],want),false,"another order");
+  assert.equal(shapesEquivalent([{type:"rectangle",x:0,y:0,width:4,height:20}],want),false,"another type");
+  // Only an empty token attachment is inert.
+  assert.equal(carriedRegionLoss(obstacle({attachment:{token:null}})),null);
+  assert.match(carriedRegionLoss(obstacle({attachment:{token:null,offset:{x:5}}})),/a token attachment/);
+});

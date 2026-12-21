@@ -3007,14 +3007,16 @@ commands follow separately.
   bounds, more than 64 levels, shape settings beyond the supported fields,
   invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
-- A placed Region is compared with the copy field by field: to a pixel for
-  coordinates and sizes (a polygon's bounding box included), exactly for
+- A placed Region is compared with the copy field by field, point for point
+  in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
   anchors and rotation, ignoring field order and inert native defaults. A
   copy that omits locking or visibility can't gain them. It may gain no active movement restriction
   the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
   attachment, other flags), and keeps the copy's display, restriction,
   elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
-  elevation span and open bounds and is on at most one level.
+  elevation span and open bounds and is on at most one level. A placement that
+  may have moved is accepted only if one translation brings every point
+  within that pixel.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
