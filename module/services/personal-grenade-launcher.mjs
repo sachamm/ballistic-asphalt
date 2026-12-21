@@ -11,6 +11,16 @@ import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Key-order-independent fingerprint of a document's system data without the fields a step
+// writes, so any other edit made while a command runs (range, to-hit, storage, durability,
+// magazines, wounds, boarding...) is detected without listing each field.
+const stable=value=>JSON.stringify(value,(key,entry)=>entry&&typeof entry==="object"&&!Array.isArray(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);
+function rest(system,paths) {
+  const copy=JSON.parse(JSON.stringify(system??{}));
+  for(const path of paths){const parts=path.split("."),last=parts.pop(),parent=parts.reduce((node,part)=>node?.[part],copy);if(parent&&typeof parent==="object")delete parent[last];}
+  return stable(copy);
+}
+const LAUNCHER_FIELDS=["ammunition","grenadeRounds","lastFired"],ACTION_FIELDS=["lastFired","pedestrian.pace","campaign"];
 const launcherState=system=>({ammunition:system.ammunition?.value,capacity:system.ammunition?.max,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
 const launcherChanges=(system,value)=>({"system.ammunition":{value:value.ammunition,max:value.capacity},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
@@ -21,16 +31,19 @@ const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system
 // A write that rejects may or may not have persisted, and another editor could have saved the
 // same values meanwhile, so a document found at the written state after a rejected write is
 // reported and left as found rather than reverted.
-function tracked(label,document,read,changes,written) {
+function tracked(label,document,read,changes,written,fields) {
   const step={label,document,read,changes,before:read(document.system),written,attempted:false,ambiguous:false};
+  const untouched=rest(document.system,fields);
   step.is=value=>same(read(document.system),value);
+  // Everything this step does not write is still as the command planned against.
+  step.intact=()=>rest(document.system,fields)===untouched;
   step.write=async()=>{
     // Foundry also resolves an empty-diff update without a document, so a write that would
     // change nothing from the snapshot is skipped rather than mistaken for a cancelled one.
     if(same(step.before,written))return;
     // Anything else must still find the document as this command read it: a firing action
     // spent or a launcher edited meanwhile is a conflict, never a silent no-op.
-    if(!step.is(step.before))throw new Error(`${label[0].toUpperCase()}${label.slice(1)} changed while this command was running; nothing further was written.`);
+    if(!step.is(step.before)||!step.intact())throw new Error(`${label[0].toUpperCase()}${label.slice(1)} changed while this command was running; nothing further was written.`);
     step.attempted=true;
     let updated;
     try { updated=await document.update(changes(document.system,written)); }
@@ -101,9 +114,12 @@ async function loadLauncher(actor,payload,state,user,deps) {
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
+  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
-  const settled=()=>{if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");};
+  const settled=()=>{
+    if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");
+    if(!step.intact()||launcher(actor,payload.itemId)!==item)throw new Error("The launcher changed while it was being loaded; nothing was loaded.");
+  };
   if(!paid) {
     try { await step.write();settled(); } catch(error) { await recover(error,[step]); }
   } else {
@@ -188,8 +204,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const steps=[
-    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),
-    tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"})
+    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key},LAUNCHER_FIELDS),
+    tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"},ACTION_FIELDS)
   ];
   try { for(const step of steps)await step.write(); }
   catch(error) { await recover(error,steps); }
@@ -197,7 +213,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // kept. Nothing has been saved yet, so a failure here can safely roll back.
   // Both documents must still show this shot: a launcher refilled or an action changed while
   // the other write was pending would otherwise fire a grenade without its cost.
-  if(!steps.every(step=>step.is(step.written)))await recover(new Error("The launcher or firing action changed before the grenade was recorded; nothing was fired."),steps);
+  // The token must also still stand where the shot was planned from.
+  const now=deps.tokenPose?.(token)?.pose;
+  if(!steps.every(step=>step.is(step.written)&&step.intact())||now&&(now.x!==pose.x||now.y!==pose.y))await recover(new Error("The launcher, character or token changed before the grenade was recorded; nothing was fired."),steps);
   // Eligibility outside the snapshots is checked again too, as it stands after both writes.
   try { if(firingChecks(actor,payload)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;

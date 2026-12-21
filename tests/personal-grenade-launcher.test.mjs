@@ -605,7 +605,7 @@ test("a shot queued behind a slow one is refused once the phase has advanced",as
   await new Promise(resolve=>setTimeout(resolve,5));
   await command("next");assert.notEqual(phaseKey(saved),stale);
   release();
-  await assert.rejects(first,/encounter changed before the grenade was recorded/);
+  await assert.rejects(first,/encounter changed before the grenade was recorded|changed while this command was running/);
   await assert.rejects(queuedShot,/current encounter phase/);
   assert.deepEqual(second.system.grenadeRounds,["smoke"]);assert.equal(other.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
 });
@@ -643,7 +643,7 @@ test("a launcher refilled while the firing-action write is pending records no gr
   const update=p.update.bind(p);let armed=true;
   p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;item.system.grenadeRounds=["smoke","paint"];item.system.ammunition.value=2;item.system.lastFired="";}return result;};
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
-    assert.match(error.message,/^The launcher or firing action changed before the grenade was recorded; nothing was fired\.$/);assert.equal(error.code,undefined);return true;
+    assert.match(error.message,/^The launcher, character or token changed before the grenade was recorded; nothing was fired\.$/);assert.equal(error.code,undefined);return true;
   });
   assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
 });
@@ -655,12 +655,35 @@ test("the setup control is labelled as replacing the load",async()=>{
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
-  for(const [change,message] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
+  for(const [change] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const update=p.update.bind(p);let armed=true;
     p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;change(p,item);}return result;};
-    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{assert.match(error.message,message);assert.match(error.message,/changed before the grenade was recorded; nothing was fired\.$/);return true;});
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{assert.match(error.message,/changed before the grenade was recorded; nothing was fired\.$/);return true;});
     assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");
+  }
+});
+
+test("a range, to-hit or token change during the shot's writes records no grenade and restores the round",async()=>{
+  for(const change of [(p,item)=>{item.system.maxRange=1;},(p,item)=>{item.system.toHit=9;},(p)=>{p.getActiveTokens(false,true)[0].x+=400;}]) {
+    resetGameplay();
+    const {p,item}=await launcherInEncounter();
+    const update=p.update.bind(p);let armed=true;
+    p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;change(p,item);}return result;};
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: The launcher, character or token changed before the grenade was recorded; nothing was fired\.$/);
+    assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
+  }
+});
+
+test("a launcher made unusable during the purchase's launcher write is unloaded and refunded",async()=>{
+  for(const change of [item=>{item.system.durability.value=0;},item=>{item.system.storedIn="pack";},item=>{item.system.quantity=2;},item=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];}]) {
+    resetGameplay();
+    const {p,item}=await grenadier({funds:100});
+    const update=item.update.bind(item);let armed=true;
+    item.update=async changes=>{const result=await update(changes);if(armed&&changes["system.grenadeRounds"]?.length){armed=false;change(item);}return result;};
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/The launcher changed while it was being loaded; nothing was loaded/);
+    assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(item.system.ammunition.value,0);assert.equal(actorFunds(p),100);
+    assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
   }
 });
