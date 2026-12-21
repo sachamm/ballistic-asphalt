@@ -51,11 +51,20 @@ export function nextPhaseBlocker({user,state,participants}) {
   return null;
 }
 
+// Every recovery queue the encounter keeps: work a phase change finishes or
+// the GM resolves, which ending the encounter would silently drop. One entry
+// per non-empty queue, in the order the service checks them.
+export function outstandingRecovery(state) {
+  return [
+    state.pendingSweeps?.length&&{reason:"Resolve pending area-sweep casualty selection before ending the encounter.",remedy:GENERIC_ENCOUNTER_REMEDY},
+    // The phase advance applies every queued hit before it changes phase.
+    state.pending?.length&&{reason:"Resolve pending phase damage before ending the encounter.",remedy:"Resolve damage & next phase applies the queued damage."},
+    state.grenades?.length&&{reason:"Resolve active grenade flights and timers before ending the encounter.",remedy:"Grenade flights and timers resolve as phases advance."}
+  ].filter(Boolean);
+}
+
 export function endEncounterBlocker({user,state}) {
   if(!user?.isGM)return blocker(GM_ONLY);
-  if(state.pendingSweeps?.length)return blocker("Resolve pending area-sweep casualty selection before ending the encounter.",GENERIC_ENCOUNTER_REMEDY);
-  // The phase advance applies every queued hit before it changes phase.
-  if(state.pending.length)return blocker("Resolve pending phase damage before ending the encounter.","Resolve damage & next phase applies the queued damage.");
-  if(state.grenades?.length)return blocker("Resolve active grenade flights and timers before ending the encounter.","Grenade flights and timers resolve as phases advance.");
-  return null;
+  const [first]=outstandingRecovery(state);
+  return first?blocker(first.reason,first.remedy):null;
 }

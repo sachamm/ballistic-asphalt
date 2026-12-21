@@ -1714,39 +1714,51 @@ with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
-Phase-end component hits (a light, a tire or a turret) are made retry-safe;
-this is bookkeeping, not a rule. Each pending hit gets a key from the
-encounter id and the count of hits resolved so far, which is saved with the
-queue shift. The damage write carries a progress marker
-(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
-the component and records every field the write sets, before the hit and after
+Queued hits (a light, a tire, a wheelguard, a turret, or any armor hit) are
+made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a key
+from the encounter id and the count of hits resolved so far, which is saved
+with the queue shift. Before its damage write, the hit saves a progress record
+in the GM-controlled encounter state (`hitProgress`), keyed by the actor's
+UUID, the hit's key and the component, as "planned"; once the write is
+confirmed by read-back the record becomes "written". The record is never kept
+in actor or item flags, which the actor's owner can edit. It names the
+component and records every field the write sets, before the hit and after
 it: the light's DP; the tire's DP and loss flags, HC and any handling change
-(with its tire-loss events); the wheelguard's armor and DP; or the turret's
-armor, fire effect and each turret weapon's DP and rockets. The fire effect
+(with its tire-loss events); the wheelguard's armor and DP; or the armor
+faces, fire effect, each damaged item's DP and rockets, and each crew member's
+injury with its interception dice. A record naming a non-crew actor, or an
+injury larger than the damage that penetrated, is malformed. The fire effect
 carries the hit's key, so a retry finds it by that id and never mistakes an
-identical effect from an earlier hit for it; it is read back after each write, and an
-effect with that key whose modifier or expiry differs from the marker stops the hit
-for GM review. One rule
-compares saved values with the marker, after the write and again on retry. A
-value equal to the after value is applied. A value still equal to the before
-value is missing, and the retry writes the marker's recorded value for it, even
-when another field of the same write already saved; with a marker the damage
-is never computed again. Any other value, such as a hook's
-adjustment or later damage, stops the hit for GM review without overwriting
-it. Once the GM sets the before or the after value, the hit can go on. A write
-that changes a value is confirmed by the saved value. A hit that changes
-nothing, such as a turret hit on bare armor, is confirmed only when its whole
-marker saved. On retry, applied damage is skipped, missing turret weapon
-fields are written alone, and the later steps run. Turret weapon values are
-checked again after each armor write, first or retry, so a change made meanwhile
-(or a weapon removed) is kept and stops the hit. A null or malformed marker, a marker naming another component, or one
-whose after values would raise a value or clear a loss flag, stops the hit before
-any effect.
-Limitations: later steps that had partly run, such as a tire-loss hazard
-check before the one that failed, run again on retry. If a hook drops the
-marker from a write that changes the value, the hit goes on without retry
-protection, so a later failure in the same hit would apply it again. A direct
-GM damage command writes no marker.
+identical effect from an earlier hit for it; it is read back after each write,
+and an effect with that key whose modifier or expiry differs from the record
+stops the hit for GM review.
+
+A written record's damage is never applied or checked again, so later damage
+to the same component (another hit on the same tire) is kept. For a planned
+record one rule compares saved values with it, after the write and again on
+retry. A value equal to the after value is applied. A value still equal to the
+before value is missing, and the retry writes the recorded value for it, even
+when another field of the same write already saved; the damage is never
+computed again. Any other value, such as a hook's adjustment, stops the hit
+for GM review without overwriting it. Once the GM sets the before or the after
+value, the hit can go on. While one hit's damage write on an actor is
+unconfirmed, a new hit on that actor waits, so hits on one component apply in
+order. Turret weapon values are checked again after each armor write, first or
+retry, so a change made meanwhile (or a weapon removed) is kept and stops the
+hit. A malformed record, one filed under another actor, key or component, or
+one whose after values would raise a value or clear a loss flag, stops the hit
+before any effect.
+
+Each follow-up step (an injury, the damage hazard, a tire loss's crash or
+hazards) is marked started, then done; a retry runs only steps not done, with
+the recorded dice. The damage hazard is done only when its handling and crash
+read back as the check set them. A step that threw reruns only if read-back
+shows it changed nothing; otherwise it is not repeated and the report asks the
+GM to reconcile it. The records are cleared once the hit leaves the queue.
+Upgrade: a marker an earlier version saved in a light's, wheelguard's or
+vehicle's flags (`componentHit`) for a hit still pending is read as written
+until that hit settles. Limitations: a direct GM damage command keeps no
+record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
