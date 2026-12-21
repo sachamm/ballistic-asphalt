@@ -97,13 +97,15 @@ async function writeStoreKeys(changes,label,guard) {
 // The one compare-and-swap rollback of a store write: each key written in
 // `changes` goes back to its `before` value only while it still holds what
 // this attempt wrote (or, after a failed write, what a hook altered that
-// request to). Any other value, say a GM correction, is kept; once the
-// rest is restored, a TransferStopped reports the conflict.
+// request to). A key still at its `before` value needs nothing. Any other
+// value, say a GM correction, is kept; once the rest is restored, a
+// TransferStopped reports the conflict.
 async function rollBack(what,changes,before,error=null) {
-  const own=key=>[changes[key]??null,error?.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value));
+  const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
+  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||holds(key,error?.submitted?.[key]));
   const conflict=`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(own)?null:conflict));
-  if(keys.length<Object.keys(changes).length)throw new TransferStopped(what,conflict);
+  if(Object.keys(changes).some(key=>!keys.includes(key)&&!holds(key,before[key])))throw new TransferStopped(what,conflict);
 }
 const writeStoreKey=(key,value,label,guard)=>writeStoreKeys({[key]:value},label,guard);
 // The authorised pending obstacle operation for this character, or null.
@@ -243,7 +245,9 @@ function checked(check) {
 const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObstacle??{})===JSON.stringify(record);
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
-async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{endOperation=null}={}) {
+// `attempt` is the command's view, taken with its eligibility check: the
+// operation it found (`original`) and the one a completion ends, if any.
+async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{original=null,endOperation=null}={}) {
   // A retry after an interrupted pick-up finishes that pick-up, refreshing the
   // stored copy from the Region as it is now.
   const held=resumeEntry??carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
@@ -254,7 +258,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
   // Writes in reversible order: the stored copy, the character's record and
   // pace, and only then the destructive removal of the Region.
-  const guard=tracked("pick-up",record.id,resume),startAttempt=obstacleOperation(actor)?.attempt;
+  const guard=tracked("pick-up",record.id,resume),startAttempt=original?.attempt,previousMirror=structuredClone(actor.system.carriedObstacle??{});
   // A saved sprint or crawl would otherwise carry into the next encounter.
   const previousPace=actor.system.pedestrian?.pace,pace=["sprint","crawl"].includes(previousPace)?{"system.pedestrian.pace":"stationary"}:{};
   // Undo only what this pick-up wrote, and only while it still has the
@@ -264,11 +268,12 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   const undo=async(error,failed=null)=>{
     let message=error.message.replace(/\.$/,"");
     if(!primaryGM())throw new Error(`${message}; nothing more was changed, so the active GM must check this character's carried obstacle and the obstacle Region.`);
-    // The record this pick-up wrote is known by its id, even if a hook changed the rest.
-    const restoreMirror=actor.system.carriedObstacle?.id===record.id,restorePace=Boolean(pace["system.pedestrian.pace"])&&actor.system.pedestrian?.pace==="stationary";
+    // The record this pick-up wrote is known by its id, even if a hook changed
+    // the rest; it goes back to what it was, and only if this attempt changed it.
+    const restoreMirror=JSON.stringify(previousMirror)!==JSON.stringify(record)&&actor.system.carriedObstacle?.id===record.id,restorePace=Boolean(pace["system.pedestrian.pace"])&&actor.system.pedestrian?.pace==="stationary";
     if(restoreMirror||restorePace) {
       const unchanged=guardOf("pick-up",()=>(!restoreMirror||actor.system.carriedObstacle?.id===record.id)&&(!restorePace||actor.system.pedestrian?.pace==="stationary")?null:"the character's record changed during the pick-up");
-      try{await confirmedUpdate(actor,{...(restoreMirror?{"system.carriedObstacle":replace({})}:{}),...(restorePace?{"system.pedestrian.pace":previousPace}:{})},document=>(!restoreMirror||carriedSaved({})(document))&&(!restorePace||document.system.pedestrian?.pace===previousPace),"The carried obstacle",unchanged);}
+      try{await confirmedUpdate(actor,{...(restoreMirror?{"system.carriedObstacle":replace(previousMirror)}:{}),...(restorePace?{"system.pedestrian.pace":previousPace}:{})},document=>(!restoreMirror||carriedSaved(previousMirror)(document))&&(!restorePace||document.system.pedestrian?.pace===previousPace),"The carried obstacle",unchanged);}
       catch{
         if(restoreMirror&&actor.system.carriedObstacle?.id===record.id)message+="; the character's carried-obstacle record was not cleared, so the GM must clear it with Put down";
         if(restorePace&&actor.system.pedestrian?.pace!==previousPace)message+=`; the character's previous pace (${previousPace}) was not restored`;
@@ -498,7 +503,8 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     // A put-down ends, with the copy, only the operation checked above: one a
     // GM release overrides, or one left from an earlier encounter.
     const superseded=gmRelease||checkedOperation&&!(state.active&&checkedOperation.committed===true&&checkedOperation.encounter===state.id);
-    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,{endOperation:superseded?checkedOperation:null}):completePutDown(actor,token,tokenPose,entry,{endOperation:superseded?checkedOperation:null});
+    const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null};
+    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
   // The expected operation is frozen; every write gets its own copy.
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});

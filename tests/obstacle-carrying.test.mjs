@@ -1197,3 +1197,23 @@ test("a pick-up reports a stale pending action it couldn't clear",async()=>{
   const update=p.update.bind(p);p.update=changes=>{delete changes["system.personalOperation"];return update(changes);};
   try{assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate.*earlier pending action still shows/);}finally{p.update=update;}
 });
+
+test("a failed pick-up retry keeps the carried record, a first write that saved nothing needs no rollback, and a replacement saved meanwhile is kept",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+  let saves=0;game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  game.settings.set=set;const record={id:carriedEntry(p).id,name:"Crate"};p.system.carriedObstacle={...record};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  scene.deleteEmbeddedDocuments=remove;
+  assert.deepEqual(p.system.carriedObstacle,record);assert.ok(carriedEntry(p));
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{});p.system.carriedObstacle={};
+  game.settings.set=async()=>{throw new Error("disconnected");};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/^Error: disconnected\.$/);}finally{game.settings.set=set;}
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});await command("end");
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},get=fromUuid;
+  globalThis.fromUuid=async uuid=>{if(uuid===scene.tokens[0].uuid){await set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[key]:newer});p.system.personalOperation={...newer};}return get(uuid);};
+  try{assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:scene.tokens[0].uuid}),/picked up Crate/);}finally{globalThis.fromUuid=get;}
+  assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
+});
