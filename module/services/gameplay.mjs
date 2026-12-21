@@ -7,7 +7,7 @@ import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRul
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -34,6 +34,7 @@ import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight} from "./searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
@@ -179,8 +180,10 @@ function prepareSpeedChange(actor,payload,state) {
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+// Car Wars dice are d6s. The one exception is the plain percentile roll for
+// a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
-  if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
+  if (formula !== "1d100" && !/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
 }
 async function roll(formula) {
   validateRollFormula(formula);
@@ -579,6 +582,14 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
+  if (hit.searchlight) {
+    // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
+    // enemy fire by the damage the vehicle takes, so the control check applies.
+    const report = await damageSearchlight(actor, hit);
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
+    const control = hazard && driver?.system.health.value >= 2 ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+    return control ? `${report} ${control}` : report;
+  }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
@@ -894,6 +905,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
   const state=encounter();
+  // A single write to the vehicle's own light; no shared handling refresh.
+  if(action==="operateSearchlight")return operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll});
   if(action==="recordTripMass") {
     requireGM(user);
     if(state.active)throw new Error("Record a new departure between encounters.");
@@ -1331,18 +1344,22 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  // Turrets and searchlights are separate target parts, not an armor facing.
+  const partTarget=["turret","searchlight"].includes(payload.targetType);
+  if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
+  const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   if(targetingSidecar) {
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
   const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
   const firerArc=facing(second,first),targetArc=facing(first,second);
-  const trikeTopShot=targetIsTrike&&side==="top"&&payload.targetType!=="turret";
+  const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
-  if(["top","underbody"].includes(side)&&payload.targetType!=="turret"&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
+  if(["top","underbody"].includes(side)&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
   const visible=trikeTopShot||(sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
-  if(!ground&&!pedestrian&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
+  if(!ground&&!pedestrian&&!visible&&!partTarget)throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
@@ -1353,13 +1370,15 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
   const sustained=data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
+  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&!partTarget?-2:0;
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
+  // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   beforeEffect?.(ground?null:target.actor);
   const attacks=[];
@@ -1375,10 +1394,10 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     let hitSidecar=targetingSidecar;
-    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&payload.targetType!=="turret"&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
+    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {

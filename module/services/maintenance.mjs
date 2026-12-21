@@ -8,6 +8,8 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
+import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 
@@ -20,6 +22,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
+  assertPortableShop(actor,payload.tools);
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
@@ -67,9 +70,10 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     if(service.funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
-  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
+  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt};
+  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
   if(attempt.success) {
     service.funds=Math.round((service.funds-cost)*100)/100;
@@ -102,5 +106,5 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   await actor.update({"system.service":service});
   if(attempt.success&&action==="salvage")await recalculate?.();
   await refreshHandlingEquipment(actor);
-  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}.`;
+  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}${portableShopReport(portableShop)}.`;
 }

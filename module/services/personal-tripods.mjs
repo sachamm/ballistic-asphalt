@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
@@ -293,7 +293,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     targetSpeed,
     firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
     targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-    approaching: Math.abs((first.rotation - second.rotation + 360) % 360) > 90
+    approaching: headingsApproaching(first.rotation,second.rotation)
   });
   const local = carrier ? localState(carrier, state) : {};
   if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");

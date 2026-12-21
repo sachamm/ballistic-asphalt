@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {weaponDeclaration,weaponDeclarationClass,DECLARATION_CLASSES} from "../module/rules/weapon-declaration.mjs";
+
+const weapon=(key,extra={})=>({type:"weapon",name:`Secret ${key}`,system:{...structuredClone(PRESETS[key].system),...extra}});
+const component=(key,extra={})=>({type:"component",name:key,system:{...structuredClone(PRESETS[key].system),...extra}});
+const texts=items=>weaponDeclaration(items).map(entry=>entry.text);
+
+// Classic pp. 55-56 group every vehicle weapon under one of eight headings.
+test("every catalogue vehicle weapon falls under its pp. 55-56 heading",()=>{
+  const expected={
+    smallBore:["gun","rotary","cannon","recoilless"],
+    largeBore:["antiArmor","grenadeLauncher","spikeProjector"],
+    rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","microLauncher","launcher"],
+    laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser"],
+    flamethrower:["flame"],
+    droppedSolid:["mine","improvedMine","spikes"],
+    droppedLiquid:["oil","burningOil"],
+    droppedGas:["paint","smoke"]
+  };
+  const weaponKeys=Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon").sort();
+  assert.deepEqual(Object.values(expected).flat().sort(),weaponKeys);
+  for(const [category,keys]of Object.entries(expected))for(const key of keys)assert.equal(weaponDeclarationClass(PRESETS[key].system),category,key);
+});
+
+// Page 55's examples: a front machine gun and a rear smokescreen.
+test("a declaration gives class and location only, never the weapon",()=>{
+  const items=[weapon("gun"),weapon("smoke"),component("extinguisher")];
+  const declaration=weaponDeclaration(items);
+  assert.deepEqual(declaration.map(entry=>entry.text),["small-bore projectile, front","dropped gas, rear"]);
+  const published=JSON.stringify(declaration);
+  for(const secret of ["Secret","gun","smoke","1d6","1000"])assert(!published.includes(secret),secret);
+  assert.deepEqual(Object.keys(declaration[0]).sort(),["category","count","label","mount","sidecar","text"]);
+});
+
+test("weapons of one class at one location are counted together",()=>{
+  assert.deepEqual(texts([weapon("gun"),weapon("rotary"),weapon("gun",{mount:"rear"}),weapon("laser",{mount:"left"}),weapon("infraredLaser",{mount:"left"})]),
+    ["2 × small-bore projectile, front","small-bore projectile, rear","2 × laser, left"]);
+  // Quantity records count each weapon.
+  assert.deepEqual(texts([weapon("rocket",{quantity:3})]),["3 × rocket, front"]);
+});
+
+// Page 55: the multi-fire rocket pod is declared as a single rocket.
+test("a multi-fire rocket pod is declared as one rocket",()=>{
+  assert.deepEqual(texts([weapon("rocketPod")]),["rocket, front"]);
+  assert.deepEqual(texts([weapon("rocketPod"),weapon("rocket")]),["2 × rocket, front"]);
+});
+
+test("sidecar weapons are declared at their sidecar location",()=>{
+  assert.deepEqual(texts([weapon("gun",{onSidecar:true,mount:"right"}),weapon("gun",{mount:"right"})]),
+    ["small-bore projectile, right","small-bore projectile, sidecar right"]);
+});
+
+// Page 58: a pop-up turret hides inside the vehicle until raised.
+test("weapons in a lowered concealed turret are not declared",()=>{
+  const turretGun=weapon("gun",{mount:"turret"});
+  assert.deepEqual(texts([component("popup1",{turretRaised:false}),turretGun,weapon("smoke")]),["dropped gas, rear"]);
+  assert.deepEqual(texts([component("popup1",{turretRaised:true}),turretGun]),["small-bore projectile, turret"]);
+  assert.deepEqual(texts([component("turret1"),turretGun]),["small-bore projectile, turret"]);
+  // A packed concealed turret is not the installed one.
+  assert.deepEqual(texts([component("popup1",{location:"cargo"}),component("turret1"),turretGun]),["small-bore projectile, turret"]);
+  // Concealment is per hull and doesn't depend on item order.
+  const lowered=component("popup1",{turretRaised:false}),sidecarGun=weapon("gun",{mount:"turret",onSidecar:true});
+  assert.deepEqual(texts([lowered,turretGun,sidecarGun]),["small-bore projectile, sidecar turret"]);
+  assert.deepEqual(texts([component("popup1",{turretRaised:false,onSidecar:true}),turretGun,sidecarGun]),["small-bore projectile, turret"]);
+  for(const order of [[lowered,component("turret1")],[component("turret1"),lowered]])
+    assert.deepEqual(texts([...order,turretGun]),["small-bore projectile, turret"]);
+});
+
+test("an explicit zero quantity declares nothing",()=>{
+  assert.deepEqual(texts([weapon("gun",{quantity:0}),weapon("smoke",{quantity:-1})]),[]);
+});
+
+test("records with an inherited system property are read like documents",()=>{
+  class Doc {constructor(type,system){this.type=type;this._system=system;} get system(){return this._system;}}
+  assert.deepEqual(texts([new Doc("component",{...PRESETS.popup1.system,turretRaised:false}),new Doc("weapon",{...PRESETS.gun.system,mount:"turret"}),new Doc("weapon",PRESETS.oil.system)]),["dropped liquid, rear"]);
+});
+
+test("packed and personal weapons are not vehicle weapon ports",()=>{
+  assert.deepEqual(texts([weapon("gun",{location:"cargo"}),weapon("laser",{personal:true}),component("aimComputer")]),[]);
+});
+
+test("records that don't match the catalogue are reported, not guessed",()=>{
+  // An edited plain projectile can't be placed under a heading.
+  assert.equal(weaponDeclarationClass({...PRESETS.gun.system,damage:"2d6"}),"unclassified");
+  assert.equal(weaponDeclarationClass({kind:"plasma"}),"unclassified");
+  for(const bad of [null,undefined,"gun",[],{kind:7}])assert.equal(weaponDeclarationClass(bad),"unclassified");
+  assert.equal(DECLARATION_CLASSES.unclassified,"Unclassified weapon");
+  assert.deepEqual(texts([weapon("gun",{damage:"2d6"}),weapon("gun",{mount:"roof"}),null,"junk",{type:"weapon",system:null}]),
+    ["small-bore projectile, unrecorded location","unclassified weapon, front"]);
+  // An absent mount takes the schema's front default.
+  const {mount,...unmounted}=structuredClone(PRESETS.smoke.system);
+  assert.deepEqual(texts([{type:"weapon",system:unmounted}]),["dropped gas, front"]);
+  assert.throws(()=>weaponDeclaration(null),/installed items/);
+});
+
+test("building the declaration leaves the items unchanged",()=>{
+  const items=[component("popup2",{turretRaised:false}),weapon("gun",{mount:"turret"}),weapon("rocketPod"),weapon("oil")];
+  const before=structuredClone(items);
+  weaponDeclaration(items);
+  assert.deepEqual(items,before);
+});

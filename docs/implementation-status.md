@@ -366,12 +366,19 @@ rejection windows, repeated narrow error/notes renders and held newer scrolling
 have bounded evidence; the probe also exposed and corrected focused text's
 internal-scroll reset. The ordinary matrix passes. Post-save dependency changes,
 full legal-action explanations, human/AT and complete cockpit gates stay open.
+Configured links' Fire link and Raise/Lower all linked mechanisms buttons also
+[explain encounter refusals](sheet-verification.md#link-command-explanations)
+in advance. The selected Firer and the target are still checked only after sending.
 Vehicle Fire weapon and Start auto buttons now [explain weapon-level
 refusals](sheet-verification.md#weapon-command-explanations-and-window-height)
 in advance. Other commands still report refusals only after they are sent.
 A character's Fire personal weapon, Start reload and Roll skill check buttons
 [explain character- and weapon-level refusals](sheet-verification.md#personal-combat-command-explanations)
 the same way.
+
+Concealed turret and retractable wheelguard pair buttons also [explain
+mechanism-level refusals](sheet-verification.md#crew-mechanism-command-explanations)
+in advance. The selected crew member is still checked only after sending.
 
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
@@ -382,6 +389,11 @@ annotation-only relaxation below follows it. History, this Token's started core
 combat, pending movement and unsupported Token contexts still reject. Later hooks,
 post-allowance changes, other adapters, full geometry parity and recovery remain
 open; the new compatibility limits are explicit.
+
+Vehicle Change speed, Commit movement, maneuver and hazard controls now
+[explain refusals in advance](sheet-verification.md#movement-and-hazard-command-explanations)
+that depend only on the vehicle, its driver and the current phase. Movement
+order, typed values and scene contacts are still reported only after sending.
 
 [Inert annotation Regions](inert-regions-verification.md) now pass that native
 gate when prepared/stored behavior, attachment and restriction checks agree.
