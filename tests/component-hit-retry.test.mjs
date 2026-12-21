@@ -1007,9 +1007,9 @@ test("a crew member who leaves as the injury starts stays uninjured when the don
   assert.ok(saved.reconcile.some(note=>/injury from hit \S+ was interrupted and may or may not have applied/.test(note.text)));
 });
 
-test("a turret weapon remounted while the armor plan saves withdraws the plan before any armor write",async()=>{
+for(const [label,change] of [["remounted",weapon=>{weapon.system.mount="front";}],["given a rocket pod",weapon=>{weapon.system.rocketPod=true;}]])test(`a turret weapon ${label} while the armor plan saves withdraws the plan before any armor write`,async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const top=structuredClone(b.system.armor.top);
-  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"),()=>{weapon.system.mount="front";});
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"),()=>change(weapon));
   await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
   assert.deepEqual(b.system.armor.top,top);assert.equal(weapon.system.durability.value,3);
 });
@@ -1027,4 +1027,46 @@ test("paired tires of equal DP swapped while the tire plan saves withdraw it, an
   await assert.rejects(command("next"),/changed while this hit's damage was being recorded/);
   await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
   assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
+});
+
+test("a record another client saved equal to ours after our write failed is not taken as ours",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{
+    const [id,entry]=Object.entries(value?.hitProgress??{}).find(([,entry])=>entry.part==="light")??[];
+    if(!armed||!entry)return set(scope,key,value);
+    armed=false;await set(scope,key,{...value,writeId:"another-client",hitProgress:{...value.hitProgress,[id]:{...entry,..."attempt" in entry?{attempt:"another"}:{}}}});
+    throw new Error("socket lost");
+  };
+  await assert.rejects(command("next"),/the progress of this hit \(planned damage\) was not saved/);
+  assert.equal(lamp.system.durability.value,5);
+});
+
+test("an injury write that resolves without saving is not marked done, and the retry applies it",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value;
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{if(armed&&"system.health.value" in changes){armed=false;return p;}return update(changes);};
+  await assert.rejects(command("next"),/Driver: the injury was not saved/);
+  assert.equal(p.system.health.value,health);
+  assert.doesNotMatch(await command("next"),/may or may not/);
+  assert.ok(p.system.health.value<health);assert.equal(saved.pending.length,0);assert.deepEqual(saved.reconcile,[]);
+});
+
+for(const [label,side,far] of [["another face","rear",null],["a far face not opposite the hit","front","left"]])test(`a body armor record naming ${label} is malformed`,async()=>{
+  const {b}=await setup();queue(frontHit(b,6));
+  const face=side=>({plastic:b.system.armor[side].value,metal:b.system.armor[side].metal??0});
+  seed(b,`${saved.id}:0`,"armor",{side,amount:6,absorbed:6,remaining:0,from:face(side),to:face(side),items:[],fire:null,far:far&&{side:far,from:face(far),to:face(far)},crew:[]});
+  await malformedNext();
+});
+
+test("the GM discards a queue head held by a malformed record; the queue goes on and nothing of it is applied",async()=>{
+  const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));
+  const key=`${saved.id}:0`;seed(b,key,"tire",{tire:"bad"});
+  await malformedNext();
+  assert.ok(saved.reconcile.some(note=>note.id===`hold:${key}`&&/malformed progress record; repair it, or discard the hit/.test(note.text)));
+  await assert.rejects(execute({action:"discardPendingHit",payload:{key}},owner),/GM/);
+  await assert.rejects(execute({action:"discardPendingHit",payload:{key:`${saved.id}:1`}},gm),/no longer the queue head/);
+  assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit \S+ on Target car/);
+  assert.equal(saved.pending.length,1);assert.equal(Object.keys(saved.hitProgress??{}).length,0);assert.ok(!saved.reconcile.some(note=>note.id===`hold:${key}`));
+  await command("next");assert.equal(b.system.tires[0].value,9);assert.equal(lamp.system.durability.value,2);
 });

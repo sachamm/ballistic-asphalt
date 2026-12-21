@@ -21,7 +21,8 @@ export function pendingHitKey(state) {
 }
 
 export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
-const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+// Flagged malformed: the GM repairs the record or discards the hit (gameplay.mjs).
+const malformedRecord=actor=>Object.assign(new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`),{malformed:true});
 function records(state,actor) {
   const all=state.hitProgress;
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
@@ -45,6 +46,8 @@ export function hitMarker(state,actor,key,part,fields,consistent=()=>true) {
 
 // Saves one record change and confirms it in the saved encounter.
 async function saveRecord(state,actor,id,value,what) {
+  // Stamped per save, so another client's equal record is never read back as ours.
+  if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
   const all=records(state,actor);
   if(value===undefined)delete all[id];else all[id]=value;
   state.hitProgress=all;
@@ -99,12 +102,13 @@ function legacyHit(state,key) {
 // Fails closed for that queue head: the earlier version kept its progress in
 // owner-editable flags, which are never trusted, so without a record here the
 // hit may be partly applied. It waits on a stored GM note; once the GM has
-// undone any part already applied and acknowledged it, the hit applies in full.
+// undone any part already applied and acknowledged it, the hit applies in full
+// (or the GM discards it).
 export async function holdLegacyHit(state,actor,key) {
   if(!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
-  const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
+  const id=`hold:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
-  const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full`;
+  const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
   if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text);}
   throw new Error(`${text}. Nothing was applied.`);
 }
