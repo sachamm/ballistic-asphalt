@@ -2403,7 +2403,14 @@ test("a takeover reports a stored record changed while its Region was removed",a
     const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
     scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));if(change==="removed")delete store[id];else store[id].carrier="Actor.elsewhere";await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);return result;};
     let message;try{message=await command("pickUpObstacle",copy,{regionId:obstacle.id});}finally{scene.deleteEmbeddedDocuments=remove;}
-    assert.match(message,change==="removed"?/changed while its Region was removed, so the GM must check which character carries it and recreate the obstacle if it should still exist\.$/:/changed while its Region was removed, so the GM must check which character carries it\.$/,change);
+    if(change==="removed"){
+      // The last copy is saved again from the pick-up, as this character's.
+      assert.match(message,/was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it\.$/);
+      const saved=game.settings.get("ballistic-asphalt","carriedObstacles")[id];assert.equal(saved?.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");
+    }else{
+      assert.match(message,/changed while its Region was removed, so the GM must check which character carries it\.$/);
+      assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,"Actor.elsewhere","a reassignment is kept");
+    }
     resetGameplay();
   }
 });
