@@ -232,8 +232,7 @@ function recordSheet(Base) {
         // Options are "scene id/Region id", so a choice kept from another scene
         // with a same-id Region is no longer offered and is cleared; one sent
         // before the sheet rerenders carries its scene, which the command checks.
-        // with a same-id Region is no longer offered and is cleared.
-        pickUpObstacle: function() {const [sceneId,regionId]=String(this._input("obstacleRegion")??"").includes("/")?String(this._input("obstacleRegion")).split("/"):[undefined,String(this._input("obstacleRegion")??"")];return this._command("pickUpObstacle",{regionId,...(sceneId!==undefined?{sceneId}:{})});},
+        pickUpObstacle: function() {const [sceneId,regionId]=String(this._input("obstacleRegion")??"").includes("/")?String(this._input("obstacleRegion")).split("/"):[undefined,String(this._input("obstacleRegion")??"")];return this._command("pickUpObstacle",{regionId,...(sceneId?{sceneId}:{})});},
         putDownObstacle: function() {return this._command("putDownObstacle");},
         releaseObstacle: function() {return this._command("putDownObstacle",{release:true});},
         cancelObstaclePickUp: function(event,target) {return this._command("cancelObstaclePickUp",{entryId:target.dataset.entryId});},
@@ -394,6 +393,11 @@ function recordSheet(Base) {
       if(this._actionControlsWritable()){
         const values=new Map(this._controlValues??[]);
         for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
+        // An obstacle choice is kept only while the player chose one, or while a
+        // choice no longer offered stays cleared: an empty or hidden choice
+        // (none in reach, or carrying) must not override the next default.
+        const choice=this.element.querySelector?.('[data-input="obstacleRegion"]');
+        if(choice?choice.dataset?.clearMissing!==undefined&&!choice.value&&!this._obstacleLost:this.document?.type==="driver"){values.delete("obstacleRegion");if(!choice)this._obstacleLost=false;}
         this._controlValues=values;if(values.get("obstacleRegion"))this._obstacleLost=false;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
@@ -432,7 +436,8 @@ function recordSheet(Base) {
     }
     _bindActionControlDrafts(options) {
       for(const input of this.element.querySelectorAll("[data-input]")){
-        const remember=()=>{this._recordSelection=null;this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        // Choosing an obstacle by hand ends the "no longer offered" notice.
+        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion")this._obstacleLost=false;this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}

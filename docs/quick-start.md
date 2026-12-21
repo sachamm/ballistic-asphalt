@@ -242,8 +242,9 @@ A pedestrian standing in or beside an `obstacle` Region can pick it up from the
 picking it up and putting it down each take one turn. The Region leaves the
 scene while it is carried and comes back on the carrier's square, at the same
 tabletop size. A carrier moves one square per turn and can't sprint, crawl,
-fire (vehicle weapons included), throw grenades or strike in melee. If a carrier can no longer act, the GM can set the obstacle
-down from the same controls.
+fire (vehicle weapons included), throw grenades or strike in melee. If a carrier
+can no longer act or lies prone, the GM can set the obstacle down from the same
+controls.
 
 After each vehicle move, the system checks the swept counter against tagged
 Regions in the order they are touched:

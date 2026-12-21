@@ -318,7 +318,9 @@ export function registerGameplay() {
   // rerenders only the sheets of the characters it can change, so an
   // unrelated counter's movement keeps another sheet's selection and drafts.
   const refreshObstacleSheets=people=>{for(const person of new Set(people))if(person?.type==="driver")for(const app of Object.values(person.apps??{}))if(app.rendered)app.render({force:true});};
-  const everyone=()=>[...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor)];
+  // Every world character and every token's character on every scene, so an
+  // unlinked counter's open sheet on a scene nobody views is included.
+  const everyone=()=>[...game.actors,...(game.scenes?.contents??[canvas.scene]).flatMap(scene=>scene?.tokens?.contents??[]).map(token=>token.actor)];
   const actorOf=uuid=>uuid?globalThis.foundry?.utils?.fromUuidSync?.(uuid)??null:null;
   // Records' carriers (or operation owners), characters whose record names
   // one, and, on the GM's client, everyone when an orphan's record changed
@@ -328,7 +330,7 @@ export function registerGameplay() {
   // changing there changes what characters on those scenes may pick up.
   const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
   const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
-  const affected=records=>game.user?.isGM&&records.some(orphanedEntry)?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
+  const affected=records=>[...(game.user?.isGM&&records.some(orphanedEntry)?everyone():[]),...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
   let lastStore=null;
   const storeChanged=value=>{
     const before=lastStore,after=structuredClone(value??{});lastStore=after;

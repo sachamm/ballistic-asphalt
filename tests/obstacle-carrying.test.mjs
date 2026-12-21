@@ -1775,6 +1775,26 @@ function sheetRefresh(...people) {
   return {fire,store:value=>{refreshed.length=0;registration.onChange(value);return [...refreshed].sort();}};
 }
 
+test("an unlinked carrier's open sheet on a scene nobody views is refreshed by store and Region changes",()=>{
+  const {p}=walker(),u=driver("Unlinked");canvas.scene=scene;
+  const other={id:"other",regions:new Collection(),tokens:{contents:[{actor:u}]}};game.scenes={contents:[scene,other],get:id=>[scene,other].find(s=>s.id===id)};
+  u.system.carriedObstacle={id:"x",name:"Crate"};
+  const {store,fire}=sheetRefresh(p,u),user=game.user;
+  store({});
+  // A player's client: the record it names changes, then is orphaned.
+  game.user=owner;
+  try{
+    assert.deepEqual(store({x:{id:"x",carrier:u.uuid,from:{scene:"other",region:"r"}}}),["Unlinked"]);
+    assert.deepEqual(store({x:{id:"x",carrier:"Actor.gone",from:{scene:"other",region:"r"}}}),["Unlinked"]);
+  }finally{game.user=user;}
+  // The GM's client: an orphan's change refreshes everyone, on every scene.
+  assert.equal(game.user.isGM,true);
+  assert.deepEqual(store({x:{id:"x",carrier:"Actor.gone",from:{scene:"other",region:"r2"}}}),["Carrier","Unlinked"]);
+  // A placed Region of its copy, edited on the viewed scene, refreshes it too.
+  const placed={id:"placed",parent:scene,toObject:()=>({flags:{"ballistic-asphalt":{placedFrom:"x"}}})};
+  assert.ok(fire("updateRegion",placed,{name:"Box"},{}).includes("Unlinked"));
+});
+
 test("an obstacle store change refreshes only the sheets of the characters it concerns",()=>{
   const {p}=walker(),q=driver("Bystander");game.actors.push(q);
   const {store}=sheetRefresh(p,q);

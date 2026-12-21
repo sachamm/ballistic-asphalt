@@ -1333,6 +1333,27 @@ test("a refreshed sheet keeps the chosen obstacle, and clears a choice no longer
   assert.deepEqual(errors,["Obstacle: This character cannot act.","Obstacle: No movable obstacle is within reach of this character."]);assert.deepEqual(named.events??[],[]);
 });
 
+test("an obstacle choice follows the sheet from none in reach to one, and through carrying and putting it down",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0]??"",matches:()=>false});return input;};
+  const sheet=new BallisticActorSheet();sheet.document={type:"driver"};let input=select([]);
+  const mount=next=>{input=next;sheet.element={querySelectorAll:selector=>selector==="[data-input]"&&input?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};};
+  // Re-rendered as the character steps next to an obstacle: its default stays chosen.
+  mount(select([]));await sheet._onRender({},{});sheet._rememberControls();
+  mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"s/r1");assert.notEqual(sheet._obstacleLost,true);
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r1",sceneId:"s"}]]);
+  // Carrying, no choice is shown; once put down, the new Region is chosen and nothing is called lost.
+  sheet._rememberControls();mount(null);await sheet._onRender({},{});sheet._rememberControls();
+  assert.equal(sheet._controlValues.has("obstacleRegion"),false);
+  mount(select(["s/r9"]));await sheet._onRender({},{});assert.equal(input.value,"s/r9");assert.equal(sheet._obstacleLost,false);
+  // A choice no longer offered is cleared and named lost, until the player chooses by hand, even the empty option.
+  input.value="s/r9";input.dispatchEvent(new Event("input"));
+  mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"");assert.equal(sheet._obstacleLost,true);
+  sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","it stays cleared across a rerender");assert.equal(sheet._obstacleLost,true);
+  input.value="";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleLost,false);
+});
+
 test("a chosen obstacle isn't carried over to another scene's Region with the same id",async()=>{
   const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0],matches:()=>false});return input;};
   const sheet=new BallisticActorSheet();let input=select(["a/r1","a/r2"]);
