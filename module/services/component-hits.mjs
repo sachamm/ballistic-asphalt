@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for keyed hits (light, tire, wheelguard, turret and armor):
-// per-hit progress records in the GM's encounter state (`hitProgress`), keyed
-// by actor UUID, hit key and part. The rules are in docs/rules-sources.md
-// (retry safety): a planned marker's fields are compared with saved values,
-// a written one is never applied again, and follow-up steps run at most once.
+// Retry safety for phase-end component hits (light, tire, turret). Each hit's
+// damage write carries a progress marker in the same document update. The
+// marker records the written values before the hit (from) and after it (to).
+// One rule compares saved values with them, field by field, after the write
+// and again on retry: equal to "to" is applied, equal to "from" is still
+// missing, and anything else is a conflict that stops for GM review without
+// overwriting it. If a later step throws, the hit stays pending and the retry
+// writes the recorded "to" for each missing field; with a marker it never
+// recomputes the damage. A malformed marker stops before any effect.
+// Turret and armor hits instead keep per-hit progress records in the GM's
+// encounter state (`hitProgress`, below); light and tire hits keep their flag
+// markers until they move there too. The record rules are in
+// docs/rules-sources.md (retry safety).
 import {readEncounter,saveEncounter} from "./encounter-store.mjs";
+const ID="ballistic-asphalt",FLAG="componentHit";
+export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
@@ -20,6 +30,100 @@ export function pendingHitKey(state) {
   return `${state.id}:${count}`;
 }
 
+// The stored marker when it belongs to this hit, else null. Fields maps each
+// required field to its check; consistent checks the record as a whole.
+export function hitMarker(document,key,fields,consistent=()=>true) {
+  const raw=document?.flags?.[ID]?.[FLAG];
+  if(raw===undefined)return null;
+  const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(!plain(raw)||!isText(raw.key))throw malformed();
+  if(raw.key!==key)return null;
+  for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
+  if(!consistent(raw))throw malformed();
+  return raw;
+}
+
+// The from/to records of one written document: the same counted fields.
+// Every field a damage write sets is recorded, so a retry can complete exactly
+// the ones that did not save. check defaults to a count.
+export const isValues=(fields,check=isCount)=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>check(value[field]));
+
+// The one comparison rule. Returns the fields still missing, or null for a
+// conflict: a saved value that is neither the value before nor after the hit.
+export function missingFields(saved,from,to) {
+  const missing=[];
+  for(const field of Object.keys(to)) {
+    if(saved[field]===to[field])continue;
+    if(saved[field]!==from[field])return null;
+    missing.push(field);
+  }
+  return missing;
+}
+const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
+const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
+export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
+
+// On retry, a marker for this hit: the fields still to write with the
+// recorded "to" (none when applied; some when partly or not saved), or a
+// thrown conflict.
+export function recordedMissing(saved,marker,label) {
+  if(marker.written)return [];
+  const missing=missingFields(saved,marker.from,marker.to);
+  if(!missing)throw conflictError(label,saved,marker);
+  return missing;
+}
+// After a write: null when confirmed, else why it was not. A changed value
+// confirms itself; a hit that changes nothing is confirmed only by its whole
+// saved marker, so a cancelled write is never taken as applied.
+// changed: another value the same write set and that was read back (a turret
+// hit's fire effect), which confirms the write like a changed field.
+export function unconfirmedWrite(document,saved,marker,changed=false) {
+  const missing=missingFields(saved,marker.from,marker.to);
+  if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
+  return changed||changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
+}
+
+// The update entry for a marker. It replaces the whole flag, so no field of an
+// earlier hit's marker lingers in it.
+export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
+// Whether exactly this marker saved. A write that leaves the values unchanged,
+// such as a turret hit on bare armor, is confirmed only by its marker. The
+// whole marker is compared, so a same-key marker left by an earlier failed
+// attempt does not confirm a cancelled write.
+const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
+export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
+
+// Tire-loss events recorded with a tire hit, so the retry can still run them.
+export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
+// Turret weapon records: each names a turret weapon of this vehicle once, with
+// matching durability (and, for a rocket pod, rockets) before and after.
+// A recorded weapon that is no longer installed is not malformed: the caller
+// reports it, since the armor damage may already be saved.
+export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
+  if(!plain(entry)||!isText(entry.id))return false;
+  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
+  const fields=pod?["durability","rockets"]:["durability"];
+  return (!item||(item.type==="weapon"&&item.system.mount==="turret"&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+});
+// A turret hit's fire effect carries the hit's key, so a retry finds this
+// hit's effect by id, never by an identical modifier and expiry.
+export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
+// Whether the recorded fire effect saved: true when exactly one effect has its
+// id and its contents; false when none has its id. Any other effect with the
+// id (changed contents or a duplicate) is a conflict for GM review.
+export function fireSaved(actor,fire) {
+  const found=(actor.system.turnState?.fireEffects??[]).filter(effect=>effect?.hit===fire.hit);
+  if(!found.length)return false;
+  if(found.length===1&&found[0].modifier===fire.modifier&&found[0].expires===fire.expires)return true;
+  throw new Error(`${actor.name}: the fire effect saved for this hit differs from the one recorded (modifier ${fire.modifier}, expires ${fire.expires}); nothing more was applied. The hit stays pending for GM review.`);
+}
+// Damage only lowers recorded values and only sets loss flags. A record that
+// raises a value, or clears a flag, is malformed.
+// Fields in `set` are assigned a fixed value rather than lowered, and are only
+// required to be present on both sides.
+export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
+
+// Per-hit progress records in the GM's encounter state.
 export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 function records(state,actor) {
@@ -29,9 +133,9 @@ function records(state,actor) {
 }
 const STATUSES=["planned","written"];
 
-// This hit's stored marker, else null; `written` once its write was confirmed.
-// Owner-editable flag markers are never read (see holdLegacyHit).
-export function hitMarker(state,actor,key,part,fields,consistent=()=>true) {
+// This hit's stored record marker, else null; `written` once its write was
+// confirmed. (Flag markers of light and tire hits: hitMarker, above.)
+export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
@@ -53,7 +157,7 @@ async function saveRecord(state,actor,id,value,what) {
   let error=null;
   // A save refused before writing (a stale snapshot) is never taken as ours.
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(!same(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  if(!sameValue(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
@@ -88,12 +192,12 @@ function legacyHit(state,key) {
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
 }
 // Fails closed for that queue head: the earlier version kept its progress in
-// owner-editable flags, which are never trusted, so without a record here the
+// owner-editable flags, which turret and armor hits no longer read, so without a record here the
 // hit may be partly applied. It waits on a stored GM note; once the GM has
 // undone any part already applied and acknowledged it, the hit applies in full
-// (or the GM discards it).
-export async function holdLegacyHit(state,actor,key) {
-  if(!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+// (or the GM discards it). Light and tire hits still use their flag markers.
+export async function holdLegacyHit(state,actor,key,hit) {
+  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
@@ -101,41 +205,13 @@ export async function holdLegacyHit(state,actor,key) {
   throw new Error(`${text}. Nothing was applied.`);
 }
 
-// The from/to records of one written document: the same counted fields.
-// Every field a damage write sets is recorded, so a retry can complete exactly
-// the ones that did not save. check defaults to a count.
-export const isValues=(fields,check=isCount)=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>check(value[field]));
-
-// The one comparison rule. Returns the fields still missing, or null for a
-// conflict: a saved value that is neither the value before nor after the hit.
-export function missingFields(saved,from,to) {
-  const missing=[];
-  for(const field of Object.keys(to)) {
-    if(saved[field]===to[field])continue;
-    if(saved[field]!==from[field])return null;
-    missing.push(field);
-  }
-  return missing;
-}
-const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
-export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
-
-// On retry, a marker for this hit: the fields still to write with the
-// recorded "to" (none when applied or already written; some when partly or
-// not saved), or a thrown conflict.
-export function recordedMissing(saved,marker,label) {
-  if(marker.written)return [];
-  const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing)throw conflictError(label,saved,marker);
-  return missing;
-}
 // After a write: null when every field reads back as its recorded value.
-export function unconfirmedWrite(saved,marker) {
+export function unconfirmedRecord(saved,marker) {
   const missing=missingFields(saved,marker.from,marker.to);
   return !missing||missing.length?`saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`:null;
 }
 
-export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // A steps record must name this actor, hit and part, and list each step's
 // start before its done, each once.
 const STEP=/^(start|done):.+$/;
@@ -169,7 +245,7 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
 // a value already at its recorded result with no write issued was set by
 // another write, not this hit.
 export const stepIssued=(state,actor,key,step,mark="start")=>stepsOf(state,actor,key).includes(`${mark}:${step}`);
-export async function issueStep(state,actor,key,step) {
+async function issueStep(state,actor,key,step) {
   const steps=stepsOf(state,actor,key);
   if(!steps.includes(`start:${step}`))await writeSteps(state,actor,key,[...steps,`start:${step}`],`${step} issued`);
 }
@@ -210,7 +286,7 @@ export function noteForGM(state,id,text,hit=null) {
   if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
 }
 // Saves a note at once, confirmed by read-back.
-export async function saveNoteForGM(state,id,text,hit=null) {
+async function saveNoteForGM(state,id,text,hit=null) {
   noteForGM(state,id,text,hit);
   let error=null;
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
@@ -219,13 +295,6 @@ export async function saveNoteForGM(state,id,text,hit=null) {
 // The GM's unacknowledged reconciliation notes, for each phase-advance report.
 export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
 
-// Tire-loss events recorded with a tire hit, so the retry can still run them.
-export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
-// Turret weapon records: each names a turret weapon of this vehicle once, with
-// matching durability (and, for a rocket pod, rockets) before and after.
-// A recorded weapon that is no longer installed is not malformed: the caller
-// reports it, since the armor damage may already be saved.
-export const isTurretItems=actor=>isHitItems(actor,{turret:true});
 // Any keyed armor hit's item records: as for a turret hit, but any installed
 // item, and an airfoil may also record its cumulative impact damage.
 // live=false checks the records' shape only (a completed record's items may
@@ -237,20 +306,3 @@ export const isHitItems=(actor,{turret=false,live=true}={})=>value=>Array.isArra
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
   return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });
-// A turret hit's fire effect carries the hit's key, so a retry finds this
-// hit's effect by id, never by an identical modifier and expiry.
-export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
-// Whether the recorded fire effect saved: true when exactly one effect has its
-// id and its contents; false when none has its id. Any other effect with the
-// id (changed contents or a duplicate) is a conflict for GM review.
-export function fireSaved(actor,fire) {
-  const found=(actor.system.turnState?.fireEffects??[]).filter(effect=>effect?.hit===fire.hit);
-  if(!found.length)return false;
-  if(found.length===1&&found[0].modifier===fire.modifier&&found[0].expires===fire.expires)return true;
-  throw new Error(`${actor.name}: the fire effect saved for this hit differs from the one recorded (modifier ${fire.modifier}, expires ${fire.expires}); nothing more was applied. The hit stays pending for GM review.`);
-}
-// Damage only lowers recorded values and only sets loss flags. A record that
-// raises a value, or clears a flag, is malformed.
-// Fields in `set` are assigned a fixed value rather than lowered, and are only
-// required to be present on both sides.
-export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
