@@ -456,7 +456,7 @@ async function settleFields(actor,guard,cleared,before,entry,what) {
     if(JSON.stringify(rawStore()[entry.id]??null)===JSON.stringify(entry)&&Object.keys(restore).length) {
       const still=guardOf(what,()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor))?null:"the character's record changed");
       const head=error.message.replace(/\.$/,"");
-      try{await confirmedUpdate(actor,restore,document=>(!restore["system.carriedObstacle"]||document.system.carriedObstacle?.id===before.carried.id)&&(!restore["system.personalOperation"]||document.system.personalOperation?.attempt===before.operation.attempt),"The character's previous record",still);error.message=`${head}; the character's record was put back too.`;}
+      try{await confirmedUpdate(actor,restore,document=>(!restore["system.carriedObstacle"]||restoredMatches(before.carried,document.system.carriedObstacle))&&(!restore["system.personalOperation"]||restoredMatches(before.operation,document.system.personalOperation)),"The character's previous record",still);error.message=`${head}; the character's record was put back too.`;}
       catch(restoreError){error.message=`${head}; the character's record was not put back (${restoreError.message.replace(/\.$/,"")}), so the GM must check it.`;}
     }
     throw error;
@@ -539,7 +539,7 @@ async function adopt(actor,entry,scene) {
   const restoreRecord=released&&actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=released&&cleared.includes("system.personalOperation")&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor);
   if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
     const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor))?null:"the character's record changed during the adoption");
-    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||document.system.personalOperation?.attempt===previousOperation.attempt),"The character's previous record",unchanged);}
+    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||restoredMatches(previousOperation,document.system.personalOperation)),"The character's previous record",unchanged);}
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
   throw adoptionOutcome({actor,entry,scene,head,before,snapshot,previous:restoreRecord?previous:null,operation:restoreOperation?previousOperation:null,copied,errors:{store:storeError,mirror:mirrorError}});
@@ -569,8 +569,8 @@ function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,operat
   }
   if(stands)unconfirmed.unshift(`the stored copy could not be put back${storeWhy}`);
   if(stands&&copied(actor.system.personalOperation))unconfirmed.push("the character's pending action still shows and is cleared at the next phase");
-  if(previous&&record?.id!==previous.id)unconfirmed.push(`the character's record ${names?"still names the obstacle":"was not put back"}${errors.mirror}`);
-  if(operation&&actor.system.personalOperation?.attempt!==operation.attempt)unconfirmed.push(`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
+  if(previous&&!restoredMatches(previous,record))unconfirmed.push(`the character's record ${names?"still names the obstacle":"was not put back"}${errors.mirror}`);
+  if(operation&&!restoredMatches(operation,actor.system.personalOperation))unconfirmed.push(`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
   // The remedy follows the state left: a standing adoption, a record to
   // repair, a retry, or a check by the GM.
   const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);
@@ -604,6 +604,8 @@ function checked(check) {
   catch(error){return error instanceof Error?error:new Error(String(error));}
 }
 const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObstacle??{})===JSON.stringify(record);
+// A restored field reads back as the saved value, whole: not just its id or attempt.
+const restoredMatches=(saved,live)=>JSON.stringify(live??{})===JSON.stringify(saved??{});
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
 // `attempt`: the operation the command found and the one a completion ends.
@@ -683,7 +685,7 @@ async function pickUp(actor,token,region,tokenPose,resumeEntry,{original=null,en
   // Region removal and again after the cleanup writes, while still so. Who
   // holds it, and a second obstacle held, are settled once the pick-up ends
   // (settleOwnership).
-  const unplaced=()=>!placedRegions(record.id,game.scenes?.contents??[token.parent]).length&&!twinned(record.id,present,entry.from);
+  const unplaced=()=>!placedRegions(record.id,game.scenes?.contents??[token.parent]).length&&!twinned(record.id,present,entry.from)&&!sourceBack(entry,token.parent);
   let last=entry;
   const resave=async when=>{
     const now=rawStore()[record.id];if(now)last=now;
@@ -866,29 +868,44 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id,held.id)}`;
 }
 
-// The single ownership post-condition of every consuming command (pick-up,
-// put-down, cancel, reconcile, adoption): settled() runs it once the command
-// ends, whether it succeeded or failed. `entry()` is the command's stored
-// copy (null before it is known), `before` the store when the command began.
-// From the final store alone:
-// - this character holds the copy and no other stored obstacle: nothing;
-// - it holds the copy and another: the copy is stored without a carrier,
-//   while still so, and the command reports that instead of succeeding;
-// - its record names the copy, which was given to another carrier (or none),
-//   or is gone while the obstacle still exists (picked up again from its
-//   Region, placed, or its Region on its scene): this character no longer
-//   carries it, and its record is cleared while still as read here, else
-//   held for the GM. `consumed`: a successful put-down or correction clears
-//   that record itself, so the copy being gone is its outcome;
+// Each consuming command's intended end state, read after its last write.
+// Placed: consumed, with exactly one placed Region matching it and no source.
+const placedOnce=(entry,actor,scene)=>{const placed=entryPlacements(entry,scenesOf(scene));return !rawStore()[entry.id]&&placed.length===1&&placementMatches(placed[0],entry)&&!sourceBack(entry,scene);};
+const INTENDED={
+  "pick-up":(entry,actor,scene)=>rawStore()[entry.id]?.carrier===actor.uuid&&actor.system.carriedObstacle?.id===entry.id&&!sourceBack(entry,scene),
+  "put-down":placedOnce,
+  "cancellation":(entry,actor,scene)=>!rawStore()[entry.id]&&sourceBack(entry,scene),
+  "correction":placedOnce,
+};
+// An adoption, or a record repair, ends as a pick-up does.
+INTENDED.adoption=INTENDED["pick-up"];
+// What is left of `entry`, as read now, for the GM to check.
+function observed(entry,actor,scene) {
+  const now=rawStore()[entry.id],placed=entryPlacements(entry,scenesOf(scene)).length,source=sourceBack(entry,scene);
+  const copies=[now?`its stored copy names ${now.carrier===actor.uuid?"this character":now.carrier?"another character":"no character"}`:"no stored copy",placed?`${placed} placed Region${placed>1?"s":""}`:"no placed Region",source?"its source Region":"no source Region"];
+  const none=!now&&!placed&&!source;
+  return `${copies.join(", ")}, and this character's record ${actor.system.carriedObstacle?.id===entry.id?"names it":"doesn't name it"}; the GM must check ${entry.name||"the obstacle"}${none?" and recreate it if it should still exist":""}`;
+}
+// Settles every consuming command (pick-up, put-down, cancel, reconcile, adoption),
+// failed or not, on the primary GM. `entry()` is its stored copy (null before
+// it is known). It succeeds only if its INTENDED state holds; else it reports
+// what is left. `before` and `recorded` (the store and record when it began)
+// only judge what is safe to clear. From the final store:
+// - the copy and another both this character's: if both were before, nothing
+//   is changed and the GM told; else the copy is stored without a carrier;
+// - its record names a copy given to another carrier (or none), or one gone
+//   while the obstacle still exists: the record is cleared while still as read
+//   (`consumed`: a successful put-down or correction clears it itself);
 // - gone with no copy left: the record is kept and the GM told;
-// - and, whatever happened, a stored obstacle this character holds that its
-//   record doesn't name is reported with the repair, never a clear or a
-//   put-down that would move it.
-// Only the primary GM settles; another client's command changed nothing.
+// - a stored obstacle this character holds that its record doesn't name is
+//   reported with the repair, never cleared or moved.
 async function settled(actor,entry,what,scene,run,consumed=false) {
-  const before=rawStore();let result,failure;
+  const before=rawStore(),recorded=actor.system.carriedObstacle?.id;let result,failure;
   try{result=await run();}catch(error){failure=error;}
-  let {note="",refuse=false}=primaryGM()?await settleOwnership(actor,before,entry(),what,scene,consumed&&!failure):{};
+  const copy=entry();
+  const missed=!failure&&copy&&primaryGM()&&!INTENDED[what](copy,actor,scene);
+  let {note="",refuse=false}=primaryGM()?await settleOwnership(actor,before,recorded,copy,what,scene,consumed&&!failure&&!missed):{};
+  if(missed)failure=new Error(`The ${what} did not finish as intended: ${observed(copy,actor,scene)}.`);
   const held=primaryGM()&&!refuse&&Object.values(rawStore()).find(copy=>copy?.carrier===actor.uuid);
   const advice=held&&actor.system.carriedObstacle?.id!==held.id&&repairAdvice(actor,held);
   // Said once, even when the command already advised it.
@@ -897,10 +914,13 @@ async function settled(actor,entry,what,scene,run,consumed=false) {
   if(refuse)throw new Error(`${result}${note}`);
   return `${result}${note}`;
 }
-async function settleOwnership(actor,before,entry,what,scene,consumed) {
+async function settleOwnership(actor,before,recorded,entry,what,scene,consumed) {
   const id=entry?.id;if(!id)return {};
   const store=rawStore(),now=store[id]??null,name=entry.name||"the obstacle",record=structuredClone(actor.system.carriedObstacle??{});
   const others=Object.values(store).filter(copy=>copy?.carrier===actor.uuid&&copy.id!==id);
+  // Two copies stored for this character before the command began aren't
+  // its doing: reported, never changed.
+  if(now?.carrier===actor.uuid&&others.some(copy=>before[copy.id]?.carrier===actor.uuid)&&before[id]?.carrier===actor.uuid)return {refuse:true,note:` This character already held ${id} and ${others[0].id} in the GM's records, so nothing was changed; the GM must edit the stored records so only one names it.`};
   if(now?.carrier===actor.uuid&&others.length) {
     // Stored without a carrier while still so; a write that lost it (a hook)
     // saves it once more while it is still missing, then reports what persisted.
@@ -908,7 +928,7 @@ async function settleOwnership(actor,before,entry,what,scene,consumed) {
     try{await orphan(now);}
     catch(error){
       let why=`storing ${name} without a carrier failed (${error.message.replace(/\.$/,"")})`;
-      const gone=()=>!rawStore()[id]&&!twinned(id,before,entry.from,entry.placing)&&!placedRegions(id,scenesOf(scene)).length;
+      const gone=()=>!rawStore()[id]&&!twinned(id,before,entry.from,entry.placing)&&!entryPlacements(entry,scenesOf(scene)).length;
       try{if(!gone())throw null;await orphan(null);}catch(again){
         if(again)why+=`, and saving ${name} (${id}) again failed (${again.message.replace(/\.$/,"")})`;
         return {refuse:true,note:` This character holds another obstacle, ${why}${gone()?"; the GM must recreate it if it should still exist":rawStore()[id]?.carrier===actor.uuid?`; ${id} and ${others[0].id} are both stored for this character, so the GM must edit the stored record to remove one carrier`:`, so the GM must check which character carries ${name}`}.`};
@@ -917,9 +937,10 @@ async function settleOwnership(actor,before,entry,what,scene,consumed) {
     return {refuse:true,note:` This character now holds another obstacle, so ${name} was stored without a carrier; ${ADOPT_LATER}.${record.id===id?` The character's record still names it; ${repairAdvice(actor,others[0])}.`:""}`};
   }
   if(record.id!==id||now?.carrier===actor.uuid)return {};
-  const lost=now?(now.carrier!==before[id]?.carrier?`The GM's record of ${name} was given to ${now.carrier?"another character":"no character"} meanwhile`:null)
+  // A record this command wrote, or a copy reassigned meanwhile, isn't this character's.
+  const whose=now?.carrier?"another character":"no character",lost=now?(now.carrier!==before[id]?.carrier?`The GM's record of ${name} was given to ${whose} meanwhile`:recorded!==id?`The GM's record of ${name} names ${whose}`:null)
     :consumed?null:twinned(id,before,entry.from,entry.placing)?`Another character picked up ${name} from its Region meanwhile`
-    :placedRegions(id,scenesOf(scene)).length?`${name} was placed meanwhile`:sourceBack(entry,scene)?`The GM's record of ${name} was removed meanwhile, and its Region is still on its scene`:"";
+    :entryPlacements(entry,scenesOf(scene)).length?`${name} was placed meanwhile`:sourceBack(entry,scene)?`The GM's record of ${name} was removed meanwhile, and its Region is still on its scene`:"";
   if(lost==="")return {note:` The GM's record of ${name} is gone and no copy of it is left, so the character's record was kept; the GM must check which character carries it and recreate the obstacle if it should still exist.`};
   if(!lost)return {};
   try{await clearIfUnchanged(actor,{"system.carriedObstacle":value=>JSON.stringify(value??{})===JSON.stringify(record)},{label:"The character's obstacle record",guard:guardOf(what,()=>holdsOther(actor.uuid,null)?"another obstacle was given to this character":null)});}catch{}
