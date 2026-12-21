@@ -3287,8 +3287,10 @@ Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
 up takes one turn, the carrier moves one square per turn and cannot use a
 weapon, and putting it down takes one turn. Fixed hazards such as potholes
 cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
-tested in `tests/obstacle-carrying-rules.test.mjs`; the pick-up and put-down
-commands follow separately.
+tested in `tests/obstacle-carrying-rules.test.mjs`.
+`module/services/obstacle-carrying.mjs` runs the pick-up and put-down
+commands, tested through the real command path in
+`tests/obstacle-carrying.test.mjs`.
 
 - Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
   pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
@@ -3320,6 +3322,50 @@ commands follow separately.
   elevation span and open bounds and is on at most one level. A placement that
   may have moved is accepted only if the translation of its first point
   brings every other point within that pixel.
+
+Commands and records:
+- In an encounter, pick-up and put-down are five-phase personal operations
+  (like backpack access); between encounters they complete at once. A new
+  encounter cancels an unfinished one.
+- GM-only records: a world setting (`carriedObstacles`, GM-writable,
+  player-readable) holds each carried copy, keyed by a record id and naming
+  the carrier's UUID, and each authorised operation under
+  `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
+  `personalOperation` only mirror them for display: editing, forging or
+  clearing a mirror can't create, speed up, complete or cancel anything, and a
+  mirror with no GM record is cleared. Other personal operations keep the
+  owner-trusted model pending a project decision. The store is written only
+  by the primary GM's serialised command queue.
+- Each write is read back; a write that throws after saving counts as saved,
+  and a failed later write undoes earlier ones as far as they persisted. An
+  operation is saved uncommitted and committed once the mirror saves, and its
+  record is removed before it runs, so it runs at most once a phase; if that
+  removal fails, it is tried again next phase. Cleanup failures are reported,
+  never thrown. A put-down operation names its carried record and is
+  cancelled if the carrier then holds a different one.
+- A put-down first saves its destination (a new Region id, the scene and the
+  exact Region data) with the copy, creates the Region under that id, checks
+  it against the copy (see above; anything else is removed and the copy
+  kept), then consumes the copy and clears the mirror. A put-down interrupted
+  after placing is finished, not repeated, only if the Region at the saved
+  destination matches it exactly; it is found by id even without its transfer
+  marker, and can't be picked up meanwhile. Completion reads what is carried
+  from the GM's store, not the mirror. A pick-up interrupted before the Region was
+  removed is finished by picking it up again; nobody else can take that Region
+  meanwhile. A Region edited during the pick-up's final writes is left in
+  place.
+- GM recovery here: only clearing a record that no stored copy backs. An
+  incapacitated or prone carrier can't put down in this change; the obstacle
+  stays carried. The GM release, recovery through a recreated carrier,
+  takeover of an orphaned reservation, and cancelling, adopting and
+  reconciling by stored entry follow separately; until then a transfer
+  needing one fails closed, keeping its stored copy, and says so.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
+- The carrying weapon condition is registered with the shared weapon-use
+  guard (#151), so every command in `WEAPON_ACTIONS` is refused while
+  carrying. Switching automatic fire off, turrets and wheelguards stay
+  allowed. Boarding isn't refused: the obstacle stays on the person's record
+  (p. 23 implies it can be carried aboard); its weight isn't added.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the

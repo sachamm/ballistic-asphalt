@@ -11,6 +11,8 @@ import {martialArts} from "./melee.mjs";
 import {characterSkill} from "./characters.mjs";
 import {resting,normalRunningSpeed} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {weaponUseRefusal} from "./weapon-use.mjs";
+import {carryingObstacle} from "./obstacle-carrying.mjs";
 import {firstAidEligibility} from "./medical.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
@@ -26,6 +28,8 @@ const ruleRefusal=error=>{if(error?.constructor!==Error&&error?.constructor!==Ra
 export function meleeBlocker({person,state,owner=true}) {
   if(!owner)return blocker("Own this pedestrian to make a melee attack.");
   const system=person.system;
+  // The dispatcher's shared weapon-use guard refuses these first.
+  if(weaponUseRefusal(system))return blocker(weaponUseRefusal(system),carryingObstacle(system)?"Put the obstacle down (one turn) to use weapons again.":"Resolve this before using weapons.");
   if(!state?.active||!state.participants.includes(person.uuid)||system.onFoot===false)return blocker("Use an on-foot participant in the current encounter phase.",state?.active&&system.onFoot!==false?"Ask the GM to add this character to the encounter.":"");
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   let arts;

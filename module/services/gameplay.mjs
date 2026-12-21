@@ -63,6 +63,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -167,6 +168,12 @@ function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
+// Drivers with a pending personal operation, once each by UUID.
+const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
+// Obstacle mirrors are cleaned up even when their encounter field is missing or
+// empty: only the GM's record authorises them, so any such mirror is checked.
+const withObstacleMirrors=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.kind==="obstacleCarry").map(actor=>[actor.uuid,actor])).values()];
+
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const scId = sidecarRiderId(actor);
@@ -248,6 +255,12 @@ const facing = (source,target) => {
   return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
 };
 
+// Movable obstacles within reach of a character's counter, for the sheet.
+export function obstacleChoices(token) {
+  // Regions a pick-up would refuse (unfinished transfers, data loss, no
+  // valid put-down here) are not offered.
+  try{return pickUpChoices(token,tokenPose).map(region=>({id:region.id,name:region.name}));}catch{return [];}
+}
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
   return ChatMessage.create({
@@ -295,6 +308,8 @@ export function registerGameplay() {
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
+  // Copies of carried obstacle Regions: GM-writable, player-readable.
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
@@ -338,7 +353,7 @@ function singleCounter(actor) {
 async function tokenFor(actor, uuid, user) {
   uuid ||= singleCounter(actor);
   const token = uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0];
-  if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error("Select this vehicle's owned scene token first.");
+  if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error(`Select this ${actor.type==="driver"?"character":"vehicle"}'s owned scene token first.`);
   return token;
 }
 function tokenPose(token,source=readTokenGeometry(token)) {
@@ -1155,7 +1170,10 @@ async function startEncounter(user) {
   // start stops setup at the next actor rather than after all of them.
   const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  for(const person of withOperations([...game.actors,...actors])){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
+  stillStarting();
+  const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withObstacleMirrors([...game.actors,...actors])});
   for(const actor of actors) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
@@ -1196,7 +1214,7 @@ async function startEncounter(user) {
     if(!primaryGM()||!current.active||current.id!==state.id)throw new Error(`The encounter started, but the active GM or the encounter changed before off-road wear was checked for ${actor.name}; check off-road wear for it and later vehicles by hand.`);
     const summary=await offroadWear(actor,state);if(summary)wear.push(summary);
   }
-  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${wear.length?` ${wear.join("; ")}`:""}`;
+  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
 async function offroadWear(actor,state) {
@@ -1314,10 +1332,14 @@ async function advancePhase(user,payload) {
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
+  // Participants include unlinked (token) pedestrians, which game.actors omits.
+  const participants=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
+  for(const person of withOperations([...game.actors,...participants])) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
     const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
+  // Obstacle operations run from the GM's record even if a mirror was edited.
+  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
     if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
@@ -1409,6 +1431,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
+  if(["pickUpObstacle","putDownObstacle"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);

@@ -205,6 +205,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add immediate jumps from moving on-road vehicles with ram injury at 10 mph
   less, impact-armor-only protection, adjacent landing and next-turn action. Off-road
   jump injury stays GM-adjudicated; live Foundry verification remains separate.
+- [x] Add obstacle pick-up, carrying and put-down on terrain Regions: one-turn handling,
+  one square per turn, no weapon use and immovable potholes. The GM release for
+  incapacitated carriers and orphan recovery follow separately. Live Foundry
+  verification remains separate.
 - [x] Let a cycle's rider push it backward at 2.5 mph without the engine (Classic p. 14);
   other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the

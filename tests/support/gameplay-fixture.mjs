@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {execute,encounter,phaseKey} from "../../module/services/gameplay.mjs";
-export const documents=new Map();export let saved;export let scene;export let hooks;let sequence=0;
+export const documents=new Map();export let saved;let carried={};export let scene;export let hooks;let sequence=0;
 export function setSaved(value){saved=structuredClone(value);}
 export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};export const observer={id:"observer",isGM:false};
 export class ForcedReplacement {constructor(value){this.value=value;}}
@@ -93,13 +93,14 @@ export function roadDrawing(data) {
 }
 
 export function resetGameplay(){
-  documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
+  documents.clear();sequence=0;carried={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
   globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
-  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]])};
-  scene.createEmbeddedDocuments=async(type,records)=>type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
+  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
+  scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=structuredClone(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
   scene.deleteEmbeddedDocuments=async(type,ids)=>{
+    if(type==="Region"){for(const id of ids){const found=scene.regions.find(region=>region.id===id);if(found)scene.regions.splice(scene.regions.indexOf(found),1);}return;}
     if(type==="Token"){for(const id of ids){const found=scene.tokens.find(token=>token.id===id);if(found){documents.delete(found.uuid);scene.tokens.splice(scene.tokens.indexOf(found),1);}}return;}
     for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
   };
