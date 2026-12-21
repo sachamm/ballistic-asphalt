@@ -62,11 +62,15 @@ export function terrainRegionFormView({source,isGM,values=null}) {
     if(data!==null){const {problem:reason}=terrainTagAdmission(source,data);if(reason)problem=terrainTagRefusal(reason);}
   }
   const kind=String(current.kind??"");
+  // A saved kind this version does not know stays selected, so saving cannot
+  // silently turn it into "No terrain"; the admission explains it instead.
+  const options=Object.entries(TERRAIN_KIND_LABELS).map(([value,label])=>({value,label,selected:value===kind}));
+  if(!Object.hasOwn(TERRAIN_KIND_LABELS,kind))options.push({value:kind,label:`Unrecognised kind: ${kind}`,selected:true});
   return {
     gm:Boolean(isGM),
     saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
     ignored,problem,
-    options:Object.entries(TERRAIN_KIND_LABELS).map(([value,label])=>({value,label,selected:value===kind})),
+    options,
     values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??""},
     show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle"}
   };
@@ -91,6 +95,19 @@ export function applyTerrainFormView(root,view) {
   }
 }
 
+// Shows a pending save at once: the form is marked busy, its controls are
+// disabled so the draft cannot change under the write, and the status and
+// error are announced. The re-render after the save restores the controls.
+export function applyTerrainPending(root,{terrainPending,terrainStatus,terrainError}) {
+  if(!root)return;
+  const busy=root.querySelector("[data-terrain-busy]");
+  if(busy){if(terrainPending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
+  if(terrainPending)for(const control of root.querySelectorAll("select, input, button"))control.disabled=true;
+  const status=root.querySelector("[data-terrain-status]"),error=root.querySelector("[data-terrain-error]");
+  if(status)status.textContent=terrainStatus;
+  if(error)error.textContent=terrainError;
+}
+
 // Sends one save or removal, ignoring a second one while the first is pending.
 // On success the status names what is saved and the error clears; on failure
 // the service's message is the error. Focus returns to the activating control (Save by default)
@@ -100,6 +117,7 @@ export async function runTerrainSave(app,data,{configure,render,control=null}) {
   app.terrainPending=true;app.terrainError="";app.terrainStatus=data===null?"Removing the terrain tag…":"Saving terrain…";
   const root=app.element,doc=root?.ownerDocument;
   const hadFocus=Boolean(doc&&root?.contains?.(doc.activeElement));
+  applyTerrainPending(root,app);
   let saved=false;
   try {
     await configure(data,app.terrainSnapshot);

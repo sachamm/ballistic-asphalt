@@ -3,11 +3,13 @@
 // replaces the console helper for ordinary use; both save through
 // configureTerrainRegion, which is GM-only and admits a tag only if the
 // movement engine reads it.
-import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION} from "../services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,applyTerrainFormView,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 
 export const TERRAIN_CONTROL_LABEL="Ballistic Asphalt terrain";
+// Region ids are unique only within their scene, so the form is keyed by both.
+export const terrainFormKey=region=>`ba-terrain-${region.parent?.id??"scene"}-${region.id}`;
 
 export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS={
@@ -22,7 +24,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
   static open(region,{user=game.user,notify=message=>ui.notifications?.warn(message)}={}) {
     if(!user?.isGM){notify(TERRAIN_GM_ONLY);return null;}
     if(!region||region.documentName!=="Region"){notify(TERRAIN_NOT_REGION);return null;}
-    const id=`ba-terrain-region-${region.id}`;
+    const id=terrainFormKey(region);
     const open=foundry.applications.instances?.get(id);
     if(open){open.render({force:true});return open;}
     const app=new TerrainRegionConfig({id,region});
@@ -44,10 +46,12 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
   }
 
   async _prepareContext(options) {
-    // The tag decision is made against what this render shows, so the
-    // snapshot the save compares is taken here.
-    this.terrainSnapshot=terrainTagRecord(this.region);
-    const base=`ba-terrain-${this.region.id}`;
+    // The tag decision is made against what the GM was shown when the draft
+    // began: the snapshot is retaken only while there is no draft (or after a
+    // refused stale save has shown the GM the Region as it now is), so another
+    // GM's change re-renders the form without blessing the open draft.
+    if(this.terrainDraft===null||this.terrainSnapshot===null)this.terrainSnapshot=terrainTagRecord(this.region);
+    const base=terrainFormKey(this.region);
     return {...await super._prepareContext(options),
       regionName:this.region.name,view:this.terrainView(),
       status:this.terrainStatus,error:this.terrainError,pending:this.terrainPending,
@@ -79,7 +83,10 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   terrainSave(data,control) {
     return runTerrainSave(this,data,{
-      configure:(value,snapshot)=>configureTerrainRegion(this.region,value,game.user,{snapshot}),
+      configure:async(value,snapshot)=>{
+        try{return await configureTerrainRegion(this.region,value,game.user,{snapshot});}
+        catch(error){if(error?.message===TERRAIN_CHANGED)this.terrainSnapshot=null;throw error;}
+      },
       render:()=>this.render(),control
     });
   }

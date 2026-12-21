@@ -261,7 +261,8 @@ export async function configureTerrainRegion(region,data,user=game.user,{snapsho
   let terrain=null;
   if(data!==null) {
     const admission=terrainTagAdmission(region.toObject(true),data);
-    if(admission.problem)throw new Error(terrainTagRefusal(admission.problem));
+    // A RangeError, as terrainRegionData has always thrown for invalid data.
+    if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
     terrain=admission.terrain;
   }
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
