@@ -185,7 +185,8 @@ async function adoptCarriedObstacle(actor,payload,user) {
   await writeCarried(entry.id,{...entry,carrier:actor.uuid});
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle");}
   catch(error){
-    try{await writeCarried(entry.id,entry);}catch{/* The copy now names this character, who can put it down. */}
+    try{await writeCarried(entry.id,entry);}
+    catch{throw new Error(`${error.message.replace(/\.$/,"")}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);}
     throw error;
   }
   return `${actor.name}: now carries ${entry.name}.`;

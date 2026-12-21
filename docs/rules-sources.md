@@ -3009,8 +3009,12 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   It mirrors only that id and the name on the carrier, then deletes the
   Region. The copy keeps only the name, display settings, one supported shape,
   elevation, levels and the movable-obstacle terrain flag, so editing the
-  actor can't supply Region data. A Region with behaviors or other flags is
-  refused rather than stripped, so nothing is lost.
+  actor can't supply Region data. Admission is a positive allowlist: every key
+  of the Region must either be kept unchanged by the carried copy, or sit at
+  its inert value (no behaviors, no token attachment, no enabled movement
+  restriction, no shape constraints). Anything else, such as another
+  module's flags or a setting the copy can't keep, refuses the pick-up rather
+  than being stripped, so nothing is lost.
 - The stored copy, not the actor's record, decides what a character carries:
   clearing the actor's record doesn't allow a second pick-up. The GM can also
   reach an orphaned copy (its carrier no longer exists) through the actor's

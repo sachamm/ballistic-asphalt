@@ -136,13 +136,37 @@ export function obstacleRegionData(source) {
   return data;
 }
 
-// Why a Region can't be carried without losing data the put-down won't
-// recreate, or null.
+// Region source keys a carried copy round-trips: obstacleRegionData keeps
+// them (shapes, elevation and levels are re-placed under the carrier).
+const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMeasurements","locked","shapes","elevation","levels","flags"]);
+// Keys accepted only at their inert value, which a recreated Region also has.
+// Document identity and bookkeeping (_id, _stats, sort) are not configuration.
+const INERT_KEYS={
+  _id:()=>true,_stats:()=>true,sort:()=>true,
+  behaviors:value=>value==null||(Array.isArray(value)?value.length===0:Object.keys(value).length===0),
+  attachment:value=>value==null||value.token==null,
+  restriction:value=>value==null||value.enabled!==true,
+  _shapeConstraints:value=>value==null
+};
+const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",restriction:"an enabled movement restriction",_shapeConstraints:"shape constraints"};
+
+// Why a Region can't be carried without losing configuration the put-down
+// won't recreate, or null. A positive allowlist: every key must either be
+// kept by the carried copy, with a value it keeps unchanged, or be at its
+// inert value.
 export function carriedRegionLoss(source) {
-  const behaviors=source?.behaviors;
-  if(Array.isArray(behaviors)?behaviors.length:behaviors&&Object.keys(behaviors).length)return "it has Region behaviors, which would be lost";
-  const flags=source?.flags??{},own=flags["ballistic-asphalt"]??{};
+  if(!source||typeof source!=="object")return "the Region data is missing";
+  for(const [key,value] of Object.entries(source)) {
+    if(key in INERT_KEYS){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
+    if(!KEPT_KEYS.has(key))return `it has Region settings ("${key}") that carrying can't keep`;
+  }
+  const flags=source.flags??{},own=flags["ballistic-asphalt"]??{};
   if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom"].includes(key)))return "it has other flags, which would be lost";
+  // Display settings must survive unchanged.
+  let kept;
+  try{kept=obstacleRegionData(source);}catch{return null;}
+  for(const key of ["name","color","visibility","highlightMode","displayMeasurements","locked"])
+    if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
   return null;
 }
 

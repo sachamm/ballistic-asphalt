@@ -9,7 +9,7 @@ import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.m
 import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
 import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
-import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN} from "../module/sheets/obstacle-availability.mjs";
+import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay} from "../module/services/gameplay.mjs";
 import {placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -838,4 +838,36 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   assert.deepEqual(Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles")).sort(),["operation:"+copy.uuid,"r"].sort());
   await command("cancelObstaclePickUp",copy,{entryId:"r"});
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{},"removed together");
+});
+
+test("only Region configuration the carried copy keeps may be picked up",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const refuse=async(change,pattern)=>{
+    const before=structuredClone(obstacle.source);Object.assign(obstacle.source,change);
+    await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),pattern);
+    assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+    obstacle.source=before;
+  };
+  await refuse({attachment:{token:"tokenId"}},/can't be carried: it has a token attachment, which would be lost/);
+  await refuse({restriction:{enabled:true,type:"move",priority:0}},/an enabled movement restriction/);
+  await refuse({_shapeConstraints:{}},/shape constraints/);
+  await refuse({somethingNew:1},/Region settings \("somethingNew"\) that carrying can't keep/);
+  await refuse({visibility:7},/"visibility" setting can't be kept/);
+  // Inert native values are fine and are what a recreated Region has.
+  Object.assign(obstacle.source,{attachment:{token:null},restriction:{enabled:false,type:"move",priority:0},_shapeConstraints:null,behaviors:[],sort:3,_stats:{}});
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
+});
+
+test("the sheet explains when an interrupted pick-up can't be resumed from here",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  obstacle.source.flags["ballistic-asphalt"].terrain.immovable=true;
+  const view=gm=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0],{gm}),...carriedStatus(p,{gm}),corrections:obstacleCorrections(p,scene),gm}).obstacleCarry;
+  assert.equal(view(false).pickUpUnavailable,RESUME_UNAVAILABLE);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/can't be moved/);
+  assert.equal(view(true).cancellable.length,1,"the GM can still cancel it");
 });

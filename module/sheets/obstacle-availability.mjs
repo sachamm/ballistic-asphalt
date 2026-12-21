@@ -5,6 +5,7 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 // The service's own refusals, in its order, for the sheet's obstacle controls.
 // The token check matches the dispatcher's token lookup.
 export const NO_OBSTACLE_TOKEN="Select this vehicle's owned scene token first.";
+export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
 export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's scene.";
 
 // View-only context for the Movable obstacles controls. `choices` lists the
@@ -30,7 +31,7 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
 function resumeContext({sheetId,person,state,choices,resume}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
   return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,
-    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:""),
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }
 function carryContext({sheetId,person,state,choices,entry,placed,gm}) {
