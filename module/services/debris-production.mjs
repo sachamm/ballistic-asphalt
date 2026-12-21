@@ -73,11 +73,14 @@ export async function produceDebris(state,{counter,tokenPose,participants,scenes
 // end finds it even if its flags were lost, and Foundry refuses to create a
 // second Region with the same id. 16 letters and digits, as Foundry's own ids.
 const ID_CHARACTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+// Four independent 32-bit hashes (FNV-1a with distinct seeds, then a final
+// avalanche) give four characters each.
 export function producedRegionId(source) {
   let id="";
-  for(let part=0;id.length<16;part++) {
-    let hash=0x811c9dc5^part;
-    for(const character of `${part}:${source}`)hash=Math.imul(hash^character.codePointAt(0),0x01000193)>>>0;
+  for(const seed of [0x811c9dc5,0x9e3779b9,0x85ebca6b,0xc2b2ae35]) {
+    let hash=seed>>>0;
+    for(const character of String(source))hash=Math.imul(hash^character.codePointAt(0),0x01000193)>>>0;
+    hash^=hash>>>16;hash=Math.imul(hash,0x85ebca6b)>>>0;hash^=hash>>>13;hash=Math.imul(hash,0xc2b2ae35)>>>0;hash^=hash>>>16;hash>>>=0;
     for(let digit=0;digit<4;digit++){id+=ID_CHARACTERS[hash%62];hash=Math.floor(hash/62);}
   }
   return id;
@@ -95,7 +98,10 @@ function phaseRegions(scenes,sources) {
     for(const region of regions) {
       let data;
       try{data=region.toObject(true);}catch(error){problem??=error.message;continue;}
-      const flagged=data?.flags?.[ID]?.producedBy?.source,source=ids.get(region.id)??(wanted.has(flagged)?flagged:null);
+      // The source record decides; the derived id only finds a Region whose
+      // record is missing. A Region recording another source is not ours.
+      const flagged=data?.flags?.[ID]?.producedBy?.source;
+      const source=typeof flagged==="string"?(wanted.has(flagged)?flagged:null):ids.get(region.id)??null;
       if(source&&!found.has(source))found.set(source,{data,scene});
     }
   }
@@ -129,7 +135,8 @@ function matchesRequest(saved,request) {
   if(shape?.type!=="polygon"||shape.points?.length!==points.length||!shape.points.every((value,index)=>Math.abs(value-points[index])<=1))return false;
   const elevation=saved.elevation??{};
   if(elevation.bottom!==request.elevation.bottom||elevation.top!==request.elevation.top||elevation.topInclusive!==true)return false;
-  return JSON.stringify([...(saved.levels??[])])===JSON.stringify(request.levels??[...(saved.levels??[])]);
+  // A counter with no level gets a Region with none (every level).
+  return JSON.stringify([...(saved.levels??[])])===JSON.stringify(request.levels??[]);
 }
 
 // Every report names what was produced, why and where; an unclear point hit
@@ -143,8 +150,9 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const where=`${side(result.placement)}${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
   const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
   const token=found.token,scene=token?.parent;
-  let request=null,requestError=null;
-  if(token&&scene?.regions){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=error.message;}}
+  let request=null,requestError=null,readable=false;
+  try{readable=Boolean(scene?.regions);}catch(error){requestError=error.message;}
+  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=error.message;}}
   // A retried phase end finds its own Region and checks it like a fresh one.
   // If the damage now calls for another kind or side (more damage since the
   // failed attempt), or the Region is not what was asked for, the GM decides.
@@ -155,8 +163,8 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
     return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and fix it by hand`;
   }
   if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
-  if(!token||!scene?.regions)return `${produced}, but its counter could not be found${found.error?` (${found.error})`:" on any scene"}; ${byHand}`;
-  if(!request)return `${produced}, but it could not be placed (${requestError}); ${byHand}`;
+  if(!token)return `${produced}, but its counter could not be found${found.error?` (${found.error})`:" on any scene"}; ${byHand}`;
+  if(!request)return `${produced}, but it could not be placed (${requestError??"its scene is unavailable"}); ${byHand}`;
   let created;
   try{[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
   catch(error){

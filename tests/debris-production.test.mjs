@@ -7,7 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {producedRegionId} from "../module/services/debris-production.mjs";
 
@@ -259,6 +259,48 @@ test("produced Region ids are derived from the source: 16 letters and digits, st
   assert.match(id,/^[A-Za-z0-9]{16}$/);
   assert.equal(producedRegionId("duel:1:1:Actor.b"),id);
   assert.notEqual(producedRegionId("duel:1:2:Actor.b"),id);
+  assert.notEqual(producedRegionId("duel:1:1:Actor.AAAAAAAAAAAA2947"),producedRegionId("duel:1:1:Actor.AAAAAAAAAAA10220"));
+  const ids=new Set(Array.from({length:50000},(_,index)=>producedRegionId(`duel:${index%7}:${index%5+1}:Actor.${index}`)));
+  assert.equal(ids.size,50000);
+  // The four blocks are not repeats of one another.
+  assert.equal(new Set(id.match(/.{4}/g)).size,4);
+});
+
+test("a Region with the derived id but another vehicle's record is not taken for this one",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const other=new RegionDocument();other.id=producedRegionId(`${saved.id}:1:1:${b.uuid}`);other.documentName="Region";
+  Object.assign(other.source,{name:"Someone else's",flags:{"ballistic-asphalt":{terrain:{kind:"debris"},producedBy:{source:"elsewhere:1:1:Actor.x",placement:"rear"}}}});
+  scene.regions.push(other);
+  // Foundry refuses a second Region with that id; the GM is told to check.
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records,options)=>{if(type==="Region"&&records.some(record=>scene.regions.get(record._id)))throw new Error("duplicate id");return create(type,records,options);};
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but it could not be placed \(duplicate id\); check the scene and place debris in front of it by hand if it is missing/);
+  assert.doesNotMatch(report,/already placed/);
+});
+
+test("a scene whose Regions cannot be read gives a warning and the phase still ends",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const regions=scene.regions;
+  Object.defineProperty(scene,"regions",{configurable:true,get(){throw new Error("no Regions");}});
+  let report;
+  try{report=await command("next");}finally{Object.defineProperty(scene,"regions",{configurable:true,writable:true,value:regions});}
+  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(no Regions\)/);
+  assert.equal(saved.phase,2);
+});
+
+test("a counter with no level expects a Region with no levels",async()=>{
+  const {tb,fire}=await duel();
+  tb.level=null;
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const regions=await create(...args);for(const region of regions)region.source.levels=["upstairs"];return regions;};
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
 });
 
 test("a retry checks the Region it finds like a fresh one, and finds it by id when its record was lost",async()=>{

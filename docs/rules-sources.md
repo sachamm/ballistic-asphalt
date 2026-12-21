@@ -392,9 +392,9 @@ and the service `module/services/debris-production.mjs`:
   source, placement, polygon and floor are all checked). The phase still ends.
 - **Retries.** Each Region records the encounter, turn, phase and vehicle it
   came from, and its id is derived from that source, so a phase end that is
-  retried after a failed save finds it (by id even if its record was lost;
-  Foundry also refuses a second Region with the same id) instead of creating
-  it again. The Region found is checked like a fresh read-back (record,
+  retried after a failed save finds it (by id only when its record was lost:
+  a Region recording another source is never taken for it; Foundry also
+  refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
   polygon, elevation including its inclusive top, and level); one that does
   not match is reported for the GM to fix. Each phase end reads every
   scene's Regions once, one at a time (the scene recorded for each counter at
