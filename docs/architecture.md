@@ -172,9 +172,12 @@ the setting directly.
 
   A successful save updates the snapshot in place, keeping any edit made to it
   while the save was in progress, so the command can keep using and saving it.
-  Saves of one snapshot run in order. A write that persisted and then reported
+  A snapshot save takes its place in the queue when called and is read when its
+  turn comes. A write that persisted and then reported
   an error counts as saved. A snapshot whose last write has an uncertain
-  outcome, or whose later edits could not be carried onto its save, is retired:
+  outcome (including a failed confirmation read), or whose later edits could
+  not be carried onto its save, is retired (so is a rebased snapshot whose
+  in-flight edits change the phase):
   its next save is refused rather than replaying or duplicating what it holds. A new encounter (`start`) is based on the write it
   replaces.
 - Recent writes are kept in memory as merge bases, by write id, so two

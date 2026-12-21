@@ -172,11 +172,13 @@ test("a stale encounter save after a vehicle collision keeps its contact record"
 });
 
 // Finds settings.set calls whose key argument is the encounter setting.
-export function encounterWrites(text) {
+export function encounterWrites(source) {
+  // Comments are ignored, so a commented argument cannot hide the key.
+  const text=source.replace(/\/\*[\s\S]*?\*\//g," ").replace(/(^|[^:"'`\\])\/\/[^\n]*/g,"$1");
   // Names bound to the "encounter" key in this file, such as KEY="encounter".
   const names=new Set([...text.matchAll(/\b([A-Za-z_$][\w$]*)\s*=\s*(["'`])encounter\2/g)].map(match=>match[1]));
   const found=[];
-  for(const match of text.matchAll(/settings\s*\.\s*set\s*\(/g)) {
+  for(const match of text.matchAll(/settings\s*(?:\.\s*set|\[\s*(["'`])set\1\s*\])\s*\(/g)) {
     const args=text.slice(match.index+match[0].length,match.index+match[0].length+200);
     const second=/^[^,()]*,\s*([^,()]+)/.exec(args)?.[1]?.trim();
     if(second&&(/^(["'`])encounter\1$/.test(second)||names.has(second)))found.push(match.index);
@@ -191,6 +193,8 @@ test("the direct-write scanner flags encounter writes only",()=>{
   assert.equal(encounterWrites('game.settings.get(ID,"encounter")').length,0);
   assert.equal(encounterWrites('const KEY="encounter";await game.settings.set(ID,KEY,next,options);').length,1);
   assert.equal(encounterWrites('const KEY="funds";await game.settings.set(ID,KEY,next);').length,0);
+  assert.equal(encounterWrites('game.settings.set(ID, /* encounter state */ "encounter", state);').length,1);
+  assert.equal(encounterWrites('game.settings["set"](ID,"encounter",state);').length,1);
   // The store itself is the one file that writes it.
   assert.equal(encounterWrites(fs.readFileSync("module/services/encounter-store.mjs","utf8")).length,1);
 });
@@ -280,4 +284,37 @@ test("a write that persists and then reports an error counts as saved; an uncert
   game.settings.set=set;
   await assert.rejects(saveEncounter(state),/no longer known/);
   assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+});
+
+test("a confirmation read that fails after the write retires the snapshot, so a retry adds nothing twice",async()=>{
+  const state=readEncounter(),get=game.settings.get;let fail=false;
+  const set=game.settings.set;game.settings.set=async(...args)=>{await set(...args);fail=true;};
+  game.settings.get=(...args)=>{if(fail){fail=false;throw new Error("read failed");}return get(...args);};
+  state.pending.push({actorUuid:"A",amount:1});
+  try{await assert.rejects(saveEncounter(state),/read failed/);}
+  finally{game.settings.get=get;game.settings.set=set;}
+  await assert.rejects(saveEncounter(state),/no longer known/);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+});
+
+test("a phase change made to a rebased snapshot during its write is not carried past the stale check",async()=>{
+  await mutateEncounter(state=>{state.id="e1";state.active=true;state.turn=1;state.phase=1;state.pending=[];});
+  const one=readEncounter(),two=readEncounter();
+  one.pending.push({actorUuid:"A",amount:1});await saveEncounter(one);
+  const set=game.settings.set;let entered;const started=new Promise(resolve=>{entered=resolve;});let release;const gate=new Promise(resolve=>{release=resolve;});
+  game.settings.set=async(...args)=>{entered();await gate;return set(...args);};
+  two.nightCombat=true;
+  const saving=saveEncounter(two);
+  await started;two.phase=2;
+  release();await saving;game.settings.set=set;
+  await assert.rejects(saveEncounter(two),/no longer known/);
+  assert.equal(live().phase,1);assert.equal(live().nightCombat,true);
+});
+
+test("a snapshot save takes its queue place when called, ahead of later changes",async()=>{
+  await mutateEncounter(state=>{state.id="e1";state.active=true;state.turn=1;state.phase=1;state.pending=[];});
+  const state=readEncounter();state.pending.push({actorUuid:"A",amount:1});
+  const saving=saveEncounter(state),advancing=mutateEncounter(fresh=>{fresh.phase=2;});
+  await saving;await advancing;
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);assert.equal(live().phase,2);
 });

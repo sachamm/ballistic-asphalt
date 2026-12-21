@@ -116,6 +116,26 @@ const serialized=task=>{const run=queue.then(task);queue=run.catch(()=>{});retur
 const activeGM=()=>Boolean(game.users?.activeGM)&&game.users.activeGM.id===game.user?.id;
 const NOT_ACTIVE="Only the active GM saves encounter changes.";
 
+// Writes `next` over `current` (just read) with the next revision and a new
+// write id. Authority and the base are checked again just before the write,
+// since the caller may have awaited. The write counts only once the saved
+// value reads back equal; a write that persisted and then reported an error
+// still counts. Any other failure after the write began leaves its outcome
+// uncertain and is marked writeAttempted.
+async function write(current,state,options) {
+  const next=copy(state)??{};
+  next.revision=current.revision+1;next.writeId=newWriteId();
+  if(!activeGM())throw new Error(NOT_ACTIVE);
+  if(writeIdOf(stored())!==current.writeId)throw new EncounterConflict("","another client saved the encounter");
+  let writeError=null,confirmed=false;
+  try{await game.settings.set(ID,KEY,next,options);}catch(error){writeError=error;}
+  try{confirmed=json(stored())===json(next);}
+  catch(readError){throw Object.assign(writeError??readError,{writeAttempted:true});}
+  if(!confirmed)throw Object.assign(writeError??Object.assign(new Error("The encounter save could not be confirmed; refresh and check the encounter before continuing."),{code:"encounter-unconfirmed"}),{writeAttempted:true});
+  remember(next);
+  return next;
+}
+
 /**
  * Applies `change` to a fresh copy of the saved encounter and saves it with
  * the next revision and a new write id. `change` may edit the copy in place or
@@ -126,75 +146,56 @@ const NOT_ACTIVE="Only the active GM saves encounter changes.";
 export function mutateEncounter(change,{options={}}={}) {
   return serialized(async()=>{
     if(!activeGM())throw new Error(NOT_ACTIVE);
-    const current=readEncounter();
-    const draft=copy(current),returned=await change(draft);
-    const next=copy(returned===undefined?draft:returned)??{};
-    next.revision=current.revision+1;next.writeId=newWriteId();
-    // Authority and the base are checked again just before writing: the change
-    // may have awaited, and only another client could have saved meanwhile.
-    if(!activeGM())throw new Error(NOT_ACTIVE);
-    if(writeIdOf(stored())!==current.writeId)throw new EncounterConflict("","another client saved the encounter");
-    // A write that persisted and then reported an error still counts; any
-    // other failure after the write started leaves its outcome uncertain.
-    try{await game.settings.set(ID,KEY,next,options);}
-    catch(error){if(json(stored())!==json(next))throw Object.assign(error,{writeAttempted:true});}
-    if(json(stored())!==json(next))throw Object.assign(new Error("The encounter save could not be confirmed; refresh and check the encounter before continuing."),{code:"encounter-unconfirmed",writeAttempted:true});
-    remember(next);
-    return copy(next);
+    const current=readEncounter(),draft=copy(current),returned=await change(draft);
+    return copy(await write(current,returned===undefined?draft:returned,options));
   });
 }
 
-/**
- * Saves a command's encounter snapshot. The snapshot keeps the write id it was
- * read at; its changes since then are re-applied to the fresh saved state (see
- * merge). A snapshot of a different encounter (one that has since ended and
- * been replaced) is refused. On success the snapshot is brought up to date in
- * place, so the command can keep using and saving it.
- */
-// The encounter and point in it a snapshot belongs to. A stale snapshot from
-// another encounter, phase or a since-ended encounter is refused: its action
-// was decided against a state that no longer holds.
+// The encounter and point in it a snapshot belongs to.
 const epoch=state=>json([state.id??"",state.active===true,state.turn??null,state.phase??null]);
 const strip=({revision:_r,writeId:_w,...rest})=>rest;
-// Saves of one snapshot object run in order, each reading the snapshot once its
-// predecessor has brought it up to date, so a later save never mistakes an
-// earlier one for another writer.
-const pendingSaves=new WeakMap();
-export function saveEncounter(state,options) {
-  const previous=pendingSaves.get(state)??Promise.resolve();
-  const run=previous.catch(()=>{}).then(()=>saveSnapshot(state,options));
-  pendingSaves.set(state,run);
-  return run;
-}
 // A snapshot whose last save may or may not have landed, or whose edits could
 // not be carried onto what was saved, is no longer a safe base: its next save
 // is refused instead of replaying or duplicating what it holds.
 const retire=state=>{state.writeId=`retired-${newWriteId()}`;};
-async function saveSnapshot(state,options) {
-  // What is saved is the snapshot as it stands when its turn comes; the
-  // caller may keep editing it while the write is in progress.
-  const submitted=copy(state),base=snapshots.get(submitted?.writeId);
-  let saved;
-  try {
-    saved=await mutateEncounter(fresh=>{
-      if(fresh.writeId===submitted.writeId)return copy(submitted);
+
+/**
+ * Saves a command's encounter snapshot. It takes its place in the queue when
+ * called, and is read when its turn comes. The snapshot keeps the write id it
+ * was read at; its changes since then are re-applied to the fresh saved state
+ * (see merge). A stale snapshot is refused when the encounter has since moved
+ * to another turn or phase, ended or been replaced, and when it itself makes
+ * such a change. On success the snapshot is brought up to date in place,
+ * keeping any edit made to it while the write was in progress.
+ */
+export function saveEncounter(state,options) {
+  return serialized(async()=>{
+    if(!activeGM())throw new Error(NOT_ACTIVE);
+    const current=readEncounter(),submitted=copy(state),rebased=current.writeId!==submitted?.writeId;
+    let next=submitted;
+    if(rebased) {
+      const base=snapshots.get(submitted?.writeId);
       if(base===undefined)throw new EncounterConflict("","the state this action read is no longer known");
-      const from=strip(JSON.parse(base)),now=strip(fresh),ours=strip(copy(submitted));
+      const from=strip(JSON.parse(base)),now=strip(current),ours=strip(submitted);
       if(epoch(from)!==epoch(now))throw new EncounterConflict("","the encounter this action read has moved to another phase, ended or been replaced");
       // Moving to another phase, ending or replacing the encounter must be
       // decided against the latest state, not merged over saves it never saw.
       if(epoch(ours)!==epoch(from))throw new EncounterConflict("","another save landed before this phase change, ending or new encounter");
-      return merge(from,now,ours);
-    },{options});
-  } catch(error) {
-    if(error.writeAttempted)retire(state);
-    throw error;
-  }
-  // Bring the snapshot up to date, keeping any edit made to it during the save.
-  let current;
-  try{current=merge(strip(submitted),strip(saved),strip(copy(state)));}
-  catch{retire(state);return saved;}
-  for(const key of Object.keys(state))delete state[key];
-  Object.assign(state,current,{revision:saved.revision,writeId:saved.writeId});
-  return saved;
+      next=merge(from,now,ours);
+    }
+    let saved;
+    try{saved=await write(current,next,options);}
+    catch(error){if(error.writeAttempted)retire(state);throw error;}
+    // Carry edits made during the write onto what was saved. A rebased save
+    // whose in-flight edits change the epoch would let that change skip the
+    // stale-transition check, so the snapshot is retired instead.
+    const edited=strip(copy(state));
+    if(rebased&&epoch(edited)!==epoch(strip(submitted))){retire(state);return copy(saved);}
+    let carried;
+    try{carried=merge(strip(submitted),strip(saved),edited);}
+    catch{retire(state);return copy(saved);}
+    for(const key of Object.keys(state))delete state[key];
+    Object.assign(state,carried,{revision:saved.revision,writeId:saved.writeId});
+    return copy(saved);
+  });
 }
