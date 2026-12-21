@@ -1267,3 +1267,65 @@ test("a queue save that fails after a hit settles leaves the stop note while the
   await command("next");
   assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
+
+// #164 pre-review round 10.
+const lookupOf=(b,result)=>{const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>uuid===b.uuid?result():lookup(uuid);return ()=>{globalThis.fromUuid=lookup;};};
+test("an armor record whose weapon loses durability though nothing penetrated is malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});queue(turretHit(b));
+  seed(b,`${saved.id}:0`,"armor",{...top,items:[{id:weapon.id,mount:"turret",from:{durability:3},to:{durability:0}}]});
+  await malformedNext();
+  assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
+});
+
+for(const [label,hit,door] of [["a closed door",b=>frontHit(b,6),undefined],["a collision",b=>({...frontHit(b,6),collision:true}),2]])test(`an armor record letting ${label} bypass intact armor is malformed`,async()=>{
+  const {b}=await setup();queue(hit(b));
+  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,...(door?{door}:{})});
+  await malformedNext();
+  assert.equal(saved.pending.length,1);
+});
+
+test("an armor record whose open door's roll let the hit bypass the armor resumes",async()=>{
+  const {b}=await setup();b.system.doors={front:true};queue(frontHit(b,6));
+  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,door:2});
+  await command("next");
+  assert.equal(b.system.armor.front.value,20);assert.equal(saved.pending.length,0);
+});
+
+test("a held hit whose target is gone stays held until the GM discards it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  const back=lookupOf(b,()=>null);
+  try{
+    await assert.rejects(command("next"),/its target is gone while the hit is held for the GM/);
+    assert.equal(saved.pending.length,1);assert.ok(conflictNote());assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`));
+    assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
+  }finally{back();}
+  assert.equal(saved.pending.length,0);
+});
+
+test("a legacy hold whose target is gone stays held until the GM discards it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;const key=`${saved.id}:0`;
+  await migrateLegacyHitCutoff();
+  await assert.rejects(command("next"),/was queued before an upgrade/);
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is held for the GM/);assert.equal(saved.pending.length,1);}finally{back();}
+});
+
+test("a target lookup that fails leaves the stop note, and the GM can still discard the hit",async()=>{
+  const {b}=await setup({turret:true});queue({...turretHit(b),actorUuid:"Actor.malformed"});const key=`${saved.id}:0`;
+  const back=lookupOf({uuid:"Actor.malformed"},()=>{throw new Error("lookup failed");});
+  try{
+    await assert.rejects(command("next"),/lookup failed/);
+    assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`));
+    assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit .* on a removed actor/);
+  }finally{back();}
+  assert.equal(saved.pending.length,0);
+});
+
+test("a failed withdrawal does not hold a hit that another resolution already took out of the queue",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;saved.pending.length=0;saved.resolvedHits=1;},0);
+  await assert.rejects(command("next"),/could not be withdrawn \(.*\) nor the hit held/);restore();
+  assert.equal(conflictNote(),undefined);assert.ok(!ids(saved).some(id=>id.endsWith("|conflict")));
+});

@@ -192,6 +192,9 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     const id=recordId(actor,key,"conflict");
     try {
       await mutateEncounter(draft=>{
+        // Only while this hit is still this encounter's queue head.
+        if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
+        draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
         noteForGM(draft,`conflict:${key}`,text,key);
         if(Array.isArray(draft.holdAcks))draft.holdAcks=draft.holdAcks.filter(entry=>entry!==`conflict:${key}`);
         draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key}}};
