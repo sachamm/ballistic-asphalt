@@ -703,3 +703,21 @@ test("a skill change or a lost token during the shot's writes records no grenade
     assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");
   }
 });
+
+test("night falling during the shot's writes changes the landing roll, so no grenade is recorded",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;saved.nightCombat=true;}return result;};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: Smoke, lighting or other landing-roll conditions changed before the grenade was recorded; nothing was fired\.$/);
+  assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
+});
+
+test("rounds are not sold for a launcher with invalid firing limits, and the sheet hides the purchase",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  item.system.toHit=13;
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/to-hit|Launcher|between/i);
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);assert.deepEqual(ledgerKinds(p),[]);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});assert.deepEqual(item.system.grenadeRounds,["smoke"]);
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherPurchasable\}\}<button type="button" data-action="loadPersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-paid="true"/);
+});

@@ -114,6 +114,8 @@ async function loadLauncher(actor,payload,state,user,deps) {
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
+  // Rounds are only sold for a launcher that could fire them; setup may still repair or unload.
+  if(paid)personalLauncherLimits(item.system);
   const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
   const settled=()=>{
@@ -195,9 +197,15 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
   const origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  const clouds=(deps.roadZones?.(scene,pose.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const vision=personalVision(actor,{night:state.nightCombat});
-  const shot=planPersonalLauncherShot(data,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse});
+  // The shot is planned from the launcher as it was before firing; the same plan is made again
+  // from the latest encounter, scene and equipment just before the grenade is recorded.
+  const planned=JSON.parse(JSON.stringify(data));
+  const aim=current=>{
+    const clouds=(deps.roadZones?.(scene,pose.scale,current)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+    const vision=personalVision(actor,{night:current.nightCombat});
+    return planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse});
+  };
+  const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
@@ -226,6 +234,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
   let latest;
   try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
+  let unchanged=false;
+  try { unchanged=landing(aim(latest))===landing(shot); } catch { unchanged=false; }
+  if(!unchanged)await recover(new Error("Smoke, lighting or other landing-roll conditions changed before the grenade was recorded; nothing was fired."),steps);
   let saveError=null,saved;
   try { await deps.saveEncounter({...latest,grenades:[...(latest.grenades??[]),grenade]}); } catch(error) { saveError=error; }
   try { saved=recorded(deps.readEncounter()); }
