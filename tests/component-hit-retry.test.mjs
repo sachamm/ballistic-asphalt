@@ -1006,3 +1006,50 @@ test("a hit on an actor removed since it was interrupted settles its progress re
   game.actors.splice(game.actors.indexOf(b),1);
   await command("next");assert.equal(saved.pending.length,0);assert.deepEqual(saved.hitProgress??{},{});
 });
+
+test("a keyed penetrating hit on a body-mounted weapon is not treated as a turret hit",async()=>{
+  const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");b.system.armor.front.value=1;queue(frontHit(b,6));
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3,"the front weapon takes its share");
+});
+
+test("an item write refused after its issue saved is not counted as issued on retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.durability.value=1;}return result;};
+  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
+  assert.ok(!Object.values(saved.hitProgress).some(entry=>entry.steps?.includes("start:items")),"the issue mark is withdrawn");
+  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/,"the other write is not taken as this hit's");
+  assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
+});
+
+test("tires reordered while a wheelguard's interception saves do not move the reduced damage to another tire",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});
+  await command("start");queue({...tireHit(b),amount:5});
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.keys(value?.hitProgress??{}).some(id=>id.endsWith(`|guard:${guard.id}`))){armed=false;b.system.tires.reverse();}return result;};
+  await assert.rejects(command("next"),/tire 1 is no longer the tire this hit struck \(front-left\); nothing more was applied/);
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
+});
+
+test("an unconfirmed write on one of a corner's paired tires is not completed on the other after they swap",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"front-left",value:9,max:9});queue(tireHit(b));
+  // The tire write saves but its acknowledgment is lost.
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.tires" in update){armed=false;throw new Error("socket lost");}return result;};
+  await assert.rejects(command("next"),/socket lost/);b.update=original;
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[6,9]);
+  b.system.tires.reverse();
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck tire 1; nothing more was applied/);
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,6]);
+});
+
+test("a confirmed tire hit settles after the struck tire is removed",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});queue({...tireHit(b),tire:1});failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.equal(b.system.tires[1].value,6);b.system.tires.pop();
+  await command("next");assert.equal(saved.pending.length,0);
+});

@@ -1754,8 +1754,12 @@ the plan. An item write is marked
 issued before it is sent: an item already at this hit's result before then was
 set by another write, and the GM reconciles it. The items are checked again
 after that mark saves, including a turret weapon still being a turret weapon
-with the same rocket-pod configuration. An unconfirmed tire write
-completes only on the tire it struck, identified by its corner. A completed
+with the same rocket-pod configuration; a write refused then was never sent,
+so its issue mark is withdrawn. An unconfirmed tire write
+completes only on the tire it struck, identified by its corner and, for
+paired tires, by the other tires at that corner standing as planned; a
+confirmed tire hit settles even if the tire has since been removed. Tires
+reordered while a wheelguard's interception saves stop the hit. A completed
 record is checked for shape only, so a remounted or removed item does not
 block it; the live vehicle is checked only for writes and injuries still
 outstanding. A light removed after its damage was confirmed lets the hit finish,
