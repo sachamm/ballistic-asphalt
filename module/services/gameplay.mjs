@@ -7,7 +7,7 @@ import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRul
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied} from "../rules/collision-contact.mjs";
@@ -24,14 +24,19 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
-import {purchaseWeapon} from "./purchases.mjs";
-import {weaponPlan} from "../rules/purchases.mjs";
+import {MIXED_LINK_MESSAGE} from "../rules/linked-deployments.mjs";
+import {isMixedLink} from "../rules/link-validation.mjs";
+import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
+import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
+import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
+import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
@@ -55,6 +60,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
@@ -63,6 +69,7 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
+import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -71,7 +78,7 @@ const clone = value => foundry.utils.deepClone(value);
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 export const encounter = () => clone(game.settings.get(ID,"encounter"));
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
-const turnKey = state => `${state.id}:${state.turn}`;
+const turnKey = fireTurnKey;
 const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!installedWorking(actor.items.contents,"plant"))throw new Error("Beam fire requires an operational installed power unit.");
@@ -175,8 +182,10 @@ function prepareSpeedChange(actor,payload,state) {
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+// Car Wars dice are d6s. The one exception is the plain percentile roll for
+// a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
-  if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
+  if (formula !== "1d100" && !/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
 }
 async function roll(formula) {
   validateRollFormula(formula);
@@ -382,7 +391,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:Boolean(driver)&&crewBlinded(state,actor.uuid),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -401,7 +410,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
-  const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants]},participantReadSet={state:orderState,records:[]};
+  const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
   for(const uuid of orderState.participants) {
     const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState);
@@ -410,7 +419,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -575,6 +584,14 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
+  if (hit.searchlight) {
+    // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
+    // enemy fire by the damage the vehicle takes, so the control check applies.
+    const report = await damageSearchlight(actor, hit);
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
+    const control = hazard && driver?.system.health.value >= 2 ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+    return control ? `${report} ${control}` : report;
+  }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
@@ -620,7 +637,7 @@ async function damageVehicle(actor, hit, state, prepared) {
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
-  await settleDependents(actor,{frontArmorLost:actor.system.armor.front.value+actor.system.armor.front.metal===0});
+  await settleDependents(actor,armorLossFlags(actor.system.armor));
   await settleAerodynamics(actor,side,amount);
   if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
   await refreshHandlingEquipment(actor);
@@ -642,7 +659,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
     const src = actor.system.sidecarArmor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -697,6 +714,7 @@ async function startEncounter(user) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
+    if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
@@ -781,7 +799,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || !plant || plant.system.durability.value<=0 || actor.system.power.value<=0||actor.system.ignition?.running===false) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    await settleDependents(actor,{frontArmorLost:fire.damage&&actor.system.armor.front.value+actor.system.armor.front.metal===0});
+    await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
     await refreshHandlingEquipment(actor);
@@ -849,6 +867,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));
     for(const person of game.actors.filter(timed))assertSupportedRecord(person);
+    // Refuse a malformed flight record before the phase applies any effect.
+    for(const grenade of current.grenades??[])grenadeFlightCounters(grenade.flightCounters,grenade);
     for(const scene of scenes)for(const token of scene.tokens.contents)if(token.actor&&(scene.id===canvas.scene?.id||grenadeScenes.has(scene.id)||timed(token.actor)))assertSupportedRecord(token.actor);
   }
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
@@ -863,7 +883,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
-  if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
+  if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
@@ -890,6 +910,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);
   const state=encounter();
+  // A single write to the vehicle's own light; no shared handling refresh.
+  if(action==="operateSearchlight")return operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll});
   if(action==="recordTripMass") {
     requireGM(user);
     if(state.active)throw new Error("Record a new departure between encounters.");
@@ -944,6 +966,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);
@@ -982,7 +1005,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","crash","move","attack","speed","hazard","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -994,8 +1017,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="crash"&&localState(actor,state).crash?.kind==="vault")return resolveCrash(actor,payload,state,user);
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
-  if(action==="hazard")finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
-  if(action==="skipMovement")requireGM(user);
+  if(action==="hazard")hazardRequest(payload);
+  if(["skipMovement","jumpLanding"].includes(action))requireGM(user);
+  if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
   // let preparation or effects silently switch away from the admitted Token.
@@ -1027,13 +1051,23 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="speed") {
     const {local,speed}=prepareSpeedChange(actor,payload,state);
     let summary="";
-    if(speed.difficulty)summary=await applyControl(actor,speed.difficulty,1,state,local.heading,{braking:true});
+    // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
+    const blind=blindedManeuverDifficulty({blinded:crewBlinded(state,actor.uuid),maneuver:speed.difficulty>0});
+    if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${await applyControl(actor,speed.difficulty+blind,1,state,local.heading,{braking:true})}`;
     await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
     await refreshHandlingEquipment(actor);
     if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
   }
-  if(action==="hazard") return applyControl(actor,finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true}),2,state,local.heading);
+  if(action==="hazard") {
+    const {difficulty,smallTree}=hazardRequest(payload);
+    // Read the blade after the handling refresh: a working front brush blade
+    // mows the small tree down with no hazard roll and no document write. Only
+    // forward travel meets the tree with the front; reversing takes the hazard.
+    if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
+    return applyControl(actor,difficulty,2,state,local.heading);
+  }
+  if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading:local.heading});
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
@@ -1057,7 +1091,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     await token.update(tokenPatch,{animate:false});
     const road=await processZones(actor,token,path,state);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
-    const control=difficulty?await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false,crashModifier:special?.crashModifier??0}):"";
+    const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
+    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false,crashModifier:special?.crashModifier??0})}`:"";
     const specialReports=special?await beginSpecial(actor,special,state,geometry.pose.rotation):[];
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
@@ -1088,6 +1123,7 @@ async function prepareAttackVolley(actor,payload,state,user) {
   const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
   if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
   if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
+  if(explicitLink&&isMixedLink(actor.items.contents,selected.id))throw new Error(MIXED_LINK_MESSAGE);
   const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined)}):null;
@@ -1244,8 +1280,8 @@ async function resolveCrash(actor,payload,state,user) {
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,crash.damage);
     else await damageVehicle(actor,{side,amount:(await roll(crash.damage)).total,collision:true,cause:"roll"},state);
   }
-  if(crash.kind==="roll"&&isCycleBody(actor.system.design.body)) {
-    const bladeUpdates=actor.items.contents.filter(i=>i.system.kind==="cycleBlades"&&i.system.location!=="cargo"&&i.system.durability.value>0).map(i=>({_id:i.id,"system.durability.value":0}));
+  if(crash.kind==="roll") {
+    const bladeUpdates=actor.items.contents.filter(i=>BLADE_KINDS.includes(i.system.kind)&&i.system.location!=="cargo"&&i.system.durability.value>0).map(i=>({_id:i.id,"system.durability.value":0}));
     if(bladeUpdates.length)await actor.updateEmbeddedDocuments("Item",bladeUpdates);
   }
   if(crash.ignition&&!crash.started&&(await roll("1d6")).total>=4)await actor.update({"system.burning":true});
@@ -1316,18 +1352,22 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  // Turrets and searchlights are separate target parts, not an armor facing.
+  const partTarget=["turret","searchlight"].includes(payload.targetType);
+  if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
+  const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   if(targetingSidecar) {
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
   const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
   const firerArc=facing(second,first),targetArc=facing(first,second);
-  const trikeTopShot=targetIsTrike&&side==="top"&&payload.targetType!=="turret";
+  const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
-  if(["top","underbody"].includes(side)&&payload.targetType!=="turret"&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
+  if(["top","underbody"].includes(side)&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
   const visible=trikeTopShot||(sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
-  if(!ground&&!pedestrian&&!visible&&payload.targetType!=="turret")throw new Error("The requested armor facing is hidden from this attacker.");
+  if(!ground&&!pedestrian&&!visible&&!partTarget)throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
@@ -1338,13 +1378,15 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
   const sustained=data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&payload.targetType!=="turret"?-2:0;
+  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&!partTarget?-2:0;
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
+  // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+vision.night+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(validateOnly)return;
   beforeEffect?.(ground?null:target.actor);
   const attacks=[];
@@ -1360,10 +1402,10 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     let hitSidecar=targetingSidecar;
-    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&payload.targetType!=="turret"&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
+    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:second.rotation});
     if(radius) {
       let point=impact;
       if(!pedestrian) {
@@ -1470,6 +1512,15 @@ async function assertMovementComplete(state) {
   }
 }
 
+// Classic p. 23 rates a small tree as a D2 or D3 hazard; p. 57 lets a front
+// brush blade clear one. Other difficulties are not small trees.
+function hazardRequest(payload) {
+  const difficulty=finite(payload.difficulty,"Hazard",{min:0,max:20,integer:true});
+  if(payload.smallTree!==undefined&&typeof payload.smallTree!=="boolean")throw new Error("Small tree must be true or false.");
+  if(payload.smallTree&&![2,3].includes(difficulty))throw new Error("A small tree is a D2 or D3 hazard.");
+  return {difficulty,smallTree:payload.smallTree===true};
+}
+
 async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -1481,10 +1532,9 @@ async function collide(actor,payload,state,user) {
   if(!countersTouch(sourceShape,targetShape))throw new Error("Position the counters at actual contact before resolving a collision.");
   // Classic p. 20: later phases of the same contact are not new collisions.
   const prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
-  const admission=contactAdmission(prior,payload.newCollision);
-  if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. Mark it as a new impact only if the GM judges that they struck again.`);
-  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${target.actor.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. No new impact is accepted for this pair until a phase end; the GM adjudicates the remaining effects with the damage tools.`);
-  if(admission==="stale")throw new Error(`This new-impact confirmation does not match the current contact record for ${actor.name} and ${target.actor.name} (contact ${prior.generation}). Refresh the record and confirm the new impact again.`);
+  const admission=contactAdmission(prior);
+  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${target.actor.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. Repeating it would apply effects twice, so it is refused; the GM adjudicates the remaining effects with the damage tools. A phase end clears this record once the counters are apart.`);
+  if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision between them is possible after a phase end finds their counters apart.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,target.actor.uuid);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
   const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
@@ -1496,7 +1546,12 @@ async function collide(actor,payload,state,user) {
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
-  const result=collisionResult({...input,damageRoll:damage.total});
+  // Spikes at the contact facing add one die to the damage their vehicle gives;
+  // an impact with no damage dice gives no damage to add to.
+  const spikesA=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)?await roll("1d6"):null;
+  const spikesB=initial.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)?await roll("1d6"):null;
+  const result=collisionResult({...input,damageRoll:damage.total,spikeA:spikesA?.total??0,spikeB:spikesB?.total??0});
+  const spikeReport=[spikesA&&`${actor.name} bumper spikes ${rollReport("1d6",spikesA)}`,spikesB&&`${target.actor.name} bumper spikes ${rollReport("1d6",spikesB)}`].filter(Boolean).join("; ");
   const hitA={side:sideA,amount:result.damageA,collision:true,cause:"ram"},hitB={side:sideB,amount:result.damageB,collision:true,cause:"ram"};
   let preparedA,preparedB;
   try {
@@ -1504,17 +1559,19 @@ async function collide(actor,payload,state,user) {
     preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],damageA:result.damageA,damageB:result.damageB};
-      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
+      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
+  // Final speeds keep each vehicle's direction sign; computed once for the
+  // update and for any recovery report.
+  const finalSpeedA=Math.sign(actor.system.speed||1)*result.speedA,finalSpeedB=Math.sign(target.actor.system.speed||1)*result.speedB;
   // Record the contact as "applying" before the first effect. If this save
-  // fails nothing has been applied. Once it succeeds, a repeated command is
-  // continued contact and every new-impact override is refused until the
-  // record reads "applied" (all effects saved) or a phase end completes the
-  // GM adjudication, so an interrupted collision never applies twice. Later
-  // saves of this encounter object carry the record with them.
+  // fails nothing has been applied and an ordinary retry resolves it once.
+  // Once it succeeds, a repeated command is refused until the record reads
+  // "applied" (all effects saved) or a phase end, so an interrupted collision
+  // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
   await saveEncounter(state);
   try {
@@ -1522,20 +1579,20 @@ async function collide(actor,payload,state,user) {
     await damageVehicle(actor,hitA,state,preparedA);
     await damageVehicle(target.actor,hitB,state,preparedB);
     await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
-    await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
+    await actor.update({"system.speed":finalSpeedA});await target.actor.update({"system.speed":finalSpeedB});
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
-    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}; planned damage ${result.damageA}/${result.damageB}, final speeds ${result.speedA}/${result.speedB} mph) is recorded as interrupted and may be partly applied. Until a phase end, neither repeating the command nor marking a new impact will apply it again; the GM adjudicates the remaining effects with the damage tools.`;
+    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
   }
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
   try{await saveEncounter(state);}
-  catch(error){error.message=`${error.message} The collision was fully applied, but its record still reads as interrupted, so no new impact is accepted for this pair until a phase end.`;throw error;}
+  catch(error){error.message=`${error.message} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`;throw error;}
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
-  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
 }
 // Drop recorded contacts whose counters have separated or left the scene, so
 // a later meeting of the same vehicles is resolved as a new collision.

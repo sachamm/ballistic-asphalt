@@ -1178,6 +1178,8 @@ test("campaign service saves repairs, failed-attempt time and one-time jury rigs
   await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
   assert.equal(car.system.service.minutes,60);assert.equal(car.system.service.log[1].success,false);
   weapon.system.kind="projectile";weapon.system.durability.value=0;
+  // A complete four-case portable shop on the vehicle supplies the +1.
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"juryRig",tools:"portable"});
   assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.juryRigged,true);
   weapon.system.durability.value=0;
@@ -1240,6 +1242,7 @@ test("disposable launcher replacement preserves a paid spare across failed insta
   assert.equal(car.system.service.replacements[0].item.system.ammunition.value,1);
   await command("service",car,{...payload,operation:"replaceDisposable"});
   assert.equal(car.system.service.log.at(-1).success,false);assert.equal(car.system.service.replacements.length,1);
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"replaceDisposable",tools:"portable"});
   assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,90);
   assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.durability.value,2);
@@ -2263,4 +2266,55 @@ test("encounter changes refresh vehicle and equipment sheets so resource locks s
   const refreshed=[];
   for(const record of [car,item])record.apps.sheet={rendered:true,render:()=>refreshed.push(record.name)};
   registerGameplay();registration.onChange();assert.deepEqual(refreshed,["Car","Gun"]);
+});
+
+test("paid weapon link purchase uses the easy tier, keeps stock on failure and installs with cleared link members",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=1;game.actors.push(p,a);await command("build",a);
+  assert.equal(a.system.originalAccessories.recorded,true);assert.equal(a.system.originalAccessories.origin,"first-build");
+  a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
+  const report=await command("purchaseAccessory",a,{preset:"weaponLink",person:p.id,tools:"basic"});
+  assert.match(report,/\$55, including \$5 retrofit/);assert.equal(a.system.service.funds,45);
+  // Mechanic +1 needs 7 for an easy job; the fixture's 2d6 roll of 6 fails and keeps the paid stock.
+  assert.equal(a.system.service.log.at(-1).operation,"installPart");assert.equal(a.system.service.log.at(-1).threshold,7);assert.equal(a.system.service.log.at(-1).success,false);
+  const stock=a.system.service.salvaged[0];assert.equal(stock.system.kind,"weaponLink");stock.system.linkMembers=["stale-a","stale-b"];stock.system.linkAimedWeapon="stale-a";
+  p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
+  const link=a.items.find(item=>item.system.kind==="weaponLink");assert.deepEqual(link.system.linkMembers,[]);assert.equal(link.system.linkAimedWeapon,"");
+  assert.equal(a.system.service.funds,45);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.at(-1).threshold,3);
+});
+
+test("paid wheelguard purchase targets an existing wheel, retains stock on failure and never charges twice",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=0;game.actors.push(p,a);await command("build",a);
+  a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
+  await command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"});
+  assert.equal(a.system.service.funds,145);assert.equal(a.system.service.log[0].retrofitCost,5);assert.equal(a.system.service.log[1].success,false);assert.equal(a.system.service.log[1].threshold,11);
+  const stock=a.system.service.salvaged[0];assert.equal(stock.system.guardCorner,"front-left");assert.equal(stock.purchaseCost,55);
+  assert.equal(a.items.some(item=>item.system.kind==="wheelguard"),false);
+  p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
+  const guard=a.items.find(item=>item.system.kind==="wheelguard");assert.equal(guard.system.guardCorner,"front-left");assert.equal(guard.system.guardArmor.max,5);
+  assert.equal(a.system.service.funds,145);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a shroud/);
+  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"middle",person:p.id,tools:"basic"}),/wheel position/);
+  assert.equal(a.system.service.funds,145);
+});
+
+test("replacing an original wheelguard in its vacant slot avoids the retrofit premium",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
+  await command("preset",a,{preset:"wheelguard"});const original=a.items.at(-1);
+  await command("configureWheelguard",a,{itemId:original.id,corner:"front-right",plastic:5,metal:0});await command("build",a);
+  await command("removeEquipment",a,{itemId:original.id});a.system.service={funds:50,minutes:0,log:[],salvaged:[]};
+  await command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-right",person:p.id,tools:"basic"});
+  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
+  assert.equal(a.items.filter(item=>item.system.kind==="wheelguard").length,1);
+});
+
+test("accessory purchase preflight rejects unverified installations, weapons, separate services, skill, funds and players without expenditure",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.service={funds:40,minutes:0,log:[],salvaged:[]};
+  const payload={preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"};
+  for(const preset of ["extinguisher","smartLink","aimComputer","turret1","safetySeat"])await assert.rejects(command("purchaseAccessory",a,{...payload,preset}),/no verified installation difficulty/);
+  await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"gun"}),/accessory preset/);
+  await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"rollCage"}),/roll frame cannot be retrofitted/);
+  await assert.rejects(command("purchaseAccessory",a,payload),/cannot be attempted/);p.system.mechanic=3;
+  await assert.rejects(command("purchaseAccessory",a,payload),/\$55/);
+  assert.equal(a.system.service.funds,40);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
+  await assert.rejects(execute({action:"purchaseAccessory",actorUuid:a.uuid,payload},owner),/GM resolves/);
 });

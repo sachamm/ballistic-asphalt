@@ -9,6 +9,7 @@ import {attackModifiers,attackResult} from "../rules/combat.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
+import {searchlightConditions} from "./searchlights.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
@@ -38,7 +39,10 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(!person&&(mode==="fist"||previous.vehicles>=1))throw new Error(mode==="fist"?"An object is required to strike vehicle armor.":"Only one improvised strike against a vehicle is allowed per turn.");
   const bearing=targetBearing(second,first),side=person?"front":bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
   const vision=personalVision(actor,{night:state.nightCombat});
-  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee
+  // is on foot only, and a light blinds vehicle occupants, so no -10 applies here.
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid});
+  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+lit.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:"pedestrian",skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
   const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};
   let amount=0,result;

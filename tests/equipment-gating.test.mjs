@@ -140,7 +140,7 @@ test("searchReadyEquipment filters installable equipment by ready special action
   assert.equal(searchReadyEquipment().length, searchEquipment().length);
   assert.deepEqual(
     searchReadyEquipment("", "component", {action: "toggleConcealedTurret"}).map(entry => entry.value).sort(),
-    ["popup1", "popup2", "popup3"]
+    ["popup1", "popup2", "popup3", "universalPopup1", "universalPopup2", "universalPopup3"]
   );
   assert.deepEqual(
     searchReadyEquipment("", "component", {action: "jettisonSidecar"}).map(entry => entry.value),

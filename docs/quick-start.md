@@ -166,11 +166,12 @@ override the geometry, for example when the defender picks a border case. The
 chat report lists every field where your choice and the geometry differ.
 **Sideswipe direction** works the same way. If the counters show the targeted
 vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
-vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. A
-vehicle pair that stays in contact is not hit again in later phases. Tick **New
-impact during recorded contact** only when you judge that they struck again. The box
-clears after each submission. If a collision was interrupted partway, no new impact
-is accepted for that pair until the phase ends. Adjudicate the rest with the damage tool.
+vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. That
+box clears after each submission. A vehicle pair that stays in contact is not hit
+again: a new collision between them is possible only after a phase end finds their
+counters apart. A genuine second impact while they still touch is not supported yet;
+adjudicate it with the damage tool. If a collision is interrupted partway, it is not
+repeated. Adjudicate the rest with the damage tool.
 
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
@@ -190,6 +191,13 @@ modifiers. Set a bank's inside direction relative to that vehicle's facing.
 Conditions persist between encounters; change them when the vehicle returns to
 clear pavement. Ordinary car wear is checked at turn beginnings. Terrain
 boundaries and other terrain-specific hazards still need adjudication.
+
+When a vehicle jumps from a ramp, the GM moves its counter to the landing
+point, then enters the ramp angle and landing slope on the vehicle sheet and
+selects **Resolve jump landing**. The current speed is the takeoff speed,
+because an airborne vehicle cannot change speed. The command checks each
+non-solid tire and then applies the landing hazard. Flight timing, falls and
+edge drops still need GM adjudication.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

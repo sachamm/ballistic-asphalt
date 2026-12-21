@@ -87,7 +87,6 @@ export function readContacts(records) {
       && Array.isArray(record.tokens) && record.tokens.length === 2 && record.tokens.every(value => typeof value === "string")
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
-      && Number.isInteger(record.generation) && record.generation >= 1
       && CONTACT_STATUSES.includes(record.status);
     if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
     if (keys.has(record.key)) throw new Error("Duplicate saved collision contact record; GM review is required.");
@@ -109,24 +108,20 @@ export function assertContactCapacity(records, a, b) {
 }
 
 /**
- * Decide whether a collision may be resolved for a pair with a recorded
- * contact. Classic p. 20: continued contact is not a new collision. The GM's
- * new-impact override must name the current contact generation, so a
- * resubmitted override from an earlier attempt is stale. No override is
- * accepted while the recorded collision is interrupted ("applying").
+ * Classic p. 20: while a recorded pair stays in contact, a later contact is
+ * continued contact, not a new collision. Only phase-end separation clears
+ * the record. An interrupted collision ("applying") is reported as such, so
+ * the GM adjudicates its remaining effects instead of repeating it.
  */
-export function contactAdmission(prior, newCollision) {
+export function contactAdmission(prior) {
   if (!prior) return "new";
-  if (newCollision === undefined || newCollision === null || newCollision === false) return "continued";
-  if (prior.status !== "applied") return "interrupted";
-  return newCollision === prior.generation ? "override" : "stale";
+  return prior.status === "applying" ? "interrupted" : "continued";
 }
 
 /** Replace any record for the same pair with the newly resolved collision. */
 export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
   const current = readContacts(records), key = contactKey(...actors);
-  const previous = current.find(record => record.key === key);
-  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, generation: (previous?.generation ?? 0) + 1, status: "applying" };
+  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, status: "applying" };
   readContacts([entry]);
   assertContactCapacity(records, ...actors);
   return [...current.filter(record => record.key !== key), entry];
@@ -141,7 +136,7 @@ export function markContactApplied(records, a, b) {
 /**
  * Keep only records whose counters still touch, as reported by the caller.
  * A phase has ended since any interrupted collision, so its GM adjudication
- * is complete and a deliberate new-impact override is admitted again.
+ * is complete; a pair still touching is plain continued contact.
  */
 export async function pruneContacts(records, stillTouching) {
   const kept = [];

@@ -7,13 +7,14 @@ import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
+import {blindedManeuverDifficulty} from "./searchlights.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],driverAvailable=true,driverBusy=false,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
@@ -23,6 +24,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   for(const other of participants)if((other.speed>Math.abs(speed)||other.onFoot&&other.speed===Math.abs(speed))&&other.remaining>0)throw new MovePlanRejection("movement-order",`${other.name} has movement to resolve first.`);
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
   let difficulty=Math.max(0,(special?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+conditionDifficulty(conditions,payload)+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed)));
+  // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
+  difficulty+=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const spent=consumeMovement({allowance:movementSchedule(speed)[phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
   const continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
