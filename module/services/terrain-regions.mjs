@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
-import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
+import {detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 
@@ -175,6 +175,19 @@ export function vehicleWater(token,{tokenPose}) {
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   return waterUnder(regions,[geometry.pose],geometry);
+}
+
+// Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on
+// `token`: -2 in over 6 in of water, and a refusal in over a foot.
+// Interpretation: the deepest water Region its saved counter overlaps applies
+// to every tire. Returns {modifier, names, depthFeet}.
+export function tireWaterTargeting(token,{tokenPose}) {
+  const water=vehicleWater(token,{tokenPose});
+  if(!water.length)return {modifier:0,names:[],depthFeet:0};
+  const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
+  const result=submergedTireTargeting(depthFeet);
+  if(!result.targetable)throw new Error(submergedTireRefusal(names,depthFeet));
+  return {modifier:result.toHitModifier,names,depthFeet};
 }
 
 // Water Regions a path of counter poses crosses (interior overlap).

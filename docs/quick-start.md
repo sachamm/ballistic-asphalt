@@ -254,6 +254,13 @@ Regions in the order they are touched:
   water loses 5 mph per half foot of the deepest water it is in (with off-road
   suspension, only water over 1.5 ft counts). The GM sets the loss for other
   depths and records a vehicle that drowns out.
+- Aiming at a tire of a vehicle whose counter is in water deeper than 6 inches
+  takes -2, and tires in over a foot of water cannot be targeted.
+- A dropped weapon used while the dropping vehicle's counter is in water: oil
+  (and burning oil) has no effect, mines and spikes are placed hidden from
+  players, and each use rolls a die; on 1 or 2 the weapon takes 1d-3 damage.
+- A vehicle rolling while its road surface is off-road takes 1d-2, not 1d, on
+  each side that hits the ground and on its tires.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
