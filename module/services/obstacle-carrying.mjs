@@ -470,12 +470,13 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // A put-down whose Region was already placed is reconciled at once.
   const placedBefore=kind==="putDown"&&entry&&entryPlacements(entry,game.scenes?.contents??[token.parent]).length>0;
   if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
-    // A GM release ends only the operation it finds now (see completePutDown).
-    const releasing=gmRelease?obstacleOperation(actor):null;
-    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:releasing});
+    // A put-down ends, with the copy, only the operation checked above: one a
+    // GM release overrides, or one left from an earlier encounter.
+    const superseded=gmRelease||checkedOperation&&!(state.active&&checkedOperation.committed===true&&checkedOperation.encounter===state.id);
+    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:superseded?checkedOperation:null});
   }
   // The expected operation is frozen; every write gets its own copy.
-  const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
+  const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
   // Saved uncommitted first, and committed only once the character's mirror
   // and pace are saved, so a command that fails can never run later.
   const uncommitted={...operation,committed:false},guard=tracked("obstacle command",key,checkedOperation);
@@ -583,6 +584,10 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     // The counter, and so the Region it picks up or the square it puts down
     // on, must be on the scene the encounter runs on (see OFF_ENCOUNTER_SCENE).
     if(!onEncounterScene(token))throw new Error("the character's counter isn't on the scene the encounter is running on");
+    // The player who asked must still own the character and see its scene.
+    const requester=globalThis.game?.users?.get?.(operation.user);
+    if(!requester||!actor.testUserPermission(requester,"OWNER"))throw new Error("the user who asked for it no longer owns the character");
+    if(!userCanViewScene(token.parent,requester))throw new Error("the user who asked for it can no longer view that scene");
     if(operation.action==="pickUp") {
       // The GM's store, not the owner-editable mirror, says what is carried.
       if(carriedEntry(actor))throw new Error("the character is already carrying an obstacle");
