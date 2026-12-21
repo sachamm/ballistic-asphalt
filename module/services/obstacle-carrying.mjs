@@ -134,8 +134,6 @@ function entryPlacements(entry,scenes) {
   const found=placedRegions(entry.id,scenes),saved=entry.placing&&scenes.find(scene=>scene?.id===entry.placing.scene)?.regions?.get(entry.placing.id);
   return saved&&!found.includes(saved)?[...found,saved]:found;
 }
-// Regions belonging to an unfinished put-down's saved destination.
-const savedDestination=region=>Object.values(carriedStore()).some(entry=>entry?.placing?.id===region.id&&entry.placing.scene===region.parent?.id);
 // Whether a Region placed by an earlier put-down is the carried obstacle as
 // stored: obstacle terrain, this record's transfer marker, and exactly the
 // destination the put-down saved before creating it (id, scene, shape and
@@ -160,13 +158,18 @@ const sceneById=id=>globalThis.game?.scenes?.get?.(id)??(globalThis.canvas?.scen
 // A stored copy whose pick-up never removed its source Region.
 const unfinishedPickUp=(scene,regionId)=>Object.values(carriedStore()).find(entry=>entry?.from?.scene===scene?.id&&entry.from.region===regionId)??null;
 const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its carrier must put it down again first.";
+// Without the GM corrections, a transfer whose carrier no longer exists fails
+// closed: nothing changes and its stored copy is kept.
+const NO_CORRECTION="this version has no GM correction for that, so its stored copy is kept unchanged";
+const ORPHANED_PUT_DOWN=`This obstacle's last put-down isn't finished and its carrier no longer exists; ${NO_CORRECTION}. The GM can put it down through a character that still records it.`;
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
-  if(placedFrom&&carriedStore()[placedFrom]||savedDestination(region))return UNFINISHED_PUT_DOWN;
+  const putDown=placedFrom&&carriedStore()[placedFrom]||Object.values(carriedStore()).find(entry=>entry?.placing?.id===region.id&&entry.placing.scene===region.parent?.id);
+  if(putDown)return carrierGone(putDown)?ORPHANED_PUT_DOWN:UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
   // The GM may take over a reservation whose carrier no longer exists.
   if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)))return OTHER_PICK_UP;
@@ -380,6 +383,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // The GM may set down an obstacle held by a carrier who can no longer act.
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
+  // The GM asked to put down for a character with no record: say if stored
+  // copies of departed carriers exist, which only a GM correction could reach.
+  const orphans=kind==="putDown"&&user.isGM&&!entry&&!actor.system.carriedObstacle?.id?Object.values(carriedStore()).filter(carrierGone).length:0;
+  if(orphans)throw new Error(`This character carries no obstacle. ${orphans} stored obstacle${orphans>1?"s belong":" belongs"} to characters that no longer exist; ${NO_CORRECTION.replace("its stored copy is","stored copies are")}.`);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
   // The GM can also take over an orphaned reservation found by its source
