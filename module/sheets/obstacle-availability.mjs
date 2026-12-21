@@ -7,7 +7,6 @@ import {NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 // The token check matches the dispatcher's token lookup.
 export const NO_OBSTACLE_TOKEN="Select this character's owned scene token first.";
 export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
-export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's scene.";
 
 // View-only context for the Movable obstacles controls. `choices` lists the
 // movable obstacles within reach of the character's counter ([] when none),
