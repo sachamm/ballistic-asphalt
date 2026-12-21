@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherItem} from "../rules/personal-grenade-launcher.mjs";
+import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery,personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -146,6 +146,17 @@ async function loadLauncher(actor,payload,state,user,deps) {
   }
   return `${actor.name}, ${item.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:" during loadout setup"}.`;
 }
+// Every firing condition that the tracked snapshots do not cover. Run when the shot is planned
+// and again just before it is recorded, so nothing that changed during the writes slips by.
+function firingChecks(actor,payload) {
+  if(actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
+  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+  const limit=personalCarryLimit(actor.system);
+  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
+  const item=launcher(actor,payload.itemId);
+  personalLauncherLimits(item.system);personalLauncherRounds(item.system);
+  return item;
+}
 // On-foot firing. Writes the launcher, then the firing action, then the encounter. The
 // re-read encounter is the commit point: the shot succeeded exactly when its grenade ID is
 // saved there, whether or not the save call itself reported an error.
@@ -164,10 +175,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,{...deps,tokenFor:()=>token,assertMovementComplete:()=>{}});
   const scene=token?.parent;
   if(!state.active||!pose.scene||!scene)throw new Error("Fire the grenade launcher from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
-  const item=launcher(actor,payload.itemId),data=item.system,key=`${state.id}:${state.turn}`;
+  const item=firingChecks(actor,payload),data=item.system,key=`${state.id}:${state.turn}`;
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
   const origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
@@ -190,13 +198,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // Both documents must still show this shot: a launcher refilled or an action changed while
   // the other write was pending would otherwise fire a grenade without its cost.
   if(!steps.every(step=>step.is(step.written)))await recover(new Error("The launcher or firing action changed before the grenade was recorded; nothing was fired."),steps);
-  // Eligibility outside the snapshots (boarding, incapacity, a stored, destroyed or removed
-  // launcher) is checked again too, as it stands after both writes.
-  try {
-    if(actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
-    if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-    if(launcher(actor,payload.itemId)!==item)throw new Error("Choose a hand-held grenade launcher.");
-  } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
+  // Eligibility outside the snapshots is checked again too, as it stands after both writes.
+  try { if(firingChecks(actor,payload)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;
   try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
@@ -208,6 +211,6 @@ async function fireLauncher(actor,payload,state,user,deps) {
     throw Object.assign(new Error(`${(saveError??error).message} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`,{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"]});
   }
   if(!saved)await recover(saveError??new Error("The launched grenade was not confirmed saved in the encounter."),steps);
-  state.grenades=[...(state.grenades??[]),grenade];
+  if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
   return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

@@ -655,7 +655,7 @@ test("the setup control is labelled as replacing the load",async()=>{
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
-  for(const [change,message] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher/]]) {
+  for(const [change,message] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const update=p.update.bind(p);let armed=true;
