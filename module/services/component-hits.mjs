@@ -51,17 +51,22 @@ const STATUSES=["planned","written"];
 // This hit's stored marker, else null. Fields maps each required field to its
 // check; consistent checks the marker as a whole. The result carries
 // `written` when the damage write was confirmed. `legacy`: the document that
-// may still hold a marker saved, before this record, in its flags with the
-// damage write itself (always written); it is read until its hit settles.
+// may hold a marker an earlier version saved in its flags with the damage
+// write. It is read only in an encounter started before records moved to the
+// encounter (one without `hitRecords`), and never as written: its fields are
+// reconciled one by one, as that version did, since a later write of the same
+// hit (a turret weapon's damage) may not have saved.
 export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
+  // The hit's steps record is checked too, before any effect.
+  stepsOf(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
   let marker,written;
   if(raw===undefined) {
-    const old=legacy?.flags?.[ID]?.[LEGACY];
+    const old=state.hitRecords===true?undefined:legacy?.flags?.[ID]?.[LEGACY];
     if(old===undefined)return null;
     if(!plain(old)||!isText(old.key))throw malformedRecord(actor);
     if(old.key!==key)return null;
-    marker=old;written=true;
+    marker=old;written=false;
   } else {
     if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
     marker=raw.marker;written=raw.status==="written";
@@ -83,11 +88,21 @@ async function saveRecord(state,actor,id,value,what) {
   try{await saveEncounter(state);}catch(caught){error=caught;}
   if(!same(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
-export async function planHit(state,actor,key,part,marker) {
+// `unchanged` confirms the values the marker records as "from" still hold: if
+// another write changed them while the plan saved, the plan is withdrawn and nothing is
+// written, so a stale value never overwrites that change; a retry recomputes.
+export async function planHit(state,actor,key,part,marker,unchanged=null) {
   const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
   if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
-  await saveRecord(state,actor,recordId(actor,key,part),{actor:actor.uuid,key,part,status:"planned",marker},"planned damage");
+  const id=recordId(actor,key,part);
+  await saveRecord(state,actor,id,{actor:actor.uuid,key,part,status:"planned",marker},"planned damage");
+  if(unchanged&&!unchanged()) {
+    await saveRecord(state,actor,id,undefined,"plan withdrawn");
+    throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
+  }
 }
+// The parts with a record for this hit whose name starts with prefix.
+export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Records that the damage write was confirmed.
 export async function markWritten(state,actor,key,part) {
   const id=recordId(actor,key,part),entry=records(state,actor)[id];
@@ -128,10 +143,16 @@ export function unconfirmedWrite(saved,marker) {
   return !missing||missing.length?`saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`:null;
 }
 
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// A steps record must name this actor, hit and part, and list each step's
+// start before its done, each once.
+const STEP=/^(start|done):.+$/;
 const stepsOf=(state,actor,key)=>{
-  const steps=records(state,actor)[recordId(actor,key,"steps")]?.steps??[];
-  if(!Array.isArray(steps)||!steps.every(isText))throw malformedRecord(actor);
+  const raw=records(state,actor)[recordId(actor,key,"steps")];
+  if(raw===undefined)return [];
+  const steps=raw?.steps;
+  if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="steps"||!Array.isArray(steps)||!steps.every(step=>isText(step)&&STEP.test(step))||new Set(steps).size!==steps.length)throw malformedRecord(actor);
+  if(steps.some((step,index)=>step.startsWith("done:")&&!steps.slice(0,index).includes(`start:${step.slice(5)}`)))throw malformedRecord(actor);
   return steps;
 };
 const writeSteps=(state,actor,key,steps,what)=>saveRecord(state,actor,recordId(actor,key,"steps"),{actor:actor.uuid,key,part:"steps",steps},what);

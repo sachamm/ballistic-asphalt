@@ -659,6 +659,8 @@ test("a progress record whose injury names a non-crew actor or more than penetra
 
 test("an upgrade keeps a pending hit's legacy flag marker: the light and tire damage are not applied twice",async()=>{
   const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  // An encounter started before the upgrade has no hitRecords mark.
+  assert.equal(saved.hitRecords,true);delete saved.hitRecords;
   // An earlier version saved the light damage with its marker, then failed.
   lamp.system.durability.value=2;lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:2}}}};
   assert.match(await command("next"),/damage was already recorded \(DP 2\)/);
@@ -702,4 +704,107 @@ test("a control update that resolves without saving is not marked done, and the 
   const report=await command("next");
   assert.doesNotMatch(report,/already applied|may or may not/);
   assert.equal(b.system.handling,2);assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+test("an encounter started after the upgrade ignores flag markers, so an owner cannot suppress a hit with one",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
+  assert.doesNotMatch(await command("next"),/already recorded/);
+  assert.equal(lamp.system.durability.value,2);
+});
+
+test("a legacy turret marker is reconciled field by field: an unsaved weapon write is completed, and crew in it is malformed",async()=>{
+  const {p,b,weapon}=await setup({turret:true});const q=driver("Bystander");game.actors.push(q);
+  queue(turretHit(b));delete saved.hitRecords;
+  // The earlier version saved the armor and marker, then failed before the weapon write.
+  b.system.armor.top.value=0;
+  const legacy={key:`${saved.id}:0`,side:"top",amount:3,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,from:{durability:3},to:{durability:1}}],fire:null};
+  b.flags={"ballistic-asphalt":{componentHit:{...legacy,crew:[{id:q.id,received:2,kit:null,vest:null}]}}};
+  const health=q.system.health.value;
+  await assert.rejects(command("next"),MALFORMED("Target car"));
+  assert.equal(q.system.health.value,health);assert.equal(weapon.system.durability.value,3);
+  b.flags={"ballistic-asphalt":{componentHit:legacy}};
+  assert.match(await command("next"),/3 damage to top was already recorded/);
+  assert.equal(weapon.system.durability.value,1,"the missing weapon damage is written from the marker");
+  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,0);
+});
+
+// A wheelguard that intercepted, then failed before the tire's plan saved.
+async function guardInterrupted() {
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:5});
+  // The tire's plan save fails, so only the guard's record holds the interception.
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{if(armed&&Object.keys(value?.hitProgress??{}).some(id=>id.endsWith("|tire"))){armed=false;throw new Error("tire plan failed");}return set(scope,key,value);};
+  await assert.rejects(command("next"),/tire plan failed/);
+  assert.equal(guard.system.guardArmor.value,0);assert.equal(b.system.tires[0].value,9);
+  return {b,guard};
+}
+
+test("a wheelguard removed after its confirmed interception still reduces the tire damage, without a new roll",async()=>{
+  const {b,guard}=await guardInterrupted();
+  await b.deleteEmbeddedDocuments("Item",[guard.id]);
+  assert.match(await command("next"),/tire 1 took 3 damage; shroud intercepted \(3\), absorbed 2/);
+  assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+test("a wheelguard moved to another corner after its interception is still found by this hit",async()=>{
+  const {b,guard}=await guardInterrupted();
+  guard.system.guardCorner="rear-right";
+  await command("next");
+  assert.equal(b.system.tires[0].value,6);assert.equal(guard.system.guardArmor.value,0);
+});
+
+test("a removed wheelguard whose damage write was not confirmed stops for GM review",async()=>{
+  const {b,guard}=await guardInterrupted();
+  const id=recordId(b,`${saved.id}:0`,`guard:${guard.id}`);saved.hitProgress[id].status="planned";
+  await b.deleteEmbeddedDocuments("Item",[guard.id]);
+  await assert.rejects(command("next"),/wheelguard this hit struck is no longer installed and its damage was not confirmed/);
+  assert.equal(b.system.tires[0].value,9);
+});
+
+test("a tire-loss hazard whose handling write resolves without saving is not marked done",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;b.system.tires.push({label:"Tire 2",corner:"front-left",value:9,max:9});queue({...tireHit(b),wheelDamage:false});
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.handling" in update&&!("system.tires" in update)){armed=false;return b;}return original(update);};
+  await assert.rejects(command("next"),/the tire-loss hazard was not saved/);
+  assert.equal(b.system.handling,3);assert.ok(!stepsSaved(b).some(step=>step.startsWith("done:tireHazard")));
+  // Unchanged by the cancelled write, the hazard is unmarked and runs on retry.
+  const report=await command("next");
+  assert.doesNotMatch(report,/may or may not/);assert.equal(b.system.handling,1);assert.equal(saved.pending.length,0);
+});
+
+test("a hit whose target changes while its plan saves writes nothing stale, and the retry recomputes it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const set=game.settings.set;let armed=true;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry?.status==="planned")){armed=false;b.system.armor.top.value=14;}return result;};
+  await assert.rejects(command("next"),/Target car changed while this hit's damage was being recorded; nothing was applied/);
+  assert.equal(b.system.armor.top.value,14,"the intervening damage is kept");assert.deepEqual(openRecords(b),[]);
+  await command("next");
+  assert.equal(b.system.armor.top.value,11);assert.equal(saved.pending.length,0);
+});
+
+test("a malformed or mismatched steps record stops before any effect",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));
+  const key=`${saved.id}:0`,steps=value=>seedRaw(b,key,"steps",value);
+  for(const value of [null,{actor:b.uuid,key,part:"steps"},{actor:"Actor.other",key,part:"steps",steps:[]},{actor:b.uuid,key,part:"steps",steps:["done:hazard"]},{actor:b.uuid,key,part:"steps",steps:["start:hazard","start:hazard"]},{actor:b.uuid,key,part:"steps",steps:["hazard"]}]) {
+    steps(value);
+    await assert.rejects(command("next"),MALFORMED("Target car"));
+    assert.equal(b.system.armor.front.value,20);assert.equal(saved.pending.length,1);
+  }
+});
+
+test("a wheel-loss crash whose write resolves without saving is not marked done, and the retry applies it",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;
+  b.system.tires.push({label:"Tire 2",corner:"rear-left",value:0,max:9,wheelLost:true,missing:true});queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.turnState.crash" in update){armed=false;return b;}return original(update);};
+  await assert.rejects(command("next"),/Target car: the wheel-loss crash was not saved/);
+  assert.equal(b.system.tires[0].wheelLost,true);assert.ok(!b.system.turnState.crash);
+  assert.ok(!stepsSaved(b).includes("done:tireCrash"));
+  const report=await command("next");
+  assert.match(report,/wheel-loss crash/);assert.doesNotMatch(report,/may or may not/);
+  assert.ok(b.system.turnState.crash);assert.equal(saved.pending.length,0);
 });
