@@ -219,7 +219,7 @@ export async function requestAction(action, actorUuid, payload = {}) {
 // update or delete of a document it watches (from any user or window) is
 // counted, so an edit that lands inside one of the collision's own writes is
 // told apart from that write. A watch ends with its collision.
-const editWatches=new Set();
+const editWatches=new Set(),ENCOUNTER_WATCH="Setting.encounter";
 function noteOutsideEdit(document,options) {
   for(const watch of editWatches)if(options?.[ID]?.collision!==watch.id)for(const target of [document,document?.parent])if(target?.uuid&&watch.counts.has(target.uuid))watch.counts.set(target.uuid,watch.counts.get(target.uuid)+1);
 }
@@ -251,6 +251,8 @@ export function registerGameplay() {
   }});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  // The encounter setting is watched too; its own saves carry the same id.
+  for(const action of ["create","update"])Hooks.on(`${action}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},action==="update"?rest[1]:rest[0]);});
   for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,(document,...rest)=>noteOutsideEdit(document,action==="update"?rest[1]:rest[0]));
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
@@ -1912,12 +1914,12 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
         // Another user's edit counts even when it leaves the same values.
-        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>watch.counts.get(uuid)??0)),
+        remote:canonical([actor.uuid,source.uuid,document.uuid,ENCOUNTER_WATCH].map(uuid=>watch.counts.get(uuid)??0)),
         encounter:canonical(game.settings.get(ID,"encounter")??null)
       };
     } catch {return null;}
   };
-  for(const uuid of [actor.uuid,source.uuid,document.uuid])if(uuid&&!watch.counts.has(uuid))watch.counts.set(uuid,0);
+  for(const uuid of [actor.uuid,source.uuid,document.uuid,ENCOUNTER_WATCH])if(uuid&&!watch.counts.has(uuid))watch.counts.set(uuid,0);
   const PARTS=["token","region","scene","speed","handling","vehicle","remote","encounter"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
@@ -1926,10 +1928,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const initial=fixedObstacleCollision(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const spikes=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
-  // The spike die joins the signed ram roll; the combined total is then floored at zero.
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
-  const combined=Math.max(0,signedRoll+(spikes?.total??0));
-  const result=fixedObstacleCollision({...input,damageRoll:combined,spike:0});
+  const result=fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0}),combined=result.combinedRoll;
   // Report the signed modified roll, any spike die and the combined total used.
   const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
   const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}`;
@@ -1996,27 +1996,33 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   };
   const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return canonical([identity,terrain,shapes,elevation]);};
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
-  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
+  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id,operation:watch.id});
   // Each encounter save writes this command's state, is read back, and is
   // made only while the live encounter is the one last written, so a change
   // someone else made is never saved over.
   const key=contactKey(actor.uuid,reference);
-  // The saved record's status: "applying", "applied", null when absent, or
-  // undefined when the saved list cannot be read.
-  const savedStatus=()=>{try{return readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key)?.status??null;}catch{return undefined;}};
+  const saveTagged=value=>game.settings.set(ID,"encounter",value,{[ID]:{collision:watch.id}});
+  // The saved record's status: "applying" or "applied" when it is this
+  // resolution's record, "foreign" when another resolution's record for the
+  // pair replaced it, null when absent, or undefined when unreadable.
+  const savedStatus=()=>{try{const record=readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key);return !record?null:record.operation===watch.id?record.status:"foreign";}catch{return undefined;}};
   const liveEncounter=()=>{try{return canonical(game.settings.get(ID,"encounter")??null);}catch{return null;}};
-  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied"}[savedStatus()]??"its record is missing or unreadable, so repeating the command would not be refused; do not repeat it");
-  // Withdraws the new record from the live encounter, keeping anything else in it.
+  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied",foreign:"the saved record for this pair belongs to another resolution and was left as it is"}[savedStatus()]??"its record is missing or unreadable, so repeating the command would not be refused; do not repeat it");
+  // Withdraws this resolution's record from the live encounter, keeping
+  // anything else in it, including another resolution's record for the pair.
   const withdraw=async message=>{
     const unwithdrawn=()=>`${message} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
-    try{const live=encounter();live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key);await saveEncounter(live);}
+    try{const live=encounter();live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);await saveTagged(live);}
     catch(error){error.message=`${error.message} ${unwithdrawn()}`;throw error;}
-    if(savedStatus()!==null)throw new Error(unwithdrawn());
+    const status=savedStatus();
+    if(status==="foreign")throw new Error(`${message} ${recordState()}.`);
+    if(status!==null)throw new Error(unwithdrawn());
     throw new Error(message);
   };
-  await saveEncounter(state);
+  await saveTagged(state);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
+  if(savedStatus()==="foreign")throw new Error(`${conflict} ${recordState()}.`);
   if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   const written=canonical(state),admitted=fingerprint();
   // Someone else's encounter change during that save, or any other change,
@@ -2045,11 +2051,14 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
   // Saving over an encounter someone else changed would discard their change.
-  if(liveEncounter()!==expected.encounter)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
+  // Another writer's encounter save, even one that left the same values, counts.
+  const encounterKept=()=>fingerprint()?.remote===expected.remote;
+  if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
-  try{await saveEncounter(state);}
+  try{await saveTagged(state);}
   catch(error){error.message=`${error.message} ${stale()}`;throw error;}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
+  if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
     :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;

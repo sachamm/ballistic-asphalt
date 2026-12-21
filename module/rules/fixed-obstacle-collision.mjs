@@ -108,7 +108,8 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
  * Classic p. 22 with the p. 20–21 procedures it points to. Collision speed is
  * the vehicle's speed for a Head-On and its Swipe-Speed (a quarter, rounded up
  * to 5 mph) for a Sideswipe. The vehicle gives its rolled ram damage times its
- * DM (bumper spikes add their die first); the object returns exactly the
+ * DM (bumper spikes add their die to the signed modified roll, and the sum
+ * is floored at zero); the object returns exactly the
  * damage it takes, which stops at its remaining DP. An unbroken Head-On stops
  * the vehicle; a destroyed obstacle leaves it at its Temporary Speed. A
  * Sideswipe never changes speed; an unbroken obstacle is slid along.
@@ -117,16 +118,18 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
   choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   nonnegative(speed, "Vehicle speed");
   finite(dp, "Obstacle DP", { min: 1, integer: true });
-  [damageRoll, spike].forEach(value => nonnegative(value, "Collision input"));
+  finite(damageRoll, "Modified ram roll", { integer: true });
+  nonnegative(spike, "Bumper-spike die");
   const dmVehicle = damageModifier(weight);
   const collisionSpeed = type === "head-on" ? speed : Math.ceil(speed / 20) * 5;
-  const given = Math.floor((damageRoll + spike) * dmVehicle);
+  const combinedRoll = Math.max(0, damageRoll + spike);
+  const given = Math.floor(combinedRoll * dmVehicle);
   if (type === "head-on" && dm === null) throw new Error(OBSTACLE_DM_REQUIRED);
   const impact = fixedObstacleImpact({ collisionType: type, incomingDamage: given, objectDp: dp, postBreachSpeed: type === "head-on" ? temporarySpeed(speed, dmVehicle, dm) : null });
   const { objectDamage, destroyed } = impact, finalSpeed = type === "head-on" ? impact.newSpeed : speed;
   const hazard = Math.max(1, Math.ceil((type === "head-on" ? speed - finalSpeed : collisionSpeed) / 10));
   return {
-    type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, damageGiven: given,
+    type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: given,
     vehicleDamage: objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
     stopped: type === "head-on" && !destroyed, slides: type === "sideswipe" && !destroyed,
     finalSpeed, hazard

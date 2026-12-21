@@ -607,3 +607,37 @@ test("removing a destroyed obstacle's tag through a Foundry-style unsetFlag is t
   assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);assert.ok(car.system.speed>0);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
+
+test("the rule joins a signed modified roll and the spike die, then floors the sum at zero",()=>{
+  const at=(damageRoll,spike)=>fixedObstacleCollision({type:"sideswipe",speed:20,weight:5000,dp:30,damageRoll,spike});
+  assert.deepEqual([at(-1,0).combinedRoll,at(-1,0).damageGiven],[0,0]);
+  assert.deepEqual([at(-1,3).combinedRoll,at(-1,3).damageGiven],[2,2]);
+  assert.deepEqual([at(-4,3).combinedRoll,at(4,3).combinedRoll],[0,7]);
+  assert.throws(()=>at(1.5,0),/Modified ram roll/);assert.throws(()=>at(1,-1),/Bumper-spike die/);
+});
+
+test("a withdrawal keeps another resolution's record for the same pair",async()=>{
+  const {counter,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++saves===1){counter.rotation=90;saved.collisionContacts=saved.collisionContacts.map(record=>({...record,operation:"another"}));}};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied.* the saved record for this pair belongs to another resolution and was left as it is\./);}
+  finally{game.settings.set=set;}
+  assert.deepEqual(saved.collisionContacts.map(record=>[record.operation,record.status]),[["another","applying"]]);
+});
+
+test("another writer's encounter save during the record save is caught even when it leaves the same values",async()=>{
+  const {car,collide}=await setup({dp:40});registerGameplay();
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(scope,key,value,options)=>{await set(scope,key,value,options);if(++saves===1)hooks.updateSetting({key:"ballistic-asphalt.encounter"},{},{}, "other-user");};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved .*No collision effects were applied/);}
+  finally{game.settings.set=set;}
+  assert.equal(car.system.speed,40);
+});
+
+test("the collision's own tagged encounter saves are not taken as outside edits",async()=>{
+  const {car,collide}=await setup({dp:40});registerGameplay();
+  const set=game.settings.set;
+  game.settings.set=async(scope,key,value,options)=>{await set(scope,key,value,options);hooks.updateSetting({key:"ballistic-asphalt.encounter"},{},options,game.user.id);};
+  try{await collide({type:"head-on",obstacleDm:"1"});}finally{game.settings.set=set;}
+  assert.equal(car.system.speed,0);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});

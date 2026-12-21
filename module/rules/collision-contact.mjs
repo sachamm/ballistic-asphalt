@@ -93,6 +93,7 @@ export function readContacts(records) {
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
       && CONTACT_STATUSES.includes(record.status)
+      && (record.operation === undefined || (typeof record.operation === "string" && record.operation.length > 0))
       && (record.kind === undefined ? record.region === undefined : (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
         && typeof record.scene === "string" && record.scene.length > 0
         && record.actors[1] === record.tokens[1] && record.actors[1] === regionReference(record.scene, record.region)));
@@ -127,9 +128,9 @@ export function contactAdmission(prior) {
 }
 
 /** Replace any record for the same pair with the newly resolved collision. */
-export function recordContact(records, { actors, tokens, scene = "", turn, phase, kind, region }) {
+export function recordContact(records, { actors, tokens, scene = "", turn, phase, kind, region, operation }) {
   const current = readContacts(records), key = contactKey(...actors);
-  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, status: "applying", ...(kind === undefined ? {} : { kind, region }) };
+  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, status: "applying", ...(kind === undefined ? {} : { kind, region }), ...(operation === undefined ? {} : { operation }) };
   readContacts([entry]);
   assertContactCapacity(records, ...actors);
   return [...current.filter(record => record.key !== key), entry];
