@@ -931,7 +931,9 @@ across encounter starts. The selected skill affects reflexes, crash modifiers an
 handling recovery, including wounded-crew penalties. Cycles reject powered
 reverse. Classic p. 14 instead lets the rider push a cycle backward at 2.5 mph:
 the speed command accepts −2.5 mph for a cycle and refuses any other reverse
-speed. The push needs no running engine, fuel or acceleration, and it is
+speed. The push needs no running engine, fuel or acceleration, and the
+unpowered end-of-turn slowdown doesn't stop it; only a missing or incapacitated
+rider does. It is
 reached from a stop through the ordinary full-turn stop before reversing
 direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
 one difficulty class higher. Interpretations for confirmation: the push needs

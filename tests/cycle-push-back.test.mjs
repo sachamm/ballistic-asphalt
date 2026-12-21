@@ -58,3 +58,34 @@ test("cars keep their powered reverse at one fifth of top speed",async()=>{
   await command("build",car);await command("start");await phases(5);
   assert.match(await command("speed",car,{speed:-5}),/speed -5 mph/);
 });
+
+test("an unpowered push continues across turns until the rider can't push",async()=>{
+  const {rider,bike,counter}=await cycle();
+  bike.system.ignition={running:false};bike.system.power.value=0;
+  await phases(5);await command("speed",bike,{speed:-2.5});
+  const start=counter.y;
+  for(let index=0;index<3;index++)assert.equal(await turn(bike,counter),0.25,`turn ${index+1} moves without a new speed change`);
+  assert.equal(bike.system.speed,-2.5);
+  assert.equal(counter.y-start,75);
+  rider.system.health.value=1;
+  await turn(bike,counter);
+  assert.ok(bike.system.speed===0,"an incapacitated rider stops pushing");
+});
+
+test("a cycle that was moving forward must stop for a full turn before the push",async()=>{
+  const {bike}=await cycle();
+  // As if the cycle had just braked to a stop from forward travel this turn.
+  Object.assign(bike.system.turnState,{lastDirection:1,stoppedTurn:false,stopStamp:5});
+  await assert.rejects(command("speed",bike,{speed:-2.5}),/Stop for a complete turn before reversing direction/);
+  assert.ok(bike.system.speed===0);
+  await phases(5);
+  assert.match(await command("speed",bike,{speed:-2.5}),/speed -2\.5 mph/);
+});
+
+test("a cycle without a rider can't be pushed",async()=>{
+  const {bike}=await cycle();
+  bike.system.crew=[];
+  await phases(5);
+  await assert.rejects(command("speed",bike,{speed:-2.5}),/crew member/);
+  assert.ok(bike.system.speed===0);
+});
