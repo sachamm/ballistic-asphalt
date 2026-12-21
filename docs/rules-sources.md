@@ -1216,9 +1216,9 @@ move) reads the counter's current facing and speed. It used to default to 0 degr
 A crash that replaces one still pending or under way keeps the recorded heading,
 since the vehicle is still moving that way. After a skid's slide, the rest of
 the phase's move is ordinary travel, so a reversing vehicle continues backwards.
-Limit: a road zone met during the final phase of a crash's movement, after its
-record is cleared, reads the counter's facing and speed rather than the slide's
-direction.
+A road zone met while a crash moves the counter takes the crash's heading on the
+slide itself and ordinary travel on the rest of a skid's move, including in the
+crash's final phase after its record is cleared.
 
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.

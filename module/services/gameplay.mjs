@@ -380,7 +380,9 @@ async function standOnOil(actor,state) {
 }
 // `outcome`, when given, receives where the vehicle's move ends for zone
 // purposes (`end`) and what stopped automation, if anything (`halted`).
-async function processZones(actor,token,path,state,outcome=null) {
+// `headingAt(pose)` gives the direction of travel at a pose of a crash's
+// movement; ordinary movement leaves it null and uses facing and speed.
+async function processZones(actor,token,path,state,outcome=null,{headingAt=null}={}) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -416,8 +418,9 @@ async function processZones(actor,token,path,state,outcome=null) {
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;},reentryNotes=[];
   // Control is resolved where each event happened: oil at that pose and its heading.
-  const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(pose,actor.system.speed),{at:pose,onLoss});
-  const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,travelHeadingOf(pose,actor.system.speed),{control:controlAt(pose),onLoss})};
+  const headingOf=pose=>headingAt?.(pose)??travelHeadingOf(pose,actor.system.speed);
+  const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss});
+  const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,headingOf(pose),{control:controlAt(pose),onLoss})};
   const crashKey=()=>JSON.stringify(actor.system.turnState?.crash??null);
   // Resolves one road field, as a direct contact or (near) as the adjacent
   // contact at its proximity pose; true when it cost the vehicle control.
@@ -426,7 +429,7 @@ async function processZones(actor,token,path,state,outcome=null) {
     if(near){field.contact=field.near;field.adjacent=true;}
     lostControl=false;
     const before=crashKey();
-    summaries.push(...await resolveRoadField(actor,token,field,state,path,controlAt,onLoss));
+    summaries.push(...await resolveRoadField(actor,token,field,state,path,controlAt,onLoss,headingOf));
     return lostControl||crashKey()!==before;
   };
   const loseControlAt=field=>{halted=`loss of control at ${roadNames[field.zone.data.kind]}`;haltedBy=null;stopPose=field.contact.pose;};
@@ -480,7 +483,7 @@ async function processZones(actor,token,path,state,outcome=null) {
 
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
-async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss) {
+async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,headingOf=pose=>travelHeadingOf(pose,actor.system.speed)) {
   const {zone,mine,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
   const checked=zone.data.checked??[];
   const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
@@ -497,15 +500,15 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss) {
         if(other.actor?.type!=="vehicle"||damaged.has(other.actor.uuid))continue;
         damaged.add(other.actor.uuid);
         const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose;
-        summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9,...(other.id===token.id?{control:fieldControl,heading:travelHeadingOf(at,actor.system.speed),onLoss}:{})}));
+        summaries.push(...await damageTires(other.actor,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9,...(other.id===token.id?{control:fieldControl,heading:headingOf(at),onLoss}:{})}));
       }
-    } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:travelHeadingOf(at,actor.system.speed),onLoss}));
+    } else summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),onLoss}));
   }
   if(effect.underbodyDamage!=="0") {
     const damage=await roll(effect.underbodyDamage);
-    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:travelHeadingOf(at,actor.system.speed),controlAt:at,onLoss},state));
+    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),controlAt:at,onLoss},state));
   }
-  if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,travelHeadingOf(at,actor.system.speed),{road:false,onLoss}));
+  if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
     if(mine) {
@@ -1655,7 +1658,10 @@ async function resolveCrash(actor,payload,state,user) {
   const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   await refreshHandlingEquipment(actor);
-  const zoneOutcome={},road=!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome):[];
+  // Contacts on the slide keep the crash's direction of travel; after a skid's
+  // slide, the rest of the move is ordinary travel.
+  const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
+  const zoneOutcome={},road=!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
   road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;

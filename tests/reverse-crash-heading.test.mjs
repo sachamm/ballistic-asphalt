@@ -95,3 +95,28 @@ test("a sidecar jettison with no heading reads the cycle's facing instead of nor
   assert.ok(cycle.system.turnState.crash,"the D2 jettison hazard caused a crash");
   assert.equal(cycle.system.turnState.crash.travelHeading,90);
 });
+
+// A reversing car facing north slides east (90°), then backs south.
+async function slidingCar(oil) {
+  const {a,t}=await car(0,-50);
+  a.system.turnState.crash={kind:"skid",total:7,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:null,followup:0,travelHeading:90,direction:1};
+  roadDrawing({...oil,rotation:0,flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[]}}}});
+  const report=await command("crash",a,{tokenUuid:t.uuid});
+  return {a,t,report};
+}
+
+test("a road hazard met on a crash's final slide crashes along the slide",async()=>{
+  // The counter's right edge reaches x 460 only while sliding east.
+  const {a,report}=await slidingCar({x:460,y:300,shape:{width:100,height:150}});
+  assert.match(report,/burning oil/);
+  assert.ok(a.system.turnState.crash,"the burning-oil hazard caused a new crash");
+  assert.equal(a.system.turnState.crash.travelHeading,90);
+});
+
+test("a road hazard met after a skid's slide uses ordinary reverse travel",async()=>{
+  // Only the reverse leg after the slide reaches y 520.
+  const {a,report}=await slidingCar({x:400,y:520,shape:{width:100,height:100}});
+  assert.match(report,/burning oil/);
+  assert.ok(a.system.turnState.crash,"the burning-oil hazard caused a new crash");
+  assert.equal(a.system.turnState.crash.travelHeading,180);
+});
