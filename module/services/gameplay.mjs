@@ -348,7 +348,7 @@ export function registerGameplay() {
   // Giving a counter another actor, or linking or unlinking it, may move it
   // away from a character whose sheet then can't be found from the token:
   // every sheet is refreshed.
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets(action==="update"&&changes&&("actorId" in changes||"actorLink" in changes)?everyone():[token?.actor]));
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets("update"===action&&changes&&("actorId" in changes||"actorLink" in changes)?everyone():[token?.actor]));
   Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
   // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
   // stored copy without touching the store or a Region: on the GM's client,
