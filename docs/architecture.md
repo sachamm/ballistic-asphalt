@@ -147,26 +147,34 @@ the setting directly.
 
 - `mutateEncounter(change)` runs only on the active GM. Changes on that client
   are queued and run one at a time. Each reads the saved encounter, applies
-  `change` to a copy and saves it with the next `revision`. The saved value is
-  read back before the change counts.
+  `change` to a copy and saves it with the next `revision` and a new
+  `writeId`. Authority and the base are checked again just before the write,
+  and the saved value is read back before the change counts.
 - Commands still read a snapshot with `encounter()` and save it with
-  `saveEncounter(state)`. The snapshot keeps the revision it was read at. If
+  `saveEncounter(state)`. The snapshot keeps the `writeId` it was read at. If
   no other save has landed since, the snapshot is saved as it is. Otherwise its
   changes are **re-applied against the fresh state**, not saved over it:
-  - only values the command changed since its revision are carried over;
-  - lists merge as collections, so an entry the command did not remove (for
-    example another command's contact record) stays, and the command's own
-    additions are appended;
-  - if both saves changed the same value differently, or the merge would leave
-    two records with the same key or id, the save is refused with an
-    `EncounterConflict` and nothing is written.
+  - only values the command changed since its read are carried over; a value
+    only the other save changed keeps the other save's value;
+  - records with a string `key` or `id` (contact records, grenades) are
+    matched by it and merged field by field; a record one save removed and
+    the other changed is a conflict;
+  - other list entries are counted, so an entry the command did not remove
+    stays and two equal entries added independently are both kept;
+  - a snapshot of an encounter that has since ended and been replaced (a
+    different `id`) is refused;
+  - if both saves changed the same value differently, the save is refused with
+    an `EncounterConflict` and nothing is written.
 
   A successful save updates the snapshot in place, so the command can keep
-  using and saving it. A new encounter (`start`) is based on the revision it
+  using and saving it. A new encounter (`start`) is based on the write it
   replaces.
-- Recent revisions are kept in memory as merge bases. A snapshot whose
-  revision is no longer known is refused rather than guessed.
+- Recent writes are kept in memory as merge bases, by write id, so two
+  different states that share a revision are never confused. A legacy state
+  without a write id is identified by its content. A snapshot whose base is no
+  longer known is refused rather than guessed.
 - Foundry has no conditional write. Only the active GM writes, so all writes
   normally pass through one queue. A save from a second client (for example
-  while the active GM changes) can still race; the revision check before the
-  write and the read-back after it report that rather than hide it.
+  while the active GM changes) can still race between the check and the
+  write, or arrive after the read-back, and one of the two writes can then be
+  lost without being detected. As for funds, keep one responding GM client.

@@ -70,8 +70,79 @@ test("only the active GM saves, and a save that does not persist is reported",as
 });
 
 test("a save from a snapshot whose base is no longer known is refused",async()=>{
-  const ghost={...readEncounter(),revision:9999};
-  await assert.rejects(saveEncounter(ghost),EncounterConflict);
+  const current=readEncounter();current.turn=3;await saveEncounter(current);
+  const ghost={...readEncounter(),writeId:"never-read",turn:4};
+  await assert.rejects(saveEncounter(ghost),/the state this action read is no longer known/);
+  assert.equal(live().turn,3);
+});
+
+test("a record one save removed and the other changed is a conflict, in either order",async()=>{
+  for(const removerFirst of [true,false]) {
+    resetGameplay();
+    const seed=readEncounter();seed.grenades=[{id:"g1",countdown:3}];await saveEncounter(seed);
+    const remover=readEncounter(),changer=readEncounter();
+    remover.grenades=[];changer.grenades[0].countdown=2;
+    const [first,second]=removerFirst?[remover,changer]:[changer,remover];
+    await saveEncounter(first);const before=JSON.stringify(live());
+    await assert.rejects(saveEncounter(second),/grenades \(g1\) was changed by one save and removed by the other/);
+    assert.equal(JSON.stringify(live()),before);
+  }
+});
+
+test("the same change to a record from both saves is kept once, with unrelated additions",async()=>{
+  const seed=readEncounter();seed.collisionContacts=[{key:"a|b",status:"applying"}];await saveEncounter(seed);
+  const one=readEncounter(),two=readEncounter();
+  one.collisionContacts[0].status="applied";one.collisionContacts.push({key:"c|d",status:"applying"});
+  two.collisionContacts[0].status="applied";two.collisionContacts.push({key:"e|f",status:"applying"});
+  await saveEncounter(one);await saveEncounter(two);
+  assert.deepEqual(live().collisionContacts.map(record=>[record.key,record.status]),[["a|b","applied"],["c|d","applying"],["e|f","applying"]]);
+});
+
+test("two saves each creating a missing collection keep both entries",async()=>{
+  const one=readEncounter(),two=readEncounter();
+  assert.equal(one.collisionContacts,undefined);
+  one.collisionContacts=[{key:"a|b",status:"applying"}];two.collisionContacts=[{key:"c|d",status:"applying"}];
+  await saveEncounter(one);await saveEncounter(two);
+  assert.deepEqual(live().collisionContacts.map(record=>record.key),["a|b","c|d"]);
+});
+
+test("two equal events added independently are both kept",async()=>{
+  const one=readEncounter(),two=readEncounter();
+  one.pending.push({actorUuid:"A",amount:1});two.pending.push({actorUuid:"A",amount:1});
+  await saveEncounter(one);await saveEncounter(two);
+  assert.equal(live().pending.length,2);
+  // Saving the same snapshot again adds nothing.
+  await saveEncounter(two);assert.equal(live().pending.length,2);
+});
+
+test("a command that read an encounter which has since been replaced cannot change the new one",async()=>{
+  await command("start").catch(()=>{});
+  const old=readEncounter(),replacement=readEncounter();
+  replacement.id="next-encounter";replacement.pending=[];await saveEncounter(replacement);
+  for(const change of [state=>{state.grenades=[...(state.grenades??[]),{id:"late"}];},state=>{state.active=false;}]) {
+    const stale=JSON.parse(JSON.stringify(old));change(stale);
+    await assert.rejects(saveEncounter(stale),/has ended or been replaced/);
+  }
+  assert.equal(live().id,"next-encounter");assert.equal(live().grenades?.some?.(grenade=>grenade.id==="late")??false,false);
+});
+
+test("a GM who stops being the active GM while a change awaits writes nothing",async()=>{
+  const before=JSON.stringify(live()),users=game.users;
+  await assert.rejects(mutateEncounter(async state=>{state.turn=9;game.users={...users,activeGM:{id:"another-gm"}};}),/Only the active GM saves encounter changes/);
+  game.users=users;
+  assert.equal(JSON.stringify(live()),before);
+});
+
+test("a different state saved under the same revision is not taken for the one a snapshot read",async()=>{
+  const snapshot=readEncounter();
+  // Another client saves a different state with the same next revision.
+  const other={...JSON.parse(JSON.stringify(live())),revision:snapshot.revision+1,writeId:"other-client",turn:8};
+  await game.settings.set("ballistic-asphalt","encounter",other);
+  const later=readEncounter();
+  // Its own snapshot merges normally; the earlier one cannot treat turn 8 as its own base.
+  snapshot.turn=2;
+  await assert.rejects(saveEncounter(snapshot),/both changed turn/);
+  later.nightCombat=true;await saveEncounter(later);assert.equal(live().turn,8);
 });
 
 // Through the real command path.
@@ -101,13 +172,30 @@ test("a stale encounter save after a vehicle collision keeps its contact record"
   await assert.rejects(command("collision",a,payload),/remained in contact/);
 });
 
+// Finds settings.set calls whose key argument is the encounter setting.
+export function encounterWrites(text) {
+  const found=[];
+  for(const match of text.matchAll(/settings\s*\.\s*set\s*\(/g)) {
+    const args=text.slice(match.index+match[0].length,match.index+match[0].length+200);
+    const second=/^[^,()]*,\s*([^,()]+)/.exec(args)?.[1]?.trim();
+    if(second&&/^(["'`])encounter\1$/.test(second))found.push(match.index);
+  }
+  return found;
+}
+
+test("the direct-write scanner flags encounter writes only",()=>{
+  assert.equal(encounterWrites('await game.settings.set(ID,"encounter",state);').length,1);
+  assert.equal(encounterWrites("game.settings.set( 'ballistic-asphalt' , `encounter` , value)").length,1);
+  assert.equal(encounterWrites('const now=encounter();await game.settings.set(ID,"funds",value);').length,0);
+  assert.equal(encounterWrites('game.settings.get(ID,"encounter")').length,0);
+});
+
 test("no module writes the encounter setting except the encounter store",()=>{
   const root=path.resolve("module"),offenders=[];
-  const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(file.endsWith(".mjs")&&!file.endsWith(`${path.sep}encounter-store.mjs`)){
-    const text=fs.readFileSync(file,"utf8");
-    if(/settings\s*\.\s*set\s*\(/.test(text)&&/["'`]encounter["'`]/.test(text))offenders.push(path.relative(root,file));
-    if(/settings\s*\.\s*set\s*\(\s*[^,]+,\s*["'`]encounter["'`]/.test(text))offenders.push(path.relative(root,file));
-  }}};
+  const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);
+    if(entry.isDirectory())walk(file);
+    else if(file.endsWith(".mjs")&&!file.endsWith(`${path.sep}encounter-store.mjs`)&&encounterWrites(fs.readFileSync(file,"utf8")).length)offenders.push(path.relative(root,file));
+  }};
   walk(root);
-  assert.deepEqual([...new Set(offenders)],[],"use mutateEncounter or saveEncounter from module/services/encounter-store.mjs");
+  assert.deepEqual(offenders,[],"use mutateEncounter or saveEncounter from module/services/encounter-store.mjs");
 });
