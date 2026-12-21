@@ -206,7 +206,11 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     const id=recordId(actor,key,"conflict");
     try {
       await mutateEncounter(draft=>{
+        // Only while this hit is still this encounter's queue head.
+        if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
+        draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
         noteForGM(draft,`conflict:${key}`,text,key);
+        if(Array.isArray(draft.holdAcks))draft.holdAcks=draft.holdAcks.filter(entry=>entry!==`conflict:${key}`);
         draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key}}};
       });
       if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
@@ -235,10 +239,11 @@ export async function holdConflictedHit(state,actor,key) {
   }
   const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
   for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
-  state.hitProgress=all;
+  // The acknowledgment is consumed in the same save, so it never releases a later hold.
+  state.hitProgress=all;state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);
   let error=null;
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix)))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);

@@ -1823,10 +1823,24 @@ handling change, with its tire-loss events; the wheelguard's armor and DP),
 and each crew injury with its interception
 dice. A total other than the queued hit's, absorbed and penetrated damage
 that do not add up to it, an injury larger than what penetrated, or a face
-other than the hit's (or, for the far face, its opposite), is malformed. The fire effect carries the
+other than the hit's (or, for the far face, its opposite), is malformed. One
+check, run on the plan before it saves and on every retry, also recomputes each
+face's change with the armor rules (Classic pp. 41, 48–49): the near face must
+lose exactly what the share of the hit's damage its recorded door state sends
+to the armor takes, with the recorded absorption (the plan keeps whether the
+door was open and its roll; a collision never passes a door, and a planned
+record's door must match the unchanged vehicle's), and the far face what some
+damage up to the penetrating total takes, only when some penetrated. Struck
+items lose no more durability, together, than penetrated (an airfoil's impact
+damage aside). The same check allows
+only the steps a record's status can have: none while planned, only the item
+write while applied, any once written. The fire effect carries the
 hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review. A keyed tire hit first saves the struck tire's identity: its corner, its
+expiry stops the hit for GM review. The plan keeps a digest of the fire
+effects; if the hit's effect is missing on retry but the effects changed (one
+saved without its key, say), the hit stops for the GM rather than adding
+another. A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums and DP (but its
 own). Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
@@ -1888,7 +1902,12 @@ item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
 acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
-acknowledgment; a note lost without one is saved again. If even
+acknowledgment; a note lost without one is saved again. The acknowledgment is
+consumed in the save that releases the hold, so it never releases a later
+one. A hold is saved only while its hit is still the queue head of the same
+encounter, and replaces the hit's stop note. A held hit whose target is gone
+stops for the GM to discard it, never settling on its own; a target lookup
+that fails stops the hit with its note, and the GM can still discard it. If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
@@ -1926,8 +1945,9 @@ acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) An encounter started after the turret change but before this tire change
 (`hitRecords` true, not 2) gets a cutoff for tire hits only, since its tire
 hits still kept flag markers. A light head keeps its flag marker
-and is not held. Any error that stops a queued hit (including malformed progress or a malformed
-hold record) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
+and is not held. Any error that stops a queued hit (including malformed progress, a malformed
+hold record, or a failed save taking it out of the queue while it is still the
+head) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
 with its records (replacing a malformed progress store, so later hits run); any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
