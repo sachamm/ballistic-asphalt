@@ -69,6 +69,7 @@ import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {evenOut,maneuverRecord} from "./evening-out.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -1326,7 +1327,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","evenOut","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -1334,6 +1335,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="collision") return collide(actor,payload,state,user);
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
+  if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,updatePose,localState,roadZones,phaseKey});
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
@@ -1410,7 +1412,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
-    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
+    await actor.update({"system.turnState":replace({...moveLocal,...spent,...(payload.kind!=="straight"?maneuverRecord(phaseKey(state)):{}),heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();

@@ -108,6 +108,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
   diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
+- [x] Add D0 evening-out onto the quarter-inch grid after a maneuver (Classic p. 14).
 - [x] Correct controlled-skid firing and next-phase deceleration timing; retain
   unfinished skid distance across fractional moves and defer wear until completion.
 - [x] Start crash firing penalties immediately, schedule crash movement for the

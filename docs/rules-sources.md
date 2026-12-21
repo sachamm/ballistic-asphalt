@@ -445,6 +445,40 @@ Region from fixed obstacle to ditch (or back) while a counter still touches it,
 the earlier record stands until a phase end finds the counter clear.
 
 
+## Evening-out, December 21, 2026 (Issue #12)
+
+Classic p. 14: after a maneuver that leaves the counter parallel to the grid
+lines, the owner may move it a fraction of a square in any direction so that
+it sits exactly on the grid lines. This is a D0 maneuver and changes neither
+speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+onto the grid" control apply it:
+
+- The counter must face a multiple of 90 degrees, and its length and width
+  must be whole quarter-inch squares.
+- For each axis that is off the grid, the owner chooses which grid line to
+  move to. The near edge (left or top) lands on that quarter-inch line, so the
+  move on each axis is under one square. An axis already on the grid takes no
+  direction.
+- There is no control roll. Speed, handling and the phase's movement are
+  unchanged.
+
+Interpretations for confirmation:
+- **When.** Evening-out is allowed in the phase of a maneuver move (any kind
+  other than straight), once per phase, after the maneuver. It doesn't use up
+  the phase's one maneuver, since it is part of coming out of one. Braking and
+  special-maneuver continuations don't qualify. It is refused while a crash or
+  special maneuver is pending.
+- **Grid.** Grid lines are every quarter inch from the canvas's upper-left
+  corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
+  pixels, so a counter within half a pixel of a line counts as on it.
+- **Contact.** The move may not bring the counter into contact with anything
+  it was not already touching: terrain Regions (including surface Regions),
+  road fields such as oil or mines, and other vehicle or pedestrian counters.
+  Evening-out is a tidy-up, not travel, so it triggers no hazards or zone
+  effects.
+
+Tests: `tests/evening-out.test.mjs`.
+
 ## Jumping, falling, and edge drops, December 14, 2026
 
 The pure rules module `module/rules/jumping.mjs` and its behavioral tests in
