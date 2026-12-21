@@ -103,7 +103,7 @@ test("placed shapes are compared field by field, with a tolerance only for pixel
 });
 
 test("placements can't gain a restriction or spread across floors, even on recovery",()=>{
-  const expected={name:"Crate",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}},elevation:{bottom:0,top:10,topInclusive:false},levels:["a"]};
+  const expected={name:"Crate",shapes:[rect(125,100,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}},elevation:{bottom:0,top:10,topInclusive:false},levels:["a"]};
   const region={...structuredClone(expected),levels:["b"]};
   assert.equal(placedConfigMatches(region,expected,{placed:false}),true,"another floor is fine");
   const same=structuredClone(expected);
@@ -170,4 +170,19 @@ test("handling is refused while another action is pending, outside the encounter
   assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{pace:"crawl"}},state,participant:true,action:"pickUp"}),"Finish sprinting or crawling before handling an obstacle.");
   assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{pace:"rest",restPhases:0,sprintPhases:4}},state,participant:true,action:"pickUp"}),"Finish resting or standing up before handling an obstacle.");
   assert.equal(obstacleHandlingRefusal({system,state,participant:true,action:"pickUp"}),null);
+});
+
+test("invalid terrain, extra shape settings and lossy scaling are refused",()=>{
+  const expected=obstacleRegionData(obstacle());
+  const invalid={...structuredClone(expected),flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",immovable:null}}}};
+  assert.match(carriedRegionLoss(invalid),/obstacle data can't be carried/);
+  for(const exact of [true,false])assert.equal(placedConfigMatches(invalid,expected,{placed:exact}),false);
+  // An active extra shape setting is lost by the copy; an inert one isn't.
+  assert.match(carriedRegionLoss(obstacle({shapes:[{...rect(125,100,50,50),radius:5}]})),/shape settings can't be kept/);
+  assert.match(carriedRegionLoss(obstacle({shapes:[{...rect(125,100,50,50),rotation:30}]})),/must be unrotated/);
+  assert.equal(carriedRegionLoss(obstacle({shapes:[{...rect(125,100,50,50),radius:0}]})),null);
+  // A side scaled under one pixel is refused rather than rounded up.
+  for(const factor of [0.5,0.75])assert.throws(()=>shapesCenteredAt([rect(0,0,1,10)],{x:50,y:50},factor),/too small to place/);
+  // Rounding that would leave the drop point outside the outline is refused.
+  assert.throws(()=>shapesCenteredAt([{type:"polygon",points:[0,0,2,0,6,6]}],{x:100,y:100},0.5),/can't be placed over the carrier's square/);
 });

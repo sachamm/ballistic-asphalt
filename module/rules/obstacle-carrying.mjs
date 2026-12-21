@@ -97,13 +97,16 @@ export function shapesCenteredAt(shapes,center,factor=1) {
   // The rounded result is checked too: scaling down can collapse a thin
   // shape, which would no longer be the obstacle that was picked up.
   if(shape.type==="rectangle") {
-    const width=Math.round(finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor),height=Math.round(finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor);
-    if(width<1||height<1)throw new RangeError("The obstacle would be too small to place at this scene's scale.");
+    const scaledWidth=finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor,scaledHeight=finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor;
+    const width=Math.round(scaledWidth),height=Math.round(scaledHeight);
+    if(scaledWidth<1||scaledHeight<1)throw new RangeError("The obstacle would be too small to place at this scene's scale.");
     return [{type:"rectangle",x:Math.round(outline[0].x+dx),y:Math.round(outline[0].y+dy),width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   }
   const points=outline.map(point=>({x:Math.round(point.x+dx),y:Math.round(point.y+dy)}));
   if(!simplePolygon(points))throw new RangeError("The obstacle's outline would collapse at this scene's scale.");
   interiorPoint(points);
+  // Rounding must not leave the drop point outside the outline.
+  if(!insidePolygon(center,points))throw new RangeError("The obstacle can't be placed over the carrier's square at this scene's scale.");
   return [{type:"polygon",points:points.flatMap(point=>[point.x,point.y]),gridBased:false,hole:false}];
 }
 
@@ -207,6 +210,15 @@ function segmentsTouch(a,b,c,d) {
   if(o1!==o2&&o3!==o4)return true;
   return (o1===0&&onSegment(a,b,c))||(o2===0&&onSegment(a,b,d))||(o3===0&&onSegment(c,d,a))||(o4===0&&onSegment(c,d,b));
 }
+// Whether a point lies strictly inside a simple outline (even-odd rule).
+function insidePolygon(point,points) {
+  let inside=false;
+  for(let index=0,previous=points.length-1;index<points.length;previous=index++) {
+    const a=points[index],b=points[previous];
+    if((a.y>point.y)!==(b.y>point.y)&&point.x<a.x+(point.y-a.y)*(b.x-a.x)/(b.y-a.y))inside=!inside;
+  }
+  return inside;
+}
 export function simplePolygon(points) {
   const count=points.length;
   if(count<3)return false;
@@ -287,7 +299,9 @@ export function carriedRegionLoss(source) {
   if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom"].includes(key)))return "it has other flags, which would be lost";
   // Display settings must survive unchanged.
   let kept;
-  try{kept=obstacleRegionData(source);}catch{return null;}
+  try{kept=obstacleRegionData(source);}catch(error){return `its obstacle data can't be carried (${error.message.replace(/\.$/,"")})`;}
+  // The one shape is rebuilt from its supported fields; nothing else may be set.
+  if(!shapesEquivalent(source.shapes,kept.shapes))return "its shape settings can't be kept";
   for(const key of ["name","color","visibility","highlightMode","displayMeasurements","locked"])
     if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
   // Terrain data the copy normalises must lose nothing but inert values.

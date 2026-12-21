@@ -3004,7 +3004,8 @@ commands follow separately.
   by the copy, or sit at its inert value (no behaviors, no token attachment,
   no shape constraints). Anything else, such as another module's flags,
   terrain data beyond the supported fields, elevation fields other than the
-  bounds, more than 64 levels, or a setting the copy can't keep, refuses the
+  bounds, more than 64 levels, shape settings beyond the supported fields,
+  invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
 - A placed Region is compared with the copy field by field: to a pixel for
   coordinates and sizes, exactly for anchors and rotation, ignoring field
@@ -3021,7 +3022,8 @@ Interpretations for confirmation:
   of the carrier's square (for a rectangle, its centre), keeping its saved
   shape and tabletop size. A concave shape therefore always lands partly
   under the carrier. A shape that would collapse at the new scene's scale
-  (a side under one pixel, or an outline that touches itself) is refused.
+  (a side under one pixel, an outline that touches itself, or rounding that
+  leaves the drop point outside it) is refused.
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).
