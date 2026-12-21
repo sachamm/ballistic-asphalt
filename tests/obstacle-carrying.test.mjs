@@ -1658,7 +1658,7 @@ test("a failed adoption advises a retry only while the adoption is still offered
   await saveStore({"x.orphan":orphan});await removeRegion(obstacle);
   const update=p.update.bind(p);let first=true;
   p.update=async changes=>{if(!first)throw new Error("refused");first=false;const result=await update(changes);scene.regions.push(obstacle);return result;};
-  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\.$/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\. The GM's record of Crate names another character; this character no longer carries it, but its record was not cleared, so the GM must clear it with Put down as GM\.$/);}finally{p.update=update;}
   storeIs({"x.orphan":orphan});
   assert.doesNotMatch(String(obstacleCorrections(p,scene).map(candidate=>candidate.mode)),/adopt/);
 });
@@ -2134,15 +2134,17 @@ test("a failed adoption says it was undone only when every field its rollback re
     ["former pending action","operation:Actor.gone",/; the former carrier's pending action could not be put back[^;]*, so the GM must check it\.$/],
     ["record dropped","system.carriedObstacle",/; the character's record still names the obstacle \(.+\)/],
     ["record replaced","other id",/; the character's record was not put back \(.+\)/],
-    ["mirror dropped","system.personalOperation",/; the character's pending action could not be put back \(.+\)/]];
+    ["mirror dropped","system.personalOperation",/; the character's pending action could not be put back \(.+\)/],
+    // Its attempt kept, its owner lost: not restored.
+    ["mirror stripped","owner",/; the character's pending action could not be put back \(.+\)/]];
   for(const [name,field,outcome] of rows){
     const {p,obstacle}=await removedCrate(),pending=goneOp(),orphan=goneCopy("x.b","x.b",obstacle.id);
     await saveStore({"x.b":orphan,"operation:Actor.gone":pending});p.system.personalOperation={...pending};
     // The source Region returns during the adoption's record write, failing it late.
     const update=p.update.bind(p),set=game.settings.set;let calls=0,writes=0;
     p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}
-      if(field==="other id")changes["system.carriedObstacle"]={id:"other",name:"Other"};else if(field?.startsWith("system."))delete changes[field];return update(changes);};
-    game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2&&field&&!field.startsWith("system.")&&field!=="other id")delete value[field];return set(scope,key,value);};
+      if(field==="other id")changes["system.carriedObstacle"]={id:"other",name:"Other"};else if(field==="owner")delete changes["system.personalOperation"]?.value?.owner;else if(field?.startsWith("system."))delete changes[field];return update(changes);};
+    game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2&&field?.includes(".")&&!field.startsWith("system."))delete value[field];return set(scope,key,value);};
     try{const error=await command("adoptCarriedObstacle",p,{entryId:"x.b"}).then(()=>null,error=>error);
       assert.ok(error,name);assert.match(String(error),/^Error: The adoption stopped: its source Region is back; /,name);assert.match(String(error),outcome,name);
       if(field)assert.doesNotMatch(String(error),/undone/,name);}
@@ -2197,7 +2199,7 @@ test("a takeover of a departed carrier's reservation ends that carrier's pending
     let message;try{message=await outcome(pickingUp(copy,obstacle));}finally{game.settings.set=set;}
     const store=carriedStore(),id=Object.keys(store).find(id=>id!=="barrel");
     if(change==="reassigned"){
-      assert.match(message,/^Carrier copy: picked up Crate\..* The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/);
+      assert.match(message,/^Error: The pick-up did not finish as intended: its stored copy names another character, .* The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/);
       assert.equal(store[id].carrier,"Actor.elsewhere");assert.deepEqual(copy.system.carriedObstacle,{});
     }else{
       assert.match(message,/^Error: .* The GM's record of Crate was removed while the former carrier's pending action was cleared, so it was saved again from this pick-up; the GM must check which character carries it\. This character now holds another obstacle, so Crate was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle\. The character's record still names it; repair the record with adoptCarriedObstacle for barrel\.$/);
@@ -2212,6 +2214,16 @@ test("a failed adoption puts back its stored copy, so the recipient keeps only a
   const update=p.update.bind(p);afterUpdate(p,update,async()=>{await saveStore({...carriedStore(),other});});
   try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: another obstacle was given to this character meanwhile; the adoption was undone\. The character holds Barrel \(other\) but its record doesn't name it; repair the record with adoptCarriedObstacle for other\.$/);}finally{p.update=update;}
   assert.deepEqual(carriedStore(),{"x.b":orphan,other});assert.deepEqual(p.system.carriedObstacle,{});
+});
+
+test("a correction's put-back of a pending action is confirmed whole, not by its attempt alone",async()=>{
+  const {copy,id,placed,remove}=await orphanedPlacement();
+  const pending=await pendingPutDown(id,copy),update=copy.update.bind(copy);let calls=0;
+  // The placed Region goes during the clearing write; the put-back keeps the attempt but loses its owner.
+  copy.update=async changes=>{if(++calls===1){const result=await update(changes);await remove.call(scene,"Region",[placed.id]);return result;}
+    const operation=changes["system.personalOperation"]?.value;if(operation)delete operation.owner;return update(changes);};
+  try{await assert.rejects(reconciling(copy,id),/; the character's record was not put back \(.+\), so the GM must check it\.$/);}finally{copy.update=update;}
+  assert.equal(copy.system.personalOperation.attempt,pending.attempt);assert.equal(copy.system.personalOperation.owner,undefined);
 });
 
 test("reconcile and adopt keep a pending action saved while their store write runs",async()=>{
@@ -2443,6 +2455,14 @@ test("a cancellation clears a copy of the cancelled attempt that appears during 
   }
 });
 
+test("a refused put-down by a character the GM's records already show holding two obstacles changes neither",async()=>{
+  const {p,obstacle}=await carrying(),id=carriedEntry(p).id;
+  await saveStore({...carriedStore(),barrel:{...goneCopy("barrel","Barrel",obstacle.id+"b"),carrier:p.uuid}});
+  const before=carriedStore();
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{}},owner),/already held [^ ]+ and barrel in the GM's records, so nothing was changed; the GM must edit the stored records so only one names it\.$/);
+  storeIs(before);regionCount(0);assert.equal(p.system.carriedObstacle.id,id);
+});
+
 test("every consuming command settles who holds the obstacle from the final store, whatever changed during it",async()=>{
   // Each change is made by another GM right after the command's consuming store
   // write: the pick-up's cleanup of the departed carrier's action, or the
@@ -2475,11 +2495,47 @@ test("every consuming command settles who holds the obstacle from the final stor
     const store=carriedStore();
     const [pattern,named,carrier,mine]=expected[command][change],label=`${command} / ${change}`;
     assert.match(message,pattern,label);
-    // Two stored obstacles are reported instead of success; a pick-up otherwise completes.
-    assert.equal(message.startsWith("Error: "),command!=="pick-up"||change==="two entries kept",label);
+    // None of these ends as the command intended, so none reports success.
+    assert.ok(message.startsWith("Error: "),label);
     assert.equal(context.actor.system.carriedObstacle?.id===id,named,label);
     assert.equal(store[id]?.carrier??null,{actor:context.actor.uuid,other:other.uuid,departed:initial.carrier}[carrier]??carrier,label);
     assert.deepEqual(Object.values(store).filter(copy=>copy?.carrier===context.actor.uuid).map(copy=>copy.id),mine,label);
+  }
+  // Changes made outside the store, and controls: each command, with what
+  // happens and when, against its intended end state read after its last write.
+  const placedOf=id=>scene.regions.find(region=>region.toObject(true).flags?.["ballistic-asphalt"]?.placedFrom===id);
+  const runs={
+    "pick-up":async()=>{const {p,obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0],key=`operation:${p.uuid}`;await saveStore({...carriedStore(),[key]:pickUpOp(p,obstacle)});return {actor:copy,id,run:()=>pickingUp(copy,obstacle),source:obstacle,cleanup:value=>!scene.regions.includes(obstacle)&&!value[key]};},
+    "put-down":async()=>{const {p}=await carrying(),id=carriedEntry(p).id;return {actor:p,id,run:()=>puttingDown(p),region:()=>placedOf(id)};},
+    "cancel":async()=>{const {obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0];copy.system.carriedObstacle={id,name:"Crate"};return {actor:copy,id,run:()=>cancelling(copy,id),region:()=>obstacle};},
+    "reconcile":async()=>{const {copy,id,placed}=await orphanedPlacement();return {actor:copy,id,run:()=>reconciling(copy,id),region:()=>placed};},
+  };
+  const missed=(what,state,tail="")=>new RegExp(`^Error: The ${what} did not finish as intended: ${state}, and this character's record doesn't name it; the GM must check Crate${tail}\\.`);
+  const putBack=(head,why)=>[new RegExp(`^Error: The ${head} stopped: ${why}; the GM's records were put back; the character's record was put back too\\.$`),true,"departed"];
+  const placedChanged=[missed("put-down","no stored copy, \\d placed Regions?, no source Region"),false,null];
+  // The final actor update's change to the Region a command relies on.
+  const onUpdate={"Region removed":target=>remove.call(scene,"Region",[target.id]),"placed Region changed into other terrain":target=>{target.source.flags["ballistic-asphalt"].terrain={kind:"debris"};},
+    "placed Region's marker removed":target=>{delete target.source.flags["ballistic-asphalt"].placedFrom;},"placed Region copied once more":target=>{const twin=region("Copy",{kind:"obstacle"});twin.source.flags["ballistic-asphalt"].placedFrom=target.source.flags["ballistic-asphalt"].placedFrom;scene.regions.push(twin);}};
+  // [message, whether the record names the copy, its carrier].
+  const cases={
+    "nothing changes":{"pick-up":[/^Carrier copy: picked up Crate\./,true,"actor"],"put-down":[/^Carrier: put down Crate/,false,null],"cancel":[/^Carrier copy: interrupted pick-up of Crate cancelled/,false,null],"reconcile":[/^Crate: the interrupted put-down was finished/,false,null]},
+    "Region removed":{"put-down":[missed("put-down","no stored copy, no placed Region, no source Region"," and recreate it if it should still exist"),false,null],"cancel":putBack("cancellation","the obstacle Region is no longer on its scene"),"reconcile":putBack("correction","the placed Region changed or was removed")},
+    "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},"placed Region copied once more":{"put-down":placedChanged},
+    "source restored and its copy removed during the takeover's cleanup":{"pick-up":[missed("pick-up","no stored copy, no placed Region, its source Region","\\. The GM's record of Crate was removed meanwhile, and its Region is still on its scene; this character no longer carries it, so its record was cleared"),false,null]},
+    "reservation restored during the takeover's deletion":{"pick-up":[missed("pick-up","its stored copy names another character, no placed Region, no source Region","\\. The GM's record of Crate names another character; this character no longer carries it, so its record was cleared"),false,"departed"]},
+  };
+  const remove=scene.deleteEmbeddedDocuments,set=game.settings.set;
+  for(const [change,byCommand] of Object.entries(cases))for(const [command,[pattern,named,carrier]] of Object.entries(byCommand)){
+    resetGameplay();
+    const context=await runs[command](),initial=structuredClone(carriedStore()[context.id]),label=`${command} / ${change}`,update=context.actor.update.bind(context.actor);let made=change==="nothing changes";
+    if(onUpdate[change])context.actor.update=async changes=>{const result=await update(changes);const target=context.region();if(!made&&target&&!carriedStore()[context.id]){made=true;await onUpdate[change](target);}return result;};
+    else if(change.startsWith("source restored"))afterStore(set,async(scope,key,value)=>{if(!made&&key==="carriedObstacles"&&context.cleanup(value)){made=true;game.settings.set=set;scene.regions.push(context.source);const store=carriedStore();delete store[context.id];await saveStore(store);}});
+    else if(change.startsWith("reservation"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;await saveStore({...carriedStore(),[context.id]:initial});}return result;};
+    let message;try{message=await outcome(context.run());}finally{context.actor.update=update;scene.deleteEmbeddedDocuments=remove;game.settings.set=set;}
+    assert.ok(made,`${label}: the change was made`);
+    assert.match(message,pattern,label);assert.equal(message.startsWith("Error: "),change!=="nothing changes",label);
+    assert.equal(context.actor.system.carriedObstacle?.id===context.id,named,label);
+    assert.equal(carriedStore()[context.id]?.carrier??null,{actor:context.actor.uuid,departed:initial.carrier}[carrier]??carrier,label);
   }
 });
 
