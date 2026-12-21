@@ -3043,14 +3043,20 @@ mines off takes the underbody damage, and the counter is removed.
 - **Layers.** The mine and reinforced mine layers each have a remote-only and
   a dual-trigger variant (`remoteMine`, `dualMine`, `remoteImprovedMine`,
   `dualImprovedMine`). The weapon records its `mineTrigger`. A field laid by
-  one records its trigger and the laying vehicle.
+  one records its trigger and the laying vehicle, and the encounter records
+  the deployment (field UUID, layer, kind and trigger). Only a field whose
+  drawing matches a recorded deployment can be set off by remote control, so
+  hazard flags on a hand-made drawing are not enough.
 - **Contact.** Remote-only fields are never set off by crossing them. Dual
-  fields keep the ordinary p. 32 crossing check.
+  fields keep the ordinary p. 32 crossing check. A dual field set off by
+  contact is recorded as gone off before its counter is removed, so the
+  remote control cannot set it off again.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets a
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
   action for the turn, after movement is complete. Every die is rolled first.
-  Then the firing action is recorded, and one encounter save queues the hits
+  Then the firing action is recorded (judged by read-back, so a write saved
+  before it reported an error still counts), and one encounter save queues the hits
   and records the field (by its scene-qualified drawing UUID) as gone off. If
   that save does not land, the firing action is given back and the mines stay
   live. Those mines can never go off again, by remote or by crossing, even if

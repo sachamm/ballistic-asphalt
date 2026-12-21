@@ -6,7 +6,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {isSpecialActionAllowed} from "../module/rules/equipment-gating.mjs";
 import {mineFieldKey} from "../module/rules/hazards.mjs";
 import {travelHeadingOf} from "../module/rules/collision-geometry.mjs";
-import {resetGameplay,driver,vehicle,token,command,saved,scene} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 test("remote-only mines cost the same; mines that also go off when run over cost double",()=>{
@@ -157,7 +157,8 @@ test("the sheet lists each of the vehicle's fields by position and counter id",a
   const {a,t,layer,p}=await laid();
   nextTurn();t.y=200;
   await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
-  const fields=remoteMineFields(a);
+  const fields=remoteMineFields(a,saved);
+  assert.deepEqual(remoteMineFields(a,{}),[],"only fields this encounter records as deployed are listed");
   assert.equal(fields.length,2);
   assert.notEqual(fields[0].label,fields[1].label);
   assert.match(fields[0].label,/^Mines, remote only, laid turn \d+, at \(\d+\.\d\d, \d+\.\d\d\) in \[\w+\]$/);
@@ -204,4 +205,45 @@ test("detonated fields are recorded by scene-qualified key, so a same-id drawing
   assert.notEqual(mineFieldKey({id:"sceneA"},drawing),mineFieldKey({id:"sceneB"},drawing));
   assert.equal(mineFieldKey({id:"sceneA"},{id:"mine1",uuid:"Scene.sceneA.Drawing.mine1"}),"Scene.sceneA.Drawing.mine1");
   assert.equal(mineFieldKey({id:"sceneA"},drawing),"Scene.sceneA.Drawing.mine1");
+});
+
+test("laying a remote field records its deployment in the encounter",async()=>{
+  const {a,drawing}=await laid("dualMine");
+  assert.deepEqual(saved.remoteMines,[{key:mineFieldKey(scene,drawing),layer:a.uuid,kind:"mine",trigger:"dual"}]);
+});
+
+test("a drawing carrying remote-mine flags but no recorded deployment cannot be set off",async()=>{
+  const {p,a}=await laid();
+  // A hand-made drawing claiming to be this vehicle's remote field, under a victim.
+  const fake=roadDrawing({x:0,y:450,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"mine",trigger:"remote",layer:a.uuid,created:saved.turn,checked:[]}}}});
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();const before=p.system.lastFired;
+  await assert.rejects(command("detonateMines",a,{fieldId:fake.id,person:p.id}),/no remote-control deployment recorded in this encounter for this vehicle/);
+  assert.equal(p.system.lastFired,before);assert.equal(saved.pending.length,0);
+  const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
+  assert.ok(remoteMineFields(a,saved).every(field=>field.id!==fake.id));
+});
+
+test("a dual field gone off by contact cannot then be set off by remote, even if its counter stays",async()=>{
+  const {p,a,t,drawing}=await laid("dualMine");
+  t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{};
+  try{await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});}finally{scene.deleteEmbeddedDocuments=remove;}
+  assert.equal(scene.drawings.length,1);assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);
+  b.system.speed=0;
+  nextTurn();
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already gone off/);
+});
+
+test("a firing-action write saved before it threw still sets the mines off",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();
+  const update=p.update.bind(p);p.update=async(...args)=>{await update(...args);throw new Error("socket timeout");};
+  let report;try{report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});}finally{p.update=update;}
+  assert.match(report,/set off the mines field by remote control/);
+  assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+  assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").length,1);
 });
