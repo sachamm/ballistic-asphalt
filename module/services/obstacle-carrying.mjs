@@ -237,6 +237,10 @@ const ORPHANED_PICK_UP="Another character's pick-up of this obstacle isn't finis
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
+// A stored obstacle copy (not an operation record) whose carrier is gone or
+// was cleared (""): the orphan the GM's corrections are offered for, so the
+// sheet refresh uses this same test.
+export const orphanedEntry=entry=>Boolean(entry?.id)&&!("owner" in entry)&&carrierGone(entry);
 // A departed carrier's pending operation on this copy ({key: record} or {}),
 // ended with any recovery of the copy by another character; others stay.
 const formerOperation=(entry,actor)=>{const key=OPERATION+entry?.carrier,live=rawStore()[key];return entry&&entry.carrier!==actor.uuid&&carrierGone(entry)&&live?.kind==="obstacleCarry"&&(live.entry===entry.id||live.region===entry.from?.region&&live.scene===entry.from?.scene)?{[key]:live}:{};};

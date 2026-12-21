@@ -1769,6 +1769,12 @@ test("an obstacle store change refreshes only the sheets of the characters it co
   assert.deepEqual(store({}),["Bystander"]);
   game.user=user;
   assert.deepEqual(store({x:{id:"x",carrier:"Actor.gone"}}),["Bystander","Carrier"]);
+  // A copy put back with its carrier cleared is an orphan too, so an unrelated
+  // character's sheet is refreshed; a departed owner's operation record isn't.
+  q.system.carriedObstacle={};store({});
+  assert.deepEqual(store({x:{id:"x",carrier:p.uuid}}),["Carrier"]);
+  assert.deepEqual(store({x:{id:"x",carrier:""}}),["Bystander","Carrier"]);
+  assert.deepEqual(store({x:{id:"x",carrier:""},"operation:Actor.gone":{owner:"Actor.gone",attempt:"a"}}),[]);
 });
 
 test("a Region change refreshes the sheets of characters on its scene and of its carrier",async()=>{
@@ -1778,6 +1784,9 @@ test("a Region change refreshes the sheets of characters on its scene and of its
   const marked=region("Placed",{kind:"obstacle"});marked.source.flags["ballistic-asphalt"].placedFrom="x";marked.parent={tokens:new Collection()};
   await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",carrier:q.uuid}});
   assert.deepEqual(fire("deleteRegion",marked,{},{}),["Elsewhere"]);
+  // A copy stored without a carrier is an orphan: on the GM's client everyone may be offered it.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",carrier:""}});
+  assert.deepEqual(fire("deleteRegion",marked,{},{}),["Carrier","Elsewhere"]);
 });
 
 test("a counter's movement or selection refreshes only its character's sheet, so another sheet keeps its selection and drafts",()=>{

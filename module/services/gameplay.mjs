@@ -63,7 +63,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -317,13 +317,14 @@ export function registerGameplay() {
   const everyone=()=>[...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor)];
   const actorOf=uuid=>uuid?globalThis.foundry?.utils?.fromUuidSync?.(uuid)??null:null;
   // Records' carriers (or operation owners), characters whose record names
-  // one, and, on the GM's client, everyone when an orphan's record changed:
-  // any character may be offered a correction for it.
+  // one, and, on the GM's client, everyone when an orphan's record changed
+  // (orphanedEntry, a cleared carrier included): any character may be offered
+  // a correction for it.
   // A record's source and destination scenes too: a reservation or placement
   // changing there changes what characters on those scenes may pick up.
   const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
   const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
-  const affected=records=>game.user?.isGM&&records.some(record=>record.carrier&&!actorOf(record.carrier))?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
+  const affected=records=>game.user?.isGM&&records.some(orphanedEntry)?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
   let lastStore=null;
   const storeChanged=value=>{
     const before=lastStore,after=structuredClone(value??{});lastStore=after;
@@ -338,7 +339,7 @@ export function registerGameplay() {
   // copy was picked up from or placed as, refreshes no sheet.
   const regionChanged=(region,changes)=>{
     const flags=region?.toObject?.(true)?.flags?.[ID],marker=flags?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
-    const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
+    const records=store.filter(entry=>entry?.id&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
     // A flag edit includes removing the whole namespace ("-=" key).
     const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
     if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length)return;
