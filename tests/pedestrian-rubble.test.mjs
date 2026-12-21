@@ -68,6 +68,25 @@ test("stepping out of rubble is also limited to the phase-1 square",async()=>{
   await assert.rejects(step(1),/one square per turn/);
 });
 
+test("declining phase-1 movement also gives up the rubble square",async()=>{
+  const {t,x0,step}=await walker();
+  await command("finishPedestrianMove",game.actors.at(-1));
+  await assert.rejects(step(1),/already moved or finished moving/);
+  assert.equal(t.x,x0);
+});
+
+test("after stepping out of rubble no open-ground movement remains that turn",async()=>{
+  const {p,t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
+  await step(-1);assert.equal(t.x,x0);
+  const at={x:t.x,y:t.y};
+  await assert.rejects(step(-1),/No quarter-inch step remains/);
+  // Running normally moves a square in phase 2 as well.
+  await command("next");assert.equal(pedestrianAllowance(p.system,saved),0);
+  await assert.rejects(step(-1),/No quarter-inch step remains/);
+  assert.deepEqual({x:t.x,y:t.y},at);
+});
+
 test("walking along the rubble edge is ordinary movement",async()=>{
   const {p,t,step}=await walker();const y0=t.y;
   const report=await step(0,1);

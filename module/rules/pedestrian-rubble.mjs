@@ -15,12 +15,12 @@ export function rubbleUnder(regions,poses) {
 }
 
 // The refusal for a step that starts in or enters rubble, or null. `phase` is
-// the encounter phase (1-5), `movedThisTurn` the distance already moved this
-// turn, and `canMove` whether the pedestrian's pace and condition allow
+// the encounter phase (1-5), `movedThisTurn` the distance already moved (or
+// declined) this turn, and `canMove` whether the pedestrian's pace and condition allow
 // movement this turn at all.
 export function rubbleStepRefusal({phase,movedThisTurn,canMove}) {
   if(!canMove)return "This pedestrian cannot move this turn.";
   if(phase!==RUBBLE_PHASE)return "Pedestrians move through rubble only in phase 1 (Classic p. 37).";
-  if(movedThisTurn>0)return "A pedestrian moving through rubble moves one square per turn, and this pedestrian has already moved this turn.";
+  if(movedThisTurn>0)return "A pedestrian moving through rubble moves one square per turn, and this pedestrian has already moved or finished moving this turn.";
   return null;
 }

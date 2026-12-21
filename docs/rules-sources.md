@@ -200,7 +200,8 @@ this to rubble Regions:
   overlaps a rubble Region's interior at the start, during or at the end of the
   step. Touching the Region's edge does not count.
 - A rubble step is allowed only in phase 1, and only if the pedestrian has not
-  moved yet that turn. It is the pedestrian's whole movement for the turn.
+  moved, or finished moving, yet that turn. It is the pedestrian's whole
+  movement for the turn, so no open-ground step follows it.
 - The square replaces the pace's phase schedule. Any pace that can move
   (running, sprinting, or crawling while prone) may take it. Standing still,
   resting, standing up and having fired this turn still prevent it.

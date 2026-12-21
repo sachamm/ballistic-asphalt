@@ -63,13 +63,14 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const movementTurn=`${state.id}:${state.turn}`,sameTurn=data.movementTurn===movementTurn;
   // Classic p. 37: a step that starts in or enters rubble is the pedestrian's
   // one square for the turn, taken in phase 1, in place of the pace schedule.
+  // Movement declined this phase counts as spent.
   const sources=terrainRegionSources(token.parent,token),{regions,unsupported}=sceneTerrainRegions(sources,geometry.scale);
   const rubble=rubbleUnder(regions,path).map(region=>region.name);
   // A rubble Region whose shape cannot be read is named rather than skipped silently.
   const rubbleIds=new Set(sources.filter(source=>source.terrain?.kind==="rubble").map(source=>source.id));
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   if(rubble.length) {
-    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:sameTurn?data.turnMoved??0:0,canMove:pedestrianCanMove(actor.system,state)});
+    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
   } else if(spent+0.25>allowance+1e-8)throw new Error("No quarter-inch step remains this phase.");
   for(const uuid of state.participants) {
