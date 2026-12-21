@@ -102,7 +102,8 @@ export function applyTerrainPending(root,{terrainPending,terrainStatus,terrainEr
   if(!root)return;
   const busy=root.querySelector("[data-terrain-busy]");
   if(busy){if(terrainPending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
-  if(terrainPending)for(const control of root.querySelectorAll("select, input, button"))control.disabled=true;
+  // Only the form's own controls: the window's header buttons stay usable.
+  if(terrainPending&&busy)for(const control of busy.querySelectorAll("select, input, button"))control.disabled=true;
   const status=root.querySelector("[data-terrain-status]"),error=root.querySelector("[data-terrain-error]");
   if(status)status.textContent=terrainStatus;
   if(error)error.textContent=terrainError;

@@ -4,7 +4,8 @@
 // configureTerrainRegion, which is GM-only and admits a tag only if the
 // movement engine reads it.
 import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED} from "../services/terrain-regions.mjs";
-import {terrainRegionFormView,readTerrainForm,applyTerrainFormView,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
+import {terrainRegionFormView,readTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
+import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 
 export const TERRAIN_CONTROL_LABEL="Ballistic Asphalt terrain";
@@ -66,13 +67,20 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
       ["deleteRegion",Hooks.on("deleteRegion",region=>{if(region===this.region)this.close();})]
     ];
     // The form element outlives its re-rendered parts, so it is listened to once.
-    const refresh=()=>{this.terrainDraft=readTerrainForm(this.element);applyTerrainFormView(this.element,this.terrainView());};
+    // A refused draft's error is about that draft, so it clears once the GM
+    // edits; write failures and conflicts stay until the next save.
+    const refresh=()=>{
+      this.terrainDraft=readTerrainForm(this.element);applyTerrainFormView(this.element,this.terrainView());
+      if(this.terrainError.startsWith(terrainTagRefusal(""))){this.terrainError="";applyTerrainPending(this.element,this);}
+    };
     this.element.addEventListener("input",refresh);this.element.addEventListener("change",refresh);
   }
 
   async _onRender(context,options) {
     await super._onRender(context,options);
     applyTerrainFormView(this.element,context.view);
+    // A render during a pending save (another open, another GM's change) keeps the lock.
+    applyTerrainPending(this.element,this);
   }
 
   _onClose(options) {

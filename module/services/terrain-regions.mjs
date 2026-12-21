@@ -268,6 +268,9 @@ export async function configureTerrainRegion(region,data,user=game.user,{snapsho
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.
   const result=terrain===null?await region.unsetFlag(ID,"terrain"):await region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
+  // The flag is confirmed against the Region as saved: a shape changed during
+  // the write is a conflict, even if the flag itself saved.
+  if(confirm&&JSON.stringify(region.toObject(true).shapes??null)!==JSON.stringify(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
   if(confirm&&JSON.stringify(region.toObject(true).flags?.[ID]?.terrain??null)!==JSON.stringify(terrain))throw new Error(TERRAIN_UNCONFIRMED);
   return result??region;
 }

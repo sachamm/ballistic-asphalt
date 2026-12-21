@@ -32,13 +32,14 @@ function formRoot(values={}) {
   const make=()=>({focus(){doc.activeElement=this;}});
   const save=make(),clear=make(),problem={textContent:""},status={textContent:""},error={textContent:""},listeners={};
   for(const button of [save,clear])button.disabled=false;
-  const busy={attributes:{},setAttribute(name,value){this.attributes[name]=value;},removeAttribute(name){delete this.attributes[name];}};
+  const header={disabled:false};
+  const busy={attributes:{},setAttribute(name,value){this.attributes[name]=value;},removeAttribute(name){delete this.attributes[name];},querySelectorAll:selector=>selector==="select, input, button"?[...Object.values(inputs),save,clear]:[]};
   const all=[...Object.values(inputs),save,clear,problem,status,error];
-  const root={ownerDocument:doc,inputs,groups,save,clear,problem,status,error,busy,listeners,
+  const root={ownerDocument:doc,inputs,groups,save,clear,problem,status,error,busy,header,listeners,
     contains:node=>all.includes(node),
     addEventListener:(type,callback)=>{(listeners[type]??=[]).push(callback);},
     querySelector:selector=>{const name=/^\[name="(\w+)"\]$/.exec(selector)?.[1];if(name)return inputs[name]??null;return {"[data-terrain-save]":save,'[data-action="clear"]':clear,"[data-terrain-problem]":problem,"[data-terrain-status]":status,"[data-terrain-error]":error,"[data-terrain-busy]":busy}[selector]??null;},
-    querySelectorAll:selector=>selector==="[data-terrain-field]"?groups:selector==="select, input, button"?[...Object.values(inputs),save,clear]:[]};
+    querySelectorAll:selector=>selector==="[data-terrain-field]"?groups:selector==="select, input, button"?[...Object.values(inputs),save,clear,header]:[]};
   return root;
 }
 
@@ -225,6 +226,9 @@ test("a pending save marks the form busy and locks its controls until the write 
   const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.element.busy.attributes["aria-busy"],"true");assert.equal(app.element.status.textContent,"Saving terrain…");
   assert.equal(app.element.inputs.kind.disabled,true);assert.equal(app.element.inputs.depthFeet.disabled,true);assert.equal(app.element.save.disabled,true);assert.equal(app.element.clear.disabled,true);
+  assert.equal(app.element.header.disabled,false,"the window's own controls stay usable");
+  await app.render();
+  assert.equal(app.element.inputs.kind.disabled,true,"a render during the save keeps the lock");
   await TerrainRegionConfig.DEFAULT_OPTIONS.actions.clear.call(app);
   gate.resolve();await saving;
   assert.deepEqual(tag(creek),{kind:"water",depthFeet:1.25},"the second request was ignored, not queued");
@@ -238,4 +242,21 @@ test("a saved kind this version does not know stays selected, so saving cannot c
   assert.equal(view.problem,await refusal(odd,terrainFormData({kind:"quicksand"})));
   assert.ok(view.problem.startsWith("Terrain was not set: "));
   assert.deepEqual(tag(odd),{kind:"quicksand"});
+});
+
+test("a shape changed while the tag is being written is reported as a conflict, not a confirmed save (pre-review)",async()=>{
+  const creek=region("Creek"),update=creek.update;
+  creek.update=async data=>{const result=await update(data);creek.source.shapes=[ellipse];return result;};
+  await assert.rejects(configureTerrainRegion(creek,{kind:"debris"},gm),error=>error.message===TERRAIN_CHANGED);
+});
+
+test("a refused draft's error clears when the GM corrects it; a conflict stays (pre-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
+  app.element.inputs.kind.value="water";
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.match(app.terrainError,/^Terrain was not set: /);
+  app.element.inputs.depthFeet.value="1";for(const listener of app.element.listeners.input)listener();
+  assert.equal(app.terrainError,"");assert.equal(app.element.error.textContent,"");
+  app.terrainError=TERRAIN_CHANGED;for(const listener of app.element.listeners.input)listener();
+  assert.equal(app.terrainError,TERRAIN_CHANGED);
 });
