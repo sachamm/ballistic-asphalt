@@ -2726,7 +2726,8 @@ test("an adoption rollback does not restore a copied mirror over a newer GM oper
   const update=p.update.bind(p);
   p.update=async changes=>{const result=await update(changes);p.update=update;
     await saveStore({...carriedStore(),[key]:{...operation,attempt:"b"}});return result;};
-  try{await adoptRefused(p,"x.b",/adoption stopped|changed/);}finally{p.update=update;}
+  // Not restored, so never "undone": the message says the newer action kept it.
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: (?!.*undone).*the character's pending action wasn't restored because a newer one is there(?!.*undone)/);}finally{p.update=update;}
   assert.equal(carriedStore()[key].attempt,"b","the newer operation is kept");
   assert.deepEqual(p.system.personalOperation,{},"the old mirror is not restored over it");
 });
@@ -2780,7 +2781,7 @@ test("an adoption rollback does not restore a copied mirror over the recipient's
   const update=p.update.bind(p),own={...operation,owner:p.uuid,attempt:"mine"};
   p.update=async changes=>{const result=await update(changes);p.update=update;
     await saveStore({...carriedStore(),[`operation:${p.uuid}`]:own});scene.regions.push(obstacle);return result;};
-  try{await adoptRefused(p,"x.b",/adoption stopped/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: (?!.*undone).*the character's pending action wasn't restored because a newer one is there(?!.*undone)/);}finally{p.update=update;}
   assert.deepEqual(carriedStore()[`operation:${p.uuid}`],own);
   assert.deepEqual(p.system.personalOperation,{},"the copied mirror is not restored over the recipient's own operation");
 });
