@@ -1794,30 +1794,12 @@ are made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a ke
 encounter id and the count of hits resolved so far, which is saved with the
 queue shift.
 
-Light hits: the damage write carries a progress marker
-(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
-the component and records every field the write sets, before the hit and after
-it: the light's DP. One rule
-compares saved values with the marker, after the write and again on retry. A
-value equal to the after value is applied. A value still equal to the before
-value is missing, and the retry writes the marker's recorded value for it, even
-when another field of the same write already saved; with a marker the damage
-is never computed again. Any other value, such as a hook's
-adjustment or later damage, stops the hit for GM review without overwriting
-it. Once the GM sets the before or the after value, the hit can go on. A null
-or malformed marker, a marker naming another component, or one
-whose after values would raise a value or clear a loss flag, stops the hit before
-any effect.
-Limitations, until a follow-up change moves lights to the records below:
-these markers are owner-editable flags, and if a hook drops the marker from a
-write that changes the value, the hit goes on without retry protection.
-
-Tire, wheelguard, turret and armor hits: before the damage write, the hit saves a progress record in the
+Every keyed component hit (a light, tire, wheelguard, turret or armor hit): before the damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It records
-every field the write sets, before and after (armor, fire effect, each
+every field the write sets, before and after (the light's DP; armor, fire effect, each
 struck weapon's DP and rockets; the tire's DP and loss flags, HC and any
 handling change, with its tire-loss events; the wheelguard's armor and DP),
 and each crew injury with its interception
@@ -1847,7 +1829,10 @@ hit with neither damaged. More than one wheelguard record for a hit is
 malformed, and a tire record's guard record is fully checked on every retry. A wheelguard record passing on more damage than the hit,
 a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
-when no guard intercepted), is malformed. The vehicle is read before any roll (such
+when no guard intercepted), is malformed. A light plan is withdrawn unless the light is still a
+searchlight at its DP once the plan saves; a light hit with nothing to absorb
+is recorded as done, and a light removed after its confirmed damage lets the
+hit finish. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
@@ -1874,10 +1859,15 @@ Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked 
 only steps not done. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
-is not repeated and the GM reconciles it. A hit's crew injuries (or a queued
-pedestrian's injury) run as one step: after a throw they rerun only if the
-vehicle and the people are unchanged; otherwise they are not repeated, and the
-hit holds on its note for the GM to finish by hand and discard. The write that
+is not repeated and the GM reconciles it. Each person's injury (a crew member's
+or a queued pedestrian's) is its own step. It goes only to a person still
+aboard, checked once its start saves; otherwise it is not applied, and the
+GM's note is saved in the write that marks the step done. It is done only when
+the health, body armor, medical record, any incapacitated pedestrian's prone,
+pace and standing fields, and then the worn armor read back, against copies
+taken before the write; the person is checked before the worn armor is
+touched. An injury left uncertain keeps its recorded damage and interception
+dice in its GM note. The write that
 takes a settled hit out of its queue stores a reconciliation note for each step
 left uncertain; every phase-advance report repeats it until the GM acknowledges
 it (an Acknowledge button on a record sheet). Notes block play only as holds;
@@ -1886,15 +1876,13 @@ ending reports them, and they carry into the next encounter.
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
 the earlier version could have left interrupted (taken only once the
-hit count is well formed). That version kept tire and turret
-progress in owner-editable flags, which are no longer read for tire, turret or armor
-hits, so such a head, unless it has a record here, may be partly applied: it
+hit count is well formed). That version kept component
+progress in owner-editable flags, which are no longer read, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
-is a separate follow-up change.) An encounter started after the turret change but before this tire change
-(`hitRecords` true, not 2) gets a cutoff for tire hits only, since its tire
-hits still kept flag markers. A light head keeps its flag marker
-and is not held. Any error that stops a queued hit leaves one note for it,
+is a separate follow-up change.) Encounters started under the intermediate versions get a cutoff only for the
+hits that still kept flag markers then: `hitRecords` true for tire and light
+hits, 2 for light hits (new encounters are marked 3). Any error that stops a queued hit leaves one note for it,
 replaced on each stop. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
 with its records; any part already applied stays.

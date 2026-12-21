@@ -928,9 +928,9 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   if (hit.searchlight) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
     // enemy fire by the damage the vehicle takes, so the control check applies.
-    const report = await damageSearchlight(actor, hit, key);
+    const report = await damageSearchlight(actor, hit, key, state);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
-    const control = hazard && driver?.system.health.value >= 2 ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+    const control = hazard && driver?.system.health.value >= 2 ? await controlStep(state, key, actor, control => applyControl(actor, hazard, 2, state, hit.travelHeading, {result: control})) : "";
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
@@ -1091,29 +1091,25 @@ function updateSaved(actor,update) {
   return Object.entries(update).every(([path,value])=>covers(path.split(".").reduce((target,part)=>target?.[part],actor),unwrap(value)));
 }
 
-// Crew injuries with their recorded interception dice. A keyed hit runs them
-// as one step (heldStep).
+// Crew injuries with their recorded interception dice; each a step when keyed.
 async function injureCrew(actor,hit,state,key,crew) {
-  const run=async()=>{
-    const reports=[];
-    for(const {id,received,kit,vest} of crew) {
-      const person=game.actors.get(id);
-      if(person)reports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
-    }
-    return reports;
-  };
-  if(!key||!crew.length)return await run();
-  const reports=await heldStep(state,actor,key,"injuries","the crew injuries",run,[actor,...crew.map(({id})=>game.actors.get(id))]);
-  return Array.isArray(reports)?reports:[reports];
-}
-// A keyed hit's part run once as a single step: rerun after a throw only if
-// the watched documents are unchanged. Otherwise it may be partly applied, so
-// it is never repeated and the hit holds on its note for the GM.
-async function heldStep(state,actor,key,step,label,run,watched) {
-  const before=stepState(watched);
-  const {status,value}=await runHitStep(state,actor,key,step,run,()=>stepState(watched)===before);
-  if(status==="unknown")throw new Error(`${actor.name}: ${label} from this hit were interrupted and are not repeated. Apply what is missing by hand, then discard the hit.`);
-  return status==="ran"?value:`${actor.name}: ${label} from this hit already applied`;
+  const reports=[];
+  for(const {id,received,kit,vest} of crew) {
+    const person=game.actors.get(id);
+    // Checked inside the step, after its start saves: a person no longer
+    // aboard is not injured, and a keyed hit saves a GM note in the write that
+    // marks the step done, so a later attempt never applies it (even if they rejoin).
+    reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,async()=>{
+      const now=game.actors.get(id);
+      if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
+        const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
+        if(key)noteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
+        return text;
+      }
+      return injurePerson(now,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
+    },[person,actor]));
+  }
+  return reports.filter(Boolean);
 }
 
 // The hit's fire effect is found by its id (the hit key), read back after each write.
@@ -1225,8 +1221,8 @@ async function startEncounter(user) {
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // hitRecords: hit progress lives in this state; old flag markers are not
-  // read. 2: tire hits too (true: turret and armor hits only).
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:2,reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
+  // read. 3: light and tire hits too (component-hits.mjs legacyHitCutoff).
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:3,reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -1349,7 +1345,7 @@ async function advancePhase(user,payload) {
         const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
         if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
       }
-      summaries.push(target.type==="driver"?await heldStep(state,target,key,"injuries","the injuries",()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));
+      summaries.push(target.type==="driver"?await hitStep(state,target,key,`injury:${target.id}`,`${target.name}'s injury from this hit`,()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));
     } catch(error) {
       // Every stop of a queued hit (a malformed record, a conflict, a part
       // gone) leaves one note, with its latest reason, that the GM can answer

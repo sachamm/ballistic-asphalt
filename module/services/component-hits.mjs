@@ -1,20 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for phase-end component hits (light, tire, turret). Each hit's
-// damage write carries a progress marker in the same document update. The
-// marker records the written values before the hit (from) and after it (to).
-// One rule compares saved values with them, field by field, after the write
-// and again on retry: equal to "to" is applied, equal to "from" is still
-// missing, and anything else is a conflict that stops for GM review without
-// overwriting it. If a later step throws, the hit stays pending and the retry
-// writes the recorded "to" for each missing field; with a marker it never
-// recomputes the damage. A malformed marker stops before any effect.
-// Turret and armor hits instead keep per-hit progress records in the GM's
-// encounter state (`hitProgress`, below); light and tire hits keep their flag
-// markers until they move there too. The record rules are in
-// docs/rules-sources.md (retry safety).
+// Retry safety for keyed hits (light, tire, wheelguard, turret and armor):
+// per-hit progress records in the GM's encounter state (`hitProgress`), keyed
+// by actor UUID, hit key and part. A record's values before the hit (from) and
+// after it (to) are compared with saved values, field by field: equal to "to"
+// is applied, equal to "from" is still missing, and anything else is a
+// conflict that stops for GM review. The rules are in docs/rules-sources.md
+// (retry safety).
 import {readEncounter,saveEncounter} from "./encounter-store.mjs";
-const ID="ballistic-asphalt",FLAG="componentHit";
-export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
@@ -28,19 +20,6 @@ export function pendingHitKey(state) {
   const count=state.resolvedHits===undefined?0:state.resolvedHits;
   if(!isText(state.id)||!state.id||!isCount(count))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return `${state.id}:${count}`;
-}
-
-// The stored marker when it belongs to this hit, else null. Fields maps each
-// required field to its check; consistent checks the record as a whole.
-export function hitMarker(document,key,fields,consistent=()=>true) {
-  const raw=document?.flags?.[ID]?.[FLAG];
-  if(raw===undefined)return null;
-  const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  if(!plain(raw)||!isText(raw.key))throw malformed();
-  if(raw.key!==key)return null;
-  for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
-  if(!consistent(raw))throw malformed();
-  return raw;
 }
 
 // The from/to records of one written document: the same counted fields.
@@ -59,11 +38,10 @@ export function missingFields(saved,from,to) {
   }
   return missing;
 }
-const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
 const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
 export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
 
-// On retry, a marker for this hit: the fields still to write with the
+// On retry, a record for this hit: the fields still to write with the
 // recorded "to" (none when applied; some when partly or not saved), or a
 // thrown conflict.
 export function recordedMissing(saved,marker,label) {
@@ -72,39 +50,8 @@ export function recordedMissing(saved,marker,label) {
   if(!missing)throw conflictError(label,saved,marker);
   return missing;
 }
-// After a write: null when confirmed, else why it was not. A changed value
-// confirms itself; a hit that changes nothing is confirmed only by its whole
-// saved marker, so a cancelled write is never taken as applied.
-// changed: another value the same write set and that was read back (a turret
-// hit's fire effect), which confirms the write like a changed field.
-export function unconfirmedWrite(document,saved,marker,changed=false) {
-  const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
-  return changed||changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
-}
-
-// The update entry for a marker. It replaces the whole flag, so no field of an
-// earlier hit's marker lingers in it.
-export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
-// Whether exactly this marker saved. A write that leaves the values unchanged,
-// such as a turret hit on bare armor, is confirmed only by its marker. The
-// whole marker is compared, so a same-key marker left by an earlier failed
-// attempt does not confirm a cancelled write.
-const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
-export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
-
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
-// Turret weapon records: each names a turret weapon of this vehicle once, with
-// matching durability (and, for a rocket pod, rockets) before and after.
-// A recorded weapon that is no longer installed is not malformed: the caller
-// reports it, since the armor damage may already be saved.
-export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
-  if(!plain(entry)||!isText(entry.id))return false;
-  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
-  const fields=pod?["durability","rockets"]:["durability"];
-  return (!item||(item.type==="weapon"&&item.system.mount==="turret"&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
-});
 // A turret hit's fire effect carries the hit's key, so a retry finds this
 // hit's effect by id, never by an identical modifier and expiry.
 export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
@@ -134,7 +81,7 @@ function records(state,actor) {
 const STATUSES=["planned","written"];
 
 // This hit's stored record marker, else null; `written` once its write was
-// confirmed. (Flag markers of light and tire hits: hitMarker, above.)
+// confirmed. Flag markers are never read (see holdLegacyHit).
 export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
@@ -190,31 +137,34 @@ export async function markWritten(state,actor,key,part) {
 // For an encounter from before hit records (no hitRecords mark), counts the
 // hits up to the queue head (legacyHitsBefore). True when newly set, for the
 // caller to save in one write before any hit.
+// hitRecords: true kept armor and turret progress here; 2 tire hits too; 3
+// light hits too. An older encounter's queue head may have its progress in
+// flags for each kind added since, so each gets its own cutoff.
+const RECORDS=3,recordsLevel=state=>state.hitRecords===true?1:[2,3].includes(state.hitRecords)?state.hitRecords:0;
+const CUTOFFS={armor:["legacyHitsBefore",1],tire:["legacyTiresBefore",2],light:["legacyLightsBefore",3]};
 export function legacyHitCutoff(state) {
   // A malformed counter saves no cutoff; it is taken once the counter is repaired.
-  if(state.hitRecords===2||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
+  if(recordsLevel(state)===RECORDS||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
   // The earlier version stopped at the first failing hit, so only the queue
-  // head can have been interrupted. Tire hits kept flag markers until
-  // hitRecords 2, so an encounter marked `true` gets a tire cutoff only.
+  // head can have been interrupted.
   const cutoff=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
   let changed=false;
-  if(state.hitRecords!==true&&state.legacyHitsBefore===undefined){state.legacyHitsBefore=cutoff;changed=true;}
-  if(state.legacyTiresBefore===undefined){state.legacyTiresBefore=cutoff;changed=true;}
+  for(const [field,from] of Object.values(CUTOFFS))if(recordsLevel(state)<from&&state[field]===undefined){state[field]=cutoff;changed=true;}
   return changed;
 }
-function legacyHit(state,key,tire) {
-  const before=state.hitRecords===2?undefined:tire?state.legacyTiresBefore:state.hitRecords===true?undefined:state.legacyHitsBefore;
+function legacyHit(state,key,part) {
+  const [field,from]=CUTOFFS[part],before=recordsLevel(state)<from?state[field]:undefined;
   if(!isCount(before)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<before;
 }
 // Fails closed for that queue head: the earlier version kept its progress in
-// owner-editable flags, which turret and armor hits no longer read, so without a record here the
+// owner-editable flags, which are never read, so without a record here the
 // hit may be partly applied. It waits on a stored GM note; once the GM has
 // undone any part already applied and acknowledged it, the hit applies in full
-// (or the GM discards it). Light hits still use their flag markers.
+// (or the GM discards it).
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.searchlight||!legacyHit(state,key,hit?.tire!==undefined)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  if(!legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor")||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
@@ -293,7 +243,10 @@ export function settleHitProgress(state,actor,key) {
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
   let steps;
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
-  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`);
+  // An injury's note keeps its recorded damage and interception dice, the
+  // only record the GM has to finish it without rolling again.
+  const crew=all[`${prefix}armor`]?.marker?.crew,detail=step=>{const entry=step.startsWith("injury:")&&Array.isArray(crew)?crew.find(member=>member?.id===step.slice(7)):null;return entry?` (${entry.received} damage${entry.kit!=null?`, kit die ${entry.kit}`:""}${entry.vest!=null?`, vest die ${entry.vest}`:""})`:"";};
+  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
   for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
 }
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
