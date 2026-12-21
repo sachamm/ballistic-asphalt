@@ -111,6 +111,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
   diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
+- [x] Add D0 evening-out onto the quarter-inch grid after a maneuver (Classic p. 14).
 - [x] Correct controlled-skid firing and next-phase deceleration timing; retain
   unfinished skid distance across fractional moves and defer wear until completion.
 - [x] Start crash firing penalties immediately, schedule crash movement for the
@@ -125,7 +126,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
-  cap and ditch falls are done. Drowning out, pedestrian rubble movement and
+  cap, ditch falls and pedestrian rubble movement are done. Drowning out and
   a Region configuration UI remain under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
