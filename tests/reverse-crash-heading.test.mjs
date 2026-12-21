@@ -58,10 +58,28 @@ test("a reversing jump landing that loses control crashes opposite the facing",a
 
 test("a hit on a reversing vehicle queues its travel direction for the hazard",async()=>{
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Gun car",p),b=vehicle("Backing car",q);game.actors.push(p,q,a,b);
-  token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const weapon=await gun(a);await command("start");b.system.speed=-20;await command("skipMovement",b);
+  token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const weapon=await gun(a);await command("start");b.system.speed=-50;await command("skipMovement",b);
   await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
   assert.equal(saved.pending.at(-1).actorUuid,b.uuid);
   assert.equal(saved.pending.at(-1).travelHeading,0,"the target backs north while facing south");
+  // Phase-end damage resolution uses the queued heading for the control roll.
+  b.system.handling=-6;saved.pending.at(-1).amount=12;
+  await command("next");
+  assert.ok(b.system.turnState.crash,"the hit cost the target control");
+  assert.equal(b.system.turnState.crash.travelHeading,0);
+});
+
+test("a hazard after a fishtail reads the counter's new facing",async()=>{
+  const {a,t}=await car(0,-50);
+  // An earlier move this turn recorded a north facing.
+  a.system.turnState.heading=0;
+  a.system.turnState.crash={kind:"fishtail",total:6,angle:30,followup:false,firePenalty:-6,travelHeading:180,direction:-1,remaining:0};
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.notEqual(t.rotation,0,"the fishtail turned the counter");
+  assert.equal(a.system.turnState.crash,null);
+  a.system.handling=-6;
+  await command("hazard",a,{difficulty:6});
+  assert.equal(a.system.turnState.crash.travelHeading,(t.rotation+180)%360);
 });
 
 test("a crash that replaces an ongoing skid keeps the skid's direction of travel",async()=>{

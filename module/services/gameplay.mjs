@@ -177,11 +177,13 @@ function crewActor(actor, id, role) {
 }
 // Classic Crash Table 1 (p. 17): a crashing vehicle carries on in the
 // direction it was travelling, so a reversing counter's crash heading is its
-// facing plus 180 degrees. Without a recorded facing, read the active token.
+// facing plus 180 degrees. The saved counter's facing is current (crash
+// movement can turn it without a recorded move); `fallback` is used only
+// when the vehicle has no active counter.
 // A vehicle already in a crash keeps moving along that crash's heading, so a
 // crash that replaces it keeps the recorded heading too.
-function headingOfTravel(actor,facing,token=actor.getActiveTokens(false,true)[0]) {
-  const rotation=facing??token?.toObject?.(true)?.rotation??token?.rotation;
+function headingOfTravel(actor,fallback,token=actor.getActiveTokens(false,true)[0]) {
+  const rotation=token?.toObject?.(true)?.rotation??token?.rotation??fallback;
   return rotation===undefined?0:travelHeadingOf({rotation},actor.system.speed);
 }
 const localState = (actor,state) => actor.system.turnState.phase === phaseKey(state) ? clone(actor.system.turnState) : {

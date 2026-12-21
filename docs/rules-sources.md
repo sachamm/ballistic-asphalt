@@ -1211,8 +1211,11 @@ jump landings, tire and wheel loss, bootleggers, cycle blades, sidecar jettison
 and queued hits (gunfire, grenade blasts, melee and personal fire), as well as
 collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
 target's speed when the hit is queued. A control roll given no heading (sidecar
-jettison, area-sweep and mine-burst hits, or a hazard before the vehicle's first
-move) reads the counter's current facing and speed. It used to default to 0 degrees.
+jettison, area-sweep and mine-burst hits) reads the counter's current facing and
+speed; it used to default to 0 degrees. GM hazards, braking and jump landings
+also read the counter's current facing rather than the facing recorded at the
+last move, because crash movement such as a fishtail can turn the counter
+without recording a move.
 A crash that replaces one still pending or under way keeps the recorded heading,
 since the vehicle is still moving that way. After a skid's slide, the rest of
 the phase's move is ordinary travel, so a reversing vehicle continues backwards.
