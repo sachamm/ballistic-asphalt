@@ -265,6 +265,9 @@ Regions in the order they are touched:
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
   collision** for fixed-obstacle impacts.
+- A pedestrian standing in a rubble Region (or given rubble cover) is at -4 to
+  be fired on, -5 if prone, and is braced (+1) when firing from it. Peeking or
+  complete cover set by the GM keeps its own effect.
 
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same

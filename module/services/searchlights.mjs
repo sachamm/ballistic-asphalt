@@ -6,7 +6,8 @@ import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
-import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed} from "../rules/pedestrians.mjs";
+import {pedestrianPosture} from "./terrain-regions.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -134,7 +135,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const pedestrian=target?.actor?.type==="driver";
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   if(mode==="blind"&&pedestrian)throw new Error("A searchlight blinds the occupants of another vehicle; target a vehicle.");
-  const posture=pedestrian?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  const posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   const first=tokenPose(source).pose,second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y),scale=tokenPose(source).scale;
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks the light.");
