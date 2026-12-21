@@ -1618,3 +1618,22 @@ test("a medical record saved with its keys reordered still reads back as the inj
   await command("next");
   assert.ok(p.system.health.value<health);assert.equal(saved.pending.length,0);
 });
+
+test("a hit injuring three crew keeps the first, leaves the interrupted second to the GM and applies the third once on retry",async()=>{
+  const [a,m,c]=["Driver","Gunner","Passenger"].map(driver),b=vehicle("Target car",a);
+  b.system.crew.push({actorId:m.id,role:"gunner"},{actorId:c.id,role:"passenger"});game.actors.push(a,m,c,b);token(b,0,0,0);
+  await command("start");queue({...frontHit(b,26),collision:true});
+  const writes=new Map();
+  for(const person of [a,m,c]){const update=person.update.bind(person);person.update=async changes=>{if("system.health.value" in changes)writes.set(person.name,(writes.get(person.name)??0)+1);return update(changes);};}
+  const update=m.update;let armed=true;
+  m.update=async changes=>{const result=await update(changes);if(armed&&"system.health.value" in changes){armed=false;throw new Error("socket lost");}return result;};
+  await assert.rejects(command("next"),/socket lost/);
+  assert.deepEqual([...writes],[["Driver",1],["Gunner",1]],"the third has not been injured yet");
+  const report=await command("next");
+  assert.match(report,/Gunner's injury from this hit was interrupted and may or may not have applied/);
+  assert.match(report,/Driver's injury from this hit already applied/);
+  assert.doesNotMatch(report,/(Driver|Passenger)'s injury from this hit was interrupted/);
+  assert.equal(saved.reconcile.filter(note=>/injury from hit/.test(note.text)).length,1,"only the Gunner goes to the GM");
+  assert.deepEqual([...writes],[["Driver",1],["Gunner",1],["Passenger",1]],"each person is written once");
+  assert.equal(saved.pending.length,0);
+});
