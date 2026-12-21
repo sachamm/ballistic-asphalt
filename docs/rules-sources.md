@@ -131,8 +131,7 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
-unstated ditch speed intervals, drowning out, per-turn water deceleration, the
-D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
+unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
 Region configuration UI, pedestrian terrain effects and live Foundry v14
@@ -189,6 +188,47 @@ Interpretations, flagged for Sacha on #13:
 
 Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
 `tests/movement-scene-inputs.test.mjs`.
+
+### Water travel, December 21, 2026
+
+Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
+whose original, unmodified difficulty is over D3 can be made. It also says
+that water slows a vehicle by 5 mph per turn for each half foot of depth (for
+off-road suspension, each half foot over 1.5 ft). Classic p. 8 calls braking
+of 20 mph or more a maneuver (D2, D3, D5 and so on), so the cap covers braking
+too.
+
+- `waterUnder`, `waterManeuverLimit`, `waterManeuverRefusal` and
+  `waterTurnDeceleration` (`module/rules/terrain-scene.mjs`) find the water
+  under a counter, word the cap and compute the per-turn loss.
+- `planVehicleMove` refuses a maneuver over D3 if any pose of its path
+  overlaps a water Region. It reads the terrain Regions in the movement scene
+  read set (added in PR #147), so the preview refuses it too. A speed change
+  refuses braking over D3 while the counter is in water.
+- `settleWaterDeceleration` (`module/services/terrain-regions.mjs`) runs in
+  the end-of-turn vehicle pass, after the existing engine-out and crash
+  slowdowns. It takes one snapshot (speed, suspension and counter pose),
+  compares it before the write and reads the saved speed back. A failure
+  becomes a GM note, and the turn still ends.
+- The vehicle sheet shows the first sentence of the service's refusal while the
+  counter is in water, linked to the maneuver select and the speed button.
+
+Interpretations, flagged for Sacha on #13:
+- **Original difficulty.** It is the maneuver's own chart difficulty, so it
+  includes a controlled skid's distance. The reverse +D1, road, weather, oil
+  and blinding modifiers are left out. For a bootlegger it is D7, and for a
+  T-stop it is the speed divided by 10, rounded up.
+- **In water, for maneuvers.** A maneuver counts as in water if any part of its
+  path overlaps a water Region (interior overlap, as for terrain entry). For
+  braking, the saved counter must be in the water.
+- **Per-turn loss.** The loss applies at the end of each turn to a vehicle
+  whose counter is in water then. The deepest water Region it overlaps
+  applies. No control roll is made, because the rule gives no hazard for it.
+- **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
+  the loss. Depths past the vehicle's limit are noted for drowning out, which
+  stays a GM step until the next slice.
+
+Tests: `tests/water-travel.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 

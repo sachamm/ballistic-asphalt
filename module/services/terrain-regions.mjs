@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
@@ -26,7 +26,7 @@ function noteText(step) {
   case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
-  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers over D3 are not allowed; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`loses ${speedLossPerTurn} mph per turn in the water`} (apply with speed changes)`;}
+  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`}`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
   case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph (GM resolves the collision)`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
@@ -168,6 +168,42 @@ async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,ha
   try{await refresh(actor);}
   catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`];}
   return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
+}
+
+// Water Regions the saved counter is in.
+export function vehicleWater(token,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return waterUnder(regions,[geometry.pose],geometry);
+}
+
+// End of turn (Classic p. 24): a vehicle whose saved counter is in water loses
+// 5 mph per half foot of the deepest water it is in (per half foot over 1.5 ft
+// with off-road suspension). One snapshot (speed, suspension, counter pose)
+// is compared immediately before the write, and the saved speed is read back.
+// Depths the rules don't give, drowned-out depths and every failure become GM
+// notes; the turn's other bookkeeping always continues.
+export async function settleWaterDeceleration(actor,token,{tokenPose}) {
+  if(actor?.type!=="vehicle"||!token||actor.system.destroyed)return [];
+  try {
+    const record=()=>JSON.stringify({speed:actor.system.speed,suspension:actor.system.design?.suspension??null,pose:tokenPose(token).pose});
+    const snapshot=record(),water=vehicleWater(token,{tokenPose});
+    if(!water.length)return [];
+    const names=water.map(region=>region.name).join(", ");
+    const result=waterTurnDeceleration({speed:actor.system.speed,depths:water.map(region=>region.depthFeet),suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"});
+    if(result.stalled)return [`${actor.name}, ${names}: ${result.depthFeet} ft of water is past its depth limit; it drowns out (GM records this), so no water speed loss is applied`];
+    if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
+    if(result.loss===0||result.speed===actor.system.speed)return [];
+    if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
+    const before=actor.system.speed;
+    try{await actor.update({"system.speed":result.speed});}
+    catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
+    if(actor.system.speed!==result.speed)return [`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
+    return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph`];
+  } catch(error) {
+    console.warn("ballistic-asphalt | water speed loss failed",error);
+    return [`${actor.name}: water speed loss not settled (${error.message}); GM applies it`];
+  }
 }
 
 // GM helper for macros and the console: validate and store (or clear, with

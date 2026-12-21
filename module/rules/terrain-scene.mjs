@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
-import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon} from "./terrain.mjs";
+import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
-import {sweptPoses,normalizeAngle} from "./geometry.mjs";
+import {sweptPoses,normalizeAngle,counterCorners} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
@@ -33,6 +33,42 @@ export function surfaceAtPoint(regions,point) {
   const matches=regions.filter(region=>SURFACE_KINDS.includes(region.kind)&&pointInPolygon(point,region.points));
   const kinds=[...new Set(matches.map(region=>region.kind))];
   return {surface:kinds.length===1?kinds[0]:null,conflict:kinds.length>1,regions:matches.map(({id,name,kind})=>({id,name,kind}))};
+}
+
+// Water Regions (Classic p. 24) that a counter overlaps at any of `poses`, by
+// interior overlap as for terrain entry, in scene order.
+export function waterUnder(regions,poses,{length,width}) {
+  if(!Array.isArray(regions)||!Array.isArray(poses))throw new RangeError("Regions and poses must be arrays.");
+  const footprints=poses.map(pose=>counterCorners(pose,length,width));
+  return regions.filter(region=>region.kind==="water"&&footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name,depthFeet})=>({id,name,depthFeet}));
+}
+
+// Classic p. 24: no maneuver with an original, unmodified difficulty over D3
+// can be made in water. Braking is a maneuver on the deceleration chart
+// (p. 8), so braking harder than D3 is refused too. The sheet shows the first
+// sentence; the service refusal repeats it and names the refused difficulty.
+export const WATER_MANEUVER_CAP=3;
+export function waterManeuverLimit(names) {
+  return `In water (${names.join(", ")}), no maneuver whose base difficulty is over D3 can be made, including braking harder than D3.`;
+}
+export function waterManeuverRefusal(names,label,difficulty) {
+  return `${waterManeuverLimit(names)} This ${label} is D${difficulty}.`;
+}
+
+// Classic p. 24: 5 mph off the speed per turn for each half foot of water, or
+// for each half foot over 1.5 ft with off-road suspension. Interpretation:
+// the deepest water Region the counter is in at the end of the turn applies.
+// Returns {depthFeet, loss, speed} with `loss` null when the depth is not a
+// half-foot multiple (the GM sets it), or {depthFeet, stalled:true} beyond the
+// vehicle's depth limit, where it drowns out instead.
+export function waterTurnDeceleration({speed,depths,suspension="standard"}) {
+  finite(speed,"Speed");
+  if(!Array.isArray(depths)||!depths.length)throw new RangeError("Water depths must be a non-empty array.");
+  const depthFeet=Math.max(...depths.map(depth=>positive(depth,"Water depth (feet)")));
+  const effect=waterTravelResult({depthFeet,suspension});
+  if(effect.stalled)return {depthFeet,stalled:true,loss:null,speed};
+  if(effect.speedLossPerTurn===null)return {depthFeet,stalled:false,loss:null,speed};
+  return {depthFeet,stalled:false,loss:effect.speedLossPerTurn,speed:Math.sign(speed)*Math.max(0,Math.abs(speed)-effect.speedLossPerTurn)};
 }
 
 // Foundry v14 Region elevation containment (RegionDocument._testElevation in

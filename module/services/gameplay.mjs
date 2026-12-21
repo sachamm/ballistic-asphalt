@@ -73,8 +73,8 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT} from "./terrain-regions.mjs";
-import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes} from "../rules/terrain-scene.mjs";
+import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration} from "./terrain-regions.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -186,6 +186,11 @@ function prepareSpeedChange(actor,payload,state) {
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+  // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
+  if(speed.difficulty>WATER_MANEUVER_CAP) {
+    const token=actor.getActiveTokens(false,true)[0],water=token?vehicleWater(token,{tokenPose}):[];
+    if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
+  }
   return {local,speed};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
@@ -494,6 +499,11 @@ function ownMovementInputs(actor,state) {
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
+}
+// Names of the water Regions the token's saved counter is in, for sheet notes;
+// unreadable scenes give none (the services check again on each command).
+export function vehicleWaterNames(token) {
+  try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
@@ -1023,6 +1033,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    {const token=actor.getActiveTokens(false,true)[0];if(token)summaries.push(...await settleWaterDeceleration(actor,token,{tokenPose}));}
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);

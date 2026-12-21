@@ -8,13 +8,14 @@ import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
+import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
@@ -32,6 +33,14 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const preview=projected?.preview??continuousPreview;
   const path=sweptPoses(geometry.pose,preview);
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
+  // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
+  // is refused if any part of its path is in water. Reversing (+D1) and road
+  // modifiers are modifications, so they are left out of that difficulty.
+  const base=special?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
+  if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
+    const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,path,geometry);
+    if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
+  }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
   for(const other of obstacles)if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
   return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};

@@ -186,7 +186,7 @@ test("water and polygon Regions use the vehicle's suspension, and blown tires ar
   terrainRegion("Scrap",{kind:"debris"},[rect(160,420,30,20)]);
   const report=await move(1);
   assert.match(report,/Car, Ford \(water\): D2 hazard; handling/);
-  assert.match(report,/Car, Ford \(water\): 2 ft of water \(limit 3 ft\); maneuvers over D3 are not allowed; loses 5 mph per turn in the water/);
+  assert.match(report,/Car, Ford \(water\): 2 ft of water \(limit 3 ft\); maneuvers and braking over D3 are refused in the water; 5 mph comes off at the end of each turn the vehicle ends in the water/);
   assert.match(report,/Scrap \(debris\): tire 1 [^,]*, tire 3 [^,]*, tire 4 /);assert.doesNotMatch(report,/tire 2 1d6/);
 });
 
