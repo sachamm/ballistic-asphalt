@@ -41,16 +41,8 @@ import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {remoteMineFields} from "./remote-mine-fields.mjs";
 
-// This vehicle's remote or dual mine fields on its token's scene (Classic p. 32).
-function remoteMineFields(vehicle) {
-  const scene=vehicle.getActiveTokens?.(false,true)?.[0]?.parent;
-  return (scene?.drawings?.contents??[]).flatMap(drawing=>{
-    const data=drawing.getFlag?.("ballistic-asphalt","hazard");
-    if(!["mine","improvedMine"].includes(data?.kind)||!["remote","dual"].includes(data.trigger)||data.layer!==vehicle.uuid)return [];
-    return [{id:drawing.id,label:`${data.kind==="improvedMine"?"Reinforced mines":"Mines"}, ${data.trigger==="dual"?"remote or contact":"remote only"}, turn ${data.created}`}];
-  });
-}
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";

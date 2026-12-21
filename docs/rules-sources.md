@@ -3050,9 +3050,13 @@ mines off takes the underbody damage, and the counter is removed.
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
   action for the turn, after movement is complete. The firing action is
-  recorded and the field removed before any damage is rolled, so the same mines
-  can't go off twice. Pedestrians within the burst radius take the ordinary
-  mine burst.
+  recorded first. Then every die is rolled and the hits are queued, and one
+  encounter save records the field as gone off. Those mines can never go off
+  again, by remote or by crossing, even if their counter cannot then be
+  removed; the report then asks the GM to remove it. Each vehicle is hit once
+  however many of its tokens are in the blast. Pedestrians within the burst
+  radius take the ordinary mine burst. The sheet lists each field by kind,
+  trigger, turn laid, position and counter id.
 
 Interpretations for confirmation:
 
@@ -3064,9 +3068,11 @@ Interpretations for confirmation:
 - The page gives no range for the control, so none is applied. It doesn't say
   whether the controlling vehicle must still have its layer, so it needn't.
   A destroyed vehicle cannot set off its mines.
-- Because the effect is p. 32's mine detonation, it is applied at once, as when
-  mines are run over, rather than at phase end like weapon fire. Damage-driven
-  hazards follow the ordinary damage rules for the vehicles hit.
+- Setting mines off is a firing action, so its damage resolves at phase end
+  with weapon fire, through the pending hits that resume safely after a failed
+  write. Mines that are run over still take effect at once.
+- Like contact detonation, the blast checks counters on every scene level,
+  because road fields carry no level.
 
 Not implemented: choosing radio or cable (p. 32 gives them no different
 effect), and cutting a control cable.

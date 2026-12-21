@@ -46,23 +46,28 @@ test("a remote field records its trigger and layer, and crossing it sets nothing
   assert.equal(scene.drawings.length,1);assert.equal(b.system.armor.underbody.value,20);
 });
 
-test("the layer's crew sets the field off as a firing action: nearby tires, the vehicle over it and the field",async()=>{
+test("the layer's crew sets the field off as a firing action; its damage resolves at phase end",async()=>{
   const {p,a,drawing}=await laid();
   // A second car stands over the mine counter.
   const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
   nextTurn();
-  const underbody=b.system.armor.underbody.value,layerUnderbody=a.system.armor.underbody.value;
+  const underbody=b.system.armor.underbody.value,layerUnderbody=a.system.armor.underbody.value,tire=b.system.tires[0].value;
   const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
   assert.match(report,/Layer driver set off the mines field by remote control/);
   assert.match(report,/Victim car: underbody 2d6 \[3, 3\] = 6/);
-  assert.match(report,/Victim car, tire 1: 1d6 \[3\] = 3; 3 damage/);
-  assert.match(report,/mine field removed/);
-  assert.equal(scene.drawings.length,0);
-  assert.ok(b.system.armor.underbody.value<underbody);
-  // The layer's own counter is not over the mines: its tires within 1" are hit, its underbody is not.
-  assert.equal(a.system.armor.underbody.value,layerUnderbody);
-  assert.match(report,/Layer, tire 3: 1d6 \[3\] = 3; 3 damage/);
+  assert.match(report,/Victim car, tire 1: 1d6 \[3\] = 3/);
+  // The layer's own counter is not over the mines: only its tires within 1" are hit.
+  assert.match(report,/Layer, tire 3: 1d6 \[3\] = 3/);assert.doesNotMatch(report,/Layer: underbody/);
+  assert.match(report,/damage resolves at phase end; mine field removed/);
+  assert.equal(scene.drawings.length,0);assert.deepEqual(saved.detonatedMines,[drawing.id]);
   assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+  // Nothing is applied until the phase ends.
+  assert.equal(b.system.armor.underbody.value,underbody);
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody"&&hit.amount===6));
+  await command("next");
+  assert.ok(b.system.armor.underbody.value<underbody);assert.equal(b.system.tires[0].value,tire-3);
+  assert.equal(a.system.armor.underbody.value,layerUnderbody);
+  assert.equal(saved.pending.length,0);
 });
 
 test("only the laying vehicle, with a firing action left, can set off its remote or dual mines",async()=>{
@@ -113,4 +118,42 @@ test("a failed firing-action write sets nothing off",async()=>{
   const update=p.update.bind(p);p.update=async()=>p;
   await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/firing action was not recorded; the mines did not go off/);
   p.update=update;assert.equal(scene.drawings.length,1);
+});
+
+test("a vehicle with two tokens in the blast is hit once",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);token(b,0,460,0);saved.participants.push(b.uuid);
+  nextTurn();
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.equal((report.match(/Victim car: underbody/g)??[]).length,1);
+  assert.equal((report.match(/Victim car, tire 1:/g)??[]).length,1);
+  assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").length,1);
+});
+
+test("mines recorded as gone off never go off again, even if their counter could not be removed",async()=>{
+  const {p,a,t,drawing}=await laid("dualMine");
+  nextTurn();
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  scene.deleteEmbeddedDocuments=remove;
+  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
+  assert.equal(scene.drawings.length,1);
+  nextTurn();
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already gone off/);
+  // Crossing the leftover dual counter sets nothing off either.
+  t.y=0;const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);saved.participants.push(b.uuid);
+  forceTrigger();b.system.speed=10;saved.pending=[];
+  const crossing=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(crossing,/mines/);assert.equal(b.system.armor.underbody.value,20);
+});
+
+test("the sheet lists each of the vehicle's fields by position and counter id",async()=>{
+  const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
+  const {a,t,layer,p}=await laid();
+  nextTurn();t.y=200;
+  await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const fields=remoteMineFields(a);
+  assert.equal(fields.length,2);
+  assert.notEqual(fields[0].label,fields[1].label);
+  assert.match(fields[0].label,/^Mines, remote only, laid turn \d+, at \(\d+\.\d\d, \d+\.\d\d\) in \[\w+\]$/);
 });
