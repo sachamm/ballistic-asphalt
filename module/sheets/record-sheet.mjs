@@ -796,6 +796,27 @@ function recordSheet(Base) {
       if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});}
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
+      this._refreshFixedObstacles();
+    }
+    // Keeps the fixed-obstacle controls in step with the chosen source counter
+    // and its scene's Regions without a full render.
+    _refreshFixedObstacles() {
+      const group=this.element?.querySelector?.("[data-obstacle-group]");if(!group)return;
+      const view=this._fixedObstacleView(),select=group.querySelector('[data-input="obstacleRegion"]'),button=group.querySelector('[data-action="obstacleCollision"]');
+      if(select) {
+        const signature=JSON.stringify(view.options);
+        if(select._baObstacleSignature!==signature) {
+          const previous=select.value,dom=select.ownerDocument;
+          select.replaceChildren(...view.options.map(row=>{const option=dom.createElement("option");option.value=row.value;option.textContent=row.label;return option;}));
+          select._baObstacleSignature=signature;
+          if(view.options.some(row=>row.value===previous))select.value=previous;
+        }
+        select.disabled=!view.available;
+      }
+      if(button)button.disabled=!view.available;
+      const status=group.querySelector("[data-obstacle-status]");if(status&&status.textContent!==view.status)status.textContent=view.status;
+      const help=group.querySelector("[data-obstacle-help]");
+      if(help&&help._baObstacleNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baObstacleNotes=JSON.stringify(view.notes);}
     }
     _bindSceneSources(options) {
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
@@ -809,7 +830,7 @@ function recordSheet(Base) {
       },options);
       if(this._sceneSourceHooks)return;
       const schedule=()=>{if(this._sceneSourceRefreshQueued)return;this._sceneSourceRefreshQueued=true;queueMicrotask(()=>{this._sceneSourceRefreshQueued=false;if(!this._closing&&this.rendered){this._refreshSceneSources();this._refreshMovementPreview();}});};
-      this._sceneSourceHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken","updateActor","updateUser","updateScene"].map(event=>[event,Hooks.on(event,schedule)]);
+      this._sceneSourceHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken","updateActor","updateUser","updateScene","createRegion","updateRegion","deleteRegion"].map(event=>[event,Hooks.on(event,schedule)]);
     }
 
     _actionFeedbackView() {

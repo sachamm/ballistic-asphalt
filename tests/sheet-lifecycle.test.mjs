@@ -610,12 +610,12 @@ test("a source choice entered during delayed base rendering survives the normal 
   const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
 }));
 test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,12,"11 source hooks and one driver refresh");
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");
   let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
   sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
 }));
 test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,12,"11 source hooks and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
 }));
 for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
   const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
@@ -1056,5 +1056,33 @@ test("the fixed-obstacle control maps its inputs and explains an unavailable obs
     scene.regions.contents.push(region);sheet.document.system.speed=30;
     view=sheet._fixedObstacleView();
     assert.deepEqual([view.available,view.options,view.notes.length],[true,[{value:"r1",label:"Tree (20 DP)"}],2]);
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("choosing a source counter refreshes the fixed-obstacle controls without a render",async()=>{
+  const {NO_FIXED_OBSTACLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  const obstacle=node(),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node();
+  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:null};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter/);
+    chosen="Scene.s.Token.t";source.value=chosen;
+    listener();
+    assert.equal(button.disabled,false);assert.equal(obstacle.disabled,false);
+    assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["r1","Tree (20 DP)"]]);
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene.");assert.equal(help.children.length,2);
   } finally {foundry.utils.fromUuidSync=previous;}
 });
