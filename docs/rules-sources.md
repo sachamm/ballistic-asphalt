@@ -1833,12 +1833,15 @@ a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
 plan if the guard moves or its armor or armor type changes. The wheelguard
-interception is found by the hit, so a guard removed after its confirmed
+interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
 interception still reduces the tire damage without a new roll. A confirmed tire
 hit settles even if the tire was removed since, but a tire record without its
 saved identity is malformed even once written. An unkeyed tire hit also
-follows its tire through the wheelguard roll (a swap of paired tires stops it),
-and its write is read back too, against copies taken before the write. The vehicle is read before any roll (such
+follows its tire through the wheelguard roll (a swap of paired tires stops it
+before the guard is damaged), and its write is read back too, by each tire's
+identity, against copies taken before the write. A wheelguard record passing
+on more damage than the hit, or a tire record whose DP drop differs from its
+damage, is malformed. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 

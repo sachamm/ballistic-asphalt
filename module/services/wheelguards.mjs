@@ -65,7 +65,9 @@ export async function removeEquipment(actor,itemId,state) {
 // The fields a guard damage write sets, as recorded in its marker.
 const guardArmor=item=>({plastic:item?.system.guardArmor.value,metal:item?.system.guardMetal.value,durability:item?.system.durability.value});
 const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.value",durability:"system.durability.value"};
-export async function interceptWheelguard(actor,index,hit,roll,key,state) {
+// afterRoll: checked after the roll, before any write (an unkeyed hit
+// confirms its tire is still the one struck).
+export async function interceptWheelguard(actor,index,hit,roll,key,state,afterRoll=null) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0) {
     // This hit's guard record is found by the hit, not by the guards now
@@ -74,7 +76,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
     for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner))parts.add(`guard:${item.id}`);
     for(const part of parts) {
       const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
-      const recorded=recordMarker(state,actor,key,part,{guard:guard=>guard===id,amount:isCount,summary:isText,from:armor,to:armor},lowers);
+      const recorded=recordMarker(state,actor,key,part,{guard:guard=>guard===id,amount:amount=>isCount(amount)&&amount<=hit.amount,summary:isText,from:armor,to:armor},lowers);
       if(!recorded)continue;
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
@@ -98,12 +100,18 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
-  if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
+  afterRoll?.();
   // Its armor type sets laser penetration, so a change to it withdraws the plan too.
-  const armorType=guard.system.armorType;
+  const armorType=guard.system.armorType,unchanged=marker=>()=>{const now=actor.items.get(guard.id);return now?.system.kind==="wheelguard"&&now.system.guardCorner===corner&&now.system.armorType===armorType&&sameValue(guardArmor(now),marker.from);};
+  if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice)) {
+    const summary=`shroud bypassed (${dice})`;
+    // A keyed hit records the bypass too, so a retry never rolls again.
+    if(key){const marker={key,guard:guard.id,amount:hit.amount,summary,from:guardArmor(guard),to:guardArmor(guard)};await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));await markWritten(state,actor,key,`guard:${guard.id}`);}
+    return {amount:hit.amount,summary};
+  }
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
-  if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,()=>{const now=actor.items.get(guard.id);return now?.system.kind==="wheelguard"&&now.system.guardCorner===corner&&now.system.armorType===armorType&&sameValue(guardArmor(now),marker.from);});
+  if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));
   await guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])));
   const saved=actor.items.get(guard.id),unconfirmed=unconfirmedRecord(guardArmor(saved),marker);
   if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
