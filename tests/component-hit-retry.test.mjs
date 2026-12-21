@@ -1936,3 +1936,20 @@ test("a rocket pod record losing rockets without losing durability is malformed"
   await malformedNext();
   assert.equal(weapon.system.rockets,6);
 });
+
+// #172 agent-review on 1231728.
+test("a written interception by a guard with no durability at its recorded start is malformed",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",tireRecord(1,8));seedTarget(b,key);
+  saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,guard:guard.id,armorType:"plastic",bypass:false,amount:1,summary:"",from:{plastic:2,metal:0,durability:0},to:{plastic:0,metal:0,durability:0}}};
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+for(const [label,events] of [["a tire-loss hazard",{classChange:0,handlingLost:false,forcedCrash:false,hazards:[{corner:"front-left",difficulty:2}]}],["a forced crash",{classChange:0,handlingLost:false,forcedCrash:true,hazards:[]}]])test(`a tire record carrying ${label} for a hit that destroys no tire is malformed`,async()=>{
+  const {b}=await setup();queue(tireHit(b));const key=`${saved.id}:0`;
+  const fields={durability:9,wheelLost:false,missing:false,handlingClass:3};
+  seed(b,key,"tire",{tire:0,tires:"",from:fields,to:{...fields,durability:6},amount:3,summary:"",events});seedTarget(b,key);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(b.system.turnState.crash??null,null);assert.equal(saved.pending.length,1);
+});

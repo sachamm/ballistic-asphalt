@@ -99,7 +99,8 @@ function guardResult(hit,record) {
 export function guardRecord(state,actor,key,part,hit) {
   const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
   return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor},raw=>{
-    try{const result=guardResult(hit,raw);return lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
+    // An interception needs the guard intact at its recorded start, as planning does.
+    try{const result=guardResult(hit,raw);return (raw.bypass||raw.from.durability>0&&raw.from.plastic+raw.from.metal>0)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
   });
 }
 // checkTire: throws unless the struck tire is still the one this hit names.

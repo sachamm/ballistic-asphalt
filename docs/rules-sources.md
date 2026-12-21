@@ -1864,7 +1864,7 @@ a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
 when no guard intercepted), is malformed. A guard record must match a fresh
 armor roll on its recorded armor type: a bypass passes the whole hit on unchanged,
-and an interception passes on exactly what the armor did not stop. A tire record
+and an interception, only by a guard with durability and armor at its recorded start, passes on exactly what the armor did not stop. A tire record
 must also match its own events: the wheel is lost only on wheel damage that
 leaves it no DP, and the HC change and handling loss come only from its recorded
 events, which must be exactly what the tire-loss rules give for its own change
