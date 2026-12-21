@@ -649,6 +649,25 @@ test("proximity contacts before a terrain stop resolve in path order and stop at
   assert.deepEqual(later.flags["ballistic-asphalt"].hazard.checked,[]);
 });
 
+test("after a loss of control, deferred proximity contacts stop at the first one that costs control (pre-review)",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  car.system.tires.forEach(tire=>{tire.value=3;});
+  // Spikes within 1/4 in after 0.25 in and 0.40 in, direct at 0.50 in and
+  // 0.65 in; the pothole at 0.45 in costs control first. No terrain stop.
+  const later=field("spikes",425,10),earlier=field("spikes",440,10);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,445,30,10)]);
+  // The pothole's four tire rolls do no damage and its crash takes a direction
+  // roll; the first spikes then strike.
+  const restore=dice([3,3,3,3,3,1]);
+  let report;try{report=await move(2);}finally{restore();}
+  const [pothole,strike,skipped]=order(report,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/Car, tire spikes: touched after loss of control at Pothole; not applied/);
+  assert.ok(pothole<strike&&strike<skipped);
+  assert.equal(report.match(/adjacent contact/g).length,1);
+  assert.equal(report.match(/tire spikes: touched after/g).length,1);
+  assert.deepEqual(later.flags["ballistic-asphalt"].hazard.checked,[]);
+});
+
 test("an event between a proximity contact and a terrain stop resolves after it, in path order (pre-review)",async()=>{
   const layout=async({lose})=>{
     resetGameplay();

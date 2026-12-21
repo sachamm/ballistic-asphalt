@@ -98,7 +98,8 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   position and resolves in path order like any other event. A loss of control
   cannot be known in advance. When one cuts off a direct contact, fields
   already reached by proximity resolve as adjacent contacts just after the
-  event that cost control, in path order. Moving past a blocker never removes
+  event that cost control, in path order, up to the first one that also costs
+  control; the rest are reported and not applied. Moving past a blocker never removes
   an effect met before it.
 - **Stops:** the move stops being automated at the first event that stops or
   could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
