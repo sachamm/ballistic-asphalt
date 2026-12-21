@@ -477,10 +477,12 @@ export function obstacleContactResult({ tireRolls = [], startedOnObstacle = fals
 // of its damage points (see vehicleDamageRecord in the service). Classic
 // pp. 22-23 count the points a car takes in a phase. Interpretation: armor
 // (plastic and metal, sidecar armor included), component DP and tire DP all
-// count, and only decreases do; a repair or a newly added part never offsets
-// a loss. Occupant injuries are not vehicle damage. The point hit is the side
-// whose armor and tires lost the most (top and underbody count as behind, as
-// their debris goes behind); component damage has no side. With no armor or
+// count, and only decreases do, value by value: a part added or a value
+// raised during the phase does not offset damage elsewhere (a value damaged
+// and raised again in the same phase shows only its net loss). Occupant
+// injuries are not vehicle damage. The point hit is the side whose armor
+// (sidecar armor included) and tires lost the most (top and underbody count
+// as behind, as their debris goes behind); component damage has no side. With no armor or
 // tire loss, or a tie between sides, the point is unclear (`located: false`)
 // and the counter goes behind the vehicle for the GM to move.
 const DAMAGE_PLACEMENTS = ["front", "rear", "left", "right"];
@@ -501,7 +503,8 @@ export function phaseDamageTaken(before, after) {
       if (!was || !now) continue;
       const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
       phaseDamage += plastic + metal; metalArmorLost += metal;
-      if (key === "armor") bySide[side === "top" || side === "underbody" ? "rear" : side] += plastic + metal;
+      // A sidecar faces the same way as its cycle, so its sides are the vehicle's.
+      bySide[side === "top" || side === "underbody" ? "rear" : side] += plastic + metal;
     }
   }
   for (const [id, dp] of Object.entries(before.components ?? {})) {

@@ -40,6 +40,9 @@ test("the rules: phase damage counts armor, metal, components and tires, and nam
   // Component damage alone, or a tie between sides, leaves the point unclear.
   assert.deepEqual(phaseDamageTaken(before,record({components:{plant:0}})),{phaseDamage:10,metalArmorLost:0,wholeWheelLost:false,hitLocation:"rear",located:false});
   assert.equal(phaseDamageTaken(before,record({armor:sides({front:{plastic:5},rear:{plastic:5}})})).located,false);
+  // Sidecar armor counts at the vehicle's matching side.
+  const sidecar=phaseDamageTaken(record({sidecarArmor:sides({})}),record({sidecarArmor:sides({right:{plastic:0}}),armor:sides({front:{plastic:9}})}));
+  assert.deepEqual([sidecar.phaseDamage,sidecar.hitLocation,sidecar.located],[11,"right",true]);
   // A part added during the phase, or one removed, adds nothing.
   assert.equal(phaseDamageTaken(before,record({components:{other:0}})).phaseDamage,0);
   assert.throws(()=>phaseDamageTaken(null,after),/Earlier damage record/);
@@ -119,6 +122,29 @@ test("a retried phase end does not place the counter twice",async()=>{
   assert.equal(produced().length,1);
   assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
   assert.equal(produced().length,1);
+});
+
+test("a retry that now calls for an obstacle, or a scene that cannot be read, is reported and the phase ends",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  await b.update({"system.armor.front.value":0});
+  assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris; replace it with an obstacle in front of it by hand/);
+  assert.equal(produced().length,1);
+  await b.update({"system.armor.rear.value":8});
+  const [region]=produced();region.toObject=()=>{throw new Error("unreadable Region");};
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but it could not be placed \(unreadable Region\); place debris behind it by hand/);
+  assert.equal(saved.phase,3);
+});
+
+test("an unclear point hit is said in a by-hand report too",async()=>{
+  const {b,tb}=await duel();
+  await b.update({"system.armor.front.value":14,"system.armor.rear.value":14});
+  tb.parent={id:"elsewhere"};
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\); its counter is not on this scene, so place debris behind it \(the point hit is unclear, so the GM may move it\) by hand/);
 });
 
 test("a Region that is not read back is reported for the GM, and the phase still ends",async()=>{

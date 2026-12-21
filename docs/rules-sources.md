@@ -389,17 +389,23 @@ and the service `module/services/debris-production.mjs`:
   that could not be created or read back. The phase still ends.
 - **Retries.** Each Region records the encounter, turn, phase and vehicle it
   came from, so a phase end that is retried after a failed save reports it as
-  already placed instead of creating it again.
+  already placed instead of creating it again. If the retry calls for the other
+  kind (more damage since), the report asks the GM to replace it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated).
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor included),
   every item's DP except personal gear stowed in the vehicle, and tire DP. Only
-  losses count: a repair or a part added in the phase does not offset damage.
-  Occupant injuries are not vehicle damage.
-- **The point hit** is the side whose armor and tires lost the most in the
-  phase (top and underbody count as behind; a tire counts on its own side, or
+  losses count, value by value: a part added or a value raised in the phase
+  does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **Known limit.** The phase end compares values with the phase start, not
+  each write. A value that is damaged and raised again in the same phase (a
+  GM edit, or a magazine that adds DP to a weapon) counts only its net loss.
+  Recording every damage write would touch each damage path; Classic has no
+  repairs within a phase, so this is left for the GM.
+- **The point hit** is the side whose armor (a sidecar's sides count as the
+  vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
   at the front or back for a centre wheel). Component damage has no side. With
   no armor or tire loss, or a tie, the counter goes behind the vehicle and the
   report says the point is unclear so the GM can move it.
