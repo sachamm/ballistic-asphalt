@@ -411,7 +411,10 @@ and the service `module/services/debris-production.mjs`:
   obstacle picked up before its phase end is retried loses its source record,
   so the retry places another; the GM removes it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
-  counters (the one-foot drop is done at the table, not simulated).
+  counters (the one-foot drop is done at the table, not simulated). The
+  reminder is saved in the encounter (`explosionReminders`) as soon as the
+  car explodes, repeated by every attempt at that phase end, and cleared in
+  the same save that advances the phase, so a failed save does not lose it.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor included),

@@ -26,7 +26,7 @@ export function vehicleDamageRecord(actor) {
 }
 
 // The vehicle's counter, found on any scene, or null with the reason.
-const findCounter=(counter,actor)=>{try{return {token:counter(actor)??null};}catch(error){return {token:null,error:error.message};}};
+const findCounter=(counter,actor)=>{try{return {token:counter(actor)??null};}catch(error){return {token:null,error:readFailure(error)};}};
 // A vehicle's record also names the scene its counter was on, so a retried
 // phase end looks there first for the Region an earlier attempt placed.
 const recordOf=(actor,counter)=>({...vehicleDamageRecord(actor),sceneId:findCounter(counter,actor).token?.parent?.id??null});
@@ -86,6 +86,10 @@ export function producedRegionId(source) {
   return id;
 }
 
+// A read failure's text, never empty, so an inconclusive search always blocks
+// a possible duplicate.
+const readFailure=error=>error?.message||String(error??"")||"unknown error";
+
 // The Regions this phase end's sources produced, found by derived id or by
 // their source flag, with their saved data and scene; and the first read
 // problem, if any. Regions are read one at a time, so one unreadable Region
@@ -94,10 +98,10 @@ function phaseRegions(scenes,sources) {
   const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
   for(const scene of scenes) {
     let regions;
-    try{regions=scene.regions.contents;}catch(error){problem??=error.message;continue;}
+    try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error);continue;}
     for(const region of regions) {
       let data;
-      try{data=region.toObject(true);}catch(error){problem??=error.message;continue;}
+      try{data=region.toObject(true);}catch(error){problem??=readFailure(error);continue;}
       // The source record decides; the derived id only finds a Region whose
       // record is missing. A Region recording another source is not ours.
       const flagged=data?.flags?.[ID]?.producedBy?.source;
@@ -151,8 +155,8 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
   const token=found.token,scene=token?.parent;
   let request=null,requestError=null,readable=false;
-  try{readable=Boolean(scene?.regions);}catch(error){requestError=error.message;}
-  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=error.message;}}
+  try{readable=Boolean(scene?.regions);}catch(error){requestError=readFailure(error);}
+  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=readFailure(error);}}
   // A retried phase end finds its own Region and checks it like a fresh one.
   // If the damage now calls for another kind or side (more damage since the
   // failed attempt), or the Region is not what was asked for, the GM decides.
@@ -160,7 +164,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
     const flags=placed.data.flags?.[ID],kind=flags?.terrain?.kind,at=flags?.producedBy?.placement;
     if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
     if(request&&placed.scene===scene&&matchesRequest(placed.data,request))return `${produced}, already placed ${where}`;
-    return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and fix it by hand`;
+    return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is ${label} ${where}`;
   }
   if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
   if(!token)return `${produced}, but its counter could not be found${found.error?` (${found.error})`:" on any scene"}; ${byHand}`;
@@ -169,7 +173,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   try{[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
   catch(error){
     // The write may still have landed, so the GM checks before placing one.
-    return `${produced}, but it could not be placed (${error.message}); check the scene and ${byHand} if it is missing`;
+    return `${produced}, but it could not be placed (${readFailure(error)}); check the scene and ${byHand} if it is missing`;
   }
   const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
   try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}
@@ -179,4 +183,4 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
 
 // Classic p. 22: an exploding car scatters five random debris counters.
 // Dropping them from a foot above the table is left to the GM.
-export const explosionDebrisNote=actor=>`${actor.name} exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region`;
+export const explosionDebrisNote=name=>`${name} exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region`;

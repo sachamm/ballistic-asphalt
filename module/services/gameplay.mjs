@@ -1173,7 +1173,9 @@ async function advancePhase(user,payload) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
       for(const person of occupants(actor,state))summaries.push(await injurePerson(person,1,state,{vehicleFire:!fire.exploded,cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded}));
-      if(fire.exploded)summaries.push(explosionDebrisNote(actor));
+      // The five-counter reminder is saved at once, so a retried phase end
+      // that does not explode again still gives it (cleared with the advance).
+      if(fire.exploded){state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     // A rider's 2.5 mph push (Classic p. 14) is not engine-driven, so only a
@@ -1203,8 +1205,9 @@ async function advancePhase(user,payload) {
     state.detachedSidecars=remainingSidecars;
   }
   // Debris and obstacles from this phase's damage (Classic pp. 22-23).
+  summaries.push(...Object.values(state.explosionReminders??{}).map(explosionDebrisNote));
   summaries.push(...await produceDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
-  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[]});
+  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{}});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));

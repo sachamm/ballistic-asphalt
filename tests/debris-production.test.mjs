@@ -305,7 +305,7 @@ test("a counter with no level expects a Region with no levels",async()=>{
 
 test("a retry checks the Region it finds like a fresh one, and finds it by id when its record was lost",async()=>{
   const cases=[
-    [data=>{data.shapes[0].points[1]+=30;},/B produced debris \(12 damage this phase\), and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and fix it by hand/],
+    [data=>{data.shapes[0].points[1]+=30;},/B produced debris \(12 damage this phase\), and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is debris in front of it/],
     [data=>{delete data.flags["ballistic-asphalt"].producedBy;},/B produced debris \(12 damage this phase\), but the Region already placed for this phase is debris beside it; change it to debris in front of it by hand/]
   ];
   for(const [change,expected] of cases) {
@@ -380,4 +380,33 @@ test("an exploding car tells the GM to drop five debris counters",async()=>{
     const report=await command("next");
     assert.match(report,/B exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region/);
   }finally{globalThis.Roll=Fixed;}
+});
+
+test("the explosion reminder survives a failed phase save and clears with the advance",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;let failed=false;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.turn===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/lost phase save/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  assert.deepEqual({...saved.explosionReminders},{[b.uuid]:"B"},"saved before the advance");
+  // The retry rolls ordinary dice, so nothing explodes again.
+  assert.match(await command("next"),/B exploded: drop five debris counters/);
+  assert.deepEqual({...saved.explosionReminders},{});
+  assert.equal(saved.turn,2);
+  assert.doesNotMatch(await command("next"),/exploded/);
+});
+
+test("a read failure with no message still blocks placement",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  scene.regions.unshift({id:"junk",toObject(){throw new Error("");}});
+  const report=await command("next");
+  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(Error\)/);
+  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(Error\)/);
+  assert.equal(scene.regions.length,1,"only the unreadable Region; nothing was created");
 });
