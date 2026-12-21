@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
+import {travelHeadingOf,
   obbContact,
   detectSweptContact,
   classifyImpactFace,
@@ -601,4 +601,9 @@ test("trailing-to-trailing rear-end fallback and symmetric impactAngle are invar
   assert.equal(headAB.rammer, null);
   assert.equal(headBA.rammer, null);
   approx(headAB.impactAngle, headBA.impactAngle, 1e-12);
+});
+
+test("a counter travels along its facing, or opposite it when reversing, with angles wrapped",()=>{
+  for(const [rotation,speed,heading] of [[90,20,90],[90,-20,270],[300,-5,120],[180,-40,0],[45,0,45]])
+    assert.equal(travelHeadingOf({x:0,y:0,rotation},speed),heading,`${rotation}° at ${speed} mph`);
 });

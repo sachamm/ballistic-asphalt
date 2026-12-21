@@ -47,8 +47,11 @@ six turns through one gun's disablement, using a disclosed manual attack bonus.
 Designer calculations include body, chassis, suspension, power, crew, tires,
 armor, loaded ammunition, equipment, turret/mount restrictions, weight, space,
 cargo, cost and budget. Cars, cycles and trikes have construction profiles.
-Collision tools calculate impact damage, control hazards and resulting speeds;
-the GM positions touching counters and resolves conforming movement.
+Collision tools calculate impact damage, control hazards and resulting speeds.
+They can classify the collision type and facings from touching counters and do
+not count continued contact again. Collisions with DP-rated fixed-obstacle
+Regions are resolved from the counter's contact with the Region. The GM positions
+touching counters and resolves conforming movement.
 
 ## 5. Release preparation — local playable alpha candidate
 

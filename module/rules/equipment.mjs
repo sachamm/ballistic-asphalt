@@ -9,14 +9,30 @@ export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","s
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
+// Classic p. 58: a fake ramplate cannot be told from the real thing without a
+// close inspection. A viewer who may not inspect the vehicle (neither its owner
+// nor the GM) sees every ram face, real or decoy, under one neutral name, so the
+// Item's chosen name and kind do not give the decoy away.
+export const CONCEALED_RAM_FACE_NAME="Ram face";
+export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
+// Concealment concerns equipment on vehicles; other records show their Items as they are.
+export const equipmentInspector=(actor,user)=>actor?.type!=="vehicle"||canInspectEquipment(actor,user);
+export const concealedRamFace=(item,{inspector=false}={})=>!inspector&&RAM_FACE_KINDS.includes(item?.system?.kind);
+export const equipmentDisplayName=(item,{inspector=false}={})=>concealedRamFace(item,{inspector})?CONCEALED_RAM_FACE_NAME:item?.name??"";
+// An Item installed on (or carried by) a vehicle Actor is concealed from a viewer
+// who cannot inspect that vehicle. Unowned world Items are not on any vehicle.
+export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.parent?.documentName==="Actor"&&item.parent.type==="vehicle"&&concealedRamFace(item,{inspector:canInspectEquipment(item.parent,user)});
 // Bumper spikes sit at the front or rear only and follow that facing's armor (Classic p. 57).
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
+// A working front brush blade lets the vehicle mow down a small tree with no
+// ill effects (Classic p. 57). Trees are not map features, so the caller states it.
+export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter");
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
@@ -91,7 +107,7 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&RAM_FACE_KINDS.includes(item.system.kind))||spikesLost(item))).map(item=>itemId(item));
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 
 export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {

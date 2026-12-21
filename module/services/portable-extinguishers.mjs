@@ -4,6 +4,7 @@ import {portableFireSource,portableExtinguisherSuccess} from "../rules/portable-
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {chargeCampaign} from "./funds.mjs";
 function extinguisherFor(actor,id) {
   const item=actor.items.get(id);
   if(item?.system.kind!=="personalExtinguisher"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available carried portable extinguisher.");return item;
@@ -12,8 +13,7 @@ export async function refillPortableExtinguisher(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to refill equipment.");
   if(state.active)throw new Error("Refill portable extinguishers between encounters.");
   const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value>=20)throw new Error("This extinguisher is already full.");
-  const funds=actor.system.campaign?.funds??0;if(funds<20)throw new Error("An extinguisher refill costs $20.");
-  await actor.update({"system.campaign.funds":funds-20,"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"extinguisherRefill",name:item.name,amount:-20}]});
+  await chargeCampaign(actor,{cost:20,kind:"extinguisherRefill",name:item.name,insufficient:"An extinguisher refill costs $20."});
   await item.update({"system.charges":{value:20,max:20}});return `${actor.name}: ${item.name} refilled to twenty uses for $20.`;
 }
 export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll}) {

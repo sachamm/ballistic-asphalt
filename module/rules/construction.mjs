@@ -174,6 +174,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
   if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
+  // Classic p. 57: a ramplate mounts only on the front; the page states no count.
+  if(ramFaces.some(data=>data.kind==="ramplate"&&(data.mount??"front")!=="front"))errors.push("A reinforced ram face mounts only at the front.");
   if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
   const spikeSets=items.filter(item=>(item.system??item).kind==="bumperSpikes"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(spikeSets.some(data=>data.onSidecar))errors.push("Mount bumper spikes on the main vehicle, not a sidecar.");
@@ -181,6 +183,17 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   for(const side of BUMPER_SPIKE_FACINGS)if(spikeSets.filter(data=>(data.mount??"front")===side).reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push(`Install only one set of bumper spikes at the ${side}.`);
   if(spikeSets.some(data=>BUMPER_SPIKE_FACINGS.includes(data.mount??"front")&&(armor[data.mount??"front"]??0)+(metal[data.mount??"front"]??0)<=0))errors.push("Bumper spikes need armor on their facing.");
   if(spikeSets.length&&ramFaces.some(data=>data.kind==="ramplate"))errors.push("Bumper spikes cannot be combined with a reinforced ram face.");
+  // Classic p. 57: one front brush blade, never alongside bumper spikes, and lost with the front armor.
+  const cutters=items.filter(item=>(item.system??item).kind==="brushcutter"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cutters.some(data=>data.onSidecar))errors.push("Mount a brush blade on the main vehicle, not a sidecar.");
+  if(cutters.some(data=>(data.mount??"front")!=="front"))errors.push("A brush blade mounts only at the front.");
+  if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
+  if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
+  if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
+  // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
+  const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
+  if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
+  if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
@@ -194,6 +207,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   if(turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("This body profile supports one installed turret.");
   const turret = turrets[0];
+  if(items.some(item=>(item.system??item).universal===true&&(item.system??item).kind!=="turret"&&(item.system??item).location!=="cargo"))errors.push("Only a turret can be built as a universal turret.");
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);

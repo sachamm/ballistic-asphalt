@@ -122,7 +122,8 @@ export function accessoryDesignKey(item,design=null) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
-  if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
+  // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
+  if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
     const plantKey=data.plant||design?.plant||"";
     return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
@@ -288,6 +289,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(kind==="ramplate") {
     if(cycle)throw new Error("Cycles cannot carry a reinforced ram face.");
     if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
+    if((data.mount??"front")!=="front")throw new Error("A reinforced ram face mounts only at the front.");
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");

@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Read-side explanation for the vehicle sheet's Campaign service command.
+// serviceBlocker runs the checks performService, inventoryService and
+// transferInventory make before rolling or writing anything, in the same
+// order and with the same leaf rules, for one mechanic/target/operation/tools
+// selection. It returns the service's own refusal as `reason`. A `remedy` is
+// given only where these rules compute it exactly (a funds shortfall or the
+// lowest Mechanic level that may attempt the job); otherwise it is empty.
+// The service stays authoritative; this never permits or blocks a command.
+// Record admission (rules profiles) is checked by the caller before this.
+import {conscious} from "./personal-effects.mjs";
+import {choice,finite} from "./validation.mjs";
+import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
+import {FACINGS,PLANTS} from "./construction.mjs";
+import {magazineFeeds} from "./ammunition.mjs";
+import {mechanicToolChoice} from "./personal-tools.mjs";
+import {portableShopCases} from "./portable-shop.mjs";
+import {characterSkill} from "./characters.mjs";
+import {installationProcedure} from "./purchases.mjs";
+import {validateRulesContext} from "./profiles.mjs";
+import {fundsBalance,FundsRefusal} from "./funds-ledger.mjs";
+
+export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"]);
+// Untrained (-1) is never a remedy: if it could attempt the job, so could any level.
+const MECHANIC_LEVELS=[0,1,2,3];
+
+export class Refusal extends Error {
+  constructor(reason,remedy=""){super(reason);this.remedy=remedy;}
+}
+export const refuse=(reason,remedy="")=>{throw new Refusal(reason,remedy);};
+const money=value=>Math.round(value*100)/100;
+// The service's funds refusals; the remedy is the exact shortfall.
+// Takes the funds record and derives its ledger balance; a malformed ledger
+// gives the same refusal the service raises when it reads the balance.
+export function requireFunds(record,cost,reason) {
+  if(!(cost>0))return;
+  let funds;try{funds=fundsBalance(record);}catch(error){if(error instanceof FundsRefusal)refuse(error.message);throw error;}
+  // A shortfall below one cent rounds away; the refusal stands without a remedy.
+  if(funds<cost)refuse(reason,money(cost-funds)>0?`Add $${money(cost-funds)} to this vehicle's service funds.`:"");
+}
+const plain=item=>item?.toObject?.()??item;
+
+// Mirrors assertPortableShop: only the portable-shop tool choice needs a case.
+export function portableShop(items,tools) {
+  if(tools!=="portable")return;
+  if(!portableShopCases(items).intact)refuse("This vehicle carries no working portable shop case.","Choose other tools, or carry a working portable shop case on this vehicle.");
+}
+
+// Mirrors maintenanceAttempt's requirement check. When the job is beyond this
+// mechanic, the remedy names the lowest level the same table allows. A wound
+// changes only the roll modifier, never whether the table allows the job, and
+// level -1 can never be the answer because the current level already failed.
+export function mechanicCanAttempt(mechanic,difficulty,tools) {
+  const skill=characterSkill(mechanic.system,"mechanic"),wounded=mechanic.system.health.value===2;
+  try{maintenanceRequirements({skill,difficulty,tools,wounded});}
+  catch(error) {
+    if(error?.constructor!==Error)throw error;
+    const level=MECHANIC_LEVELS.find(level=>{try{maintenanceRequirements({skill:level,difficulty,tools,wounded});return true;}catch{return false;}});
+    refuse(error.message,level===undefined?"":`Choose a mechanic with Mechanic +${level} or better.`);
+  }
+}
+
+function transferChecks({system,target,destination,vehicleUuid,user}) {
+  if(destination?.type!=="vehicle"||destination.uuid===vehicleUuid||!destination.testUserPermission?.(user,"OWNER"))refuse("Choose another owned vehicle for the inventory transfer.");
+  if(!target?.startsWith("stock:"))refuse("Choose a salvaged inventory entry.");
+  const salvaged=(system.service?.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
+  const part=salvaged.find(part=>part.inventoryId===target.slice(6));
+  if(!part)refuse("The salvaged inventory entry has changed; select it again.");
+  validateRulesContext(part.system.rules);
+}
+
+// inventoryService repeats the tool choice and portable-shop check already
+// made by performService with the same inputs, so they are not repeated here.
+function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,tools,designFor}) {
+  const service=system.service??{minutes:0,log:[],salvaged:[]};
+  const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
+  const stats=designFor(),tires=system.tires;
+  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
+  let difficulty="trivial";
+  if(operation==="installPart") {
+    if(!target?.startsWith("stock:"))refuse("Choose a salvaged inventory entry.");
+    const stock=salvaged.find(part=>part.inventoryId===target.slice(6));
+    if(!stock)refuse("The salvaged inventory entry has changed; select it again.");
+    validateRulesContext(stock.system.rules);
+    if(stock.system.kind==="rollCage")refuse("An integral roll frame cannot be retrofitted from salvage.");
+    if(stock.system.durability.value<=0)refuse("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+    if(stock.system.kind==="tire") {
+      const tire=tires[finite(tireIndex,"Destination tire",{min:0,max:tires.length-1,integer:true})];
+      if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before fitting a tire.");
+      if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
+      if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))refuse("The salvaged tire must match the vehicle's tire specification.");
+    } else {
+      difficulty=installationProcedure(stock).difficulty;
+      if(stock.system.kind==="wheelguard"&&items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))refuse("This wheel position already has a shroud.");
+      if(stock.system.kind==="plant"&&items.some(item=>item.system.kind==="plant"))refuse("Salvage the installed power unit first.");
+      if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)refuse("The salvaged power unit does not match the design.");
+      const proposed=designFor([...items.map(plain),stock]);
+      if(!proposed.valid)refuse(proposed.errors.join(" "));
+    }
+  } else {
+    if(!target?.startsWith("tire:"))refuse("Choose a tire position.");
+    const tire=tires[finite(Number(target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true})];
+    if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before servicing a tire.");
+    if(operation==="salvageTire"&&tire.missing)refuse("This tire was already removed.");
+    if(operation==="replaceTire") {
+      if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
+      requireFunds(service,stats.tireCost,`A new matching tire requires $${stats.tireCost}.`);
+    }
+  }
+  mechanicCanAttempt(mechanic,difficulty,tools);
+}
+
+function componentChecks({action,target,items,system,mechanic,tools}) {
+  const guardTarget=target?.startsWith("guard:")?target.split(":"):null;
+  if(guardTarget&&guardTarget.length!==3)refuse("Choose a wheelguard armor layer.");
+  const facingArmor=target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);
+  const side=facingArmor?choice(target.slice(6),FACINGS,"armor facing"):null;
+  const itemId=guardTarget?guardTarget[1]:target;
+  const item=facingArmor?null:items.find(item=>(item.id??item._id)===itemId);
+  if(!armor&&!item)refuse("Choose an installed component or armor facing.");
+  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
+  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheelguard armor.");
+  if(armor&&action!=="repair")refuse("Armor supports repair only.");
+  const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
+  const resource=guardTarget?item.system[guardResource]:facingArmor?system.armor[side]:item.system.durability;
+  const fundsRecord=system.service;
+  const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(item?.id??item?._id));
+  if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
+  if(action==="reload") {
+    if(item.system.kind==="grenadeLauncher")refuse("Use the grenade launcher loading action to specify mixed grenade types and load order.");
+    if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||item.system.ammunition.max<=1)refuse("This weapon requires power or launcher replacement, not reloading.");
+    if(item.system.durability.value<=0)refuse("The weapon is destroyed.");
+    const feed=magazineFeeds(item.system).find(feed=>feed.id===(item.system.selectedMagazine??""));
+    if(!feed)refuse("The selected magazine is missing.");
+    const missing=feed.ammunition.max-feed.ammunition.value;
+    if(!missing)refuse("The selected magazine is full.");
+    const cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
+    requireFunds(fundsRecord,cost,`Reloading requires $${cost} from the vehicle's service funds.`);
+  }
+  if(action==="replaceDisposable") {
+    if(item.type!=="weapon"||!item.system.disposable)refuse("Choose a disposable launcher.");
+    if(item.system.ammunition.value)refuse("This launcher still contains its round.");
+    const cost=pending?0:finite(item.system.cost,"Replacement cost",{min:Number.EPSILON});
+    requireFunds(fundsRecord,cost,`Replacement requires $${cost} from service funds.`);
+  }
+  const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
+  const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
+  const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
+  if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
+  if(action==="repair") {
+    if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
+    const originalCost=armor?0:item.system.kind==="plant"?PLANTS[system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const armorType=guardTarget?item.system.armorType:system.design.armorType;
+    const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
+    const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
+  }
+  // resolvePortableShop repeats the portable-shop check made earlier.
+  mechanicCanAttempt(mechanic,difficulty,tools);
+}
+
+// Returns null when nothing these checks cover would refuse the selection, or
+// {reason, remedy}. `items` are the vehicle's embedded items and `system` its
+// system data. `mechanic` is the selected person (actor-like: type, system,
+// items), `destination` the selected transfer vehicle and `designFor(items?)`
+// the service's design callback. `tire` is the zero-based destination tire.
+export function serviceBlocker({user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor}) {
+  try{
+    if(!user?.isGM)refuse("The GM resolves campaign service attempts.");
+    if(active)refuse("Resolve service work between encounters.","Service resumes once the encounter ends.");
+    const action=choice(operation,SERVICE_OPERATIONS,"service operation");
+    if(action==="transferStock"){transferChecks({system,target,destination,vehicleUuid,user});return null;}
+    if(mechanic?.type!=="driver"||!conscious(mechanic.system))refuse("Choose a conscious mechanic.");
+    const mechanicItems=mechanic.items?.contents??mechanic.items??[];
+    tools=mechanicToolChoice(mechanicItems,tools);
+    portableShop(items,tools);
+    if(["installPart","salvageTire","replaceTire"].includes(action))inventoryChecks({operation:action,target,tire,items,system,mechanic,tools,designFor});
+    else componentChecks({action,target,items,system,mechanic,tools});
+    return null;
+  }catch(error){
+    if(error instanceof Refusal)return {reason:error.message,remedy:error.remedy};
+    // The leaf rules' own refusals (Error or RangeError) are the service's
+    // messages too. Anything else is a malformed record, reported on send.
+    if(error?.constructor===Error||error?.constructor===RangeError)return {reason:error.message,remedy:""};
+    throw error;
+  }
+}
