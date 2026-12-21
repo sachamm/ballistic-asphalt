@@ -217,7 +217,7 @@ test("a Region edited while the dice roll is refused without overwriting it",asy
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};return this;}};
   const armor=JSON.stringify(car.system.armor);
   try {
-    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter's position or the vehicle's speed changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter's position, or the vehicle's speed, armor or equipment changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
   } finally {globalThis.Roll=Previous;}
   assert.equal(dpOf(tree),7,"the edit is kept");assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
 });
@@ -334,4 +334,27 @@ test("a change during the first encounter save withdraws the record so a correct
   finally{game.settings.set=set;}
   assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),35);assert.deepEqual(saved.collisionContacts,[]);
   assert.match(await collide({type:"head-on",obstacleDm:"1"}),/Car, head-on with Tree:/);
+});
+
+test("the spike die joins the signed ram roll before it is floored at zero",async()=>{
+  const {car,tree,collide}=await setup({speed:10,dp:40});
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Spikes",system:{kind:"bumperSpikes",mount:"front",durability:{value:1,max:1}}}]);
+  const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6-2"){this.total=-1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try {
+    const report=await collide({type:"head-on",obstacleDm:"1"});
+    const given=Math.floor(2*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+    assert.match(report,new RegExp(`; ${given} damage given`));assert.equal(dpOf(tree),40-given,"1 - 2 + 3 = 2, not 0 + 3");
+  } finally {globalThis.Roll=Previous;}
+});
+
+for(const [label,change]of [
+  ["armor",car=>{car.system.armor.front.value=1;}],
+  ["equipment",car=>{car.items.push({id:"new",system:{kind:"bumperSpikes",mount:"front",location:"equipment",durability:{value:1,max:1}}});}]
+])test(`${label} edited during the first encounter save withdraws the collision before any effect`,async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const set=game.settings.set.bind(game.settings);let once=true;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;change(car);}return result;};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  finally{game.settings.set=set;}
+  assert.equal(dpOf(tree),40);assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts,[]);
 });

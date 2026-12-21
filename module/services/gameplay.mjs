@@ -1848,12 +1848,19 @@ async function collideFixedObstacle(actor,payload,state,user) {
   assertContactCapacity(state.collisionContacts,actor.uuid,reference);
   const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
+  // Collision-relevant vehicle state: armor and installed equipment decide the
+  // damage preparation and the ramplate/spike rules used below.
+  const damageInputs=()=>JSON.stringify([actor.system.armor,actor.items.contents.map(item=>[item.id,item.system.kind,item.system.mount,item.system.location,item.system.durability?.value])]);
+  const initialInputs=damageInputs();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
   const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
   const initial=fixedObstacleCollision(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   const spikes=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
-  const result=fixedObstacleCollision({...input,damageRoll:damage.total,spike:spikes?.total??0});
+  // The spike die joins the signed ram roll; the combined total is then floored at zero.
+  const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
+  const combined=Math.max(0,signedRoll+(spikes?.total??0));
+  const result=fixedObstacleCollision({...input,damageRoll:combined,spike:0});
   const impact=`impact ${rollReport(formula,damage)}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}`;
   const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
   let prepared;
@@ -1873,7 +1880,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
   // Region shape) and the vehicle keep the speed the result was worked out from.
   const unchanged=()=>{
     try {
-      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||scene.tokens.get(source.id)!==source||source.actor?.uuid!==actor.uuid||actor.system.speed!==initialSpeed)return false;
+      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||scene.tokens.get(source.id)!==source||source.actor?.uuid!==actor.uuid||actor.system.speed!==initialSpeed||damageInputs()!==initialInputs)return false;
       // The facing and heading were taken from this exact saved pose.
       const pose=tokenPose(source).pose;
       if(pose.x!==shape.pose.x||pose.y!==shape.pose.y||pose.rotation!==shape.pose.rotation)return false;
@@ -1883,7 +1890,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
       return same&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
     } catch {return false;}
   };
-  const conflict=`${obstacle.name}, the counter's position or the vehicle's speed changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
+  const conflict=`${obstacle.name}, the counter's position, or the vehicle's speed, armor or equipment changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
   if(!unchanged())throw new Error(conflict);
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
