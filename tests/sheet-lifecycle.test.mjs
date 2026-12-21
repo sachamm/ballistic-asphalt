@@ -1277,6 +1277,41 @@ test("the rendered obstacle controls send the selected obstacle and each correct
   assert.doesNotMatch(player,/data-entry-id/);
 });
 
+test("two obstacles with one name get distinct labels, matching aria-labels, and their own entry ids",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const at=(x,y)=>({x,y});
+  const choices=[{id:"r1",name:"Crate",scene:"Yard",square:at(1,1)},{id:"r2",name:"Crate",scene:"Yard",square:at(4,2)}];
+  const corrections=[{entryId:"s.r1.aaaaaa1",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"aaaaaa"},{entryId:"s.r1.bbbbbb2",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"bbbbbb"},{entryId:"s.r2.cccccc3",name:"Crate",mode:"adopt",scene:"",square:null,record:"cccccc"}];
+  const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices,corrections,gm:true}));
+  assert.deepEqual([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map(match=>[match[1],match[2]]),[["r1","Crate (Yard, square 1, 1)"],["r2","Crate (Yard, square 4, 2)"]]);
+  const buttons=[...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].filter(([,attributes])=>/data-entry-id/.test(attributes)).map(([,attributes,text])=>({entryId:attributes.match(/data-entry-id="([^"]*)"/)[1],action:attributes.match(/data-action="(\w+)"/)[1],aria:attributes.match(/aria-label="([^"]*)"/)?.[1],text}));
+  assert.deepEqual(buttons.map(button=>button.text),["Cancel interrupted pick-up of Crate (Yard, square 1, 1, record aaaaaa)","Cancel interrupted pick-up of Crate (Yard, square 1, 1, record bbbbbb)","Give orphaned Crate (record cccccc) to this character"]);
+  for(const button of buttons)assert.equal(button.aria,button.text);
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:person});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload.entryId]);
+  for(const button of buttons)BallisticActorSheet.DEFAULT_OPTIONS.actions[button.action].call(sheet,null,{dataset:{entryId:button.entryId}});
+  assert.deepEqual(sent,[["cancelObstaclePickUp","s.r1.aaaaaa1"],["cancelObstaclePickUp","s.r1.bbbbbb2"],["adoptCarriedObstacle","s.r2.cccccc3"]]);
+  // Unique names stay plain.
+  const plain=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[choices[0],{id:"r3",name:"Drum",scene:"Yard",square:at(2,2)}],gm:false}));
+  assert.match(plain,/<option value="r1">Crate<\/option><option value="r3">Drum<\/option>/);
+});
+
+test("a refreshed sheet keeps the chosen obstacle while it is still offered",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion"},type:"select-one",tagName:"SELECT",options:options.map(value=>({value})),value:options[0],matches:()=>false});return input;};
+  const sheet=new BallisticActorSheet();let input=select(["r1","r2"]);
+  sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:()=>null};
+  await sheet._onRender({},{});
+  input.value="r2";input.dispatchEvent(new Event("input"));
+  // A refresh renders a new select with the first option chosen.
+  input=select(["r1","r2","r3"]);await sheet._onRender({},{});assert.equal(input.value,"r2");
+  // Once it is no longer offered, the refreshed choice stands.
+  input=select(["r1","r3"]);await sheet._onRender({},{});assert.equal(input.value,"r1");
+  input=select(["r1","r2"]);await sheet._onRender({},{});assert.equal(input.value,"r2","the draft returns when it is offered again");
+});
+
 test("a seated character's sheet names its vehicle's selected or only counter",()=>{
   const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
   const car=(uuid,counters,system={})=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}],...system},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};

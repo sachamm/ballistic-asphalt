@@ -8,6 +8,18 @@ import {NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 export const NO_OBSTACLE_TOKEN="Select this character's owned scene token first.";
 export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
 
+// Each item's visible label: its name, or, when another item in the list has
+// the same name, the name with its scene, grid square and (for the GM's stored
+// copies) a short record id, so the GM never picks the wrong one.
+export function labelled(items) {
+  const count=new Map();for(const item of items)count.set(item.name,(count.get(item.name)??0)+1);
+  return items.map(item=>{
+    if(count.get(item.name)<2)return {...item,label:item.name};
+    const where=[item.scene,item.square?`square ${item.square.x}, ${item.square.y}`:"",item.record?`record ${item.record}`:""].filter(Boolean).join(", ");
+    return {...item,label:where?`${item.name} (${where})`:item.name};
+  });
+}
+
 // View-only context for the Movable obstacles controls. `choices` lists the
 // movable obstacles within reach of the character's counter ([] when none),
 // or is null when the character has no counter. `entry` is the GM's stored
@@ -21,7 +33,8 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
   const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
   // GM corrections by stored entry id: cancel an interrupted pick-up (the
   // obstacle stays in place) or take over an orphaned carried obstacle.
-  const fixes=gm?corrections:[];
+  const fixes=labelled(gm?corrections:[]);
+  choices=choices&&labelled(choices);
   const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt"),reconcilable:fixes.filter(fix=>fix.mode==="reconcile")}),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
@@ -30,7 +43,7 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
 }
 function resumeContext({sheetId,person,state,choices,resume}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
-  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,resumeName:resume.name,
+  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([resume]),resuming:true,resumeName:resume.name,
     pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }

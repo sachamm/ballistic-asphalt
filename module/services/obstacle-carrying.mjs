@@ -3,7 +3,7 @@
 // sanitised copy in a GM-only setting, records it on the carrier and removes
 // the Region; a put-down recreates it on the carrier's square. Every write is
 // read back, and a failure undoes only what persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleHandlingRefusal,obstacleSquare,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -244,6 +244,19 @@ export function obstacleCorrections(actor,scene) {
     else if(mirrored!==entry.id&&!orphanHolds(entry,"repair",actor,scene))offer("adopt");
   }
   return list;
+}
+// Where each offered obstacle is, for the sheet to tell same-named ones apart:
+// a pick-up choice's scene and grid square, and a correction's source scene,
+// the square it was picked up from and a short record id.
+export function locatedChoices(choices,scene) {
+  return choices.map(choice=>({...choice,scene:scene?.name??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
+}
+export function locatedCorrections(corrections) {
+  const store=carriedStore();
+  return corrections.map(fix=>{
+    const entry=store[fix.entryId],source=sceneById(entry?.from?.scene);
+    return {...fix,scene:source?.name??"",square:obstacleSquare(entry?.region?.shapes,source?.grid?.size),record:String(fix.entryId).split(".").pop().slice(0,6)};
+  });
 }
 // The one statement of what each GM correction of the stored copy `entry`
 // relies on, or why it no longer holds. Every correction checks it before

@@ -332,9 +332,13 @@ export function registerGameplay() {
   };
   // A Region changes what is in reach on its scene, and the state of a stored
   // copy picked up from it or placed from it.
-  const regionChanged=region=>{
-    const marker=region?.toObject?.(true)?.flags?.[ID]?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+  // Other terrain changes nothing the controls show: a Region that isn't an
+  // obstacle, whose edit doesn't touch this system's flags, and that no stored
+  // copy was picked up from or placed as, refreshes no sheet.
+  const regionChanged=(region,changes)=>{
+    const flags=region?.toObject?.(true)?.flags?.[ID],marker=flags?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
     const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
+    if(flags?.terrain?.kind!=="obstacle"&&changes?.flags?.[ID]===undefined&&!records.length)return;
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records)]);
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
@@ -352,7 +356,7 @@ export function registerGameplay() {
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
-  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document);});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document,change==="update"?rest[0]:undefined);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;

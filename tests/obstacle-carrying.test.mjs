@@ -572,7 +572,7 @@ test("the GM sees and can take over orphaned reservations from the sheet, or can
   const status=carriedStatus(copy,{gm:true});
   const entryId=Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles"))[0];
   const view=gm=>obstacleCarryContext({sheetId:"s",person:copy,state:{active:false},choices:obstacleChoices(foot,{gm}),...status,corrections:obstacleCorrections(copy,scene),gm}).obstacleCarry;
-  assert.deepEqual(view(true).cancellable,[{entryId,name:"Crate",mode:"cancel"}]);assert.deepEqual(view(false).cancellable,[]);
+  assert.deepEqual(view(true).cancellable,[{entryId,name:"Crate",mode:"cancel",label:"Crate"}]);assert.deepEqual(view(false).cancellable,[]);
   assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="cancelObstaclePickUp"/);
   // The Region gains behaviors and becomes immovable: it can't be picked up,
   // but the GM can still cancel the reservation, leaving it as it is.
@@ -967,7 +967,7 @@ test("the template uses no numeric path segments, and a seated character's sheet
   const fix={entryId:"x",name:"Crate",mode:"cancel"};
   const view=(gm,corrections)=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[],corrections,gm}).obstacleCarry;
   assert.equal(view(false,[]),null,"nothing to show a seated player");
-  assert.deepEqual(view(true,[fix]).cancellable,[fix],"the GM still sees the correction");
+  assert.deepEqual(view(true,[fix]).cancellable,[{...fix,label:fix.name}],"the GM still sees the correction");
   assert.equal(view(true,[fix]).pickUpUnavailable,"Leave the vehicle before handling an obstacle.");
 });
 
@@ -2185,4 +2185,32 @@ test("recovering an orphan clears a recreated carrier's copied pending action, a
     }finally{p.update=update;}
     resetGameplay();
   }
+});
+
+test("same-named obstacles carry their scene, grid square and short record id for the sheet",async()=>{
+  const {locatedChoices,locatedCorrections}=await import("../module/services/obstacle-carrying.mjs");
+  const {labelled}=await import("../module/sheets/obstacle-availability.mjs");
+  scene.name="Yard";canvas.scene=scene;
+  const first=crate(),second=region("Crate",{kind:"obstacle"},rect(230,310,50,50)),drum=region("Drum",{kind:"obstacle"});
+  const choices=labelled(locatedChoices([first,second,drum].map(({id,name})=>({id,name})),scene));
+  assert.deepEqual(choices.map(choice=>choice.label),["Crate (Yard, square 1, 1)","Crate (Yard, square 2, 3)","Drum"]);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{
+    "scene.r1.abcdef12":{id:"scene.r1.abcdef12",name:"Crate",carrier:"Actor.gone",region:first.toObject(true),from:{scene:"scene",region:"r1"}},
+    "scene.r1.123456zz":{id:"scene.r1.123456zz",name:"Crate",carrier:"Actor.gone",region:first.toObject(true),from:{scene:"lost",region:"r1"}}});
+  const fixes=labelled(locatedCorrections([{entryId:"scene.r1.abcdef12",name:"Crate",mode:"cancel"},{entryId:"scene.r1.123456zz",name:"Crate",mode:"adopt"}]));
+  // A copy whose scene is gone keeps only its record id.
+  assert.deepEqual(fixes.map(fix=>fix.label),["Crate (Yard, square 1, 1, record abcdef)","Crate (record 123456)"]);
+});
+
+test("an edit to a Region that isn't an obstacle and isn't stored refreshes no sheet",()=>{
+  const {p}=walker();
+  const {fire}=sheetRefresh(p);
+  const road=region("Road",{kind:"debris"});road.parent=scene;
+  assert.deepEqual(fire("updateRegion",road,{name:"Lane"},{}),[]);
+  assert.deepEqual(fire("createRegion",road,{}),[]);
+  // Changing this system's flags may turn it into, or out of, an obstacle.
+  assert.deepEqual(fire("updateRegion",road,{flags:{"ballistic-asphalt":{terrain:{kind:"debris"}}}},{}),["Carrier"]);
+  const obstacle=crate();obstacle.parent=scene;
+  assert.deepEqual(fire("updateRegion",obstacle,{name:"Box"},{}),["Carrier"]);
+  assert.deepEqual(fire("deleteRegion",obstacle,{}),["Carrier"]);
 });
