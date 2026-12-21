@@ -60,6 +60,16 @@ test("the GM rolls a contest between two characters, each with their own skill, 
     "Quick contest of skills: Ace, Local knowledge: 2d6 7, additional modifier 0, total 7; Bolt, Persuasion: 2d6 12, additional modifier 2, total 8. Bolt wins (higher score).");
 });
 
+test("each side's own Paramedic equipment counts, and a winner's name is reported as written",async()=>{
+  const a=person("ace"),b=person("Bolt",{campaign:{general:0,months:0,skillPoints:[],skills:[{key:"paramedic",level:0}],log:[]}});
+  await command("setupPersonal",b,{preset:"portableMedikit"});
+  rolls(6,9);
+  assert.equal(await command("skillContest",b,{kind:"ordinary",skill:"paramedic",opponent:a.id,opponentSkill:"paramedic"}),
+    "Contest of skills: Bolt, Paramedic: 2d6 6, additional modifier 0, equipment +1, total 7, success; ace, Paramedic: 2d6 9, additional modifier 0, total 5, failure. Bolt wins (only success).");
+  rolls(2,12);
+  assert.match(await command("skillContest",b,{kind:"quick",skill:"paramedic",opponent:a.id,opponentSkill:"paramedic"}),/\. ace wins \(higher score\)\.$/);
+});
+
 test("only the GM calls a contest, against another conscious character, and every refusal comes before any roll",async()=>{
   const a=person("Ace"),b=person("Bolt"),payload={kind:"ordinary",skill:"running",opponent:b.id,opponentSkill:"running"};
   const queue=rolls();
@@ -69,6 +79,10 @@ test("only the GM calls a contest, against another conscious character, and ever
   await assert.rejects(command("skillContest",a,{...payload,kind:"best"}),/contest kind/);
   await assert.rejects(command("skillContest",a,{...payload,opponentSkill:"juggling"}),/skill/);
   await assert.rejects(command("skillContest",a,{...payload,opponentModifier:"x"}),/Skill modifier/);
+  await assert.rejects(command("skillContest",a,{...payload,modifier:0.5}),/Skill modifier/);
+  a.system.boarding={encounter:"e"};
+  await assert.rejects(command("skillContest",a,payload),/^Error: Ace: Finish the pending door or boarding action first./);
+  a.system.boarding={};
   b.system.health.value=1;
   await assert.rejects(command("skillContest",a,payload),/^Error: Bolt: An unconscious character cannot attempt this check\./);
   b.system.health.value=3;b.system.personalEffects={stunned:4};

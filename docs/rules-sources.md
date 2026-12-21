@@ -3409,7 +3409,7 @@ roll each with modifiers, and the higher score wins; a tie is inconclusive.
 `CONTEST_KINDS` and `skillContest` in `module/rules/characters.mjs` decide
 the result from both sides' rolls on the existing `skillCheck` rule. The
 GM-only `skillContest` command rolls 2d6 for this character and for another
-conscious world character. Each side has its own skill and free modifier, plus
+conscious world character. Each side has its own skill and whole-number modifier, plus
 its own wounded −2, untrained −4 and Paramedic equipment bonus, and passes the
 same readiness checks as a single skill check. Nothing is saved: the report
 names the winner, or says the contest was inconclusive and may go on. The GM

@@ -53,15 +53,15 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     const opponent=game.actors.get(payload.opponent);
     if(opponent?.type!=="driver")throw new Error("Choose the opposing character.");
     if(opponent.id===actor.id)throw new Error("A character cannot contest against themselves.");
-    const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:choice(key,Object.keys(SKILLS),"skill"),modifier:finite(value??0,"Skill modifier")}));
+    const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:choice(key,Object.keys(SKILLS),"skill"),modifier:finite(value??0,"Skill modifier",{integer:true})}));
     // Name the side that can't take part, since either may be refused.
     for(const side of sides)try{checkReady(side.person,side.skill,state);}catch(error){throw new Error(`${side.person.name}: ${error.message}`);}
     const terms=sides.map(side=>checkTerms(side.person,side.skill)),dice=[];
     for(let i=0;i<2;i++)dice.push((await roll("2d6")).total);
     const contest=skillContest({kind,sides:sides.map((side,i)=>({dice:dice[i],level:terms[i].level,modifier:side.modifier+terms[i].adjustment}))});
     const lines=sides.map((side,i)=>`${side.person.name}, ${SKILLS[side.skill]}: ${checkText(contest.results[i],side.modifier,terms[i].equipmentBonus)}${kind==="ordinary"?`, ${contest.results[i].success?"success":"failure"}`:""}`);
-    const outcome=contest.winner===null?`inconclusive (${contest.reason}); the GM may continue the contest`:`${sides[contest.winner].person.name} wins (${contest.reason})`;
-    return `${CONTEST_KINDS[kind]}: ${lines.join("; ")}. ${outcome[0].toUpperCase()}${outcome.slice(1)}.`;
+    const outcome=contest.winner===null?`Inconclusive (${contest.reason}); the GM may continue the contest`:`${sides[contest.winner].person.name} wins (${contest.reason})`;
+    return `${CONTEST_KINDS[kind]}: ${lines.join("; ")}. ${outcome}.`;
   }
   if(state.active)throw new Error("Resolve campaign advancement between encounters.");
   if(action==="startingSkills") {
