@@ -247,3 +247,96 @@ test("a firing-action write saved before it threw still sets the mines off",asyn
   assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
   assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").length,1);
 });
+
+test("a vehicle over the mine does not shield pedestrians from a remote burst",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  // The walker is beside the mine, past the car standing over it.
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,60,500,0);saved.participants.push(walker.uuid);
+  nextTurn();
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.match(report,/Victim car: underbody/);assert.match(report,/Walker: burst 1d6/);
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===walker.uuid&&hit.personalBurst));
+});
+
+test("a remote mine's tire damage is not stopped by a wheelguard",async()=>{
+  // The guard is installed before the encounter starts.
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});
+  const {p,a,drawing}=await laid();
+  if(!saved.participants.includes(b.uuid))saved.participants.push(b.uuid);
+  nextTurn();
+  await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  const armor=guard.system.guardArmor.value;
+  await command("next");
+  assert.equal(b.system.tires[0].value,6);assert.equal(guard.system.guardArmor.value,armor);
+  assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid).length,0);
+});
+
+test("a contact detonation whose encounter save fails applies no damage and leaves the field live",async()=>{
+  const {t,drawing}=await laid("dualMine");
+  t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
+  const tires=b.system.tires.map(tire=>tire.value),underbody=b.system.armor.underbody.value;
+  const write=game.settings.set;let armed=true;
+  game.settings.set=async(...args)=>{if(armed&&args[2]?.detonatedMines?.length){armed=false;throw new Error("settings unavailable");}return write(...args);};
+  try{await assert.rejects(command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1}),/mine detonation could not be recorded \(settings unavailable\); no mine damage was applied and the field stays live/);}
+  finally{game.settings.set=write;}
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),tires);assert.equal(b.system.armor.underbody.value,underbody);
+  assert.equal(scene.drawings.length,1);assert.equal(saved.detonatedMines,undefined);
+  assert.ok(drawing);
+});
+
+// A remote layer fired in turn 1, with each write of the deployment failing in turn.
+async function layer() {
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"remoteMine"});const item=a.items.find(entry=>entry.system.mineTrigger==="remote");
+  await command("start");
+  const fire=()=>command("attack",a,{tokenUuid:t.uuid,itemId:item.id,person:p.id});
+  return {p,a,item,fire,ammo:item.system.ammunition.value};
+}
+const nothingLeft=({p,item,ammo})=>{assert.equal(scene.drawings.length,0);assert.deepEqual(saved.remoteMines??[],[]);assert.equal(item.system.ammunition.value,ammo);assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);};
+
+test("a field whose counter is not created is reported and nothing is spent",async()=>{
+  const run=await layer();
+  const create=scene.createEmbeddedDocuments;scene.createEmbeddedDocuments=async()=>[];
+  try{await assert.rejects(run.fire(),/counter was not placed; nothing was spent/);}finally{scene.createEmbeddedDocuments=create;}
+  nothingLeft(run);
+});
+
+test("a remote field whose registration is not saved is withdrawn and nothing is spent",async()=>{
+  const run=await layer();
+  const write=game.settings.set;let armed=true;
+  game.settings.set=async(...args)=>{if(armed&&args[2]?.remoteMines?.length){armed=false;throw new Error("settings unavailable");}return write(...args);};
+  try{await assert.rejects(run.fire(),/remote-control record was not saved \(settings unavailable\); the field was withdrawn and nothing was spent/);}finally{game.settings.set=write;}
+  nothingLeft(run);
+});
+
+test("a remote field whose ammunition charge fails is withdrawn and unregistered",async()=>{
+  const run=await layer();
+  const update=run.item.update.bind(run.item);let armed=true;
+  run.item.update=async(...args)=>{if(armed){armed=false;throw new Error("item locked");}return update(...args);};
+  try{await assert.rejects(run.fire(),/ammunition was not charged \(item locked\); the field was withdrawn and nothing was spent/);}finally{run.item.update=update;}
+  nothingLeft(run);
+});
+
+test("a remote field whose firing action is not recorded is withdrawn and its ammunition refunded",async()=>{
+  const run=await layer();
+  const update=run.p.update.bind(run.p);let armed=true;
+  run.p.update=async(...args)=>{if(armed&&"system.lastFired" in (args[0]??{})){armed=false;return undefined;}return update(...args);};
+  try{await assert.rejects(run.fire(),/firing action was not recorded; the field was withdrawn and nothing was spent/);}finally{run.p.update=update;}
+  nothingLeft(run);
+  // A retry then lays the field once.
+  await run.fire();
+  assert.equal(scene.drawings.length,1);assert.equal(saved.remoteMines.length,1);assert.equal(run.item.system.ammunition.value,run.ammo-1);
+});
+
+test("the sheet leaves out a field whose drawing no longer matches its recorded deployment",async()=>{
+  const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
+  const {a,drawing}=await laid();
+  assert.equal(remoteMineFields(a,saved).length,1);
+  drawing.flags["ballistic-asphalt"].hazard.kind="improvedMine";
+  assert.deepEqual(remoteMineFields(a,saved),[]);
+});

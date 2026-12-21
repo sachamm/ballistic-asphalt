@@ -90,3 +90,10 @@ export function cloudDistance(start,end,polygons) {
 export function mineFieldKey(scene,drawing) {
   return drawing?.uuid??`Scene.${scene?.id}.Drawing.${drawing?.id}`;
 }
+
+// Whether a recorded remote-mine deployment is the given field: same field
+// key, laying vehicle, mine kind and trigger. Used by the detonation command
+// and the sheet's field list alike.
+export function matchesRemoteDeployment(entry,{key,layer,kind,trigger}) {
+  return Boolean(entry)&&entry.key===key&&entry.layer===layer&&entry.kind===kind&&entry.trigger===trigger;
+}

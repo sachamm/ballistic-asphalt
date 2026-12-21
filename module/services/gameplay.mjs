@@ -14,7 +14,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment } from "../rules/hazards.mjs";
 import {performService} from "./maintenance.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {configureMagazines} from "./ammunition.mjs";
@@ -515,6 +515,19 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
+  // A detonating mine is recorded as gone off, with its pedestrian burst hits,
+  // in one encounter save before any damage: if that save fails nothing is
+  // applied and the field stays live, and once it lands the field can never
+  // go off again (by contact or remote control) even if its counter remains.
+  let mineBurst=null;
+  if(detonation) {
+    mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
+    const key=mineFieldKey(token.parent,zone.drawing);
+    state.pending.push(...mineBurst.hits);
+    state.detonatedMines=[...(state.detonatedMines??[]),key];
+    try{await saveEncounter(state);}
+    catch(error){if(!(readEncounter().detonatedMines??[]).includes(key))throw new Error(`${actor.name}: the mine detonation could not be recorded (${error.message}); no mine damage was applied and the field stays live. The GM reviews it.`);}
+  }
   if(effect.tireDamage!=="0") {
     if(mine&&effect.consumed) {
       const damaged=new Set();
@@ -533,13 +546,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    if(mine) {
-      const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
-      if(mineBurst.hits.length){state.pending.push(...mineBurst.hits);await saveEncounter(state);summaries.push(...mineBurst.reports);}
-    }
-    // A dual field gone off by contact is recorded first, so the remote
-    // control cannot set it off again if removing its counter fails.
-    if(mine&&zone.data.trigger==="dual"){state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];await saveEncounter(state);}
+    if(mineBurst)summaries.push(...mineBurst.reports);
     await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");field.consumed=true;return summaries;
   }
   contacts[actor.uuid]={kind:zone.data.kind,stamp};
@@ -793,7 +800,8 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     }
     intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events});
   } else {
-    intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key);
+    // Wheelguards do not stop mines (see docs/rules-sources.md), so a mine hit skips interception.
+    intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key);
     const before=tires[tireIndex].value;
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
@@ -1490,7 +1498,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const beforeEffect=target=>{if(!started){readmit();if(target)assertSupportedRecord(target);started=true;}};
     const results=[];
     for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect}));
-    await gunner.update({"system.lastFired":turnKey(state)});
+    // A dropped weapon in the volley has already charged (and confirmed) the action.
+    if(gunner.system.lastFired!==turnKey(state))await gunner.update({"system.lastFired":turnKey(state)});
     return results.join(" ");
   }
   throw new Error(`Unknown action: ${action}`);
@@ -2372,8 +2381,7 @@ async function detonateMines(actor,payload,state,user) {
   const key=mineFieldKey(scene,zone.drawing);
   // The drawing's flags alone are not trusted: the field must match the
   // deployment the layer recorded in this encounter.
-  const deployed=(state.remoteMines??[]).find(entry=>entry.key===key);
-  if(!deployed||deployed.layer!==actor.uuid||deployed.kind!==zone.data.kind||deployed.trigger!==zone.data.trigger)throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
+  if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if((state.detonatedMines??[]).includes(key))throw new Error("These mines have already gone off.");
   // Roll everything before the firing action is spent, so a failed roll leaves
   // it available; the hits resolve at phase end. Each vehicle is hit once,
@@ -2404,7 +2412,8 @@ async function detonateMines(actor,payload,state,user) {
       if(damage.total>0)hits.push({actorUuid:other.uuid,side:"underbody",amount:damage.total,dice:damage.dice,travelHeading,mine:true});
     }
   }
-  const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state);
+  // As for contact detonation, a vehicle over the mine does not shield the burst.
+  const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true});
   summaries.push(...burst.reports);
   // Spend the firing action (confirmed by read-back), then one encounter save
   // queues the hits and records the field as gone off, so it can never go off
@@ -2447,18 +2456,45 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   if(validateOnly)return;
   beforeEffect?.();
   const placed=await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}]);
-  // A remote or dual field is registered in the encounter: only a registered
-  // field can be set off by remote control (p. 32).
-  const remote=remoteMineRecord(actor,weapon);let remoteNote="";
+  // Three steps, each confirmed by read-back, and later failures roll back the
+  // earlier ones: the counter is placed; a remote or dual field is registered
+  // in the encounter (only a registered field can be set off by remote
+  // control, p. 32); then the ammunition and firing action are charged.
+  const drawing=placed?.[0],scene=token.parent;
+  if(!drawing?.id||!scene.drawings?.get?.(drawing.id))throw new Error("The field's counter was not placed; nothing was spent.");
+  const remote=remoteMineRecord(actor,weapon),key=mineFieldKey(scene,drawing),entry={key,layer:actor.uuid,kind,trigger:remote.trigger};
+  const registered=()=>(readEncounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,{key,layer:actor.uuid,kind,trigger:remote.trigger}));
+  let isRegistered=false,weaponCharged=false;
+  const weaponPatch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)};
+  const valueAt=(document,path)=>path.split(".").reduce((value,part)=>value?.[part],document);
+  const weaponPrior=Object.fromEntries(Object.keys(weaponPatch).map(path=>[path,structuredClone(valueAt(weapon,path)??null)]));
+  const weaponSaved=patch=>Object.entries(patch).every(([path,value])=>JSON.stringify(valueAt(weapon,path)??null)===JSON.stringify(value));
+  const withdraw=async reason=>{
+    const left=[];
+    if(weaponCharged){const back=await confirmedWrite(()=>weapon.update(weaponPrior),()=>weaponSaved(weaponPrior));if(!back.saved)left.push("its ammunition charge could not be refunded");}
+    if(isRegistered) {
+      state.remoteMines=(state.remoteMines??[]).filter(saved=>saved.key!==key);
+      const back=await confirmedWrite(()=>saveEncounter(state),()=>!(readEncounter().remoteMines??[]).some(saved=>saved.key===key));
+      if(!back.saved)left.push("its remote-control record could not be removed");
+    }
+    const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!scene.drawings?.get?.(drawing.id));
+    if(!removed.saved)left.push("its counter could not be removed");
+    return new Error(`${reason}; the field was withdrawn${left.length?`, but ${left.join(" and ")}, so the GM reviews it`:" and nothing was spent"}.`);
+  };
   if(remote.trigger) {
-    const drawing=placed?.[0];
-    try {
-      if(!drawing?.id)throw new Error("the mine counter was not created");
-      state.remoteMines=[...(state.remoteMines??[]),{key:mineFieldKey(token.parent,drawing),layer:actor.uuid,kind,trigger:remote.trigger}];
-      await saveEncounter(state);
-    } catch(error){console.warn("ballistic-asphalt | remote mine deployment not recorded",error);remoteNote=`; its remote control was not recorded (${error.message}), so it cannot be set off remotely`;}
+    state.remoteMines=[...(state.remoteMines??[]),entry];
+    const result=await confirmedWrite(()=>saveEncounter(state),registered);
+    if(!result.saved)throw await withdraw(`The remote-control record was not saved${result.error?` (${result.error.message})`:""}`);
+    isRegistered=true;
   }
-  await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
-  if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  return `${actor.name}: placed ${roadNames[kind]} field; ammunition ${weapon.system.ammunition.value}${remoteNote}.`;
+  const charge=await confirmedWrite(()=>weapon.update(weaponPatch),()=>weaponSaved(weaponPatch));
+  if(!charge.saved)throw await withdraw(`The ammunition was not charged${charge.error?` (${charge.error.message})`:""}`);
+  weaponCharged=true;
+  // The crew member's firing action is charged here even in a volley (whose
+  // closing write is then skipped), so a deployment never stands uncharged.
+  if(gunner&&!weapon.system.automatic&&gunner.system.lastFired!==turnKey(state)) {
+    const fired=await confirmedWrite(()=>gunner.update({"system.lastFired":turnKey(state)}),()=>gunner.system.lastFired===turnKey(state));
+    if(!fired.saved)throw await withdraw(`The firing action was not recorded${fired.error?` (${fired.error.message})`:""}`);
+  }
+  return `${actor.name}: placed ${roadNames[kind]} field; ammunition ${weapon.system.ammunition.value}.`;
 }

@@ -3163,11 +3163,18 @@ mines off takes the underbody damage, and the counter is removed.
   one records its trigger and the laying vehicle, and the encounter records
   the deployment (field UUID, layer, kind and trigger). Only a field whose
   drawing matches a recorded deployment can be set off by remote control, so
-  hazard flags on a hand-made drawing are not enough.
+  hazard flags on a hand-made drawing are not enough. Laying runs three
+  steps, each confirmed by read-back: the counter is placed, a remote or dual
+  field is registered, then the ammunition and the crew member's firing action
+  are charged. If a later step fails, the earlier ones are rolled back (the
+  counter removed, the registration and any ammunition charge undone) and
+  nothing is spent.
 - **Contact.** Remote-only fields are never set off by crossing them. Dual
-  fields keep the ordinary p. 32 crossing check. A dual field set off by
-  contact is recorded as gone off before its counter is removed, so the
-  remote control cannot set it off again.
+  fields keep the ordinary p. 32 crossing check. A mine set off by contact is
+  recorded as gone off, together with its pedestrian burst hits, in one
+  encounter save before any damage. If that save fails, nothing is applied and
+  the field stays live; once it lands, the field cannot go off again by
+  contact or remote control, even if its counter cannot be removed.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets a
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
@@ -3180,8 +3187,9 @@ mines off takes the underbody damage, and the counter is removed.
   their counter cannot then be removed; the report then asks the GM to remove
   it. Each vehicle is hit once however many of its tokens are in the blast, and
   its hits carry the heading of the first of its tokens (in scene order) that
-  the blast reaches. Pedestrians within the burst radius take the ordinary mine
-  burst. The sheet lists each live field by kind, trigger, turn laid, position
+  the blast reaches. As for contact mines, wheelguards do not intercept the
+  tire damage. Pedestrians within the burst radius take the ordinary mine
+  burst, and a vehicle over the mine does not shield them. The sheet lists each live field by kind, trigger, turn laid, position
   and counter id.
 
 Interpretations for confirmation:
