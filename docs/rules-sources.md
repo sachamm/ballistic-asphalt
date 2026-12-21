@@ -2202,6 +2202,46 @@ and mechanism groups remain unsupported here, not source-forbidden. The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
+## Design-time link validation
+
+Classic (2014), pp. 33, 54, 57 and 58 (original PDF in the external library).
+`module/rules/link-validation.mjs` checks a saved link against its current
+members before an encounter. It reuses the fire-time weapon checks rather than
+adding new outcomes. Page 33 lets the firer choose which direct-fire type a link
+aims, so each distinct type is checked as a candidate. An ordinary link stays
+usable while at least one candidate passes. Candidates that fail are shown on
+the record sheet. These include identical weapons in different locations, which
+need the p. 58 smart link. A link with no passing candidate shows its reason and
+no fire control. All-dropped links have no aimed candidate (p. 33). The p. 54
+trike common-front-arc case is noted on the sheet because it depends on where
+the target is.
+
+Saving a link's members also checks every link that contains it, directly or
+through nesting. Before this, reconfiguring a nested link could leave a parent
+link that only failed when fired. A save is refused if a containing link that
+fired as saved before would no longer do so. This includes the case where only
+the parent's saved aimed weapon stops passing or stops being a member. The
+parent is never rewritten; the message asks for that link to be reconfigured
+first. Containing links that already failed are left for their own
+reconfiguration. When a save names no aimed weapon, the saved choice is kept
+while it still passes; otherwise the first passing type is stored. This is
+application integrity policy, not a source rule.
+
+Page 57 lets one link activate any equipment, including weapons together with
+other equipment. This system cannot yet activate a link that mixes weapons with
+raise/lower mechanisms in one firing action. Such graphs are classified and
+refused with one explicit reason at configuration, on the record sheet, at fire
+time and in the deployment service. This is an application limit, not a source
+prohibition. The p. 58 smart-link treatment of mechanisms is still awaiting a
+decision and is unchanged.
+
+Classic does not define a link that moves some members up and others down at the
+same time. A link activates its equipment with one firing action, and p. 58 gives
+each concealed turret or retractable guard a single raise or lower operation. The
+application therefore keeps one requested direction for every member of a
+deployment link. It does not implement per-member opposite directions, and it
+uses individual controls or separate links instead.
+
 ## Tripod weapons and gunshields
 
 Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod

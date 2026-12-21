@@ -7,6 +7,12 @@
   (3 or more), which removes the darkness penalty for every attack on it this
   turn. A blinding attempt (6 or more, not through smoke) also gives the target
   vehicle's occupants −10 to fire. Vehicle weapons can target a light at −3.
+- Fix relative target speed for side-by-side vehicles: headings are compared the
+  short way round, so 0° and 10° no longer count as moving toward each other.
+- During an encounter, explain beside a vehicle weapon's Fire weapon or Start
+  auto button why the command would be refused and what would make it legal,
+  and link that sentence to the button for screen readers. Cap system windows
+  at the viewport height and scroll their content instead of clipping it.
 - Add body blades for cars and trikes, priced as three plastic armor points of
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation

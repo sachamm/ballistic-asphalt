@@ -4,6 +4,9 @@ import {wheelguardPair} from "./wheelguards.mjs";
 import {finite} from "./validation.mjs";
 
 const identity=item=>item.id??item._id;
+// Classic p. 57 lets one link activate any equipment. This system has no combined
+// fire-and-deploy activation, so it refuses such graphs explicitly.
+export const MIXED_LINK_MESSAGE="This link mixes weapons with deployment mechanisms. Classic allows that, but this system cannot yet activate a mixed link; use separate links.";
 export const deploymentMechanism=item=>item.type==="component"&&(item.system.kind==="guardActuator"||(item.system.kind==="turret"&&item.system.popUp===true));
 
 // Classify a selected graph without relaxing existing weapon aiming rules.
@@ -29,7 +32,7 @@ export function inspectEquipmentLink(items,rootId,options={}) {
  };
  visit(rootId);
  if(!mechanisms.length)return options.validateWeapons===false?{mode:"weapons",weapons}:{mode:"weapons",...linkedWeapons(items,rootId,options)};
- if(weapons.length)throw new Error("Mixed weapons and deployment mechanisms are not supported by this workflow.");
+ if(weapons.length){if(options.allowMixed)return {mode:"mixed",links,weapons,mechanisms};throw new Error(MIXED_LINK_MESSAGE);}
  if(links.some(item=>item.system.kind!=="weaponLink"))throw new Error("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
  if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw new Error("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
  return {mode:"deployment",links,mechanisms};

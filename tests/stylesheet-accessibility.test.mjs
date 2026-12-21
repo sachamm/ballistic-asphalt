@@ -117,6 +117,9 @@ test("every element that sets a box-shadow focus band also gets a forced-colors 
 test("system windows are clamped to the viewport and layouts avoid fixed widths for reflow",()=>{
   const clamp=".ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized)";
   assert.equal(decl(clamp,"max-width"),"calc(100vw - 1rem)");
+  assert.equal(decl(clamp,"max-height"),"calc(100dvh - 1rem)");
+  const content=`${clamp} > .window-content`;
+  assert.equal(decl(content,"min-height"),"0");assert.equal(decl(content,"overflow-y"),"auto","a height-capped window scrolls rather than clipping");
   for(const rule of all)for(const [property,value] of rule.decls){
     if(/^(min-)?width$|^flex(-basis)?$|^grid-template-columns$/.test(property))
       for(const px of value.match(/\d+(\.\d+)?px/g)??[])assert.ok(parseFloat(px)<=24,`${rule.selectors[0]} ${property}: ${value} fixes a pixel width`);
