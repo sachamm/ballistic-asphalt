@@ -1330,6 +1330,8 @@ for(const [label,prepare,change] of [
   ["a closed door's armor bypassed",({b})=>queue(frontHit(b,6)),m=>{Object.assign(m,{absorbed:0,remaining:6,to:m.from});}],
   ["an ordinary component given airfoil impact damage",({b})=>queue(turretHit(b)),(m,{item})=>{m.items=[{id:item.id,from:{durability:3,impactDamage:0},to:{durability:0,impactDamage:0}}];}],
   ["a rocket pod losing rockets but no DP",({b,weapon})=>{weapon.system.rocketPod=true;weapon.system.rockets=6;b.system.armor.top.value=1;queue(turretHit(b));},m=>{m.items[0].to={durability:3,rockets:0};}],
+  // #175 Codex r5007490721: an item damaged without its placement fails closed.
+  ["a damaged weapon with no recorded placement",({b})=>{b.system.armor.top.value=1;queue(turretHit(b));},m=>{for(const entry of m.items)delete entry.at;for(const info of Object.values(m.inputs.items))delete info.at;}],
   ["a fire effect with another modifier",({b})=>queue(fireHit(b)),m=>{m.fire.modifier+=1;}],
   ["a fire effect with another expiry",({b})=>queue(fireHit(b)),m=>{m.fire.expires+=1;}],
   ["a total other than the queued hit's",({b})=>queue(turretHit(b)),m=>{m.amount=99;}],
@@ -1414,4 +1416,13 @@ for(const flip of [false,true])test(`an airfoil's impact damage ${flip?"is not w
   await assert.rejects(command("next"),/item write failed/);assert.equal(dam.system.impactDamage,0);
   if(flip){dam.system.aeroMetal=true;await assert.rejects(command("next"),/progress record for Target car is malformed/);assert.equal(dam.system.impactDamage,0);return;}
   await command("next");assert.equal(dam.system.impactDamage,6);assert.equal(saved.pending.length,0);
+});
+
+// #175 Codex r5007490721.
+test("an airdam moved to cargo during the armor write is not destroyed as struck",async()=>{
+  const {b}=await setup();await b.createEmbeddedDocuments("Item",[{name:"Airdam",type:"equipment",system:{kind:"airdam",durability:{value:4,max:4},impactDamage:0}}]);
+  const dam=b.items.at(-1),original=b.update.bind(b);let armed=true;b.system.armor.front.value=1;queue(frontHit(b,6));
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;dam.system.location="cargo";}return result;};
+  await assert.rejects(command("next"),/Airdam changed \(remounted or reconfigured\)/);
+  assert.equal(dam.system.durability.value,4);assert.equal(saved.pending.length,1);
 });
