@@ -361,20 +361,26 @@ export function registerGameplay() {
   // being placed as: on every client, refresh the characters those records
   // (and pending operations on that scene) concern, even when they remain.
   // One refresh covers both.
-  const carrierLeft=deleted=>{
+  // Only carriers the deleted document took count: an orphan left from earlier
+  // doesn't refresh every sheet on each unrelated deletion.
+  const carrierLeft=(took,scene=null)=>{
     const records=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(Boolean);
-    const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&!actorOf(entry.carrier)):[];
-    const onScene=deleted?records.filter(record=>record.from?.scene===deleted.id||record.placing?.scene===deleted.id||record.scene===deleted.id):[];
+    const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&took(entry.carrier)&&!actorOf(entry.carrier)):[];
+    const onScene=scene?records.filter(record=>record.from?.scene===scene.id||record.placing?.scene===scene.id||record.scene===scene.id):[];
     refreshObstacleSheets(affected([...new Set([...gone,...onScene])]));
   };
-  for(const type of ["Actor","Token"])Hooks.on(`delete${type}`,()=>carrierLeft());
-  Hooks.on("deleteScene",deleted=>carrierLeft(deleted?.id?deleted:null));
+  Hooks.on("deleteActor",actor=>carrierLeft(uuid=>uuid===actor?.uuid));
+  Hooks.on("deleteToken",token=>carrierLeft(uuid=>uuid===token?.actor?.uuid||Boolean(token?.uuid)&&uuid.startsWith(`${token.uuid}.`)));
+  Hooks.on("deleteScene",scene=>carrierLeft(uuid=>Boolean(scene?.id)&&uuid.startsWith(`Scene.${scene.id}.`),scene?.id?scene:null));
   // A scene switch changes the counters and scene every sheet works from.
   Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
+  // A Region's behaviors decide whether it can be carried: their changes
+  // refresh as an edit of the Region's own flags would.
+  for(const change of ["create","update","delete"])Hooks.on(`${change}RegionBehavior`,behavior=>{if(behavior?.parent)regionChanged(behavior.parent,{flags:{[ID]:{}}});});
   for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document,change==="update"?rest[0]:undefined);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {

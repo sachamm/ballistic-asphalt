@@ -249,7 +249,7 @@ export function obstacleCorrections(actor,scene) {
 // a pick-up choice's scene and grid square, and a correction's source scene,
 // the square it was picked up from and a short record id.
 export function locatedChoices(choices,scene) {
-  return choices.map(choice=>({...choice,scene:scene?.name??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
+  return choices.map(choice=>({...choice,sceneId:scene?.id??"",scene:scene?.name??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
 }
 export function locatedCorrections(corrections) {
   const store=carriedStore();

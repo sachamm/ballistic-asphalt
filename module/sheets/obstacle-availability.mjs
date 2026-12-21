@@ -49,7 +49,7 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
 // scene may hold a Region with the same id.
 function resumeContext({sheetId,person,state,choices,resume,sceneId}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
-  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([resume]),resuming:true,resumeName:resume.name,
+  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([{...resume,sceneId:resume.scene??""}]),resuming:true,resumeName:resume.name,
     pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }

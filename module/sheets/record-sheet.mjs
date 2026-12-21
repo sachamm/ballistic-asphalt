@@ -225,7 +225,9 @@ function recordSheet(Base) {
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
-        pickUpObstacle: function() {return this._command("pickUpObstacle",{regionId:this._input("obstacleRegion")});},
+        // Options are "scene id/Region id", so a choice kept from another scene
+        // with a same-id Region is no longer offered and is cleared.
+        pickUpObstacle: function() {return this._command("pickUpObstacle",{regionId:String(this._input("obstacleRegion")??"").split("/").pop()});},
         putDownObstacle: function() {return this._command("putDownObstacle");},
         releaseObstacle: function() {return this._command("putDownObstacle",{release:true});},
         cancelObstaclePickUp: function(event,target) {return this._command("cancelObstaclePickUp",{entryId:target.dataset.entryId});},
