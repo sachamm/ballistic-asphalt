@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,saveNoteForGM,recordHitTarget,tireTarget,tireSpec} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,noteForGM,saveNoteForGM,recordHitTarget,tireTarget,tireSpec} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -956,7 +956,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs).
   const effectsBefore=JSON.stringify(data.turnState.fireEffects??[]);
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore&&itemRecords.every(record=>{const item=actor.items.get(record.id);return item&&same(itemValues(item,record),record.from);}));
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore&&itemRecords.every(record=>{const item=actor.items.get(record.id);return item&&same(itemValues(item,record),record.from);})&&isHitItems(actor,{turret:Boolean(hit.turret)})(itemRecords));
   await actor.update(update);
   const unconfirmed=marker&&(unconfirmedWrite(faceArmor(actor,side),marker)??farUnconfirmed(actor,farRecord));
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -1058,13 +1058,13 @@ async function injureCrew(actor,hit,state,key,crew) {
   for(const {id,received,kit,vest} of crew) {
     const person=game.actors.get(id);
     // Checked inside the step, after its start saves: a person no longer
-    // aboard is not injured, and a keyed hit stores a GM note and marks the
-    // step done, so a later attempt never applies it (even if they rejoin).
+    // aboard is not injured, and a keyed hit saves a GM note in the write that
+    // marks the step done, so a later attempt never applies it (even if they rejoin).
     reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,async()=>{
       const now=game.actors.get(id);
       if(!(now&&actor.system.crew.some(member=>member.actorId===id))) {
         const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
-        if(key)await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
+        if(key)noteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
         return text;
       }
       return injurePerson(now,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
@@ -1764,8 +1764,9 @@ async function updateTires(actor,tires,state,heading,progress) {
   const summaries=[],marker=progress?.key&&!progress.events?{...tireMarker(actor,tires,progress.tire,result,progress),events:result}:null,key=progress?.key??null;
   if(marker) {
     // Loss events depend on every tire.
-    // Other tires' labels and maximums too, so paired tires swapped meanwhile are caught.
-    const read=()=>JSON.stringify(actor.system.tires.map((tire,index)=>[tire.corner,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing),...(index===marker.tire?[]:[tire.label,tire.max])])),before=read();
+    // Labels and maximums too (the tire identity), so a tire replaced or
+    // paired tires swapped meanwhile are caught.
+    const read=()=>JSON.stringify(actor.system.tires.map(tire=>[tire.corner,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing),tire.label,tire.max])),before=read();
     await planHit(state,actor,key,"tire",marker,()=>same(tireState(actor,marker.tire,marker),marker.from)&&read()===before);
     // Only the struck tire's damage fields change; the rest is written as it now stands.
     const struck=tires[marker.tire];

@@ -212,11 +212,12 @@ test("a wheelguard moved while its plan saves is not damaged, and the retry reco
   assert.equal(guard.system.guardArmor.value,2,"the moved guard no longer protects this tire");assert.equal(b.system.tires[0].value,4);
 });
 
-test("a tire write keeps another field of the struck tire changed while its plan saved",async()=>{
+test("a struck tire replaced at the same DP while its plan saves is not damaged; the retry stops for the GM",async()=>{
   const {b}=await setup();queue(tireHit(b));
   afterSave(value=>entries(value).some(entry=>entry?.part==="tire"),()=>{b.system.tires[0].max=12;b.system.tires[0].label="Spare";});
-  await command("next");
-  assert.equal(b.system.tires[0].value,6);assert.equal(b.system.tires[0].max,12);assert.equal(b.system.tires[0].label,"Spare");
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(b.system.tires[0].label,"Spare");
 });
 
 test("a wheelguard interception saved before the tire write failed is reused, not rolled and applied again",async()=>{
@@ -1034,6 +1035,23 @@ test("a crew member who leaves and rejoins is not injured by the retry",async()=
   await assert.rejects(command("next"),/queue save failed/);
   b.system.crew=crew;await command("next");
   assert.equal(p.system.health.value,health);assert.ok(saved.reconcile.some(note=>/no longer aboard/.test(note.text)));
+});
+
+test("a crew member who leaves as the injury starts stays uninjured when the done write fails and they rejoin",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,crew=structuredClone(b.system.crew);
+  const set=game.settings.set;let armed=true,fail=true;
+  game.settings.set=async(scope,key,value)=>{const steps=entries(value).flatMap(entry=>entry.steps??[]);if(fail&&steps.includes(`done:injury:${p.id}`)){fail=false;throw new Error("done save failed");}const result=await set(scope,key,value);if(armed&&steps.includes(`start:injury:${p.id}`)){armed=false;b.system.crew=[];}return result;};
+  await assert.rejects(command("next"),/done save failed|was not saved/);
+  b.system.crew=crew;await command("next");
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,0);
+  assert.ok(saved.reconcile.some(note=>/injury from hit \S+ was interrupted and may or may not have applied/.test(note.text)));
+});
+
+test("a turret weapon remounted while the armor plan saves withdraws the plan before any armor write",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const top=structuredClone(b.system.armor.top);
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"),()=>{weapon.system.mount="front";});
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  assert.deepEqual(b.system.armor.top,top);assert.equal(weapon.system.durability.value,3);
 });
 
 test("a guard marker copied at the upgrade still binds after the guard is removed",async()=>{
