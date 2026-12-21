@@ -988,7 +988,8 @@ The button's `aria-describedby` points at it. Ready buttons get no extra text.
 - Select feed (vehicle weapon rows, for viewers who may inspect the weapons):
   the sentence describes choosing any magazine other than the current one,
   because every other feed meets the same checks and reselecting the current
-  feed is always accepted. It covers a destroyed vehicle or weapon, a missing
+  feed is always accepted; a destroyed vehicle or weapon refuses every feed,
+  and the sentence then says so. It covers a destroyed vehicle or weapon, a missing
   current feed, a weapon on automatic (#127) and a nonempty feed without a
   magazine selector. Remedies come from `ammunitionSupply` (an automatic
   weapon moves on to the next loaded feed when its magazine empties) and
