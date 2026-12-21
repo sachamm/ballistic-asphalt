@@ -1168,3 +1168,20 @@ test("without the GM corrections, a departed carrier's transfer fails closed",as
   await assert.rejects(command("pickUpObstacle",copy,{regionId:scene.regions[0].id}),/its carrier no longer exists; this version has no GM correction for that, so its stored copy is kept unchanged\. The GM can put it down through a character that still records it\./);
   assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id],"the stored copy is kept");assert.equal(scene.regions.length,1);
 });
+
+test("a post-write check that throws is rolled back like one that fails",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p),distance=scene.grid.distance;
+  // Pick-up: the scene's grid becomes unreadable once the carried record is saved.
+  p.update=async changes=>{const result=await update(changes);if(changes["system.carriedObstacle"]?.value?.id)scene.grid.distance=0;return result;};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/Use a scene grid with a positive distance/);
+  p.update=update;scene.grid.distance=distance;
+  assert.equal(scene.regions.length,1,"the original Region stays");assert.equal(carriedEntry(p),null,"and no copy is kept beside it");assert.equal(carryingObstacle(p.system),false);
+  // Put-down: the grid becomes unreadable once the Region is created.
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const made=await create(...args);scene.grid.distance=0;return made;};
+  await assert.rejects(command("putDownObstacle",p),/Use a scene grid with a positive distance/);
+  scene.createEmbeddedDocuments=create;scene.grid.distance=distance;
+  assert.equal(scene.regions.length,0,"the new Region was removed");assert.equal(carriedEntry(p).name,"Crate","the stored copy is kept");
+  assert.match(await command("putDownObstacle",p),/put down Crate/);
+});

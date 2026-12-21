@@ -213,6 +213,12 @@ function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   return region;
 }
 
+// Runs a transfer's post-write checks: returns an Error for a failed check
+// (its message) or for one that threw, or null when all pass.
+function checked(check) {
+  try{const failed=check();return failed?new Error(failed):null;}
+  catch(error){return error instanceof Error?error:new Error(String(error));}
+}
 const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObstacle??{})===JSON.stringify(record);
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
@@ -258,13 +264,17 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null) {
   const pending=actor.system.personalOperation?.kind==="obstacleCarry";
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...pace,...(pending?{"system.personalOperation":replace({})}:{})},document=>carriedSaved(record)(document)&&(!pace["system.pedestrian.pace"]||document.system.pedestrian?.pace==="stationary"),"The carried obstacle",guard);}
   catch(error){return undo(error);}
-  // Refuse if the Region changed while the copy was being saved.
-  const current=token.parent.regions?.get(region.id);
-  if(!current||JSON.stringify(current.toObject(true))!==snapshot)return undo(new Error("The obstacle Region changed during the pick-up; try again"));
-  // The counter may have moved meanwhile: it must still be this character's,
-  // on this scene, with the obstacle in reach on its floor and level.
-  const counter=token.parent.tokens?.get?.(token.id);
-  if(!counter||counter.actor?.uuid!==actor.uuid||!reachableObstacles(counter,tokenPose).some(candidate=>candidate.id===region.id))return undo(new Error("The character moved out of reach during the pick-up"));
+  // Post-write checks; one that throws is rolled back like one that fails.
+  const problem=checked(()=>{
+    // Refuse if the Region changed while the copy was being saved.
+    const current=token.parent.regions?.get(region.id);
+    if(!current||JSON.stringify(current.toObject(true))!==snapshot)return "The obstacle Region changed during the pick-up; try again";
+    // The counter may have moved meanwhile: it must still be this character's,
+    // on this scene, with the obstacle in reach on its floor and level.
+    const counter=token.parent.tokens?.get?.(token.id);
+    if(!counter||counter.actor?.uuid!==actor.uuid||!reachableObstacles(counter,tokenPose).some(candidate=>candidate.id===region.id))return "The character moved out of reach during the pick-up";
+  });
+  if(problem)return undo(problem);
   let failure;
   try{await deleteRegions(token.parent,[region.id],guard);}catch(error){if(error instanceof TransferStopped)return undo(error);failure=error;}
   if(token.parent.regions?.get(region.id))return undo(failure??new Error("The obstacle Region was not removed"));
@@ -341,13 +351,20 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=false}=
   };
   // The persisted Region must be the one asked for: obstacle terrain, its
   // transfer marker and the expected shape, in the carrier's reach.
-  const persisted=document?.toObject(true);
-  if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return undo(failure??new Error("The obstacle Region was not placed on the carrier's square"),ids);
+  // A check that throws is rolled back like one that fails.
+  const placed=checked(()=>{
+    const persisted=document?.toObject(true);
+    if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return failure?.message??"The obstacle Region was not placed on the carrier's square";
+  });
+  if(placed)return undo(placed,ids);
   // The counter may have moved, been removed or changed hands meanwhile: the
   // placement recomputed from it now must still be the one made.
-  const counter=scene.tokens?.get?.(token.id),now=counter?.actor?.uuid===actor.uuid?tokenPose(counter):null;
-  const expected=now&&placedObstacleData(entry,counter,{x:now.pose.x*now.scale,y:now.pose.y*now.scale},now.scale);
-  if(!expected||!shapesEquivalent(expected.shapes,placing.data.shapes)||JSON.stringify(expected.elevation??null)!==JSON.stringify(placing.data.elevation??null)||JSON.stringify(expected.levels??null)!==JSON.stringify(placing.data.levels??null))return undo(new Error("The character moved during the put-down"),[id]);
+  const moved=checked(()=>{
+    const counter=scene.tokens?.get?.(token.id),now=counter?.actor?.uuid===actor.uuid?tokenPose(counter):null;
+    const expected=now&&placedObstacleData(entry,counter,{x:now.pose.x*now.scale,y:now.pose.y*now.scale},now.scale);
+    if(!expected||!shapesEquivalent(expected.shapes,placing.data.shapes)||JSON.stringify(expected.elevation??null)!==JSON.stringify(placing.data.elevation??null)||JSON.stringify(expected.levels??null)!==JSON.stringify(placing.data.levels??null))return "The character moved during the put-down";
+  });
+  if(moved)return undo(moved,[id]);
   try{await consume();}
   catch(error){
     if(error instanceof TransferStopped)throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
@@ -428,16 +445,9 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const placedBefore=kind==="putDown"&&entry&&entryPlacements(entry,game.scenes?.contents??[token.parent]).length>0;
   if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
     // A GM release also ends any pending obstacle operation, in the write
-    // that consumes the stored copy.
-    const report=await (kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:gmRelease}));
-    // The obstacle is down by now, so a failure to end a leftover operation
-    // is reported, never thrown: a retry would find nothing to put down.
-    const leftover=gmRelease?obstacleOperation(actor):null;
-    if(leftover){
-      try{await writeOperation(actor,null,tracked("release",OPERATION+actor.uuid,leftover));}
-      catch(error){return `${report} ${error.message.replace(/\.$/,"")}; its pending action is cancelled when next checked.`;}
-    }
-    return report;
+    // that consumes the stored copy; nothing is removed afterwards, so an
+    // operation saved since is never erased.
+    return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry,{endOperation:gmRelease});
   }
   // The expected operation is frozen; every write gets its own copy.
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
