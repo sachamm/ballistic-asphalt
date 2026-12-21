@@ -1330,8 +1330,10 @@ It uses the decoy ram face's inspection check (p. 58): only the vehicle's owner
 or the GM may inspect it. Any other viewer, at observer or limited permission,
 gets no weapon rows in the equipment list. They see the vehicle's weapons only
 as the declared ports above, with a note saying so. A weapon link's member list
-names each linked weapon by its declared port; a packed weapon is shown as an
-undeclared weapon. The link's controls, aimed-weapon choices and aiming notes
+names each linked weapon by its declared port and leaves out a weapon with no
+declared port (packed, or in a lowered pop-up turret). The note appears only
+when the vehicle declares at least one weapon, so a vehicle whose weapons are all
+hidden looks unarmed, as p. 58 intends. The link's controls, aimed-weapon choices and aiming notes
 are left out, and so is an aiming aid's weapon choice. The automatic
 projected-spike distance list is also left out. A vehicle weapon's own record
 doesn't open for these viewers. An open one closes if an ownership change, or

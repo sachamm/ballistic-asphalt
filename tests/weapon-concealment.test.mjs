@@ -66,8 +66,8 @@ test("an outside viewer sees no weapon row and no weapon name in other rows",()=
   const shown=visibleText(rows);
   for(const secret of ["Machine gun","Secret rocket","Spare laser"])assert(!shown.includes(secret),secret);
   const link=rows.find(entry=>entry.id==="link");
-  // Linked weapons appear as their declared ports; a packed weapon declares none.
-  assert.equal(link.linkSummary,"small-bore projectile, front, rocket, rear, Undeclared weapon, Extinguisher, Missing installed item");
+  // Linked weapons appear as their declared ports; a packed weapon declares none and is left out.
+  assert.equal(link.linkSummary,"small-bore projectile, front, rocket, rear, Extinguisher, Missing installed item");
   assert.deepEqual([link.hasLinkControls,link.linkAimChoices,link.linkChoices,link.linkAimNotes,link.linkIssue,link.weaponLink],[false,[],[],[],"",false]);
   const computer=rows.find(entry=>entry.id==="computer");
   assert.deepEqual([computer.aimingWeapons,computer.aimingNeedsWeapon,computer.aimingSummary],[[],false,"Assigned: Ace, front"]);
@@ -75,6 +75,27 @@ test("an outside viewer sees no weapon row and no weapon name in other rows",()=
   assert.deepEqual(rows.find(entry=>entry.id==="ext"),row(actor.items.get("ext")));
   assert.equal(weaponsConcealed(items),true);
   assert.equal(weaponsConcealed([component("ext","extinguisher","Extinguisher")]),false);
+});
+
+// Page 58: a lowered pop-up turret hides inside the vehicle, so the opponent may
+// think it lightly armed. Hidden weapons must not show up indirectly either.
+test("weapons with no declared port leave no trace for an outside viewer",()=>{
+  const turret=component("popup","popup1","Pop-up turret",{turretRaised:false});
+  const hidden=weapon("hidden","gun","Turret gun",{mount:"turret"}),packed=weapon("packed","laser","Spare laser",{location:"cargo"});
+  const link=component("link","weaponLink","Fire link",{linkMembers:["hidden","packed"]});
+  const items=[turret,hidden,packed,link];
+  vehicle(items);
+  // No concealment note: the vehicle looks the same as an unarmed one.
+  assert.equal(weaponsConcealed(items),false);
+  assert.equal(weaponsConcealed([component("ext","extinguisher","Extinguisher")]),false);
+  const rows=concealEquipmentRows(rowsFor(items),items);
+  assert.deepEqual(rows.map(entry=>entry.id),["popup","link"]);
+  assert.equal(rows.find(entry=>entry.id==="link").linkSummary,"No declared linked items");
+  for(const secret of ["Turret gun","Spare laser","Undeclared"])assert(!visibleText(rows).toLowerCase().includes(secret.toLowerCase()),secret);
+  // Raising the turret declares its weapon, and the note appears.
+  turret.system.turretRaised=true;
+  assert.equal(weaponsConcealed(items),true);
+  assert.equal(concealEquipmentRows(rowsFor(items),items).find(entry=>entry.id==="link").linkSummary,"small-bore projectile, turret");
 });
 
 test("concealment does not change the declared ports themselves",()=>{
@@ -91,8 +112,12 @@ test("malformed items and rows are concealed without exposing or crashing",()=>{
   assert.deepEqual(declaredWeaponPorts(items).map(port=>port&&port.location),[null,"unrecorded location",null,null,null]);
   const rows=concealEquipmentRows([{id:"broken",name:"Hidden prototype"},{id:"odd",name:"Odd gun"},{id:"link",name:"Link",explicitLink:true,linkSummary:"Hidden prototype"},null].filter(Boolean),items);
   assert.deepEqual(rows.map(entry=>entry.id),["link"]);
-  assert.equal(rows[0].linkSummary,"No linked items");
+  assert.equal(rows[0].linkSummary,"No declared linked items");
   assert.deepEqual(concealEquipmentRows(undefined,undefined),[]);
+  // Null rows, id-less items and a weapon row whose item is missing are dropped or ignored.
+  const linkWithGap={id:"link",type:"component",name:"Link",system:{kind:"weaponLink",linkMembers:[undefined,"gone"]}};
+  assert.deepEqual(concealEquipmentRows([null,{id:"ghost",weapon:true,name:"Ghost gun"},{id:"link",explicitLink:true}],[{type:"weapon",name:"No id"},linkWithGap,null]).map(entry=>[entry.id,entry.linkSummary]),
+    [["link","Missing installed item, Missing installed item"]]);
   assert.equal(weaponsConcealed(undefined),false);
   assert.throws(()=>declaredWeaponPorts("items"),/installed items/);
 });

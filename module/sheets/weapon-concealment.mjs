@@ -16,17 +16,22 @@ const vehicleItem=item=>item?.documentName==="Item"&&item.parent?.documentName==
 // A weapon record on a vehicle the user may not inspect does not open for them.
 export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&item.type==="weapon"&&!canInspectEquipment(item.parent,user);
 
+const objects=items=>(Array.isArray(items)?items:[]).filter(item=>item!==null&&typeof item==="object");
+const identified=items=>objects(items).filter(item=>item.id!==undefined&&item.id!==null);
+const portsOf=items=>declaredWeaponPorts(items.map(item=>({type:item.type,system:item.system})));
+
 // Text for a link's members that names no concealed weapon: a weapon member is
-// given as its declared port, or as an undeclared weapon if it has none.
+// given as its declared port. A weapon with no declared port (packed, or in a
+// lowered pop-up turret) is left out, so the link does not betray it either.
 function concealedLinkSummary(item,items,ports) {
   const members=Array.isArray(item?.system?.linkMembers)?item.system.linkMembers:[];
-  const byId=new Map(items.map((other,index)=>[other?.id,{other,port:ports[index]}]));
+  const byId=new Map(items.map((other,index)=>[other.id,{other,port:ports[index]}]));
   return members.map(id=>{
     const found=byId.get(id);
     if(!found)return "Missing installed item";
     if(found.other.type!=="weapon")return String(found.other.name??"").trim()||"Unnamed equipment";
-    return found.port?`${found.port.label.toLocaleLowerCase()}, ${found.port.location}`:"Undeclared weapon";
-  }).join(", ")||"No linked items";
+    return found.port?`${found.port.label.toLocaleLowerCase()}, ${found.port.location}`:null;
+  }).filter(Boolean).join(", ")||"No declared linked items";
 }
 
 // Reduces the vehicle sheet's equipment rows for a viewer who may not inspect
@@ -35,11 +40,11 @@ function concealedLinkSummary(item,items,ports) {
 // every field that names a weapon. An inspector's rows are returned unchanged.
 export function concealEquipmentRows(rows,items,{inspector=false}={}) {
   if(inspector)return rows;
-  const list=Array.isArray(items)?items:[];
-  const weaponIds=new Set(list.filter(item=>item?.type==="weapon").map(item=>item.id));
-  const ports=declaredWeaponPorts(list.map(item=>item&&typeof item==="object"?{type:item.type,system:item.system}:item));
-  const itemById=new Map(list.map(item=>[item?.id,item]));
-  return (Array.isArray(rows)?rows:[]).filter(row=>!weaponIds.has(row?.id)).map(row=>{
+  const list=identified(items);
+  const ports=portsOf(list);
+  const weaponIds=new Set(list.filter(item=>item.type==="weapon").map(item=>item.id));
+  const itemById=new Map(list.map(item=>[item.id,item]));
+  return objects(rows).filter(row=>row.weapon!==true&&!weaponIds.has(row.id)).map(row=>{
     let concealed=row;
     if(row.explicitLink)concealed={...concealed,linkSummary:concealedLinkSummary(itemById.get(row.id),list,ports),hasLinkControls:false,linkAimChoices:[],linkChoices:[],linkAimNotes:[],linkIssue:"",weaponLink:false};
     if(row.aimingAid)concealed={...concealed,aimingWeapons:[],aimingNeedsWeapon:false};
@@ -48,5 +53,6 @@ export function concealEquipmentRows(rows,items,{inspector=false}={}) {
 }
 
 // True when the viewer is shown the declared-port list instead of a vehicle's
-// exact weapons.
-export const weaponsConcealed=(items,{inspector=false}={})=>!inspector&&(Array.isArray(items)?items:[]).some(item=>item?.type==="weapon");
+// exact weapons. Only declared weapons count, so a vehicle whose weapons are all
+// packed or in a lowered pop-up turret looks the same as an unarmed one (p. 58).
+export const weaponsConcealed=(items,{inspector=false}={})=>!inspector&&portsOf(objects(items)).some(Boolean);
