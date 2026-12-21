@@ -714,6 +714,53 @@ Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader o
 human/AT check was done. That clamp limited width only; the next section adds
 a height cap. The other checks remain open gates.
 
+## Link command explanations
+
+A #36 slice explains why a configured link's encounter command would be
+refused. During an encounter that includes the vehicle, the record sheet shows
+a sentence before the Fire link button, and before the Raise all and Lower all
+linked mechanisms buttons, when a vehicle-, link- or member-level rule blocks
+the command. The sentence gives the service's own refusal, names the affected
+linked weapon when one member is the cause and, where one exists, says what
+would make the command legal. Each button's `aria-describedby` points at it;
+the deployment buttons keep their existing link description as well. Ready
+buttons get no extra text.
+
+- Fire link: destroyed vehicle, a disabled link, a disabled nested link, then
+  the volley's first pass over every member (power unit, turret mount, one
+  shot: destroyed, empty or already fired this turn), the combined beam power,
+  and then each member's own checks. Aimed and dropped members reuse
+  `vehicleWeaponFireBlocker` from `weapon-readiness.mjs`; members of another
+  direct-fire type repeat the fixed-line shot's checks, including the
+  rotating-mount refusal.
+- Raise/Lower all linked mechanisms: destroyed vehicle and a linked mechanism
+  on a detached sidecar.
+
+`module/rules/link-readiness.mjs` runs the volley and linked-deployment
+services' checks in the same order with the same leaf rules (`linkedWeapons`,
+`planLinkedDeployment`, `spendShot`, `requireWeaponMount`,
+`installedWorking`). Nothing is gated client-side and the services are
+unchanged; they check everything again when a command is sent.
+
+Design-time problems are not repeated: the link report from #121 already shows
+invalid, mixed and unaimable links, and the deployment link view already shows
+why the deployment plan refuses raising or lowering. Fire link is explained for
+the link's saved aimed choice, which is the aimed-type list's default; picking
+another type is checked when sent. The selected Firer (absent, unable to act,
+on foot, a passenger or already acted this turn), the source counter, the
+target, the trike common front arc, range, line of fire and unfinished
+movement are not predicted. Unreadable records produce no sentence. The legacy
+Fire linked group button on weapon rows is not covered.
+
+`tests/link-readiness.test.mjs` runs the real `attack` and
+`deployEquipmentLink` commands through the gameplay fixture for each explained
+state. It asserts that the refusal equals the explanation's reason, that the
+crew action is not spent and, for member refusals, which member is named. It
+also checks check order, remedies, stable sheet-unique description ids,
+template wiring and escaping, and that the services still raise each
+explained refusal. No live Foundry render, screen-reader announcement or
+human/AT check was done.
+
 ## Weapon command explanations and window height
 
 A follow-up #36 slice explains why a vehicle weapon command would be refused.

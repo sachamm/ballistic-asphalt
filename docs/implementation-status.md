@@ -366,6 +366,9 @@ rejection windows, repeated narrow error/notes renders and held newer scrolling
 have bounded evidence; the probe also exposed and corrected focused text's
 internal-scroll reset. The ordinary matrix passes. Post-save dependency changes,
 full legal-action explanations, human/AT and complete cockpit gates stay open.
+Configured links' Fire link and Raise/Lower all linked mechanisms buttons also
+[explain encounter refusals](sheet-verification.md#link-command-explanations)
+in advance. The selected Firer and the target are still checked only after sending.
 Vehicle Fire weapon and Start auto buttons now [explain weapon-level
 refusals](sheet-verification.md#weapon-command-explanations-and-window-height)
 in advance. Other commands still report refusals only after they are sent.
