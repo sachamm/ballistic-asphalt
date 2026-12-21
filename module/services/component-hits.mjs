@@ -367,8 +367,9 @@ async function saveNoteForGM(state,id,text,hit=null) {
 // The GM's unacknowledged reconciliation notes, for each phase-advance report.
 export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
 
-// Where an item sits (type, kind, location, sidecar): one moved is reconfigured.
-export const placeOf=item=>[item.type,item.system.kind??null,item.system.location??null,Boolean(item.system.onSidecar)].join(":");
+// Where an item sits (type, kind, location, sidecar) and an airfoil's metal
+// setting: one changed is reconfigured.
+export const placeOf=item=>[item.type,item.system.kind??null,item.system.location??null,Boolean(item.system.onSidecar),Boolean(item.system.aeroMetal)].join(":");
 // Any keyed armor hit's item records: as for a turret hit, but any installed
 // item, still where it was struck, and an airfoil may also record its
 // cumulative impact damage.

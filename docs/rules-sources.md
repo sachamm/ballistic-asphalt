@@ -1871,7 +1871,9 @@ the GM reconciles it, as for one found so before the item write was confirmed. I
 each armor write (still where it was struck; a turret weapon must still be one, with the same rocket
 pod), so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. An applied or written record is recomputed from its own inputs, not the
-vehicle, so a remounted or removed item does not block it. A malformed record, or one whose after values
+vehicle: a written record, or a done item step, stands even if an item is
+removed or reconfigured later, but an outstanding item write needs the item as
+it was struck (including an airfoil's metal setting). A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, injuries) are marked started, then done; a retry runs

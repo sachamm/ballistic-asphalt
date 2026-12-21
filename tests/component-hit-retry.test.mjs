@@ -1405,3 +1405,13 @@ test("an upgraded queue head whose target is already gone waits for the GM",asyn
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });
+
+// #175 pre-review.
+for(const flip of [false,true])test(`an airfoil's impact damage ${flip?"is not written once its metal setting changed":"is written once after its item write first fails"}`,async()=>{
+  const {b}=await setup();await b.createEmbeddedDocuments("Item",[{name:"Airdam",type:"equipment",system:{kind:"airdam",durability:{value:4,max:4},impactDamage:0}}]);
+  const dam=b.items.at(-1),original=b.updateEmbeddedDocuments.bind(b);let armed=true;queue(frontHit(b,6));
+  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;throw new Error("item write failed");}return original(type,updates);};
+  await assert.rejects(command("next"),/item write failed/);assert.equal(dam.system.impactDamage,0);
+  if(flip){dam.system.aeroMetal=true;await assert.rejects(command("next"),/progress record for Target car is malformed/);assert.equal(dam.system.impactDamage,0);return;}
+  await command("next");assert.equal(dam.system.impactDamage,6);assert.equal(saved.pending.length,0);
+});

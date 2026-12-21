@@ -780,7 +780,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   if(!cargo.length&&designFor(actor).usedSpaces<designFor(actor).spaces)cargo.push({id:"empty:cargo",value:0});
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
-  const aero=actor.items.contents.filter(item=>["airdam","spoiler"].includes(item.system.kind)).map(item=>({id:item.id,system:{kind:item.system.kind,location:item.system.location,durability:{value:item.system.durability.value},impactDamage:item.system.impactDamage??0,aeroMetal:Boolean(item.system.aeroMetal)}}));
+  const aero=actor.items.contents.filter(item=>["airdam","spoiler"].includes(item.system.kind)).map(item=>({id:item.id,system:{kind:item.system.kind,location:item.system.location,durability:{value:item.system.durability.value},impactDamage:item.system.impactDamage??0,aeroMetal:Boolean(item.system.aeroMetal)},at:placeOf(item)}));
   const turret=weapons("turret");
   return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
@@ -813,7 +813,7 @@ function vehicleHitPlan(inputs,hit,rolls,key=null) {
   }
   const aero=key&&!hit.turret?[[side,amount,armor],...(far?[[opposite,result.remaining,far]]:[])].flatMap(([face,dealt,after])=>aerodynamicDamage(inputs.aero,{side:face,amount:dealt,armorLost:after.plastic+after.metal===0,metalArmor:inputs.faces[face].metalMax>0})):[];
   for(const change of aero) {
-    const airfoil=inputs.aero.find(item=>item.id===change._id),entry=items.find(entry=>entry.id===change._id)??(items.push(record(change._id,airfoil.system.durability.value)),items.at(-1));
+    const airfoil=inputs.aero.find(item=>item.id===change._id),entry=items.find(entry=>entry.id===change._id)??(items.push({...record(change._id,airfoil.system.durability.value),at:airfoil.at}),items.at(-1));
     entry.from.impactDamage=airfoil.system.impactDamage;entry.to.impactDamage=change["system.impactDamage"];
     if(Object.hasOwn(change,"system.durability.value"))entry.to.durability=Math.min(entry.to.durability,change["system.durability.value"]);
   }
