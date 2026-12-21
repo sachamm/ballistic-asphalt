@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Water travel (#13): the D3 maneuver cap and per-turn deceleration of Classic
+// (2014) p. 24, with braking as a maneuver per p. 8, as recorded in
+// docs/rules-sources.md. Which water applies (deepest; path contact for
+// maneuvers; counter at the end of the turn) is this project's interpretation.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {waterUnder,waterManeuverLimit,waterManeuverRefusal,waterTurnDeceleration} from "../module/rules/terrain-scene.mjs";
+import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
+import {phaseKey,previewMove,clearPreview,AMBIGUOUS_COUNTER} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function terrainRegion(name,terrain,shapes) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes,flags:{"ballistic-asphalt":{terrain}}});
+  scene.regions.push(region);return region;
+}
+// The car's centre starts at (1.75, 5.5) in; its counter covers y 5.0-6.0.
+async function moving({speed=30,suspension="heavy"}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;car.system.design.suspension=suspension;
+  car.system.handling=10;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
+  return {car,counter,move:payload=>command("move",car,{distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload})};
+}
+const AROUND=rect(0,300,400,400),AHEAD=rect(0,300,400,180);
+const square=(id,depthFeet,x,y,kind="water")=>({id,name:id,kind,depthFeet,points:[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]});
+
+test("water under a counter is found by interior overlap, in scene order",()=>{
+  const regions=[square("deep",2,0,0),square("lot",null,0,0,"gravel"),square("shallow",0.5,1,0),square("far",1,5,5)];
+  const size={length:1,width:0.5};
+  assert.deepEqual(waterUnder(regions,[{x:1,y:0.5,rotation:0}],size).map(region=>region.id),["deep","shallow"]);
+  assert.deepEqual(waterUnder(regions,[{x:3,y:0.5,rotation:0}],size),[]);
+  assert.deepEqual(waterUnder(regions,[{x:3,y:0.5,rotation:0},{x:5.5,y:5.5,rotation:0}],size).map(region=>region.id),["far"]);
+  // Touching an edge is not being in the water.
+  assert.deepEqual(waterUnder([square("edge",1,0,0)],[{x:1.25,y:0.5,rotation:0}],size),[]);
+});
+
+test("per-turn water deceleration follows the depth, the suspension and the deepest water (p. 24)",()=>{
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[1]}),{depthFeet:1,stalled:false,loss:10,speed:30});
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[0.5,1.5]}),{depthFeet:1.5,stalled:false,loss:15,speed:25});
+  assert.equal(waterTurnDeceleration({speed:10,depths:[1.5]}).speed,0);
+  assert.equal(waterTurnDeceleration({speed:-10,depths:[0.5]}).speed,-5);
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[2.5],suspension:"offroad"}),{depthFeet:2.5,stalled:false,loss:10,speed:30});
+  assert.equal(waterTurnDeceleration({speed:40,depths:[1],suspension:"offroad"}).loss,0);
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[0.75]}),{depthFeet:0.75,stalled:false,loss:null,speed:40});
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[2]}),{depthFeet:2,stalled:true,loss:null,speed:40});
+  assert.throws(()=>waterTurnDeceleration({speed:40,depths:[]}),RangeError);
+});
+
+test("a maneuver over D3 whose path is in water is refused with the shared explanation, and nothing is written",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const before=JSON.stringify(car.system);
+  await assert.rejects(move({kind:"bend",angle:60}),error=>error.message===waterManeuverRefusal(["Creek"],"maneuver",4));
+  await assert.rejects(move({kind:"bootlegger",angle:15}),error=>error.message===waterManeuverRefusal(["Creek"],"bootlegger reversal",7));
+  assert.equal(JSON.stringify(car.system),before);assert.equal(counter.y,500);
+});
+
+test("the preview refuses the same maneuver with the same text",async()=>{
+  const {car,counter}=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  globalThis.PIXI={Graphics:class{}};canvas.controls={addChild(){throw Error("Unexpected graphic");}};
+  try{await assert.rejects(previewMove(car,{kind:"bend",angle:60,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)},owner),error=>error.message===waterManeuverRefusal(["Creek"],"maneuver",4));}
+  finally{clearPreview();}
+});
+
+test("a D3 maneuver in water is allowed, and so is a D4 maneuver nowhere near water",async()=>{
+  const first=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await first.move({kind:"bend",angle:45}),/Car: moved 1 inches/);
+  resetGameplay();
+  const second=await moving();
+  terrainRegion("Pond",{kind:"water",depthFeet:1},[rect(2000,2000,100,100)]);
+  assert.match(await second.move({kind:"bend",angle:60}),/Car: moved 1 inches/);
+});
+
+test("a maneuver that only enters the water along its path is still refused",async()=>{
+  const {move}=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AHEAD]);
+  await assert.rejects(move({kind:"bend",angle:60}),/In water \(Creek\), no maneuver whose base difficulty is over D3 can be made, including braking harder than D3\. This maneuver is D4\./);
+});
+
+test("reversing and road modifiers do not count toward the cap's original difficulty",async()=>{
+  const {move}=await moving({speed:-10});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await move({kind:"bend",angle:45}),/Car: moved 1 inches/);
+});
+
+test("braking harder than D3 is refused in water; braking up to D3 is not (pp. 8, 24)",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  await assert.rejects(command("speed",car,{speed:10}),error=>error.message===waterManeuverRefusal(["Creek"],"braking",5));
+  assert.equal(car.system.speed,40);
+  assert.match(await command("speed",car,{speed:15}),/Car: speed 15 mph/);
+});
+
+test("braking out of the water is not limited",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Pond",{kind:"water",depthFeet:1},[rect(2000,2000,100,100)]);
+  assert.match(await command("speed",car,{speed:10}),/Car: speed 10 mph/);
+});
+
+// The fixture car has no power unit, so the existing engine-out rule takes
+// 5 mph first at the end of each turn; the water loss follows it.
+async function endTurn(car) {
+  let report="";
+  for(let phase=1;phase<=5;phase++){await command("skipMovement",car);report=await command("next");}
+  return report;
+}
+
+test("a vehicle in water at the end of the turn loses 5 mph per half foot, once per turn",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const report=await endTurn(car);
+  assert.match(report,/Car, Creek: 1 ft of water, speed 35 to 25 mph/);
+  assert.equal(car.system.speed,25);assert.equal(car.system.turnState.turnStartSpeed,25);
+});
+
+test("off-road suspension counts only water over 1.5 ft, and depths the rules don't give go to the GM",async()=>{
+  const first=await moving({speed:40,suspension:"offroad"});
+  terrainRegion("Ford",{kind:"water",depthFeet:2},[AROUND]);
+  assert.match(await endTurn(first.car),/Car, Ford: 2 ft of water, speed 35 to 30 mph/);
+  resetGameplay();
+  const second=await moving({speed:40});
+  terrainRegion("Puddle",{kind:"water",depthFeet:0.75},[AROUND]);
+  assert.match(await endTurn(second.car),/Car, Puddle: GM sets the speed loss for 0.75 ft of water/);
+  assert.equal(second.car.system.speed,35);
+});
+
+test("water past the depth limit is noted for drowning out, not decelerated",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("River",{kind:"water",depthFeet:2},[AROUND]);
+  assert.match(await endTurn(car),/Car, River: 2 ft of water is past its depth limit; it drowns out \(GM records this\), so no water speed loss is applied/);
+  assert.equal(car.system.speed,35);
+});
+
+test("an unconfirmed water speed write is reported and the turn still ends",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))return undefined;return update.call(this,patch,...rest);};
+  assert.match(await endTurn(car),/Car, Creek: water speed loss of 10 mph was not confirmed saved; GM checks the vehicle's speed/);
+  assert.equal(car.system.speed,35);assert.equal(saved.turn,2);
+});
+
+test("the sheet's water note is the first sentence of the service refusal",async()=>{
+  const {car}=await moving();
+  const input={sheetId:"s",vehicle:car.system,vehicleUuid:car.uuid,items:car.items.contents,driver:game.actors.find(actor=>actor.name==="Pilot"),state:saved};
+  const view=movementAvailabilityContext({...input,water:["Creek"]});
+  assert.equal(view.waterLimit,waterManeuverLimit(["Creek"]));assert.equal(view.waterHelpId,"s-water-limit");
+  assert.ok(waterManeuverRefusal(["Creek"],"maneuver",4).startsWith(view.waterLimit));
+  assert.equal(movementAvailabilityContext(input).waterLimit,"");
+});
+
+test("an adverse road modifier does not count toward the cap's original difficulty (pre-review)",async()=>{
+  const {move}=await moving();
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await move({kind:"bend",angle:45,road:2}),/Car: moved 1 inches/);
+});
+
+test("the water checks read the vehicle's linked counter, never an unlinked copy, in either order (pre-review)",async()=>{
+  for(const copyFirst of [true,false]) {
+    resetGameplay();
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+    const place=(x,y,linked)=>{const counter=token(car,x,y,0);counter.actorLink=linked;return counter;};
+    // The linked counter is in the water; the unlinked copy is on dry ground.
+    if(copyFirst){place(2000,2000,false);place(150,500,true);}else{place(150,500,true);place(2000,2000,false);}
+    canvas.scene=scene;await command("start");
+    terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+    await assert.rejects(command("speed",car,{speed:10}),error=>error.message===waterManeuverRefusal(["Creek"],"braking",5));
+    assert.match(await endTurn(car),/Car, Creek: 1 ft of water/);
+  }
+  resetGameplay();
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+  const copy=token(car,150,500,0);copy.actorLink=false;token(car,2000,2000,0).actorLink=true;
+  canvas.scene=scene;await command("start");
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await command("speed",car,{speed:10}),/Car: speed 10 mph/);
+});
+
+test("two linked counters are ambiguous: braking over D3 is refused and the turn's water step becomes a note (pre-review)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=40;car.system.handling=10;
+  token(car,150,500,0);token(car,2000,2000,0);canvas.scene=scene;await command("start");
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  await assert.rejects(command("speed",car,{speed:10}),error=>error.message===AMBIGUOUS_COUNTER);
+  const warn=console.warn;console.warn=()=>{};
+  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car: water speed loss not settled (${AMBIGUOUS_COUNTER}); GM applies it`));
+  assert.equal(saved.turn,2);
+});
+
+test("a bootlegger whose second stage would enter water is refused before it starts (pre-review)",async()=>{
+  const {car,counter,move}=await moving();
+  // The first stage ends with the centre at y 4.25 (counter y 4.0-4.5); only
+  // the second stage, on the original heading, reaches y 2.6-3.2.
+  terrainRegion("Ditch water",{kind:"water",depthFeet:1},[rect(0,260,400,60)]);
+  await assert.rejects(move({kind:"bootlegger",angle:15}),error=>error.message===waterManeuverRefusal(["Ditch water"],"bootlegger reversal",7));
+  assert.equal(counter.y,500);assert.equal(car.system.turnState.special??null,null);
+});
+
+test("the water checks find the linked counter in the encounter scene while the GM views another scene (pre-review)",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const elsewhere={id:"elsewhere",tokens:new Collection(),drawings:new Collection(),regions:new Collection()};
+  const scenes=game.scenes;game.scenes={contents:[elsewhere,scene]};canvas.scene=elsewhere;
+  try {
+    await assert.rejects(command("speed",car,{speed:10}),error=>error.message===waterManeuverRefusal(["Creek"],"braking",5));
+  } finally {game.scenes=scenes;canvas.scene=scene;}
+});
+
+test("a counter moved during the water speed write is saved but flagged for the GM (pre-review)",async()=>{
+  const {car,counter}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))counter.x+=50;return result;};
+  assert.match(await endTurn(car),/Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss/);
+});
+
+test("linked counters in two dry scenes do not block braking over D3 or leave a water note (pre-review)",async()=>{
+  const {car}=await builtCar(40);
+  const elsewhere={...scene,id:"elsewhere",tokens:new Collection(),drawings:new Collection(),regions:new Collection()};
+  const other=token(car,2000,2000,0);scene.tokens.splice(scene.tokens.indexOf(other),1);other.parent=elsewhere;elsewhere.tokens.push(other);
+  terrainRegion("Lot",{kind:"gravel"},[rect(2000,2000,100,100)]);
+  const scenes=game.scenes;game.scenes={contents:[scene,elsewhere]};
+  try {
+    assert.match(await command("speed",car,{speed:10}),/Car: speed 10 mph/);
+    assert.doesNotMatch(await endTurn(car),/water|counter/i);
+  } finally {game.scenes=scenes;}
+});
+
+test("linked counters in two scenes are ambiguous whichever scene is viewed (pre-review)",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const elsewhere={id:"elsewhere",tokens:new Collection(),drawings:new Collection(),regions:new Collection()};
+  elsewhere.tokens.push({id:"other",documentName:"Token",actorLink:true,actor:car,parent:elsewhere,x:2000,y:2000,rotation:0,width:0.5,height:1,elevation:0});
+  const scenes=game.scenes;game.scenes={contents:[scene,elsewhere]};
+  try {
+    for(const viewed of [scene,elsewhere]){canvas.scene=viewed;await assert.rejects(command("speed",car,{speed:10}),error=>error.message===AMBIGUOUS_COUNTER);}
+  } finally {game.scenes=scenes;canvas.scene=scene;}
+});
+
+test("a water Region edited during the water speed write is flagged for the GM (pre-review)",async()=>{
+  const {car}=await moving({speed:40});
+  const creek=terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))creek.source.flags["ballistic-asphalt"].terrain.depthFeet=0.5;return result;};
+  assert.match(await endTurn(car),/Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write/);
+});
+
+test("a T-stop whose slide would enter water is refused before it starts, and one stopping short is not (pre-review)",async()=>{
+  // At 30 mph the T-stop is D3 and allowed anyway; at 35 mph it is D4.
+  const first=await moving({speed:35});first.car.system.turnState.turnStartSpeed=35;
+  // The first stage ends with the centre at y 3.75; the rest of the slide
+  // ((35 - 20) / 20 = 0.75 in) continues north to y 3.0.
+  terrainRegion("Lake",{kind:"water",depthFeet:1},[rect(0,260,400,60)]);
+  await assert.rejects(first.move({kind:"tStop",angle:15}),error=>error.message===waterManeuverRefusal(["Lake"],"T-stop",4));
+  assert.equal(first.counter.y,500);
+  resetGameplay();
+  const second=await moving({speed:35});second.car.system.turnState.turnStartSpeed=35;
+  terrainRegion("Lake",{kind:"water",depthFeet:1},[rect(0,200,400,50)]);
+  assert.match(await second.move({kind:"tStop",angle:15}),/Car: moved/);
+});
+
+test("a counter that cannot be read back after a saved water loss reports the saved speed, never asks to apply it again (agent-review)",async()=>{
+  const {car}=await moving({speed:40});
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update,warn=console.warn;console.warn=()=>{};
+  // A second linked counter appears during the write, so the counter is ambiguous afterwards.
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))token(car,2000,2000,0);return result;};
+  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss (the vehicle's counter could not be read back: ${AMBIGUOUS_COUNTER})`),report);
+  assert.doesNotMatch(report,/GM applies it/);
+  assert.equal(car.system.speed,25);
+});
+
+test("water touched only between a maneuver's start and end footprints still refuses it (agent-review)",async()=>{
+  const {car,counter,move}=await moving({speed:35});car.system.turnState.turnStartSpeed=35;
+  // Start footprint y 5.0-6.0; first-stage end footprint y 3.5-4.0; the strip lies between them.
+  terrainRegion("Rivulet",{kind:"water",depthFeet:1},[rect(0,430,400,40)]);
+  await assert.rejects(move({kind:"tStop",angle:15}),error=>error.message===waterManeuverRefusal(["Rivulet"],"T-stop",4));
+  assert.equal(counter.y,500);assert.equal(car.system.turnState.special??null,null);
+});
+
+async function builtCar(speed) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("build",car);car.system.handling=10;await command("start");
+  return {car,counter};
+}
+
+test("a water loss that stops the vehicle records the stop, so it can reverse after a full stationary turn (Codex review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await endTurn(car),/Car, Creek: 1 ft of water, speed 10 to 0 mph/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.stopStamp,9);assert.equal(car.system.turnState.stoppedTurn,false);
+  await assert.rejects(command("speed",car,{speed:-5}),/complete turn/);
+  await endTurn(car);
+  assert.equal(car.system.turnState.stoppedTurn,true);
+  assert.match(await command("speed",car,{speed:-5}),/Car: speed -5 mph/);
+});
+
+test("a pending T-stop ends when the water loss brings the vehicle to rest, so it is not locked out (Codex review)",async()=>{
+  const {car,counter}=await builtCar(30);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  for(let phase=1;phase<5;phase++){await command("skipMovement",car);await command("next");}
+  // A D3 T-stop is allowed in water; its first step leaves 10 mph and a pending slide.
+  await command("move",car,{kind:"tStop",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.equal(car.system.speed,10);assert.equal(car.system.turnState.special.kind,"tStop");
+  const report=await command("next");
+  assert.match(report,/Car, Creek: 1 ft of water, speed 10 to 0 mph; the pending T-stop ends with the vehicle at rest/);
+  assert.equal(car.system.turnState.special,null);assert.equal(car.system.turnState.specialAimBlocked,false);assert.equal(car.system.turnState.stopStamp,9);
+  assert.match(await command("speed",car,{speed:5}),/Car: speed 5 mph/);
+});
+
+test("a stop whose stop record is not confirmed says the speed was saved and asks the GM to check the stop (Codex review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.stopStamp")){const {"system.turnState.stopStamp":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  assert.match(await endTurn(car),/Car, Creek: speed 10 to 0 mph saved, but the stop record was not confirmed; GM checks the vehicle's stop time/);
+  assert.equal(car.system.speed,0);
+});
+
+test("a stop whose speed saves but whose aim restriction does not is reported for review (pre-review)",async()=>{
+  const {car,counter}=await builtCar(30);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  for(let phase=1;phase<5;phase++){await command("skipMovement",car);await command("next");}
+  await command("move",car,{kind:"tStop",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.specialAimBlocked")){const {"system.turnState.specialAimBlocked":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  assert.match(await command("next"),/Car, Creek: speed 10 to 0 mph saved, but the stop record and the end of the pending maneuver were not confirmed; GM checks the vehicle's stop time and pending maneuver/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.specialAimBlocked,true);
+});
+
+test("a stop record that saves without its speed is reported as inconsistent, not as an unsaved loss (pre-review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.stopStamp")){const {"system.speed":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  const report=await endTurn(car);
+  assert.match(report,/Car, Creek: water speed loss of 10 mph was not confirmed saved, but part of the stop record \(stopStamp\) was; GM checks the vehicle's speed, stop time and pending maneuver/);
+  assert.equal(car.system.speed,10);assert.equal(car.system.turnState.stopStamp,9);
+});
+
+test("water added on a pending bootlegger's path after it began is flagged for the GM when the stage resolves (pre-review)",async()=>{
+  const {car,counter,move}=await moving({speed:30});
+  await move({kind:"bootlegger",angle:15});
+  assert.equal(car.system.turnState.special.kind,"bootlegger");
+  terrainRegion("Flood",{kind:"water",depthFeet:1},[rect(0,0,800,1000)]);
+  await command("next");await command("next");
+  const report=await command("continueSpecial",car,{tokenUuid:counter.uuid});
+  assert.match(report,/Car: this stage crosses water \(Flood\) that was not on its path when the bootlegger reversal began; GM rules on it/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.special,null);
+});

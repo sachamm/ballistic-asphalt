@@ -118,6 +118,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
 - [ ] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
+  (Region detection, debris, obstacles, water and ditch hazards, and surface
+  Regions that set road conditions, water deceleration and the water maneuver
+  cap are done. Drowning out, ditch falls (after #22), pedestrian rubble movement and
+  a Region configuration UI remain under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,

@@ -131,12 +131,125 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
-unstated ditch speed intervals, drowning out, per-turn water deceleration, the
-D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
+unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
-the vehicle started on, is reported because it remains an unresolved contract. Surface kinds do not yet change road
-conditions. Region configuration UI, pedestrian terrain effects and live Foundry
-v14 verification remain open under issue #13.
+the vehicle started on, is reported because it remains an unresolved contract.
+Region configuration UI, pedestrian terrain effects and live Foundry v14
+verification remain open under issue #13.
+
+### Surface Regions, December 21, 2026
+
+Classic p. 15 lists the road conditions that modify maneuvers and hazards.
+Gravel adds D1 to both, and off-road adds D1 to maneuvers. Classic p. 23 gives
+the off-road handling-class reduction by vehicle family (cycle −2, trike −1,
+car −3; none with off-road suspension) and the off-road crash-table modifier.
+`module/rules/conditions.mjs` already implemented these for a surface the GM
+chooses. Surface Regions now choose it from the scene:
+
+- `surfaceAtPoint` (`module/rules/terrain-scene.mjs`) returns the surface
+  under a point, and `conditionsChange` (`module/rules/conditions.mjs`)
+  returns the record change. Handling class and handling status move by the
+  off-road difference, and handling status keeps its −6 floor. The GM
+  conditions action uses the same helper.
+- `settleSurfaceRegion` (`module/services/terrain-regions.mjs`) runs after a
+  vehicle move, a crash movement and a bootlegger or T-stop step. It writes
+  through `writeRoadConditions`. That function takes one snapshot of every
+  field the change derives from (conditions, handling class and status, and
+  the design fields the off-road rule reads), compares it immediately before
+  the write. Afterwards it reads the whole record back, which must equal the
+  snapshot with only the written fields changed. A rejected write counts as
+  unconfirmed, so the already-committed move still finishes. If any check
+  fails, the GM action refuses with the same explanation as the move result.
+  The surface is reported as unchanged only when the read-back record still
+  equals the snapshot. A partial write, or a field changed by someone else
+  during the write, is reported as needing review, never as unchanged. The
+  read-back decides, whatever the update call returned or threw. An unreadable
+  record, or any other unexpected settlement failure, becomes a note for the
+  GM instead of interrupting the committed move. A failed equipment-handling
+  refresh after a saved surface is also reported rather than thrown. The
+  surface is read under the saved counter, and it is left unchanged when that
+  counter is more than 0.01 in from where the move (or a roll or vault crash
+  step) should have ended.
+- Terrain Regions' saved shapes and flags are part of the movement scene read
+  set, so a Region edit during move preparation refuses the move.
+
+Interpretations, flagged for Sacha on #13:
+- **Centre point.** A vehicle is on the surface under its counter's centre. The
+  rules don't say how much of a counter must be off-road.
+- **Surface after the maneuver.** The new surface is recorded after the move's
+  maneuver control check. That maneuver uses the surface it started on, so
+  off-road handling applies from the next maneuver or hazard. Hazards met
+  during the move also use the surface recorded at its start.
+- **Kept when unsure.** The surface is not changed, and the GM is told, if
+  automation stopped earlier in the move, if surface Regions of different
+  kinds overlap under the centre, or if the vehicle left a surface Region for
+  ground no surface Region covers. Scenes without surface Regions keep the
+  GM's manual surface.
+
+Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+`tests/movement-scene-inputs.test.mjs`.
+
+### Water travel, December 21, 2026
+
+Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
+whose original, unmodified difficulty is over D3 can be made. It also says
+that water slows a vehicle by 5 mph per turn for each half foot of depth (for
+off-road suspension, each half foot over 1.5 ft). Classic p. 8 calls braking
+of 20 mph or more a maneuver (D2, D3, D5 and so on), so the cap covers braking
+too.
+
+- `waterUnder`, `waterManeuverLimit`, `waterManeuverRefusal` and
+  `waterTurnDeceleration` (`module/rules/terrain-scene.mjs`) find the water
+  under a counter, word the cap and compute the per-turn loss.
+- `planVehicleMove` refuses a maneuver over D3 if any pose of its path
+  overlaps a water Region. It reads the terrain Regions in the movement scene
+  read set (added in PR #147), so the preview refuses it too. For a
+  bootlegger or T-stop, the later stages are checked before it starts, along
+  the path the continuation will take on the saved travel heading: the
+  bootlegger's second stage, or the rest of the T-stop's slide after its first
+  1 in step (the T-stop loses 20 mph per inch, p. 13). If water is added or
+  moved onto a stage's path after the maneuver began, the stage still
+  resolves (refusing it would strand the vehicle mid-maneuver) and its report
+  asks the GM to rule on it. A speed change
+  refuses braking over D3 while the vehicle's counter is in water. Outside a
+  move command, that counter is the token actor's own token or the vehicle's
+  single linked counter across all scenes. Unlinked copies are ignored. Two
+  or more linked counters, in any scenes, are refused as ambiguous when any
+  of them is in water; when none is, no water rule applies either way. Water
+  contact along a path is tested on the sampled counter poses the movement
+  preview already uses, not on a continuous sweep.
+- `settleWaterDeceleration` (`module/services/terrain-regions.mjs`) runs in
+  the end-of-turn vehicle pass, after the existing engine-out and crash
+  slowdowns. It takes one snapshot (speed, suspension and counter),
+  compares it before the write and reads the saved speed back. The snapshot
+  also covers which counter it is, its elevation and the water it is in, so a
+  change to any of them during the write is flagged for the GM.
+  A loss that brings the vehicle to rest is an ordinary stop. It records the
+  stop time, so the vehicle can reverse after a full stationary turn, and it
+  ends a pending bootlegger or T-stop, whose continuation would need movement
+  the stopped vehicle no longer has. Each field of that write is read back
+  separately, so a stop record saved without its speed, or a speed saved
+  without the whole stop record, is reported as such. A failure
+  becomes a GM note, and the turn still ends.
+- The vehicle sheet shows the first sentence of the service's refusal while the
+  counter is in water, linked to the maneuver select and the speed button.
+
+Interpretations, flagged for Sacha on #13:
+- **Original difficulty.** It is the maneuver's own chart difficulty, so it
+  includes a controlled skid's distance. The reverse +D1, road, weather, oil
+  and blinding modifiers are left out. For a bootlegger it is D7, and for a
+  T-stop it is the speed divided by 10, rounded up.
+- **In water, for maneuvers.** A maneuver counts as in water if any part of its
+  path overlaps a water Region (interior overlap, as for terrain entry). For
+  braking, the saved counter must be in the water.
+- **Per-turn loss.** The loss applies at the end of each turn to a vehicle
+  whose counter is in water then. The deepest water Region it overlaps
+  applies. No control roll is made, because the rule gives no hazard for it.
+- **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
+  the loss. Depths past the vehicle's limit are noted for drowning out, which
+  stays a GM step until the next slice.
+
+Tests: `tests/water-travel.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 

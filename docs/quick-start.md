@@ -226,9 +226,14 @@ Regions in the order they are touched:
 - Entering an obstacle rolls the same tire damage and applies a D3 hazard. Each
   obstacle entered counts. Re-entering one during the same move is reported for
   the GM to decide.
-- Entering water deeper than 6 inches applies a D2 hazard. The result also lists
-  the depth limit, per-turn speed loss and the D3 maneuver cap. The GM applies
-  those, and records a vehicle that drowns out.
+- Entering water deeper than 6 inches applies a D2 hazard, and the result lists
+  the depth limit. While any part of a maneuver's path is in water, a maneuver
+  whose base difficulty is over D3 is refused. So is braking harder than D3
+  while the counter is in water. The vehicle sheet shows this limit while the
+  counter is in water. At the end of each turn, a vehicle whose counter is in
+  water loses 5 mph per half foot of the deepest water it is in (with off-road
+  suspension, only water over 1.5 ft counts). The GM sets the loss for other
+  depths and records a vehicle that drowns out.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use the collision tools for
@@ -249,9 +254,20 @@ far.
 Tagging a Region with an unsupported shape is refused. A Region whose
 elevation range or scene levels exclude the vehicle's token is skipped.
 
-Surface kinds (`paved`, `gravel`, `offroad`) are accepted, but they don't
-change Road conditions yet. A tagged Region that cannot be read is named in the
-move result and ignored. Other terrain still needs adjudication.
+Surface Regions (`paved`, `gravel`, `offroad`) set a vehicle's Road
+conditions surface. After a move, a crash movement or a bootlegger or T-stop
+step, the vehicle takes the surface of the Region under the centre of its
+counter, with the same handling-class change as choosing that surface by hand.
+The maneuver made during that move still uses the surface it started on. The
+surface is left unchanged, with a note in the result, when:
+- automation stopped earlier in the move
+- the saved counter is not where the move ended
+- the centre lies in surface Regions of different kinds
+- the vehicle left a surface Region for ground that no surface Region covers
+
+Scenes without surface Regions keep the surface the GM sets by hand. A tagged
+Region that cannot be read is named in the move result and ignored. Other
+terrain still needs adjudication.
 
 When a vehicle jumps from a ramp, the GM moves its counter to the landing
 point, then enters the ramp angle and landing slope on the vehicle sheet and

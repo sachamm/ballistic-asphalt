@@ -2,7 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {carriedStatus,obstacleCorrections} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
@@ -946,9 +946,14 @@ function recordSheet(Base) {
       try{const crew=this.document?.system?.crew,member=Array.isArray(crew)?crew.find(entry=>entry?.role==="driver"):undefined;return member?.actorId?game.actors?.get(member.actorId)??null:null;}
       catch{return null;}
     }
+    // Water Regions under this vehicle's counter, for the water-maneuver note.
+    _waterNames() {
+      try{const uuid=this._tokenUuid();return uuid?vehicleWaterNames(foundry.utils.fromUuidSync(uuid)):[];}
+      catch{return [];}
+    }
     _movementAvailabilityView(state=encounter()) {
       const document=this.document;
-      const view=document?.documentName==="Actor"&&document.type==="vehicle"&&this._rulesSupported!==false&&state?.active&&state.participants?.includes(document.uuid)?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:this._assignedDriver(),state}):{};
+      const view=document?.documentName==="Actor"&&document.type==="vehicle"&&this._rulesSupported!==false&&state?.active&&state.participants?.includes(document.uuid)?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:this._assignedDriver(),state,water:this._waterNames()}):{};
       this._movementAvailabilitySignature=JSON.stringify(view);
       return view;
     }
