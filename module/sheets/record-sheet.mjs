@@ -271,6 +271,7 @@ function recordSheet(Base) {
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true)});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
         jumpLanding: function() {return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope")});},
+        evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
         crash: function() {return this._command("crash");},
@@ -702,7 +703,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","crash","continueSpecial","operateSearchlight"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.

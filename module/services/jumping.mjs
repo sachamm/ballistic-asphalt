@@ -7,6 +7,8 @@
 import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
 import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
+// The shared write-then-read-back helper (also used by evening-out).
+import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
 
 // Read-only admission, safe to run before any derived handling refresh.
 export function jumpLandingInputs(payload={}) {
@@ -51,16 +53,6 @@ export function planJumpLanding(actor,payload) {
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
 const sameJSON=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
-
-// Makes a write, then decides what happened by reading back, whether or not
-// the call threw: a write can be saved and still reject, or resolve without
-// saving. The same helper as evening-out's (PR #159), copied minimally until
-// both have merged; they should then be unified.
-export async function confirmedWrite(write,isSaved) {
-  let error=null;
-  try{await write();}catch(caught){error=caught;}
-  return {saved:Boolean(isSaved()),error};
-}
 
 // A flight-record write is judged by reading the record back. A write that
 // saved and then threw counts as saved (so a retry never repeats what it
@@ -132,7 +124,8 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   try {await moveToken();}
   catch(error) {failure=error?.message??String(error);}
   const at=readToken();
-  const same=(first,second)=>["x","y","rotation"].every(key=>first[key]===second[key]);
+  // Whole snapshots (position, size, rotation, level, elevation), as evening-out compares them.
+  const same=sameSnapshot;
   if(same(at,intended))return;
   const reason=failure??"the counter update was not saved as requested";
   if(!same(at,original))throw Object.assign(new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`),{adjusted:true});

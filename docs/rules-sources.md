@@ -485,6 +485,83 @@ Region from fixed obstacle to ditch (or back) while a counter still touches it,
 the earlier record stands until a phase end finds the counter clear.
 
 
+## Evening-out, December 21, 2026 (Issue #12)
+
+Classic p. 14: after a maneuver that leaves the counter parallel to the grid
+lines, the owner may move it a fraction of a square in any direction so that
+it sits exactly on the grid lines. This is a D0 maneuver and changes neither
+speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+onto the grid" control apply it:
+
+- The counter must face a multiple of 90 degrees, and its length and width
+  must be whole quarter-inch squares.
+- For each axis that is off the grid, the owner chooses which grid line to
+  move to. The near edge (left or top) lands on that quarter-inch line, so the
+  move on each axis is under one square. An axis already on the grid takes no
+  direction.
+- There is no control roll. Speed, handling and the phase's movement are
+  unchanged.
+
+Interpretations for confirmation:
+- **When.** Evening-out is allowed in the phase of a maneuver move (any kind
+  other than straight), once per phase, after the maneuver. It doesn't use up
+  the phase's one maneuver, since it is part of coming out of one. Only the
+  counter that made the maneuver may even out, and only while it is still
+  where the maneuver left it (not after it has moved, turned or changed scene
+  level, or been resized). Its landing snapshot (saved position, size,
+  rotation, scene level and elevation) is read as it lands, before road
+  effects, along with the token's last modification time. Every pose
+  confirmation compares that whole snapshot. Any later
+  change to the token, even a move away and back, changes that time and ends
+  eligibility. A token without a modification time cannot even out, so the
+  check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
+  is refused while a crash or special maneuver is pending.
+- **Grid.** Grid lines are every quarter inch from the canvas's upper-left
+  corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
+  pixels, so a counter within half a pixel of a line counts as on it and keeps
+  its saved coordinate on that axis, and the
+  contact check below uses the whole-pixel position the token will be saved at.
+- **Contact.** Nowhere in the area it sweeps may the move bring the counter
+  into contact with anything it was not already touching: terrain Regions (including surface Regions),
+  road fields such as oil or mines, and other vehicle or pedestrian counters
+  on the same scene level. Evening-out is a tidy-up, not travel, so it
+  triggers no hazards or zone effects. Only the GM's refusal names what would
+  be touched, since a player may not be able to see it.
+  Ending exactly edge to edge with something (a road field included) is not
+  contact, as for movement and terrain elsewhere. Road fields are checked on
+  every scene level, as ordinary movement treats them; terrain Regions follow
+  the counter's level. The counter's centre also may not pass over or end on a
+  different road surface anywhere along its path (the surface Regions under
+  the centre decide it, as for movement), because evening-out settles no road
+  conditions. Walls and
+  scene bounds are checked with the same native endpoint check as ordinary
+  movement, and a move they would shorten is refused.
+- **Recording.** A maneuver move allows evening-out only when the counter is
+  saved at the maneuver's end. The record is written after the move's road
+  effects, so a failure there is reported and the move still completes.
+  The record is confirmed by reading back all of it, the whole snapshot
+  included.
+  The phase's use is the source of truth. Evening-out runs every check, then
+  spends the use with a confirmed write before the counter moves. It then
+  repeats the same checks against the scene as it now stands, with no await
+  before the counter update. If that second check refuses, nothing moved and
+  the use is refunded through a guarded write; the report then says separately
+  whether the counter can still even out, since an edit in between may have
+  ended its eligibility. If the refund cannot be saved, the use stays spent. Every write is judged by reading it back, whether or not
+  the call threw. A spend that is saved but reports an error is refunded
+  (nothing has moved); if that refund cannot be confirmed, the outcome is
+  reported as uncertain for the GM. A counter update that is saved but reports
+  an error counts as done. A landing whose token has no modification time
+  records no eligibility, and the move result says evening-out is unavailable.
+  Once the counter update has been attempted, the use
+  stays spent: a refused update leaves it spent, and an update that puts the
+  counter anywhere but the checked snapshot (position, size, rotation, level
+  or elevation) is reported to the GM for
+  review. Moving the counter back to where the maneuver left it never regains
+  the use.
+
+Tests: `tests/evening-out.test.mjs`.
+
 ## Jumping, falling, and edge drops, December 14, 2026
 
 The pure rules module `module/rules/jumping.mjs` and its behavioral tests in
@@ -597,17 +674,25 @@ constant already applies it to jumps.
   tire damage or the hazard is written but the write that marks it fails,
   the step can run again on retry. That error message tells the GM to review
   the vehicle before retrying.
-  The same warnings appear whether a write throws or resolves without saving.
+  Every flight-record write is judged by reading it back, whether or not the
+  call threw: a write saved before it threw counts as done (so the landing's
+  clearing write cannot send a retry through the shortcut and repeat the tire
+  damage), and the warnings appear only for writes that did not save.
   A landing effect that throws is reported as possibly partly applied.
 - A saved landing record is admitted only if it is complete and consistent:
   - the jump distance matches the recorded speed and ramp
   - there is one tire check per vehicle tire, in order
+  - each check matches the vehicle's tire: no check covers a solid tire, no
+    healthy pneumatic tire is exempted, and a "destroyed" exemption needs a
+    tire that is still destroyed (after the damage step, a checked tire may
+    have been destroyed by that damage)
   - each tire check's damage follows its die
   - the hazard difficulty matches the recorded flight distance and slope
 - The takeoff write is confirmed by reading it back. A cancelled or rejected
   takeoff reports that the vehicle is not in flight.
-- A move in flight saves its progress, confirms it, then moves the counter
-  and confirms the new position. If the counter does not move, the previous
+- A move in flight saves its progress, confirms it by read-back (progress
+  saved before its write threw counts), then moves the counter and confirms
+  its whole saved snapshot: position, size, rotation, level and elevation. If the counter does not move, the previous
   progress is restored and confirmed. If that restore also fails, the GM is
   told to review the flight. Grounded moves keep their existing write order.
   The counter's saved position decides the outcome, whether or not its
@@ -616,8 +701,10 @@ constant already applies it to jumps.
   - At the original position, the previous progress and movement spent are
     restored and confirmed.
   - Anywhere else (an adjusted or partial position), the progress keeps the
-    full move, so a retry is not granted extra movement. The command then
-    reports the saved position for the GM to reconcile.
+    full move, so a retry is not granted extra movement. Movement is recorded
+    as started for the phase, road effects are resolved along the straight
+    line to the saved position, and the command then reports that position
+    for the GM to reconcile.
 - Each landing effect is confirmed by reading the vehicle back before the
   landing record advances. Damaged tires must be at or below their target DP.
   Handling, and any crash the hazard recorded, must match the values the
