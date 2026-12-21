@@ -2984,132 +2984,93 @@ Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
 up takes one turn, the carrier moves one square per turn and cannot use a
 weapon, and putting it down takes one turn. Fixed hazards such as potholes
 cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
-`module/services/obstacle-carrying.mjs` the commands, and
-`tests/obstacle-carrying.test.mjs` drives them through the real command path.
+tested in `tests/obstacle-carrying-rules.test.mjs`.
+`module/services/obstacle-carrying.mjs` runs the pick-up and put-down
+commands, tested through the real command path in
+`tests/obstacle-carrying.test.mjs`.
 
 - Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
   pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
   carried.
-- During an encounter, pick-up and put-down are five-phase personal operations
-  on the same deadline pattern as backpack access. Between encounters they
-  complete at once. A new encounter cancels an unfinished one; until then it
-  doesn't block handling between encounters.
-- The authorised obstacle operation (action, carrier, scene, counter, Region,
-  start phase and deadline) is kept in the same GM-writable setting, under
-  `operation:<carrier UUID>`. The GM completes or cancels a pick-up or
-  put-down only from that record. The character's `personalOperation` is a
-  display mirror: forging, shortening or clearing it can neither create,
-  speed up, complete nor cancel an operation, and a mirror with no GM record
-  is cleared. The record is saved uncommitted and committed only after the
-  character's mirror saves, so a command that failed never runs later. This
-  applies to obstacle operations only; other personal
-  operations keep the owner-trusted model pending a project decision.
-- A pick-up keeps a sanitised copy of the Region in a world setting
-  (`carriedObstacles`) that only the GM can write (players can read it), keyed by a record id and naming the carrier's UUID.
-  It mirrors only that id and the name on the carrier, then deletes the
-  Region. The copy keeps only the name, display settings, movement
-  restriction settings (copied whole, enabled or not), one supported shape,
-  elevation, levels and the movable-obstacle terrain flag, so editing the
-  actor can't supply Region data. Admission is a positive allowlist: every key
-  of the Region must either be kept unchanged by the carried copy, or sit at
-  its inert value (no behaviors, no token attachment, no shape constraints). Anything else, such as another
-  module's flags, terrain data beyond the supported fields, or a setting the
-  copy can't keep, refuses the pick-up rather
-  than being stripped, so nothing is lost.
-- The stored copy, not the actor's record, decides what a character carries:
-  clearing the actor's record doesn't allow a second pick-up. The GM can also
-  reach an orphaned copy (its carrier no longer exists) through the actor's
-  mirrored id, to set down an obstacle whose unlinked counter was recreated;
-  that correction completes at once. The GM can clear a carrier's record that
-  no stored copy backs. A Region edited during the pick-up's final writes is
-  left in place (an edit earlier in the turn is picked up as edited). A
-  put-down interrupted after placing the Region is finished, not repeated, by
-  the next put-down, once that placement checks out: obstacle terrain, the
-  transfer marker and the stored shape at that scene's scale (it may sit
-  anywhere in reach). A placement that doesn't match is never accepted in
-  place of the stored copy; the GM removes it first. A Region whose put-down
-  isn't finished can't be picked up, and a put-down is refused while the
-  original Region is still on its scene. A pick-up interrupted before its
-  Region was removed is finished by picking that Region up again (the sheet
-  offers it), at once even in an encounter, with the stored copy and its
-  scale and elevation refreshed. Nobody else can pick that Region up
-  meanwhile, except the GM finishing it for a recreated unlinked carrier,
-  which rebinds the stored copy to the new counter (the GM's sheet offers
-  such orphaned reservations). The GM can instead cancel an interrupted
-  pick-up from the character sheet, even if the Region has since become
-  immovable or gained behaviors. Corrections name the stored entry, not a
-  Region id, and clear only that entry, its mirrored record and a pending
-  pick-up of that same Region; the Region stays as it is. The GM can also
-  give an orphaned carried obstacle (its carrier gone, no put-down pending)
-  to a character who carries nothing. If an orphaned carrier's put-down already placed
-  its Region, and that Region matches the stored copy as above, the GM
-  finishes that put-down instead, keeping the placed Region. A cancellation removes the reservation and its matching pending
-  operation in one write. The store is written only by the primary GM's
-  serialised command queue. Open character sheets refresh when the store, a Region or a
-  character's counter changes, or a counter is selected.
-- The movement and weapon limits read the carrier's own record, like the
-  other owner-editable personal fields (pace, other pending operations). The service
-  keeps scene Regions safe from those edits, but doesn't police an owner who
-  edits the record directly.
-- A put-down recreates the Region from that copy, consumes the copy, then
-  clears the carrier's record. Each write is read back, and a write that
-  throws after it saved counts as saved. The created Region must carry the
-  transfer marker and the expected shape, compared field by field (to a
-  pixel for coordinates and sizes, exactly for anchors and rotation, ignoring
-  field order and inert native defaults), gain no active movement restriction
-  the copy lacks, and keep the copy's
-  display, restriction, elevation, level and terrain settings; otherwise it
-  is removed and the copy kept. Recovery of an earlier placement checks the
-  same settings except the exact elevation and level, which may differ when
-  placed from another floor; its elevation span and open bounds must still
-  be the copy's, and it may be on at most one level (none if the copy had no
-  level list), as a put-down places it. Placed terrain may hold only the
-  fields a pick-up accepts, so a placed obstacle can be picked up again. If the copy can't be consumed, the
-  placed Region is removed again. If only the carrier's record fails to clear,
-  the put-down stands and the next put-down finishes clearing it.
-- A pending operation's GM record is removed before it runs, so it runs at
-  most once: if that removal fails nothing happens, the phase still advances
-  and it is tried again next phase; once removed, a cancellation or a failed
-  cleanup can't leave it to run later. Cleanup failures are reported, never
-  thrown. Each character's operation is handled once a phase, in one pass
-  over the GM's records and the characters' mirrors. A put-down operation
-  names the carried record it was given for, and is cancelled if the
-  character carries a different one by then (or, if saved before operations
-  named it, with that explanation).
-- Pixel sizes are converted between scenes with different pixels-per-inch
-  scales, so the obstacle keeps its tabletop size.
+- A carried obstacle is recorded on the carrier as an id and a name
+  (`carriedObstacle`); the movement and weapon limits read that record.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
   multiply mph by four for the movement-chart row), so the carrier moves one
   quarter inch once a turn. The one-square limit also applies when the pace is
   set to crawling by gas or a fall rather than by choice. Stairs are also
-  limited to one square per turn.
+  limited to one square per turn. Choosing to sprint or crawl is refused.
+- A carried copy of the Region keeps only the name, display settings,
+  movement restriction settings (copied whole), one supported shape,
+  elevation, levels and the movable-obstacle terrain flag. Admission is a
+  positive allowlist: every key of the Region must either be kept unchanged
+  by the copy, or sit at its inert value (no behaviors, no token attachment,
+  no shape constraints). Anything else, such as another module's flags,
+  terrain data beyond the supported fields, elevation fields other than the
+  bounds, more than 64 levels, shape settings beyond the supported fields,
+  invalid obstacle data, or a setting the copy can't keep, refuses the
+  pick-up rather than being stripped.
+- A placed Region is compared with the copy field by field: to a pixel for
+  coordinates and sizes, exactly for anchors and rotation, ignoring field
+  order and inert native defaults. It may gain no active movement restriction
+  the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
+  attachment, other flags), and keeps the copy's display, restriction,
+  elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
+  elevation span and open bounds and is on at most one level.
+
+Commands and records:
+- In an encounter, pick-up and put-down are five-phase personal operations
+  (like backpack access); between encounters they complete at once. A new
+  encounter cancels an unfinished one.
+- GM-only records: a world setting (`carriedObstacles`, GM-writable,
+  player-readable) holds each carried copy, keyed by a record id and naming
+  the carrier's UUID, and each authorised operation under
+  `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
+  `personalOperation` only mirror them for display: editing, forging or
+  clearing a mirror can't create, speed up, complete or cancel anything, and a
+  mirror with no GM record is cleared. Other personal operations keep the
+  owner-trusted model pending a project decision. The store is written only
+  by the primary GM's serialised command queue.
+- Each write is read back; a write that throws after saving counts as saved,
+  and a failed later write undoes earlier ones as far as they persisted. An
+  operation is saved uncommitted and committed once the mirror saves, and its
+  record is removed before it runs, so it runs at most once a phase; if that
+  removal fails, it is tried again next phase. Cleanup failures are reported,
+  never thrown. A put-down operation names its carried record and is
+  cancelled if the carrier then holds a different one.
+- A put-down creates the Region, checks it against the copy (see above;
+  anything else is removed and the copy kept), then consumes the copy and
+  clears the mirror. A put-down interrupted after placing is finished, not
+  repeated, once that placement checks out; a placement that doesn't is
+  never accepted in its place. A pick-up interrupted before the Region was
+  removed is finished by picking it up again; nobody else can take that Region
+  meanwhile. A Region edited during the pick-up's final writes is left in
+  place.
+- GM corrections, by stored entry: set down for a carrier who can't act; take
+  over a reservation or a copy whose carrier no longer exists (a recreated
+  unlinked counter); cancel an interrupted pick-up (the Region stays); finish
+  an orphaned put-down whose placement matches; clear a record no copy backs.
+- Open character sheets refresh when the store, a Region or a character's
+  counter changes, or a counter is selected.
+- The carrying weapon condition is registered with the shared weapon-use
+  guard (#151), so every command in `WEAPON_ACTIONS` is refused while
+  carrying. Switching automatic fire off, turrets and wheelguards stay
+  allowed. Boarding isn't refused: the obstacle stays on the person's record
+  (p. 23 implies it can be carried aboard); its weight isn't added.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
   eight adjacent squares.
 - The obstacle is put down with an interior point of its shape on the centre
   of the carrier's square (for a rectangle, its centre), keeping its saved
-  shape. A concave shape therefore always lands partly under the carrier. A
-  pick-up is refused if the shape couldn't be put down in reach. Finite elevation bounds move with the carrier's
-  change in elevation since the pick-up, and saved scene levels become the
-  carrier's level. The placed Region must be within the carrier's reach, or it
-  is removed and the obstacle stays carried.
-- "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
-  all melee, including unarmed strikes, because both hands hold the obstacle.
-  Aboard a vehicle, it also refuses firing vehicle weapons (single, linked,
-  area sweeps and grenade launcher), personal grenade launchers, aiming and switching automatic fire on.
-  One shared guard in the command dispatcher applies this to every command in
-  `WEAPON_ACTIONS`, before any other check. A test requires every dispatcher
-  action to be classified, so a new attack command can't skip the guard.
-  Switching automatic fire off, and raising or lowering turrets and
-  wheelguards, are not weapon use and stay allowed.
-  Sprinting and crawling are refused while carrying.
-- A carrier who becomes unable to act keeps the obstacle until the GM sets it
-  down on the carrier's square. Page 23 doesn't say whether an injured carrier
-  drops it.
-- Boarding a vehicle while carrying is not refused: the obstacle stays on the
-  person's record, as p. 23's note on vehicle cargo implies it can be carried
-  aboard. Its weight (50–100 lb) isn't added to the vehicle.
+  shape and tabletop size. A concave shape therefore always lands partly
+  under the carrier. A shape that would collapse at the new scene's scale
+  (a side under one pixel, an outline that touches itself, or rounding that
+  leaves the drop point outside it) is refused.
+- "Cannot use a weapon" refuses every weapon command, on foot and aboard a
+  vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
+  which the obstacle commands register with the shared weapon-use guard).
+- A carrier who becomes unable to act keeps the obstacle until it is set
+  down. Page 23 doesn't say whether an injured carrier drops it.
 
 ## Graded Climbing checks
 

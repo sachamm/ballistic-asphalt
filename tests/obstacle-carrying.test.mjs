@@ -2,11 +2,10 @@
 // Classic p. 23 obstacle pick-up, carrying and put-down on terrain Regions.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
-import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,weaponUseRefusal,WEAPON_ACTIONS,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
-import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
-import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
-import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
+import {readFileSync} from "node:fs";
+import {carryingObstacle,obstacleInReach,sameSettings,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD} from "../module/rules/obstacle-carrying.mjs";
+import {weaponUseRefusal,WEAPON_ACTIONS} from "../module/rules/weapon-use.mjs";
+import {pedestrianSpeed} from "../module/rules/pedestrians.mjs";
 import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
@@ -36,40 +35,6 @@ async function setCarried(actor,change) {
   const store=game.settings.get("ballistic-asphalt","carriedObstacles");change(Object.values(store).find(entry=>entry.carrier===actor.uuid));
   await game.settings.set("ballistic-asphalt","carriedObstacles",store);
 }
-
-test("Classic p. 23 movable obstacles, reach and the carrying refusals",()=>{
-  assert.equal(obstacleCarryable({kind:"obstacle"}),true);
-  assert.equal(obstacleCarryable({kind:"obstacle",immovable:true}),false);
-  for(const kind of ["debris","rubble","fixedObstacle","water"])assert.equal(obstacleCarryable({kind}),false,kind);
-  assert.deepEqual(terrainRegionData({kind:"obstacle",immovable:true}),{kind:"obstacle",immovable:true});
-  assert.deepEqual(terrainRegionData({kind:"obstacle",immovable:false}),{kind:"obstacle"});
-  assert.throws(()=>terrainRegionData({kind:"obstacle",immovable:"yes"}),/true or false/);
-  const square=(x,y,size=0.5)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
-  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1.25,1)),true,"overlapping the adjacent square");
-  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1.5,1)),false,"touching only the far edge of the adjacent square");
-  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1,1,0.25)),true,"under the carrier");
-  assert.deepEqual(shapesCenteredAt([rect(0,0,50,30)],{x:112.5,y:112.5}),[rect(88,98,50,30)]);
-  assert.deepEqual(shapesCenteredAt([{type:"polygon",points:[0,0,40,0,20,20]}],{x:100,y:100}),[{type:"polygon",points:[80,90,120,90,100,110],gridBased:false,hole:false}]);
-  assert.throws(()=>shapesCenteredAt([{type:"ellipse"}],{x:0,y:0}),/cannot be carried/);
-  const system={onFoot:true,health:{value:3,max:3},pedestrian:{},carriedObstacle:{id:"scene.crate",name:"Crate"}};
-  assert.equal(obstacleHandlingRefusal({system,state:{active:false},action:"pickUp"}),"This character is already carrying an obstacle.");
-  assert.equal(obstacleHandlingRefusal({system:{...system,carriedObstacle:{}},state:{active:false},action:"putDown"}),"This character is not carrying an obstacle.");
-  assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{prone:true}},state:{active:false},action:"putDown"}),"Stand up before handling an obstacle.");
-  assert.equal(obstacleHandlingRefusal({system:{...system,onFoot:false},state:{active:false},action:"putDown"}),"Leave the vehicle before handling an obstacle.");
-});
-
-test("a carrier moves one square per turn and can't sprint, crawl or climb stairs faster",()=>{
-  const p=driver("Runner");p.system.pedestrian={pace:"run",speed:12.5};
-  assert.equal(pedestrianSpeed(p.system),12.5);
-  p.system.carriedObstacle={id:"scene.crate",name:"Crate"};
-  assert.equal(pedestrianSpeed(p.system),OBSTACLE_CARRY_SPEED);
-  const state={id:"e",turn:1,phase:1};
-  assert.equal([1,2,3,4,5].reduce((sum,phase)=>sum+pedestrianAllowance(p.system,{...state,phase}),0),0.25,"one quarter-inch square per turn");
-  p.system.campaign={skills:[{key:"running",level:3}],log:[]};
-  assert.equal(stairSquaresPerTurn(p.system),1);
-  p.system.carriedObstacle={};
-  assert.equal(stairSquaresPerTurn(p.system),4);
-});
 
 test("between encounters a pick-up and put-down move the Region onto and off the carrier at once",async()=>{
   const {p}=walker(),obstacle=crate();
@@ -409,21 +374,6 @@ test("a concave obstacle is put down with part of it under the carrier",async()=
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[scene.regions[0].id],"it can be picked up again");
 });
 
-test("a forced crawl still moves a carrier only one square per turn",async()=>{
-  const {p}=walker(),obstacle=crate();
-  await command("pickUpObstacle",p,{regionId:obstacle.id});
-  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
-  // Irritant gas or an oil fall sets the pace directly, not through choosePace.
-  Object.assign(p.system.pedestrian,{pace:"crawl",prone:true});
-  const state={...saved},allowance=phase=>pedestrianAllowance(p.system,{...state,phase});
-  assert.equal([1,2,3,4,5].reduce((sum,phase)=>sum+allowance(phase),0)>0.25,true,"each phase alone would allow a square");
-  saved.phase=2;
-  await command("movePedestrian",p,{dx:1,dy:0});
-  saved.phase=4;
-  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/No quarter-inch step remains/);
-  assert.equal(pedestrianAllowance(p.system,{...saved,phase:4}),0);
-});
-
 test("a carrier aboard a vehicle can't fire its weapons",async()=>{
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Car",p),b=vehicle("Target car",q);
   p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
@@ -508,21 +458,7 @@ test("interrupted transfers can't be used to copy an obstacle",async()=>{
   assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
 });
 
-// Every dispatcher action is classified; a new one must be added here, and if
-// it uses a weapon, to WEAPON_ACTIONS so the shared carrying guard covers it.
-const NOT_WEAPON_USE=new Set(["adjudicateMedical","adjustServiceFunds","applyPersonalExposure","attachBayonet","board","build","buyArmorSpikes","buyPersonal","buyPersonalClip","campaignTransaction","changeBackpack","changePortableKit","changeTripod","changeVest","cleanPersonalVision","collision","conditions","configureGuardPair","configureLink","configureSeat","configureTurret","configureWheelguard","continueSpecial","crash","crew","cycleBladePass","damage","deployEquipmentLink","deployGuardPair","deployTurret","disembark","door","dropProne","elapsePersonalEffects","end","endResponsiveness","finishPedestrianMove","firstAid","hazard","injurePerson","jettisonSidecar","jumpFromVehicle","jumpLanding","loadGrenadeLauncher","magazine","move","movePedestrian","movePersonalStorage","next","operateSearchlight","pedestrianPace","personalCover","pickUp","pickUpObstacle","putDownObstacle","practice","preset","purchaseAccessory","purchaseWeapon","recordCampaign","recordPersonalCharge","recordPersonalPaint","recordTripMass","recoverPerson","refillPersonal","refillPortableExtinguisher","reload","reloadPersonal","reloadTripod","removeCrew","removeEquipment","removePersonal","repair","replaceDisposable","salvage","selectSweepCasualties","service","setNightCombat","skillCheck","skipMovement","speed","standUp","start","startVehicle","startingSkills","stopVehicle","string","transferStock","usePortableExtinguisher","wearFireSuit","wearPersonalArmor","wearPersonalVision","wheel","setupArmorSpikes","setupPersonal","setupPersonalClip","setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine","improveSkill","installPart","salvageTire","replaceTire","loadPersonalGrenadeLauncher","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"]);
-
-test("every weapon command refuses a carrier through the one shared guard",async()=>{
-  const services=new URL("../module/services/",import.meta.url);
-  const names=new Set();
-  for(const file of readdirSync(services).filter(name=>name.endsWith(".mjs"))) {
-    const source=readFileSync(new URL(file,services),"utf8");
-    for(const match of source.matchAll(/action\s*===?\s*"([A-Za-z]+)"/g))names.add(match[1]);
-    for(const match of source.matchAll(/\[((?:"[A-Za-z]+",?)+)\]\.includes\(action\)/g))for(const name of match[1].matchAll(/"([A-Za-z]+)"/g))names.add(name[1]);
-  }
-  const unclassified=[...names].filter(name=>!WEAPON_ACTIONS.includes(name)&&!NOT_WEAPON_USE.has(name));
-  assert.deepEqual(unclassified,[],"classify new dispatcher actions as weapon use or not");
-  for(const name of WEAPON_ACTIONS)assert.equal(NOT_WEAPON_USE.has(name),false,name);
+test("every weapon command refuses a carrier through the shared guard",async()=>{
   // On foot and aboard a vehicle, each weapon command is refused before
   // anything else, with the same text the sheets show.
   const p=driver("Carrier"),car=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,car);
@@ -936,23 +872,7 @@ test("a cancelled obstacle operation never runs later, even when its mirror clea
   assert.equal(scene.regions.length,1);assert.equal(p.system.personalOperation?.kind,undefined);
 });
 
-test("placed shapes are compared field by field, and recovery accepts only the stored shape",async()=>{
-  const want=[{type:"rectangle",x:10,y:20,width:30,height:40,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
-  // Reordered keys, an omitted inert field, an extra native default and sub-pixel rounding.
-  assert.equal(shapesEquivalent([{hole:false,gridBased:false,rotation:0,anchorY:0,height:40,width:30,y:20.4,x:10,type:"rectangle",radius:0}],want),true);
-  assert.equal(shapesEquivalent([{...want[0],hole:true}],want),false);
-  assert.equal(shapesEquivalent([{...want[0],width:60}],want),false);
-  assert.equal(shapesEquivalent([{...want[0],x:300}],want),false);
-  assert.equal(shapesEquivalent([{...want[0],x:300,y:5}],want,{anyPosition:true}),true);
-  assert.equal(shapesEquivalent([{...want[0],extra:"set"}],want),false);
-  // Anchors and rotation aren't pixels: no tolerance, either way.
-  for(const anyPosition of [false,true]) {
-    assert.equal(shapesEquivalent([{...want[0],anchorX:1}],want,{anyPosition}),false);
-    assert.equal(shapesEquivalent([{...want[0],rotation:1}],want,{anyPosition}),false);
-  }
-  const poly=[{type:"polygon",points:[0,0,40,0,0,40],gridBased:false,hole:false}];
-  assert.equal(shapesEquivalent([{type:"polygon",points:[100,100,140,100,100,141],hole:false}],poly,{anyPosition:true}),true);
-  assert.equal(shapesEquivalent([{type:"polygon",points:[100,100,160,100,100,140],hole:false}],poly,{anyPosition:true}),false);
+test("a put-down accepts a reordered shape, and recovery accepts only the stored shape",async()=>{
   // A put-down whose creation hook reorders the shape's fields still succeeds.
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});
@@ -1009,39 +929,6 @@ test("a pending put-down only places the obstacle it named",async()=>{
   await phases(4);
   assert.match(await command("next"),/put-down cancelled; the character now carries a different obstacle/);
   assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p).id,"other");
-});
-
-test("placements can't gain a restriction or spread across floors, even on recovery",()=>{
-  const expected={name:"Crate",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}},elevation:{bottom:0,top:10,topInclusive:false},levels:["a"]};
-  const region={...structuredClone(expected),levels:["b"]};
-  assert.equal(placedConfigMatches(region,expected,{placed:false}),true,"another floor is fine");
-  const same=structuredClone(expected);
-  assert.equal(placedConfigMatches(same,expected),true,"the unrestricted control matches");
-  assert.equal(placedConfigMatches({...same,restriction:{enabled:true}},expected),false,"a copy with no restriction gains none");
-  assert.equal(placedConfigMatches({...region,restriction:{enabled:true}},expected,{placed:false}),false);
-  assert.equal(placedConfigMatches({...region,elevation:{bottom:0,top:null,topInclusive:false}},expected,{placed:false}),false,"widened elevation");
-  assert.equal(placedConfigMatches({...region,elevation:{bottom:5,top:25,topInclusive:false}},expected,{placed:false}),false,"taller span");
-  // A carrier without a level places a level-limited copy on none, as placedObstacleData does.
-  assert.equal(placedConfigMatches({...region,levels:[]},expected,{placed:false}),true);
-  assert.equal(placedConfigMatches({...region,levels:["a","b"]},expected,{placed:false}),false);
-  // Level lists as placed: absent stays absent; a list (even empty) becomes at most one level.
-  const noLevels={...expected};delete noLevels.levels;
-  assert.equal(placedConfigMatches({...region,levels:undefined},noLevels,{placed:false}),true);
-  assert.equal(placedConfigMatches(region,noLevels,{placed:false}),false);
-  for(const levels of [[],["z"]])assert.equal(placedConfigMatches({...region,levels},{...expected,levels:[]},{placed:false}),true);
-  assert.equal(placedConfigMatches({...region,levels:["y","z"]},{...expected,levels:[]},{placed:false}),false);
-  // Fractional elevation moved to another floor keeps its span.
-  const fractional={...expected,elevation:{bottom:0.1,top:0.3,topInclusive:false}};
-  assert.equal(placedConfigMatches({...region,elevation:{bottom:10.1,top:10.3,topInclusive:false}},fractional,{placed:false}),true);
-  // Terrain fields the pick-up would refuse are refused at placement too.
-  for(const customProperty of [false,0,"",[]]) {
-    const added={...same,flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",customProperty}}}};
-    assert.equal(placedConfigMatches(added,expected),false);assert.equal(placedConfigMatches(added,expected,{placed:false}),false);
-  }
-  // Sizes get one pixel even on recovery; only coordinates get two.
-  const box=[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
-  assert.equal(shapesEquivalent([{...box[0],x:50,width:12}],box,{anyPosition:true}),false);
-  assert.equal(shapesEquivalent([{...box[0],x:50,width:11}],box,{anyPosition:true}),true);
 });
 
 test("a put-down saved without the obstacle it names is cancelled with its own explanation",async()=>{
