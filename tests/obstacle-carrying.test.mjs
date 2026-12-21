@@ -1625,3 +1625,27 @@ test("a hook that edits a cloned committed operation still leaves nothing to run
   await phases(5);
   assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
 });
+
+test("an adoption is undone when its stored copy is reassigned during a successful character update",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  const orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},other={...orphan,carrier:"Actor.elsewhere"};
+  await set("ballistic-asphalt","carriedObstacles",{"x.orphan":orphan});await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const update=p.update.bind(p);p.update=async changes=>{const result=await update(changes);if(changes["system.carriedObstacle"]?.value?.id)await set("ballistic-asphalt","carriedObstacles",{"x.orphan":other});return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: the GM's record of this obstacle changed during the adoption; the stored copy was left as it is/);}finally{p.update=update;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"x.orphan":other});assert.equal(carryingObstacle(p.system),false);
+});
+
+test("an adoption that stands without its character record is repaired by giving it again, placing nothing",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,copy=driver("Carrier copy"),set=game.settings.set;copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const update=copy.update.bind(copy);copy.update=async()=>{throw new Error("refused");};
+  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.carrier===p.uuid)throw new Error("disconnected");return set(scope,key,value);};
+  try{await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/^Error: refused; the stored copy could not be put back \(.*\), so the adoption stands and only the character's record is missing: give the obstacle to this character again to restore it \(no Region is placed\)\.$/);}
+  finally{copy.update=update;game.settings.set=set;}
+  assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(carryingObstacle(copy.system),false);
+  assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Crate",mode:"adopt"}]);
+  assert.match(await command("adoptCarriedObstacle",copy,{entryId:id}),/Carrier copy: the record of carrying Crate was restored/);
+  assert.equal(copy.system.carriedObstacle.id,id);assert.equal(scene.regions.length,0);assert.deepEqual(obstacleCorrections(copy,scene),[]);
+});
