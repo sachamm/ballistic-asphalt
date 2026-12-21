@@ -143,7 +143,9 @@ path and revision checks; it does not share this path and is out of scope.
 
 The encounter is one world setting. Every write goes through
 `module/services/encounter-store.mjs`; a test fails if any other module writes
-the setting directly.
+the setting directly. The test scans call forms (`settings.set`, `?.set`,
+`["set"]`, keys bound to a constant); it is a guard, not a parser, and an
+aliased `set` function would pass it.
 
 - `mutateEncounter(change)` runs only on the active GM. Changes on that client
   are queued and run one at a time. Each reads the saved encounter, applies
@@ -185,10 +187,11 @@ the setting directly.
     remove an entry without identity.
 
   A new encounter (`start`) replaces whatever is saved when its turn in the
-  queue comes, unless another encounter has started meanwhile. That refusal
-  comes after the vehicles were reset for the new encounter; it needs a second
-  start or an active-GM handoff during setup, and the GM then ends or restarts
-  the encounter.
+  queue comes, unless another encounter has started meanwhile. Setup resets
+  actors before that save and rechecks authority and the saved encounter
+  before each actor, so a second start or an active-GM handoff during setup
+  stops it at the next actor. Actors already set up keep their reset; the GM
+  then ends or restarts the encounter.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no

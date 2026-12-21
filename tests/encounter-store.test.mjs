@@ -215,9 +215,9 @@ export function encounterWrites(source) {
   // Names bound to the "encounter" key in this file, such as KEY="encounter".
   const names=new Set([...text.matchAll(/\b([A-Za-z_$][\w$]*)\s*=\s*(["'`])encounter\2/g)].map(match=>match[1]));
   const found=[];
-  for(const match of text.matchAll(/settings\s*(?:\.\s*set|\[\s*(["'`])set\1\s*\])\s*\(/g)) {
+  for(const match of text.matchAll(/settings\s*(?:\??\.\s*set|(?:\?\.\s*)?\[\s*(["'`])set\1\s*\])\s*(?:\?\.\s*)?\(/g)) {
     const args=text.slice(match.index+match[0].length,match.index+match[0].length+200);
-    const second=/^[^,()]*,\s*([^,()]+)/.exec(args)?.[1]?.trim();
+    const second=/^(?:[^,()]|\([^()]*\))*,\s*([^,()]+)/.exec(args)?.[1]?.trim();
     if(second&&(/^(["'`])encounter\1$/.test(second)||names.has(second)))found.push(match.index);
   }
   return found;
@@ -232,6 +232,8 @@ test("the direct-write scanner flags encounter writes only",()=>{
   assert.equal(encounterWrites('const KEY="funds";await game.settings.set(ID,KEY,next);').length,0);
   assert.equal(encounterWrites('game.settings.set(ID, /* encounter state */ "encounter", state);').length,1);
   assert.equal(encounterWrites('game.settings["set"](ID,"encounter",state);').length,1);
+  assert.equal(encounterWrites('game.settings?.set(ID,"encounter",state);').length,1);
+  assert.equal(encounterWrites('game.settings.set((ID),"encounter",state);').length,1);
   // The store itself is the one file that writes it.
   assert.equal(encounterWrites(fs.readFileSync("module/services/encounter-store.mjs","utf8")).length,1);
 });
@@ -240,7 +242,7 @@ test("no module writes the encounter setting except the encounter store",()=>{
   const root=path.resolve("module"),offenders=[];
   const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);
     if(entry.isDirectory())walk(file);
-    else if(file.endsWith(".mjs")&&!file.endsWith(`${path.sep}encounter-store.mjs`)&&encounterWrites(fs.readFileSync(file,"utf8")).length)offenders.push(path.relative(root,file));
+    else if(file.endsWith(".mjs")&&file!==path.join(root,"services","encounter-store.mjs")&&encounterWrites(fs.readFileSync(file,"utf8")).length)offenders.push(path.relative(root,file));
   }};
   walk(root);
   assert.deepEqual(offenders,[],"use mutateEncounter or saveEncounter from module/services/encounter-store.mjs");
@@ -368,4 +370,23 @@ test("an unkeyed entry removed during a rebased write is not carried past the st
   release();await saving;game.settings.set=set;
   await assert.rejects(saveEncounter(stale),/no longer known/);
   assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+});
+
+test("an edit that cannot be saved, made during a write, retires the snapshot so a retry adds nothing twice",async()=>{
+  const state=readEncounter(),set=game.settings.set;let entered;const started=new Promise(resolve=>{entered=resolve;});let release;const gate=new Promise(resolve=>{release=resolve;});
+  game.settings.set=async(...args)=>{entered();await gate;return set(...args);};
+  state.pending.push({actorUuid:"A",amount:1});const saving=saveEncounter(state);
+  await started;state.loop={};state.loop.self=state.loop;
+  release();await saving;game.settings.set=set;
+  delete state.loop;
+  await assert.rejects(saveEncounter(state),/no longer known/);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+});
+
+test("encounter setup stops at the next actor when another encounter starts meanwhile",async()=>{
+  const p=driver("Pilot"),q=driver("Other"),a=vehicle("First",p),b=vehicle("Second",q);game.actors.push(p,q,a,b);token(a,400,450,0);token(b,600,450,0);canvas.scene=scene;
+  const update=a.update.bind(a);let done=false;
+  a.update=async(...args)=>{if(!done){done=true;await mutateEncounter(state=>{state.active=true;state.id="other";});}return update(...args);};
+  await assert.rejects(command("start"),/Another encounter started while this one was being set up/);
+  assert.equal(live().id,"other");assert.equal(b.system.turnState?.phase,undefined,"the second vehicle was not set up");
 });

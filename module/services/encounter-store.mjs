@@ -215,7 +215,15 @@ export function saveEncounter(state,options) {
     catch(error){if(error.writeAttempted)retire(state);throw error;}
     // Carry edits made during the write onto what was saved. A rebased save
     // whose in-flight edits change the epoch would let that change skip the
-    // stale-transition check, so the snapshot is retired instead.
+    // stale-transition check, so the snapshot is retired instead. Any failure
+    // here (an edit that cannot be serialised, for example) also retires it:
+    // the write has landed, so the old base must not be reused.
+    try{return reconcile(state,submitted,saved,rebased);}
+    catch{retire(state);return copy(saved);}
+  });
+}
+function reconcile(state,submitted,saved,rebased) {
+  {
     const edited=strip(copy(state));
     if(rebased&&epoch(edited)!==epoch(strip(submitted))){retire(state);return copy(saved);}
     // The same holds for removing an entry without identity: once carried onto
@@ -227,5 +235,5 @@ export function saveEncounter(state,options) {
     for(const key of Object.keys(state))delete state[key];
     Object.assign(state,carried,{revision:saved.revision,writeId:saved.writeId});
     return copy(saved);
-  });
+  }
 }
