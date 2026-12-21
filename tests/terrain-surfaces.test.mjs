@@ -242,3 +242,34 @@ test("a completed bootlegger step settles the surface where the vehicle stopped"
   assert.match(report,/reversal complete.*Car, Lot: road surface Paved to Gravel; handling class 3/);
   assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.turnState.special,null);
 });
+
+test("the read-back is the authority: a write that applied before throwing or returning nothing is saved (pre-review)",async()=>{
+  for(const ending of [()=>{throw new Error("late failure");},()=>undefined]) {
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+    const update=car.update,warn=console.warn;console.warn=()=>{};
+    car.update=async function(...args){await update.apply(this,args);return ending();};
+    let result;try{result=await writeRoadConditions(car,{surface:"offroad"});}finally{console.warn=warn;}
+    assert.equal(result.saved,true);assert.equal(car.system.handlingClass,0);
+  }
+});
+
+test("an unreadable record after the write needs review and the committed move still finishes (pre-review)",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const update=car.update,warn=console.warn;console.warn=()=>{};
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.hasOwn(patch,"system.conditions"))this.system.conditions={surface:"lava"};return result;};
+  let report;try{report=await move();}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car, Field: road surface change to Open country needs review. ${CONDITIONS_INCONSISTENT}`));
+  assert.equal(counter.y,400);assert.equal(saved.movementStarted,true);
+});
+
+test("an unexpected settlement failure becomes a note, not an error, after crash movement (pre-review)",async()=>{
+  const {car,counter}=await moving({speed:60});
+  terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,220)]);
+  car.system.turnState.crash={kind:"skid",total:7,distance:0.5,deceleration:5,tireDamage:"0",firePenalty:null,followup:0,travelHeading:0,direction:1};
+  const warn=console.warn;console.warn=()=>{};
+  const update=car.update;car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.hasOwn(patch,"system.turnState"))this.system.conditions={surface:"lava"};return result;};
+  let report;try{report=await command("crash",car,{tokenUuid:counter.uuid});}finally{console.warn=warn;}
+  assert.match(report,/Car: road surface not settled \(.*\); GM sets it/);
+  assert.equal(saved.movementStarted,true);
+});

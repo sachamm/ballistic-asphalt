@@ -163,7 +163,10 @@ chooses. Surface Regions now choose it from the scene:
   fails, the GM action refuses with the same explanation as the move result.
   The surface is reported as unchanged only when the read-back record still
   equals the snapshot. A partial write, or a field changed by someone else
-  during the write, is reported as needing review, never as unchanged. A failed equipment-handling
+  during the write, is reported as needing review, never as unchanged. The
+  read-back decides, whatever the update call returned or threw. An unreadable
+  record, or any other unexpected settlement failure, becomes a note for the
+  GM instead of interrupting the committed move. A failed equipment-handling
   refresh after a saved surface is also reported rather than thrown. The
   surface is read under the saved counter, and it is left unchanged when that
   counter is more than 0.01 in from where the move (or a roll or vault crash

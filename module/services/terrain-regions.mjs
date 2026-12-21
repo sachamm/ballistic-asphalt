@@ -110,7 +110,8 @@ export const CONDITIONS_INCONSISTENT="The saved record matches neither the old r
 // and must equal the snapshot with only the written fields changed, so a
 // design input changed during the write is caught too. A rejected write is
 // unconfirmed, not an error: the caller's movement is already committed.
-// The read-back decides: the intended record is saved; an untouched record
+// The read-back decides, whatever the update call returned or threw: the
+// intended record is saved; an untouched record
 // (equal to the snapshot) is "unconfirmed" and truly unchanged; any other
 // record (a partial write, or a field changed by someone else meanwhile) is
 // "inconsistent" and needs the GM, so it is never reported as unchanged.
@@ -119,11 +120,13 @@ export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(
   if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
   const change=conditionsChange(actor.system.design,actor.system,next);
   const expected=JSON.stringify({...JSON.parse(snapshot),...change});
-  let updated=null;
-  try{updated=await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
-  catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);updated=null;}
-  const record=conditionsRecord(actor);
-  if(updated&&record===expected)return {saved:true,reason:null,change};
+  try{await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
+  catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);}
+  // An unreadable record after the write is indeterminate: the GM reviews it.
+  let record;
+  try{record=conditionsRecord(actor);}
+  catch(error){console.warn("ballistic-asphalt | road conditions read-back failed",error);return {saved:false,reason:"inconsistent",change};}
+  if(record===expected)return {saved:true,reason:null,change};
   return {saved:false,reason:record===snapshot?"unconfirmed":"inconsistent",change};
 }
 
@@ -136,8 +139,13 @@ export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(
 // Region (centre at `from`) for ground that no surface Region covers. Scenes
 // without surface Regions are unaffected.
 // `refresh(actor)` re-derives equipment handling after a confirmed change.
-export async function settleSurfaceRegion(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
+export async function settleSurfaceRegion(actor,token,options) {
   if(actor?.type!=="vehicle"||!token)return [];
+  // The move is already committed: anything unexpected becomes a GM note.
+  try{return await settleSurface(actor,token,options);}
+  catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);return [`${actor.name}: road surface not settled (${error.message}); GM sets it`];}
+}
+async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
   const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
