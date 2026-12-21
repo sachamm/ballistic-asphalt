@@ -2152,3 +2152,28 @@ test("an adoption rollback does not restore a copied mirror over a newer GM oper
   assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[key].attempt,"b","the newer operation is kept");
   assert.deepEqual(p.system.personalOperation,{},"the old mirror is not restored over it");
 });
+
+test("a consumed put-down whose placed Region is removed or edited meanwhile puts the stored copy back and keeps the edit",async()=>{
+  for(const change of ["removed","edited"]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});
+    const id=carriedEntry(p).id,set=game.settings.set;
+    game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;const placed=scene.regions[0];if(change==="removed")await scene.deleteEmbeddedDocuments("Region",[placed.id]);else placed.source.name="Edited";}return result;};
+    try{await assert.rejects(command("putDownObstacle",p),/^Error: The put-down stopped: the placed obstacle Region changed or was removed meanwhile/);}finally{game.settings.set=set;}
+    assert.equal(carriedEntry(p)?.id,id,change);assert.equal(carryingObstacle(p.system),true,change);
+    if(change==="edited"){assert.equal(scene.regions.length,1);assert.equal(scene.regions[0].source.name,"Edited");}else assert.equal(scene.regions.length,0);
+    resetGameplay();
+  }
+});
+
+test("a failed adoption puts back the copied mirror it cleared, even one saved during its store write",async()=>{
+  const {p}=walker(),obstacle=crate();await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const key="operation:Actor.gone",operation={kind:"obstacleCarry",action:"putDown",owner:"Actor.gone",entry:"x.b",attempt:"a",committed:true,encounter:"x",at:0};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{"x.b":{id:"x.b",name:"x.b",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},[key]:operation});
+  const mirror={kind:"obstacleCarry",action:"putDown",owner:"Actor.gone",entry:"x.b",attempt:"a"},set=game.settings.set,update=p.update.bind(p);
+  // The copied mirror appears while the store is written; the source Region returns during the character update.
+  game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;p.system.personalOperation=structuredClone(mirror);return result;};
+  p.update=async changes=>{const result=await update(changes);p.update=update;scene.regions.push(obstacle);return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/^Error: The adoption stopped: its source Region is back; the adoption was undone\.$/);}finally{game.settings.set=set;p.update=update;}
+  assert.deepEqual(p.system.personalOperation,mirror);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")[key],operation);
+});

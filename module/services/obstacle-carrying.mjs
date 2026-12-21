@@ -76,18 +76,20 @@ async function confirmedUpdate(document,changes,saved,label,guard) {
 // rather than erased. `set` holds changes written with the clears. Throws as
 // confirmedUpdate does when `saved(document,result)` fails on the read-back
 // (by default, when a field it cleared didn't stay cleared); the error carries
-// the result. Returns {cleared, kept, unsaved}: the paths cleared, those left
-// because they changed, and those cleared that didn't persist.
+// the result. Returns {cleared, kept, unsaved, prior}: the paths cleared,
+// those left because they changed, those cleared that didn't persist, and
+// what each cleared path held at the write.
 const fieldAt=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
 const stillAs=(document,path,expected)=>typeof expected==="function"?Boolean(expected(fieldAt(document,path))):JSON.stringify(fieldAt(document,path)??null)===JSON.stringify(expected??null);
 async function clearIfUnchanged(document,clears,{set={},saved=(current,result)=>!result.unsaved.length,label,guard}) {
-  let cleared=[],failure;
+  let cleared=[],prior={},failure;
   try{await guardedWrite(guard,()=>{
     cleared=Object.entries(clears).filter(([path,expected])=>stillAs(document,path,expected)).map(([path])=>path);
+    prior=Object.fromEntries(cleared.map(path=>[path,structuredClone(fieldAt(document,path)??{})]));
     const changes={...set,...Object.fromEntries(cleared.map(path=>[path,replace({})]))};
     return Object.keys(changes).length?WRITE.actor(document,changes):undefined;
   });}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
-  const result={cleared,kept:Object.keys(clears).filter(path=>!cleared.includes(path)),unsaved:cleared.filter(path=>Object.keys(fieldAt(document,path)??{}).length>0)};
+  const result={cleared,prior,kept:Object.keys(clears).filter(path=>!cleared.includes(path)),unsaved:cleared.filter(path=>Object.keys(fieldAt(document,path)??{}).length>0)};
   if(saved(document,result))return result;
   const error=failure??new Error(`${label} was not saved`);error.result=result;throw error;
 }
@@ -448,17 +450,19 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // Every key it writes is snapshotted here, before the first await: the
   // stored copy and the departed carrier's pending operation on it.
   const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)},before={[entry.id]:entry,...former};
-  const copied=copyOf(former),previousOperation=structuredClone(actor.system.personalOperation??{});
+  const copied=copyOf(former);
   const guard=await correctionWrite("adoption",changes,free);
-  let failure,late=false,cleared=[];
+  let failure,late=false,cleared=[],prior={};
   try{
     written=true;
     // A copy of the ended operation is cleared only if the mirror still is one at the write.
-    ({cleared}=await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard}));
+    ({cleared,prior}=await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard}));
     const reason=checked(guard.expect);
     if(!reason)return `${actor.name}: now carries ${entry.name}.`;
     failure=new Error(`The adoption stopped: ${reason.message}`);late=true;
-  }catch(error){failure=error;cleared=error.result?.cleared??cleared;}
+  }catch(error){failure=error;cleared=error.result?.cleared??cleared;prior=error.result?.prior??prior;}
+  // The mirror this adoption cleared, as it was at that write.
+  const previousOperation=prior["system.personalOperation"]??{};
   // Only this adoption is undone, and only while it still holds: the
   // character's record if it saved this adoption's id (even renamed by a hook)
   // and was not that id before, then the stored copy, through rollBack.
