@@ -31,15 +31,19 @@ function records(state,actor) {
 const STATUSES=["planned","written"];
 
 // This hit's stored marker, else null; `written` once its write was confirmed.
-// `legacy`: a document whose flags may hold an earlier version's marker, read
-// only for the queue head at the upgrade (legacyHitCutoff), never as written.
+// `legacy`: the document (the actor or one of its items) whose earlier-version
+// flag marker legacyHitCutoff copied into the encounter for the queue head at
+// the upgrade. Only that copy is used, never as written; flags are not read
+// again, and a flag marker for the hit that appeared since goes to a GM note.
 export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
   let marker,written;
   if(raw===undefined) {
-    const old=legacyHit(state,key)?legacy?.flags?.[ID]?.[LEGACY]:undefined;
+    const eligible=Boolean(legacy)&&legacyHit(state,key),old=eligible?(state.legacyMarkers??{})[legacySlot(actor,legacy)]:undefined;
+    const flag=eligible?legacy.flags?.[ID]?.[LEGACY]:undefined;
+    if(old===undefined&&plain(flag)&&flag.key===key)noteForGM(state,`${actor.uuid}|${key}|flag:${part}`,`${actor.name}: a progress marker for hit ${key} appeared in owner-editable flags after the upgrade and was ignored; check that hit's damage`);
     if(old===undefined)return null;
     if(!plain(old)||!isText(old.key))throw malformedRecord(actor);
     if(old.key!==key)return null;
@@ -74,6 +78,8 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
     throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
   }
 }
+// A hit's target identity (gameplay.mjs struckTire), saved before any plan.
+export const recordHitTarget=(state,actor,key,marker)=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Records that the damage write was confirmed. A legacy flag marker
@@ -84,20 +90,29 @@ export async function markWritten(state,actor,key,part,recorded=null) {
   if(!entry&&recorded?.legacy) {
     const {written,legacy,...marker}=recorded;entry={actor:actor.uuid,key,part,marker};
     // A flag marker cannot be authenticated (an owner can edit it): the GM checks it.
-    const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[],id=`${actor.uuid}|${key}|legacy:${part}`;
-    if(!notes.some(note=>note?.id===id))notes.push({id,text:`${actor.name}: hit ${key} was completed from a progress marker an earlier version saved in owner-editable flags; check that its damage is right`});
+    noteForGM(state,`${actor.uuid}|${key}|legacy:${part}`,`${actor.name}: hit ${key} was completed from a progress marker an earlier version saved in owner-editable flags; check that its damage is right`);
   }
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
 // For an encounter from before hit records (no hitRecords mark), counts the
-// hits up to the queue head (legacyHitsBefore); true when newly set, to save.
-export function legacyHitCutoff(state) {
+// hits up to the queue head (legacyHitsBefore) and copies the head's flag
+// markers, on its target and the target's items, into the encounter
+// (legacyMarkers; empty when there were none). True when newly set, so the
+// caller saves both in one write before any hit is accepted.
+export async function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
   // The earlier version stopped at the first failing hit, so only the queue
   // head can have been interrupted with a marker saved.
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
+  const markers={},target=state.pending?.length?await fromUuid(state.pending[0].actorUuid):null,key=pendingHitKey(state);
+  for(const document of target?[target,...(target.items??[])]:[]) {
+    const old=document.flags?.[ID]?.[LEGACY];
+    if(plain(old)&&old.key===key)markers[legacySlot(target,document)]=structuredClone(old);
+  }
+  state.legacyMarkers=markers;
   return true;
 }
+const legacySlot=(actor,document)=>document===actor?"actor":`item:${document.id}`;
 function legacyHit(state,key) {
   if(state.hitRecords===true||!isCount(state.legacyHitsBefore)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
@@ -201,12 +216,20 @@ export function settleHitProgress(state,actor,key) {
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
   let steps;
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
-  const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
-  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6))) {
-    const id=`${prefix}${step}`;
-    if(!notes.some(note=>note?.id===id))notes.push({id,text:`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`});
-  }
+  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`);
   for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
+}
+// Adds a GM reconciliation note (once per id) to the state, saved with it.
+export function noteForGM(state,id,text) {
+  const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
+  if(!notes.some(note=>note?.id===id))notes.push({id,text});
+}
+// Saves a note at once, confirmed by read-back.
+export async function saveNoteForGM(state,id,text) {
+  noteForGM(state,id,text);
+  let error=null;
+  try{await saveEncounter(state);}catch(caught){error=caught;}
+  if(!(readEncounter().reconcile??[]).some(note=>note?.id===id))throw new Error(`A note for the GM (${text}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // The GM's unacknowledged reconciliation notes, for each phase-advance report.
 export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);

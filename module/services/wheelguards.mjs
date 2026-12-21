@@ -76,8 +76,6 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
       const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
       const recorded=hitMarker(state,actor,key,part,{guard:guard=>guard===id,amount:isCount,summary:isText,from:armor,to:armor},lowers,item);
       if(!recorded)continue;
-      // The interception belongs to the tire it covered, by corner.
-      if(isText(recorded.corner)&&recorded.corner!==corner)throw new Error(`${actor.name}: tire ${index+1} is no longer the tire this hit's wheelguard interception covered (${recorded.corner}); nothing more was applied. The hit stays pending for GM review.`);
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
         // unconfirmed one cannot be checked, so the GM reconciles it.

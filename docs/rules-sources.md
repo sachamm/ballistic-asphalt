@@ -1755,14 +1755,17 @@ issued before it is sent: an item already at this hit's result before then was
 set by another write, and the GM reconciles it. The items are checked again
 after that mark saves, including a turret weapon still being a turret weapon
 with the same rocket-pod configuration; a write refused then was never sent,
-so its issue mark is withdrawn. An unconfirmed tire write
-completes only on the tire it struck, identified by its corner and, for
-paired tires, by the other tires at that corner standing as planned; a
-confirmed tire hit settles even if the tire has since been removed. Tires
-reordered while a wheelguard's interception saves stop the hit. A completed
-record is checked for shape only, so a remounted or removed item does not
-block it; the live vehicle is checked only for writes and injuries still
-outstanding. A light removed after its damage was confirmed lets the hit finish,
+so its issue mark is withdrawn. A keyed tire hit saves the struck tire's
+identity before any plan or wheelguard write: its corner, its place among that
+corner's tires and the others' DP. Every attempt finds the tire by it, never by
+index, so a reorder is followed (even one that withdrew a plan), while a change
+at the corner, such as paired tires swapped, stops for GM review. A confirmed
+tire hit settles even if the tire has since been removed. A completed record or
+step (a done item write included) is checked for shape only, so a remounted or
+removed item does not block it; the live vehicle is checked only for writes
+still outstanding. An injury not yet started goes only to a person still
+aboard, checked just before it runs; otherwise it is not applied and a stored
+GM note records it. A light removed after its damage was confirmed lets the hit finish,
 and a hit on a light with nothing left to absorb is recorded as done. Turret weapon values are checked again after each armor write, first or
 retry, so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. A malformed record, one filed under another actor, key or component, or
@@ -1786,11 +1789,13 @@ the hit leaves the queue. Upgrade: in an encounter started before this change
 (without the encounter's `hitRecords` mark), a GM's client saves on load which
 hit is at the queue's head, the only one the earlier version could have left
 interrupted, before any new hit is accepted (if that save did not happen, the
-next encounter command saves it first); only that hit still reads a marker an earlier
-version saved in a light's, wheelguard's or vehicle's flags (`componentHit`),
-reconciled field by field as that version did, then copied into the encounter
-so the flag is not read again. Since an owner can edit flags, a hit completed
-from one also leaves a reconciliation note for the GM. A turret marker carrying crew or a far face is
+next encounter command saves it first). The same write copies that hit's
+markers an earlier version saved in its vehicle's or items' flags
+(`componentHit`), or records that there were none; only that copy is used,
+reconciled field by field as that version did, and flags are not read again. A
+marker appearing in the flags later is ignored and noted for the GM. Since an
+owner could edit flags before the upgrade, a hit completed from a copied marker
+also leaves a reconciliation note for the GM. A turret marker carrying crew or a far face is
 malformed. Other hits and new encounters ignore such flags. Sidecar hits, part
 of the cycle path, are not yet covered. Limitations: a direct GM damage command keeps no
 record.
