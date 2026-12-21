@@ -86,11 +86,21 @@ export const guardEligible=hit=>Boolean(hit?.wheelDamage)&&hit.amount!==0;
 // Whether a guard can intercept at a corner now: installed there, raised,
 // with armor left.
 export const guardOperational=(guard,corner)=>guard?.system.kind==="wheelguard"&&guard.system.guardCorner===corner&&workingWheelguards([guard]).length>0;
-// This hit's record for one guard, fully checked (identity, armor fields that
-// only fall, and no more damage passed on than the hit); null if none.
-export function guardRecord(state,actor,key,part,amount) {
+// The guard's result for this hit from its recorded armor: a bypass changes
+// nothing and passes the whole hit on; an interception is exactly the
+// penetration of the recorded armor and armor type.
+function guardResult(hit,record) {
+  if(record.bypass)return {to:record.from,amount:hit.amount};
+  const result=penetrateArmor({amount:hit.amount,plastic:record.from.plastic,metal:record.from.metal,laser:hit.laser,reflective:record.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
+  return {to:{plastic:result.plastic,metal:result.metal,durability:Math.min(record.from.durability,result.plastic+result.metal>0?1:0)},amount:result.remaining};
+}
+// This hit's record for one guard, fully checked (identity, armor type, and a
+// result that is exactly this hit's from the recorded armor); null if none.
+export function guardRecord(state,actor,key,part,hit) {
   const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
-  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,amount:value=>isCount(value)&&value<=amount,summary:isText,from:armor,to:armor},lowers);
+  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor},raw=>{
+    try{const result=guardResult(hit,raw);return lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
+  });
 }
 // checkTire: throws unless the struck tire is still the one this hit names.
 export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTire) {
@@ -105,7 +115,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
     const parts=new Set(recordedGuards);
     for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner))parts.add(`guard:${item.id}`);
     for(const part of parts) {
-      const id=part.slice(6),item=actor.items.get(id),recorded=guardRecord(state,actor,key,part,hit.amount);
+      const id=part.slice(6),item=actor.items.get(id),recorded=guardRecord(state,actor,key,part,hit);
       if(!recorded)continue;
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
@@ -117,6 +127,8 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
       if(!recorded.written&&item.system.guardCorner!==corner)throw new Error(`${actor.name}: ${item.name} has moved since this hit struck it, and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
       // Complete missing armor fields from the marker; never roll again.
       const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`,{written:recorded.written});
+      // An outstanding write was computed for the recorded armor type.
+      if(missing.length&&item.system.armorType!==recorded.armorType)throw new Error(`${actor.name}: ${item.name} armor type changed since this hit struck it, and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
       if(missing.length) {
         // The write is outstanding, so the guard must still be able to take it.
         revalidateTireAndGuard(actor,id,corner,checkTire);
@@ -139,11 +151,11 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice)) {
     const summary=`shroud bypassed (${dice})`;
     // A keyed hit records the bypass too, so a retry never rolls again.
-    if(key){const marker={key,guard:guard.id,amount:hit.amount,summary,from:guardArmor(guard),to:guardArmor(guard)};await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));await markWritten(state,actor,key,`guard:${guard.id}`);}
+    if(key){const marker={key,guard:guard.id,armorType,bypass:true,amount:hit.amount,summary,from:guardArmor(guard),to:guardArmor(guard)};await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));await markWritten(state,actor,key,`guard:${guard.id}`);}
     return {amount:hit.amount,summary};
   }
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,armorType,bypass:false,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));
   revalidateTireAndGuard(actor,guard.id,corner,checkTire);
   await readBack(()=>guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value]))),()=>key&&!unconfirmedRecord(guardArmor(actor.items.get(guard.id)),marker));

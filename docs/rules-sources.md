@@ -1851,7 +1851,15 @@ malformed, whether or not the tire has a record yet. More than one wheelguard re
 malformed, and a tire record's guard record is fully checked on every retry. A wheelguard record passing on more damage than the hit,
 a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
-when no guard intercepted), is malformed. The vehicle is read before any roll (such
+when no guard intercepted), is malformed. A guard record must match a fresh
+armor roll on its recorded armor type: a bypass passes the whole hit on unchanged,
+and an interception passes on exactly what the armor did not stop. A tire record
+must also match its own events: the wheel is lost only on wheel damage that
+leaves it no DP, and the HC change and handling loss come only from its recorded
+events. A tire record keeps a copy of every tire, so an outstanding tire write
+stops if any tire changed other than by reordering, and an outstanding guard
+write stops if the guard's armor type changed. A retried report names the
+tire's current slot. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
