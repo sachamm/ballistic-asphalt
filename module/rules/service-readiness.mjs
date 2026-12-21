@@ -20,7 +20,8 @@ import {installationProcedure} from "./purchases.mjs";
 import {validateRulesContext} from "./profiles.mjs";
 
 export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"]);
-const MECHANIC_LEVELS=[-1,0,1,2,3];
+// Untrained (-1) is never a remedy: if it could attempt the job, so could any level.
+const MECHANIC_LEVELS=[0,1,2,3];
 
 class Refusal extends Error {
   constructor(reason,remedy=""){super(reason);this.remedy=remedy;}
@@ -29,7 +30,8 @@ const refuse=(reason,remedy="")=>{throw new Refusal(reason,remedy);};
 const money=value=>Math.round(value*100)/100;
 // The service's funds refusals; the remedy is the exact shortfall.
 function requireFunds(funds,cost,reason) {
-  if(funds<cost)refuse(reason,`Add $${money(cost-funds)} to this vehicle's service funds.`);
+  // A shortfall below one cent rounds away; the refusal stands without a remedy.
+  if(funds<cost)refuse(reason,money(cost-funds)>0?`Add $${money(cost-funds)} to this vehicle's service funds.`:"");
 }
 const plain=item=>item?.toObject?.()??item;
 

@@ -86,6 +86,8 @@ test("a funds shortfall names the exact amount, and adding it clears the refusal
   assert.equal(explained.reason,`Repair parts require $${cost} from the vehicle's service funds.`);
   f.car.system.service.funds=cost-1;
   assert.match(explain(f,payload(f)).remedy,/^Add \$1 to/);
+  f.car.system.service.funds=cost-0.001;
+  assert.equal(explain(f,payload(f)).remedy,"","a sub-cent shortfall names no $0 remedy");
   f.car.system.service.funds=cost;
   assert.equal(explain(f,payload(f)),null);
   await command("service",f.car,payload(f));
