@@ -1192,7 +1192,12 @@ turret's armor with its turret weapon values. If a later step throws, such as
 the control check, the hit stays pending. On retry, a marker for this hit whose
 values still match the saved document counts as applied, so the damage is
 skipped and only the later steps run. A cancelled write leaves no marker and
-is written on retry. A write a hook adjusted raises an error and isn't counted
+is written on retry. A turret or wheelguard write that leaves the armor values
+unchanged, such as a hit on bare armor, is confirmed only when the whole marker
+saved, so a same-key marker left by an earlier failed attempt doesn't count. A
+light or tire write is confirmed by its changed DP. If a hook strips only the
+marker from such a write, the hit proceeds without retry protection (a
+limitation). A write a hook adjusted raises an error and isn't counted
 as applied: its marker no longer matches, so the retry writes the hit again
 from the saved values, as before. A malformed marker or counter stops the hit
 before any effect. Later steps that had partly run, such as a tire-loss hazard

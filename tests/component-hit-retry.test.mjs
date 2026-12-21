@@ -219,3 +219,34 @@ test("a destroyed tire's loss events are recorded with the hit and replayed on r
   assert.match(report,/Target car, front-left: handling -6/);
   assert.equal(b.system.handlingClass,handlingClass);assert.equal(saved.pending.length,0);
 });
+
+test("a same-key marker left by an earlier failed attempt does not confirm a cancelled write",async()=>{
+  const {b,weapon}=await setup({turret:true});queue(turretHit(b));
+  // Attempt 1: a hook adjusts the armor, so the hit fails with its marker saved.
+  const original=b.update.bind(b);let mode="adjust";
+  b.update=async update=>{
+    if("system.armor.top.value" in update){
+      if(mode==="adjust"){mode="cancel";const result=await original(update);b.system.armor.top.value=0;return result;}
+      if(mode==="cancel"){mode="";return undefined;}
+    }
+    return original(update);
+  };
+  await assert.rejects(command("next"),/top armor damage not recorded \(saved armor is 0\/0, expected 17\/0\)/);
+  // Attempt 2 on bare armor is cancelled: the stale marker must not confirm it.
+  await assert.rejects(command("next"),/expected 0\/0, progress marker not saved/);
+  assert.equal(weapon.system.durability.value,3);
+  await command("next");
+  assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,0);
+});
+
+test("a null resolved-hit count and a malformed wheelguard marker stop before any effect",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue(tireHit(b));
+  saved.resolvedHits=null;
+  await assert.rejects(command("next"),/pending-hit progress record is malformed/);
+  delete saved.resolvedHits;guard.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,amount:"x"}}};
+  await assert.rejects(command("next"),/progress marker on .* is malformed/);
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});

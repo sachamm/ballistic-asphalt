@@ -16,7 +16,8 @@ const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value
 // resolved. The count is saved with the queue shift, so the key is stable
 // across retries and never reused within the encounter. No extra write.
 export function pendingHitKey(state) {
-  const count=state.resolvedHits??0;
+  // Only an encounter saved before the count existed lacks it; null is malformed.
+  const count=state.resolvedHits===undefined?0:state.resolvedHits;
   if(!isText(state.id)||!state.id||!isCount(count))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return `${state.id}:${count}`;
 }
@@ -36,9 +37,12 @@ export function hitMarker(document,key,fields) {
 // The update entry for a marker. It replaces the whole flag, so no field of an
 // earlier hit's marker lingers in it.
 export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
-// Whether this hit's marker saved. A write that leaves the values unchanged,
-// such as a turret hit on bare armor, is confirmed only by its marker.
-export const markerSaved=(document,key)=>document?.flags?.[ID]?.[FLAG]?.key===key;
+// Whether exactly this marker saved. A write that leaves the values unchanged,
+// such as a turret hit on bare armor, is confirmed only by its marker. The
+// whole marker is compared, so a same-key marker left by an earlier failed
+// attempt does not confirm a cancelled write.
+const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>same(a[key],b[key])));
+export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));

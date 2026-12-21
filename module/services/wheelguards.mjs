@@ -73,10 +73,10 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`;
-  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0,...(key?markerUpdate({key,amount:result.remaining,summary,plastic:result.plastic,metal:result.metal}):{})});
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,amount:result.remaining,summary,plastic:result.plastic,metal:result.metal};
+  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0,...(key?markerUpdate(marker):{})});
   const saved=actor.items.get(guard.id);
-  if(key&&(saved?.system.guardArmor.value!==result.plastic||saved?.system.guardMetal.value!==result.metal||!markerSaved(saved,key)))throw new Error(`${actor.name}: ${guard.name} damage not recorded (saved armor is ${saved?.system.guardArmor.value}/${saved?.system.guardMetal.value}, expected ${result.plastic}/${result.metal}${markerSaved(saved,key)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
+  if(key&&(saved?.system.guardArmor.value!==result.plastic||saved?.system.guardMetal.value!==result.metal||!markerSaved(saved,marker)))throw new Error(`${actor.name}: ${guard.name} damage not recorded (saved armor is ${saved?.system.guardArmor.value}/${saved?.system.guardMetal.value}, expected ${result.plastic}/${result.metal}${markerSaved(saved,marker)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
   await refreshHandlingEquipment(actor);
   return {amount:result.remaining,summary};
 }

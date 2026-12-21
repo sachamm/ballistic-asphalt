@@ -643,9 +643,10 @@ async function damageVehicle(actor, hit, state, prepared, key) {
     update["system.turnState.fireEffects"] = effects;
   }
   const turretItems=itemUpdates.map(entry=>({id:entry._id,value:entry["system.durability.value"]}));
-  if(turretKey)Object.assign(update,markerUpdate({key:turretKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,value:armor.plastic,metal:armor.metal,items:turretItems}));
+  const turretMarker=turretKey&&{key:turretKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,value:armor.plastic,metal:armor.metal,items:turretItems};
+  if(turretMarker)Object.assign(update,markerUpdate(turretMarker));
   await actor.update(update);
-  if(turretKey&&(actor.system.armor[side].value!==armor.plastic||actor.system.armor[side].metal!==armor.metal||!markerSaved(actor,turretKey)))throw new Error(`${actor.name}: ${side} armor damage not recorded (saved armor is ${actor.system.armor[side].value}/${actor.system.armor[side].metal}, expected ${armor.plastic}/${armor.metal}${markerSaved(actor,turretKey)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
+  if(turretKey&&(actor.system.armor[side].value!==armor.plastic||actor.system.armor[side].metal!==armor.metal||!markerSaved(actor,turretMarker)))throw new Error(`${actor.name}: ${side} armor damage not recorded (saved armor is ${actor.system.armor[side].value}/${actor.system.armor[side].metal}, expected ${armor.plastic}/${armor.metal}${markerSaved(actor,turretMarker)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
   if(turretKey)confirmItemDamage(actor,turretItems);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
@@ -810,7 +811,7 @@ async function advancePhase(user,payload) {
       summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state,undefined,key));
     }
     // The count advances with the shift, in the same save, so the next hit gets a new key.
-    state.pending.shift(); state.resolvedHits=(state.resolvedHits??0)+1; await saveEncounter(state);
+    state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1; await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
