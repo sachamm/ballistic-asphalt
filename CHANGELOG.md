@@ -19,6 +19,10 @@
   weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
   location, never the exact weapon. A multi-fire rocket pod counts as one rocket.
   Weapons in a lowered concealed turret aren't listed.
+- Hide a vehicle's exact weapons from viewers who aren't its owner or the GM.
+  They see its weapons only as the declared ports, and its weapon records don't
+  open for them. This is display only: Foundry still sends the item data to
+  anyone who can view the vehicle. Firing doesn't reveal a weapon yet.
 - Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
   with 2 DP each. The +1 portable-workshop repair option now needs a working
   case on the serviced vehicle. With cases missing or destroyed, a 1d100 part

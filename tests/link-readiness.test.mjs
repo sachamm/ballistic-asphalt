@@ -155,7 +155,7 @@ test("the record sheet links each unavailable link command to its visible explan
     assert.match(template,new RegExp(`aria-describedby="\\{\\{deploymentHelpId\\}\\}${open}\\{\\{#if help\\.${key}Unavailable\\}\\} \\{\\{help\\.${key}HelpId\\}\\}\\{\\{/if\\}\\}\\{\\{/with\\}\\}"`),key);
   assert.doesNotMatch(template,/\{\{\{help\./,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/linkCommandHelp:vehicle\?linkCommandHelp\(\{sheetId:this\.id,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state,labels:linkLabels\}\):\{\}/);
+  assert.match(sheet,/linkCommandHelp:vehicle&&inspector\?linkCommandHelp\(\{sheetId:this\.id,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state,labels:linkLabels\}\):\{\}/);
 });
 
 test("every service-owned refusal the sheet explains is still raised by the link commands",()=>{

@@ -61,33 +61,48 @@ function declaredLocation(data) {
   return {mount,sidecar:data.onSidecar===true};
 }
 
-// Lists the public declaration of a vehicle's installed weapons. Personal and
-// packed weapons are not vehicle weapons. Weapons in a concealed (lowered)
-// pop-up turret are omitted because that turret is hidden inside the vehicle (p. 58).
-export function weaponDeclaration(items) {
+const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${mount==="unrecorded"?"unrecorded location":mount}`;
+
+// The declared port of each record, aligned with the input: null for a record
+// that is not declared. Personal and packed weapons are not vehicle weapons.
+// Weapons in a concealed (lowered) pop-up turret are omitted because that
+// turret is hidden inside the vehicle (p. 58).
+export function declaredWeaponPorts(items) {
   if(!Array.isArray(items))throw new Error("Choose the vehicle's installed items.");
-  const systems=items.filter(record).map(item=>({type:item.type,data:"system" in item?item.system:item})).filter(({data})=>record(data));
+  const entries=items.map(item=>record(item)?{type:item.type,data:"system" in item?item.system:item}:null).map(entry=>entry&&record(entry.data)?entry:null);
+  const systems=entries.filter(Boolean);
   // Turret weapons are hidden only when every installed turret on their hull
   // (main vehicle or sidecar) is a lowered pop-up turret, whatever the item order.
   const turretHidden=sidecar=>{
     const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar);
     return turrets.length>0&&turrets.every(({data})=>data.popUp===true&&data.turretRaised!==true);
   };
-  const groups=new Map();
-  for(const {type,data}of systems) {
-    if(type!=="weapon"||data.location==="cargo"||data.personal===true)continue;
+  return entries.map(entry=>{
+    if(!entry)return null;
+    const {type,data}=entry;
+    if(type!=="weapon"||data.location==="cargo"||data.personal===true)return null;
     // An explicit zero (or negative) quantity records no weapon.
-    if(Number.isInteger(data.quantity)&&data.quantity<=0)continue;
+    if(Number.isInteger(data.quantity)&&data.quantity<=0)return null;
     const {mount,sidecar}=declaredLocation(data);
-    if(mount==="turret"&&turretHidden(sidecar))continue;
+    if(mount==="turret"&&turretHidden(sidecar))return null;
     const category=weaponDeclarationClass(data);
-    const quantity=Number.isInteger(data.quantity)?data.quantity:1;
-    const key=`${category}|${sidecar}|${mount}`;
-    const group=groups.get(key)??{category,label:DECLARATION_CLASSES[category],mount,sidecar,count:0};
     // A pod is one launcher item however many rockets it releases.
-    group.count+=quantity;
+    const count=Number.isInteger(data.quantity)?data.quantity:1;
+    return {category,label:DECLARATION_CLASSES[category],mount,sidecar,count,location:portLocation({mount,sidecar})};
+  });
+}
+
+// Lists the public declaration of a vehicle's installed weapons, counting
+// weapons of one class at one location together.
+export function weaponDeclaration(items) {
+  const groups=new Map();
+  for(const port of declaredWeaponPorts(items)) {
+    if(!port)continue;
+    const key=`${port.category}|${port.sidecar}|${port.mount}`;
+    const group=groups.get(key)??{category:port.category,label:port.label,mount:port.mount,sidecar:port.sidecar,count:0};
+    group.count+=port.count;
     groups.set(key,group);
   }
   return [...groups.values()].sort((a,b)=>CLASS_ORDER.indexOf(a.category)-CLASS_ORDER.indexOf(b.category)||Number(a.sidecar)-Number(b.sidecar)||SORT_ORDER.indexOf(a.mount)-SORT_ORDER.indexOf(b.mount))
-    .map(group=>({...group,text:`${group.count>1?`${group.count} × `:""}${group.label.toLocaleLowerCase()}, ${group.sidecar?"sidecar ":""}${group.mount==="unrecorded"?"unrecorded location":group.mount}`}));
+    .map(group=>({...group,text:`${group.count>1?`${group.count} × `:""}${group.label.toLocaleLowerCase()}, ${portLocation(group)}`}));
 }

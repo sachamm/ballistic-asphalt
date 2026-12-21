@@ -1427,11 +1427,31 @@ follows p. 58, which says the pop-up turret hides inside the vehicle so an
 opponent may think it lightly armed; it is an interpretation to confirm. A
 missing mount takes the schema's front default; an unknown mount is reported as
 an unrecorded location. The vehicle sheet shows the declaration as read-only
-text and writes nothing. Not implemented: hiding exact weapon names and
-statistics from players who may not inspect the vehicle, and revealing a weapon
-once it has fired. Page 55 doesn't say whether that reveal lasts beyond the
-encounter. Fired single-shot rockets and destroyed weapons stay declared until
-their records are removed.
+text and writes nothing. Fired single-shot rockets and destroyed weapons stay
+declared until their records are removed.
+
+Weapon concealment applies the same p. 55 rule to the rest of the vehicle sheet.
+It uses the decoy ram face's inspection check (p. 58): only the vehicle's owner
+or the GM may inspect it. Any other viewer, at observer or limited permission,
+gets no weapon rows in the equipment list. They see the vehicle's weapons only
+as the declared ports above, with a note saying so. A weapon link's member list
+names each linked weapon by its declared port and leaves out a weapon with no
+declared port (packed, or in a lowered pop-up turret). The note appears only
+when the vehicle declares at least one weapon, so a vehicle whose weapons are all
+hidden looks unarmed, as p. 58 intends. The link's controls, aimed-weapon
+choices, aiming notes and command explanations are left out, and so is an
+aiming aid's weapon choice. The automatic
+projected-spike distance list is also left out. A vehicle weapon's own record
+doesn't open for these viewers. An open one closes if an ownership change, or
+losing the GM role, removes the right to inspect it, as with the decoy. The owner
+and the GM see every weapon as before. This is presentation only: Foundry still
+sends the full Item data to any client that may view the Actor, so it doesn't
+hide weapons from someone reading document data directly. Chat reports of
+attacks, construction totals and validation messages in the vehicle designer
+aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
+says the exact weapon stays unknown until it fires, but not how long it stays
+known after that, for example whether to the end of the encounter or for good,
+so no reveal is recorded.
 
 ## Bootlegger reversals and T-stops
 
