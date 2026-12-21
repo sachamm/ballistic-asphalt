@@ -5,7 +5,7 @@
 // the carrier's square. Commands run on the GM client. Each write is read
 // back, and when a later write fails the earlier ones are undone only as far
 // as they actually persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -239,10 +239,11 @@ function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   const shape=tokenPose(token);
   const transfer=transferRefusal(token.parent,region,actor,resumeId);
   if(transfer)throw new Error(transfer);
-  try{
-    const data=obstacleRegionData(source);
-    if(!obstacleInReach(shape.pose,placedOutline(shapesCenteredAt(data.shapes,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale}),shape.scale)))throw new Error("it could not be put down within reach");
-  }catch(error){throw new Error(`This obstacle can't be carried: ${error.message.replace(/\.$/,"")}.`);}
+  // The exact put-down placement, preflighted at the carrier's own centre
+  // and scale: an obstacle is only taken if it can be put down right here.
+  const center={x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},refusal=putDownRefusal(source,center);
+  if(refusal)throw new Error(`This obstacle can't be carried: ${refusal.replace(/\.$/,"")}.`);
+  if(!obstacleInReach(shape.pose,placedOutline(shapesCenteredAt(obstacleRegionData(source).shapes,center),shape.scale)))throw new Error("This obstacle can't be carried: it could not be put down within reach.");
   if(!reachableObstacles(token,tokenPose).some(entry=>entry.id===region.id))throw new Error("Stand in or beside the obstacle to pick it up.");
   return region;
 }
