@@ -268,8 +268,8 @@ export function registerGameplay() {
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
-  for(const action of ["create","update"])Hooks.on(`${action}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},action==="update"?rest[1]:rest[0]);});
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,(document,...rest)=>noteOutsideEdit(document,action==="update"?rest[1]:rest[0]));
+  for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>noteOutsideEdit(document,change==="update"?rest[1]:rest[0]));
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
