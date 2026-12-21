@@ -85,7 +85,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const shape=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8))))throw new Error(`The step enters ${other.name??other.actor.name}; use boarding or resolve contact instead.`);
   }
-  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved:(sameTurn?data.turnMoved??0:0)+0.25,turnBudget:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
+  // A rubble step is the whole turn's movement (p. 37): the turn's budget is
+  // recorded as used up, so turn-wide limits such as melee's see a full move.
+  const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
+  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
   await updatePose(token,preview,geometry.scale);
   const reports=[...notes,...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);

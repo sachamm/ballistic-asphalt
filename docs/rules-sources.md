@@ -206,6 +206,9 @@ this to rubble Regions:
   (running, sprinting, or crawling while prone) may take it. Standing still,
   resting, standing up and having fired this turn still prevent it.
 - A rubble Region whose shape cannot be read is named in the step report.
+- The rubble square is the whole turn's movement, so it is recorded as the
+  turn's full movement budget. Turn-wide limits then treat it as a full move:
+  melee, which needs no more than half the turn's movement, is refused after it.
 
 Interpretations for confirmation:
 - **Leaving rubble.** Stepping out of rubble is also moving through rubble, so

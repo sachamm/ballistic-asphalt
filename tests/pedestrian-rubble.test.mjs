@@ -111,3 +111,23 @@ test("a rubble Region whose shape cannot be read is named in the step report",as
   assert.match(report,/Collapsed store: rubble ignored; Terrain rectangles must be unrotated/);
   assert.equal(t.x,x0+25);
 });
+
+test("a rubble step uses the whole turn's movement, so the walker cannot then strike in melee",async()=>{
+  const {p,t,x0,step}=await walker();
+  // Another walker stands adjacent to the square inside the rubble.
+  const q=driver("Neighbour");q.system.pedestrian={pace:"stationary"};game.actors.push(q);const target=token(q,x0+50,t.y,0);saved.participants.push(q.uuid);
+  await step(1);
+  assert.equal(p.system.pedestrian.turnMoved,0.25);assert.equal(p.system.pedestrian.turnBudget,0.25);
+  await assert.rejects(command("meleeAttack",p,{targetUuid:target.uuid}),/moved more than half the turn's movement allowance/);
+  assert.equal(saved.pending.length,0);
+});
+
+test("one open-ground square leaves melee available, unlike a rubble square",async()=>{
+  const {p,t,x0,step}=await walker();
+  const q=driver("Neighbour");q.system.pedestrian={pace:"stationary"};game.actors.push(q);const target=token(q,x0-50,t.y,0);saved.participants.push(q.uuid);
+  await step(0,-1);
+  assert.ok(p.system.pedestrian.turnBudget>0.5);
+  // The attack is admitted and resolved (hit or miss); it uses the firing action.
+  const report=await command("meleeAttack",p,{targetUuid:target.uuid});
+  assert.match(report,/vs \d+/);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
