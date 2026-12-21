@@ -1412,7 +1412,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
-    await actor.update({"system.turnState":replace({...moveLocal,...spent,...(payload.kind!=="straight"?maneuverRecord(phaseKey(state)):{}),heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
+    await actor.update({"system.turnState":replace({...moveLocal,...spent,...(payload.kind!=="straight"?maneuverRecord(phaseKey(state),token.uuid):{}),heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();

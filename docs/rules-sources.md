@@ -465,17 +465,20 @@ onto the grid" control apply it:
 Interpretations for confirmation:
 - **When.** Evening-out is allowed in the phase of a maneuver move (any kind
   other than straight), once per phase, after the maneuver. It doesn't use up
-  the phase's one maneuver, since it is part of coming out of one. Braking and
+  the phase's one maneuver, since it is part of coming out of one. Only the
+  counter that made the maneuver may even out. Braking and
   special-maneuver continuations don't qualify. It is refused while a crash or
   special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
   corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
-  pixels, so a counter within half a pixel of a line counts as on it.
+  pixels, so a counter within half a pixel of a line counts as on it, and the
+  contact check below uses the whole-pixel position the token will be saved at.
 - **Contact.** The move may not bring the counter into contact with anything
   it was not already touching: terrain Regions (including surface Regions),
-  road fields such as oil or mines, and other vehicle or pedestrian counters.
-  Evening-out is a tidy-up, not travel, so it triggers no hazards or zone
-  effects.
+  road fields such as oil or mines, and other vehicle or pedestrian counters
+  on the same scene level. Evening-out is a tidy-up, not travel, so it
+  triggers no hazards or zone effects. Only the GM's refusal names what would
+  be touched, since a player may not be able to see it.
 
 Tests: `tests/evening-out.test.mjs`.
 

@@ -5,7 +5,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-out.mjs";
 import {evenOutRefusal} from "../module/services/evening-out.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner} from "./support/gameplay-fixture.mjs";
+import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
 
@@ -92,4 +93,52 @@ test("a counter turned off the grid cannot be evened out",async()=>{
   await command("start");a.system.speed=50;
   await command("move",a,{tokenUuid:t.uuid,kind:"bend",angle:15,distance:1});
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/parallel to the grid lines/);
+});
+
+test("only the counter that made the maneuver can even out",async()=>{
+  const {a,t}=await drifted();
+  const twin=token(a,610,400,0);
+  await assert.rejects(command("evenOut",a,{tokenUuid:twin.uuid,dx:-1,dy:0}),/Only the counter that made this phase's maneuver/);
+  assert.equal(twin.x,610);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+// 99 px per inch: quarter-inch lines fall on half pixels, and saved token
+// positions are whole pixels.
+async function fractional() {
+  scene.grid.size=99;
+  // y 396 px is a grid line (16 x 24.75 px).
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,130,396,0);canvas.scene=scene;
+  await command("start");
+  a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid};
+  return {a,t};
+}
+
+test("contact is checked at the whole-pixel position the token is saved at",async()=>{
+  const {a,t}=await fractional();
+  // Moving right puts the left edge on 148.5 px, saved as 149, so the
+  // 49.5 px car's right edge ends at 198.5 px instead of 198.
+  const q=driver("Walker");game.actors.push(q);const other=token(q,198,396,0);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/contact with/);
+  assert.equal(t.x,130);
+  other.x=199;
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,149);
+});
+
+test("counters on another scene level do not block evening-out",async()=>{
+  const {a,t}=await drifted();
+  const p=driver("Upstairs"),b=vehicle("Parked above",p);game.actors.push(p,b);
+  const above=token(b,380,300,0);above.level="upperLevel";
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  assert.equal(t.x,425);
+});
+
+test("players are not told what hidden thing blocks evening-out",async()=>{
+  const {a,t}=await drifted();
+  roadDrawing({x:490,y:300,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  await assert.rejects(execute({action:"evenOut",actorUuid:a.uuid,payload:{phase:phaseKey(saved),tokenUuid:t.uuid,dx:1,dy:0}},owner),error=>{
+    assert.match(error.message,/anything it is not already touching/);assert.doesNotMatch(error.message,/oil/);return true;
+  });
+  assert.equal(t.x,435);
 });
