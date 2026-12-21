@@ -2734,6 +2734,9 @@ launcher write follows, and is refused if the load changed while the payment was
 recorded. If the launcher write fails and the launcher is confirmed at its earlier
 load, a compensating credit keyed to the payment (`<id>-refund`) refunds it. If the
 launcher may already hold the rounds, the payment is kept and the error names it.
+Launcher commands are queued per character and plan against fresh state, a write
+that would change nothing is skipped, and a shot appends its grenade to the
+encounter as re-read just before saving, within the same phase.
 
 Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
 hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed

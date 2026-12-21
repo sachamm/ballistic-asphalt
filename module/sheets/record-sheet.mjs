@@ -140,7 +140,7 @@ function personalReloadSpares(items,weapon) {
 // Effective launcher limits for the sheet; an invalid record shows no firing text.
 function launcherLimits(launcher,data) {
   if(!launcher)return {};
-  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherToHit:toHit,launcherRange:maxRange,launcherFireable:true};}catch{return {launcherFireable:false};}
+  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:true};}catch{return {launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
 function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});

@@ -368,18 +368,61 @@ test("overlapping purchases on one character keep every deduction",async()=>{
   assert.equal(actorFunds(p),500-100-120-20);assert.equal(Object.keys(p.system.campaign.ledger).length,3);
 });
 
-test("overlapping purchases on one launcher charge exactly for the rounds it ends up holding",async()=>{
+test("overlapping purchases on one launcher queue behind a slow write, so both rounds load and are paid and logged once",async()=>{
   const {p,item}=await grenadier({funds:500});
-  const results=await Promise.allSettled([
+  // A slow launcher write, as over a network: the second purchase must not plan from the same baseline.
+  const update=item.update.bind(item);item.update=changes=>new Promise(resolve=>setTimeout(()=>resolve(update(changes)),5));
+  await Promise.all([
     command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),
     command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint"],paid:true})
   ]);
-  const prices={thermal:100,paint:20};
-  assert.equal(Object.values(p.system.campaign.ledger).filter(entry=>entry.kind==="personalAmmunitionRefund").length,results.filter(result=>result.status==="rejected").length);
-  assert.ok(results.some(result=>result.status==="fulfilled"));
-  for(const result of results.filter(result=>result.status==="rejected"))assert.match(result.reason.message,/load changed while the purchase was being recorded/);
-  assert.equal(item.system.ammunition.value,item.system.grenadeRounds.length);
-  assert.equal(actorFunds(p),500-item.system.grenadeRounds.reduce((sum,round)=>sum+prices[round],0));
+  assert.deepEqual(item.system.grenadeRounds,["thermal","paint"]);assert.equal(item.system.ammunition.value,2);
+  assert.equal(actorFunds(p),500-100-20);
+  assert.deepEqual(p.system.campaign.log.map(entry=>entry.rounds),[["thermal"],["paint"]]);
+});
+
+test("a double fire from one launcher spends one round, one firing action and records one grenade",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const results=await Promise.allSettled([1,2].map(()=>command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5})));
+  assert.deepEqual(results.map(result=>result.status).sort(),["fulfilled","rejected"]);
+  assert.match(results.find(result=>result.status==="rejected").reason.message,/firing action/);
+  assert.deepEqual(item.system.grenadeRounds,["paint"]);assert.equal(saved.grenades.length,1);
+});
+
+test("two characters firing launchers in the same phase both keep their grenades",async()=>{
+  const {p,item}=await grenadier();
+  const q=driver("Second grenadier");q.system.campaign={funds:0,log:[]};q.system.pedestrian={pace:"stationary"};game.actors.push(q);token(q,200,400,0);
+  await command("setupPersonal",q,{preset:"grenadeLauncher"});const other=q.items.at(-1);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  await command("loadPersonalGrenadeLauncher",q,{itemId:other.id,rounds:["paint"]});
+  await command("start");
+  await Promise.all([
+    command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),
+    command("firePersonalGrenadeLauncher",q,{itemId:other.id,x:2.25,y:2.5})
+  ]);
+  assert.deepEqual(saved.grenades.map(grenade=>grenade.type).sort(),["paint","smoke"]);
+  assert.equal(item.system.ammunition.value,0);assert.equal(other.system.ammunition.value,0);
+});
+
+test("a setup load that changes nothing writes nothing and succeeds",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  // Foundry resolves an empty-diff update without a document; such a write must not be attempted.
+  let calls=0;item.update=async()=>{calls++;return undefined;};
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
+  assert.equal(calls,0);assert.deepEqual(item.system.grenadeRounds,["smoke"]);
+});
+
+test("rejected shots spend nothing: bad timer, invalid target, overloaded or incapacitated character",async()=>{
+  const {p,item}=await launcherInEncounter(["smoke"]);
+  const unchanged=()=>{assert.deepEqual(item.system.grenadeRounds,["smoke"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);};
+  for(const delay of [0,2.5,6])await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5,delay}),/delay/);
+  unchanged();
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:-1}),/Grenade target Y/);unchanged();
+  item.system.ge=7;
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Reduce this loadout to 6 GE/);unchanged();
+  item.system.ge=2;p.system.health.value=0;
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}));unchanged();
 });
 
 test("the sheet shows the launcher's effective to-hit number and range from the rules",async()=>{

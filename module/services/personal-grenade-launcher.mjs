@@ -22,6 +22,9 @@ function tracked(label,document,read,changes,written) {
   const step={label,document,read,changes,before:read(document.system),written,attempted:false};
   step.is=value=>same(read(document.system),value);
   step.write=async()=>{
+    // Foundry also resolves an empty-diff update without a document, so a write that would
+    // change nothing is skipped rather than mistaken for a cancelled one.
+    if(step.is(written))return;
     step.attempted=true;
     const updated=await document.update(changes(document.system,written));
     if(!updated||!step.is(written))throw new Error(`Saving ${label} was not confirmed; nothing further was written.`);
@@ -48,6 +51,16 @@ async function recover(error,steps) {
   const problems=await rollback(steps);
   throw problems.length?incomplete(error,problems):error;
 }
+// Shared commands already resolve one at a time on the primary GM client. Launcher commands
+// are also queued per character, and each reads the encounter afresh once its turn comes,
+// so two calls made directly (a double click, tests, macros) never plan from one baseline.
+const queues=new Map();
+function queued(actor,task) {
+  const key=actor?.uuid??"",run=(queues.get(key)??Promise.resolve()).then(task),tail=run.catch(()=>{});
+  queues.set(key,tail);tail.then(()=>{if(queues.get(key)===tail)queues.delete(key);});
+  return run;
+}
+const fresh=(state,deps)=>deps?.readEncounter?deps.readEncounter():state;
 function launcher(actor,itemId) {
   const item=actor.items.get(itemId);
   if(!personalLauncherItem(item)||item.type!=="weapon")throw new Error("Choose a hand-held grenade launcher.");
@@ -63,7 +76,10 @@ function launcher(actor,itemId) {
 // fails and the launcher is confirmed back at its earlier load, a compensating credit keyed
 // to that payment refunds it, so a failed load never costs anything. If the launcher may
 // already hold the rounds, the payment is kept and the error names the transaction.
-export async function loadPersonalGrenadeLauncher(actor,payload,state,user) {
+export function loadPersonalGrenadeLauncher(actor,payload,state,user,deps) {
+  return queued(actor,()=>loadLauncher(actor,payload,fresh(state,deps),user));
+}
+async function loadLauncher(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load the grenade launcher.");
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
@@ -93,7 +109,10 @@ export async function loadPersonalGrenadeLauncher(actor,payload,state,user) {
 // On-foot firing. Writes the launcher, then the firing action, then the encounter. The
 // re-read encounter is the commit point: the shot succeeded exactly when its grenade ID is
 // saved there, whether or not the save call itself reported an error.
-export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps) {
+export function firePersonalGrenadeLauncher(actor,payload,state,user,deps) {
+  return queued(actor,()=>fireLauncher(actor,payload,fresh(state,deps),user,deps));
+}
+async function fireLauncher(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire the grenade launcher.");
   if(state.active&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
@@ -118,8 +137,13 @@ export async function firePersonalGrenadeLauncher(actor,payload,state,user,deps)
   ];
   try { for(const step of steps)await step.write(); }
   catch(error) { await recover(error,steps); }
+  // Append to the encounter as it is now, so another character's grenade saved meanwhile is
+  // kept. Nothing has been saved yet, so a failure here can safely roll back.
+  let latest;
+  try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
+  if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
   let saveError=null,saved;
-  try { await deps.saveEncounter({...state,grenades:[...(state.grenades??[]),grenade]}); } catch(error) { saveError=error; }
+  try { await deps.saveEncounter({...latest,grenades:[...(latest.grenades??[]),grenade]}); } catch(error) { saveError=error; }
   try { saved=recorded(deps.readEncounter()); }
   catch(error) {
     // Without a readable encounter, rolling back could refund a grenade that is in flight.
