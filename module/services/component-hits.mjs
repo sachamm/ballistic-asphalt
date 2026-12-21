@@ -206,9 +206,10 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
 export async function holdConflictedHit(state,actor,key) {
   const id=recordId(actor,key,"conflict"),raw=records(state,actor)[id];
   if(raw===undefined)return;
-  if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict")throw malformedRecord(actor);
+  // Checked in full, so an incomplete entry never clears the hit's records.
+  if(!plain(raw)||Object.keys(raw).some(field=>!["actor","key","part","status","marker","attempt"].includes(field))||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict"||raw.status!=="written"||!plain(raw.marker)||Object.keys(raw.marker).length!==1||raw.marker.key!==key)throw malformedRecord(actor);
   const note=(state.reconcile??[]).find(entry=>entry?.id===`conflict:${key}`);
-  if(note)throw new Error(`${note.text}. Nothing was applied.`);
+  if(note)throw Object.assign(new Error(`${note.text}. Nothing was applied.`),{held:true});
   const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
   for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
   state.hitProgress=all;
@@ -253,7 +254,7 @@ export async function holdLegacyHit(state,actor,key,hit) {
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
   if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text,key);}
-  throw new Error(`${text}. Nothing was applied.`);
+  throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
 }
 
 // After a write: null when every field reads back as its recorded value.

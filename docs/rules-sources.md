@@ -1867,7 +1867,8 @@ only steps not done. A hazard or crash is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. A hit's crew injuries (or a queued
-pedestrian's injury) run as one step: after a throw they rerun only if the
+pedestrian's injury) run as one step, started only if every recorded person
+still exists (else the hit stops for the GM): after a throw they rerun only if the
 vehicle and the people are unchanged; otherwise they are not repeated, and the
 hit holds on its note for the GM to finish by hand and discard. The write that
 takes a settled hit out of its queue stores a reconciliation note for each step
@@ -1884,8 +1885,8 @@ hits, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) A light or tire head keeps its flag marker
-and is not held. Any error that stops a queued hit leaves one note for it,
-replaced on each stop. A held or stopped head is never stuck: the GM may
+and is not held. Any error that stops a queued hit (including malformed progress or a malformed
+hold record) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
 with its records; any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
