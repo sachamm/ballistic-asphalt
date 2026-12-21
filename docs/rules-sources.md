@@ -1821,15 +1821,17 @@ keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It stores the
 plain inputs the hit reads (the struck and opposite faces, door, items, crew
-gear, turn) and every die rolled for it (door, layer selections,
+gear, fire effects, turn) and every die rolled for it (door, layer selections,
 location, interception dice). A record is valid only if it equals exactly the
 plan recomputed from those inputs and dice by the same pure function that made
 it (Classic pp. 41, 48–49): each face's armor, the far face, item DP and rocket
-loss, crew injuries, and the fire effect with its modifier, expiry and hit key. Its steps must fit its status: none
+loss (an airfoil's impact damage included), crew injuries, and the fire effect
+with its modifier, expiry and hit key. Its steps must fit its status: none
 while planned, only the item write while applied, any once written. A retry
 finds the fire effect by the hit key, never mistaking an identical effect from
 an earlier hit for it; one with that key but another modifier or expiry stops
-the hit for GM review. The vehicle is read before any roll, and a change made while the
+the hit for GM review, as does a missing one when the fire effects changed since
+the plan. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
