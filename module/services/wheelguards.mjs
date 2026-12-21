@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../rules/wheelguards.mjs";
+import {workingWheelguards,guardIntact,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../rules/wheelguards.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {planHit,markWritten,recordMarker,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText} from "./component-hits.mjs";
+import {planHit,markWritten,recordMarker,stopText,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -75,10 +75,10 @@ const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.va
 // otherwise) and the guard must still protect its corner, or the hit stops
 // with neither damaged.
 // An outstanding guard write also needs the guard still operational.
-function revalidateTireAndGuard(actor,guardId,corner,checkTire,operational=true) {
+function revalidateTireAndGuard(actor,guardId,corner,checkTire,queued,operational=true) {
   checkTire();
   const guard=actor.items.get(guardId);
-  if(guard?.system.kind!=="wheelguard"||guard.system.guardCorner!==corner||(operational&&!guardOperational(guard,corner)))throw new Error(`${actor.name}: the wheelguard this hit struck no longer protects the ${corner} tire; nothing more was applied. The hit stays pending for GM review.`);
+  if(guard?.system.kind!=="wheelguard"||guard.system.guardCorner!==corner||(operational&&!guardOperational(guard,corner)))throw new Error(`${actor.name}: the wheelguard this hit struck no longer protects the ${corner} tire; nothing more was applied. ${stopText(queued)}`);
 }
 // The one rule for whether a hit can meet a wheelguard at all: wheel damage
 // above zero. Planning, retries and the tire record's check all use it.
@@ -101,8 +101,8 @@ export function guardRecord(state,actor,key,part,hit) {
   // It names the tire it protected (the hit's saved target).
   const target=savedTarget(state,actor,key);
   return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
-    // An interception needs the guard intact at its recorded start, as planning does.
-    try{const result=guardResult(hit,raw);return (raw.bypass||raw.from.durability>0&&raw.from.plastic+raw.from.metal>0)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
+    // Bypass or interception, the guard was intact at its recorded start, as planning requires.
+    try{const result=guardResult(hit,raw);return guardIntact(raw.from)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
   });
 }
 // checkTire: throws unless the struck tire is still the one this hit names.
@@ -134,7 +134,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
       if(missing.length&&item.system.armorType!==recorded.armorType)throw new Error(`${actor.name}: ${item.name} armor type changed since this hit struck it, and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
       if(missing.length) {
         // The write is outstanding, so the guard must still be able to take it.
-        revalidateTireAndGuard(actor,id,corner,checkTire);
+        revalidateTireAndGuard(actor,id,corner,checkTire,true);
         await readBack(()=>item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]]))),()=>!unconfirmedRecord(guardArmor(actor.items.get(item.id)),recorded));
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedRecord(guardArmor(saved),recorded);
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -146,11 +146,11 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!guardEligible(hit))return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
-  revalidateTireAndGuard(actor,guard.id,corner,checkTire);
+  revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));
   // Its armor type sets laser penetration, so a change to it withdraws the plan too.
   // The tire, and the guard still operational at the corner, are rechecked
   // too: any refusal once the plan saves withdraws it (component-hits.mjs).
-  const armorType=guard.system.armorType,unchanged=marker=>()=>{revalidateTireAndGuard(actor,guard.id,corner,checkTire);const now=actor.items.get(guard.id);return now.system.armorType===armorType&&sameValue(guardArmor(now),marker.from);};
+  const armorType=guard.system.armorType,unchanged=marker=>()=>{revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));const now=actor.items.get(guard.id);return now.system.armorType===armorType&&sameValue(guardArmor(now),marker.from);};
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice)) {
     const summary=`shroud bypassed (${dice})`;
     // A keyed hit records the bypass too, so a retry never rolls again.
@@ -160,10 +160,10 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,...(key?{target:targetText(savedTarget(state,actor,key))}:{}),armorType,bypass:false,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));
-  revalidateTireAndGuard(actor,guard.id,corner,checkTire);
+  revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));
   await readBack(()=>guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value]))),()=>key&&!unconfirmedRecord(guardArmor(actor.items.get(guard.id)),marker));
   const saved=actor.items.get(guard.id),unconfirmed=unconfirmedRecord(guardArmor(saved),marker);
-  if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
+  if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}). ${stopText(Boolean(key))}`);
   if(key)await markWritten(state,actor,key,`guard:${guard.id}`);
   await refreshHandlingEquipment(actor);
   return {amount:result.remaining,summary};

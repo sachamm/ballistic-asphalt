@@ -1460,7 +1460,7 @@ for(const [label,hit] of [["a non-wheel hit",{wheelDamage:false}],["a zero-damag
   const {b,guard}=await guarded();queue({...tireHit(b),...hit});const key=`${saved.id}:0`;
   saved.hitProgress={};seedTarget(b,key);
   saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,target:targetOf(b,key),guard:guard.id,armorType:"plastic",bypass:false,amount:0,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
-  if(plan)saved.hitProgress[recordId(b,key,"tire")]={actor:b.uuid,key,part:"tire",status:"planned",marker:{key,...tireRecord(0,9)}};
+  if(plan)saved.hitProgress[recordId(b,key,"tire")]={actor:b.uuid,key,part:"tire",status:"planned",marker:{key,...tireFixture(b,key,tireRecord(0,9))}};
   await malformedNext();
   assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
 });
@@ -2033,4 +2033,38 @@ test("a gone target with an unreadable progress store waits for the GM",async()=
   const {b}=await setup();queue(frontHit(b,6));saved.hitProgress=null;
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
+});
+
+// #172 agent-review 7928140349.
+test("a direct tire command whose guard write is unconfirmed says nothing is pending",async()=>{
+  const {b,guard}=await guarded();guard.update=async()=>guard;
+  const error=await command("damage",b,{tire:0,amount:5,wheelDamage:true}).then(()=>null,error=>error);
+  assert.match(error?.message??"",/damage not recorded .*Nothing is pending for a retry/);assert.doesNotMatch(error.message,/stays pending/i);
+});
+
+test("a retried tire write that is dropped is reported unsaved, not as the tires moving",async()=>{
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);let calls=0;
+  b.update=async update=>{if("system.tires" in update&&calls++<2){if(calls===1)throw new Error("socket lost");return b;}return original(update);};
+  await assert.rejects(command("next"),/socket lost/);
+  await assert.rejects(command("next"),/tire 1 damage not recorded/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a guard bypass recorded for a guard with no durability is malformed",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  saved.hitProgress={};seedTarget(b,key);
+  const armor={plastic:2,metal:0,durability:0};
+  saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,target:targetOf(b,key),guard:guard.id,armorType:"plastic",bypass:true,amount:3,summary:"",from:armor,to:armor}};
+  await malformedNext();assert.equal(b.system.tires[0].value,9);
+});
+
+test("an outstanding tire write whose corner has no tire left stops for the GM",async()=>{
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("socket lost");}return original(update);};
+  await assert.rejects(command("next"),/socket lost/);
+  b.system.tires=b.system.tires.filter(tire=>tire.corner!=="front-left");
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck; nothing more was applied\. The hit stays pending/);
+  assert.equal(saved.pending.length,1);
 });

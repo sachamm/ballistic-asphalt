@@ -19,8 +19,10 @@ export function wheelguardConstruction(design,data,factors=[1,1]) {
   return {...profile,weight,cost:10*(plastic*factors[0]+metal*2.5)};
 }
 
+// A guard with DP and armor left, the condition for meeting a hit at all.
+export const guardIntact=({durability,plastic,metal})=>durability>0&&plastic+metal>0;
 export function workingWheelguards(items) {
-  return items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.guardRaised!==false&&((item.system.guardArmor?.value??0)+(item.system.guardMetal?.value??0)>0));
+  return items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardRaised!==false&&guardIntact({durability:item.system.durability.value,plastic:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}));
 }
 
 export function wheelguardIntercept(design,corner,dice) {

@@ -77,6 +77,8 @@ export function recordedMissing(saved,marker,label,record=null) {
   if(record&&missing.length<Object.keys(marker.to).filter(field=>marker.from[field]!==marker.to[field]).length)throw unconfirmedChange(label);
   return missing;
 }
+// How a stop ends: a queued hit stays pending; a direct command keeps nothing to retry.
+export const stopText=queued=>queued?"The hit stays pending for GM review.":"Nothing is pending for a retry: check the vehicle, then apply the damage again if needed.";
 export const unconfirmedChange=label=>new Error(`${label} already shows this hit's damage, but its write was never confirmed, so it may be this hit's or another write's; nothing more was applied. Check it, then restore the value before the hit and advance again, or discard the hit. The hit stays pending for GM review.`);
 // After a write: null when confirmed, else why it was not. A changed value
 // confirms itself; a hit that changes nothing is confirmed only by its whole
