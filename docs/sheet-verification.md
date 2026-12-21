@@ -618,6 +618,56 @@ parity, higher-order effects, dense-scene performance, localization, browser zoo
 forced colors, human/AT evidence, full cockpit and durable P2 acceptance remain
 open. The rules profile and existing conformance limitations remain unchanged.
 
+## Movement and hazard command explanations
+
+A #36 slice explains why a vehicle's movement or hazard command would be
+refused. During an encounter, the record sheet shows a sentence beside the
+control when a vehicle-, driver- or phase-level rule blocks it. The sentence
+gives the service's own refusal and, where one exists, a generic statement of
+the rule that applies. Remedies never predict a later phase, distance or speed
+outcome; the reason is always the service's exact refusal. The control's `aria-describedby` points at it. Ready controls
+get no extra text.
+
+- Change speed: destroyed vehicle, pending special maneuver, missing wheels,
+  movement already started this phase, an absent or unavailable driver, and a
+  speed change already made this turn. When only acceleration is blocked (no
+  running, fueled, operational power unit) a separate sentence says so and
+  notes that braking or holding speed is still allowed.
+- Commit movement: destroyed vehicle, pending special maneuver, a crash due
+  this phase, and no movement left this phase.
+- Maneuver choice (shown only when straight movement is still possible):
+  missing wheels, a pending crash, no able driver at the controls, a driver
+  busy at a door or seat, a maneuver already made this phase, and less than a
+  whole inch left. A 5 mph vehicle that can still pivot is not reported.
+- Resolve hazard and Small tree: a destroyed vehicle only. The typed difficulty
+  is checked when sent.
+
+`module/rules/movement-readiness.mjs` runs the same checks and leaf rules as the
+speed command, the move planner and the hazard command, in the same order:
+`changeSpeed` for holding the current speed, `consumeMovement` for a
+quarter-inch straight move and a one-inch or pivot maneuver, and the same tire,
+power-unit and driver predicates. Nothing is gated client-side and the service
+is unchanged; it checks everything again when a command is sent. Movement order
+against other participants, typed values, the scene counter and contacts are
+not predicted. Unreadable records produce no sentence and are left to the
+service.
+
+The assigned driver is a separate Actor. An open vehicle sheet listens for
+`updateActor` on that driver and re-renders only when the update changes an
+explanation, so recovery or incapacitation is reflected without a vehicle
+update. The hook is removed when the sheet closes.
+Encounter changes, such as another participant starting movement or the next
+phase, re-render open sheets through the existing encounter setting refresh.
+
+`tests/movement-readiness.test.mjs` runs the real speed, move and hazard
+commands through the gameplay fixture for each explained state and asserts the
+refusal message equals the explanation's reason. It also checks remedies, the
+pivot and movement-order boundaries, that records are not mutated, stable
+sheet-unique description ids, template wiring and escaping. No live Foundry
+render, screen-reader announcement or human/AT check was done. Personal combat,
+pedestrian movement, linked groups and other commands do not yet explain
+refusals in advance.
+
 ## Practice setup request state
 
 The practice-duel dialog (#36) sends one GM command that creates two drivers,
@@ -714,6 +764,53 @@ Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader o
 human/AT check was done. That clamp limited width only; the next section adds
 a height cap. The other checks remain open gates.
 
+## Link command explanations
+
+A #36 slice explains why a configured link's encounter command would be
+refused. During an encounter that includes the vehicle, the record sheet shows
+a sentence before the Fire link button, and before the Raise all and Lower all
+linked mechanisms buttons, when a vehicle-, link- or member-level rule blocks
+the command. The sentence gives the service's own refusal, names the affected
+linked weapon when one member is the cause and, where one exists, says what
+would make the command legal. Each button's `aria-describedby` points at it;
+the deployment buttons keep their existing link description as well. Ready
+buttons get no extra text.
+
+- Fire link: destroyed vehicle, a disabled link, a disabled nested link, then
+  the volley's first pass over every member (power unit, turret mount, one
+  shot: destroyed, empty or already fired this turn), the combined beam power,
+  and then each member's own checks. Aimed and dropped members reuse
+  `vehicleWeaponFireBlocker` from `weapon-readiness.mjs`; members of another
+  direct-fire type repeat the fixed-line shot's checks, including the
+  rotating-mount refusal.
+- Raise/Lower all linked mechanisms: destroyed vehicle and a linked mechanism
+  on a detached sidecar.
+
+`module/rules/link-readiness.mjs` runs the volley and linked-deployment
+services' checks in the same order with the same leaf rules (`linkedWeapons`,
+`planLinkedDeployment`, `spendShot`, `requireWeaponMount`,
+`installedWorking`). Nothing is gated client-side and the services are
+unchanged; they check everything again when a command is sent.
+
+Design-time problems are not repeated: the link report from #121 already shows
+invalid, mixed and unaimable links, and the deployment link view already shows
+why the deployment plan refuses raising or lowering. Fire link is explained for
+the link's saved aimed choice, which is the aimed-type list's default; picking
+another type is checked when sent. The selected Firer (absent, unable to act,
+on foot, a passenger or already acted this turn), the source counter, the
+target, the trike common front arc, range, line of fire and unfinished
+movement are not predicted. Unreadable records produce no sentence. The legacy
+Fire linked group button on weapon rows is not covered.
+
+`tests/link-readiness.test.mjs` runs the real `attack` and
+`deployEquipmentLink` commands through the gameplay fixture for each explained
+state. It asserts that the refusal equals the explanation's reason, that the
+crew action is not spent and, for member refusals, which member is named. It
+also checks check order, remedies, stable sheet-unique description ids,
+template wiring and escaping, and that the services still raise each
+explained refusal. No live Foundry render, screen-reader announcement or
+human/AT check was done.
+
 ## Weapon command explanations and window height
 
 A follow-up #36 slice explains why a vehicle weapon command would be refused.
@@ -749,6 +846,51 @@ explained refusal. `tests/stylesheet-accessibility.test.mjs` checks the height
 cap. No live Foundry render, real browser zoom, screen-reader announcement or
 human/AT check was done. Other sheet commands, such as movement, hazards,
 personal combat and linked groups, do not yet explain refusals in advance.
+
+## Personal combat command explanations
+
+A follow-up #36 slice covers the character sheet. During an encounter, Fire
+personal weapon and Start reload show a sentence beside the button when a
+character- or weapon-level rule blocks them. Roll skill check does the same
+whenever the character service would refuse it, in or out of an encounter. The
+sentence is the service's own refusal followed, where one exists, by what would
+make the command legal. The button's `aria-describedby` points at it. Ready
+commands get no extra text.
+
+- Fire personal weapon: a character who cannot act, a pending equipment
+  action, boarding, standing or resting, an overloaded or invalid loadout, an
+  on-foot character outside the encounter, sprinting or crawling, an unrecorded
+  or destroyed occupied vehicle, tripod weapons, blades, backpack storage,
+  grouped records, an invalid damage formula, missing magnetic or beam power,
+  a destroyed or empty weapon, and a weapon or character that already fired
+  this turn.
+- Start reload: an unavailable character, a pending action, standing or rest,
+  a firing action already used this turn, an unrecorded vehicle seat, backpack
+  storage, a destroyed weapon and an anti-armor tube that is already loaded.
+- Roll skill check: a pending equipment or boarding action, resting or standing
+  during an encounter, and unconsciousness.
+
+`module/rules/personal-readiness.mjs` runs the personal fire, reload and
+skill-check services' checks in the same order, using the same leaf rules
+(`controlsAvailable`, `conscious`, `personalLoad`, `representedOnFoot`,
+`resting` and `spendShot`). The fire and reload services now use its turn key
+and occupied-vehicle lookups, so both sides find the same seats. The services
+are unchanged otherwise.
+
+The buttons stay enabled, and nothing is gated client-side. Choices made in
+other inputs are checked when the command is sent: the target, range, arc and
+line of fire, the chosen power pack, spare and helper, the skill (vehicle and
+weapon skills need usable controls) and other vehicles' movement. Power is
+explained only when no carried pack could supply a shot. A missing spare is
+still reported by the sheet's existing spare check after Start reload is
+pressed.
+
+`tests/personal-readiness.test.mjs` sets up each explained state in the
+gameplay fixture, runs the real command and asserts that the explanation's
+reason equals the service's refusal. It also covers ready states that succeed,
+remedy text, the seat lookups, stable unique description ids, no record
+mutation and the template wiring. No live Foundry render, screen-reader
+announcement or human/AT check was done.
 
 ## Crew mechanism command explanations
 

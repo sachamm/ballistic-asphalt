@@ -165,6 +165,7 @@ test("the vehicle sheet routes its equipment rows through concealment and explai
   assert.match(source,/equipment: concealEquipmentRows\(document\.items\?\.contents\.map\(/);
   assert.match(source,/\}\) \?\? \[\],document\.items\?\.contents\?\?\[\],\{inspector\}\),/);
   assert.match(source,/automaticGroundProfiles:vehicle&&inspector\?/);
+  assert.match(source,/linkCommandHelp:vehicle&&inspector\?linkCommandHelp\(/);
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{#if weaponsConcealed\}\}<p data-weapons-concealed>Only this vehicle's owner and the GM see its exact weapons\./);
 });

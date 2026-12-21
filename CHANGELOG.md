@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Refuse a reinforced ram face mounted anywhere but the front, in construction
+  and in campaign retrofits, as the decoy already was. While an encounter runs,
+  a weapon on automatic keeps its programmed magazine order, and its feed can
+  be chosen by hand again once it is taken off automatic.
+- Add the searchlight ($200, 50 lb, 1 space, 1 DP) and the armored searchlight
+  ($500, 75 lb, 1 space, 5 DP). At night a crew member rolls to track a target
+  (3 or more), which removes the darkness penalty for vehicle-weapon and
+  hand-weapon fire at it this turn. A blinding attempt (6 or more, not through
+  smoke) also gives the target vehicle's occupants −10 on those attacks. Area
+  sweeps, tripods, grenades and melee do not use searchlights yet. Vehicle
+  weapons can target a light at −3.
+- Fix relative target speed for side-by-side vehicles: headings are compared the
+  short way round, so 0° and 10° no longer count as moving toward each other.
 - Show each vehicle's declared weapon ports on its sheet: the class from the
   weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
   location, never the exact weapon. A multi-fire rocket pod counts as one rocket.
@@ -23,9 +36,16 @@
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation
   blades with no effect.
+- During an encounter, explain beside a vehicle's Change speed, Commit movement,
+  maneuver choice and hazard controls why the command would be refused and what
+  would make it legal, and link that sentence to the control for screen readers.
 - Add universal variants of every turret for $1,000 more with no extra weight or
   space. The item sheet shows that they fire straight up while ordinary turrets
   stop at 45°. Add a rules check for street-level fire at targets 30 ft or more up.
+- Explain beside a character's Fire personal weapon and Start reload buttons
+  during an encounter, and beside Roll skill check whenever it would be refused,
+  why the command would be refused and what would make it legal. Link that
+  sentence to the button for screen readers.
 - Keep the practice-duel button disabled and announced as busy while its request
   is pending, so a second press cannot create duplicate records. Show a failed
   send in the dialog and return focus to the retry button.

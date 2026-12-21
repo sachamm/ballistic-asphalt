@@ -3,16 +3,17 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function available(person,state) {
   if(person?.type!=="driver"||!controlsAvailable(person.system))throw new Error("Choose a conscious character.");
   const ped=person.system.pedestrian??{};
   if(person.system.personalOperation?.encounter||person.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before reloading.");
-  if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  if(person.system.lastFired===personalTurnKey(state))throw new Error("This character has already used this turn's firing action.");
 }
 function occupiedVehicle(person,state) {
   if(representedOnFoot(person.system,state.participants.includes(person.uuid)))return null;
-  const vehicles=game.actors.filter(actor=>actor.type==="vehicle"&&state.participants.includes(actor.uuid)&&actor.system.crew.some(member=>member.actorId===person.id)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
+  const vehicles=personalReloadVehicles(person,state,game.actors);
   if(vehicles.length!==1)throw new Error("Record the occupied vehicle before reloading.");return vehicles[0];
 }
 function canHelp(person,helper,state,tokenPose) {

@@ -593,6 +593,15 @@ for(const change of ["choice","controlled","hidden","unowned","multiple","scene"
 test("a chosen source UUID is captured before save and sent unchanged when it remains eligible",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));await sheet._command("move");assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);assert.notEqual(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,a.document.uuid);
 }));
+test("searchlight operation requires and sends the chosen source counter like other map actions",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});
+  assert.equal(sheet._usesSceneSource("operateSearchlight"),true);
+  a.controlled=true;b.controlled=true;await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});
+  assert.equal(requests.length,0);assert.match(sheet._sourceError,/counter/i);
+  a.controlled=false;b.controlled=false;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));
+  await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});assert.deepEqual(errors,[]);
+  assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);
+}));
 test("source changes are local, bypass autosave and preserve the pending named draft",()=>withSourceEnvironment(async({requests})=>{
   const {sheet,input,b,select}=sourceFixture();await sheet._onRender({},{});input.value="Keep this draft";input.dispatchEvent(new Event("input"));let remembered=0;sheet._rememberControls=()=>{remembered++;};select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet._onChangeForm({}, {target:{matches:()=>true}});
   assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(remembered,0);assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Keep this draft");
@@ -601,12 +610,12 @@ test("a source choice entered during delayed base rendering survives the normal 
   const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
 }));
 test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,11);
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,12,"11 source hooks and one driver refresh");
   let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
   sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
 }));
 test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,11);sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,12,"11 source hooks and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
 }));
 for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
   const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
