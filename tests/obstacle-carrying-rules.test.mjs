@@ -2,7 +2,7 @@
 // Classic p. 23 obstacle carrying: the pure rules and the carrier's limits.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,obstacleRegionData,carriedRegionLoss,carriedAllowance,carryingWeaponRefusal,simplePolygon,CARRYING_WEAPON_REFUSAL,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,obstacleRegionData,carriedRegionLoss,carriedAllowance,carryingWeaponRefusal,simplePolygon,putDownRefusal,CARRYING_WEAPON_REFUSAL,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
 import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
@@ -229,4 +229,24 @@ test("a self-crossing outline is refused at admission, as it would be at put-dow
   assert.throws(()=>obstacleRegionData(obstacle({shapes:[crossed]})),/must not cross or touch themselves/);
   assert.match(carriedRegionLoss(obstacle({shapes:[crossed]})),/obstacle data can't be carried \(Obstacle outlines must not cross/);
   assert.throws(()=>shapesCenteredAt([crossed],{x:20,y:20}),/collapse/);
+});
+
+test("the pick-up preflight guarantees the put-down at the same centre, and placement ignores the original position",()=>{
+  // A 1×10 px rectangle can't sit strictly around an integer centre: refused
+  // there before pick-up. Where the preflight passes, the put-down succeeds.
+  const thin=obstacle({shapes:[rect(125,100,1,10)]});
+  assert.match(putDownRefusal(thin,{x:100,y:100}),/over the carrier's square/);
+  for(const center of [{x:100.5,y:100.5},{x:112.5,y:112.5}]) {
+    assert.equal(putDownRefusal(thin,center),null);
+    const [placed]=shapesCenteredAt(obstacleRegionData(thin).shapes,center);
+    assert.ok(placed.x<center.x&&center.x<placed.x+placed.width&&placed.y<center.y&&center.y<placed.y+placed.height);
+  }
+  assert.equal(putDownRefusal(obstacle(),{x:100,y:100}),null);
+  // Translation invariance: the same polygon from two original positions.
+  const at=x=>({type:"polygon",points:[x,0,x+5,0,x+5,50,x,50]});
+  const place=x=>{try{return shapesCenteredAt([at(x)],{x:100,y:100},0.2);}catch(error){return error.message;}};
+  assert.deepEqual(place(159),place(0));
+  // topInclusive must be a boolean when given.
+  assert.match(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:1}})),/topInclusive must be true or false/);
+  assert.equal(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:true}})),null);
 });
