@@ -126,7 +126,7 @@ export function obstacleRegionData(source) {
     ?{type:"rectangle",x:shape.x,y:shape.y,width:shape.width,height:shape.height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}
     :{type:"polygon",points:[...shape.points],gridBased:false,hole:false};
   interiorPoint(shapeOutline(clean));
-  const data={name:typeof source.name==="string"&&source.name.trim()?source.name.slice(0,120):"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
+  const data={name:typeof source.name==="string"&&source.name.trim()?source.name:"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
   if(typeof source.color==="string"&&/^#[0-9a-f]{6}$/i.test(source.color))data.color=source.color;
   if(Number.isInteger(source.visibility)&&source.visibility>=0&&source.visibility<=2)data.visibility=source.visibility;
   if(["coverage","shapes"].includes(source.highlightMode))data.highlightMode=source.highlightMode;

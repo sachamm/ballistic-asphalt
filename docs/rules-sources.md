@@ -2818,7 +2818,11 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   put-down interrupted after placing the Region is finished, not repeated, by
   the next put-down, once that placement checks out. A Region whose put-down
   isn't finished can't be picked up, and a put-down is refused while the
-  original Region is still on its scene.
+  original Region is still on its scene. A pick-up interrupted before its
+  Region was removed is finished by picking that Region up again (the sheet
+  offers it), at once even in an encounter, with the stored copy and its
+  scale and elevation refreshed. Nobody else can pick that Region up
+  meanwhile.
 - The movement and weapon limits read the carrier's own record, like the
   other owner-editable personal fields (pace, pending operations). The service
   keeps scene Regions safe from those edits, but doesn't police an owner who
@@ -2848,9 +2852,13 @@ Interpretations for confirmation:
   is removed and the obstacle stays carried.
 - "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
   all melee, including unarmed strikes, because both hands hold the obstacle.
-  Aboard a vehicle, it also refuses firing vehicle weapons (single, linked and
-  grenade launcher) and switching automatic fire on. Raising or lowering
-  turrets and wheelguards is not firing and stays allowed.
+  Aboard a vehicle, it also refuses firing vehicle weapons (single, linked,
+  area sweeps and grenade launcher), aiming and switching automatic fire on.
+  One shared guard in the command dispatcher applies this to every command in
+  `WEAPON_ACTIONS`, before any other check. A test requires every dispatcher
+  action to be classified, so a new attack command can't skip the guard.
+  Switching automatic fire off, and raising or lowering turrets and
+  wheelguards, are not weapon use and stay allowed.
   Sprinting and crawling are refused while carrying.
 - A carrier who becomes unable to act keeps the obstacle until the GM sets it
   down on the carrier's square. Page 23 doesn't say whether an injured carrier

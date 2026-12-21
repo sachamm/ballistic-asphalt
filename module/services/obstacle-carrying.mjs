@@ -53,6 +53,9 @@ async function writeCarried(id,entry) {
 // the mirrored id already placed its Region (the service then just clears it).
 export function carriedStatus(actor,{gm=false}={}) {
   const entry=carriedEntry(actor,{gm});
+  // A pick-up interrupted before its Region was removed: offer to finish it.
+  const source=entry?.carrier===actor.uuid?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
+  if(source)return {entry,resume:{id:source.id,name:source.name||entry.name}};
   // The GM can always clear a record with no stored copy behind it.
   return {entry,placed:!entry&&Boolean(actor.system.carriedObstacle?.id)&&(gm||placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0)};
 }
@@ -120,7 +123,7 @@ async function completePickUp(actor,token,region,tokenPose) {
   const snapshot=JSON.stringify(region.toObject(true));
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
   const record={id:resume?.id??`${token.parent.id}.${region.id}.${foundry.utils.randomID()}`,name:data.name};
-  const entry=resume?{...resume,...record,region:data}:{...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
+  const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
   await writeCarried(record.id,entry);
   // Undo: clear the mirrored record, then the stored copy, saying plainly
   // which of them the GM must still clear.

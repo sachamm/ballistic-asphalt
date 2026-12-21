@@ -14,7 +14,15 @@ export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's s
 // record) and `placed` says a put-down already placed it. The commands stay
 // enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person,state,choices,entry=null,placed=false,gm=false}) {
+export function obstacleCarryContext({sheetId,person,state,choices,entry=null,placed=false,resume=null,gm=false}) {
+  // An interrupted pick-up (`resume`: its source Region) is finished by
+  // picking that Region up again, so the pick-up controls are shown for it.
+  if(resume) {
+    const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
+    return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,
+      pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:""),
+      pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
+  }
   const system=entry?{...person.system,carriedObstacle:{id:entry.id,name:entry.name}}:person.system,carrying=carryingObstacle(system);
   if(system.onFoot===false&&!carrying)return {obstacleCarry:null};
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));

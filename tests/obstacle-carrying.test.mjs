@@ -554,11 +554,18 @@ test("a retried pick-up finishes an interrupted one instead of copying the Regio
   assert.deepEqual(obstacleChoices(helperFoot),[]);
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[obstacle.id]);
   await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene; pick it up again/);
-  // Picking it up again finishes the transfer, even during an encounter.
-  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  // The sheet offers to finish it with the pick-up controls.
+  const view=obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0]),...carriedStatus(p)}).obstacleCarry;
+  assert.deepEqual([view.resuming,view.carrying,view.pickUpUnavailable,view.choices.map(choice=>choice.id)],[true,"",'',[obstacle.id]]);
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-obstacle-resume/);
+  // Picking it up again finishes the transfer, even during an encounter, and
+  // refreshes where it was picked up from.
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25,elevation:12});
+  scene.grid.size=200;Object.assign(scene.tokens[0],{x:200,y:200});obstacle.source.shapes=[rect(250,200,100,100)];
   assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
   assert.equal(scene.regions.length,0);assert.equal(Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles")).length,1);
   assert.equal(carryingObstacle(p.system),true);
+  assert.deepEqual([carriedEntry(p).from.elevation,carriedEntry(p).from.scale],[12,200]);
 });
 
 test("a pick-up rollback says which records the GM must clear",async()=>{
