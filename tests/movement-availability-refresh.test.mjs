@@ -79,7 +79,7 @@ test("another participant's movement updates an open sheet's speed explanation t
   assert.equal(game.settings.get("ballistic-asphalt","encounter").movementStarted,true);assert.deepEqual({car:car.system,pilot:pilot.system},before,"no local vehicle or driver update");
   assert.ok(renders>rendersBefore,"the encounter update re-rendered the open sheet");
   const started=sheet._movementAvailabilityView();
-  assert.equal(started.speedUnavailable,"Change speed before movement starts in this phase. Change speed at the start of a phase, before any counter moves.");
+  assert.equal(started.speedUnavailable,"Change speed before movement starts in this phase. Speed can change only before any counter moves in a phase.");
   await assert.rejects(command("speed",car,{speed:15}),/Change speed before movement starts in this phase\./);
   await command("move",car,{tokenUuid:own.uuid,kind:"straight",distance:1});
   const rendersBeforeNext=renders;await command("next");

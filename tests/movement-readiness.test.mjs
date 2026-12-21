@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker,nextMovementPhase,speedTurnKey,movementPhaseKey,phaseTurnState} from "../module/rules/movement-readiness.mjs";
+import {vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker,speedTurnKey,movementPhaseKey,phaseTurnState} from "../module/rules/movement-readiness.mjs";
 import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -43,15 +43,15 @@ const speedCases=[
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},/^$/],
   ["pending special maneuver",f=>thisPhase(f.car,{special:{kind:"tStop"}}),/Continue special maneuver/],
   ["missing wheels",f=>lostWheels(f.car),/replacement wheels/],
-  ["movement already started",f=>{saved.movementStarted=true;},/start of a phase/],
+  ["movement already started",f=>{saved.movementStarted=true;},/before any counter moves/],
   ["no driver",f=>{f.car.system.crew=[];},/Assign a driver/],
   ["unconscious driver",f=>{f.pilot.system.health.value=0;},/conscious/],
   ["driver on foot",f=>{f.pilot.system.pedestrian={encounter:saved.id};},/board this vehicle/],
   ["driver in another vehicle",f=>{f.pilot.system.seatedVehicle="Actor.elsewhere";},/leave the other vehicle/],
-  ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/door or seat action is finished/],
-  ["driver busy with personal gear",f=>{f.pilot.system.personalOperation={encounter:saved.id};},/personal equipment action/],
+  ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/door or seat action must finish/],
+  ["driver busy with personal gear",f=>{f.pilot.system.personalOperation={encounter:saved.id};},/personal equipment action must finish/],
   ["driver still resting",f=>{f.pilot.system.pedestrian={pace:"rest",sprintPhases:4,restPhases:1};},/required rest/],
-  ["speed changed this turn",f=>{f.car.system.turnState.speedChangedTurn=`${saved.id}:${saved.turn}`;},/next turn/],
+  ["speed changed this turn",f=>{f.car.system.turnState.speedChangedTurn=`${saved.id}:${saved.turn}`;},/once per turn/],
 ];
 for(const [label,prepare,remedy] of speedCases)test(`Change speed explains the service refusal: ${label}`,async()=>{
   const f=await encounterFixture();await prepare(f);
@@ -63,7 +63,7 @@ for(const [label,prepare,remedy] of speedCases)test(`Change speed explains the s
 test("acceleration is explained without hiding braking, and matches the service refusal",async()=>{
   const f=await encounterFixture();f.car.items.splice(0);
   assert.equal(vehicleSpeedBlocker(input(f.car)),null,"holding or braking stays available");
-  const explained=vehicleAccelerationBlocker(input(f.car));assert.match(explained.remedy,/Braking/);
+  const explained=vehicleAccelerationBlocker(input(f.car));assert.match(explained.remedy,/holding or reducing speed/);
   await sameRefusal(explained,()=>command("speed",f.car,{speed:15}),"no power unit");
   await plant(f.car);f.car.system.ignition={running:false};
   await sameRefusal(vehicleAccelerationBlocker(input(f.car)),()=>command("speed",f.car,{speed:15}),"stalled power unit");
@@ -76,8 +76,8 @@ const moveCases=[
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},/^$/],
   ["pending special maneuver",f=>thisPhase(f.car,{special:{kind:"tStop"}}),/Continue special maneuver/],
   ["pending crash",f=>thisPhase(f.car,{crash:{kind:"roll"}}),/Resolve next crash movement/],
-  ["full allowance used",f=>thisPhase(f.car,{spent:1}),/used its movement for this phase\. At its current speed it next moves in phase 1 of the next turn\./],
-  ["stopped vehicle",f=>{f.car.system.speed=0;},/Change speed before movement starts/],
+  ["full allowance used",f=>thisPhase(f.car,{spent:1}),/^Each phase's movement comes from the vehicle's current speed on the movement chart\.$/],
+  ["stopped vehicle",f=>{f.car.system.speed=0;},/until its speed changes/],
 ];
 for(const [label,prepare,remedy] of moveCases)test(`Commit movement explains the service refusal: ${label}`,async()=>{
   const f=await encounterFixture();await prepare(f);
@@ -87,15 +87,15 @@ for(const [label,prepare,remedy] of moveCases)test(`Commit movement explains the
 });
 
 const maneuverCases=[
-  ["missing wheels",f=>lostWheels(f.car),/replacement wheels/],
-  ["crash after this phase",f=>thisPhase(f.car,{crash:{kind:"roll",notBefore:phaseStamp(saved)+1}}),/Move straight now/],
+  ["missing wheels",f=>lostWheels(f.car),/while wheels are missing/],
+  ["crash after this phase",f=>thisPhase(f.car,{crash:{kind:"roll",notBefore:phaseStamp(saved)+1}}),/^Straight movement is still allowed this phase\.$/],
   ["no able driver",f=>{f.pilot.system.health.value=1;},/able driver/],
   ["no driver",f=>{f.car.system.crew=[];},/able driver/],
   ["driver still resting",f=>{f.pilot.system.pedestrian={pace:"rest",sprintPhases:4,restPhases:1};},/able driver/],
   ["driver busy with personal gear",f=>{f.pilot.system.personalOperation={encounter:saved.id};},/able driver/],
-  ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/door or seat action/],
-  ["maneuver already made",f=>thisPhase(f.car,{maneuvered:true}),/later phase with enough movement/],
-  ["less than an inch left",f=>thisPhase(f.car,{spent:0.25}),/full one-inch move/],
+  ["driver at a door",f=>{f.pilot.system.boarding={encounter:saved.id};},/^Straight movement is still allowed this phase\.$/],
+  ["maneuver already made",f=>thisPhase(f.car,{maneuvered:true}),/^Straight movement is still allowed this phase\.$/],
+  ["less than an inch left",f=>thisPhase(f.car,{spent:0.25}),/one-inch move within this phase's whole inches/],
 ];
 for(const [label,prepare,remedy] of maneuverCases)test(`the maneuver choice explains the service refusal: ${label}`,async()=>{
   const f=await encounterFixture();await prepare(f);
@@ -114,79 +114,61 @@ test("a 5 mph vehicle may still pivot, so maneuvers are not reported unavailable
   assert.equal(f.car.system.turnState.spent,0.5,"the pivot used the complete half-move");assert.equal(f.car.system.turnState.maneuvered,true);
 });
 
-test("the next phase with movement follows the speed chart across turns",()=>{
-  assert.deepEqual(nextMovementPhase(5,1),{phase:1,nextTurn:true});
-  assert.deepEqual(nextMovementPhase(15,1),{phase:3,nextTurn:false});
-  assert.deepEqual(nextMovementPhase(15,3),{phase:1,nextTurn:true});
-  assert.deepEqual(nextMovementPhase(25,3),{phase:5,nextTurn:false});
-  assert.deepEqual(nextMovementPhase(-15,2),{phase:3,nextTurn:false},"reverse speeds use the same chart");
-  assert.equal(nextMovementPhase(0,1),null);
-});
+// Remedies are generic rule statements; none may predict a later phase or turn.
+const PREDICTION=/phase \d|next turn|next phase|later phase|can reach/;
 
-test("exhausted-movement remedies name the next phase with movement, phase by phase",async()=>{
+test("exhausted and empty phases keep the service reason with a generic remedy, phase by phase",async()=>{
   const slow=await encounterFixture({speed:5});thisPhase(slow.car,{spent:0.5});
   const spentSlow=vehicleMoveBlocker(input(slow.car));
-  assert.match(spentSlow.remedy,/next moves in phase 1 of the next turn\./,"5 mph has no movement in phases 2 to 5");
+  assert.equal(spentSlow.remedy,"Each phase's movement comes from the vehicle's current speed on the movement chart.");
   await sameRefusal(spentSlow,()=>command("move",slow.car,slow.straight),"5 mph spent");
   resetGameplay();
   // 15 mph: 1 inch in phase 1, none in phase 2, half an inch in phase 3.
   const f=await encounterFixture({speed:15});thisPhase(f.car,{spent:1});
   const spent=vehicleMoveBlocker(input(f.car));
-  assert.match(spent.remedy,/used its movement for this phase\. At its current speed it next moves in phase 3\./);
+  assert.doesNotMatch(spent.remedy,PREDICTION);
   await sameRefusal(spent,()=>command("move",f.car,f.straight),"phase 1 spent");
   await command("next");assert.equal(saved.phase,2);
   const empty=vehicleMoveBlocker(input(f.car));
-  assert.match(empty.remedy,/no movement scheduled this phase\. At its current speed it next moves in phase 3\./);
+  assert.doesNotMatch(empty.remedy,PREDICTION);
   await sameRefusal(empty,()=>command("move",f.car,f.straight),"phase 2 empty");
   await command("next");assert.equal(saved.phase,3);
-  assert.equal(vehicleMoveBlocker(input(f.car)),null,"phase 3 has the promised movement");
+  assert.equal(vehicleMoveBlocker(input(f.car)),null,"phase 3 has movement");
   await command("move",f.car,f.straight);
 });
 
-test("once part of a 5 mph half-move is spent, the pivot is gone and the refusal matches",async()=>{
+test("once part of a 5 mph half-move is spent, the pivot is gone and the remedy says why",async()=>{
   const f=await encounterFixture({speed:5});thisPhase(f.car,{spent:0.25});
   assert.equal(vehicleMoveBlocker(input(f.car)),null,"the last quarter inch can still go straight");
   const explained=vehicleManeuverBlocker(input(f.car));
+  assert.match(explained.remedy,/a pivot needs the complete unspent half-move at 5 mph/);
+  assert.match(explained.remedy,/Straight movement is still allowed this phase\.$/);
   await sameRefusal(explained,()=>command("move",f.car,f.bend),"ordinary maneuver");
   await assert.rejects(command("move",f.car,{...f.straight,kind:"pivot",angle:15}),/pivot replaces the complete half-move/,"the pivot is refused too");
+  await command("move",f.car,f.straight);
 });
 
-test("braking to zero: the stopped-vehicle remedy reports the spent speed change instead of suggesting one",async()=>{
+test("braking to zero: the stopped-vehicle remedy does not suggest a speed change this phase",async()=>{
   const f=await encounterFixture();
   await command("speed",f.car,{speed:0});assert.equal(f.car.system.speed,0);
   const move=vehicleMoveBlocker(input(f.car)),speed=vehicleSpeedBlocker(input(f.car));
-  assert.equal(speed.reason,"Speed has already changed this turn.");
-  assert.equal(move.remedy,"A stopped vehicle has no movement. Its speed cannot change now: Speed has already changed this turn.");
-  assert.doesNotMatch(move.remedy,/Change speed before movement starts/);
+  assert.equal(move.remedy,"A stopped vehicle has no movement until its speed changes.");
+  assert.equal(speed.reason,"Speed has already changed this turn.");assert.equal(speed.remedy,"Each vehicle may change speed once per turn.");
   await sameRefusal(move,()=>command("move",f.car,f.straight),"stopped after braking");
   await sameRefusal(speed,()=>command("speed",f.car,{speed:5}),"speed change spent");
 });
 
-test("a stopped vehicle's remedy follows every speed and acceleration blocker",async()=>{
-  const stoppedRemedy=car=>vehicleMoveBlocker(input(car)).remedy;
-  const started=await encounterFixture({speed:0});saved.movementStarted=true;
-  assert.equal(stoppedRemedy(started.car),"A stopped vehicle has no movement. Its speed cannot change now: Change speed before movement starts in this phase.");
-  await sameRefusal(vehicleSpeedBlocker(input(started.car)),()=>command("speed",started.car,{speed:5}),"movement started");
-  resetGameplay();
-  const unpowered=await encounterFixture({speed:0});unpowered.car.items.splice(0);
-  assert.match(stoppedRemedy(unpowered.car),/^A stopped vehicle has no movement\. It cannot accelerate now: Acceleration requires a running operational power unit/);
-  await sameRefusal(vehicleAccelerationBlocker(input(unpowered.car)),()=>command("speed",unpowered.car,{speed:5}),"no power unit");
-  resetGameplay();
-  const driverless=await encounterFixture({speed:0});driverless.car.system.crew=[];
-  assert.equal(stoppedRemedy(driverless.car),"A stopped vehicle has no movement. Its speed cannot change now: Assign an appropriate crew member first.");
-});
-
-test("a stopped vehicle is told to change speed only when a reachable speed moves this phase",async()=>{
-  const f=await encounterFixture({speed:0});
-  assert.match(vehicleMoveBlocker(input(f.car)).remedy,/Change speed before movement starts to move this phase\./,"5 mph moves in phase 1");
-  await command("speed",f.car,{speed:5});await command("move",f.car,f.straight);
-  resetGameplay();
-  // With 5 mph acceleration nothing reachable from a stop moves in phase 3.
-  const later=await encounterFixture({speed:0});await command("next");await command("next");assert.equal(saved.phase,3);
-  const blocked=vehicleMoveBlocker(input(later.car));
-  assert.match(blocked.remedy,/No speed it can reach now moves in this phase; a speed change now gives movement in a later phase\./);
-  await command("speed",later.car,{speed:5});
-  await assert.rejects(command("move",later.car,later.straight),/insufficient movement/,"accelerating did not give phase 3 movement");
+test("no remedy predicts a later phase, turn or reachable speed",async()=>{
+  const states=[
+    f=>thisPhase(f.car,{spent:1}),f=>{f.car.system.speed=0;},f=>{f.car.system.speed=0;saved.movementStarted=true;},f=>{f.car.system.speed=0;f.car.items.splice(0);},
+    f=>thisPhase(f.car,{maneuvered:true}),f=>thisPhase(f.car,{spent:0.25}),f=>thisPhase(f.car,{crash:{kind:"roll",notBefore:phaseStamp(saved)+1}}),
+    f=>{f.pilot.system.boarding={encounter:saved.id};},f=>{f.car.system.turnState.speedChangedTurn=`${saved.id}:${saved.turn}`;},
+  ];
+  for(const prepare of states){
+    resetGameplay();const f=await encounterFixture();await prepare(f);
+    const view=movementAvailabilityContext({sheetId:"s",...input(f.car)});
+    for(const [key,value] of Object.entries(view))if(key.endsWith("Unavailable"))assert.doesNotMatch(value,PREDICTION,`${key}: ${value}`);
+  }
 });
 
 test("a crash that blocks this phase blocks straight movement too",async()=>{
@@ -222,7 +204,7 @@ test("sheet context gives stable, sheet-unique description ids only for unavaila
   assert.deepEqual(view(),empty);
   thisPhase(f.car,{maneuvered:true});
   const maneuver=view();
-  assert.equal(maneuver.maneuverUnavailable,"Only one maneuver is allowed per phase. Move straight now. Another maneuver is possible in a later phase with enough movement.");
+  assert.equal(maneuver.maneuverUnavailable,"Only one maneuver is allowed per phase. Straight movement is still allowed this phase.");
   assert.equal(maneuver.maneuverHelpId,"sheet-maneuver-unavailable");assert.notEqual(view("other").maneuverHelpId,maneuver.maneuverHelpId);
   f.car.system.turnState.spent=1;
   const spent=view();assert.match(spent.moveUnavailable,/insufficient movement/);assert.equal(spent.moveHelpId,"sheet-move-unavailable");assert.equal(spent.maneuverUnavailable,"","a blocked move is not explained twice");

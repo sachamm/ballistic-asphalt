@@ -623,8 +623,9 @@ open. The rules profile and existing conformance limitations remain unchanged.
 A #36 slice explains why a vehicle's movement or hazard command would be
 refused. During an encounter, the record sheet shows a sentence beside the
 control when a vehicle-, driver- or phase-level rule blocks it. The sentence
-gives the service's own refusal and, where one exists, what would make the
-command legal. The control's `aria-describedby` points at it. Ready controls
+gives the service's own refusal and, where one exists, a generic statement of
+the rule that applies. Remedies never predict a later phase, distance or speed
+outcome; the reason is always the service's exact refusal. The control's `aria-describedby` points at it. Ready controls
 get no extra text.
 
 - Change speed: destroyed vehicle, pending special maneuver, missing wheels,
@@ -633,10 +634,7 @@ get no extra text.
   running, fueled, operational power unit) a separate sentence says so and
   notes that braking or holding speed is still allowed.
 - Commit movement: destroyed vehicle, pending special maneuver, a crash due
-  this phase, and no movement left this phase. The remedy names the next phase
-  with scheduled movement. For a stopped vehicle it repeats the Change speed
-  or acceleration refusal, and suggests a speed change this phase only when a
-  speed the vehicle can reach now has movement in this phase.
+  this phase, and no movement left this phase.
 - Maneuver choice (shown only when straight movement is still possible):
   missing wheels, a pending crash, no able driver at the controls, a driver
   busy at a door or seat, a maneuver already made this phase, and less than a
