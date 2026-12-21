@@ -82,6 +82,8 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
         if(!recorded.written)throw new Error(`${actor.name}: the wheelguard this hit struck is no longer installed and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
         return {amount:recorded.amount,summary:recorded.summary};
       }
+      // An unconfirmed interception completes only on a guard still at this tire's corner.
+      if(!recorded.written&&item.system.guardCorner!==corner)throw new Error(`${actor.name}: ${item.name} has moved since this hit struck it, and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
       // With a marker, complete any armor field still missing from its recorded values; never roll again.
       const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
       if(missing.length) {
@@ -89,7 +91,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(guardArmor(saved),recorded);
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
       }
-      if(!recorded.written)await markWritten(state,actor,key,part);
+      if(!recorded.written)await markWritten(state,actor,key,part,recorded);
       await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};
     }
   }

@@ -52,21 +52,22 @@ const STATUSES=["planned","written"];
 // check; consistent checks the marker as a whole. The result carries
 // `written` when the damage write was confirmed. `legacy`: the document that
 // may hold a marker an earlier version saved in its flags with the damage
-// write. It is read only in an encounter started before records moved to the
-// encounter (one without `hitRecords`), and never as written: its fields are
-// reconciled one by one, as that version did, since a later write of the same
-// hit (a turret weapon's damage) may not have saved.
+// write. It is read only for a hit already queued when the upgraded version
+// first advanced the phase of an encounter started before it (legacyHitCutoff),
+// and never as written: its fields are reconciled one by one, as that version
+// did, since a later write of the same hit (a turret weapon's damage) may not
+// have saved. Once reconciled it is copied into the encounter (markWritten).
 export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
   let marker,written;
   if(raw===undefined) {
-    const old=state.hitRecords===true?undefined:legacy?.flags?.[ID]?.[LEGACY];
+    const old=legacyHit(state,key)?legacy?.flags?.[ID]?.[LEGACY]:undefined;
     if(old===undefined)return null;
     if(!plain(old)||!isText(old.key))throw malformedRecord(actor);
     if(old.key!==key)return null;
-    marker=old;written=false;
+    marker={...old,legacy:true};written=false;
   } else {
     if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
     marker=raw.marker;written=raw.status==="written";
@@ -103,10 +104,27 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
 }
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
-// Records that the damage write was confirmed.
-export async function markWritten(state,actor,key,part) {
-  const id=recordId(actor,key,part),entry=records(state,actor)[id];
+// Records that the damage write was confirmed. A legacy flag marker
+// (recorded) becomes an encounter record, so the flag is never read again.
+export async function markWritten(state,actor,key,part,recorded=null) {
+  const id=recordId(actor,key,part);
+  let entry=records(state,actor)[id];
+  if(!entry&&recorded?.legacy){const {written,legacy,...marker}=recorded;entry={actor:actor.uuid,key,part,marker};}
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
+}
+// An encounter started before hit records moved to the encounter (no
+// hitRecords mark) reads flag markers only for the hits queued when this
+// version first advanced its phase: legacyHitsBefore is that hit count,
+// saved once. Returns whether it was newly set (and needs saving).
+export function legacyHitCutoff(state) {
+  if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
+  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length??0);
+  return true;
+}
+function legacyHit(state,key) {
+  if(state.hitRecords===true||!isCount(state.legacyHitsBefore)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  const count=Number(key.slice(state.id.length+1));
+  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
 }
 
 // The from/to records of one written document: the same counted fields.
