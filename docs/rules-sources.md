@@ -134,9 +134,61 @@ Hazards use the ordinary control workflow, so road conditions still modify them
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
-the vehicle started on, is reported because it remains an unresolved contract. Surface kinds do not yet change road
-conditions. Region configuration UI, pedestrian terrain effects and live Foundry
-v14 verification remain open under issue #13.
+the vehicle started on, is reported because it remains an unresolved contract.
+Region configuration UI, pedestrian terrain effects and live Foundry v14
+verification remain open under issue #13.
+
+### Surface Regions, December 21, 2026
+
+Classic p. 15 lists the road conditions that modify maneuvers and hazards.
+Gravel adds D1 to both, and off-road adds D1 to maneuvers. Classic p. 23 gives
+the off-road handling-class reduction by vehicle family (cycle −2, trike −1,
+car −3; none with off-road suspension) and the off-road crash-table modifier.
+`module/rules/conditions.mjs` already implemented these for a surface the GM
+chooses. Surface Regions now choose it from the scene:
+
+- `surfaceAtPoint` (`module/rules/terrain-scene.mjs`) returns the surface
+  under a point, and `conditionsChange` (`module/rules/conditions.mjs`)
+  returns the record change. Handling class and handling status move by the
+  off-road difference, and handling status keeps its −6 floor. The GM
+  conditions action uses the same helper.
+- `settleSurfaceRegion` (`module/services/terrain-regions.mjs`) runs after a
+  vehicle move, a crash movement and a bootlegger or T-stop step. It writes
+  through `writeRoadConditions`. That function takes one snapshot of every
+  field the change derives from (conditions, handling class and status, and
+  the design fields the off-road rule reads), compares it immediately before
+  the write. Afterwards it reads the whole record back, which must equal the
+  snapshot with only the written fields changed. A rejected write counts as
+  unconfirmed, so the already-committed move still finishes. If any check
+  fails, the GM action refuses with the same explanation as the move result.
+  The surface is reported as unchanged only when the read-back record still
+  equals the snapshot. A partial write, or a field changed by someone else
+  during the write, is reported as needing review, never as unchanged. The
+  read-back decides, whatever the update call returned or threw. An unreadable
+  record, or any other unexpected settlement failure, becomes a note for the
+  GM instead of interrupting the committed move. A failed equipment-handling
+  refresh after a saved surface is also reported rather than thrown. The
+  surface is read under the saved counter, and it is left unchanged when that
+  counter is more than 0.01 in from where the move (or a roll or vault crash
+  step) should have ended.
+- Terrain Regions' saved shapes and flags are part of the movement scene read
+  set, so a Region edit during move preparation refuses the move.
+
+Interpretations, flagged for Sacha on #13:
+- **Centre point.** A vehicle is on the surface under its counter's centre. The
+  rules don't say how much of a counter must be off-road.
+- **Surface after the maneuver.** The new surface is recorded after the move's
+  maneuver control check. That maneuver uses the surface it started on, so
+  off-road handling applies from the next maneuver or hazard. Hazards met
+  during the move also use the surface recorded at its start.
+- **Kept when unsure.** The surface is not changed, and the GM is told, if
+  automation stopped earlier in the move, if surface Regions of different
+  kinds overlap under the centre, or if the vehicle left a surface Region for
+  ground no surface Region covers. Scenes without surface Regions keep the
+  GM's manual surface.
+
+Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+`tests/movement-scene-inputs.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 

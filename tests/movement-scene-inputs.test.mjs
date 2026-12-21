@@ -4,7 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,gatherVehicleMove,prepareVehicleMove,previewMove,clearPreview,phaseKey} from "../module/services/gameplay.mjs";
 import {copyMovementData,sameMovementData} from "../module/services/movement-snapshot.mjs";
-import {resetGameplay,documents,saved,scene,driver,vehicle,token,roadDrawing,command,owner,gm} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,documents,saved,scene,driver,vehicle,token,roadDrawing,command,owner,gm,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
 async function fixture() {
@@ -14,7 +14,10 @@ async function fixture() {
   obstacle.name="First counter";second.name="Second counter";canvas.scene=scene;await command("start");saved.participants=[car.uuid];car.system.equipmentHandling=-1;
   const makeZone=x=>roadDrawing({x,y:1000,rotation:0,shape:{width:100,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[],contacts:{}}}}});
   const zone=makeZone(1000),secondZone=makeZone(1200);
-  return {car,other,source,obstacle,second,zone,secondZone,makeZone,payload:{tokenUuid:source.uuid,phase:phaseKey(saved),kind:"straight",distance:1}};
+  // Terrain Regions (#13) away from the path, so only the read set can refuse.
+  const makeRegion=(x,terrain={kind:"debris"})=>{const region=new RegionDocument();region.name=`Region ${x}`;region.documentName="Region";Object.assign(region.source,{name:region.name,shapes:[{type:"rectangle",x,y:2000,width:100,height:100,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:terrain?{"ballistic-asphalt":{terrain}}:{}});scene.regions.push(region);return region;};
+  const region=makeRegion(2000),plainRegion=makeRegion(2200,null);
+  return {car,other,source,obstacle,second,zone,secondZone,makeZone,region,plainRegion,makeRegion,payload:{tokenUuid:source.uuid,phase:phaseKey(saved),kind:"straight",distance:1}};
 }
 const snapshot=()=>JSON.stringify({world:worldSnapshot(),tokens:scene.tokens.map(t=>({id:t.id,name:t.name,actor:t.actor?.uuid,type:t.actor?.type,raw:t.toObject()})),drawings:scene.drawings.map(d=>({id:d.id,x:d.x,y:d.y,rotation:d.rotation,shape:d.shape,flags:d.flags}))});
 function observe() {
@@ -45,7 +48,10 @@ const changes=[
   ["zone kind",f=>f.zone.flags["ballistic-asphalt"].hazard.kind="smoke"],
   ["zone expires",f=>f.zone.flags["ballistic-asphalt"].hazard.expiresPhase=0],
   ["zone addition",f=>f.makeZone(1400)],["zone removal",f=>scene.drawings.splice(scene.drawings.indexOf(f.zone),1)],
-  ["zone order",()=>scene.drawings.reverse()]
+  ["zone order",()=>scene.drawings.reverse()],
+  ["terrain Region shape",f=>f.region.source.shapes[0].x++],["terrain Region kind",f=>f.region.source.flags["ballistic-asphalt"].terrain={kind:"offroad"}],
+  ["terrain Region addition",f=>f.makeRegion(2400,{kind:"gravel"})],["terrain Region removal",f=>scene.regions.splice(scene.regions.indexOf(f.region),1)],
+  ["terrain flag on a plain Region",f=>f.plainRegion.source.flags={"ballistic-asphalt":{terrain:{kind:"obstacle"}}}]
 ];
 async function rejectChange([name,change],stage,preview=false) {
   const f=await fixture(),trace=observe();let after,drawn=0;

@@ -2,7 +2,8 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint} from "../rules/terrain-scene.mjs";
+import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -85,6 +86,88 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }
   return reports;
+}
+
+// Every field a road-conditions change is derived from or writes: the saved
+// conditions, handling class and status, and the design fields that the
+// off-road handling rule reads.
+const CONDITION_DESIGN=["body","suspension","radial","reversed","offroad"];
+export function conditionsRecord(actor) {
+  const {conditions,handlingClass,handling,design={}}=actor.system;
+  return JSON.stringify({conditions:roadConditions(conditions),handlingClass,handling,design:CONDITION_DESIGN.map(key=>design[key]??null)});
+}
+// Saved counters within 0.01 in (one pixel at 100 px per inch) of the planned
+// end are where the move ended.
+const SAME_PLACE=0.01+1e-9;
+export const CONDITIONS_CHANGED="The vehicle's road conditions or handling changed; refresh and try again.";
+export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. Review the vehicle's road conditions and handling class before trying again.";
+export const EQUIPMENT_UNREFRESHED="Review the vehicle's handling class and active suspension, then set its road conditions again to refresh them.";
+export const CONDITIONS_INCONSISTENT="The saved record matches neither the old road conditions nor the intended change, so the surface and its handling change may be only partly saved. Review the vehicle's road conditions and handling class; correct the handling class by hand, or use Initialize / update design between encounters.";
+
+// Writes new road conditions together with the handling change they cause.
+// `snapshot` (conditionsRecord, taken when the change was decided) is compared
+// once, immediately before the write. Afterwards the whole record is read back
+// and must equal the snapshot with only the written fields changed, so a
+// design input changed during the write is caught too. A rejected write is
+// unconfirmed, not an error: the caller's movement is already committed.
+// The read-back decides, whatever the update call returned or threw: the
+// intended record is saved; an untouched record
+// (equal to the snapshot) is "unconfirmed" and truly unchanged; any other
+// record (a partial write, or a field changed by someone else meanwhile) is
+// "inconsistent" and needs the GM, so it is never reported as unchanged.
+// Returns {saved, reason: null | "changed" | "unconfirmed" | "inconsistent", change}.
+export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(actor)}={}) {
+  if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
+  const change=conditionsChange(actor.system.design,actor.system,next);
+  const expected=JSON.stringify({...JSON.parse(snapshot),...change});
+  try{await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
+  catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);}
+  // An unreadable record after the write is indeterminate: the GM reviews it.
+  let record;
+  try{record=conditionsRecord(actor);}
+  catch(error){console.warn("ballistic-asphalt | road conditions read-back failed",error);return {saved:false,reason:"inconsistent",change};}
+  if(record===expected)return {saved:true,reason:null,change};
+  return {saved:false,reason:record===snapshot?"unconfirmed":"inconsistent",change};
+}
+
+// After a vehicle movement segment: the surface Region under the centre of the
+// saved counter becomes the vehicle's road surface, with its handling change
+// (Classic pp. 15, 23). The surface is not changed, and the GM is told why,
+// when automation stopped earlier in the move (`halted`), when the saved
+// counter is not where the move should have ended (`to`), when the centre
+// lies in surface Regions that disagree, or when the vehicle left a surface
+// Region (centre at `from`) for ground that no surface Region covers. Scenes
+// without surface Regions are unaffected.
+// `refresh(actor)` re-derives equipment handling after a confirmed change.
+export async function settleSurfaceRegion(actor,token,options) {
+  if(actor?.type!=="vehicle"||!token)return [];
+  // The move is already committed: anything unexpected becomes a GM note.
+  try{return await settleSurface(actor,token,options);}
+  catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);return [`${actor.name}: road surface not settled (${error.message}); GM sets it`];}
+}
+async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
+  const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
+  const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
+  if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
+  const at=geometry.pose;
+  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`];
+  const end=surfaceAtPoint(regions,at);
+  if(end.conflict)return [`${actor.name}: the counter's centre is in surface Regions that disagree (${end.regions.map(region=>`${region.name}: ${SURFACES[region.kind]}`).join(", ")}); ${kept}, GM sets it`];
+  if(!end.surface) {
+    const start=from?surfaceAtPoint(regions,from):null;
+    return start?.regions.length?[`${actor.name}: left ${start.regions.map(region=>region.name).join(", ")} for ground no surface Region covers; ${kept}, GM sets it`]:[];
+  }
+  if(end.surface===current)return [];
+  const names=end.regions.map(region=>region.name).join(", ");
+  const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
+  if(result.reason==="inconsistent")return [`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`];
+  if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`];
+  // The move is already committed: a failed refresh is reported, not thrown.
+  try{await refresh(actor);}
+  catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`];}
+  return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
 }
 
 // GM helper for macros and the console: validate and store (or clear, with
