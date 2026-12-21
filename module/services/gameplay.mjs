@@ -1046,7 +1046,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor)}));
+    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);

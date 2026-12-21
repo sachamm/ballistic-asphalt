@@ -185,13 +185,16 @@ export function vehicleWater(token,{tokenPose}) {
 // Depths the rules don't give, drowned-out depths and every failure become GM
 // notes; the turn's other bookkeeping always continues.
 // `counter()` resolves the vehicle's counter (null when it has none) inside
-// the same protection.
-export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
+// the same protection. A loss that brings the vehicle to rest is a stop like
+// any other: it records the stop time (state.turn and phase), so a full
+// stationary turn later allows reversing, and it ends a pending bootlegger or
+// T-stop, whose continuation needs movement the stopped vehicle no longer has.
+export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
   if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
   try {
     // Everything the loss derives from: speed, suspension, which counter it
     // is, where it is (pose and elevation) and the water it is in.
-    const read=()=>{const token=counter();return {token,record:JSON.stringify({speed:actor.system.speed,suspension:actor.system.design?.suspension??null,counter:token?.uuid??null,pose:token?tokenPose(token).pose:null,elevation:token?.elevation??null,water:token?vehicleWater(token,{tokenPose}):[]})};};
+    const read=()=>{const token=counter();return {token,record:JSON.stringify({speed:actor.system.speed,special:actor.system.turnState?.special??null,suspension:actor.system.design?.suspension??null,counter:token?.uuid??null,pose:token?tokenPose(token).pose:null,elevation:token?.elevation??null,water:token?vehicleWater(token,{tokenPose}):[]})};};
     const first=read(),token=first.token;if(!token)return [];
     const snapshot=first.record,record=()=>read().record,water=vehicleWater(token,{tokenPose});
     if(!water.length)return [];
@@ -201,18 +204,23 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter}) {
     if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
     if(result.loss===0||result.speed===actor.system.speed)return [];
     if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
-    const before=actor.system.speed;
-    try{await actor.update({"system.speed":result.speed});}
+    const before=actor.system.speed,special=actor.system.turnState?.special??null,stopped=result.speed===0;
+    const stopStamp=state.turn*5+state.phase-1;
+    const patch={"system.speed":result.speed,...(stopped?{"system.turnState.stopStamp":stopStamp,"system.turnState.stoppedTurn":false}:{}),...(stopped&&special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
+    try{await actor.update(patch);}
     catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
+    const local=actor.system.turnState??{};
     if(actor.system.speed!==result.speed)return [`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
+    if(stopped&&(local.stopStamp!==stopStamp||local.stoppedTurn!==false||(special&&(local.special??null)!==null)))return [`${actor.name}, ${names}: speed ${before} to 0 mph saved, but the stop record${special?" and the end of the pending maneuver were":" was"} not confirmed; GM checks the vehicle's stop time${special?" and pending maneuver":""}`];
     // The loss was computed for the snapshot's counter, water and suspension.
     // The speed is saved from here on, so no failure may ask for it again.
     const changed=`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`;
     let after;
     try{after=record();}
     catch(error){console.warn("ballistic-asphalt | water speed loss read-back failed",error);return [`${changed} (the vehicle's counter could not be read back: ${error.message})`];}
-    if(after!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed}))return [changed];
-    return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph`];
+    if(after!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed,special:stopped?null:special}))return [changed];
+    const ended=stopped&&special?`; the pending ${special.kind==="bootlegger"?"bootlegger reversal":"T-stop"} ends with the vehicle at rest`:"";
+    return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph${ended}`];
   } catch(error) {
     console.warn("ballistic-asphalt | water speed loss failed",error);
     return [`${actor.name}: water speed loss not settled (${error.message}); GM applies it`];

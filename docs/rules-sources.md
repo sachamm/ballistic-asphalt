@@ -217,7 +217,11 @@ too.
   slowdowns. It takes one snapshot (speed, suspension and counter),
   compares it before the write and reads the saved speed back. The snapshot
   also covers which counter it is, its elevation and the water it is in, so a
-  change to any of them during the write is flagged for the GM. A failure
+  change to any of them during the write is flagged for the GM.
+  A loss that brings the vehicle to rest is an ordinary stop. It records the
+  stop time, so the vehicle can reverse after a full stationary turn, and it
+  ends a pending bootlegger or T-stop, whose continuation would need movement
+  the stopped vehicle no longer has. A failure
   becomes a GM note, and the turn still ends.
 - The vehicle sheet shows the first sentence of the service's refusal while the
   counter is in water, linked to the maneuver select and the speed button.

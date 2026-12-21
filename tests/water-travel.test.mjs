@@ -272,3 +272,42 @@ test("water touched only between a maneuver's start and end footprints still ref
   await assert.rejects(move({kind:"tStop",angle:15}),error=>error.message===waterManeuverRefusal(["Rivulet"],"T-stop",4));
   assert.equal(counter.y,500);assert.equal(car.system.turnState.special??null,null);
 });
+
+async function builtCar(speed) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("build",car);car.system.handling=10;await command("start");
+  return {car,counter};
+}
+
+test("a water loss that stops the vehicle records the stop, so it can reverse after a full stationary turn (Codex review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await endTurn(car),/Car, Creek: 1 ft of water, speed 10 to 0 mph/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.stopStamp,9);assert.equal(car.system.turnState.stoppedTurn,false);
+  await assert.rejects(command("speed",car,{speed:-5}),/complete turn/);
+  await endTurn(car);
+  assert.equal(car.system.turnState.stoppedTurn,true);
+  assert.match(await command("speed",car,{speed:-5}),/Car: speed -5 mph/);
+});
+
+test("a pending T-stop ends when the water loss brings the vehicle to rest, so it is not locked out (Codex review)",async()=>{
+  const {car,counter}=await builtCar(30);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  for(let phase=1;phase<5;phase++){await command("skipMovement",car);await command("next");}
+  // A D3 T-stop is allowed in water; its first step leaves 10 mph and a pending slide.
+  await command("move",car,{kind:"tStop",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.equal(car.system.speed,10);assert.equal(car.system.turnState.special.kind,"tStop");
+  const report=await command("next");
+  assert.match(report,/Car, Creek: 1 ft of water, speed 10 to 0 mph; the pending T-stop ends with the vehicle at rest/);
+  assert.equal(car.system.turnState.special,null);assert.equal(car.system.turnState.specialAimBlocked,false);assert.equal(car.system.turnState.stopStamp,9);
+  assert.match(await command("speed",car,{speed:5}),/Car: speed 5 mph/);
+});
+
+test("a stop whose stop record is not confirmed says the speed was saved and asks the GM to check the stop (Codex review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.stopStamp")){const {"system.turnState.stopStamp":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  assert.match(await endTurn(car),/Car, Creek: speed 10 to 0 mph saved, but the stop record was not confirmed; GM checks the vehicle's stop time/);
+  assert.equal(car.system.speed,0);
+});
