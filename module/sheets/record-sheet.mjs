@@ -1226,10 +1226,11 @@ function recordSheet(Base) {
     // same rule. The vehicle is the one the services accept (an encounter
     // participant it crews or rides in an attached sidecar of); with no single
     // such vehicle none is named.
-    _carrierCounter() {
+    _carrierChoice() {
       const state=encounter(),vehicles=state?.participants&&game.actors?personalFiringVehicles(this.document,state,game.actors):[];
-      return vehicles.length===1?this._counterOf(vehicles[0]):undefined;
+      return vehicles.length===1?{vehicle:vehicles[0].uuid,counter:this._counterOf(vehicles[0])}:{vehicle:undefined,counter:undefined};
     }
+    _carrierCounter() {return this._carrierChoice().counter;}
     _counterOf(actor) {
       const counters=(actor.getActiveTokens?.(false,true)??[]).filter(token=>token.actor?.uuid===actor.uuid);
       const selected=counters.filter(token=>token.object?.controlled);
@@ -1264,11 +1265,15 @@ function recordSheet(Base) {
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+        // The acting and carrier counters are chosen before the save, so a
+        // selection change while it runs can't redirect the action.
+        const counter=needsSource?undefined:this._tokenUuid(),carrier=this.document.type==="driver"?this._carrierChoice():null;
         request.stage="saving";if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         await this.submit();
         if(needsSource)this._requireSourceCounter(source,{request});
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
-        const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),...(this.document.type==="driver"?{carrierTokenUuid:this._carrierCounter()}:{}),phase:phaseKey(encounter())};
+        requireCapturedCounter(counter,this.document.uuid);if(carrier?.counter)requireCapturedCounter(carrier.counter,carrier.vehicle);
+        const commandPayload={...payload,tokenUuid:needsSource?source:counter,...(carrier?{carrierTokenUuid:carrier.counter}:{}),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
@@ -1455,6 +1460,14 @@ function recordSheet(Base) {
       };
     }
   };
+}
+
+// A counter captured before a save must still exist and still represent the
+// same record; otherwise the action is refused rather than sent elsewhere.
+function requireCapturedCounter(uuid,actorUuid) {
+  if(!uuid)return;
+  let token=null;try{token=foundry.utils.fromUuidSync(uuid);}catch{token=null;}
+  if(!token||token.actor?.uuid!==actorUuid)throw new Error("The counter chosen for this action is no longer available; select it again.");
 }
 
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}

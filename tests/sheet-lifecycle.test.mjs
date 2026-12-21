@@ -1207,3 +1207,24 @@ test("a seated character's sheet names its vehicle's selected or only counter",(
     game.actors=[];participants=["Actor.car"];assert.equal(sheet(person())._carrierCounter(),undefined);
   }finally{game.actors=previous;game.settings=settings;}
 });
+
+test("the acting and carrier counters are the ones chosen before a delayed save",async()=>{
+  const previous={users:game.users,settings:game.settings,chat:globalThis.ChatMessage,ui:globalThis.ui,escape:foundry.utils.escapeHTML,clone:foundry.utils.deepClone,resolve:foundry.utils.fromUuidSync};
+  const person={uuid:"Actor.p"},car={uuid:"Actor.car"},tokens=new Map([["own",{actor:person}],["other",{actor:person}],["carA",{actor:car}],["carB",{actor:car}]]);
+  try{
+    game.users={activeGM:{id:"gm"}};game.settings={get:()=>({id:"test",turn:1,phase:2})};foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;
+    foundry.utils.fromUuidSync=uuid=>tokens.get(uuid)??null;
+    for(const outcome of ["kept","removed"]) {
+      const messages=[],errors=[];globalThis.ChatMessage={create:async value=>{messages.push(value);return value;}};globalThis.ui={notifications:{error:value=>errors.push(value)}};
+      const {sheet}=namedFixture();await sheet._onRender({},{});Object.assign(sheet.document,{uuid:"Actor.p",type:"driver"});
+      const chosen={own:"own",car:"carA"};sheet._characterCounter=()=>chosen.own;sheet._carrierChoice=()=>({vehicle:"Actor.car",counter:chosen.car});
+      let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{await gate;};
+      const action=sheet._command("skip",{note:"test"});await Promise.resolve();
+      // The selection moves to other counters while the record saves.
+      chosen.own="other";chosen.car="carB";if(outcome==="removed")tokens.delete("carA");
+      release();await action;
+      if(outcome==="kept"){assert.deepEqual(errors,[]);const {payload}=messages[0].flags["ballistic-asphalt"].command;assert.equal(payload.tokenUuid,"own");assert.equal(payload.carrierTokenUuid,"carA");}
+      else{assert.equal(messages.length,0,"nothing is sent");assert.match(errors[0],/The counter chosen for this action is no longer available; select it again\./);}
+    }
+  }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;foundry.utils.fromUuidSync=previous.resolve;}
+});
