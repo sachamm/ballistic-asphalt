@@ -1510,7 +1510,7 @@ test("a put-down leaves a record another GM gave the carrier while it was finish
   const {p}=walker(),obstacle=crate(),set=game.settings.set,other={id:"other",name:"Barrel",carrier:p.uuid};
   await command("pickUpObstacle",p,{regionId:obstacle.id});
   game.settings.set=async(scope,key,value)=>{await set(scope,key,value);if(key==="carriedObstacles"&&!Object.keys(value).length){game.settings.set=set;await set(scope,key,{other});p.system.carriedObstacle={id:"other",name:"Barrel"};}};
-  try{assert.match(await command("putDownObstacle",p),/put down Crate.*another obstacle was given to this character; the character's record was left/);}finally{game.settings.set=set;}
+  try{assert.match(await command("putDownObstacle",p),/put down Crate.*another obstacle was given to this character during the put-down; the character's record was left/);}finally{game.settings.set=set;}
   assert.deepEqual(p.system.carriedObstacle,{id:"other",name:"Barrel"});assert.equal(carriedEntry(p).id,"other");
 });
 
@@ -1712,4 +1712,33 @@ test("an adoption needs a recipient that may carry it, and a repair accepts a re
   p.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id)record.name="Renamed";return update(changes);};
   try{assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/the record of carrying x\.b was restored/);}finally{p.update=update;}
   assert.equal(p.system.carriedObstacle.id,"x.b");
+});
+
+test("a put-down consumes neither copy when another obstacle is given to the carrier during its destination save",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,other={id:"other",name:"Barrel",carrier:p.uuid};
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  game.settings.set=async(scope,key,value)=>{await set(scope,key,value);if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;await set(scope,key,{...game.settings.get(scope,key),other});}};
+  try{await assert.rejects(command("putDownObstacle",p),/another obstacle was given to this character during the put-down/);}finally{game.settings.set=set;}
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.ok(store[id]&&!store[id].placing);assert.deepEqual(store.other,other);assert.equal(scene.regions.length,0);
+});
+
+test("a put-down's rollback leaves a copy the GM restored during creation",async()=>{
+  const {p}=walker(),obstacle=crate(),create=scene.createEmbeddedDocuments;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;let restored;
+  scene.createEmbeddedDocuments=async(...args)=>{restored=region("Crate",{kind:"obstacle"});restored.source.flags["ballistic-asphalt"].placedFrom=id;return create.apply(scene,args);};
+  try{await assert.rejects(command("putDownObstacle",p),/Another copy of this obstacle was placed meanwhile/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.deepEqual([...scene.regions],[restored]);assert.ok(carriedEntry(p));
+});
+
+test("an interrupted put-down out of the carrier's reach asks them to move back, not for the GM",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const set=game.settings.set;let saves=0;game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p));
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  Object.assign(scene.tokens[0],{x:900,y:900});
+  await assert.rejects(command("putDownObstacle",p),/move back into reach and put it down again/);
+  assert.equal(scene.regions.length,1);assert.ok(carriedEntry(p));
 });
