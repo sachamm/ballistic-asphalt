@@ -138,3 +138,35 @@ installation failed keeps its part in stock for the normal install service.
 Campaign-state `resources.fundsDollars` (the paused campaign review store and
 Mechanic settlement) is a separate decimal-text record with its own write
 path and revision checks; it does not share this path and is out of scope.
+
+## Encounter writer
+
+The encounter is one world setting. Every write goes through
+`module/services/encounter-store.mjs`; a test fails if any other module writes
+the setting directly.
+
+- `mutateEncounter(change)` runs only on the active GM. Changes on that client
+  are queued and run one at a time. Each reads the saved encounter, applies
+  `change` to a copy and saves it with the next `revision`. The saved value is
+  read back before the change counts.
+- Commands still read a snapshot with `encounter()` and save it with
+  `saveEncounter(state)`. The snapshot keeps the revision it was read at. If
+  no other save has landed since, the snapshot is saved as it is. Otherwise its
+  changes are **re-applied against the fresh state**, not saved over it:
+  - only values the command changed since its revision are carried over;
+  - lists merge as collections, so an entry the command did not remove (for
+    example another command's contact record) stays, and the command's own
+    additions are appended;
+  - if both saves changed the same value differently, or the merge would leave
+    two records with the same key or id, the save is refused with an
+    `EncounterConflict` and nothing is written.
+
+  A successful save updates the snapshot in place, so the command can keep
+  using and saving it. A new encounter (`start`) is based on the revision it
+  replaces.
+- Recent revisions are kept in memory as merge bases. A snapshot whose
+  revision is no longer known is refused rather than guessed.
+- Foundry has no conditional write. Only the active GM writes, so all writes
+  normally pass through one queue. A save from a second client (for example
+  while the active GM changes) can still race; the revision check before the
+  write and the read-back after it report that rather than hide it.
