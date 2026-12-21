@@ -23,20 +23,20 @@ export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","rel
 // Untrained (-1) is never a remedy: if it could attempt the job, so could any level.
 const MECHANIC_LEVELS=[0,1,2,3];
 
-class Refusal extends Error {
+export class Refusal extends Error {
   constructor(reason,remedy=""){super(reason);this.remedy=remedy;}
 }
-const refuse=(reason,remedy="")=>{throw new Refusal(reason,remedy);};
+export const refuse=(reason,remedy="")=>{throw new Refusal(reason,remedy);};
 const money=value=>Math.round(value*100)/100;
 // The service's funds refusals; the remedy is the exact shortfall.
-function requireFunds(funds,cost,reason) {
+export function requireFunds(funds,cost,reason) {
   // A shortfall below one cent rounds away; the refusal stands without a remedy.
   if(funds<cost)refuse(reason,money(cost-funds)>0?`Add $${money(cost-funds)} to this vehicle's service funds.`:"");
 }
 const plain=item=>item?.toObject?.()??item;
 
 // Mirrors assertPortableShop: only the portable-shop tool choice needs a case.
-function portableShop(items,tools) {
+export function portableShop(items,tools) {
   if(tools!=="portable")return;
   if(!portableShopCases(items).intact)refuse("This vehicle carries no working portable shop case.","Choose other tools, or carry a working portable shop case on this vehicle.");
 }
@@ -45,7 +45,7 @@ function portableShop(items,tools) {
 // mechanic, the remedy names the lowest level the same table allows. A wound
 // changes only the roll modifier, never whether the table allows the job, and
 // level -1 can never be the answer because the current level already failed.
-function mechanicCanAttempt(mechanic,difficulty,tools) {
+export function mechanicCanAttempt(mechanic,difficulty,tools) {
   const skill=characterSkill(mechanic.system,"mechanic"),wounded=mechanic.system.health.value===2;
   try{maintenanceRequirements({skill,difficulty,tools,wounded});}
   catch(error) {

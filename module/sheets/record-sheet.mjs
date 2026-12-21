@@ -17,6 +17,7 @@ import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from ".
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
+import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
@@ -421,6 +422,30 @@ function recordSheet(Base) {
       for(const key of Object.values(SERVICE_INPUTS))for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
       // Records outside this sheet (the mechanic) can change without a render.
       this.element.querySelector('[data-action="service"]')?.addEventListener("focus",refresh,options);
+    }
+    // Campaign weapon and accessory purchases: explain the current selection's
+    // refusal on its Buy button. View-only; the buttons keep their behavior.
+    _refreshPurchaseAvailability() {
+      const helps=[...this.element?.querySelectorAll("[data-purchase-unavailable]")??[]];
+      if(!helps.length)return;
+      const document=this.document,selection=Object.fromEntries(Object.entries(PURCHASE_INPUTS).map(([key,input])=>[key,this._input(input)]));
+      const texts=purchaseAvailabilityText({vehicle:document,user:game.user,state:encounter(),selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items),accessoryPart:payload=>accessoryPurchasePart(document,payload),accessoryQuote:part=>accessoryPurchaseQuote(document,part)});
+      for(const help of helps) {
+        const kind=help.dataset.purchaseUnavailable,text=texts[kind]??"",button=this.element.querySelector(`[data-action="${PURCHASE_ACTIONS[kind]}"]`);
+        if(help.textContent!==text)help.textContent=text;
+        help.hidden=!text;
+        if(!button)continue;
+        if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
+      }
+    }
+    // Bound after the equipment filter, so a filtered preset change is seen.
+    _bindPurchaseAvailability(options) {
+      if(!this.element?.querySelector("[data-purchase-unavailable]"))return;
+      this._refreshPurchaseAvailability();
+      const refresh=()=>this._refreshPurchaseAvailability();
+      for(const key of [...Object.values(PURCHASE_INPUTS),"equipmentSearch","equipmentType"])for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
+      // Records outside this sheet (the mechanic) can change without a render.
+      for(const action of Object.values(PURCHASE_ACTIONS))this.element.querySelector(`[data-action="${action}"]`)?.addEventListener("focus",refresh,options);
     }
     // Attempt first aid: explains the current helper and contact selection's
     // refusal. View-only; the command stays enabled.
@@ -1038,6 +1063,7 @@ function recordSheet(Base) {
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
+      this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
     }
 
@@ -1241,6 +1267,7 @@ function recordSheet(Base) {
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
         serviceHelpId:`${this.id}-service-unavailable`,
+        purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],

@@ -386,7 +386,9 @@ in advance. The selected crew member is still checked only after sending.
 
 The GM's Campaign service Attempt service button also [explains the current
 selection's refusal](sheet-verification.md#campaign-service-explanations)
-in advance. Campaign purchases still report refusals only after sending.
+in advance. The campaign Buy weapon and Buy accessory buttons also [explain
+the current selection's refusal](sheet-verification.md#campaign-purchase-explanations)
+in advance. Paid armor purchases are not covered.
 
 Select feed, Use extinguisher on target and Start/Switch off targeted vehicle
 also [explain encounter refusals](sheet-verification.md#utility-command-explanations)
