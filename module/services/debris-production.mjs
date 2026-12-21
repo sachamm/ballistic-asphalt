@@ -50,93 +50,122 @@ const sourceKey=(state,actor)=>`${state.id}:${state.turn}:${state.phase}:${actor
  */
 export async function produceDebris(state,{counter,tokenPose,participants,scenes}) {
   const previous=state.damageBaseline??{},next={},summaries=[];
-  const vehicles=participants.filter(actor=>actor?.type==="vehicle").map(actor=>({actor,found:findCounter(counter,actor),before:previous[actor.uuid]}));
+  const vehicles=participants.filter(actor=>actor?.type==="vehicle").map(actor=>({actor,found:findCounter(counter,actor),before:previous[actor.uuid],source:sourceKey(state,actor)}));
   // One read of every Region an earlier attempt at this phase end placed, on
   // the recorded scenes, the counters' scenes and every other scene.
   const all=scenes?.()??[];
   const searched=[...new Set([...vehicles.map(({before})=>all.find(scene=>scene?.id===before?.sceneId)),...vehicles.map(({found})=>found.token?.parent),...all].filter(Boolean))];
-  const earlier=phaseRegions(searched,sourceKey(state,{uuid:""}));
+  const earlier=phaseRegions(searched,vehicles.map(({source})=>source));
   if(earlier.problem)summaries.push(`Some Regions could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end (${earlier.problem}); check the scenes for any that no longer apply`);
-  for(const {actor,found,before} of vehicles) {
+  for(const {actor,found,before,source} of vehicles) {
     const now=vehicleDamageRecord(actor);
     next[actor.uuid]={...now,sceneId:found.token?.parent?.id??null};
     if(!before)continue;
-    const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),flags=earlier.found.get(sourceKey(state,actor));
-    if(!result.kind){if(flags)summaries.push(staleCounter(actor,taken,flags));continue;}
-    summaries.push(await placeCounter(actor,result,taken,state,{found,flags,problem:earlier.problem,tokenPose}));
+    const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
+    if(!result.kind){if(placed)summaries.push(staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
+    summaries.push(await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose}));
   }
   state.damageBaseline=next;
   return summaries;
 }
 
-// The flags of every Region whose source starts with `prefix` (this phase
-// end), by source, and the first read problem, if any. Regions are read one
-// at a time, so one unreadable Region does not hide the others.
-function phaseRegions(scenes,prefix) {
-  const found=new Map();let problem=null;
+// Each produced Region's id is derived from its source, so a retried phase
+// end finds it even if its flags were lost, and Foundry refuses to create a
+// second Region with the same id. 16 letters and digits, as Foundry's own ids.
+const ID_CHARACTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+export function producedRegionId(source) {
+  let id="";
+  for(let part=0;id.length<16;part++) {
+    let hash=0x811c9dc5^part;
+    for(const character of `${part}:${source}`)hash=Math.imul(hash^character.codePointAt(0),0x01000193)>>>0;
+    for(let digit=0;digit<4;digit++){id+=ID_CHARACTERS[hash%62];hash=Math.floor(hash/62);}
+  }
+  return id;
+}
+
+// The Regions this phase end's sources produced, found by derived id or by
+// their source flag, with their saved data and scene; and the first read
+// problem, if any. Regions are read one at a time, so one unreadable Region
+// does not hide the others.
+function phaseRegions(scenes,sources) {
+  const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
   for(const scene of scenes) {
     let regions;
     try{regions=scene.regions.contents;}catch(error){problem??=error.message;continue;}
     for(const region of regions) {
-      let flags;
-      try{flags=region.toObject(true).flags?.[ID];}catch(error){problem??=error.message;continue;}
-      const source=flags?.producedBy?.source;
-      if(typeof source==="string"&&source.startsWith(prefix)&&!found.has(source))found.set(source,flags);
+      let data;
+      try{data=region.toObject(true);}catch(error){problem??=error.message;continue;}
+      const flagged=data?.flags?.[ID]?.producedBy?.source,source=ids.get(region.id)??(wanted.has(flagged)?flagged:null);
+      if(source&&!found.has(source))found.set(source,{data,scene});
     }
   }
   return {found,problem};
 }
 // A retried phase end whose damage no longer produces anything (the GM lowered
 // or restored it after a failed save) reports the Region the earlier attempt placed.
-const staleCounter=(actor,taken,flags)=>`${actor.name}'s damage this phase (${taken.phaseDamage}) no longer produces a counter, but ${flags.terrain?.kind??"a Region"} was already placed ${PLACEMENT_NAMES[flags.producedBy?.placement]??"beside"} it for this phase; remove it by hand`;
+const staleCounter=(actor,taken,flags)=>`${actor.name}'s damage this phase (${taken.phaseDamage}) no longer produces a counter, but ${flags?.terrain?.kind??"a Region"} was already placed ${PLACEMENT_NAMES[flags?.producedBy?.placement]??"beside"} it for this phase; remove it by hand`;
+
+// The Region data for a counter: on the counter's own floor (its level, and
+// exactly its elevation, as terrainRegionSources reads them), so a road above
+// or below is unaffected.
+function counterRequest(token,result,{actor,state,source,tokenPose}) {
+  const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width});
+  const position=token.toObject(true),elevation=Number.isFinite(position.elevation)?position.elevation:0;
+  return {
+    _id:producedRegionId(source),
+    name:`${result.kind==="obstacle"?"Obstacle":"Debris"} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`,
+    shapes:[{type:"polygon",points:corners.flatMap(point=>[point.x*shape.scale,point.y*shape.scale])}],
+    elevation:{bottom:elevation,top:elevation,topInclusive:true},
+    ...(position.level!=null?{levels:[position.level]}:{}),
+    flags:{[ID]:{terrain:{kind:result.kind},producedBy:{source,placement:result.placement}}}
+  };
+}
+// Whether saved Region data holds the requested counter: its source record,
+// kind, polygon (to a pixel) and floor.
+function matchesRequest(saved,request) {
+  const flags=saved?.flags?.[ID],want=request.flags[ID];
+  if(flags?.producedBy?.source!==want.producedBy.source||flags?.producedBy?.placement!==want.producedBy.placement||flags?.terrain?.kind!==want.terrain.kind)return false;
+  const shape=saved.shapes?.length===1?saved.shapes[0]:null,points=request.shapes[0].points;
+  if(shape?.type!=="polygon"||shape.points?.length!==points.length||!shape.points.every((value,index)=>Math.abs(value-points[index])<=1))return false;
+  const elevation=saved.elevation??{};
+  if(elevation.bottom!==request.elevation.bottom||elevation.top!==request.elevation.top||elevation.topInclusive!==true)return false;
+  return JSON.stringify([...(saved.levels??[])])===JSON.stringify(request.levels??[...(saved.levels??[])]);
+}
 
 // Every report names what was produced, why and where; an unclear point hit
 // is said in each, since the GM may need to move or place the counter. The
 // scenes are checked for this phase's Region first, so no report asks for a
 // second counter by hand while one may already be there.
-async function placeCounter(actor,result,taken,state,{found,flags:earlier,problem,tokenPose}) {
+async function placeCounter(actor,result,taken,{state,source,found,placed,problem,tokenPose}) {
   const label=result.kind==="obstacle"?"an obstacle":"debris";
   const why=`${taken.phaseDamage} damage this phase${taken.wholeWheelLost?", a wheel lost":""}${taken.metalArmorLost?`, ${taken.metalArmorLost} metal armor lost`:""}`;
   const side=placement=>`${PLACEMENT_NAMES[placement]??"beside"} it`;
   const where=`${side(result.placement)}${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
   const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
-  const source=sourceKey(state,actor),terrain={kind:result.kind};
-  if(!earlier&&problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
-  // A retried phase end finds its own Region. If the damage now calls for
-  // another kind or side (more damage since the failed attempt), the GM decides.
-  if(earlier) {
-    const kind=earlier.terrain?.kind,at=earlier.producedBy?.placement;
-    if(kind===terrain.kind&&at===result.placement)return `${produced}, already placed ${where}`;
-    return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
-  }
   const token=found.token,scene=token?.parent;
+  let request=null,requestError=null;
+  if(token&&scene?.regions){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=error.message;}}
+  // A retried phase end finds its own Region and checks it like a fresh one.
+  // If the damage now calls for another kind or side (more damage since the
+  // failed attempt), or the Region is not what was asked for, the GM decides.
+  if(placed) {
+    const flags=placed.data.flags?.[ID],kind=flags?.terrain?.kind,at=flags?.producedBy?.placement;
+    if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
+    if(request&&placed.scene===scene&&matchesRequest(placed.data,request))return `${produced}, already placed ${where}`;
+    return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and fix it by hand`;
+  }
+  if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
   if(!token||!scene?.regions)return `${produced}, but its counter could not be found${found.error?` (${found.error})`:" on any scene"}; ${byHand}`;
-  const producedBy={source,placement:result.placement};
-  let created,requested;
-  try {
-    const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width});
-    const points=corners.flatMap(point=>[point.x*shape.scale,point.y*shape.scale]);
-    const name=`${result.kind==="obstacle"?"Obstacle":"Debris"} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`;
-    // Only the counter's own floor: its level, and exactly its elevation, as
-    // terrainRegionSources reads them, so a road above or below is unaffected.
-    const position=token.toObject(true),elevation=Number.isFinite(position.elevation)?position.elevation:0;
-    const scope={elevation:{bottom:elevation,top:elevation,topInclusive:true},...(position.level!=null?{levels:[position.level]}:{})};
-    requested={points,...scope};
-    [created]=await scene.createEmbeddedDocuments("Region",[{name,shapes:[{type:"polygon",points}],...scope,flags:{[ID]:{terrain,producedBy}}}]);
-  }catch(error){
+  if(!request)return `${produced}, but it could not be placed (${requestError}); ${byHand}`;
+  let created;
+  try{[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
+  catch(error){
     // The write may still have landed, so the GM checks before placing one.
     return `${produced}, but it could not be placed (${error.message}); check the scene and ${byHand} if it is missing`;
   }
   const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
-  try {
-    const saved=created?.id?scene.regions.get(created.id)?.toObject(true):null,flags=saved?.flags?.[ID];
-    if(flags?.producedBy?.source!==source||flags?.producedBy?.placement!==result.placement||flags?.terrain?.kind!==terrain.kind)return unconfirmed;
-    // The saved counter must be where and on the floor it was asked for.
-    const shape=saved.shapes?.length===1?saved.shapes[0]:null;
-    const placed=shape?.type==="polygon"&&shape.points?.length===requested.points.length&&shape.points.every((value,index)=>Math.abs(value-requested.points[index])<=1);
-    const floor=saved.elevation?.bottom===requested.elevation.bottom&&saved.elevation?.top===requested.elevation.top&&JSON.stringify([...(saved.levels??[])])===JSON.stringify(requested.levels??[...(saved.levels??[])]);
-    if(!placed||!floor)return unconfirmed;
-  }catch{return unconfirmed;}
+  try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}
+  catch{return unconfirmed;}
   return `${produced}, placed ${where}`;
 }
 

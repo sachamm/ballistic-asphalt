@@ -9,6 +9,7 @@ import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.m
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
+import {producedRegionId} from "../module/services/debris-production.mjs";
 
 beforeEach(resetGameplay);
 
@@ -241,7 +242,7 @@ test("a retry after all the damage was restored still reports the Region already
 });
 
 test("a read-back whose shape or floor changed is not confirmed",async()=>{
-  for(const change of [data=>{data.shapes[0].points[0]+=10;},data=>{data.elevation.bottom=5;}]) {
+  for(const change of [data=>{data.shapes[0].points[0]+=10;},data=>{data.elevation.bottom=5;},data=>{data.elevation.topInclusive=false;}]) {
     resetGameplay();
     const {fire}=await duel();
     await fire("4d6");
@@ -250,6 +251,33 @@ test("a read-back whose shape or floor changed is not confirmed",async()=>{
     const report=await command("next");
     scene.createEmbeddedDocuments=create;
     assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
+  }
+});
+
+test("produced Region ids are derived from the source: 16 letters and digits, stable and distinct",()=>{
+  const id=producedRegionId("duel:1:1:Actor.b");
+  assert.match(id,/^[A-Za-z0-9]{16}$/);
+  assert.equal(producedRegionId("duel:1:1:Actor.b"),id);
+  assert.notEqual(producedRegionId("duel:1:2:Actor.b"),id);
+});
+
+test("a retry checks the Region it finds like a fresh one, and finds it by id when its record was lost",async()=>{
+  const cases=[
+    [data=>{data.shapes[0].points[1]+=30;},/B produced debris \(12 damage this phase\), and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and fix it by hand/],
+    [data=>{delete data.flags["ballistic-asphalt"].producedBy;},/B produced debris \(12 damage this phase\), but the Region already placed for this phase is debris beside it; change it to debris in front of it by hand/]
+  ];
+  for(const [change,expected] of cases) {
+    resetGameplay();
+    const {fire}=await duel();
+    await fire("4d6");
+    const restore=failPhaseSave();
+    await assert.rejects(command("next"),/lost phase save/);
+    restore();
+    assert.equal(scene.regions.length,1);
+    change(scene.regions[0].source);
+    const report=await command("next");
+    assert.match(report,expected);
+    assert.equal(scene.regions.length,1,"no second Region is created");
   }
 });
 
