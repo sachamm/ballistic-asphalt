@@ -182,7 +182,7 @@ test("a move whose surface write saves while the design moves says the surface c
   const {car,move}=await moving();
   terrainRegion("Field",{kind:"offroad"},[END]);
   const update=car.update;car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.hasOwn(patch,"system.conditions"))this.system.design.suspension="offroad";return result;};
-  assert.ok((await move()).includes(`Car, Field: road surface Paved to Open country. ${CONDITIONS_INCONSISTENT}`));
+  assert.ok((await move()).includes(`Car, Field: road surface change to Open country needs review. ${CONDITIONS_INCONSISTENT}`));
 });
 
 test("a failed equipment refresh after a saved surface is reported and the move still finishes (pre-review)",async()=>{
@@ -203,4 +203,42 @@ test("a rolling crash checks the saved counter against the roll's end before set
   counter.update=async function(){return this;};
   assert.match(await command("crash",car,{tokenUuid:counter.uuid}),/Car: the counter is not where this move ended; road surface left as Paved, GM sets it/);
   assert.equal(car.system.conditions.surface,"paved");
+});
+
+test("a partly saved write is inconsistent, and only an untouched record is reported as unchanged (pre-review)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const update=car.update;
+  // A hook keeps the old handling class while the surface saves.
+  car.update=async function(patch,...rest){const {"system.handlingClass":_,...kept}=patch;return update.call(this,kept,...rest);};
+  assert.equal((await writeRoadConditions(car,{surface:"offroad"})).reason,"inconsistent");
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,3);
+  // Handling status changed by someone else during the write.
+  car.update=update;car.system.conditions={surface:"paved",weather:"dry",bank:"flat"};car.system.handling=3;
+  car.update=async function(...args){const result=await update.apply(this,args);this.system.handling=1;return result;};
+  assert.equal((await writeRoadConditions(car,{surface:"offroad"})).reason,"inconsistent");
+  // Nothing written: unchanged.
+  car.update=async()=>undefined;car.system.conditions={surface:"paved",weather:"dry",bank:"flat"};car.system.handlingClass=3;car.system.handling=3;
+  assert.equal((await writeRoadConditions(car,{surface:"offroad"})).reason,"unconfirmed");
+});
+
+test("a saved counter exactly 0.01 in from the planned end still settles; one further away does not (pre-review)",async()=>{
+  for(const [shift,settles] of [[1,true],[1.5,false]]) {
+    resetGameplay();
+    const {car,counter,move}=await moving();
+    terrainRegion("Field",{kind:"offroad"},[rect(0,0,1000,1000)]);
+    const update=counter.update;counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+shift},...rest);};
+    const report=await move();
+    assert.equal(car.system.conditions.surface==="offroad",settles,report);
+  }
+});
+
+test("a completed bootlegger step settles the surface where the vehicle stopped",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);const counter=token(car,0,400,0);car.system.speed=30;
+  canvas.scene=scene;await command("start");car.system.handling=10;
+  await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
+  terrainRegion("Lot",{kind:"gravel"},[rect(-1000,-1000,3000,3000)]);
+  await command("next");await command("next");
+  const report=await command("continueSpecial",car);
+  assert.match(report,/reversal complete.*Car, Lot: road surface Paved to Gravel; handling class 3/);
+  assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.turnState.special,null);
 });

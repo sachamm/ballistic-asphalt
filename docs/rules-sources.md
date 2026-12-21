@@ -160,10 +160,10 @@ chooses. Surface Regions now choose it from the scene:
   the write. Afterwards it reads the whole record back, which must equal the
   snapshot with only the written fields changed. A rejected write counts as
   unconfirmed, so the already-committed move still finishes. If any check
-  fails, the surface is reported as not changed, and the GM action refuses
-  with the same explanation. There is one exception: if the written fields did
-  save but a design input moved during the write, the change is reported as
-  saved but needing review, never as unchanged. A failed equipment-handling
+  fails, the GM action refuses with the same explanation as the move result.
+  The surface is reported as unchanged only when the read-back record still
+  equals the snapshot. A partial write, or a field changed by someone else
+  during the write, is reported as needing review, never as unchanged. A failed equipment-handling
   refresh after a saved surface is also reported rather than thrown. The
   surface is read under the saved counter, and it is left unchanged when that
   counter is more than 0.01 in from where the move (or a roll or vault crash
