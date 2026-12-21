@@ -5,6 +5,7 @@ persistence remain in module/services and module/sheets.
 
 - movement.mjs: phase schedules, speed changes, braking and maneuver budgets.
 - movement-readiness.mjs: read-side reasons and remedies for refused vehicle speed, movement, maneuver and hazard commands.
+- utility-readiness.mjs: read-side reasons and remedies for refused Select feed, portable extinguisher and ignition commands.
 - geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
 - handling.mjs: reflexes, control, recovery and crash effects.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
@@ -15,7 +16,6 @@ persistence remain in module/services and module/sheets.
 - weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
 - personal-readiness.mjs: read-side reasons and remedies for refused personal fire, reload and skill-check commands.
 - link-readiness.mjs: read-side reasons and remedies for refused Fire link and linked-deployment commands.
-- utility-readiness.mjs: read-side reasons and remedies for refused Select feed, portable extinguisher and ignition commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,
