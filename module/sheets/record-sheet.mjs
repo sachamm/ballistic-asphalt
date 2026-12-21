@@ -1399,7 +1399,8 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
-        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string"):[],personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
+        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
+        reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string"):[],
         vehicle, gm:game.user.isGM, active, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],

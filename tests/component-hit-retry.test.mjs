@@ -1221,7 +1221,6 @@ for(const when of ["while the plan saves","between attempts"])test(`a crew membe
   assert.notDeepEqual(markerOf(b,"armor").inputs,stale,"the hit was planned again against the changed gear");
 });
 
-// #164 agent-review on 7153071.
 test("a fire effect saved without its hit id is held for the GM, never added a second time",async()=>{
   const {b}=await setup({turret:true});b.system.armor.top.value=0;queue(fireHit(b));
   const original=b.update.bind(b);let armed=true;
@@ -1253,7 +1252,6 @@ test("a queue save that fails after a hit settles leaves the stop note while the
   assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
 
-// #164 pre-review round 10.
 const lookupOf=(b,result)=>{const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>uuid===b.uuid?result():lookup(uuid);return ()=>{globalThis.fromUuid=lookup;};};
 test("a held hit whose target is gone stays held until the GM discards it",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
@@ -1296,7 +1294,6 @@ test("a failed withdrawal does not hold a hit that another resolution already to
   assert.equal(conflictNote(),undefined);assert.ok(!ids(saved).some(id=>id.endsWith("|conflict")));
 });
 
-// #164 pre-review round 11.
 test("a vehicle removed while its hit's injuries are outstanding stops for the GM to discard",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));failInjuryOnce(p);
   await assert.rejects(command("next"));
@@ -1377,7 +1374,6 @@ test("an armor record whose open door's roll let the hit past the armor resumes"
   assert.equal(b.system.armor.front.value,record.entry.marker.to.plastic);assert.equal(saved.pending.length,0);
 });
 
-// #164 pre-review round 12.
 for(const during of [false,true])test(`a crew member whose protection changes ${during?"while the injuries' start saves":"before the retry"} is not injured against the new protection`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,armor=()=>{p.system.bodyArmor={value:4,max:4};};
   if(during)afterSave(value=>entries(value).some(entry=>entry.steps?.includes("start:injuries")),armor);
@@ -1418,6 +1414,15 @@ for(const flip of [false,true])test(`an airfoil's impact damage ${flip?"is not w
   await command("next");assert.equal(dam.system.impactDamage,6);assert.equal(saved.pending.length,0);
 });
 
+// An item write that saves and then throws is read back and confirmed at once.
+for(const airfoil of [false,true])test(`${airfoil?"an airfoil":"a bare-armor turret weapon"} write that saves and then throws is confirmed at once and applied once`,async()=>{
+  const {b,weapon}=await setup({turret:!airfoil}),dam=airfoil&&await airdam(b);if(!airfoil)b.system.armor.top.value=0;queue(airfoil?frontHit(b,6):turretHit(b));
+  const original=b.updateEmbeddedDocuments.bind(b);let calls=0;
+  b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(!calls++)throw new Error("socket lost");return result;};
+  await command("next");assert.equal(calls,1);assert.equal(saved.pending.length,0);
+  if(airfoil)assert.equal(dam.system.impactDamage,6);else assert.equal(weapon.system.durability.value,0);
+});
+
 // #175 Codex r5007490721.
 test("an airdam moved to cargo during the armor write is not destroyed as struck",async()=>{
   const {b}=await setup();await b.createEmbeddedDocuments("Item",[{name:"Airdam",type:"equipment",system:{kind:"airdam",durability:{value:4,max:4},impactDamage:0}}]);
@@ -1452,7 +1457,6 @@ test("a crew member whose health and armor trade places before the retry is not 
   assert.equal(p.system.health.value,2);assert.equal(saved.pending.length,1);
 });
 
-// #164 pre-review round 13.
 // Fire effects are among a record's inputs here: one added while the plan
 // saves withdraws it, and the retry keeps both.
 test("a fire effect added while the plan saves is kept, and one edited in place by a hook is not taken as saved",async()=>{
@@ -1496,4 +1500,44 @@ for(const retry of [false,true])test(`a turret weapon remounted by a hook during
   b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(armed){armed=false;weapon.system.mount="front";}return result;};
   await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
   assert.equal(saved.pending.length,1);
+});
+
+// One step runner for the first attempt and the retry.
+test("a fire effect a hook edits in place on the retry's write is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});queue(fireHit(b));await realArmor(b);
+  const original=b.update.bind(b);
+  b.update=async update=>{const effects=update["system.turnState.fireEffects"];if(effects)effects.at(-1).modifier+=5;return original(update);};
+  await assert.rejects(command("next"),/fire effect/);assert.equal(saved.pending.length,1);
+});
+
+test("a weapon another write damages to this hit's result before the retry's first item write is not taken as this hit's",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));await realArmor(b);
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="applied"),()=>{weapon.system.durability.value=1;});
+  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
+  assert.equal(saved.pending.length,1);
+});
+
+test("injuries that stop on retry leave the airfoil damage written once",async()=>{
+  const {p,b}=await setup();const dam=await airdam(b);queue(frontHit(b,25));
+  const restore=failInjuryOnce(p);await assert.rejects(command("next"),/socket lost/);restore();
+  const damage=dam.system.impactDamage;assert.ok(damage>0);p.system.bodyArmor={value:4,max:4};
+  await assert.rejects(command("next"),/the protection of a crew member this hit injures changed since it struck/);
+  assert.equal(dam.system.impactDamage,damage);assert.ok(!stepsSaved(b).some(step=>step.endsWith(":aero")));
+});
+
+test("a record naming another facing than its hit, in both its side and its inputs, is malformed",async()=>{
+  const {b}=await setup();queue({...frontHit(b,6),side:"rear"});await realArmor(b);
+  saved.pending[0]={...saved.pending[0],side:"front"};const before=structuredClone(b.system.armor);
+  await malformedNext();assert.deepEqual(b.system.armor,before);
+});
+
+test("a record with a negative face value is malformed",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));const record=await realArmor(b);
+  tamper(record,m=>{m.inputs.faces.rear.plastic=-1;});await malformedNext();
+});
+
+test("a gone target with an unreadable progress store waits for the GM",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));saved.hitProgress=null;
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });

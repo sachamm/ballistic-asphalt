@@ -1986,7 +1986,11 @@ while planned, only the item write while applied, any once written. A retry
 finds the fire effect by the hit key, never mistaking an identical effect from
 an earlier hit for it; one with that key but another modifier or expiry stops
 the hit for GM review, as does a missing one when the fire effects changed since
-the plan. The vehicle is read before any roll, and a change made while the
+the plan. The facing and open-door eligibility come from the queued hit, never
+the recorded inputs, and every face value must be a count that only falls. The
+first attempt and every retry run one step sequence: armor and fire, items
+(airfoils included), injuries, dependents, handling, then the damage hazard; a
+turret hit strikes no airfoil. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
