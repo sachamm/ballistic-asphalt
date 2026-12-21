@@ -82,6 +82,13 @@ export function readTerrainForm(root) {
   return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??""};
 }
 
+// Puts a draft back into the form's controls (after a re-render).
+export function writeTerrainForm(root,values) {
+  const field=name=>root.querySelector(`[name="${name}"]`);
+  for(const name of ["kind","depthFeet","widthFeet","dp"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
+  for(const name of ["hasRamp","immovable"]){const input=field(name);if(input)input.checked=values?.[name]===true;}
+}
+
 // Updates the explanation and which kind's inputs are present, without a
 // re-render, so focus stays where the GM is typing. Inputs of other kinds are
 // hidden and disabled, so they are neither focusable nor submitted.
@@ -128,6 +135,9 @@ export async function runTerrainSave(app,data,{configure,render,control=null}) {
     app.terrainError=typeof error?.message==="string"&&error.message.trim()?error.message:"The terrain tag could not be saved.";
   } finally {app.terrainPending=false;}
   await render();
-  if(hadFocus){const target=app.element?.querySelector(control??'[data-terrain-save]');target?.focus?.();}
+  // Only if focus is still in the form (or fell to the page when the form
+  // re-rendered); a GM who moved to another window keeps their place.
+  const active=doc?.activeElement;
+  if(hadFocus&&(!active||active===doc.body||app.element?.contains?.(active))){const target=app.element?.querySelector(control??'[data-terrain-save]');target?.focus?.();}
   return saved;
 }

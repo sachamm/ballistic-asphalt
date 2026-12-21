@@ -298,3 +298,33 @@ test("saved tags compare by content, not key order (pre-review)",async()=>{
   const snapshot=terrainTagRecord(ditch);ditch.source.flags["ballistic-asphalt"].terrain={kind:"ditch",widthFeet:3,hasRamp:false};
   assert.equal(terrainTagRecord(ditch),snapshot);
 });
+
+test("a draft started while a newer render is prepared keeps its original base, and its edit survives the render (agent-review)",async()=>{
+  const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek),gate=deferred();
+  // Another GM's change starts a render while there is no draft; its controls arrive late.
+  app.replacing=()=>gate.promise;
+  creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
+  const rendering=fire("updateRegion",creek,{},{},"other-gm");
+  // The GM edits the old controls before they are replaced.
+  app.element.inputs.kind.value="gravel";for(const listener of app.element.listeners.input)listener();
+  app.element.inputs.kind.value="debris";// the new template shows the saved values
+  app.replacing=null;gate.resolve();await rendering;await app.rendering;
+  assert.equal(app.element.inputs.kind.value,"gravel","the visible edit is put back");
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,TERRAIN_CHANGED,"the draft was made against the older Region");
+  assert.deepEqual(tag(creek),{kind:"rubble"});
+  // The refusal showed the Region as it now is; saving again is deliberate.
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,"");assert.deepEqual(tag(creek),{kind:"gravel"});
+});
+
+test("focus is not pulled back when the GM moved to another window during the save (agent-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),gate=deferred(),update=creek.update;
+  creek.update=async data=>{await gate.promise;return update(data);};
+  app.element.inputs.kind.value="debris";
+  const doc=app.element.ownerDocument,elsewhere={};
+  doc.activeElement=app.element.save;
+  const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  doc.activeElement=elsewhere;gate.resolve();await saving;
+  assert.equal(doc.activeElement,elsewhere);assert.deepEqual(tag(creek),{kind:"debris"});
+});
