@@ -931,6 +931,52 @@ sheet-unique description ids, template wiring and escaping, and that the
 services still raise each explained refusal. No live Foundry render,
 screen-reader announcement or human/AT check was done.
 
+## Campaign service explanations
+
+A #36 slice explains why the GM's Campaign service form would refuse its
+current selection. Between encounters the vehicle record sheet re-checks the
+selected mechanic, target, operation, tools, destination tire and transfer
+destination whenever one of them changes or Attempt service gains focus. When
+a check would refuse, a sentence appears above the service controls giving
+the service's own refusal and the Attempt service button's `aria-describedby` points at it. A
+legal selection shows no sentence and no description.
+
+A remedy is added only where the service's rules compute it exactly:
+
+- a funds shortfall (repair parts, reloads, launcher replacement, new tires)
+  names the exact dollars to add to this vehicle's service funds;
+- a job beyond the mechanic's level names the lowest Mechanic level the repair
+  table allows for that job's difficulty;
+- portable-shop tools without a working case suggest other tools or a working
+  case.
+
+Other refusals, such as an undamaged or destroyed component, armor jury-rigs, a
+full magazine, tire state, stale or destroyed stored parts and a missing
+transfer destination, already say what is wrong and get no added remedy.
+
+`module/rules/service-readiness.mjs` runs the checks `performService`,
+`inventoryService` and `transferInventory` make before any roll or write, in
+the same order and with the same leaf rules (`serviceDifficulty`,
+`restoreDurability`, `repairPartsCost`, `maintenanceRequirements`,
+`portableShopCases`, `installationProcedure` and the design check). Nothing is
+gated client-side and the services are unchanged. The command dispatcher
+admits the selected mechanic and transfer destination for every operation,
+because the sheet always sends both, and then requires an owned vehicle; those
+refusals are explained with the same messages. An unsupported vehicle, crew
+member or sidecar passenger is admitted in a different order, so it produces no
+sentence and is left to the service, as are unreadable records. The portable-shop part search and the 2d6 attempt are not predicted.
+A mechanic changed elsewhere is re-read only when a service control changes or
+the button gains focus. Campaign purchases are not covered.
+
+`tests/service-readiness.test.mjs` sends the real `service` command through the
+gameplay fixture for each explained state. It asserts that the refusal message
+equals the explanation's reason and that the refused attempt changes no service
+time, funds or log. It checks the exact shortfall and Mechanic-level remedies,
+that meeting them clears the explanation, the sheet adapter's text, its
+explained admission and ownership refusals, its silence on unsupported vehicle
+records, and the template and `aria-describedby` wiring. No
+live Foundry render, screen-reader announcement or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
