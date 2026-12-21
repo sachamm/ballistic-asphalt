@@ -28,7 +28,25 @@ async function confirmedUpdate(document,changes,saved,label) {
 // names its carrier's UUID. The store, not the owner-editable actor field, is
 // the authority on what a character carries; the actor field mirrors it for
 // display and the movement and weapon limits.
-const carriedStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+// The same setting also holds each authorised obstacle operation under
+// "operation:<carrier UUID>"; the character's personalOperation only mirrors
+// it for display, so editing that mirror can't create, shorten or complete
+// an operation. (Other personal operations keep the owner-trusted model.)
+const OPERATION="operation:";
+const rawStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+const carriedStore=()=>Object.fromEntries(Object.entries(rawStore()).filter(([key])=>!key.startsWith(OPERATION)));
+async function writeStoreKey(key,value,label) {
+  const store=rawStore();
+  if(value)store[key]=value;else delete store[key];
+  let failure;
+  try{await game.settings.set(ID,CARRIED_OBSTACLES,store);}catch(error){failure=error;}
+  if(JSON.stringify(rawStore()[key]??null)!==JSON.stringify(value??null))throw failure??new Error(label);
+}
+// The authorised pending obstacle operation for this character, or null.
+export const obstacleOperation=actor=>rawStore()[OPERATION+actor.uuid]??null;
+const writeOperation=(actor,operation)=>writeStoreKey(OPERATION+actor.uuid,operation,"The GM's obstacle-operation record was not saved");
+// Carriers with an authorised pending obstacle operation.
+export const obstacleOperationCarriers=()=>Object.keys(rawStore()).filter(key=>key.startsWith(OPERATION)).map(key=>key.slice(OPERATION.length));
 // The carrier's entry. The GM also reaches an orphaned entry, whose carrier
 // no longer exists, through the actor's mirrored id, so an unlinked counter
 // recreated with a new UUID can still be set down. A live carrier's entry is
@@ -42,17 +60,14 @@ export function carriedEntry(actor,{gm=false}={}) {
 const orphaned=(actor,entry)=>Boolean(entry)&&entry.carrier!==actor.uuid;
 // The actor's system data with the carried record taken from the store.
 const authoritative=(actor,entry)=>entry?{...actor.system,carriedObstacle:{id:entry.id,name:entry.name}}:actor.system;
-async function writeCarried(id,entry) {
-  const store=carriedStore();
-  if(entry)store[id]=entry;else delete store[id];
-  let failure;
-  try{await game.settings.set(ID,CARRIED_OBSTACLES,store);}catch(error){failure=error;}
-  if(JSON.stringify(carriedStore()[id]??null)!==JSON.stringify(entry??null))throw failure??new Error("The GM's carried-obstacle record was not saved");
-}
+const writeCarried=(id,entry)=>writeStoreKey(id,entry,"The GM's carried-obstacle record was not saved");
 // What the sheet needs: the carrier's store entry, and whether a put-down of
 // the mirrored id already placed its Region (the service then just clears it).
 export function carriedStatus(actor,{gm=false}={}) {
-  const entry=carriedEntry(actor,{gm});
+  const entry=carriedEntry(actor,{gm}),pending=obstacleOperation(actor)?.encounter??"";
+  return {pending,...carriedState(actor,entry,gm)};
+}
+function carriedState(actor,entry,gm) {
   // A pick-up interrupted before its Region was removed: offer to finish it.
   const source=entry?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
   if(source)return {entry,resume:{id:source.id,name:source.name||entry.name}};
@@ -77,20 +92,50 @@ const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its car
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
-function transferRefusal(scene,region,actor,resumeId="") {
+const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
+function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
   if(placedFrom&&carriedStore()[placedFrom])return UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
-  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId)return OTHER_PICK_UP;
+  // The GM may take over a reservation whose carrier no longer exists.
+  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)))return OTHER_PICK_UP;
   const loss=carriedRegionLoss(source);
   return loss?`This obstacle can't be carried: ${loss}.`:null;
 }
 // Movable obstacles within reach that this character could pick up now.
-export function pickUpChoices(token,tokenPose) {
+export function pickUpChoices(token,tokenPose,{gm=false}={}) {
   return reachableObstacles(token,tokenPose).filter(candidate=>{
     const region=token.parent.regions?.get(candidate.id);
-    return region&&!transferRefusal(token.parent,region,token.actor);
+    return region&&!transferRefusal(token.parent,region,token.actor,"",gm);
   });
+}
+
+// Interrupted pick-ups the GM can cancel from this character's sheet: the
+// character's own (or mirrored) reservation, and orphaned ones on its scene.
+export function interruptedPickUps(actor,scene) {
+  const mirrored=actor.system.carriedObstacle?.id;
+  return Object.values(carriedStore()).filter(entry=>sceneById(entry.from?.scene)?.regions?.get(entry.from?.region)&&(entry.carrier===actor.uuid||entry.id===mirrored||carrierGone(entry)&&entry.from.scene===scene?.id))
+    .map(entry=>({id:entry.from.region,name:entry.name}));
+}
+
+// GM correction: cancel an interrupted pick-up of `payload.regionId`. The
+// original Region stays as it is; the stored copy, any pending obstacle
+// operation and the character's mirrored records are cleared.
+async function cancelInterruptedPickUp(actor,payload,user) {
+  if(!user.isGM)throw new Error("Only the GM can cancel an interrupted pick-up.");
+  const scene=actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
+  const target=interruptedPickUps(actor,scene).find(candidate=>candidate.id===payload.regionId);
+  const entry=target&&Object.values(carriedStore()).find(candidate=>candidate.from?.region===target.id&&(candidate.carrier===actor.uuid||candidate.id===actor.system.carriedObstacle?.id||carrierGone(candidate)));
+  if(!entry)throw new Error("No interrupted pick-up of that obstacle can be cancelled for this character.");
+  await writeCarried(entry.id,null);
+  if(obstacleOperation(actor))await writeOperation(actor,null);
+  const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(actor.system.personalOperation?.kind==="obstacleCarry"?{"system.personalOperation":replace({})}:{})};
+  let note="";
+  if(Object.keys(changes).length) {
+    try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&document.system.personalOperation?.kind!=="obstacleCarry","The character's obstacle record");}
+    catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
+  }
+  return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${note}`;
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
@@ -224,6 +269,7 @@ async function clearCarrier(actor) {
 
 export async function obstacleAction(actor,action,payload,state,user,{tokenFor,tokenPose,assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to handle an obstacle.");
+  if(action==="cancelObstaclePickUp")return cancelInterruptedPickUp(actor,payload,user);
   if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   // The GM may set down an obstacle held by a carrier who can no longer act.
@@ -240,6 +286,8 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
     if(actor.system.onFoot===false)throw new Error("Place this character's counter on foot before setting the obstacle down.");
   } else {
+    // The GM's record, not the owner-editable mirror, says what is pending.
+    if(state.active&&obstacleOperation(actor)?.encounter===state.id)throw new Error("Finish the pending action before handling an obstacle.");
     // A retry of an interrupted pick-up isn't refused as already carrying.
     const resuming=Boolean(resumable);
     const refusal=obstacleHandlingRefusal({system:resuming?{...actor.system,carriedObstacle:{}}:system,state,participant:state.active&&state.participants.includes(actor.uuid),action:kind});
@@ -258,15 +306,45 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // Recovering an orphaned copy (a GM correction) and finishing an
   // interrupted pick-up complete at once.
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
-  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry);
-  const operation={kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",at:phaseStamp(state)+OBSTACLE_HANDLING_PHASES};
-  await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");
+  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed) {
+    const report=await (kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry));
+    // A GM release also ends any pending obstacle operation.
+    if(gmRelease&&obstacleOperation(actor))await writeOperation(actor,null);
+    return report;
+  }
+  const start=phaseStamp(state),operation={kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",start,at:start+OBSTACLE_HANDLING_PHASES};
+  await writeOperation(actor,operation);
+  try{await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");}
+  catch(error){
+    try{await writeOperation(actor,null);}catch{/* Cancelled at the deadline or the next encounter's start. */}
+    throw error;
+  }
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;
+}
+
+// Runs every authorised obstacle operation from the GM's record, whatever the
+// characters' mirrors now say. An operation whose character is gone is
+// dropped. Returns the reports.
+export async function finishRecordedObstacleOperations(state,{reset=false,tokenPose}={}) {
+  const reports=[];
+  for(const uuid of obstacleOperationCarriers()) {
+    const actor=await fromUuid(uuid);
+    if(!actor){await writeStoreKey(OPERATION+uuid,null,"The GM's obstacle-operation record was not saved");continue;}
+    const report=await finishObstacleHandling(actor,state,{reset,tokenPose});
+    if(report)reports.push(report);
+  }
+  return reports;
 }
 
 // Completes or cancels a pending pick-up or put-down when its turn has passed.
 export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind!=="obstacleCarry")return;
+  const operation=obstacleOperation(actor),mirror=actor.system.personalOperation?.kind==="obstacleCarry";
+  if(!operation) {
+    // A mirror with no GM record was never authorised: clear it.
+    if(!mirror)return;
+    await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
+    return `${actor.name}: obstacle handling cancelled; the GM has no record of it.`;
+  }
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   let report;
   try{
@@ -287,6 +365,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
       report=await completePutDown(actor,token,tokenPose,entry);
     }
   }catch(error){report=`${actor.name}: obstacle ${operation.action==="pickUp"?"pick-up":"put-down"} cancelled; ${error.message.replace(/\.$/,"")}.`;}
-  if(actor.system.personalOperation?.kind)await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
+  await writeOperation(actor,null);
+  if(actor.system.personalOperation?.kind==="obstacleCarry")await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
   return report;
 }

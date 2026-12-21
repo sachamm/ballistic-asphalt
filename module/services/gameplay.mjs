@@ -61,7 +61,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {weaponUseRefusal,WEAPON_ACTIONS} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -232,9 +232,9 @@ const facing = (source,target) => {
 };
 
 // Movable obstacles within reach of a character's counter, for the sheet.
-export function obstacleChoices(token) {
+export function obstacleChoices(token,{gm=false}={}) {
   // Regions a pick-up would refuse (unfinished transfers, data loss) are not offered.
-  try{return pickUpChoices(token,tokenPose).map(region=>({id:region.id,name:region.name}));}catch{return [];}
+  try{return pickUpChoices(token,tokenPose,{gm}).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
@@ -263,6 +263,9 @@ export function registerGameplay() {
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:refreshCharacterSheets});
   for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,refreshCharacterSheets);
+  // A character's counter moving or being selected changes what is in reach.
+  Hooks.on("updateToken",token=>{if(token?.actor?.type==="driver")refreshCharacterSheets();});
+  Hooks.on("controlToken",token=>{if((token?.document??token)?.actor?.type==="driver")refreshCharacterSheets();});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
@@ -959,6 +962,7 @@ async function startEncounter(user) {
   const reflexReports=[];
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
   for(const person of withOperations([...game.actors,...actors])){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  await finishRecordedObstacleOperations(state,{reset:true,tokenPose});
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -1081,6 +1085,8 @@ async function advancePhase(user,payload) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
     const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
+  // Obstacle operations run from the GM's record even if a mirror was edited.
+  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
     if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
@@ -1166,7 +1172,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
-  if(["pickUpObstacle","putDownObstacle"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
+  if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);

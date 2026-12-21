@@ -14,15 +14,25 @@ export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's s
 // record) and `placed` says a put-down already placed it. The commands stay
 // enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person,state,choices,entry=null,placed=false,resume=null,gm=false}) {
+export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,cancellable=[],pending="",gm=false}) {
+  // The GM's record of a pending obstacle operation counts, whatever the
+  // character's own mirror says.
+  const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
+  // Interrupted pick-ups the GM can cancel, leaving the obstacle in place.
+  const cancel=gm?cancellable:[];
+  const withCancel=context=>(context.obstacleCarry&&(context.obstacleCarry.cancellable=cancel),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
-  if(resume) {
-    const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
-    return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,
-      pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:""),
-      pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
-  }
+  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume}));
+  return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm}));
+}
+function resumeContext({sheetId,person,state,choices,resume}) {
+  const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
+  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:""),
+    pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
+}
+function carryContext({sheetId,person,state,choices,entry,placed,gm}) {
   const system=entry?{...person.system,carriedObstacle:{id:entry.id,name:entry.name}}:person.system,carrying=carryingObstacle(system);
   if(system.onFoot===false&&!carrying)return {obstacleCarry:null};
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));

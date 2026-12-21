@@ -11,7 +11,7 @@ import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay} from "../module/services/gameplay.mjs";
-import {placedObstacleData,carriedEntry,carriedStatus} from "../module/services/obstacle-carrying.mjs";
+import {placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,interruptedPickUps} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -510,7 +510,7 @@ test("interrupted transfers can't be used to copy an obstacle",async()=>{
 
 // Every dispatcher action is classified; a new one must be added here, and if
 // it uses a weapon, to WEAPON_ACTIONS so the shared carrying guard covers it.
-const NOT_WEAPON_USE=new Set(["adjudicateMedical","adjustServiceFunds","applyPersonalExposure","attachBayonet","board","build","buyArmorSpikes","buyPersonal","buyPersonalClip","campaignTransaction","changeBackpack","changePortableKit","changeTripod","changeVest","cleanPersonalVision","collision","conditions","configureGuardPair","configureLink","configureSeat","configureTurret","configureWheelguard","continueSpecial","crash","crew","cycleBladePass","damage","deployEquipmentLink","deployGuardPair","deployTurret","disembark","door","dropProne","elapsePersonalEffects","end","endResponsiveness","finishPedestrianMove","firstAid","hazard","injurePerson","jettisonSidecar","jumpFromVehicle","jumpLanding","loadGrenadeLauncher","magazine","move","movePedestrian","movePersonalStorage","next","operateSearchlight","pedestrianPace","personalCover","pickUp","pickUpObstacle","putDownObstacle","practice","preset","purchaseAccessory","purchaseWeapon","recordCampaign","recordPersonalCharge","recordPersonalPaint","recordTripMass","recoverPerson","refillPersonal","refillPortableExtinguisher","reload","reloadPersonal","reloadTripod","removeCrew","removeEquipment","removePersonal","repair","replaceDisposable","salvage","selectSweepCasualties","service","setNightCombat","skillCheck","skipMovement","speed","standUp","start","startVehicle","startingSkills","stopVehicle","string","transferStock","usePortableExtinguisher","wearFireSuit","wearPersonalArmor","wearPersonalVision","wheel","setupArmorSpikes","setupPersonal","setupPersonalClip","setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine","improveSkill","installPart","salvageTire","replaceTire","loadPersonalGrenadeLauncher"]);
+const NOT_WEAPON_USE=new Set(["adjudicateMedical","adjustServiceFunds","applyPersonalExposure","attachBayonet","board","build","buyArmorSpikes","buyPersonal","buyPersonalClip","campaignTransaction","changeBackpack","changePortableKit","changeTripod","changeVest","cleanPersonalVision","collision","conditions","configureGuardPair","configureLink","configureSeat","configureTurret","configureWheelguard","continueSpecial","crash","crew","cycleBladePass","damage","deployEquipmentLink","deployGuardPair","deployTurret","disembark","door","dropProne","elapsePersonalEffects","end","endResponsiveness","finishPedestrianMove","firstAid","hazard","injurePerson","jettisonSidecar","jumpFromVehicle","jumpLanding","loadGrenadeLauncher","magazine","move","movePedestrian","movePersonalStorage","next","operateSearchlight","pedestrianPace","personalCover","pickUp","pickUpObstacle","putDownObstacle","practice","preset","purchaseAccessory","purchaseWeapon","recordCampaign","recordPersonalCharge","recordPersonalPaint","recordTripMass","recoverPerson","refillPersonal","refillPortableExtinguisher","reload","reloadPersonal","reloadTripod","removeCrew","removeEquipment","removePersonal","repair","replaceDisposable","salvage","selectSweepCasualties","service","setNightCombat","skillCheck","skipMovement","speed","standUp","start","startVehicle","startingSkills","stopVehicle","string","transferStock","usePortableExtinguisher","wearFireSuit","wearPersonalArmor","wearPersonalVision","wheel","setupArmorSpikes","setupPersonal","setupPersonalClip","setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine","improveSkill","installPart","salvageTire","replaceTire","loadPersonalGrenadeLauncher","cancelObstaclePickUp"]);
 
 test("every weapon command refuses a carrier through the one shared guard",async()=>{
   const services=new URL("../module/services/",import.meta.url);
@@ -637,4 +637,84 @@ test("an interrupted put-down is only reconciled with a placement on the carrier
   game.scenes={contents:[scene,other],get:sceneId=>[scene,other].find(candidate=>candidate.id===sceneId)};
   await assert.rejects(command("putDownObstacle",p),/left a misplaced copy/);
   assert.ok(carriedEntry(p),"the stored copy is kept");
+});
+
+test("only the GM's record authorises an obstacle operation; the mirror is display only",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  // A forged mirror with an expired deadline does nothing but get cleared.
+  p.system.personalOperation={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,encounter:saved.id,scene:scene.id,token:scene.tokens[0].id,region:obstacle.id,at:0};
+  assert.match(await command("next"),/obstacle handling cancelled; the GM has no record of it/);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);assert.deepEqual(p.system.personalOperation,{});
+  // An authorised pick-up: shortening the mirror's deadline changes nothing.
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  assert.equal(obstacleOperation(p).at-obstacleOperation(p).start,5);
+  p.system.personalOperation.at=0;
+  await command("next");
+  assert.equal(scene.regions.length,1,"not completed early");
+  // Clearing the mirror neither cancels it nor allows a second operation.
+  p.system.personalOperation={};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/Finish the pending action before handling an obstacle/);
+  const view=obstacleCarryContext({sheetId:"s",person:p,state:saved,choices:obstacleChoices(scene.tokens[0]),...carriedStatus(p)}).obstacleCarry;
+  assert.equal(view.pickUpUnavailable,"Finish the pending action before handling an obstacle.","the sheet reads the GM's record too");
+  await phases(4);
+  assert.equal(carryingObstacle(p.system),true,"completed at the GM's deadline");
+  assert.equal(obstacleOperation(p),null);
+});
+
+test("the GM sees and can take over orphaned reservations from the sheet, or cancel them",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
+  game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const foot=scene.tokens[0];
+  assert.deepEqual(obstacleChoices(foot),[],"hidden from players");
+  assert.deepEqual(obstacleChoices(foot,{gm:true}).map(choice=>choice.id),[obstacle.id],"offered to the GM");
+  const status=carriedStatus(copy,{gm:true});
+  const view=gm=>obstacleCarryContext({sheetId:"s",person:copy,state:{active:false},choices:obstacleChoices(foot,{gm}),...status,cancellable:interruptedPickUps(copy,scene),gm}).obstacleCarry;
+  assert.deepEqual(view(true).cancellable,[{id:obstacle.id,name:"Crate"}]);assert.deepEqual(view(false).cancellable,[]);
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="cancelObstaclePickUp"/);
+  // The Region gains behaviors and becomes immovable: it can't be picked up,
+  // but the GM can still cancel the reservation, leaving it as it is.
+  Object.assign(obstacle.source,{behaviors:[{type:"executeScript"}]});obstacle.source.flags["ballistic-asphalt"].terrain.immovable=true;
+  await assert.rejects(command("pickUpObstacle",copy,{regionId:obstacle.id}),/can't be moved/);
+  await assert.rejects(execute({action:"cancelObstaclePickUp",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/Only the GM/);
+  assert.match(await command("cancelObstaclePickUp",copy,{regionId:obstacle.id}),/interrupted pick-up of Crate cancelled; the obstacle stays where it is/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
+  assert.equal(scene.regions.length,1);assert.deepEqual(obstacle.source.behaviors,[{type:"executeScript"}]);
+  await assert.rejects(command("cancelObstaclePickUp",copy,{regionId:obstacle.id}),/No interrupted pick-up/);
+});
+
+test("cancelling a carrier's own interrupted pick-up clears its mirrored record and pending operation",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  // At the deadline the Region delete is lost and the rollback can't finish.
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments,update=p.update.bind(p);let writes=0;
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  p.update=async changes=>"system.carriedObstacle" in changes&&!Object.keys(changes["system.carriedObstacle"].value??{}).length?p:update(changes);
+  await phases(5).catch(()=>{});
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;p.update=update;
+  assert.ok(carriedEntry(p));assert.equal(carryingObstacle(p.system),true);
+  assert.deepEqual(interruptedPickUps(p,scene),[{id:obstacle.id,name:"Crate"}]);
+  await command("cancelObstaclePickUp",p,{regionId:obstacle.id});
+  assert.equal(carryingObstacle(p.system),false);assert.equal(carriedEntry(p),null);assert.equal(obstacleOperation(p),null);
+  assert.equal(scene.regions.length,1);
+});
+
+test("character sheets refresh when a character's counter moves or is selected",()=>{
+  const registered={};globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
+  game.items=new Collection();game.settings.register=()=>{};
+  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
+  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
+  registerGameplay();
+  for(const callback of registered.updateToken)callback({actor:p});
+  for(const callback of registered.controlToken)callback({document:{actor:p}});
+  for(const callback of registered.updateToken)callback({actor:{type:"vehicle"}});
+  assert.deepEqual(refreshed,["Carrier","Carrier"]);
 });

@@ -2881,6 +2881,14 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   on the same deadline pattern as backpack access. Between encounters they
   complete at once. A new encounter cancels an unfinished one; until then it
   doesn't block handling between encounters.
+- The authorised obstacle operation (action, carrier, scene, counter, Region,
+  start phase and deadline) is kept in the same GM-writable setting, under
+  `operation:<carrier UUID>`. The GM completes or cancels a pick-up or
+  put-down only from that record. The character's `personalOperation` is a
+  display mirror: forging, shortening or clearing it can neither create,
+  speed up, complete nor cancel an operation, and a mirror with no GM record
+  is cleared. This applies to obstacle operations only; other personal
+  operations keep the owner-trusted model pending a project decision.
 - A pick-up keeps a sanitised copy of the Region in a world setting
   (`carriedObstacles`) that only the GM can write (players can read it), keyed by a record id and naming the carrier's UUID.
   It mirrors only that id and the name on the carrier, then deletes the
@@ -2903,9 +2911,15 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   offers it), at once even in an encounter, with the stored copy and its
   scale and elevation refreshed. Nobody else can pick that Region up
   meanwhile, except the GM finishing it for a recreated unlinked carrier,
-  which rebinds the stored copy to the new counter.
+  which rebinds the stored copy to the new counter (the GM's sheet offers
+  such orphaned reservations). The GM can instead cancel an interrupted
+  pick-up from the character sheet, even if the Region has since become
+  immovable or gained behaviors. That clears the stored copy, the pending
+  operation and the character's mirrored records, and leaves the Region as
+  it is. Open character sheets refresh when the store, a Region or a
+  character's counter changes, or a counter is selected.
 - The movement and weapon limits read the carrier's own record, like the
-  other owner-editable personal fields (pace, pending operations). The service
+  other owner-editable personal fields (pace, other pending operations). The service
   keeps scene Regions safe from those edits, but doesn't police an owner who
   edits the record directly.
 - A put-down recreates the Region from that copy, consumes the copy, then
