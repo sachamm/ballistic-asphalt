@@ -1212,7 +1212,15 @@ function recordSheet(Base) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
     }
-    _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
+    _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this._characterCounter();}
+    // A character acts through its own (unlinked) counter, the selected one, or
+    // its only counter on the viewed scene; with several and none selected, no
+    // counter is named and the command asks for a choice.
+    _characterCounter() {
+      if(this.document.token?.uuid)return this.document.token.uuid;
+      const counters=this.document.getActiveTokens?.(false,true)??[];
+      return counters.find(token=>token.object?.controlled)?.uuid??(counters.length===1?counters[0].uuid:undefined);
+    }
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {

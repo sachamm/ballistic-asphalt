@@ -1,3 +1,4 @@
+import {counterChoiceBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
@@ -316,7 +317,21 @@ export function registerGameplay() {
   });
 }
 
+// Every counter of this actor, on any scene; the active tokens cover only the
+// viewed one.
+function actorCounters(actor) {
+  const all=[...(game.scenes?.contents??[]).flatMap(scene=>scene.tokens?.contents?.filter(token=>token.actor?.uuid===actor.uuid)??[]),...actor.getActiveTokens(false,true)];
+  return [...new Map(all.filter(Boolean).map(token=>[token.uuid,token])).values()];
+}
+// A request that names no counter acts through the actor's only one, which
+// is then resolved as if it had been named; several are refused.
+function singleCounter(actor) {
+  const counters=actorCounters(actor),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
+  if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
+  return counters[0]?.uuid;
+}
 async function tokenFor(actor, uuid, user) {
+  uuid ||= singleCounter(actor);
   const token = uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0];
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error("Select this vehicle's owned scene token first.");
   return token;

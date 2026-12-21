@@ -1169,3 +1169,14 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
     assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
   } finally {foundry.utils.fromUuidSync=previous;}
 });
+
+test("a character sheet names its selected or only counter, and none when several are unselected",()=>{
+  const choose=document=>BallisticActorSheet.prototype._characterCounter.call({document});
+  const counter=(uuid,controlled=false)=>({uuid,object:{controlled}});
+  const person=(counters,token=null)=>({type:"driver",token,getActiveTokens:()=>counters});
+  assert.equal(choose(person([counter("only")])),"only");
+  assert.equal(choose(person([counter("a"),counter("b",true)])),"b","the selected counter");
+  assert.equal(choose(person([counter("a"),counter("b")])),undefined,"several unselected: the command asks for a choice");
+  assert.equal(choose(person([])),undefined);
+  assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
+});
