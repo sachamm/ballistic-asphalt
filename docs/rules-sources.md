@@ -3049,14 +3049,17 @@ mines off takes the underbody damage, and the counter is removed.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets a
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
-  action for the turn, after movement is complete. The firing action is
-  recorded first. Then every die is rolled and the hits are queued, and one
-  encounter save records the field as gone off. Those mines can never go off
-  again, by remote or by crossing, even if their counter cannot then be
-  removed; the report then asks the GM to remove it. Each vehicle is hit once
-  however many of its tokens are in the blast. Pedestrians within the burst
-  radius take the ordinary mine burst. The sheet lists each field by kind,
-  trigger, turn laid, position and counter id.
+  action for the turn, after movement is complete. Every die is rolled first.
+  Then the firing action is recorded, and one encounter save queues the hits
+  and records the field (by its scene-qualified drawing UUID) as gone off. If
+  that save does not land, the firing action is given back and the mines stay
+  live. Those mines can never go off again, by remote or by crossing, even if
+  their counter cannot then be removed; the report then asks the GM to remove
+  it. Each vehicle is hit once however many of its tokens are in the blast, and
+  its hits carry the heading of the first of its tokens (in scene order) that
+  the blast reaches. Pedestrians within the burst radius take the ordinary mine
+  burst. The sheet lists each live field by kind, trigger, turn laid, position
+  and counter id.
 
 Interpretations for confirmation:
 

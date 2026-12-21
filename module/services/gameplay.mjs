@@ -14,7 +14,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey } from "../rules/hazards.mjs";
 import {performService} from "./maintenance.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {configureMagazines} from "./ammunition.mjs";
@@ -413,7 +413,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   // Remote-only mines go off only by remote control (Classic p. 32); mines
   // already set off by remote control are gone even if their counter remains.
-  const fields=roadZones(token.parent,geometry.scale,state).filter(zone=>!remoteOnly(zone.data)&&!(state.detonatedMines??[]).includes(zone.drawing.id)).map(zone=>{
+  const fields=roadZones(token.parent,geometry.scale,state).filter(zone=>!remoteOnly(zone.data)&&!(state.detonatedMines??[]).includes(mineFieldKey(token.parent,zone.drawing))).map(zone=>{
     const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     // A field already checked this occupancy is a no-op unless burning oil repeats.
@@ -2351,21 +2351,25 @@ async function detonateMines(actor,payload,state,user) {
   const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
   if(!zone||!["mine","improvedMine"].includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
   if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
-  if((state.detonatedMines??[]).includes(zone.drawing.id))throw new Error("These mines have already gone off.");
-  await gunner.update({"system.lastFired":turnKey(state)});
-  if(gunner.system.lastFired!==turnKey(state))throw new Error("The firing action was not recorded; the mines did not go off.");
-  // Roll everything now; the hits resolve at phase end. Each vehicle is hit
-  // once, whatever number of its tokens are on the scene.
+  const key=mineFieldKey(scene,zone.drawing);
+  if((state.detonatedMines??[]).includes(key))throw new Error("These mines have already gone off.");
+  // Roll everything before the firing action is spent, so a failed roll leaves
+  // it available; the hits resolve at phase end. Each vehicle is hit once,
+  // whatever number of its tokens are on the scene, and its hits carry the
+  // heading of the first of its tokens (in scene order) that the blast reaches.
   const effect=zoneEffect(zone.data.kind,{roll:1}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   const vehicles=new Map();
   for(const token of scene.tokens) {
     const other=token.actor;if(other?.type!=="vehicle"||other.system.destroyed)continue;
-    const shape=tokenPose(token),entry=vehicles.get(other.uuid)??{actor:other,tires:new Set(),over:false,pose:shape.pose};
-    other.system.tires.forEach((tire,index)=>{if(!tire.missing&&zoneDistance(tirePoint(shape.pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9)entry.tires.add(index);});
-    if(polygonsOverlapInterior(counterCorners(shape.pose,shape.length,shape.width),counterCorners(zone.pose,zone.length,zone.width)))entry.over=true;
+    const shape=tokenPose(token),entry=vehicles.get(other.uuid)??{actor:other,tires:new Set(),over:false,pose:null};
+    let reached=false;
+    other.system.tires.forEach((tire,index)=>{if(!tire.missing&&zoneDistance(tirePoint(shape.pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9){entry.tires.add(index);reached=true;}});
+    if(polygonsOverlapInterior(counterCorners(shape.pose,shape.length,shape.width),counterCorners(zone.pose,zone.length,zone.width)))entry.over=reached=true;
+    if(reached&&!entry.pose)entry.pose=shape.pose;
     vehicles.set(other.uuid,entry);
   }
   for(const {actor:other,tires,over,pose} of vehicles.values()) {
+    if(!pose)continue;
     const travelHeading=travelHeadingOf(pose,other.system.speed);
     for(const index of [...tires].sort((a,b)=>a-b)) {
       const damage=await roll(effect.tireDamage);
@@ -2380,11 +2384,24 @@ async function detonateMines(actor,payload,state,user) {
   }
   const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state);
   summaries.push(...burst.reports);
-  // One encounter save queues the hits and records the field as gone off, so
-  // it can never go off again even if removing its counter fails.
+  // Spend the firing action (confirmed by read-back), then one encounter save
+  // queues the hits and records the field as gone off, so it can never go off
+  // again even if removing its counter fails. If that save does not land, the
+  // firing action is given back.
+  const prior=gunner.system.lastFired??null;
+  await gunner.update({"system.lastFired":turnKey(state)});
+  if(gunner.system.lastFired!==turnKey(state))throw new Error("The firing action was not recorded; the mines did not go off.");
   state.pending.push(...hits,...burst.hits);
-  state.detonatedMines=[...(state.detonatedMines??[]),zone.drawing.id];
-  await saveEncounter(state);
+  state.detonatedMines=[...(state.detonatedMines??[]),key];
+  try{await saveEncounter(state);}
+  catch(error) {
+    if(!(readEncounter().detonatedMines??[]).includes(key)) {
+      try{await gunner.update({"system.lastFired":prior});}catch(refundError){console.warn("ballistic-asphalt | firing action not given back",refundError);}
+      const refunded=(gunner.system.lastFired??null)===prior;
+      throw new Error(`The detonation could not be saved (${error.message}); the mines did not go off${refunded?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`);
+    }
+    summaries.push("the encounter save reported an error, but the detonation is recorded");
+  }
   summaries.push("damage resolves at phase end");
   try{await scene.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);}catch(error){console.warn("ballistic-asphalt | mine counter not removed",error);}
   summaries.push(scene.drawings?.get?.(zone.drawing.id)?"the mine counter could not be removed; it is recorded as gone off, and the GM removes it":"mine field removed");

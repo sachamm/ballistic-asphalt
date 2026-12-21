@@ -4,6 +4,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {isSpecialActionAllowed} from "../module/rules/equipment-gating.mjs";
+import {mineFieldKey} from "../module/rules/hazards.mjs";
+import {travelHeadingOf} from "../module/rules/collision-geometry.mjs";
 import {resetGameplay,driver,vehicle,token,command,saved,scene} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -59,7 +61,7 @@ test("the layer's crew sets the field off as a firing action; its damage resolve
   // The layer's own counter is not over the mines: only its tires within 1" are hit.
   assert.match(report,/Layer, tire 3: 1d6 \[3\] = 3/);assert.doesNotMatch(report,/Layer: underbody/);
   assert.match(report,/damage resolves at phase end; mine field removed/);
-  assert.equal(scene.drawings.length,0);assert.deepEqual(saved.detonatedMines,[drawing.id]);
+  assert.equal(scene.drawings.length,0);assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);
   assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
   // Nothing is applied until the phase ends.
   assert.equal(b.system.armor.underbody.value,underbody);
@@ -138,6 +140,9 @@ test("mines recorded as gone off never go off again, even if their counter could
   scene.deleteEmbeddedDocuments=remove;
   assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
   assert.equal(scene.drawings.length,1);
+  // The sheet no longer offers the spent field.
+  const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
+  assert.deepEqual(remoteMineFields(a,saved),[]);
   nextTurn();
   await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already gone off/);
   // Crossing the leftover dual counter sets nothing off either.
@@ -156,4 +161,47 @@ test("the sheet lists each of the vehicle's fields by position and counter id",a
   assert.equal(fields.length,2);
   assert.notEqual(fields[0].label,fields[1].label);
   assert.match(fields[0].label,/^Mines, remote only, laid turn \d+, at \(\d+\.\d\d, \d+\.\d\d\) in \[\w+\]$/);
+});
+
+test("a detonation whose encounter save fails gives the firing action back, and a retry queues the damage once",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();const before=p.system.lastFired;
+  const write=game.settings.set;game.settings.set=async()=>{throw new Error("settings unavailable");};
+  try{await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/could not be saved \(settings unavailable\); the mines did not go off and the firing action is still available/);}
+  finally{game.settings.set=write;}
+  assert.equal(p.system.lastFired,before);assert.equal(saved.pending.length,0);assert.equal(saved.detonatedMines,undefined);
+  assert.equal(scene.drawings.length,1);
+  await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").length,1);
+  assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
+
+test("a failed damage roll leaves the firing action unspent",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();const before=p.system.lastFired;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("dice unavailable");}};
+  try{await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/dice unavailable/);}
+  finally{globalThis.Roll=BaseRoll;}
+  assert.equal(p.system.lastFired,before);assert.equal(scene.drawings.length,1);assert.equal(saved.pending.length,0);
+});
+
+test("a vehicle's hits carry the heading of its token in the blast, not of a distant first token",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);
+  const far=token(b,800,0,90),near=token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();
+  await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  const hits=saved.pending.filter(hit=>hit.actorUuid===b.uuid);
+  assert.ok(hits.length>0);
+  const nearHeading=travelHeadingOf({x:0,y:0,rotation:near.rotation},0),farHeading=travelHeadingOf({x:0,y:0,rotation:far.rotation},0);
+  assert.notEqual(nearHeading,farHeading);
+  for(const hit of hits)assert.equal(hit.travelHeading,nearHeading);
+});
+
+test("detonated fields are recorded by scene-qualified key, so a same-id drawing on another scene stays live",()=>{
+  const drawing={id:"mine1"};
+  assert.notEqual(mineFieldKey({id:"sceneA"},drawing),mineFieldKey({id:"sceneB"},drawing));
+  assert.equal(mineFieldKey({id:"sceneA"},{id:"mine1",uuid:"Scene.sceneA.Drawing.mine1"}),"Scene.sceneA.Drawing.mine1");
+  assert.equal(mineFieldKey({id:"sceneA"},drawing),"Scene.sceneA.Drawing.mine1");
 });
