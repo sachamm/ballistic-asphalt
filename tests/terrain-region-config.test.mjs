@@ -15,11 +15,12 @@ function region(name,terrain,shapes=[rect(0,0,100,100)]) {
   const document=new RegionDocument();
   document.name=name;document.documentName="Region";
   Object.assign(document.source,{name,shapes,flags:terrain===undefined?{}:{"ballistic-asphalt":{terrain}}});
-  document.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(document.source,path,value);return document;};
+  document.update=async update=>{for(const [path,value]of Object.entries(update)){if(value instanceof ForcedDeletion){const keys=path.split("."),last=keys.pop();const parent=keys.reduce((node,key)=>node?.[key],document.source);if(parent)delete parent[last];}else mergePath(document.source,path,value);}return document;};
   document.unsetFlag=async(scope,key)=>{delete document.source.flags?.[scope]?.[key];return document;};
   scene.regions.push(document);return document;
 }
 const tag=document=>document.source.flags?.["ballistic-asphalt"]?.terrain;
+class ForcedDeletion {}
 const refusal=async(document,data)=>{try{await configureTerrainRegion(document,data,gm);}catch(error){return error.message;}return "";};
 
 // A small stand-in for the form's own elements.
@@ -47,23 +48,34 @@ function formRoot(values={}) {
 let hookList,notices;
 class Base {
   static DEFAULT_OPTIONS={};
-  constructor(options={}){this.options=options;this.id=options.id;this.renders=0;this.closed=0;}
+  constructor(options={}){this.options=options;this.id=options.id;this.renders=0;this.closed=0;this.rendered=false;}
   async _prepareContext(){return {};}
   async _onFirstRender(){}
   async _onRender(){}
   _onClose(){}
   render(){this.element??=formRoot();this.rendering=this.#render();return this.rendering;}
-  // Like a template render, each render installs fresh, enabled controls.
-  async #render(){this.renders++;if(this.renders===1){await this._onFirstRender({},{});}const context=await this._prepareContext({});await this.replacing?.();for(const control of this.element.busy.querySelectorAll("select, input, button"))control.disabled=false;await this._onRender(context,{});return this;}
-  async close(){this.closed++;this._onClose({});return this;}
+  // Like a template render, each render installs fresh, enabled controls
+  // showing the prepared view.
+  async #render(){
+    this.renders++;if(this.renders===1){await this._onFirstRender({},{});}
+    const context=await this._prepareContext({});await this.replacing?.();
+    const {inputs}=this.element,view=context.view;
+    if(view){inputs.kind.value=view.options.find(option=>option.selected)?.value??"";for(const name of ["depthFeet","widthFeet","dp"])inputs[name].value=String(view.values[name]??"");for(const name of ["hasRamp","immovable"])inputs[name].checked=view.values[name]===true;}
+    for(const control of this.element.busy.querySelectorAll("select, input, button"))control.disabled=false;
+    this.rendered=true;await this._onRender(context,{});return this;
+  }
+  async close(){this.closed++;this.rendered=false;this._onClose({});return this;}
 }
 beforeEach(()=>{
   resetGameplay();
   hookList=[];notices=[];let next=0;
   globalThis.Hooks={on:(name,callback)=>{const id=++next;hookList.push({name,callback,id});return id;},off:(name,id)=>{hookList=hookList.filter(hook=>!(hook.name===name&&hook.id===id));}};
+  globalThis.foundry.data.operators.ForcedDeletion=ForcedDeletion;
   globalThis.foundry.applications={api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class},instances:new Map()};
   globalThis.ui={notifications:{warn:message=>notices.push(message),error:message=>notices.push(message)}};
 });
+// The GM editing the form: values change, then the form's input event fires.
+const type=(app,values)=>{for(const [name,value]of Object.entries(values)){if(typeof value==="boolean")app.element.inputs[name].checked=value;else app.element.inputs[name].value=value;}for(const listener of app.element.listeners.input)listener();};
 const fire=async(name,...args)=>{for(const hook of hookList.filter(hook=>hook.name===name))await hook.callback(...args);};
 const loadApp=()=>import("../module/sheets/terrain-region-config.mjs");
 async function openForm(document) {
@@ -153,7 +165,7 @@ test("saving from the form stores the admitted tag, reports it and returns focus
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
   const context=await app._prepareContext({});
   assert.equal(context.regionName,"Creek");assert.equal(context.ids.problem,`ba-terrain-scene-${creek.id}-problem`);
-  Object.assign(app.element.inputs.kind,{value:"water"});app.element.inputs.depthFeet.value="1";
+  type(app,{kind:"water",depthFeet:"1"});
   app.element.ownerDocument.activeElement=app.element.save;
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.deepEqual(tag(creek),{kind:"water",depthFeet:1});
@@ -163,8 +175,7 @@ test("saving from the form stores the admitted tag, reports it and returns focus
 
 test("a refused save keeps the draft, shows the service's text as the error and returns focus to the control used",async()=>{
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
-  app.element.inputs.kind.value="water";
-  for(const listener of app.element.listeners.input)listener();
+  type(app,{kind:"water"});
   assert.equal(app.element.problem.textContent,"Terrain was not set: Water depth (feet) must be a positive number.");
   assert.equal(app.element.groups[0].hidden,false);
   app.element.ownerDocument.activeElement=app.element.save;
@@ -177,7 +188,7 @@ test("a refused save keeps the draft, shows the service's text as the error and 
 test("a Region changed by someone else after the form was shown is not overwritten",async()=>{
   const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
   creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
-  app.element.inputs.kind.value="gravel";
+  type(app,{kind:"gravel"});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,TERRAIN_CHANGED);assert.deepEqual(tag(creek),{kind:"rubble"});
   // That failed save re-rendered with a fresh snapshot, so the GM can now save over what they see.
@@ -201,7 +212,7 @@ test("removing the tag clears it; the form follows updates to its Region and clo
 
 test("another GM's change while a draft is open re-renders the form but does not bless the draft (pre-review)",async()=>{
   const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
-  app.element.inputs.kind.value="gravel";for(const listener of app.element.listeners.input)listener();
+  type(app,{kind:"gravel"});
   creek.source.flags["ballistic-asphalt"].terrain={kind:"water",depthFeet:2};await fire("updateRegion",creek);
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,TERRAIN_CHANGED);assert.deepEqual(tag(creek),{kind:"water",depthFeet:2});
@@ -223,7 +234,7 @@ test("Regions with the same id in two scenes get separate forms (pre-review)",as
 test("a pending save marks the form busy and locks its controls until the write settles (pre-review)",async()=>{
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),gate=deferred(),update=creek.update;
   creek.update=async data=>{await gate.promise;return update(data);};
-  app.element.inputs.kind.value="water";app.element.inputs.depthFeet.value="1.25";
+  type(app,{kind:"water",depthFeet:"1.25"});
   const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.element.busy.attributes["aria-busy"],"true");assert.equal(app.element.status.textContent,"Saving terrain…");
   assert.equal(app.element.inputs.kind.disabled,true);assert.equal(app.element.inputs.depthFeet.disabled,true);assert.equal(app.element.save.disabled,true);assert.equal(app.element.clear.disabled,true);
@@ -235,7 +246,7 @@ test("a pending save marks the form busy and locks its controls until the write 
   assert.deepEqual(tag(creek),{kind:"water",depthFeet:1.25},"the second request was ignored, not queued");
   assert.equal(app.element.save.disabled,false);assert.equal(app.element.inputs.kind.disabled,false);assert.equal(app.element.busy.attributes["aria-busy"],undefined);
   creek.update=async()=>{throw new Error("You lack permission to update this Region.");};
-  app.element.inputs.kind.value="rubble";
+  type(app,{kind:"rubble"});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,"You lack permission to update this Region.");
   assert.equal(app.element.save.disabled,false,"controls unlock after a rejected write too");
@@ -259,10 +270,10 @@ test("a shape changed while the tag is being written is reported as a conflict, 
 
 test("a refused draft's error clears when the GM corrects it; a conflict stays (pre-review)",async()=>{
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
-  app.element.inputs.kind.value="water";
+  type(app,{kind:"water"});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.match(app.terrainError,/^Terrain was not set: /);
-  app.element.inputs.depthFeet.value="1";for(const listener of app.element.listeners.input)listener();
+  type(app,{depthFeet:"1"});
   assert.equal(app.terrainError,"");assert.equal(app.element.error.textContent,"");
   app.terrainError=TERRAIN_CHANGED;for(const listener of app.element.listeners.input)listener();
   assert.equal(app.terrainError,TERRAIN_CHANGED);
@@ -271,7 +282,7 @@ test("a refused draft's error clears when the GM corrects it; a conflict stays (
 test("another user's change that lands during a save is reported, and the next save is decided afresh (pre-review)",async()=>{
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),update=creek.update;
   creek.update=async data=>{await fire("updateRegion",creek,{},{},"other-gm");return update(data);};
-  app.element.inputs.kind.value="debris";
+  type(app,{kind:"debris"});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,TERRAIN_OVERLAPPED);
   creek.update=update;
@@ -285,7 +296,7 @@ test("the snapshot takes effect only when the controls showing it are in place (
   app.replacing=()=>gate.promise;
   creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
   const rendering=fire("updateRegion",creek,{},{},"other-gm");
-  app.element.inputs.kind.value="gravel";
+  type(app,{kind:"gravel"});
   const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   app.replacing=null;gate.resolve();await saving;await rendering;
   assert.equal(app.terrainError,TERRAIN_CHANGED);assert.deepEqual(tag(creek),{kind:"rubble"});
@@ -306,8 +317,7 @@ test("a draft started while a newer render is prepared keeps its original base, 
   creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
   const rendering=fire("updateRegion",creek,{},{},"other-gm");
   // The GM edits the old controls before they are replaced.
-  app.element.inputs.kind.value="gravel";for(const listener of app.element.listeners.input)listener();
-  app.element.inputs.kind.value="debris";// the new template shows the saved values
+  type(app,{kind:"gravel"});
   app.replacing=null;gate.resolve();await rendering;await app.rendering;
   assert.equal(app.element.inputs.kind.value,"gravel","the visible edit is put back");
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
@@ -321,10 +331,50 @@ test("a draft started while a newer render is prepared keeps its original base, 
 test("focus is not pulled back when the GM moved to another window during the save (agent-review)",async()=>{
   const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),gate=deferred(),update=creek.update;
   creek.update=async data=>{await gate.promise;return update(data);};
-  app.element.inputs.kind.value="debris";
+  type(app,{kind:"debris"});
   const doc=app.element.ownerDocument,elsewhere={};
   doc.activeElement=app.element.save;
   const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   doc.activeElement=elsewhere;gate.resolve();await saving;
   assert.equal(doc.activeElement,elsewhere);assert.deepEqual(tag(creek),{kind:"debris"});
+});
+
+test("the form's own write is recognised by its operation; any other update during the save is an overlap, even by the same GM (pre-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),update=creek.update;
+  // Foundry calls updateRegion for the form's own write, with the operation it was given.
+  creek.update=async(data,options={})=>{const result=await update(data);await fire("updateRegion",creek,data,options,"gm");return result;};
+  type(app,{kind:"debris"});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,"");assert.deepEqual(tag(creek),{kind:"debris"});
+  // The same GM's other operation (a collision, another browser tab) lands during the save.
+  creek.update=async(data,options={})=>{await fire("updateRegion",creek,{},{},"gm");const result=await update(data);await fire("updateRegion",creek,data,options,"gm");return result;};
+  type(app,{kind:"rubble"});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,TERRAIN_OVERLAPPED);
+  // Removal carries the operation too.
+  creek.update=async(data,options={})=>{const result=await update(data);await fire("updateRegion",creek,data,options,"gm");return result;};
+  await TerrainRegionConfig.DEFAULT_OPTIONS.actions.clear.call(app);
+  assert.equal(app.terrainError,"");assert.equal(tag(creek),undefined);
+});
+
+test("a form closed during its save still watches for overlaps and reports a failure by notification (pre-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),gate=deferred();
+  creek.update=async()=>{await gate.promise;throw new Error("You lack permission to update this Region.");};
+  type(app,{kind:"debris"});
+  const saving=TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  await app.close();
+  assert.ok(hookList.some(hook=>hook.name==="updateRegion"),"still watching while the write is pending");
+  const renders=app.renders;
+  gate.resolve();await saving;
+  assert.deepEqual(notices,["Ballistic Asphalt terrain (Creek): You lack permission to update this Region."]);
+  assert.equal(app.renders,renders,"a closed form is not reopened");assert.deepEqual(hookList,[]);
+});
+
+test("another user's change clears an earlier success message (pre-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
+  type(app,{kind:"debris"});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainStatus,"Terrain saved: Debris.");
+  creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};await fire("updateRegion",creek,{},{},"other-gm");await app.rendering;
+  assert.equal(app.terrainStatus,"");assert.equal(app.element.status.textContent,"");
 });

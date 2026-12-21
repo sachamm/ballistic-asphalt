@@ -257,7 +257,10 @@ export const terrainTagRecord=region=>{const source=region.toObject(true);return
 // own error; one that resolves is read back unless the caller confirms the
 // saved flag itself (`confirm: false`, as the fixed-obstacle collision does,
 // to word its own recovery). Refusals throw the same texts the form shows.
-export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true}={}) {
+// `operation` is passed to the Region update, so a caller can recognise its
+// own write in the updateRegion hook (removal then uses a ForcedDeletion
+// update rather than unsetFlag, which takes no options).
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null}={}) {
   if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   const before=snapshot??terrainTagRecord(region);
@@ -270,7 +273,9 @@ export async function configureTerrainRegion(region,data,user=game.user,{snapsho
   }
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.
-  const result=terrain===null?await region.unsetFlag(ID,"terrain"):await region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
+  const path=`flags.${ID}.terrain`;
+  const result=terrain!==null?await region.update({[path]:new foundry.data.operators.ForcedReplacement(terrain)},...(operation?[operation]:[]))
+    :operation?await region.update({[path]:new foundry.data.operators.ForcedDeletion()},operation):await region.unsetFlag(ID,"terrain");
   // The flag is confirmed against the Region as saved: a shape changed during
   // the write is a conflict, even if the flag itself saved.
   if(confirm&&canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);

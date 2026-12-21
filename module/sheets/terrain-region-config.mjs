@@ -8,6 +8,7 @@ import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormV
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 
+const ID="ballistic-asphalt";
 export const TERRAIN_CONTROL_LABEL="Ballistic Asphalt terrain";
 // Region ids are unique only within their scene, so the form is keyed by both.
 export const terrainFormKey=region=>`ba-terrain-${region.parent?.id??"scene"}-${region.id}`;
@@ -73,10 +74,13 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
     // Another GM's change to this Region re-renders the form; its deletion closes it.
     this.terrainHooks=[
       // A change by another user during a save is remembered and reported.
-      ["updateRegion",Hooks.on("updateRegion",(region,changed,options,userId)=>{
+      // Any update that is not this form's own write counts, whoever made it.
+      ["updateRegion",Hooks.on("updateRegion",(region,changed,options)=>{
         if(region!==this.region)return;
-        if(this.terrainPending){if(userId!==game.user?.id)this.terrainIntervened=true;return;}
-        this.render();
+        if(this.terrainPending){if(options?.[ID]?.terrainWrite!==this.terrainWriteId)this.terrainIntervened=true;return;}
+        // The saved tag may now differ from the last success message.
+        this.terrainStatus="";
+        if(this.rendered!==false)this.render();
       })],
       ["deleteRegion",Hooks.on("deleteRegion",region=>{if(region===this.region)this.close();})]
     ];
@@ -108,19 +112,25 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   _onClose(options) {
     super._onClose(options);
+    // A save still being written keeps watching for overlapping changes; its
+    // outcome is then reported by notification (terrainSave).
+    if(!this.terrainPending)this.terrainUnhook();
+  }
+
+  terrainUnhook() {
     for(const [hook,id] of this.terrainHooks)Hooks.off(hook,id);
     this.terrainHooks=[];
   }
 
-  terrainSave(data,control) {
-    return runTerrainSave(this,data,{
+  async terrainSave(data,control) {
+    const saved=await runTerrainSave(this,data,{
       configure:async(value)=>{
-        this.terrainIntervened=false;
+        this.terrainIntervened=false;this.terrainWriteId=`${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const snapshot=this.terrainDraft!==null?this.terrainDraftBase:this.terrainSnapshot;
         try {
           // No snapshot means no rendered view to have decided against.
           if(snapshot===null)throw new Error(TERRAIN_CHANGED);
-          const result=await configureTerrainRegion(this.region,value,game.user,{snapshot});
+          const result=await configureTerrainRegion(this.region,value,game.user,{snapshot,operation:{[ID]:{terrainWrite:this.terrainWriteId}}});
           // Foundry has no compare-and-set: another user's write that landed
           // during this one may have been overwritten, or may have overwritten it.
           if(this.terrainIntervened)throw new Error(TERRAIN_OVERLAPPED);
@@ -130,8 +140,14 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
           throw error;
         }
       },
-      render:()=>this.render(),control
+      render:async()=>{if(this.rendered!==false)await this.render();},control
     });
+    // Closed while the save was written: the form cannot show the outcome.
+    if(this.rendered===false) {
+      this.terrainUnhook();
+      if(!saved&&this.terrainError)ui.notifications?.error(`${TERRAIN_CONTROL_LABEL} (${this.region?.name??"Region"}): ${this.terrainError}`);
+    }
+    return saved;
   }
 
   static async #save(event) {
