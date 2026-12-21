@@ -1989,7 +1989,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // [path, value] for every field a write names; value is undefined for a deletion.
   const namedFields=(data,prefix="")=>Object.entries(data??{}).flatMap(([key,value])=>{
     const removed=/(^|\.)-=/.test(key),name=`${prefix}${key.replace(/(^|\.)-=/g,"$1")}`;
-    return isPlain(value)&&!removed?[[name,value,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:value]];
+    return isPlain(value)&&!removed?[[name,undefined,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:Array.isArray(value)?JSON.parse(JSON.stringify(value)):value]];
   });
   const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
   const covered=(path,fields)=>fields.some(([name,,kind])=>kind!=="branch"&&(path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`)));
@@ -1999,7 +1999,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     const start=expected;let last=fingerprint(),wrote=false;
     const guarded=(method,fields)=>async(...args)=>{
       if(!sameParts(fingerprint(),last))throw changed();
-      const before=vehicleSource(),result=await tagged[method](...args),after=vehicleSource(),named=fields(args),now=fingerprint();
+      // What the write names is read before it runs, since an update may change its own argument.
+      const named=fields(args),before=vehicleSource(),result=await tagged[method](...args),after=vehicleSource(),now=fingerprint();
       if(changedPaths(before,after,"").some(path=>!covered(path,named))||!sameParts(now,start,owns))throw changed();
       if(!persisted(after,named))throw new Error(`${actor.name}: a vehicle write while ${step} did not save.`);
       last=now;wrote=true;return result;
@@ -2053,7 +2054,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     throw new Error(message);
   };
   const beforeAdmission=outsideSaves();
-  await saveTagged(state);
+  try{await saveTagged(state);}
+  catch(error){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}
   if(outsideSaves()!==beforeAdmission)throw overlapped(conflict);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
@@ -2087,7 +2089,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
   // Saving over an encounter someone else changed would discard their change.
   // Another writer's encounter save, even one that left the same values, counts.
-  const encounterKept=()=>fingerprint()?.remote===expected.remote;
+  // Only encounter saves count here; the documents were last checked by the final step.
+  const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
   if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
   try{await saveTagged(state);}

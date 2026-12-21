@@ -658,3 +658,27 @@ test("an outside encounter save overlapping the withdrawal is flagged too",async
   try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Another encounter save overlapped .* may have been lost/);}
   finally{game.settings.set=set;}
 });
+
+test("an update that rewrites its own argument cannot make discarded damage look saved",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);
+  car.update=async(data,options)=>{for(const key of Object.keys(data))if(key.startsWith("system.armor.front"))data[key]=key.endsWith("metal")?car.system.armor.front.metal:car.system.armor.front.value;return update(data,options);};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while vehicle damage was applied did not save/);
+});
+
+test("another user's vehicle edit during the completion save is not reported as encounter loss",async()=>{
+  const {car,collide}=await setup({dp:40});registerGameplay();
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++saves===2)hooks.updateActor(car,{},{}, "other-user");};
+  try{await collide({type:"head-on",obstacleDm:"1"});}finally{game.settings.set=set;}
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("an admission save that persists and then rejects explains the saved record",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++saves===1)throw new Error("Socket timeout.");};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/^Error: Socket timeout\. No collision effects were applied, and its record reads as interrupted, so repeating the command is refused\.$/);}
+  finally{game.settings.set=set;}
+  assert.equal(car.system.speed,40);
+});
