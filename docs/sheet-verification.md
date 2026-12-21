@@ -851,7 +851,7 @@ human/AT check was done.
 
 For the GM, the character and vehicle sheets explain a refused **Start scene
 encounter**, **Resolve damage & next phase** or **End encounter** before the
-command is sent. The sentence above the buttons gives the service's own
+command is sent. The sentence below the buttons gives the service's own
 refusal, and the button's `aria-describedby` points at it. Ready controls get
 no extra text and the buttons stay enabled.
 
@@ -878,8 +878,9 @@ dispatcher's record admission (the saved encounter profile, each participant's
 rules records and, for the phase advance, the supported-record and grenade
 flight checks); any refusal there produces no sentence and is left to the
 service, as are stale phase keys and unreadable records. Other participants
-can change without rendering the sheet, so each control re-checks when it
-gains focus or the pointer. Nothing is gated client-side and the services are
+can change without rendering the sheet, so the panel re-checks every
+sentence when one of its controls gains focus or the pointer. The sentences
+sit below the buttons, so showing or hiding one never moves a button. Nothing is gated client-side and the services are
 unchanged. **Set encounter lighting** is not explained: its only refusals are
 a stale phase and a non-boolean choice, which the checkbox cannot send.
 
@@ -888,7 +889,9 @@ commands through the gameplay fixture for each explained state. It asserts
 that the refusal message equals the explanation's reason, that the sheet text
 carries it, and that the refused command changes neither the encounter nor any
 actor. It also checks the check order, destroyed participants, that the phase
-advance clears pending damage, silence on malformed records, GM-only context
+advance clears pending damage and a waiver clears owed movement, silence on
+malformed participant, crew, timed-character and grenade-flight records,
+GM-only context
 with sheet-unique ids, and the template wiring on both panels. No live Foundry
 render, screen-reader announcement or human/AT check was done.
 

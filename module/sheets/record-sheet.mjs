@@ -416,9 +416,11 @@ function recordSheet(Base) {
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
     }
     // GM encounter controls: the phase advance depends on every participant,
-    // whose records can change without rendering this sheet, so each control
-    // re-checks when it gains focus or the pointer. View-only; the commands
-    // stay enabled and the services stay authoritative.
+    // whose records can change without rendering this sheet, so the panel
+    // re-checks every sentence when one of its controls gains focus or the
+    // pointer. Sentences sit below the buttons, so showing or hiding one never
+    // moves a button under the pointer. View-only; the commands stay enabled
+    // and the services stay authoritative.
     _gmEncounterSources() {
       return {actors:game.actors,scenes:game.scenes?.contents??[canvas.scene].filter(Boolean),viewed:canvas.scene??null,resolve:uuid=>foundry.utils.fromUuidSync(uuid)};
     }
@@ -435,8 +437,9 @@ function recordSheet(Base) {
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
     }
     _bindGmEncounterHelp(options) {
-      for(const help of this.element?.querySelectorAll("[data-gm-encounter-unavailable]")??[]) {
-        const action=help.dataset.gmEncounterUnavailable,refresh=()=>this._refreshGmEncounterHelp(action);
+      const actions=[...this.element?.querySelectorAll("[data-gm-encounter-unavailable]")??[]].map(help=>help.dataset.gmEncounterUnavailable);
+      const refresh=()=>{for(const action of actions)this._refreshGmEncounterHelp(action);};
+      for(const action of actions) {
         const button=this.element.querySelector(`[data-action="${action}"]`);
         button?.addEventListener("focus",refresh,options);button?.addEventListener("pointerenter",refresh,options);
       }
@@ -1222,7 +1225,7 @@ function recordSheet(Base) {
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
-        vehicle, gm:game.user.isGM, active, encounterActive:state.active,gmEncounterHelp:this._gmEncounterHelp(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",

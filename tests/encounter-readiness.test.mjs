@@ -131,7 +131,8 @@ test("both record-sheet encounter panels link each GM control to its sentence",(
     const wired=template.split(`data-action="${action}"{{#if gmEncounterHelp.${action}.text}} aria-describedby="{{gmEncounterHelp.${action}.id}}"{{/if}}>`).length-1;
     assert.equal(wired,2,`${action} is wired on the character and vehicle panels`);
   }
-  assert.equal(template.split(`{{#each gmEncounterHelp}}<p id="{{id}}" class="ba-action-unavailable" data-gm-encounter-unavailable="{{@key}}"{{#unless text}} hidden{{/unless}}>{{text}}</p>{{/each}}`).length-1,2);
+  // The sentences follow the buttons, so toggling one never moves a button.
+  assert.equal(template.split(`End encounter</button>{{/unless}}</div>{{#each gmEncounterHelp}}<p id="{{id}}" class="ba-action-unavailable" data-gm-encounter-unavailable="{{@key}}"{{#unless text}} hidden{{/unless}}>{{text}}</p>{{/each}}{{/if}}`).length-1,2);
 });
 
 test("Resolve damage & next phase explains: a pedestrian with steps left, naming its own remedy",async()=>{
@@ -141,4 +142,39 @@ test("Resolve damage & next phase explains: a pedestrian with steps left, naming
   assert.ok(participantMovementLeft(person,encounter())>0,"the walker owes movement this phase");
   const explained=await sameRefusal("next");
   assert.equal(explained.reason,"Walker still has movement to resolve. Finish or decline its remaining steps.");
+});
+
+test("the phase advance's own admission refusals give no sentence: an unsupported timed character",async()=>{
+  await started(actor=>{actor.system.speed=40;});
+  const person=driver("Bystander");person.system.health.value=0;person.system.rules={profile:"unknown"};game.actors.push(person);
+  assert.equal(gmEncounterControlText("next",{user:gm,state:encounter(),...sources()}),"");
+  await assert.rejects(send("next"),error=>!/movement to resolve/.test(error.message));
+});
+test("the phase advance's own admission refusals give no sentence: a malformed grenade flight record",async()=>{
+  await started(actor=>{actor.system.speed=40;});setSaved({...saved,grenades:[{id:"g",flightCounters:"bad"}]});
+  assert.equal(gmEncounterControlText("next",{user:gm,state:encounter(),...sources()}),"");
+  await assert.rejects(send("next"),error=>!/movement to resolve/.test(error.message));
+});
+test("an unsupported crew member of a participant gives no sentence",async()=>{
+  const actor=await started(actor=>{actor.system.speed=40;});
+  game.actors.get(actor.system.crew[0].actorId).system.rules={profile:"unknown"};
+  for(const action of ["next","end"])assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
+});
+test("waiving a vehicle's remaining movement clears the phase-advance explanation",async()=>{
+  const actor=await started(actor=>{actor.system.speed=40;});
+  assert.ok(explain("next"));
+  await command("skipMovement",actor);
+  assert.equal(explain("next"),null);
+  await command("next");
+});
+test("Start has no explanation when only a pedestrian stands on the viewed scene, and starts",async()=>{
+  canvas.scene=scene;const person=driver("Walker");game.actors.push(person);token(person,0,0,0);
+  assert.equal(explain("start"),null);
+  assert.equal(gmEncounterControlText("start",{user:gm,state:encounter(),...sources()}),"");
+  await command("start");
+  assert.deepEqual(encounter().participants,[person.uuid]);
+});
+test("End encounter explains pending damage before active grenades, as the service checks",async()=>{
+  const actor=await started();setSaved({...saved,pending:[{actorUuid:actor.uuid,side:"front",amount:1,controlAmount:0}],grenades:[{id:"g"}]});
+  assert.match((await sameRefusal("end",{remedy:/queued damage/})).reason,/pending phase damage/);
 });
