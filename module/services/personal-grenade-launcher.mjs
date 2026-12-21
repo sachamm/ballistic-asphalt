@@ -30,6 +30,9 @@ function tracked(label,document,read,changes,written) {
     if(!step.is(step.before))throw new Error(`${label[0].toUpperCase()}${label.slice(1)} changed while this command was running; nothing further was written.`);
     step.attempted=true;
     const updated=await document.update(changes(document.system,written));
+    // Foundry resolves a hook-cancelled update without a document and persists nothing, so a
+    // value matching ours afterwards was written by someone else and must not be rolled back.
+    if(!updated)step.attempted=false;
     if(!updated||!step.is(written))throw new Error(`Saving ${label} was not confirmed; nothing further was written.`);
   };
   return step;
@@ -85,9 +88,9 @@ function launcher(actor,itemId) {
 // to that payment refunds it, so a failed load never costs anything. If the launcher may
 // already hold the rounds, the payment is kept and the error names the transaction.
 export function loadPersonalGrenadeLauncher(actor,payload,state,user,deps) {
-  return queued(()=>loadLauncher(actor,payload,fresh(state,deps),user));
+  return queued(()=>loadLauncher(actor,payload,fresh(state,deps),user,deps));
 }
-async function loadLauncher(actor,payload,state,user) {
+async function loadLauncher(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load the grenade launcher.");
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
@@ -108,6 +111,8 @@ async function loadLauncher(actor,payload,state,user) {
     }
     if(payment.duplicate)throw new Error(`Payment ${txId} was already recorded; review the launcher before loading again.`);
     try {
+      // The payment can yield to other commands, so loading is rechecked just before writing.
+      if(fresh(state,deps).active)throw new Error("An encounter started while the purchase was being recorded; nothing was loaded.");
       if(!step.is(step.before))throw new Error("The launcher changed while the purchase was being recorded; nothing was loaded.");
       await step.write();
     } catch(error) {
@@ -136,13 +141,14 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire the grenade launcher.");
   if(state.active&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
+  // The last asynchronous step: every check below sees the documents as the snapshots will.
+  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent;
   if(!state.active||!pose.scene)throw new Error("Fire the grenade launcher from an on-foot participant in the current encounter.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
   const limit=personalCarryLimit(actor.system);
   if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
   const item=launcher(actor,payload.itemId),data=item.system,key=`${state.id}:${state.turn}`;
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
-  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent;
   const origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const clouds=(deps.roadZones?.(scene,pose.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
@@ -151,8 +157,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
-  // Token and scene lookups above can yield, so the firing action is checked again just before
-  // the snapshots are taken: one spent meanwhile must refuse the shot, not look like a no-op.
+  // Token lookups above can yield, so the firing action is checked again here, after the last
+  // await: one spent meanwhile must refuse the shot, not look like a no-op.
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const steps=[
     tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),

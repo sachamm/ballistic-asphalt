@@ -2736,8 +2736,9 @@ nothing is refunded and the error says so. After a failed write, only writes thi
 command attempted are rolled back, and only while the document still holds what it
 wrote. A document changed elsewhere in between is reported, not overwritten, and a
 write is refused when its document no longer matches the state the command planned
-against. The firing action is checked again just before the shot's snapshots are
-taken, and a restoration or refund whose call rejects after it persisted is recognised
+against. Every firing check runs after the last asynchronous lookup, just before the shot's
+snapshots are taken, a hook-cancelled write (which persists nothing) is never rolled
+back, a purchase is refused if an encounter started while it was paid, and a restoration or refund whose call rejects after it persisted is recognised
 by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.
 

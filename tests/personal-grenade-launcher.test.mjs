@@ -74,6 +74,12 @@ test("an on-foot character loads, fires in order and resolves each grenade after
   await phases(5);
   assert.equal(saved.grenades.length,0);assert.equal(saved.grenadeHistory.at(-1).type,"smoke");
   assert.ok(scene.drawings.some(drawing=>drawing.flags["ballistic-asphalt"].hazard.kind==="smoke"));
+  assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);
+  assert.match(await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/launched paint grenade \(to hit 7, landing roll in five phases; impact fuse\)/);
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(item.system.ammunition.value,0);assert.equal(saved.grenades[0].type,"paint");
+  await phases(5);
+  assert.equal(saved.grenades.length,0);assert.deepEqual(saved.grenadeHistory.map(entry=>entry.type),["smoke","paint"]);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/empty/);
 });
 
 test("launcher purchases and firing reject unsafe or unsupported states without spending",async()=>{
@@ -511,4 +517,33 @@ test("a refund that persists before its call rejects is not reported as missing"
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher write failed$/);
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
   assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
+});
+
+test("a launcher stored or destroyed while the token is resolved cannot fire",async()=>{
+  for(const change of [item=>{item.system.storedIn="pack";},item=>{item.system.durability.value=0;}]) {
+    resetGameplay();
+    const {p,item}=await launcherInEncounter();
+    const active=p.getActiveTokens.bind(p);let calls=0;
+    p.getActiveTokens=(...args)=>{if(++calls===2)change(item);return active(...args);};
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Retrieve this launcher|destroyed|Repair the invalid backpack/);
+    assert.equal(calls,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+  }
+});
+
+test("an encounter started while a purchase is paid loads nothing and refunds it",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const update=p.update.bind(p);let armed=true,started;
+  p.update=async changes=>{const result=await update(changes);if(armed&&ledgerKey(changes)){armed=false;started=command("start");await started;}return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/encounter started while the purchase was being recorded/);
+  assert.ok(saved.active);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+  assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
+});
+
+test("a cancelled firing-action write never rolls back the same action recorded elsewhere",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const key=`${saved.id}:${saved.turn}`;let armed=true;
+  const update=p.update.bind(p);
+  p.update=async changes=>{if(armed&&changes["system.lastFired"]===key){armed=false;p.system.lastFired=key;p.system.pedestrian.pace="stationary";return undefined;}return update(changes);};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: Saving the character's firing action was not confirmed; nothing further was written.$/);
+  assert.equal(p.system.lastFired,key);assert.equal(p.system.pedestrian.pace,"stationary");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(saved.grenades?.length??0,0);
 });
