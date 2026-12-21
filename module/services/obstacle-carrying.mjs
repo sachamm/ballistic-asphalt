@@ -427,8 +427,14 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // orphaned copy, whose carrier is then rebound to this character.
   // The GM can also take over an orphaned reservation found by its source
   // Region, when the recreated carrier has no record of it.
-  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&candidate.from.scene===correctionScene(actor)?.id&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
+  // On the named counter's scene, once it is checked to be this character's.
+  const requested=kind==="pickUp"&&user.isGM&&!entry&&payload.tokenUuid?globalThis.foundry?.utils?.fromUuidSync?.(payload.tokenUuid):null;
+  if(kind==="pickUp"&&user.isGM&&!entry&&payload.tokenUuid&&(requested?.documentName!=="Token"||requested.actor?.uuid!==actor.uuid))throw new Error("Select this vehicle's owned scene token first.");
+  const lookupScene=requested?.parent??correctionScene(actor);
+  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&candidate.from.scene===lookupScene?.id&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
   const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:orphanReservation;
+  // Snapshot with the eligibility check; scheduling writes only over it.
+  const key=OPERATION+actor.uuid,checkedOperation=rawStore()[key]??null;
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
@@ -472,14 +478,15 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
   // Saved uncommitted first, and committed only once the character's mirror
   // and pace are saved, so a command that fails can never run later.
-  const key=OPERATION+actor.uuid,uncommitted={...operation,committed:false},guard=tracked("obstacle command",key,rawStore()[key]);
-  await writeOperation(actor,uncommitted,guard);
+  const uncommitted={...operation,committed:false},guard=tracked("obstacle command",key,checkedOperation);
   const previous={operation:structuredClone(actor.system.personalOperation??{}),pace:actor.system.pedestrian?.pace};
   // Both the mirror and the stationary pace must persist; each is checked
   // and, if this command fails, restored on its own.
   const mirrored=document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation);
   const stationary=document=>document.system.pedestrian?.pace==="stationary";
   try{
+    // A hook-altered first write is rolled back too, so it never runs.
+    await writeOperation(actor,uncommitted,guard);
     await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>mirrored(document)&&stationary(document),"The obstacle action",guard);
     await writeOperation(actor,{...operation,committed:true},guard);
   }catch(error){
