@@ -99,13 +99,18 @@ test("End encounter explains: an active grenade",async()=>{await started();setSa
 
 test("a malformed participant record gives no sentence; the service reports its own refusal",async()=>{
   const actor=await started(actor=>{actor.system.speed=40;});
-  actor.system.rules={profile:"unknown"};
-  for(const action of ["next","end"])assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
-  await assert.rejects(send("next"),error=>!/movement to resolve/.test(error.message));
+  actor.system.rules={profile:"unknown"};setSaved({...saved,grenades:[{id:"g"}]});
+  assert.ok(explain("next")&&explain("end"),"both commands would otherwise be explained");
+  for(const action of ["next","end"]) {
+    assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
+    await assert.rejects(send(action),error=>error.message!==explain(action).reason);
+  }
 });
 test("a malformed saved encounter profile gives no sentence",async()=>{
-  car();setSaved({...saved,rules:"broken"});
+  setSaved({...saved,rules:"broken"});
+  assert.ok(explain("start"),"Start would otherwise be explained");
   assert.equal(gmEncounterControlText("start",{user:gm,state:encounter(),...sources()}),"");
+  await assert.rejects(send("start"),/Invalid saved encounter profile/);
 });
 
 test("the sheet context offers one sentence per offered control, with sheet-unique ids, to the GM only",async()=>{
@@ -157,8 +162,12 @@ test("the phase advance's own admission refusals give no sentence: a malformed g
 });
 test("an unsupported crew member of a participant gives no sentence",async()=>{
   const actor=await started(actor=>{actor.system.speed=40;});
-  game.actors.get(actor.system.crew[0].actorId).system.rules={profile:"unknown"};
-  for(const action of ["next","end"])assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
+  game.actors.get(actor.system.crew[0].actorId).system.rules={profile:"unknown"};setSaved({...saved,grenades:[{id:"g"}]});
+  assert.ok(explain("next")&&explain("end"),"both commands would otherwise be explained");
+  for(const action of ["next","end"]) {
+    assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
+    await assert.rejects(send(action),error=>error.message!==explain(action).reason);
+  }
 });
 test("waiving a vehicle's remaining movement clears the phase-advance explanation",async()=>{
   const actor=await started(actor=>{actor.system.speed=40;});
