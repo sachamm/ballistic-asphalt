@@ -1225,7 +1225,9 @@ own heading. After a skid's slide, the rest of
 the phase's move is ordinary travel, so a reversing vehicle continues backwards.
 A road zone met while a crash moves the counter takes the crash's heading on the
 slide itself and ordinary travel on the rest of a skid's move, including in the
-crash's final phase after its record is cleared.
+crash's final phase after its record is cleared. A crash from a contact on that
+ordinary-travel part takes the ordinary heading even when a follow-up skid is
+already pending.
 
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.
