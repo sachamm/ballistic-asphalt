@@ -266,7 +266,10 @@ for(const [label,change]of [
   ["the counter moves away",({counter})=>{counter.y=700;}],
   ["the obstacle is moved",({tree})=>{tree.source.shapes=[rect(160,300,30,20)];}],
   ["the counter changes elevation",({tree})=>{tree.source.elevation={bottom:5,top:10};}],
-  ["the vehicle's speed changes",({car})=>{car.system.speed=10;}]
+  ["the vehicle's speed changes",({car})=>{car.system.speed=10;}],
+  ["the counter rotates in place",({counter})=>{counter.rotation=180;}],
+  ["the counter is deleted",({counter})=>{scene.tokens.splice(scene.tokens.indexOf(counter),1);}],
+  ["the counter is reassigned to another vehicle",({counter})=>{counter.actor=vehicle("Other",driver("Other pilot"));}]
 ])test(`a collision is refused when ${label} while the dice roll`,async()=>{
   const context=await setup({dp:40}),{car,tree,collide}=context,armor=JSON.stringify(car.system.armor);
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();change(context);return this;}};

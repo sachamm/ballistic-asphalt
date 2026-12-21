@@ -1873,7 +1873,10 @@ async function collideFixedObstacle(actor,payload,state,user) {
   // Region shape) and the vehicle keep the speed the result was worked out from.
   const unchanged=()=>{
     try {
-      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||actor.system.speed!==initialSpeed)return false;
+      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||scene.tokens.get(source.id)!==source||source.actor?.uuid!==actor.uuid||actor.system.speed!==initialSpeed)return false;
+      // The facing and heading were taken from this exact saved pose.
+      const pose=tokenPose(source).pose;
+      if(pose.x!==shape.pose.x||pose.y!==shape.pose.y||pose.rotation!==shape.pose.rotation)return false;
       const now=fixedObstacleRegion(source,obstacle.id);
       return Boolean(now)&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
     } catch {return false;}

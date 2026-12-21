@@ -820,6 +820,12 @@ function recordSheet(Base) {
           if(previous&&!kept&&view.available)select._baObstacleLost=true;
         }
         if(select.value||!view.available)select._baObstacleLost=false;
+        // The obstacle DM belongs to one obstacle: a different choice clears it.
+        if(select._baLastObstacle!==undefined&&select._baLastObstacle!==select.value) {
+          const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";
+          this._controlValues?.set("obstacleDm","");
+        }
+        select._baLastObstacle=select.value;
         if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
         select.disabled=!view.available;
       }
