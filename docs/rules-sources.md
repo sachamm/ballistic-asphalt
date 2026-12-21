@@ -310,6 +310,8 @@ formula is introduced.
   headings (more than 90 degrees apart counts as opposite). The sheet now offers
   this choice. Before, it never sent one, so every sheet sideswipe counted as
   same-direction.
+- A vehicle that loses control after a collision crashes along its direction of
+  travel: backwards, opposite its facing, when it was reversing.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected
