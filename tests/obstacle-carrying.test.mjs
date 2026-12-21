@@ -1297,8 +1297,31 @@ test("a failed adoption puts back the character's record even when a hook rename
   assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,p.uuid,"the stored copy is as it was");
   // A put-back that fails is reported.
   copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}throw new Error("refused");};
-  await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/The carried obstacle was not saved; the character's record still names the obstacle \(refused\), so clear it with Put down as GM\./);
+  await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/The carried obstacle was not saved; the character's record still names the obstacle \(refused\), so give the obstacle to this character again to finish the adoption\./);
   copy.update=update;
+  // That advice works: the retry completes the adoption without placing anything.
+  assert.match(await command("adoptCarriedObstacle",copy,{entryId:id}),/Carrier copy: now carries Crate/);
+  assert.equal(scene.regions.length,0,"no Region was placed");
+  assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,copy.uuid);
+});
+
+test("cancelling an orphaned pick-up keeps another character's pick-up of the same Region",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  store["x.orphan"]={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  const pending={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"own",entry:""};
+  store[`operation:${p.uuid}`]=pending;store["operation:Actor.gone"]={...pending,owner:"Actor.gone",attempt:"orphan"};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  p.system.personalOperation={...pending};
+  assert.deepEqual(obstacleCorrections(p,scene),[{entryId:"x.orphan",name:"Crate",mode:"cancel"}]);
+  assert.match(await command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/interrupted pick-up of Crate cancelled/);
+  const after=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.equal(after["x.orphan"],undefined);assert.equal(after["operation:Actor.gone"],undefined,"the orphan's own operation goes");
+  assert.equal(obstacleOperation(p).attempt,"own","this character's pick-up stays");assert.equal(p.system.personalOperation.attempt,"own");
+  // An entry past its pick-up (a saved destination) is never offered for cancelling.
+  after["x.placed"]={...store["x.orphan"],id:"x.placed",placing:{id:"dest",scene:scene.id,data:{}}};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",after);
+  assert.deepEqual(obstacleCorrections(p,scene).filter(candidate=>candidate.mode==="cancel"),[]);
 });
 
 test("an obstacle mirror without an encounter field is still cleaned up",async()=>{
