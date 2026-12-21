@@ -104,7 +104,7 @@ test("only the counter that made the maneuver can even out",async()=>{
 });
 
 // The counter's saved centre pose in tabletop inches.
-const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation,level:t.level};};
+const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation,level:t.level,stamp:t._stats.modifiedTime};};
 
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
@@ -203,13 +203,12 @@ test("a failed eligibility write does not interrupt the move's road effects",asy
   assert.equal(saved.movementStarted,true);
 });
 
-test("evening-out comes straight out of the maneuver: not after the counter turns or moves",async()=>{
+test("evening-out comes straight out of the maneuver: turning away and back does not restore it",async()=>{
   const {a,t}=await drifted();
-  // Turned off the grid by the maneuver, then back by hand.
-  t.rotation=15;t.rotation=0;t.x=436;
+  await t.update({rotation:15});await t.update({rotation:0});
+  assert.equal(t.rotation,0);assert.equal(t.x,435);
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/comes straight out of the maneuver/);
-  t.x=435;
-  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+  assert.equal(t.x,435);
 });
 
 
@@ -225,7 +224,7 @@ test("ending edge to edge with another counter is allowed and spends no movement
 test("evening-out is refused after the counter changes level",async()=>{
   const {a,t}=await drifted();
   t.level="upperLevel";
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level since/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or been edited since/);
   assert.equal(t.x,435);
 });
 
@@ -239,7 +238,7 @@ test("the maneuver's landing level is the one it landed on, not one set during r
   oil.setFlag=async(...args)=>{const result=await setFlag(...args);t.level="upperLevel";return result;};
   await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
   assert.equal(a.system.turnState.maneuverPose.level,"defaultLevel0000");
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level since/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level or been edited since/);
   assert.equal(t.x,435);
 });
 
@@ -370,7 +369,7 @@ test("a counter moved during the record write is not moved, and the use is refun
   const {a,t}=await drifted();
   const update=a.update.bind(a);let once=true;
   a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once){once=false;t.x=900;}return result;};
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/has moved, turned or changed level since\. The counter was not moved; this phase's evening-out is still available/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/has moved, turned, changed level or been edited since\. The counter was not moved; this phase's evening-out is still available/);
   a.update=update;assert.equal(t.x,900);
 });
 
@@ -387,4 +386,27 @@ test("a counter turned to another parallel facing since the maneuver cannot even
   t.rotation=90;
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/comes straight out of the maneuver/);
   assert.equal(t.x,435);assert.equal(t.rotation,90);
+});
+
+test("moving the counter away and back after the maneuver does not restore evening-out",async()=>{
+  const {a,t}=await drifted();
+  // A drag away and back: two ordinary token updates that end at the landing pose.
+  await t.update({x:600});await t.update({x:435});
+  assert.equal(t.x,435);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved, turned, changed level or been edited since/);
+  assert.equal(t.x,435);
+});
+
+test("a counter without a modification time cannot even out (fails closed)",async()=>{
+  const {a,t}=await drifted();
+  delete t._stats.modifiedTime;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/been edited since/);
+});
+
+test("a counter update that throws leaves the use spent and asks the GM to check",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update;t.update=async()=>{throw new Error("socket lost");};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter update failed \(socket lost\); this phase's evening-out is spent, and the GM checks where the counter stands/);
+  t.update=update;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
 });

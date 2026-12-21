@@ -11,7 +11,11 @@ import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 // The phase key, counter and end pose recorded by a maneuver move, read by the
 // evening-out command: only the counter that maneuvered, still where the
 // maneuver left it, may even out.
-export const maneuverRecord=(phase,tokenUuid,pose,level=null)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{x:pose.x,y:pose.y,rotation:pose.rotation,level}});
+export const maneuverRecord=(phase,tokenUuid,pose,level=null,stamp=null)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{x:pose.x,y:pose.y,rotation:pose.rotation,level,stamp}});
+// The token document's last modification time. Any later change to the token,
+// including a move away and back, changes it, so the maneuver record keeps the
+// time the counter landed. Without one, evening-out is refused (fails closed).
+export const tokenStamp=token=>{const value=token?._stats?.modifiedTime;return Number.isFinite(value)?value:null;};
 const samePose=(a,b,tolerance)=>Boolean(a&&b)&&Math.hypot(a.x-b.x,a.y-b.y)<=tolerance&&Math.abs(((a.rotation-b.rotation)%360+540)%360-180)<=1e-6;
 
 // Why the vehicle cannot even out now, or null. `local` is this phase's
@@ -55,7 +59,8 @@ function evenOutPlan(actor,token,payload,{state,phase,user,tokenPose,localState,
   if(!parallelToGrid(shape.pose.rotation))throw new Error("Evening-out needs the counter parallel to the grid lines.");
   // Saved token x/y are whole pixels; allow up to that rounding.
   const pixelTolerance=Math.SQRT1_2/shape.scale+1e-6;
-  if(!samePose(local.maneuverPose,shape.pose,pixelTolerance)||(local.maneuverPose.level??null)!==levelOf(token))throw new Error("Evening-out comes straight out of the maneuver; the counter has moved, turned or changed level since.");
+  const stamp=tokenStamp(token);
+  if(!samePose(local.maneuverPose,shape.pose,pixelTolerance)||(local.maneuverPose.level??null)!==levelOf(token)||stamp===null||local.maneuverPose.stamp!==stamp)throw new Error("Evening-out comes straight out of the maneuver; the counter has moved, turned, changed level or been edited since.");
   // Saved token x/y are whole pixels: half a pixel is the alignment tolerance.
   const ideal=evenOutPose(shape,{dx:payload.dx,dy:payload.dy},0.5/shape.scale+1e-6);
   // Check and save the position the token will actually hold: whole pixels.
@@ -98,7 +103,8 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
     throw new Error(`${error.message} The counter was not moved; this phase's evening-out is ${refunded?"still available":"spent (its refund was not saved)"}.`);
   }
   const {shape,patch,target,level,pixelTolerance}=plan;
-  await token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false});
+  try{await token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false});}
+  catch(error){throw new Error(`The counter update failed (${error.message}); this phase's evening-out is spent, and the GM checks where the counter stands.`);}
   // Read back what was saved. The use stays spent either way.
   const landed=tokenPose(token).pose,landedLevel=levelOf(token);
   if(samePose(landed,shape.pose,1e-9)&&landedLevel===level)throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");

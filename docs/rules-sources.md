@@ -469,7 +469,10 @@ Interpretations for confirmation:
   counter that made the maneuver may even out, and only while it is still
   where the maneuver left it (not after it has moved, turned or changed scene
   level). Its landing pose and level are read together as it lands, before
-  road effects. Braking and special-maneuver continuations don't qualify. It
+  road effects, along with the token's last modification time. Any later
+  change to the token, even a move away and back, changes that time and ends
+  eligibility. A token without a modification time cannot even out, so the
+  check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
   is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
   corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
