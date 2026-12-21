@@ -1974,3 +1974,16 @@ test("deleting a carrier's actor or unlinked counter refreshes the GM's sheets t
   const user=game.user;game.user=owner;
   try{assert.deepEqual(fire("deleteActor",gone),[],"a player's client has no corrections to offer");}finally{game.user=user;}
 });
+
+test("a deleted scene's unlinked carrier, and only a Region on the stored scene, refresh sheets",async()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:"Scene.old.Token.t9.Actor.d99",from:{scene:"old",region:"r1"}}});
+  const {fire}=sheetRefresh(p,q);
+  assert.deepEqual(fire("deleteScene",{id:"old"}),["Bystander","Carrier"]);
+  // A Region with the same id on another scene is not the stored copy's source.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:q.uuid,from:{scene:"old",region:"r1"}}});
+  const twin=region("Twin",{kind:"obstacle"});twin.id="r1";twin.parent={id:"copy",tokens:new Collection()};
+  assert.deepEqual(fire("updateRegion",twin,{},{}),[]);
+  twin.parent={id:"old",tokens:new Collection()};
+  assert.deepEqual(fire("updateRegion",twin,{},{}),["Bystander"]);
+});

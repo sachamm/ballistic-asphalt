@@ -334,18 +334,18 @@ export function registerGameplay() {
   // copy picked up from it or placed from it.
   const regionChanged=region=>{
     const marker=region?.toObject?.(true)?.flags?.[ID]?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
-    const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id||entry.id===marker||entry.placing?.id===region?.id));
+    const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records)]);
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
   // A character's counter moving or being selected changes what is in reach.
   for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>refreshObstacleSheets([token?.actor]));
   Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
-  // Deleting a carrier (its actor, or an unlinked counter's token) orphans its
+  // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
   // stored copy without touching the store or a Region: on the GM's client,
   // refresh every sheet that may now offer a correction for it.
   const carrierLeft=()=>{if(game.user?.isGM)refreshObstacleSheets(affected(Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(entry=>entry?.carrier&&!actorOf(entry.carrier))));};
-  for(const type of ["Actor","Token"])Hooks.on(`delete${type}`,carrierLeft);
+  for(const type of ["Actor","Token","Scene"])Hooks.on(`delete${type}`,carrierLeft);
   // A scene switch changes the counters and scene every sheet works from.
   Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
