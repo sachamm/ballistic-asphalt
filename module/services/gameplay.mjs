@@ -62,9 +62,9 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {weaponUseRefusal,WEAPON_ACTIONS} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
+import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
@@ -164,21 +164,6 @@ function vehicleDriver(actor,state) {
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
 
-// Classic p. 23: a person holding a carried obstacle can't use any weapon,
-// vehicle-mounted ones included. The person is the acting character, or the
-// selected (else the driving) crew member of a vehicle. Switching automatic
-// fire off stays allowed.
-function assertMayUseWeapons(actor,action,payload) {
-  if(!WEAPON_ACTIONS.includes(action)||!actor)return;
-  if(action==="automatic"&&actor.items?.get(payload.itemId)?.system.automatic)return;
-  let person=actor;
-  if(actor.type==="vehicle") {
-    const id=payload.person||actor.system.crew?.find(member=>member.role==="driver")?.actorId;
-    person=id?game.actors.get(id):null;
-  }
-  const refusal=person?.type==="driver"?weaponUseRefusal(person.system):null;
-  if(refusal)throw new Error(refusal);
-}
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const scId = sidecarRiderId(actor);
@@ -1203,7 +1188,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
   if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
-  assertMayUseWeapons(actor,action,payload);
+  // One guard for every weapon command, before any of them runs.
+  assertMayUseWeapons(actor,action,payload,{actors:game.actors});
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
