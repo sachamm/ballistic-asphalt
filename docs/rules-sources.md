@@ -3352,6 +3352,9 @@ Commands and records:
   The GM release for a carrier who can't act, and a put-down through a
   recreated carrier, follow in a stacked change; until then they are refused
   and the obstacle stays carried.
+- Undoing a failed adoption (its stored copy, the character's record and a
+  cleared pending action) follows in a stacked change; until then the GM
+  checks what persisted.
 - A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
