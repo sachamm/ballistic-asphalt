@@ -29,22 +29,38 @@ async function confirmedUpdate(document,changes,saved,label) {
   await document.update(changes);
   if(!saved(document))throw new Error(`${label} was not saved`);
 }
+// Token coordinates are whole pixels. Try the (at most four) rounded positions,
+// away from the vehicle first, and return the first that does not overlap it;
+// per-axis rounding alone can cut into a rotated vehicle. When the exact square
+// already touches a diagonal vehicle (the existing door-adjacency band allows
+// that), rounding cannot add a new overlap, so the away-first position is kept
+// and strict is false. Null means rounding alone would create the overlap.
+const NO_CLEAR_PIXELS="No whole-pixel position for this landing square clears the vehicle; choose another square.";
+function landingPixels(point,shape) {
+  const vehicleCorners=counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8),clear=center=>!overlaps(counterCorners({...center,rotation:0},0.25-1e-8,0.25-1e-8),vehicleCorners);
+  const choices=(value,center)=>{const raw=(value-0.125)*shape.scale;return Number.isInteger(raw)?[raw]:value>=center?[Math.ceil(raw),Math.floor(raw)]:[Math.floor(raw),Math.ceil(raw)];};
+  const xs=choices(point.x,shape.pose.x),ys=choices(point.y,shape.pose.y);
+  if(!clear(point))return {x:xs[0],y:ys[0],strict:false};
+  for(const x of xs)for(const y of ys)if(clear({x:x/shape.scale+0.125,y:y/shape.scale+0.125}))return {x,y,strict:true};
+  return null;
+}
 // Places the on-foot counter at the landing square. Returns an undo used only
 // while the person is still recorded as seated; it restores the earlier counter.
 async function placeLandingCounter(person,token,point,helpers) {
   const scene=token.parent,shape=helpers.tokenPose(token),size=pedestrianSize(scene.grid.distance),hidden=person.system.pedestrian?.boardHidden??false;
-  // Token coordinates are whole pixels. Round each axis away from the vehicle so
-  // the rounding can never push the counter into it, then check what was saved.
-  const pixel=(value,center)=>{const raw=(value-0.125)*shape.scale;return Number.isInteger(raw)?raw:value>=center?Math.ceil(raw):Math.floor(raw);};
-  const px={x:pixel(point.x,shape.pose.x),y:pixel(point.y,shape.pose.y)},target={x:px.x/shape.scale+0.125,y:px.y/shape.scale+0.125,rotation:0};
+  const px=landingPixels(point,shape);if(!px)throw new Error(NO_CLEAR_PIXELS);
+  const vehicleCorners=counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8),target={x:px.x/shape.scale+0.125,y:px.y/shape.scale+0.125,rotation:0};
   const verify=foot=>{
     const pose=helpers.tokenPose(foot).pose,tolerance=1/shape.scale+1e-9;
     if(Math.abs(pose.x-point.x)>tolerance||Math.abs(pose.y-point.y)>tolerance)throw new Error("The landing counter position was not saved");
-    if(overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)))throw new Error("The landing counter would overlap the vehicle");
+    if(Math.abs((foot.rotation??0)%360)>1e-9)throw new Error("The landing counter rotation was not saved");
+    if(px.strict&&overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),vehicleCorners))throw new Error("The landing counter would overlap the vehicle");
   };
   const existing=linkedFoot(person,scene);
   if(!existing) {
-    const data=await person.getTokenDocument({...size,x:px.x,y:px.y,hidden,actorLink:true});
+    // A synthetic actor's counter is its own token; a new token would link to the world actor instead.
+    if(person.isToken)throw new Error("This character's own counter is not on this scene.");
+    const data=await person.getTokenDocument({...size,x:px.x,y:px.y,rotation:0,hidden,actorLink:true});
     const created=await scene.createEmbeddedDocuments("Token",[data.toObject()]);
     if(!created?.[0])throw new Error("The landing counter was not created");
     const undo=async()=>{try{await scene.deleteEmbeddedDocuments("Token",created.map(document=>document.id));}catch{}};
@@ -62,7 +78,7 @@ async function placeLandingCounter(person,token,point,helpers) {
 }
 async function commitOnFoot(person,state,extra={},extraSaved=()=>true) {
   await confirmedUpdate(person,{"system.onFoot":true,"system.seatedVehicle":"",...extra,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0})},
-    document=>document.system.onFoot===true&&document.system.seatedVehicle===""&&document.system.pedestrian?.encounter===state.id&&extraSaved(document),"The on-foot state");
+    document=>{const saved=document.system.pedestrian??{};return document.system.onFoot===true&&document.system.seatedVehicle===""&&saved.encounter===state.id&&saved.stamp===phaseStamp(state)&&saved.pace==="stationary"&&saved.prone===false&&saved.oilSteps===0&&extraSaved(document);},"The on-foot state");
 }
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
 const seatFor=(vehicle,person)=>vehicle.items.find(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person.id&&item.system.durability.value>0);
@@ -97,6 +113,7 @@ async function destination(person,token,payload,helpers) {
   const point={x:finite(payload.exitX,"Exit square X",{min:0.125}),y:finite(payload.exitY,"Exit square Y",{min:0.125}),rotation:0};
   if(!Number.isInteger((point.x-0.125)*4)||!Number.isInteger((point.y-0.125)*4))throw new Error("Choose the center of a quarter-inch exit square (0.125 plus quarter-inch steps).");
   if(!besideDoor(point,shape.pose,side,shape.length,shape.width))throw new Error("Choose an adjacent exit square beside the selected door.");
+  if(!landingPixels(point,shape))throw new Error(NO_CLEAR_PIXELS);
   if((token.parent.width&&point.x+0.125>token.parent.width/shape.scale)||(token.parent.height&&point.y+0.125>token.parent.height/shape.scale))throw new Error("The exit square leaves the scene.");
   for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor&&other.actor.uuid!==person.uuid&&!(other.actor.type==="driver"&&other.actor.system.onFoot===false)) {
     const otherShape=helpers.tokenPose(other);
@@ -175,7 +192,8 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   // if a later step fails and a saved onFoot:true can only come from the commit.
   if(!state.participants.includes(person.uuid)) {
     if(person.system.onFoot!==false||person.system.seatedVehicle!==vehicle.uuid)await confirmedUpdate(person,{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid},document=>document.system.onFoot===false&&document.system.seatedVehicle===vehicle.uuid,"The seated state");
-    state.participants.push(person.uuid);await helpers.saveEncounter(state);
+    // Persist a copy first so a failed save does not leave the person registered in memory.
+    await helpers.saveEncounter({...state,participants:[...state.participants,person.uuid]});state.participants.push(person.uuid);
   }
   const {foot,undo}=await placeLandingCounter(person,token,point,helpers);
   const turnKey=`${state.id}:${state.turn}`;

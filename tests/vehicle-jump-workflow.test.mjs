@@ -253,3 +253,42 @@ test("a synthetic pedestrian actor uses its own bound counter for paint exposure
   await command("setupPersonal",walker,{preset:"nightMask"});const mask=walker.items.at(-1);await command("wearPersonalVision",walker,{itemId:mask.id,mode:"worn"});
   await command("start");assert.equal(mask.system.painted,true);
 });
+
+test("rotated cars on a 50 px/in scene never get a rounding-made overlap, and diagonal exits still land",async()=>{
+  const {counterCorners,overlaps}=await import("../module/rules/geometry.mjs");
+  const center=t=>({x:(t.x+t.width*25)/50,y:(t.y+t.height*25)/50,rotation:t.rotation});
+  const seat=async rotation=>{
+    resetGameplay();scene.grid.size=50;
+    const p=driver("Rotated rider"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+    const car=token(a,194,193,rotation);canvas.scene=scene;await command("build",a);await command("start");a.system.speed=15;return {p,car};
+  };
+  // The reviewed case: a valid square that clears the car exactly must not be rounded into it.
+  let strict=0;
+  for(const rotation of [30,60,150,210,330])for(const side of ["left","right"]) {
+    const {p,car}=await seat(rotation),exact={x:4.625,y:4.375,rotation:0};
+    if(overlaps(counterCorners(exact,0.25-1e-8,0.25-1e-8),counterCorners(center(car),1-1e-8,0.5-1e-8)))continue;
+    try{await command("jumpFromVehicle",p,{targetUuid:car.uuid,side,exitX:exact.x,exitY:exact.y});}catch(error){if(/adjacent exit square/.test(error.message))continue;throw new Error(`${rotation} ${side}: ${error.message}`);}
+    strict++;const [counter]=scene.tokens.filter(t=>t.actor===p);
+    assert(!overlaps(counterCorners(center(counter),0.25-1e-8,0.25-1e-8),counterCorners(center(car),1-1e-8,0.5-1e-8)),`no overlap at ${rotation} ${side}`);
+  }
+  assert(strict>0,"at least one rotated case exercised the strict check");
+  // Automatic placement still lands from diagonal cars, with an unrotated counter.
+  for(const rotation of [30,45,60,150,210,330])for(const side of ["left","right"]) {
+    const {p,car}=await seat(rotation);
+    try{await command("jumpFromVehicle",p,{targetUuid:car.uuid,side});}catch(error){throw new Error(`${rotation} ${side}: ${error.message}`);}
+    const [counter]=scene.tokens.filter(t=>t.actor===p);assert.equal(counter.rotation,0);assert.equal(p.system.onFoot,true);
+  }
+});
+
+test("a created landing counter ignores a rotated prototype token",async()=>{
+  const p=driver("Tilted prototype"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+  const base=p.getTokenDocument.bind(p);p.getTokenDocument=async data=>{const doc=await base({rotation:45,...data});return doc;};
+  const car=token(a,400,400,0);canvas.scene=scene;await command("build",a);await command("start");a.system.speed=15;
+  await command("jumpFromVehicle",p,{targetUuid:car.uuid,side:"left"});
+  const [counter]=scene.tokens.filter(t=>t.actor===p);assert.equal(counter.rotation,0);assert.equal(p.system.onFoot,true);
+});
+
+test("a jump is refused while an exit is already pending",async()=>{
+  const {p,a,payload}=await customSeated();await command("disembark",p,{...payload,exitX:3.875,exitY:4.625});
+  a.system.speed=20;await assert.rejects(command("jumpFromVehicle",p,payload),/pending door or boarding/);assert.equal(p.system.onFoot,false);
+});

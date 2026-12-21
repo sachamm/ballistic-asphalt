@@ -1742,8 +1742,11 @@ for the GM to resolve. A stopped exit uses the same placement, and its on-foot
 write also clears the exit record, so no state exists in which the person is
 outside with the exit still pending. Harness release and landing effects follow
 once. A leftover record for someone already outside is cleared, not replayed.
-Counter pixel positions round away from the vehicle, and the saved counter is
-checked not to overlap it.
+Counter pixel positions use the first whole-pixel rounding, away from the
+vehicle first, that keeps a clear square clear, and the saved counter is checked.
+Limit: for diagonal vehicles the existing door-adjacency band can accept a
+grid-aligned square that already touches the vehicle; such landings keep that
+adjacency meaning (rounding adds no new overlap) rather than being refused.
 
 Classic p. 24 gives off-road jumps a different sideswipe-based figure without
 stating the striking vehicle's damage modifier or which sideswipe case applies.
