@@ -721,3 +721,12 @@ test("rounds are not sold for a launcher with invalid firing limits, and the she
   const {readFileSync}=await import("node:fs");
   assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherPurchasable\}\}<button type="button" data-action="loadPersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-paid="true"/);
 });
+
+test("purchases are offered only for a consistent load with spare capacity and valid limits",async()=>{
+  const {personalLauncherHasRoom}=await import("../module/rules/personal-grenade-launcher.mjs");
+  assert.equal(personalLauncherHasRoom(empty()),true);assert.equal(personalLauncherHasRoom(loaded(["smoke"])),true);
+  assert.equal(personalLauncherHasRoom(loaded(Array(5).fill("smoke"))),false);
+  assert.equal(personalLauncherHasRoom({...empty(),ammunition:{value:2,max:5},grenadeRounds:["smoke"]}),false);
+  assert.equal(personalLauncherHasRoom({...loaded(["smoke"]),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),false);
+  assert.equal(personalLauncherHasRoom({...loaded(["smoke"]),toHit:13}),false);
+});

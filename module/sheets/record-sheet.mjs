@@ -46,7 +46,7 @@ import {conscious,personalImpairment,effectDurations} from "../rules/personal-ef
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
 import {personalLoad,personalLoadedPrice,personalPresetAmmoNote} from "../rules/personal-equipment.mjs";
-import {personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse} from "../rules/personal-grenade-launcher.mjs";
+import {personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse,personalLauncherHasRoom} from "../rules/personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
@@ -142,7 +142,7 @@ function personalReloadSpares(items,weapon) {
 function launcherLimits(launcher,data) {
   if(!launcher)return {};
   const launcherUsable=!data.storedIn&&(data.quantity??1)===1&&data.durability?.value>0;
-  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable,launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
+  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
 function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});

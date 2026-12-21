@@ -68,6 +68,11 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
 export function personalLauncherFireable(data) {
   try { personalLauncherLimits(data);return personalLauncherRounds(data).rounds.length>0; } catch { return false; }
 }
+// Whether rounds can be bought: a consistent load with spare capacity on a launcher that
+// could fire them.
+export function personalLauncherHasRoom(data) {
+  try { personalLauncherLimits(data);const {capacity,rounds}=personalLauncherRounds(data);return rounds.length<capacity; } catch { return false; }
+}
 // Fuse of the round that fires next ("impact" or "timer"), or "" when the launcher cannot fire.
 export function personalLauncherNextFuse(data) {
   return personalLauncherFireable(data)?parseGrenadeRound(personalLauncherRounds(data).rounds[0]).fuse:"";
