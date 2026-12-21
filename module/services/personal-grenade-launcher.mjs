@@ -244,7 +244,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // Without a readable encounter, rolling back could refund a grenade that is in flight.
     throw Object.assign(new Error(`${(saveError??error).message} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`,{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"]});
   }
-  if(!saved)await recover(saveError??new Error("The launched grenade was not confirmed saved in the encounter."),steps);
+  // A save the encounter store could not confirm reads the same as one that did not persist.
+  if(!saved)await recover(saveError&&saveError.code!=="encounter-unconfirmed"?saveError:new Error("The launched grenade was not confirmed saved in the encounter."),steps);
   if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
   return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

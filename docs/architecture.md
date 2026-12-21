@@ -138,3 +138,71 @@ installation failed keeps its part in stock for the normal install service.
 Campaign-state `resources.fundsDollars` (the paused campaign review store and
 Mechanic settlement) is a separate decimal-text record with its own write
 path and revision checks; it does not share this path and is out of scope.
+
+## Encounter writer
+
+The encounter is one world setting. Every write goes through
+`module/services/encounter-store.mjs`; a test fails if any other module writes
+the setting directly. The test scans call forms (`settings.set`, `?.set`,
+`["set"]`, keys bound to a constant); it is a guard, not a parser, and an
+aliased `set` function would pass it.
+
+- `mutateEncounter(change)` runs only on the active GM. Changes on that client
+  are queued and run one at a time. Each reads the saved encounter, applies
+  `change` to a copy and saves it with the next `revision` and a new
+  `writeId`. Authority and the base are checked again just before the write,
+  and the saved value is read back before the change counts.
+- Commands still read a snapshot with `encounter()` and save it with
+  `saveEncounter(state)`. The snapshot keeps the `writeId` it was read at. If
+  no other save has landed since, the snapshot is saved as it is. Otherwise its
+  changes are **re-applied against the fresh state**, not saved over it:
+  - only values the command changed since its read are carried over; a value
+    only the other save changed keeps the other save's value;
+  - records with a string `key` or `id` (contact records, grenades) are
+    matched by it and merged field by field; a record one save removed and
+    the other changed, or a record both saves added, is a conflict;
+  - other list entries (pending hits, for example) have no identity: the
+    command's additions are appended in its order, so two equal entries added
+    independently are both kept, but a stale save that removes one is refused,
+    since it cannot be told apart from an equal entry queued since;
+    deleting a keyed record counts as removing the entries in its lists;
+  - a collection that was missing or `null` merges as if it were empty;
+  - the order of records already in a list follows the latest save: a stale
+    snapshot can add and change records, but not reorder existing ones;
+  - a snapshot read before the encounter moved to another turn or phase,
+    ended, or was replaced (a different `id`) is refused, since its action was
+    decided against a state that no longer holds;
+  - a phase change, ending or new encounter saved from a stale snapshot is
+    refused: it must be decided against the latest state;
+  - a missing value and an explicit `null` are different values;
+  - if both saves changed the same value differently, the save is refused with
+    an `EncounterConflict` and nothing is written.
+
+  A snapshot save takes its place in the queue when called and reads the
+  snapshot when its turn comes. A successful save updates the snapshot in
+  place, keeping any edit made to it while the write was in progress, so the
+  command can keep using and saving it. A write that persisted and then
+  reported an error counts as saved. A snapshot is retired, so its next save is
+  refused rather than replaying or duplicating what it holds, when:
+  - its last write has an uncertain outcome, including a failed confirmation
+    read;
+  - edits made during the write cannot be carried onto what was saved;
+  - it was rebased and edits made during the write change the phase or
+    remove an entry without identity.
+
+  A new encounter (`start`) replaces whatever is saved when its turn in the
+  queue comes, unless another encounter has started meanwhile. Setup resets
+  actors before that save and rechecks authority and the saved encounter
+  before each actor, so a second start or an active-GM handoff during setup
+  stops it at the next actor. Actors already set up keep their reset; the GM
+  then ends or restarts the encounter. Off-road wear after the save makes the same
+  check before each vehicle.
+- Recent writes are kept in memory as merge bases, by write id, so two
+  different states that share a revision are never confused. A legacy state
+  without a write id is identified by its content. A snapshot whose base is no
+  longer known is refused rather than guessed.
+- Foundry has no conditional write. Only the active GM writes, so all writes
+  normally pass through one queue. A save from a second client (for example
+  while the active GM changes) can still race between the check and the
+  write, or arrive after the read-back, and one of the two writes can then be
+  lost without being detected. As for funds, keep one responding GM client.
