@@ -217,9 +217,14 @@ Regions in the order they are touched:
 - Entering an obstacle rolls the same tire damage and applies a D3 hazard. Each
   obstacle entered counts. Re-entering one during the same move is reported for
   the GM to decide.
-- Entering water deeper than 6 inches applies a D2 hazard. The result also lists
-  the depth limit, per-turn speed loss and the D3 maneuver cap. The GM applies
-  those, and records a vehicle that drowns out.
+- Entering water deeper than 6 inches applies a D2 hazard, and the result lists
+  the depth limit. While any part of a maneuver's path is in water, a maneuver
+  whose base difficulty is over D3 is refused. So is braking harder than D3
+  while the counter is in water. The vehicle sheet shows this limit while the
+  counter is in water. At the end of each turn, a vehicle whose counter is in
+  water loses 5 mph per half foot of the deepest water it is in (with off-road
+  suspension, only water over 1.5 ft counts). The GM sets the loss for other
+  depths and records a vehicle that drowns out.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use the collision tools for

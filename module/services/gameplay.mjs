@@ -73,8 +73,8 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT} from "./terrain-regions.mjs";
-import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes} from "../rules/terrain-scene.mjs";
+import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -186,6 +186,11 @@ function prepareSpeedChange(actor,payload,state) {
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+  // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
+  if(speed.difficulty>WATER_MANEUVER_CAP) {
+    const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
+    if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
+  }
   return {local,speed};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
@@ -494,6 +499,29 @@ function ownMovementInputs(actor,state) {
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
+}
+// The vehicle's own counter for scene rules read outside a move command: a
+// token actor's token, otherwise its one linked counter across all scenes
+// (getActiveTokens would see only the viewed canvas). Unlinked copies of the
+// base actor are never it. More than one linked counter, in any scenes, is
+// ambiguous and refused when any of them is in water, so the viewed scene
+// never decides which is real. When none is, the water rules have nothing to
+// apply whichever is real, so there is no counter to choose (null).
+export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter across the scenes; remove the extra counter so its position is unambiguous.";
+function encounterCounter(actor) {
+  if(actor.isToken)return actor.token??null;
+  const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);
+  const linked=scenes.flatMap(scene=>(scene?.tokens?.contents??[]).filter(token=>token.actorLink&&(token.actorId===actor.id||token.actor===actor)));
+  if(linked.length>1) {
+    if(linked.every(token=>!vehicleWater(token,{tokenPose}).length))return null;
+    throw new Error(AMBIGUOUS_COUNTER);
+  }
+  return linked[0]??null;
+}
+// Names of the water Regions the token's saved counter is in, for sheet notes;
+// unreadable scenes give none (the services check again on each command).
+export function vehicleWaterNames(token) {
+  try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
@@ -1023,6 +1051,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
@@ -1476,9 +1505,18 @@ async function continueSpecial(actor,payload,state,user) {
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
   const step=specialStep(operation,actor.system.speed,distance);
+  // Water on this stage's path was checked when the maneuver began (p. 24).
+  // Water there now was added or moved since; the stage still resolves, and
+  // the GM rules on it.
+  let waterNote=null;
+  if(operation.difficulty>WATER_MANEUVER_CAP)try {
+    const water=waterAlong(token,path,{tokenPose});
+    if(water.length)waterNote=`${actor.name}: this stage crosses water (${water.map(region=>region.name).join(", ")}) that was not on its path when the ${operation.kind==="bootlegger"?"bootlegger reversal":"T-stop"} began; GM rules on it`;
+  } catch(error){waterNote=`${actor.name}: water on this stage's path could not be checked (${error.message}); GM checks it`;}
   await updatePose(token,preview,geometry.scale);
   await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
+  if(waterNote)reports.unshift(waterNote);
   const zoneOutcome={};reports.push(...await processZones(actor,token,path,state,zoneOutcome));
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
