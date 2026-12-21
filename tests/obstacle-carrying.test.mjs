@@ -871,3 +871,40 @@ test("the sheet explains when an interrupted pick-up can't be resumed from here"
   await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/can't be moved/);
   assert.equal(view(true).cancellable.length,1,"the GM can still cancel it");
 });
+
+test("put-down checks the persisted Region, reconciliation clears a mirrored carrier, and cleanup failures don't stop the phase",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  // A creation hook reshapes the placed Region: the stored copy is kept.
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);made[0].source.shapes=[rect(88,88,30,30)];return made;};
+  await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
+  scene.createEmbeddedDocuments=create;
+  assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p));
+  // Orphaned put-down with a recreated carrier still mirroring the record.
+  const id=carriedEntry(p).id,set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p),/must remove one copy/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  await command("reconcileObstaclePutDown",copy,{entryId:id});
+  assert.equal(carryingObstacle(copy.system),false,"the mirrored record is cleared too");
+  // A completed pick-up whose cleanup write fails still lets the phase advance.
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",copy,{regionId:scene.regions[0].id});
+  let writes=0;
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
+  await phases(4);
+  const report=await command("next");
+  game.settings.set=set;
+  assert.match(report,/picked up Crate\..*disconnected; it is cleared when next checked/);
+  assert.equal(saved.phase,1);assert.equal(saved.turn,2);
+  assert.equal(carryingObstacle(copy.system),true);
+  // The record left behind was checked again in the same phase and
+  // cancelled without effect: still exactly one carried obstacle.
+  assert.equal(obstacleOperation(copy),null);assert.equal(carryingObstacle(copy.system),true);
+  assert.equal(Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles")).length,1);
+  assert.equal(scene.regions.length,0);
+});

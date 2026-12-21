@@ -171,7 +171,13 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
   if(!target)throw new Error("No orphaned put-down with that record can be finished.");
   await writeCarried(target.entryId,null);
-  return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.`;
+  // A recreated carrier that still mirrors this record is cleared too.
+  let note="";
+  if(actor.system.carriedObstacle?.id===target.entryId) {
+    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The character's carried-obstacle record");}
+    catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
+  }
+  return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.${note}`;
 }
 
 // GM correction: this character takes over the orphaned carried obstacle
@@ -298,7 +304,10 @@ async function completePutDown(actor,token,tokenPose,entry) {
   // Find what was actually created, even if the call threw after saving.
   const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id)])];
   const id=ids[0],document=id&&scene.regions?.get(id);
-  if(ids.length!==1||!document||document.toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle"||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
+  // The persisted Region must be the one asked for: obstacle terrain, its
+  // transfer marker and the expected shape, in the carrier's reach.
+  const persisted=document?.toObject(true);
+  if(ids.length!==1||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||JSON.stringify(persisted.shapes)!==JSON.stringify(data.shapes)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
     await remove(ids);
     const error=failure??new Error("The obstacle Region was not placed on the carrier's square");
     if(ids.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the misplaced copy was not removed, so the GM must remove it`);
@@ -439,7 +448,12 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
       report=await completePutDown(actor,token,tokenPose,entry);
     }
   }catch(error){report=`${actor.name}: obstacle ${operation.action==="pickUp"?"pick-up":"put-down"} cancelled; ${error.message.replace(/\.$/,"")}.`;}
-  await writeOperation(actor,null);
-  if(actor.system.personalOperation?.kind==="obstacleCarry")await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");
+  // Cleanup failures are reported, never thrown, so the phase still
+  // advances. A record left behind is safe: when checked again it finds the
+  // transfer already done (or undone) and is cancelled without effect.
+  try{await writeOperation(actor,null);}
+  catch(error){report+=` ${error.message.replace(/\.$/,"")}; it is cleared when next checked.`;}
+  try{if(actor.system.personalOperation?.kind==="obstacleCarry")await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");}
+  catch(error){report+=` ${error.message.replace(/\.$/,"")}; it is cleared at the next phase.`;}
   return report;
 }
