@@ -225,7 +225,8 @@ const facing = (source,target) => {
 
 // Movable obstacles within reach of a character's counter, for the sheet.
 export function obstacleChoices(token,{gm=false}={}) {
-  // Regions a pick-up would refuse (unfinished transfers, data loss) are not offered.
+  // Regions a pick-up would refuse (unfinished transfers, data loss, no
+  // valid put-down here) are not offered.
   try{return pickUpChoices(token,tokenPose,{gm}).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
 export async function requestAction(action, actorUuid, payload = {}) {

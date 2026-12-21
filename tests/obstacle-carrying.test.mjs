@@ -976,3 +976,47 @@ test("a pick-up is refused where the same obstacle couldn't be put down again",a
   assert.match(await command("pickUpObstacle",p,{regionId:post.id}),/picked up Wide post/);
   assert.match(await command("putDownObstacle",p),/put down Wide post/);
 });
+
+test("a GM release ends the pending operation in the write that consumes the copy",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const key=`operation:${p.uuid}`,id=carriedEntry(p,{gm:true}).id,set=game.settings.set,written=[];
+  // The write that would remove the operation fails: nothing is consumed, so the release can be retried.
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&!(key in args[2]))throw new Error("disconnected");return set(...args);};
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/disconnected/);
+  game.settings.set=set;
+  assert.equal(scene.regions.length,0,"the placed copy was removed");assert.equal(carriedEntry(p,{gm:true}).id,id);assert.ok(obstacleOperation(p));
+  // No saved state has the copy consumed while the operation remains.
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")written.push(structuredClone(args[2]));return set(...args);};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  game.settings.set=set;
+  assert.ok(written.every(store=>id in store||!(key in store)),"the copy and the operation go together");
+  assert.equal(obstacleOperation(p),null);assert.equal(carriedEntry(p,{gm:true}),null);assert.equal(scene.regions.length,1);
+});
+
+test("scheduling needs both the mirror and the stationary pace, and puts back whichever saved",async()=>{
+  const {p}=walker(),obstacle=crate();p.system.pedestrian.pace="rest";
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  const update=p.update.bind(p),drop=path=>async changes=>{const kept={...changes};if(kept["system.pedestrian.pace"]==="stationary")delete kept[path];return update(kept);};
+  // A hook saves the pace but drops the operation: the pace is put back.
+  p.update=drop("system.personalOperation");
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The obstacle action was not saved/);
+  p.update=update;
+  assert.equal(p.system.pedestrian.pace,"rest");assert.equal(p.system.personalOperation?.kind,undefined);assert.equal(obstacleOperation(p),null);
+  // A hook saves the operation but drops the pace: the operation is put back and never commits.
+  p.update=drop("system.pedestrian.pace");
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The obstacle action was not saved/);
+  p.update=update;
+  assert.equal(p.system.pedestrian.pace,"rest");assert.equal(p.system.personalOperation?.kind,undefined);assert.equal(obstacleOperation(p),null);
+  await phases(5);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("the sheet's choices leave out an obstacle that couldn't be put down again",()=>{
+  const {p}=walker();scene.grid.size=200;Object.assign(scene.tokens[0],{x:200,y:200});
+  region("Post",{kind:"obstacle"},rect(250,240,1,20));const wide=region("Wide post",{kind:"obstacle"},rect(250,240,10,20));
+  assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[wide.id]);
+});
