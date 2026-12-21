@@ -1841,9 +1841,13 @@ follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
 identity, against copies taken before the write. After the wheelguard roll and
 immediately before each guard write, keyed or not, the struck tire and the
-guard protecting its corner are both checked again (a fresh interception also
-needs the guard still working, and never raises its DP); a mismatch stops the
-hit with neither damaged. More than one wheelguard record for a hit is
+guard protecting its corner are both checked again (any outstanding guard
+write, fresh or recorded, also needs the guard still operational: installed
+there, raised and with armor left; a fresh one never raises its DP); a mismatch
+stops the hit with neither damaged. The same check runs once the guard plan
+saves, so a guard lowered or moved meanwhile withdraws the plan. Only wheel
+damage above zero can meet a guard: a guard record on any other hit is
+malformed, whether or not the tire has a record yet. More than one wheelguard record for a hit is
 malformed, and a tire record's guard record is fully checked on every retry. A wheelguard record passing on more damage than the hit,
 a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
@@ -1852,18 +1856,30 @@ as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component is kept. A planned record follows the same rule as a
-marker: applied, missing (written from the record, never recomputed), or
-stopped for GM review. A hit that changes nothing, such as a turret hit on bare
-armor, is confirmed by its record. While one hit's write on an actor is
-unconfirmed, a new hit on it waits. If another write changes the vehicle
-(armor, fire effects, items, doors or crew) while the plan saves, the plan is
-withdrawn and the retry recomputes the hit. Steps saved without the hit's
-armor record are malformed, so damage that may be applied is never computed
-again. The written fire effect is a copy, so a hook that edits it cannot change
+to the same component is kept. A record is marked applied once its armor and
+fire writes read back (when item writes follow), and written once every write
+does. A write that throws is read back at once, so one that saved anyway is
+confirmed in the same run. On retry, a change found already saved (even partly)
+whose write was never confirmed stops for the GM, since it may be this hit's or
+another write's: the GM restores the value before the hit and advances again,
+or discards the hit. A plan none of whose writes saved resumes from the record
+(never recomputed) unless the vehicle changed since it was made, when it is
+withdrawn and the hit recomputed. A hit that changes nothing, such as a turret
+hit on bare armor, is confirmed by its record. Only a GM encounter record's
+written mark ends these checks; an actor flag's never does. While one hit's
+write on an actor is unconfirmed, a new hit on it waits. If another write
+changes the vehicle (armor, fire effects, items and their identities, doors or
+crew) while the plan saves, or a recorded item is gone, the plan is withdrawn
+before any write and the retry recomputes the hit. If that withdrawal (or an
+item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
+note saved with a hold record; once the GM has undone any part applied and
+acknowledged it, the hit's records are cleared and it applies in full. If even
+the hold cannot be saved, the retry stops wherever the refused change is found
+saved. A steps record without the hit's armor record (even an empty one) is
+malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
 the record. An item write is marked issued before it is sent: an
 item already at this hit's result before then was set by another write, and
-the GM reconciles it. Items are checked again after that mark saves and after
+the GM reconciles it, as for one found so before the item write was confirmed. Items are checked again after that mark saves and after
 each armor write (a turret weapon must still be one, with the same rocket
 pod), so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. A completed record or step is checked for shape only, so a remounted or
@@ -1902,9 +1918,8 @@ Not covered: sidecar hits and direct GM damage commands, which keep no record.
 A queued tire hit names its tire by index when it is queued, as before; its
 identity is saved when it is first resolved, so a reorder between queueing and
 resolution is not followed (a known limit).
-Known limits, fixed in a follow-up change: a plan whose withdrawal fails after
-another write set the same values can later be taken as this hit's own write;
-and a malformed resolved-hit counter stops every queued hit until it is repaired.
+Known limit, fixed in a follow-up change: a malformed resolved-hit counter
+stops every queued hit until it is repaired.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
