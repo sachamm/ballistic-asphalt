@@ -190,7 +190,7 @@ async function completePutDown(actor,token,tokenPose,entry) {
   // that placement is a valid obstacle in this carrier's reach.
   const earlier=placedRegions(entry.id,game.scenes?.contents??[scene]);
   if(earlier.length) {
-    if(earlier.length!==1||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
+    if(earlier.length!==1||scene.regions?.get(earlier[0].id)!==earlier[0]||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
     await writeCarried(entry.id,null);
     return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
   }
@@ -231,7 +231,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
-  const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:null;
+  // The GM can also take over an orphaned reservation found by its source
+  // Region, when the recreated carrier has no record of it.
+  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
+  const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:orphanReservation;
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");

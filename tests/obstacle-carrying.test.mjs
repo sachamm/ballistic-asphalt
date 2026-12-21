@@ -608,3 +608,33 @@ test("open character sheets refresh when the carried store or a Region changes",
   for(const action of ["create","update","delete"])hooks[`${action}Region`]();
   assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
 });
+
+test("the GM takes over an orphaned reservation even when the new counter has no record",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
+  game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  assert.equal(carryingObstacle(p.system),false,"the rollback cleared the mirrored record");
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  await assert.rejects(execute({action:"pickUpObstacle",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/Another character's pick-up of this obstacle isn't finished/);
+  assert.match(await command("pickUpObstacle",copy,{regionId:obstacle.id}),/picked up Crate/);
+  assert.equal(scene.regions.length,0);assert.equal(Object.values(game.settings.get("ballistic-asphalt","carriedObstacles")).length,1);
+  assert.equal(carriedEntry(copy).carrier,copy.uuid);
+});
+
+test("an interrupted put-down is only reconciled with a placement on the carrier's own scene",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id;
+  // Another scene holds a placement of this record, and this scene holds an
+  // unrelated Region with the same embedded id.
+  const elsewhere=new RegionDocument();elsewhere.id="shared";Object.assign(elsewhere.source,{name:"Crate",shapes:[rect(0,0,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"},placedFrom:id}}});
+  const other={id:"other",regions:new Collection(elsewhere)};elsewhere.parent=other;
+  const local=region("Local crate",{kind:"obstacle"});local.id="shared";
+  game.scenes={contents:[scene,other],get:sceneId=>[scene,other].find(candidate=>candidate.id===sceneId)};
+  await assert.rejects(command("putDownObstacle",p),/left a misplaced copy/);
+  assert.ok(carriedEntry(p),"the stored copy is kept");
+});
