@@ -99,7 +99,7 @@ const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(d
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!installedWorking(actor.items.contents,"plant"))throw new Error("Beam fire requires an operational installed power unit.");
 }
-const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension")});
+export const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension")});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
@@ -844,7 +844,12 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   return {actor,side:inputs.side,amount:hit.amount,open:inputs.open,doorRoll,exposure:plan.exposure,armor:plan.armor,opposite:plan.opposite,result:plan.result,inputs,rolls,plan};
 }
 
+// A direct (unkeyed) command keeps no pending hit, so its stop says so.
 async function damageTireDetailed(actor, index, hit, state, key) {
+  try{return await tireDamage(actor,index,hit,state,key);}
+  catch(error){if(!key&&typeof error?.message==="string")error.message=error.message.replace("The hit stays pending for GM review.","Nothing is pending for a retry: check the vehicle, then apply the damage again if needed.");throw error;}
+}
+async function tireDamage(actor, index, hit, state, key) {
   // A confirmed write needs no live tire, so a tire removed since still settles.
   const hitIndex=finite(index,"Tire index",{min:0,integer:true});
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
@@ -865,7 +870,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     const missing=recordedMissing(tireState(actor,tireIndex,recorded),recorded,`${actor.name}: tire ${tireIndex+1} ${Object.keys(recorded.to).join("/")}`,{written:recorded.written});
     // The recorded loss events were computed from the tires as they were; any
     // other change since (not a reorder) stops an outstanding write for the GM.
-    if(missing.length&&tireBag(actor.system.tires)!==recorded.tires)throw new Error(`${actor.name}: the vehicle's tires changed since this hit's tire damage was planned, so its recorded wheel-loss effects may no longer hold; nothing more was applied. The hit stays pending for GM review.`);
+    if(missing.length&&(tireBag(actor.system.tires)!==recorded.tires||!sameValue(tireOptions(actor),recorded.options)))throw new Error(`${actor.name}: the vehicle's tires or their handling options (body family, active suspension) changed since this hit's tire damage was planned, so its recorded wheel-loss effects may no longer hold; nothing more was applied. The hit stays pending for GM review.`);
     if(missing.length) {
       const update={},tireKeys=missing.filter(field=>TIRE_KEYS[field]);
       if(tireKeys.length){const saved=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));for(const field of tireKeys)saved[tireIndex][TIRE_KEYS[field]]=recorded.to[field];update["system.tires"]=saved;}
@@ -1994,7 +1999,7 @@ async function updateTires(actor,tires,state,heading,progress) {
     // Labels and maximums too (the tire identity), so a tire replaced or
     // paired tires swapped meanwhile are caught.
     const read=()=>JSON.stringify(actor.system.tires.map(tire=>[tire.corner,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing),tire.label,tire.max])),before=read();
-    await planHit(state,actor,key,"tire",marker,()=>sameValue(tireState(actor,marker.tire,marker),marker.from)&&read()===before);
+    await planHit(state,actor,key,"tire",marker,()=>sameValue(tireState(actor,marker.tire,marker),marker.from)&&read()===before&&sameValue(tireOptions(actor),marker.options));
     // Only the struck tire's damage fields change; the rest is written as it now stands.
     const struck=tires[marker.tire];
     tires=actor.system.tires.map((tire,index)=>({...tire.toObject?.()??tire,...(index===marker.tire?{value:struck.value,wheelLost:Boolean(struck.wheelLost),missing:Boolean(struck.missing)}:{})}));

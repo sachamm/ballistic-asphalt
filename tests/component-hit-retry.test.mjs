@@ -3,7 +3,7 @@
 // the damage hazard. A failure after the damage saved must not apply it twice.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
+import {execute,migrateLegacyHitCutoff,tireOptions} from "../module/services/gameplay.mjs";
 import {planHit,tireTarget} from "../module/services/component-hits.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -42,7 +42,7 @@ const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{acto
 const tireFixture=(actor,key,value)=>{
   const tires=actor.system.tires.map((tire,index)=>index===0?{...tire,value:value.from.durability,wheelLost:value.from.wheelLost,missing:value.from.missing}:tire);
   const {corner,nth,tires:names}=tireTarget(actor,0,key);
-  return {...value,tires:tires.map(tire=>JSON.stringify([tire.corner,tire.label??"",tire.max??null,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])).sort().join(),target:JSON.stringify([corner,nth,names])};
+  return {...value,options:tireOptions(actor),tires:tires.map(tire=>JSON.stringify([tire.corner,tire.label??"",tire.max??null,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])).sort().join(),target:JSON.stringify([corner,nth,names])};
 };
 // Seeds the struck tire's identity record beside a seeded record, as a
 // keyed tire hit saves it before any tire or guard plan.
@@ -1570,7 +1570,7 @@ test("an outstanding tire write stops when another wheel was lost since its loss
   b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("socket lost");}return original(update);};
   await assert.rejects(command("next"),/socket lost/);
   Object.assign(b.system.tires[1],{value:0,wheelLost:true,missing:true});
-  await assert.rejects(command("next"),/the vehicle's tires changed since this hit's tire damage was planned/);
+  await assert.rejects(command("next"),/the vehicle's tires or their handling options \(body family, active suspension\) changed since this hit's tire damage was planned/);
   assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
 });
 
@@ -1969,4 +1969,34 @@ test("an acknowledged upgraded queue head whose target is gone still waits for t
   await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
+});
+
+// #172 pre-review round 9.
+const suspension=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Active suspension",type:"equipment",system:{kind:"activeSuspension",durability:{value:1,max:1}}}]);return b.items.at(-1);};
+test("an outstanding tire write stops when the active suspension failed since it was planned",async()=>{
+  const {b}=await setup();const part=await suspension(b);queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("socket lost");}return original(update);};
+  await assert.rejects(command("next"),/socket lost/);
+  part.system.durability.value=0;
+  await assert.rejects(command("next"),/tires or their handling options \(body family, active suspension\) changed since this hit's tire damage was planned/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a tire plan whose active suspension fails while it saves is withdrawn before any write",async()=>{
+  const {b}=await setup();const part=await suspension(b);queue(tireHit(b));
+  afterSave(value=>ids(value).some(id=>id.endsWith("|tire")),()=>{part.system.durability.value=0;});
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a seeded tire record left unchanged resumes, so the malformed seeds fail only on the field they change",async()=>{
+  const {b}=await setup();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",tireRecord(3,6));seedTarget(b,key);
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+test("a direct tire damage command that stops says nothing is pending",async()=>{
+  const {b}=await setup();
+  await assert.rejects(command("damage",b,{tire:5,amount:3}),/is not on the vehicle; nothing was applied\. Nothing is pending for a retry/);
 });

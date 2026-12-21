@@ -2021,12 +2021,15 @@ events, which must be exactly what the tire-loss rules give for its own change
 to the tires and tire options (body family, active suspension) it recorded, not
 the vehicle's current ones. A tire record keeps a copy of every tire and names
 the target it was planned for (another target record is malformed), so an
-outstanding tire write stops if any tire changed other than by reordering, and
+outstanding tire write stops if any tire changed other than by reordering or
+the tire options changed (a plan whose options change while it saves is
+withdrawn), and
 an outstanding guard write stops if the guard's armor type changed. Every
 keyed tire write, fresh or retried, reads back all the tires (even one that throws), so another
 wheel's change during it stops the hit before any loss effect. A retried
 report names the tire's current slot, or none if it is no longer found; an unkeyed hit whose paired tires were
-swapped during its write names none.
+swapped during its write names none. A direct GM tire command keeps no record,
+so its stop says nothing is pending.
 
 A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A write that throws is read back at once, so one that saved anyway is
