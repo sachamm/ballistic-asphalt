@@ -50,7 +50,7 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
   const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
   const resolver=terrainEventResolver({speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase});
-  return {reports,candidates:terrainEventCandidates(contacts),resolver,phase};
+  return {reports,candidates:terrainEventCandidates(contacts,regions),resolver,phase};
 }
 
 // Resolves one terrain event. Every automated step happens at its own contact

@@ -3,7 +3,7 @@
 // follow Classic (2014) pp. 22-24 as recorded in docs/rules-sources.md.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,terrainEventCandidates,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
@@ -523,6 +523,9 @@ test("chronology: a Region re-entered after a loss of control is noted once",()=
   assert.deepEqual(first.steps,[{type:"note",id:"hole",name:"Hole",kind:"obstacle",code:"after-stop",after:"loss of control at Oil"}]);
   assert.equal(resolver.next({contact,index:5,pose:{x:0,y:0,rotation:0},first:false},"loss of control at Oil"),null);
   assert.equal(resolver.debrisTriggered,false);
+  // The Region that caused the stop is not listed as touched after itself.
+  const marsh={id:"marsh",kind:"water",region:{name:"Marsh",depthFeet:1},startedInside:false};
+  assert.equal(terrainEventResolver({speed:30}).next({contact:marsh,index:9,pose:{x:0,y:0,rotation:0},first:false},"Marsh","marsh"),null);
 });
 
 test("chronology: field occupancy is recorded where control was lost, not at the planned end (pre-review)",async()=>{
@@ -569,6 +572,20 @@ test("chronology tie policy holds mid-move where a Region and a road field share
   const [heap,paint]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, paint: touched after Heap; not applied/);
   assert.ok(heap<paint);
   assert.equal(car.system.turnState.paintedUntil,undefined);
+});
+
+test("tied Regions keep scene order whatever their contact order",async()=>{
+  for(const names of [["Wall","Heap"],["Heap","Wall"]]) {
+    resetGameplay();
+    const {move}=await moving({speed:10});
+    // Both lower edges at y 470 px; the narrower Region is listed first in contacts.
+    for(const name of names)terrainRegion(name,name==="Wall"?{kind:"fixedObstacle",dp:30}:{kind:"rubble"},[name==="Wall"?rect(160,460,30,10):rect(170,460,10,10)]);
+    const report=await move(1);
+    const label={Wall:"Wall \\(fixed obstacle\\)",Heap:"Heap \\(rubble\\)"};
+    assert.match(report,new RegExp(`Car, ${label[names[1]]}: also touched after ${names[0]}; not applied`));
+  }
+  const contacts=[{id:"b",kind:"debris",region:{name:"b"},entered:true,entries:1,entryPoints:[{index:5.001,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.001},{id:"a",kind:"debris",region:{name:"a"},entered:true,entries:1,entryPoints:[{index:5.003,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.003}];
+  assert.deepEqual(terrainEventCandidates(contacts,[contacts[1].region,contacts[0].region]).map(candidate=>[candidate.contact.id,candidate.order]),[["b",1],["a",0]]);
 });
 
 test("spikes reached by proximity before a terrain stop apply as an adjacent contact when direct contact lies beyond it (Codex review)",async()=>{

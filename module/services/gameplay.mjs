@@ -338,8 +338,8 @@ async function processZones(actor,token,path,state) {
     const near=direct&&close&&close.index<direct.index?close:null;
     return {zone,mine,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
   });
-  const events=orderZoneEvents([...terrain.candidates.map((candidate,order)=>({terrain:candidate,index:candidate.index,order})),...fields.flatMap((field,order)=>!field.contact||field.noop?[]:[{field,index:field.contact.index,order},...(field.near?[{field,index:field.near.index,order,near:true}]:[])])]);
-  let halted=null,stopPose=null,lostControl=false;
+  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.flatMap((field,order)=>!field.contact||field.noop?[]:[{field,index:field.contact.index,order},...(field.near?[{field,index:field.near.index,order,near:true}]:[])])]);
+  let halted=null,haltedBy=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;},reentryNotes=[];
   // Spikes or mines reached by proximity whose direct contact is cut off by a
   // stop resolve as the adjacent contact at their proximity pose.
@@ -355,7 +355,7 @@ async function processZones(actor,token,path,state) {
   const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,pose.rotation,{control:controlAt(pose),onLoss})};
   for(const event of events) {
     if(event.terrain) {
-      const resolved=terrain.resolver.next(event.terrain,halted);
+      const resolved=terrain.resolver.next(event.terrain,halted,haltedBy);
       if(!resolved)continue;
       if(halted){summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));continue;}
       lostControl=false;
@@ -372,8 +372,8 @@ async function processZones(actor,token,path,state) {
       const from=summaries.length;
       summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
       if(resolved.steps.some(step=>step.code==="debris-reentry"))for(let line=from;line<summaries.length;line++)reentryNotes.push(line);
-      if(resolved.halts){halted=resolved.name;stopPose=resolved.pose;}
-      else if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${resolved.name}`;stopPose=resolved.pose;await resolveNear();}
+      if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;}
+      else if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolveNear();}
       continue;
     }
     const field=event.field,name=roadNames[field.zone.data.kind];

@@ -100,13 +100,17 @@ function entryEvents(contact) {
 // Terrain event candidates of one movement segment, in path order: every
 // entry (re-entries included) at its own position, a fractional index into
 // sampleMovementPath(path); ties keep scene Region order. Rubble and fixed
-// obstacles are one candidate: at the start if contact persisted from there,
-// otherwise at their first entry from outside, or at the start when a start
-// contact was left with no entry after it.
-export function terrainEventCandidates(contacts) {
+// obstacles are one candidate: at the start if contact persisted to the first
+// sample, otherwise at their first entry from outside. A start contact left
+// before the first sample with no later entry is placed at the start only if
+// contact continued after the start (contactAfterStart).
+// With `regions` (the list given to detectTerrainRegions), `order` is each
+// Region's scene order; otherwise it is the contact order.
+export function terrainEventCandidates(contacts,regions=null) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
   const raw=[];
-  contacts.forEach((contact,order)=>{
+  contacts.forEach((contact,position)=>{
+    const scene=Array.isArray(regions)?regions.indexOf(contact.region):-1,order=scene>=0?scene:position;
     if(["rubble","fixedObstacle"].includes(contact.kind)) {
       const entry=contact.persistedFromStart===false?contact.entryPoints?.[0]:null;
       if(entry)raw.push({contact,order,index:entry.index,pose:entry.pose,first:true});
@@ -122,8 +126,9 @@ export function terrainEventCandidates(contacts) {
 // path order, so state only changes for events actually reached. `next(
 // candidate, halted)` returns the candidate's event, or null when it has
 // nothing to report. `halted` names what stopped the vehicle earlier in the
-// move (a terrain stop or a loss of control); after it, each Region gets one
-// after-stop note and nothing is automated. An event's steps are "tires" and
+// move (a terrain stop or a loss of control) and `haltedBy` the Region that
+// caused it, if any; after it, each other Region gets one after-stop note and
+// nothing is automated. An event's steps are "tires" and
 // "hazard" (automated, carrying the contact pose) or "note" (for the GM).
 // `halts` marks an event that stops or could stop the vehicle: rubble, a
 // fixed obstacle, drowning out, a ditch result other than a crossing, or any
@@ -135,9 +140,11 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
   const noted=new Set();
   return {
     get debrisTriggered(){return debrisTriggered;},
-    next(candidate,halted=null) {
+    next(candidate,halted=null,haltedBy=null) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
       if(halted) {
+        // The Region that stopped the vehicle is not listed again.
+        if(id===haltedBy)return null;
         // Debris already hit this phase cannot hit again: nothing for the GM to apply.
         if(kind==="debris"&&(debrisTriggeredThisPhase||debrisTriggered))return null;
         if(noted.has(`after:${id}`))return null;
@@ -185,8 +192,8 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
 export function terrainMovementPlan(contacts,options={}) {
   const resolver=terrainEventResolver(options);
   let events=[],stop=null;
-  for(const candidate of terrainEventCandidates(contacts)) {
-    const event=resolver.next(candidate,stop?.name??null);
+  for(const candidate of terrainEventCandidates(contacts,options.regions??null)) {
+    const event=resolver.next(candidate,stop?.name??null,stop?.id??null);
     if(!event)continue;
     events.push(event);
     if(event.halts&&!stop)stop={id:event.id,name:event.name,index:event.index,pose:event.pose};

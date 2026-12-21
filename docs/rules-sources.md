@@ -50,8 +50,9 @@ into rule regions. It reads one shape per Region: an unrotated, top-left-anchore
 pixel-sized rectangle or an absolute-point polygon. The shape model was checked
 against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
 grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
-approximated. `terrainMovementPlan` turns contacts into ordered terrain events,
-and `processZones` resolves them with road-field events after vehicle movement
+approximated. `terrainEventCandidates` turns contacts into ordered terrain event
+candidates and `terrainEventResolver` settles each one as it is reached;
+`processZones` resolves them with road-field events after vehicle movement
 through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The
 following are automated from the same Classic pp. 22–24 text:
 
