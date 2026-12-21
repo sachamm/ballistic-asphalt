@@ -20,6 +20,7 @@ import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
+import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -1213,7 +1214,30 @@ function recordSheet(Base) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
     }
-    _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this.document.token?.uuid??this.document.getActiveTokens?.(false,true)?.find(token=>token.object?.controlled)?.uuid??this.document.getActiveTokens?.(false,true)?.[0]?.uuid;}
+    _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this._characterCounter();}
+    // A character acts through its own (unlinked) counter, its one selected
+    // counter, or its only counter on the viewed scene. Otherwise (several and
+    // not exactly one selected) no counter is named and the command asks for a
+    // choice. Unlinked copies are other actors and never count.
+    _characterCounter() {
+      if(this.document.token?.uuid)return this.document.token.uuid;
+      return this._counterOf(this.document);
+    }
+    // A seated character acts through its vehicle's counter, chosen by the
+    // same rule. The vehicle is the one the services accept (an encounter
+    // participant it crews or rides in an attached sidecar of); with no single
+    // such vehicle none is named.
+    _carrierChoice() {
+      const state=encounter(),vehicles=state?.participants&&game.actors?personalFiringVehicles(this.document,state,game.actors):[];
+      return vehicles.length===1?{vehicle:vehicles[0].uuid,counter:this._counterOf(vehicles[0])}:{vehicle:undefined,counter:undefined};
+    }
+    _carrierCounter() {return this._carrierChoice().counter;}
+    _counterOf(actor) {
+      const counters=(actor.getActiveTokens?.(false,true)??[]).filter(token=>token.actor?.uuid===actor.uuid);
+      const selected=counters.filter(token=>token.object?.controlled);
+      if(selected.length)return selected.length===1?selected[0].uuid:undefined;
+      return counters.length===1?counters[0].uuid:undefined;
+    }
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
@@ -1242,11 +1266,15 @@ function recordSheet(Base) {
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
+        // The acting and carrier counters are chosen before the save, so a
+        // selection change while it runs can't redirect the action.
+        const counter=needsSource?undefined:this._tokenUuid(),carrier=this.document.type==="driver"?this._carrierChoice():null;
         request.stage="saving";if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         await this.submit();
         if(needsSource)this._requireSourceCounter(source,{request});
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
-        const commandPayload={...payload,tokenUuid:needsSource?source:this._tokenUuid(),phase:phaseKey(encounter())};
+        requireCapturedCounter(counter,this.document.uuid);if(carrier?.counter)requireCapturedCounter(carrier.counter,carrier.vehicle);
+        const commandPayload={...payload,tokenUuid:needsSource?source:counter,...(carrier?{carrierTokenUuid:carrier.counter}:{}),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
@@ -1433,6 +1461,14 @@ function recordSheet(Base) {
       };
     }
   };
+}
+
+// A counter captured before a save must still exist and still represent the
+// same record; otherwise the action is refused rather than sent elsewhere.
+function requireCapturedCounter(uuid,actorUuid) {
+  if(!uuid)return;
+  let token=null;try{token=foundry.utils.fromUuidSync(uuid);}catch{token=null;}
+  if(!token||token.actor?.uuid!==actorUuid)throw new Error("The counter chosen for this action is no longer available; select it again.");
 }
 
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}

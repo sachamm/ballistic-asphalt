@@ -223,7 +223,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     durability: data.durability.value
   });
   await assertMovementComplete(state);
-  const source = await tokenFor(carrier ?? actor, carrier ? undefined : payload.tokenUuid, user);
+  const source = await tokenFor(carrier ?? actor, carrier ? payload.carrierTokenUuid : payload.tokenUuid, user);
   const sourceShape = tokenPose(source);
   if (foot) {
     const pose = {scene: source.parent.id, x: sourceShape.pose.x, y: sourceShape.pose.y, scale: sourceShape.scale};

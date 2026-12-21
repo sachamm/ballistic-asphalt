@@ -1,3 +1,4 @@
+import {counterChoiceBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
@@ -141,7 +142,9 @@ function requireEncounter(actor, state) {
 // Conservative local checkpoints, not a transaction or a complete input read set.
 // Keep the original encounter/source identity through preparation and refresh.
 function liveActionAdmission(actor,payload,state,user) {
-  const expected=JSON.stringify(state),source=payload.tokenUuid?foundry.utils.fromUuidSync(payload.tokenUuid):actor.getActiveTokens(false,true)[0];
+  // An unnamed source resolves like every other command: through the only
+  // counter, never by picking one of several.
+  const expected=JSON.stringify(state),named=payload.tokenUuid||singleCounter(actor),source=named?foundry.utils.fromUuidSync(named):undefined;
   const check=()=>{
     if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");
     const requester=game.users.get(user.id);
@@ -317,7 +320,22 @@ export function registerGameplay() {
   });
 }
 
+// Every counter that represents this actor itself, on any scene; the active
+// tokens cover only the viewed one, and may include unlinked copies, which
+// are other (synthetic) actors and can't act for this one.
+function actorCounters(actor) {
+  const all=[...(game.scenes?.contents??[]).flatMap(scene=>scene.tokens?.contents??[]),...actor.getActiveTokens(false,true)];
+  return [...new Map(all.filter(token=>token?.actor?.uuid===actor.uuid).map(token=>[token.uuid,token])).values()];
+}
+// A request that names no counter acts through the actor's only one, which
+// is then resolved as if it had been named; several are refused.
+function singleCounter(actor) {
+  const counters=actorCounters(actor),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
+  if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
+  return counters[0]?.uuid;
+}
 async function tokenFor(actor, uuid, user) {
+  uuid ||= singleCounter(actor);
   const token = uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0];
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error("Select this vehicle's owned scene token first.");
   return token;

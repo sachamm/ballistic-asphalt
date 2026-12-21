@@ -1169,3 +1169,62 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
     assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
   } finally {foundry.utils.fromUuidSync=previous;}
 });
+
+test("a character sheet names its selected or only counter, and none when several are unselected",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const choose=document=>sheet(document)._characterCounter();
+  const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
+  const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
+  const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
+  assert.equal(choose(person([counter("only")])),"only");
+  assert.equal(choose(person([counter("a"),counter("b",true)])),"b","the selected counter");
+  assert.equal(choose(person([counter("a"),counter("b")])),undefined,"several unselected: the command asks for a choice");
+  assert.equal(choose(person([counter("a",true),counter("b",true)])),undefined,"several selected: the command asks");
+  assert.equal(choose(person([counter("b",true),counter("a",true)])),undefined,"in either order");
+  assert.equal(choose(person([])),undefined);
+  assert.equal(choose(person([counter("linked"),copy("unlinked")])),"linked","an unlinked copy isn't this character");
+  assert.equal(choose(person([counter("linked"),copy("unlinked",true)])),"linked","nor is a selected copy");
+  assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
+});
+
+test("a seated character's sheet names its vehicle's selected or only counter",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const car=(uuid,counters,system={})=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}],...system},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};
+  const person=(seat="Actor.car")=>({id:"p",type:"driver",uuid:"Actor.p",system:{seatedVehicle:seat}});
+  const previous=game.actors,settings=game.settings;
+  let participants=["Actor.car","Actor.other"];
+  game.settings={get:()=>({active:true,participants})};
+  try{
+    game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),"one");
+    game.actors=[car("Actor.car",[["a",false],["b",true]])];assert.equal(sheet(person())._carrierCounter(),"b","the selected counter");
+    game.actors=[car("Actor.car",[["a",false],["b",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"several: the command asks");
+    game.actors=[car("Actor.car",[["a",false]]),car("Actor.other",[["c",false]])];assert.equal(sheet(person())._carrierCounter(),"a","only the seated vehicle");
+    // No recorded seat: only the encounter's vehicle counts, not a spare one the character also crews.
+    game.actors=[car("Actor.car",[["a",false],["b",true]]),car("Actor.spare",[["s",false]])];assert.equal(sheet(person(""))._carrierCounter(),"b","the spare vehicle isn't a candidate");
+    // An attached sidecar's rider counts, by the services' own rule.
+    game.actors=[car("Actor.car",[["side",false]],{crew:[],design:{sidecar:true},sidecar:{attached:true,passengerId:"p"}})];assert.equal(sheet(person(""))._carrierCounter(),"side");
+    participants=[];game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"outside the encounter none is named");
+    game.actors=[];participants=["Actor.car"];assert.equal(sheet(person())._carrierCounter(),undefined);
+  }finally{game.actors=previous;game.settings=settings;}
+});
+
+test("the acting and carrier counters are the ones chosen before a delayed save",async()=>{
+  const previous={users:game.users,settings:game.settings,chat:globalThis.ChatMessage,ui:globalThis.ui,escape:foundry.utils.escapeHTML,clone:foundry.utils.deepClone,resolve:foundry.utils.fromUuidSync};
+  const person={uuid:"Actor.p"},car={uuid:"Actor.car"},tokens=new Map([["own",{actor:person}],["other",{actor:person}],["carA",{actor:car}],["carB",{actor:car}]]);
+  try{
+    game.users={activeGM:{id:"gm"}};game.settings={get:()=>({id:"test",turn:1,phase:2})};foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;
+    foundry.utils.fromUuidSync=uuid=>tokens.get(uuid)??null;
+    for(const outcome of ["kept","removed"]) {
+      const messages=[],errors=[];globalThis.ChatMessage={create:async value=>{messages.push(value);return value;}};globalThis.ui={notifications:{error:value=>errors.push(value)}};
+      const {sheet}=namedFixture();await sheet._onRender({},{});Object.assign(sheet.document,{uuid:"Actor.p",type:"driver"});
+      const chosen={own:"own",car:"carA"};sheet._characterCounter=()=>chosen.own;sheet._carrierChoice=()=>({vehicle:"Actor.car",counter:chosen.car});
+      let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{await gate;};
+      const action=sheet._command("skip",{note:"test"});await Promise.resolve();
+      // The selection moves to other counters while the record saves.
+      chosen.own="other";chosen.car="carB";if(outcome==="removed")tokens.delete("carA");
+      release();await action;
+      if(outcome==="kept"){assert.deepEqual(errors,[]);const {payload}=messages[0].flags["ballistic-asphalt"].command;assert.equal(payload.tokenUuid,"own");assert.equal(payload.carrierTokenUuid,"carA");}
+      else{assert.equal(messages.length,0,"nothing is sent");assert.match(errors[0],/The counter chosen for this action is no longer available; select it again\./);}
+    }
+  }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;foundry.utils.fromUuidSync=previous.resolve;}
+});
