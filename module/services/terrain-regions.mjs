@@ -242,9 +242,12 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
 export const TERRAIN_GM_ONLY="Only a GM can configure terrain regions.";
 export const TERRAIN_NOT_REGION="Choose a scene Region.";
 export const TERRAIN_CHANGED="The Region's shape or terrain changed while this was being saved; review it and save again.";
+export const TERRAIN_OVERLAPPED="Another user changed this Region while the terrain was being saved, so it may not hold what was saved here; review it and save again if needed.";
 export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Review the Region's terrain before trying again.";
 // The saved shapes and terrain flag a tag decision depends on.
-export const terrainTagRecord=region=>{const source=region.toObject(true);return JSON.stringify({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
+// Key order is not meaningful in saved data, so records sort their keys.
+const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
+export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
 
 // Validate and store (or clear, with null) the terrain flag on a scene Region.
 // Used by the GM configuration form and by macros or the console. Admission is
@@ -270,7 +273,7 @@ export async function configureTerrainRegion(region,data,user=game.user,{snapsho
   const result=terrain===null?await region.unsetFlag(ID,"terrain"):await region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
   // The flag is confirmed against the Region as saved: a shape changed during
   // the write is a conflict, even if the flag itself saved.
-  if(confirm&&JSON.stringify(region.toObject(true).shapes??null)!==JSON.stringify(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
-  if(confirm&&JSON.stringify(region.toObject(true).flags?.[ID]?.terrain??null)!==JSON.stringify(terrain))throw new Error(TERRAIN_UNCONFIRMED);
+  if(confirm&&canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
+  if(confirm&&canonical(region.toObject(true).flags?.[ID]?.terrain??null)!==canonical(terrain))throw new Error(TERRAIN_UNCONFIRMED);
   return result??region;
 }

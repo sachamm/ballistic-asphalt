@@ -221,7 +221,9 @@ Pick the kind, fill in the values it asks for and select **Save terrain**;
 would be refused, using the same checks movement applies, and it warns when a
 saved tag is one movement ignores (for example after the shape was changed to
 an ellipse). If the Region changes while the form is open, the save is refused
-so that you can review it first.
+so that you can review it first. Foundry cannot make a save conditional on the
+Region being unchanged, so if another GM's change lands while your save is
+being written, the form says so and asks you to check the result.
 
 A GM macro or the console can do the same:
 

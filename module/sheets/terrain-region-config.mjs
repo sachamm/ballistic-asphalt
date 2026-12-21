@@ -3,7 +3,7 @@
 // replaces the console helper for ordinary use; both save through
 // configureTerrainRegion, which is GM-only and admits a tag only if the
 // movement engine reads it.
-import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED} from "../services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -35,7 +35,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   constructor({region,...options}={}) {
     super(options);
-    this.region=region;this.terrainDraft=null;this.terrainStatus="";this.terrainError="";this.terrainPending=false;this.terrainSnapshot=null;
+    this.region=region;this.terrainDraft=null;this.terrainStatus="";this.terrainError="";this.terrainPending=false;this.terrainSnapshot=null;this.terrainRetake=true;this.terrainIntervened=false;
     this.terrainHooks=[];
   }
 
@@ -50,11 +50,16 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
     // The tag decision is made against what the GM was shown when the draft
     // began: the snapshot is retaken only while there is no draft (or after a
     // refused stale save has shown the GM the Region as it now is), so another
-    // GM's change re-renders the form without blessing the open draft.
-    if(this.terrainDraft===null||this.terrainSnapshot===null)this.terrainSnapshot=terrainTagRecord(this.region);
+    // GM's change re-renders the form without blessing the open draft. It is
+    // staged here, with the view, and takes effect in _onRender, once the
+    // controls showing that view are in place.
+    // Each render carries its own staged snapshot, so a slower earlier render
+    // cannot undo a later request for a fresh one.
+    const fresh=this.terrainDraft===null||this.terrainRetake;
+    const terrainStage={fresh,snapshot:fresh?terrainTagRecord(this.region):this.terrainSnapshot};
     const base=terrainFormKey(this.region);
     return {...await super._prepareContext(options),
-      regionName:this.region.name,view:this.terrainView(),
+      terrainStage,regionName:this.region.name,view:this.terrainView(),
       status:this.terrainStatus,error:this.terrainError,pending:this.terrainPending,
       ids:Object.fromEntries(["heading","saved","ignored","problem","kind","depthFeet","widthFeet","hasRamp","immovable","dp","status","error"].map(key=>[key,`${base}-${key}`]))};
   }
@@ -63,7 +68,12 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
     await super._onFirstRender(context,options);
     // Another GM's change to this Region re-renders the form; its deletion closes it.
     this.terrainHooks=[
-      ["updateRegion",Hooks.on("updateRegion",region=>{if(region===this.region&&!this.terrainPending)this.render();})],
+      // A change by another user during a save is remembered and reported.
+      ["updateRegion",Hooks.on("updateRegion",(region,changed,options,userId)=>{
+        if(region!==this.region)return;
+        if(this.terrainPending){if(userId!==game.user?.id)this.terrainIntervened=true;return;}
+        this.render();
+      })],
       ["deleteRegion",Hooks.on("deleteRegion",region=>{if(region===this.region)this.close();})]
     ];
     // The form element outlives its re-rendered parts, so it is listened to once.
@@ -78,6 +88,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   async _onRender(context,options) {
     await super._onRender(context,options);
+    if(context.terrainStage?.fresh){this.terrainSnapshot=context.terrainStage.snapshot;this.terrainRetake=false;}
     applyTerrainFormView(this.element,context.view);
     // A render during a pending save (another open, another GM's change) keeps the lock.
     applyTerrainPending(this.element,this);
@@ -92,8 +103,19 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
   terrainSave(data,control) {
     return runTerrainSave(this,data,{
       configure:async(value,snapshot)=>{
-        try{return await configureTerrainRegion(this.region,value,game.user,{snapshot});}
-        catch(error){if(error?.message===TERRAIN_CHANGED)this.terrainSnapshot=null;throw error;}
+        this.terrainIntervened=false;
+        try {
+          // No snapshot means no rendered view to have decided against.
+          if(snapshot===null)throw new Error(TERRAIN_CHANGED);
+          const result=await configureTerrainRegion(this.region,value,game.user,{snapshot});
+          // Foundry has no compare-and-set: another user's write that landed
+          // during this one may have been overwritten, or may have overwritten it.
+          if(this.terrainIntervened)throw new Error(TERRAIN_OVERLAPPED);
+          return result;
+        } catch(error) {
+          if([TERRAIN_CHANGED,TERRAIN_OVERLAPPED].includes(error?.message))this.terrainRetake=true;
+          throw error;
+        }
       },
       render:()=>this.render(),control
     });
