@@ -241,13 +241,12 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No interrupted pick-up of that obstacle can be cancelled for this character.");
   const matches=operation=>operation?.action==="pickUp"&&operation.scene===entry.from.scene&&operation.region===entry.from.region;
-  // Remove the reservation and its carrier's matching operation in one
-  // write. This character's own operation goes too only when it is that
-  // carrier, or mirrors this entry as its recreated carrier; another
-  // character's pending pick-up of the same Region is its own action.
-  const owner=entry.carrier===actor.uuid||actor.system.carriedObstacle?.id===entry.id;
+  // Remove the reservation and the operation the GM's record ties to it (its
+  // carrier's matching pick-up) in one write. The mirror decides nothing: any
+  // other character's pending pick-up of the same Region is its own action.
+  const owner=entry.carrier===actor.uuid;
   const removals={[entry.id]:null};
-  for(const uuid of new Set([entry.carrier,...(owner?[actor.uuid]:[])]))if(matches(rawStore()[OPERATION+uuid]))removals[OPERATION+uuid]=null;
+  if(matches(rawStore()[OPERATION+entry.carrier]))removals[OPERATION+entry.carrier]=null;
   const guard=tracked("cancellation",entry.id,entry);
   await writeStoreKeys(removals,"The GM's carried-obstacle record was not saved",guard);
   const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(owner&&actor.system.personalOperation?.kind==="obstacleCarry"&&matches(actor.system.personalOperation)?{"system.personalOperation":replace({})}:{})};
@@ -292,19 +291,22 @@ async function adoptCarriedObstacle(actor,payload,user) {
     // Only this adoption is undone, and only while it still holds: first the
     // character's record, if it saved this adoption's id (even renamed by a
     // hook), then the stored copy.
-    let note="";
+    // The advice depends on which undo saved, so both are tried first.
+    let mirrorStuck="",storeStuck=null;
     if(actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
       const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
       try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
-      catch(rollback){note=`; the character's record still names the obstacle (${rollback.message.replace(/\.$/,"")}), so give the obstacle to this character again to finish the adoption`;}
+      catch(rollback){mirrorStuck=`; the character's record still names the obstacle (${rollback.message.replace(/\.$/,"")})`;}
     }
-    try{await writeCarried(entry.id,entry,guard);}
-    catch(rollback){
-      if(rollback instanceof TransferStopped)throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy was left as it is, because ${rollback.reason}.`);
-      throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
-    }
-    if(note)throw new Error(`${error.message.replace(/\.$/,"")}${note}.`);
-    throw error;
+    try{await writeCarried(entry.id,entry,guard);}catch(rollback){storeStuck=rollback;}
+    const head=error.message.replace(/\.$/,"");
+    if(!storeStuck&&!mirrorStuck)throw error;
+    // The copy is orphaned again, so the adoption can be given again.
+    if(!storeStuck)throw new Error(`${head}${mirrorStuck}, so give the obstacle to this character again to finish the adoption.`);
+    if(storeStuck instanceof TransferStopped)throw new Error(`${head}${mirrorStuck}; the stored copy was left as it is, because ${storeStuck.reason}.`);
+    // Neither undo saved: the copy and the record both name this character.
+    if(mirrorStuck)throw new Error(`${head}${mirrorStuck}, and the stored copy could not be put back (${storeStuck.message.replace(/\.$/,"")}), so the adoption stands: this character now carries ${entry.name}.`);
+    throw new Error(`${head}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
   }
   return `${actor.name}: now carries ${entry.name}.`;
 }
