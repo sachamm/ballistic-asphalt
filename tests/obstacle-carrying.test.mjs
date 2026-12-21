@@ -1336,17 +1336,21 @@ test("a pick-up keeps the mirror of an obstacle action saved while its copy is s
   assert.equal(obstacleOperation(p).attempt,"newer");assert.equal(p.system.personalOperation.attempt,"newer");
 });
 
-test("an adoption whose undos both fail says it stands instead of advising a retry",async()=>{
-  const {p,obstacle}=await carrying();
-  const id=carriedEntry(p).id,copy=carrierCopy();
-  replaces(copy,p);
-  const update=copy.update.bind(copy),set=game.settings.set;
-  // The adoption saves a renamed record; putting the record back is refused, and so is restoring the stored copy.
-  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}throw new Error("refused");};
+test("an adoption whose store rollback fails stands whole: its record and cleared pending action are left as adopted",async()=>{
+  const {p}=await carrying();
+  const id=carriedEntry(p).id,copy=carrierCopy(),key=`operation:${p.uuid}`;
+  // The departed carrier's pending put-down, copied onto the recreated carrier.
+  const pending={kind:"obstacleCarry",action:"putDown",owner:p.uuid,entry:id,attempt:"a",committed:true,encounter:"x",at:0};
+  await saveStore({...carriedStore(),[key]:pending});replaces(copy,p);copy.system.personalOperation={...pending};
+  const update=copy.update.bind(copy),set=game.settings.set;let restores=0;
+  // The adoption saves a renamed record (so it fails), and restoring the stored copy is refused.
+  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}restores++;return update(changes);};
   refuseCarrier(id,p,set);
-  try{await adoptRefused(copy,id,/the stored copy could not be put back \(disconnected\); the character's record still names the obstacle \(refused\), so the adoption stands: this character now carries Crate\.$/);}
+  try{await adoptRefused(copy,id,/; the stored copy could not be put back \(disconnected\), so the adoption stands: this character now carries Crate\.$/);}
   finally{copy.update=update;game.settings.set=set;}
+  assert.equal(restores,0,"the character is not touched once the store rollback fails");
   assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
+  assert.deepEqual(copy.system.personalOperation,{},"no stale pending action is written back");assert.equal(carriedStore()[key],undefined);
   assert.doesNotMatch(String(obstacleCorrections(copy,scene).map(candidate=>candidate.mode)),/adopt/,"no retry is offered");
 });
 
@@ -2244,15 +2248,16 @@ test("a reconciliation that can't clear the character's fields names each one le
 });
 
 test("a GM release stops if the carrier can act again before the stored copy is consumed",async()=>{
-  for(const when of ["placing","creation"]){
-    const {p}=walker(),obstacle=crate();
+  // Recovering, or boarding a vehicle, while the destination is saved or the Region created.
+  for(const change of ["recovers","boards"])for(const when of ["placing","creation"]){
+    const {p}=walker(),obstacle=crate(),label=`${change} during ${when}`;
     await command("pickUpObstacle",p,{regionId:obstacle.id});
     p.system.health.value=1;const stored=structuredClone(carriedEntry(p));
-    const set=game.settings.set,create=scene.createEmbeddedDocuments;
-    if(when==="placing")game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;p.system.health.value=3;return result;};
-    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);p.system.health.value=3;return result;};
-    try{await assert.rejects(command("putDownObstacle",p,{release:true}),/the carrier can act again, so it puts the obstacle down itself/);}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
-    assert.equal(scene.regions.length,0,when);assert.deepEqual(carriedEntry(p),stored,when);assert.equal(carryingObstacle(p.system),true,when);
+    const set=game.settings.set,create=scene.createEmbeddedDocuments,act=()=>{if(change==="recovers")p.system.health.value=3;else p.system.onFoot=false;};
+    if(when==="placing")game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;act();return result;};
+    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);act();return result;};
+    try{await assert.rejects(command("putDownObstacle",p,{release:true}),change==="recovers"?/the carrier can act again, so it puts the obstacle down itself/:/the carrier is no longer on foot/,label);}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
+    assert.equal(scene.regions.length,0,label);assert.deepEqual(carriedEntry(p),stored,label);assert.equal(carryingObstacle(p.system),true,label);
     resetGameplay();
   }
   // Recovering, or leaving foot, while the consuming write runs reverses it.
