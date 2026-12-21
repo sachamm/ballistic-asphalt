@@ -1202,6 +1202,18 @@ The controlled-skid distance continuation above is an explicit interpretation
 for declared controlled skids, not a change to the p. 17 half-move limit for
 uncontrolled table skids.
 
+Crash Table 1 (p. 17) moves a skidding or spinning vehicle along the direction
+it was travelling before the maneuver or hazard that caused the crash, which may
+differ from where it points. Every crash heading is therefore its direction of
+travel: the counter's facing, or the opposite direction while it reverses. This
+covers maneuvers, controlled skids, speed-change and GM hazards, road zones,
+jump landings, tire and wheel loss, bootleggers, cycle blades, sidecar jettison
+and queued hits (gunfire, grenade blasts, melee and personal fire), as well as
+collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
+target's speed when the hit is queued. A control roll given no heading (sidecar
+jettison, area-sweep and mine-burst hits, or a hazard before the vehicle's first
+move) reads the counter's current facing and speed. It used to default to 0 degrees.
+
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.
 Solid road fields therefore check movement paths, while burning-oil exposure

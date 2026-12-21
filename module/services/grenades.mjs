@@ -9,6 +9,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {phaseStamp,hazardTiming,hazardState,cloudDistance,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -180,9 +181,9 @@ async function blast(grenade,scene,state,deps) {
     const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
       if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y)>radius+1e-8)continue;
-      const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;state.pending.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:token.rotation,cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
+      const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;state.pending.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
-    state.pending.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:token.rotation,cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
+    state.pending.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
   grenade.blastRoll=damage.total;return `${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`;
 }

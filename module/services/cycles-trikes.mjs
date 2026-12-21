@@ -8,6 +8,7 @@ import {
 } from "../rules/cycles-trikes.mjs";
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -278,7 +279,8 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];
   await saveEncounter(state);
   await gunner.update({"system.lastFired": turnKey});
-  const control = await applyControl(actor, 2, 2, state, payload.heading);
+  // No heading: applyControl reads the cycle's travel direction from its counter.
+  const control = await applyControl(actor, 2, 2, state, null);
   return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;
 }
 
@@ -342,6 +344,6 @@ export async function cycleBladePassAction(actor, payload, state, user, {
     cause: blades
   });
   await saveEncounter(state);
-  const control = await applyControl(actor, outcome.hazard, 2, state, first.rotation);
+  const control = await applyControl(actor, outcome.hazard, 2, state, travelHeadingOf(first, actor.system.speed));
   return `${actor.name} ${blades} -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (hit); ${outcome.damage} damage queued for phase end (D2 hazard)${control ? `; ${control}` : ""}.`;
 }

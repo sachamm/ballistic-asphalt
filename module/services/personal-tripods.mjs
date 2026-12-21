@@ -10,6 +10,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,pedestrianTarget,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
@@ -364,7 +365,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         fireModifier: data.fireModifier ?? 0,
         burnDuration: data.burnDuration ?? 0,
         vehicleEffect: "full",
-        travelHeading: target.rotation
+        travelHeading: travelHeadingOf(target, target.actor.system.speed)
       });
     }
     if (radius && burstHits) {
