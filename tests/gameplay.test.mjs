@@ -1553,7 +1553,7 @@ test("untrained cycle handling applies once across encounter restarts and change
   await command("end");await command("start");assert.equal(a.system.handlingClass,-1);
   await command("end");p.system.campaign={skills:[{key:"cyclist",level:2}]};
   await command("start");assert.equal(a.system.handlingClass,2);assert.equal(a.system.reflex,1);assert.equal(a.system.handling,3);
-  await assert.rejects(command("speed",a,{speed:-2.5}),/powered reverse/);
+  await assert.rejects(command("speed",a,{speed:-5}),/powered reverse/);
 });
 
 test("GM terrain changes apply handling once, survive rebuild, and restore the paved baseline",async()=>{

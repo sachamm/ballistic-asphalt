@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 14: a cycle's rider may push it backward at 2.5 mph.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {cyclePushTarget,CYCLE_REVERSE_REFUSAL} from "../module/rules/cycles-trikes.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+// An unbuilt cycle record: its push needs no power plant.
+async function cycle() {
+  const rider=driver("Rider"),bike=vehicle("Bike",rider);game.actors.push(rider,bike);
+  bike.system.design.body="cycleLight";const counter=token(bike,0,400,0);canvas.scene=scene;
+  await command("start");
+  return {rider,bike,counter};
+}
+// Plays one turn, moving the cycle a quarter inch in each phase it must move.
+async function turn(bike,counter) {
+  let moved=0;
+  for(let phase=0;phase<5;phase++) {
+    try{await command("move",bike,{kind:"straight",distance:0.25,tokenUuid:counter.uuid});moved+=0.25;}catch(error){if(!/No movement|movement remain|does not move|no movement/i.test(error.message))throw error;}
+    await command("next");
+  }
+  return moved;
+}
+
+test("only the 2.5 mph push is a legal cycle reverse speed",()=>{
+  assert.equal(cyclePushTarget(-2.5),-2.5);
+  assert.equal(cyclePushTarget(0),0);
+  assert.equal(cyclePushTarget(30),30);
+  for(const speed of [-5,-7.5,-25])assert.throws(()=>cyclePushTarget(speed),error=>error.message===CYCLE_REVERSE_REFUSAL);
+  assert.throws(()=>cyclePushTarget(Number.NaN),/Speed/);
+});
+
+test("the rider pushes a stopped cycle backward at 2.5 mph after a full stopped turn",async()=>{
+  const {bike,counter}=await cycle();
+  await assert.rejects(command("speed",bike,{speed:-5}),error=>error.message===CYCLE_REVERSE_REFUSAL);
+  await phases(5);
+  assert.match(await command("speed",bike,{speed:-2.5}),/speed -2\.5 mph/);
+  assert.equal(bike.system.speed,-2.5);
+  const start=counter.y;
+  assert.equal(await turn(bike,counter),0.25,"one quarter inch per turn");
+  assert.equal(counter.y-start,25,"backward, away from the cycle's heading");
+  await assert.rejects(command("speed",bike,{speed:-5}),error=>error.message===CYCLE_REVERSE_REFUSAL);
+  assert.match(await command("speed",bike,{speed:0}),/speed 0 mph/);
+});
+
+test("the push needs no running engine, fuel or acceleration",async()=>{
+  const {bike}=await cycle();
+  const {counter}={counter:scene.tokens[0]};
+  bike.system.ignition={running:false};bike.system.power.value=0;bike.system.acceleration=0;
+  await phases(5);
+  assert.match(await command("speed",bike,{speed:-2.5}),/speed -2\.5 mph/);
+  await turn(bike,counter);await command("speed",bike,{speed:0});await phases(10);
+  await assert.rejects(command("speed",bike,{speed:5}),/running operational power unit/);
+});
+
+test("cars keep their powered reverse at one fifth of top speed",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);token(car,0,400,0);canvas.scene=scene;
+  await command("build",car);await command("start");await phases(5);
+  assert.match(await command("speed",car,{speed:-5}),/speed -5 mph/);
+});

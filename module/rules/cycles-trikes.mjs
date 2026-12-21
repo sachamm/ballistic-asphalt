@@ -22,6 +22,17 @@ export function isCycleBody(body = "") {
   return String(body).startsWith("cycle");
 }
 
+// Classic p. 14: a cycle has no powered reverse, but its rider may push it
+// backward at 2.5 mph. The push needs no running engine and is reached from a
+// stop like any reverse travel.
+export const CYCLE_PUSH_SPEED = 2.5;
+export const CYCLE_REVERSE_REFUSAL = "Cycles have no powered reverse; the rider can push a cycle backward only at 2.5 mph.";
+export function cyclePushTarget(target) {
+  finite(target, "Speed");
+  if (target < 0 && target !== -CYCLE_PUSH_SPEED) throw new Error(CYCLE_REVERSE_REFUSAL);
+  return target;
+}
+
 export function isTrikeBody(body = "") {
   return String(body).startsWith("trike");
 }
