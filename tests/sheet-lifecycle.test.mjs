@@ -1094,7 +1094,9 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
     // An emptied list resets the warning before a new obstacle appears, and
     // focus on the now-disabled select moves to the explaining status.
+    // A browser blurs a control as it is disabled; the stub does the same.
     status.focus=function(){dom.activeElement=this;};dom.activeElement=obstacle;
+    let disabled=false;Object.defineProperty(obstacle,"disabled",{get:()=>disabled,set:value=>{disabled=value;if(value&&dom.activeElement===obstacle)dom.activeElement=null;},configurable:true});
     counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();assert.equal(button.disabled,true);
     assert.equal(dom.activeElement,status);assert.equal(status.textContent,NO_FIXED_OBSTACLE);
     assert.equal(sheet._controlValues.get("obstacleRegion"),"","the cached choice is cleared");

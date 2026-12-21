@@ -1869,8 +1869,16 @@ async function collideFixedObstacle(actor,payload,state,user) {
   // The Region may have been edited while the dice rolled. Damage was worked
   // out from the DP read above, so a changed or removed obstacle is refused
   // instead of being overwritten with stale results.
-  const unchanged=()=>{const now=document.parent===scene&&scene.regions.get(obstacle.id)===document?document.toObject(true).flags?.[ID]?.terrain:null;return now?.kind==="fixedObstacle"&&now.dp===obstacle.dp;};
-  if(!unchanged())throw new Error(`${obstacle.name} changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`);
+  // The counter must also still touch the obstacle (position, elevation and
+  // Region shape) and the vehicle keep the speed the result was worked out from.
+  const unchanged=()=>{
+    try {
+      if(document.parent!==scene||scene.regions.get(obstacle.id)!==document||source.parent!==scene||actor.system.speed!==initialSpeed)return false;
+      const now=fixedObstacleRegion(source,obstacle.id);
+      return Boolean(now)&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
+    } catch {return false;}
+  };
+  if(!unchanged())throw new Error(`${obstacle.name}, the counter's position or the vehicle's speed changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`);
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);

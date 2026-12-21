@@ -803,6 +803,8 @@ function recordSheet(Base) {
     _refreshFixedObstacles() {
       const group=this.element?.querySelector?.("[data-obstacle-group]");if(!group)return;
       const view=this._fixedObstacleView(),select=group.querySelector('[data-input="obstacleRegion"]'),button=group.querySelector('[data-action="obstacleCollision"]');
+      // Read focus before disabling: a browser blurs a control as it is disabled.
+      const active=group.ownerDocument?.activeElement;
       if(select) {
         const signature=JSON.stringify(view.options);
         if(select._baObstacleSignature!==signature) {
@@ -825,7 +827,6 @@ function recordSheet(Base) {
       const status=group.querySelector("[data-obstacle-status]");if(status&&status.textContent!==view.status)status.textContent=view.status;
       // As for the source select: focus on a control that just became disabled
       // moves to the status that explains why.
-      const active=group.ownerDocument?.activeElement;
       if(!view.available&&status&&(active===select||active===button)){status.tabIndex=-1;status.focus?.();}
       const help=group.querySelector("[data-obstacle-help]");
       if(help&&help._baObstacleNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baObstacleNotes=JSON.stringify(view.notes);}

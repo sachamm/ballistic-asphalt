@@ -217,7 +217,7 @@ test("a Region edited while the dice roll is refused without overwriting it",asy
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};return this;}};
   const armor=JSON.stringify(car.system.armor);
   try {
-    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter's position or the vehicle's speed changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
   } finally {globalThis.Roll=Previous;}
   assert.equal(dpOf(tree),7,"the edit is kept");assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
 });
@@ -260,4 +260,17 @@ test("an exterior-excess decision preserves the rolled impact and writes nothing
   tree.update=async()=>{writes++;throw new Error("Unexpected Region write");};
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code==="collision-exterior-excess"&&error.details.impact.region===`Scene.scene.Region.${tree.id}`&&error.details.impact.total===3&&/planned damage \d+ to the vehicle and \d+ to Tree\. No collision effects were applied/.test(error.message));
   assert.equal(writes,0);assert.equal(JSON.stringify([car.system,tree.source]),before);assert.equal(saved.collisionContacts,undefined);
+});
+
+for(const [label,change]of [
+  ["the counter moves away",({counter})=>{counter.y=700;}],
+  ["the obstacle is moved",({tree})=>{tree.source.shapes=[rect(160,300,30,20)];}],
+  ["the counter changes elevation",({tree})=>{tree.source.elevation={bottom:5,top:10};}],
+  ["the vehicle's speed changes",({car})=>{car.system.speed=10;}]
+])test(`a collision is refused when ${label} while the dice roll`,async()=>{
+  const context=await setup({dp:40}),{car,tree,collide}=context,armor=JSON.stringify(car.system.armor);
+  const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();change(context);return this;}};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  finally{globalThis.Roll=Previous;}
+  assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),40);assert.equal(saved.collisionContacts,undefined);
 });
