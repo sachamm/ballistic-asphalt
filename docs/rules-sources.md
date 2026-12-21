@@ -1992,7 +1992,10 @@ damage is prepared stops the hit before any plan.
 A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A record is marked applied once its armor and
 fire writes read back (when item writes follow), and written once every write
-does. A write that throws is read back at once, so one that saved anyway is
+does. Each recorded item is checked by one rule before its write, on its read-back
+and on retry: still the item struck (for a turret hit a turret weapon, on the
+same mount, with the same rocket-pod setting and placement); one changed stops
+the hit for the GM. A write that throws is read back at once, so one that saved anyway is
 confirmed in the same run. On retry, a change found already saved (even partly)
 whose write was never confirmed stops for the GM, since it may be this hit's or
 another write's: the GM restores the value before the hit and advances again,

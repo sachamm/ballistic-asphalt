@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,itemMatches,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1016,8 +1016,7 @@ function markedItemWrites(actor,records,turret,issued) {
   const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
   // An outstanding write goes only to the item as it was struck: still a
   // turret weapon for a turret hit, on the same mount, with the same rocket-pod configuration.
-  const moved=records.filter(record=>actor.items.get(record.id)&&!isHitItems(actor,{turret})([record]));
-  if(moved.length)throw new Error(`${actor.name}: ${moved.map(record=>actor.items.get(record.id).name).join(", ")} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
+  assertMatches(actor,records,turret);
   if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
     const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
@@ -1030,7 +1029,14 @@ function markedItemWrites(actor,records,turret,issued) {
 }
 // The shared rule per recorded item: conflicts stop for GM review, and any
 // field still at its value before the hit is reported as not recorded.
+// An item no longer the one struck (itemMatches) stops the hit.
+function assertMatches(actor,records,turret) {
+  const moved=records.filter(record=>actor.items.get(record.id)&&!itemMatches(actor.items.get(record.id),record,turret));
+  if(moved.length)throw new Error(`${actor.name}: ${moved.map(record=>actor.items.get(record.id).name).join(", ")} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
+}
 function confirmItemDamage(actor,records,turret=true) {
+  // Read back with the item's identity and configuration, not its values alone.
+  assertMatches(actor,records,turret);
   const unsaved=[];
   for(const record of records) {
     const item=actor.items.get(record.id);
@@ -1157,7 +1163,8 @@ async function resumeArmorHit(actor,hit,state,key) {
   }
   // The live items are checked only once a stale plan is ruled out, so a
   // remount between attempts recomputes an untouched plan.
-  if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // Structure only: a recorded item since changed is reported as such below.
+  if(!isHitItems(actor,{turret,live:false})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Items are checked before any write and again after the armor write.
   markedItemWrites(actor,items,turret,issued);
   const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);

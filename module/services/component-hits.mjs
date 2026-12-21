@@ -375,6 +375,10 @@ export const placeOf=item=>[item.type,item.system.kind??null,item.system.locatio
 // cumulative impact damage.
 // live=false checks the records' shape only (a completed record's items may
 // since have been removed or remounted).
+// Whether an installed item is still the one a recorded entry struck: for a
+// turret hit still a turret weapon, on the same mount, with the same rocket-pod
+// setting and placement. One rule before, after and on retry of every write.
+export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===(plain(entry.from)&&Object.hasOwn(entry.from,"rockets"))&&placeOf(item)===entry.at;
 export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   // Every damaged item is captured with its placement, so one without it fails closed.
@@ -382,5 +386,5 @@ export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value
   const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
   if(present&&!item)return false;
-  return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===pod&&placeOf(item)===entry.at))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+  return (!item||itemMatches(item,entry,turret))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });

@@ -881,7 +881,7 @@ for(const [label,when,change,error,retry=error] of [
   ["lowered to this hit's result before its issue","armor",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
   ["lowered to this hit's result while its issue saves","issue",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
   ["damaged to another value while its issue saves","issue",weapon=>{weapon.system.durability.value=2;},/Test gun durability is 2, neither its value before this hit \(3\) nor after it \(1\); nothing more was applied/],
-  ["remounted while its issue saves","issue",weapon=>{weapon.system.mount="front";},/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/,MALFORMED("Target car")]
+  ["remounted while its issue saves","issue",weapon=>{weapon.system.mount="front";},/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/]
 ])test(`a turret weapon ${label} is kept, and the retry does not take the change as this hit's`,async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   let armed=true;const fire=()=>{if(armed){armed=false;change(weapon);}};
@@ -1414,7 +1414,7 @@ for(const flip of [false,true])test(`an airfoil's impact damage ${flip?"is not w
   const dam=b.items.at(-1),original=b.updateEmbeddedDocuments.bind(b);let armed=true;queue(frontHit(b,6));
   b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;throw new Error("item write failed");}return original(type,updates);};
   await assert.rejects(command("next"),/item write failed/);assert.equal(dam.system.impactDamage,0);
-  if(flip){dam.system.aeroMetal=true;await assert.rejects(command("next"),/progress record for Target car is malformed/);assert.equal(dam.system.impactDamage,0);return;}
+  if(flip){dam.system.aeroMetal=true;await assert.rejects(command("next"),/Airdam changed \(remounted or reconfigured\)/);assert.equal(dam.system.impactDamage,0);return;}
   await command("next");assert.equal(dam.system.impactDamage,6);assert.equal(saved.pending.length,0);
 });
 
@@ -1486,4 +1486,14 @@ test("an acknowledged upgraded queue head whose target is gone still waits for t
   await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
+});
+
+// #175 agent-review 7925888606: the item read-back checks the item's identity too.
+for(const retry of [false,true])test(`a turret weapon remounted by a hook during the ${retry?"retry's":"first"} item write is not confirmed as damaged`,async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+  if(retry){b.updateEmbeddedDocuments=async()=>{throw new Error("item write failed");};await assert.rejects(command("next"),/item write failed/);}
+  b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(armed){armed=false;weapon.system.mount="front";}return result;};
+  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
+  assert.equal(saved.pending.length,1);
 });
