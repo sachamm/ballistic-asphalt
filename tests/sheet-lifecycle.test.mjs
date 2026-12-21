@@ -1189,14 +1189,21 @@ test("a character sheet names its selected or only counter, and none when severa
 
 test("a seated character's sheet names its vehicle's selected or only counter",()=>{
   const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
-  const car=(uuid,counters)=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}]},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};
-  const person={id:"p",type:"driver",uuid:"Actor.p",system:{seatedVehicle:"Actor.car"}};
-  const previous=game.actors;
+  const car=(uuid,counters,system={})=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}],...system},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};
+  const person=(seat="Actor.car")=>({id:"p",type:"driver",uuid:"Actor.p",system:{seatedVehicle:seat}});
+  const previous=game.actors,settings=game.settings;
+  let participants=["Actor.car","Actor.other"];
+  game.settings={get:()=>({active:true,participants})};
   try{
-    game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person)._carrierCounter(),"one");
-    game.actors=[car("Actor.car",[["a",false],["b",true]])];assert.equal(sheet(person)._carrierCounter(),"b","the selected counter");
-    game.actors=[car("Actor.car",[["a",false],["b",false]])];assert.equal(sheet(person)._carrierCounter(),undefined,"several: the command asks");
-    game.actors=[car("Actor.car",[["a",false]]),car("Actor.other",[["c",false]])];assert.equal(sheet(person)._carrierCounter(),"a","only the seated vehicle");
-    game.actors=[];assert.equal(sheet(person)._carrierCounter(),undefined);
-  }finally{game.actors=previous;}
+    game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),"one");
+    game.actors=[car("Actor.car",[["a",false],["b",true]])];assert.equal(sheet(person())._carrierCounter(),"b","the selected counter");
+    game.actors=[car("Actor.car",[["a",false],["b",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"several: the command asks");
+    game.actors=[car("Actor.car",[["a",false]]),car("Actor.other",[["c",false]])];assert.equal(sheet(person())._carrierCounter(),"a","only the seated vehicle");
+    // No recorded seat: only the encounter's vehicle counts, not a spare one the character also crews.
+    game.actors=[car("Actor.car",[["a",false],["b",true]]),car("Actor.spare",[["s",false]])];assert.equal(sheet(person(""))._carrierCounter(),"b","the spare vehicle isn't a candidate");
+    // An attached sidecar's rider counts, by the services' own rule.
+    game.actors=[car("Actor.car",[["side",false]],{crew:[],design:{sidecar:true},sidecar:{attached:true,passengerId:"p"}})];assert.equal(sheet(person(""))._carrierCounter(),"side");
+    participants=[];game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"outside the encounter none is named");
+    game.actors=[];participants=["Actor.car"];assert.equal(sheet(person())._carrierCounter(),undefined);
+  }finally{game.actors=previous;game.settings=settings;}
 });

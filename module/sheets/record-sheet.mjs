@@ -20,6 +20,7 @@ import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
+import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -1222,10 +1223,11 @@ function recordSheet(Base) {
       return this._counterOf(this.document);
     }
     // A seated character acts through its vehicle's counter, chosen by the
-    // same rule; with no single recorded vehicle none is named.
+    // same rule. The vehicle is the one the services accept (an encounter
+    // participant it crews or rides in an attached sidecar of); with no single
+    // such vehicle none is named.
     _carrierCounter() {
-      const id=this.document.id,seat=this.document.system?.seatedVehicle;
-      const vehicles=game.actors?.filter?.(other=>other.type==="vehicle"&&(other.system.crew?.some(member=>member.actorId===id)||other.system.sidecar?.passengerId===id)&&(!seat||seat===other.uuid))??[];
+      const state=encounter(),vehicles=state?.participants&&game.actors?personalFiringVehicles(this.document,state,game.actors):[];
       return vehicles.length===1?this._counterOf(vehicles[0]):undefined;
     }
     _counterOf(actor) {
