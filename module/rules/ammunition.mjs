@@ -32,11 +32,16 @@ export function consumeAmmunition(data) {
   };
 }
 
-export function selectMagazine(data,id) {
+// Classic p. 57: a weapon on automatic fires one magazine until it is empty,
+// then moves to the feed programmed before combat, so its feed cannot be
+// hand-picked during an encounter. Taking it off automatic (p. 31) restores
+// the selector.
+export function selectMagazine(data,id,{encounterActive=false}={}) {
   const feeds=magazineFeeds(data),selected=feeds.find(feed=>feed.id===id);
   if(!selected)throw new Error("Choose an installed magazine.");
   const current=feeds.find(feed=>feed.id===(data.selectedMagazine??""));
   if(!current)throw new Error("The selected magazine is missing.");
+  if(encounterActive&&data.automatic&&id!==current.id)throw new Error("A weapon on automatic keeps its programmed magazine order; take it off automatic to choose a feed.");
   if(id!==current.id&&current.ammunition.value&&!data.magazineSwitch)throw new Error("Install a magazine selector to change a nonempty feed.");
   return id;
 }

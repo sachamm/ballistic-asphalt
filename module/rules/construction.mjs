@@ -174,6 +174,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
   if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
+  // Classic p. 57: a ramplate mounts only on the front; the page states no count.
+  if(ramFaces.some(data=>data.kind==="ramplate"&&(data.mount??"front")!=="front"))errors.push("A reinforced ram face mounts only at the front.");
   if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
   const spikeSets=items.filter(item=>(item.system??item).kind==="bumperSpikes"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(spikeSets.some(data=>data.onSidecar))errors.push("Mount bumper spikes on the main vehicle, not a sidecar.");
