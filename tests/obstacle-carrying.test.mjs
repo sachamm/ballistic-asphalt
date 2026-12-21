@@ -484,7 +484,7 @@ test("the GM takes over an orphaned reservation even when the new counter has no
   assert.equal(carryingObstacle(p.system),false);
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
   game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
-  await assert.rejects(execute({action:"pickUpObstacle",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/Another character's pick-up of this obstacle isn't finished/);
+  await assert.rejects(execute({action:"pickUpObstacle",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/^Error: Another character's pick-up of this obstacle isn't finished and that character no longer exists; the GM can take it over or cancel it from a character's sheet\.$/);
   const real=scene.tokens[0],other={id:"other",regions:new Collection()};game.scenes={contents:[scene,other],get:id=>[scene,other].find(s=>s.id===id)};
   copy.getActiveTokens=()=>[{documentName:"Token",actor:copy,parent:other},real];canvas.scene=other;
   assert.match(await command("pickUpObstacle",copy,{regionId:obstacle.id,tokenUuid:real.uuid}),/picked up Crate/);
@@ -2122,4 +2122,33 @@ test("a cancellation put back does not restore a mirror over a newer GM operatio
   assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[key].attempt,"b","the newer operation is kept");
   assert.deepEqual(p.system.personalOperation,{},"the old mirror is not restored over it");
   assert.equal(p.system.carriedObstacle.id,"r","the record goes back with the stored copy");
+});
+
+test("a takeover reports a stored record changed while its Region was removed",async()=>{
+  for(const change of ["removed","reassigned"]){
+    const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let saves=0;
+    game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
+    scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+    try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+    const id=Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles"))[0];
+    const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+    scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));if(change==="removed")delete store[id];else store[id].carrier="Actor.elsewhere";await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);return result;};
+    let message;try{message=await command("pickUpObstacle",copy,{regionId:obstacle.id});}finally{scene.deleteEmbeddedDocuments=remove;}
+    assert.match(message,change==="removed"?/changed while its Region was removed, so the GM must check which character carries it and recreate the obstacle if it should still exist\.$/:/changed while its Region was removed, so the GM must check which character carries it\.$/,change);
+    resetGameplay();
+  }
+});
+
+test("an adoption rollback does not restore a copied mirror over a newer GM operation",async()=>{
+  const {p}=walker(),obstacle=crate();await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const key="operation:Actor.gone",operation={kind:"obstacleCarry",action:"putDown",owner:"Actor.gone",entry:"x.b",attempt:"a",committed:true,encounter:"x",at:0};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{"x.b":{id:"x.b",name:"x.b",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},[key]:operation});
+  p.system.personalOperation={kind:"obstacleCarry",action:"putDown",owner:"Actor.gone",entry:"x.b",attempt:"a"};
+  // While the recipient is updated, a newer operation of the departed carrier is saved.
+  const update=p.update.bind(p);
+  p.update=async changes=>{const result=await update(changes);p.update=update;
+    await game.settings.set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[key]:{...operation,attempt:"b"}});return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/adoption stopped|changed/);}finally{p.update=update;}
+  assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[key].attempt,"b","the newer operation is kept");
+  assert.deepEqual(p.system.personalOperation,{},"the old mirror is not restored over it");
 });
