@@ -1856,10 +1856,15 @@ armor roll on its recorded armor type: a bypass passes the whole hit on unchange
 and an interception passes on exactly what the armor did not stop. A tire record
 must also match its own events: the wheel is lost only on wheel damage that
 leaves it no DP, and the HC change and handling loss come only from its recorded
-events. A tire record keeps a copy of every tire, so an outstanding tire write
-stops if any tire changed other than by reordering, and an outstanding guard
-write stops if the guard's armor type changed. A retried report names the
-tire's current slot. The vehicle is read before any roll (such
+events, which must be exactly what the tire-loss rules give for its own change
+to the tires it recorded. A tire record keeps a copy of every tire and names
+the target it was planned for (another target record is malformed), so an
+outstanding tire write stops if any tire changed other than by reordering, and
+an outstanding guard write stops if the guard's armor type changed. Every
+keyed tire write, fresh or retried, reads back all the tires, so another
+wheel's change during it stops the hit before any loss effect. A retried
+report names the tire's current slot; an unkeyed hit whose paired tires were
+swapped during its write names none. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 

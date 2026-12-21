@@ -36,7 +36,14 @@ const markerOf=(actor,part)=>[...history].reverse().find(([id])=>id.startsWith(`
 const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 // Seeds a raw progress record, or a damage marker wrapped in a record.
 const seedRaw=(actor,key,part,raw)=>{saved.hitProgress={[recordId(actor,key,part)]:raw};};
-const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...value}});
+const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...(part==="tire"&&value.tires===""?tireFixture(actor,key,value):value)}});
+// A tire record's tire bag (the tires before it, its tire at its "from") and
+// its target (tire 0), so only what a test changes is wrong.
+const tireFixture=(actor,key,value)=>{
+  const tires=actor.system.tires.map((tire,index)=>index===0?{...tire,value:value.from.durability,wheelLost:value.from.wheelLost,missing:value.from.missing}:tire);
+  const {corner,nth,tires:names}=tireTarget(actor,0,key);
+  return {...value,tires:tires.map(tire=>JSON.stringify([tire.corner,tire.label??"",tire.max??null,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])).sort().join(),target:JSON.stringify([corner,nth,names])};
+};
 // Seeds the struck tire's identity record beside a seeded record, as a
 // keyed tire hit saves it before any tire or guard plan.
 const seedTarget=(actor,key)=>{const {same,...marker}=tireTarget(actor,0,key);saved.hitProgress[recordId(actor,key,"target")]={actor:actor.uuid,key,part:"target",status:"written",marker};};
@@ -1424,7 +1431,8 @@ for(const keyed of [true,false])test(`a wheelguard disabled during ${keyed?"a ke
 
 test("two confirmed wheelguard records for one hit are malformed before either is used",async()=>{
   const {b,guard}=await guarded();queue({...tireHit(b),amount:5});const key=`${saved.id}:0`;saved.hitProgress={};seedTarget(b,key);
-  for(const [id,amount] of [[guard.id,1],["other",4]])saved.hitProgress[recordId(b,key,`guard:${id}`)]={actor:b.uuid,key,part:`guard:${id}`,status:"written",marker:{key,guard:id,amount,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
+  // Each record alone is a valid interception of this hit; only their coexistence is wrong.
+  for(const id of [guard.id,"other"])saved.hitProgress[recordId(b,key,`guard:${id}`)]={actor:b.uuid,key,part:`guard:${id}`,status:"written",marker:{key,guard:id,armorType:"plastic",bypass:false,amount:3,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
   await malformedNext();
   assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
 });
@@ -1711,4 +1719,49 @@ test("a written tire hit retried after a failed control check reports the slot i
   failControlOnce(b);
   await assert.rejects(command("next"),/control hook failed/);
   assert.match(await command("next"),/Target car: tire 2 damage was already recorded/);
+});
+
+// #172 pre-review round 7.
+const twoTires=b=>b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});
+const loseOtherWheel=(b,when)=>{const original=b.update.bind(b);let armed=true;b.update=async update=>{if(armed&&when(update)){armed=false;const result=await original(update);Object.assign(b.system.tires[1],{value:0,wheelLost:true,missing:true});return result;}return original(update);};};
+test("another wheel lost during a keyed tire write stops the hit before its loss effects run",async()=>{
+  const {b}=await setup();twoTires(b);queue({...tireHit(b),amount:9});
+  loseOtherWheel(b,update=>"system.tires" in update);
+  await assert.rejects(command("next"),/tires changed during this hit's tire write/);
+  await assert.rejects(command("next"),HELD("Target car: tire 1 durability/wheelLost/missing/handlingClass/handling"));
+  assert.equal(saved.pending.length,1);assert.equal(b.system.turnState.crash??null,null);
+});
+
+test("another wheel lost during a retried tire write stops the hit before its loss effects run",async()=>{
+  const {b}=await setup();twoTires(b);queue({...tireHit(b),amount:9});
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("socket lost");}return original(update);};
+  await assert.rejects(command("next"),/socket lost/);
+  loseOtherWheel(b,update=>"system.tires" in update);
+  await assert.rejects(command("next"),/tires changed during this hit's tire write/);
+  assert.equal(saved.pending.length,1);assert.equal(b.system.turnState.crash??null,null);
+});
+
+test("a tire record carrying loss events for a hit that loses no tire is malformed",async()=>{
+  const {b}=await setup();queue(tireHit(b));const key=`${saved.id}:0`;
+  const fields={durability:9,wheelLost:false,missing:false,handlingClass:3,handling:3};
+  seed(b,key,"tire",{tire:0,tires:"",from:fields,to:{...fields,durability:6,handlingClass:1,handling:-6},amount:3,summary:"",events:{classChange:-2,handlingLost:true,forcedCrash:true,hazards:[{corner:"front-left",difficulty:6}]}});seedTarget(b,key);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(b.system.handlingClass,3);assert.equal(saved.pending.length,1);
+});
+
+test("a tire record whose target record names another, equally healthy tire is malformed",async()=>{
+  const {b}=await setup();twoTires(b);queue(tireHit(b));const key=`${saved.id}:0`;
+  const fields={durability:9,wheelLost:false,missing:false,handlingClass:3};
+  seed(b,key,"tire",{tire:0,tires:"",from:fields,to:{...fields,durability:6},amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}});
+  const {same,...other}=tireTarget(b,1,key);saved.hitProgress[recordId(b,key,"target")]={actor:b.uuid,key,part:"target",status:"written",marker:other};
+  await malformedNext();
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);assert.equal(saved.pending.length,1);
+});
+
+test("an unkeyed tire hit whose paired tires are swapped during the write reports no slot",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 1b",corner:"front-left",value:9,max:9});
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;return original({...update,"system.tires":[...update["system.tires"]].reverse()});}return original(update);};
+  assert.match(await command("damage",b,{tire:0,amount:3,wheelDamage:true}),/the struck tire \(its slot changed during the write\) took 3 damage/);
 });

@@ -816,7 +816,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // retry writes only the recorded fields still at their value before the hit,
   // never recomputes the damage, and replays the recorded tire-loss events.
   const flag=value=>typeof value==="boolean",record=value=>plain(value)&&Object.keys(value).every(field=>TIRE_FIELDS.includes(field))&&isCount(value.durability)&&flag(value.wheelLost)&&flag(value.missing)&&Number.isSafeInteger(value.handlingClass)&&(!Object.hasOwn(value,"handling")||Number.isSafeInteger(value.handling));
-  const recorded=key?recordMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:value=>isCount(value)&&value<=amount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"])&&raw.to.durability===Math.max(0,raw.from.durability-raw.amount)&&tireRecordFits(raw,hit)):null;
+  const recorded=key?recordMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:value=>isCount(value)&&value<=amount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"])&&raw.to.durability===Math.max(0,raw.from.durability-raw.amount)&&tireRecordFits(raw,hit,actor,savedTarget(state,actor,key))):null;
   // A tire record is saved only after the struck tire's identity, so one
   // without it is malformed, even once written.
   if(recorded&&(!sameFields(recorded.from,recorded.to)||!savedTarget(state,actor,key)||recorded.amount!==guardRemainder(state,actor,key,hit,amount)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
@@ -834,7 +834,9 @@ async function damageTireDetailed(actor, index, hit, state, key) {
       const update={},tireKeys=missing.filter(field=>TIRE_KEYS[field]);
       if(tireKeys.length){const saved=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));for(const field of tireKeys)saved[tireIndex][TIRE_KEYS[field]]=recorded.to[field];update["system.tires"]=saved;}
       for(const field of missing.filter(field=>!TIRE_KEYS[field]))update[`system.${field}`]=recorded.to[field];
+      const expected=tireBag(update["system.tires"]??actor.system.tires);
       await actor.update(update);
+      if(tireBag(actor.system.tires)!==expected)throw tiresMoved(actor);
       // Read back the struck tire by its identity, which a hook may have moved.
       tireIndex=await struckTire(state,actor,key,hitIndex);
       const unconfirmed=unconfirmedRecord(tireState(actor,tireIndex,recorded),recorded);
@@ -859,10 +861,12 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,progress);
     // The report names the slot the struck tire now has: a keyed write's
     // confirmed slot, or an unkeyed tire found again by its identity.
-    tireIndex=progress?.at??(key?tireIndex:slotOf(actor,struck,tireIndex));
+    // An unkeyed tire no longer found by its identity (paired tires swapped)
+    // is reported without a slot.
+    tireIndex=progress?.at??(key?tireIndex:slotOf(actor,struck,null));
   }
   const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await controlStep(state,key,actor,control=>applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading,{result:control})):"";
-  return {report:`${actor.name}: tire ${tireIndex+1} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
+  return {report:`${actor.name}: ${tireIndex===null?"the struck tire (its slot changed during the write)":`tire ${tireIndex+1}`} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // The fields a tire damage write sets (component-hits.mjs): the struck tire's
 // DP and loss flags, HC, and handling when the loss sets it to -6.
@@ -914,10 +918,21 @@ function followTire(actor,target) {
 // them: the wheel is lost only when wheel damage destroys an intact tire, HC
 // moves by the recorded loss events, and handling is set to -6 exactly when
 // they say it is lost.
-function tireRecordFits(raw,hit) {
+// Its loss events are what the tire rules give for its own change to the
+// tires it recorded, and it names the target its write was planned for.
+function tireRecordFits(raw,hit,actor,target) {
   const lost=Boolean(hit.wheelDamage)&&raw.from.durability>0&&raw.to.durability===0;
-  return raw.to.wheelLost===(raw.from.wheelLost||lost)&&raw.to.missing===(raw.from.missing||lost)&&raw.to.handlingClass===raw.from.handlingClass+raw.events.classChange&&Object.hasOwn(raw.to,"handling")===raw.events.handlingLost&&Object.hasOwn(raw.from,"handling")===raw.events.handlingLost&&(!raw.events.handlingLost||raw.to.handling===-6)&&isText(raw.tires);
+  if(!(raw.to.wheelLost===(raw.from.wheelLost||lost)&&raw.to.missing===(raw.from.missing||lost)&&raw.to.handlingClass===raw.from.handlingClass+raw.events.classChange&&Object.hasOwn(raw.to,"handling")===raw.events.handlingLost&&Object.hasOwn(raw.from,"handling")===raw.events.handlingLost&&(!raw.events.handlingLost||raw.to.handling===-6)&&isText(raw.tires)&&target&&raw.target===targetText(target)))return false;
+  try{
+    const before=JSON.parse(`[${raw.tires}]`).map(([corner,label,max,value,wheelLost,missing])=>({corner,label,max,value,wheelLost,missing}));
+    const at=before.findIndex(tire=>tire.corner===target.corner&&tire.value===raw.from.durability&&tire.wheelLost===raw.from.wheelLost&&tire.missing===raw.from.missing);
+    if(at<0)return false;
+    const events=tireLossEvents(before,before.map((tire,index)=>index===at?{...tire,value:raw.to.durability,wheelLost:raw.to.wheelLost,missing:raw.to.missing}:tire),tireOptions(actor));
+    return events.classChange===raw.events.classChange&&events.handlingLost===raw.events.handlingLost&&events.forcedCrash===raw.events.forcedCrash&&sameValue(events.hazards,raw.events.hazards);
+  }catch{return false;}
 }
+const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires]);
+const tiresMoved=actor=>new Error(`${actor.name}: the vehicle's tires changed during this hit's tire write, so its wheel-loss effects may no longer hold; nothing more was applied. The hit stays pending for GM review.`);
 // Every tire as a sorted bag, so a reorder alone is no change.
 const tireBag=tires=>tires.map(tire=>JSON.stringify([tire?.corner,tire?.label??"",tire?.max??null,tire?.value,Boolean(tire?.wheelLost),Boolean(tire?.missing)])).sort().join();
 function tireMarker(actor,tires,index,result,progress) {
@@ -1900,7 +1915,7 @@ async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage
 async function updateTires(actor,tires,state,heading,progress) {
   const {control,onLoss}=progress??{};
   const result=progress?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
-  const summaries=[],marker=progress?.key&&!progress.events?{...tireMarker(actor,tires,progress.tire,result,progress),events:result}:null,key=progress?.key??null;
+  const summaries=[],marker=progress?.key&&!progress.events?{...tireMarker(actor,tires,progress.tire,result,progress),events:result,target:targetText(savedTarget(state,actor,progress.key))}:null,key=progress?.key??null;
   if(marker) {
     // Loss events depend on every tire.
     // Labels and maximums too (the tire identity), so a tire replaced or
@@ -1922,6 +1937,8 @@ async function updateTires(actor,tires,state,heading,progress) {
   // Read back the struck tire by its identity, which a hook may have moved.
   const at=marker?await struckTire(state,actor,key,marker.tire):null;
   const unconfirmed=marker&&unconfirmedRecord(tireState(actor,at,marker),marker);
+  // Every other tire too: a change there makes the loss events stale.
+  if(marker&&!unconfirmed&&bag(actor.system.tires)!==expected)throw tiresMoved(actor);
   if(unconfirmed)throw new Error(`${actor.name}: tire ${at+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(marker)await markWritten(state,actor,key,"tire");
   // The caller reports the tire where its write was confirmed.
