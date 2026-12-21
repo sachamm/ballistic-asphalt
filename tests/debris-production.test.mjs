@@ -461,3 +461,45 @@ test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 met
   assert.match(await command("next"),/Car produced an obstacle \(4 damage this phase, 1 metal armor lost\), placed on the left of it/);
   assert.deepEqual(produced().map(region=>({...region.toObject().flags[ID].terrain})),[{kind:"obstacle"}]);
 });
+
+test("an explosion interrupted before it destroys the vehicle does not hide a later one",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,update=b.update;let failed=false;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  b.update=async function(data){if(!failed&&data["system.destroyed"]===true){failed=true;throw new Error("lost wreck update");}return update.call(this,data);};
+  try{await assert.rejects(command("next"),/lost wreck update/);}
+  finally{b.update=update;}
+  assert.equal(b.system.destroyed,false);
+  assert.equal(saved.exploded?.[b.uuid],undefined,"not recorded as exploded");
+  // The retry explodes again: one reminder, and now the wreck is recorded.
+  try{assert.equal((await command("next")).match(/B exploded: drop five debris counters/g).length,1);}
+  finally{globalThis.Roll=Fixed;}
+  assert.equal(b.system.destroyed,true);
+  assert.equal(saved.exploded[b.uuid],true);
+});
+
+// The fixture's Region creation keeps only the data given; Foundry fills in
+// these defaults, which native movement checks.
+const nativeDefaults=()=>{for(const region of scene.regions)region.source={behaviors:[],attachment:{token:null},restriction:{enabled:false},_shapeConstraints:null,...region.source};};
+
+test("produced debris is hit by driving through it, not by driving away from it",async()=>{
+  const {b,tb}=await duel();
+  await b.update({"system.armor.front.value":8});
+  await command("next");
+  assert.equal(produced().length,1,"debris in front of B");
+  nativeDefaults();b.system.speed=60;b.system.turnState.turnStartSpeed=60;
+  // B starts touching the debris and drives straight through it.
+  assert.match(await command("move",b,{tokenUuid:tb.uuid,kind:"straight",distance:1}),/debris/i);
+});
+
+test("debris behind the car is not hit when it drives forward",async()=>{
+  const {b,tb}=await duel();
+  await b.update({"system.armor.top.value":8});
+  await command("next");
+  nativeDefaults();b.system.speed=60;b.system.turnState.turnStartSpeed=60;
+  assert.doesNotMatch(await command("move",b,{tokenUuid:tb.uuid,kind:"straight",distance:1}),/debris/i);
+});

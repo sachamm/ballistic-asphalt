@@ -1170,9 +1170,12 @@ async function advancePhase(user,payload) {
     // The five-counter reminder is saved before the explosion changes
     // anything, so a retried phase end that does not explode again still gives
     // it; it is cleared in the save that advances the phase.
-    // Only a vehicle's first explosion in the encounter (`exploded`, kept for
-    // the whole encounter): a wreck that rolls another one adds no counters.
-    if(fire.exploded&&!state.exploded?.[actor.uuid]){state.exploded={...(state.exploded??{}),[actor.uuid]:true};state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
+    // Only a vehicle's first explosion in the encounter: `exploded` is set
+    // once the explosion has destroyed it (below), so a wreck that rolls
+    // another adds no counters, while an attempt interrupted before that does
+    // not hide a later explosion. Reminders are keyed by vehicle, so a retry
+    // never repeats one.
+    if(fire.exploded&&!state.exploded?.[actor.uuid]){state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -1188,6 +1191,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    if(fire.exploded&&actor.system.destroyed)state.exploded={...(state.exploded??{}),[actor.uuid]:true};
     summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);

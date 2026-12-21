@@ -414,7 +414,8 @@ and the service `module/services/debris-production.mjs`:
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated), once per
   vehicle per encounter: a wreck that rolls another explosion adds no more
-  (`exploded` records each vehicle that has exploded). The reminder is saved
+  (`exploded` records each vehicle once its explosion has destroyed it, so
+  an attempt interrupted before then does not hide a later explosion). The reminder is saved
   in the encounter (`explosionReminders`) when the explosion is rolled, before it changes anything, repeated by every attempt
   at that phase end, and cleared in the same save that advances the phase, so
   a failed save does not lose it. Limit: like the rest of the end-of-turn fire
