@@ -1216,8 +1216,11 @@ speed; it used to default to 0 degrees. GM hazards, braking and jump landings
 also read the counter's current facing rather than the facing recorded at the
 last move, because crash movement such as a fishtail can turn the counter
 without recording a move.
-A crash that replaces one still pending or under way keeps the recorded heading,
-since the vehicle is still moving that way. After a skid's slide, the rest of
+A crash that replaces one under way, or pending from an earlier phase, keeps the
+recorded heading, since the vehicle is still moving that way. A crash recorded
+earlier in the same phase has not moved the vehicle yet, so a worse one replacing
+it (for example a maneuver's crash after a road hazard on the same move) uses its
+own heading. After a skid's slide, the rest of
 the phase's move is ordinary travel, so a reversing vehicle continues backwards.
 A road zone met while a crash moves the counter takes the crash's heading on the
 slide itself and ordinary travel on the rest of a skid's move, including in the

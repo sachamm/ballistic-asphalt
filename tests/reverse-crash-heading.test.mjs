@@ -6,6 +6,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,gun} from "./support/gameplay-fixture.mjs";
 import {CYCLE_ACCESSORIES} from "../module/data/equipment.mjs";
+import {phaseStamp} from "../module/rules/hazards.mjs";
 
 beforeEach(resetGameplay);
 
@@ -58,15 +59,16 @@ test("a reversing jump landing that loses control crashes opposite the facing",a
 
 test("a hit on a reversing vehicle queues its travel direction for the hazard",async()=>{
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Gun car",p),b=vehicle("Backing car",q);game.actors.push(p,q,a,b);
-  token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const weapon=await gun(a);await command("start");b.system.speed=-50;await command("skipMovement",b);
+  token(a,0,400,0);const target=token(b,0,0,90);canvas.scene=scene;const weapon=await gun(a);await command("start");b.system.speed=-50;await command("skipMovement",b);
   await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
   assert.equal(saved.pending.at(-1).actorUuid,b.uuid);
-  assert.equal(saved.pending.at(-1).travelHeading,0,"the target backs north while facing south");
-  // Phase-end damage resolution uses the queued heading for the control roll.
-  b.system.handling=-6;saved.pending.at(-1).amount=12;
+  assert.equal(saved.pending.at(-1).travelHeading,270,"the target backs west while facing east");
+  // Phase-end resolution uses the heading queued with the hit, even if the
+  // target's record changes before then.
+  b.system.handling=-6;b.system.speed=50;saved.pending.at(-1).amount=12;
   await command("next");
   assert.ok(b.system.turnState.crash,"the hit cost the target control");
-  assert.equal(b.system.turnState.crash.travelHeading,0);
+  assert.equal(b.system.turnState.crash.travelHeading,270);
 });
 
 test("a hazard after a fishtail reads the counter's new facing",async()=>{
@@ -88,6 +90,15 @@ test("a crash that replaces an ongoing skid keeps the skid's direction of travel
   await command("hazard",a,{difficulty:6});
   assert.notEqual(a.system.turnState.crash.total,0,"a worse crash replaced the skid");
   assert.equal(a.system.turnState.crash.travelHeading,0,"still sliding north, not east along the facing");
+});
+
+test("a worse crash replaces one recorded earlier this phase with its own heading",async()=>{
+  const {a}=await car(90,-30);
+  // Recorded during this phase's move (say by a road hazard); it has not moved the vehicle yet.
+  a.system.turnState.crash={kind:"skid",total:0,notBefore:phaseStamp(saved)+1,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:0,followup:0,travelHeading:45,direction:1};
+  await command("hazard",a,{difficulty:6});
+  assert.notEqual(a.system.turnState.crash.total,0,"a worse crash replaced it");
+  assert.equal(a.system.turnState.crash.travelHeading,270);
 });
 
 test("a reversing vehicle's skid and the rest of its move both go backwards",async()=>{
