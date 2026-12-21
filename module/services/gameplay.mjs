@@ -308,22 +308,42 @@ export function registerGameplay() {
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
-  // Open character sheets show obstacle choices and carried state; refresh
-  // them when the store or any Region changes, so a finished or rolled-back
-  // transfer never leaves stale controls.
-  const refreshCharacterSheets=()=>{
-    const people=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)].filter(actor=>actor.type==="driver"));
-    for(const person of people)for(const app of Object.values(person.apps))if(app.rendered)app.render({force:true});
+  // Open character sheets show obstacle choices, carried state and the GM's
+  // corrections. Every trigger goes through refreshObstacleSheets, which
+  // rerenders only the sheets of the characters it can change, so an
+  // unrelated counter's movement keeps another sheet's selection and drafts.
+  const refreshObstacleSheets=people=>{for(const person of new Set(people))if(person?.type==="driver")for(const app of Object.values(person.apps??{}))if(app.rendered)app.render({force:true});};
+  const everyone=()=>[...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor)];
+  const actorOf=uuid=>uuid?globalThis.foundry?.utils?.fromUuidSync?.(uuid)??null:null;
+  // Records' carriers (or operation owners), characters whose record names
+  // one, and, on the GM's client, everyone when an orphan's record changed:
+  // any character may be offered a correction for it.
+  const affected=records=>game.user?.isGM&&records.some(record=>record.carrier&&!actorOf(record.carrier))?everyone():[...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id))];
+  let lastStore=null;
+  const storeChanged=value=>{
+    const before=lastStore,after=structuredClone(value??{});lastStore=after;
+    if(!before)return refreshObstacleSheets(everyone());
+    const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null));
+    refreshObstacleSheets(affected(keys.flatMap(key=>[before[key],after[key]]).filter(Boolean)));
   };
-  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:refreshCharacterSheets});
+  // A Region changes what is in reach on its scene, and the state of a stored
+  // copy picked up from it or placed from it.
+  const regionChanged=region=>{
+    const marker=region?.toObject?.(true)?.flags?.[ID]?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+    const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id||entry.id===marker||entry.placing?.id===region?.id));
+    refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records)]);
+  };
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
   // A character's counter moving or being selected changes what is in reach.
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>{if(token?.actor?.type==="driver")refreshCharacterSheets();});
-  Hooks.on("controlToken",token=>{if((token?.document??token)?.actor?.type==="driver")refreshCharacterSheets();});
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>refreshObstacleSheets([token?.actor]));
+  Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
+  // A scene switch changes the counters and scene every sheet works from.
+  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
-  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);refreshCharacterSheets();});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;

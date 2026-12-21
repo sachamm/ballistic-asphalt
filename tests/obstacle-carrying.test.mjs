@@ -1729,27 +1729,53 @@ test("after a GM handoff at any write, a pick-up or put-down writes nothing more
   }
 });
 
-test("open character sheets refresh when the carried store or a Region changes",()=>{
-  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="carriedObstacles")registration=options;};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
+// Registers the gameplay hooks with every handler kept, and an open sheet per character.
+function sheetRefresh(...people) {
+  const registered={},refreshed=[];let registration;
+  globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
+  game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="carriedObstacles")registration=options;};
+  for(const person of people)person.apps.sheet={rendered:true,render:()=>refreshed.push(person.name)};
   registerGameplay();
-  registration.onChange();
-  for(const action of ["create","update","delete"])hooks[`${action}Region`]();
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
+  const fire=(name,...args)=>{refreshed.length=0;for(const callback of registered[name]??[])callback(...args);return [...refreshed].sort();};
+  return {fire,store:value=>{refreshed.length=0;registration.onChange(value);return [...refreshed].sort();}};
+}
+
+test("an obstacle store change refreshes only the sheets of the characters it concerns",()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  const {store}=sheetRefresh(p,q);
+  assert.deepEqual(store({}),["Bystander","Carrier"],"the first change, with nothing to compare, refreshes every sheet");
+  assert.deepEqual(store({x:{id:"x",carrier:p.uuid}}),["Carrier"]);
+  assert.deepEqual(store({x:{id:"x",carrier:p.uuid},[`operation:${q.uuid}`]:{owner:q.uuid}}),["Bystander"]);
+  // A recreated carrier still naming the record is refreshed with it; on the GM's
+  // client an orphan's change refreshes everyone, who may be offered a correction.
+  q.system.carriedObstacle={id:"x",name:"Crate"};const user=game.user;game.user=owner;
+  assert.deepEqual(store({x:{id:"x",carrier:"Actor.gone"}}),["Bystander","Carrier"]);
+  assert.deepEqual(store({}),["Bystander"]);
+  game.user=user;
+  assert.deepEqual(store({x:{id:"x",carrier:"Actor.gone"}}),["Bystander","Carrier"]);
 });
 
-test("character sheets refresh when a character's counter moves or is selected",()=>{
-  const registered={};globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
-  game.items=new Collection();game.settings.register=()=>{};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
-  registerGameplay();
-  for(const callback of registered.updateToken)callback({actor:p});
-  for(const callback of registered.controlToken)callback({document:{actor:p}});
-  for(const callback of registered.updateToken)callback({actor:{type:"vehicle"}});
-  for(const callback of [...registered.createToken,...registered.deleteToken])callback({actor:p});
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
+test("a Region change refreshes the sheets of characters on its scene and of its carrier",async()=>{
+  const {p}=walker(),q=driver("Elsewhere");game.actors.push(q);
+  const {fire}=sheetRefresh(p,q),obstacle=crate();
+  for(const action of ["create","update","delete"])assert.deepEqual(fire(`${action}Region`,obstacle,{},{}),["Carrier"]);
+  const marked=region("Placed",{kind:"obstacle"});marked.source.flags["ballistic-asphalt"].placedFrom="x";marked.parent={tokens:new Collection()};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",carrier:q.uuid}});
+  assert.deepEqual(fire("deleteRegion",marked,{},{}),["Elsewhere"]);
+});
+
+test("a counter's movement or selection refreshes only its character's sheet, so another sheet keeps its selection and drafts",()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  const {fire}=sheetRefresh(p,q);
+  for(const action of ["create","update","delete"])assert.deepEqual(fire(`${action}Token`,{actor:q}),["Bystander"]);
+  assert.deepEqual(fire("controlToken",{document:{actor:p}}),["Carrier"]);
+  assert.deepEqual(fire("updateToken",{actor:{type:"vehicle",apps:{}}}),[]);
+});
+
+test("a scene switch refreshes every open character sheet without a counter being selected",()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  const {fire}=sheetRefresh(p,q);
+  assert.deepEqual(fire("canvasReady",{}),["Bystander","Carrier"]);
 });
 
 test("every GM correction rechecks the orphan's state after each write",async()=>{

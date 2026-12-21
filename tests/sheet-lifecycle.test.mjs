@@ -1197,8 +1197,59 @@ test("a character sheet offers obstacles around the counter its commands act thr
   assert.equal(sheet(person([counter("linked"),copy("unlinked",true)]))._characterToken()?.uuid,"linked");
   assert.equal(sheet(person([counter("a"),counter("b")]))._characterToken(),null);
   const own={uuid:"own"};assert.equal(sheet(person([counter("a")],own))._characterToken(),own);
-  // The obstacle choices and corrections are built from that counter.
-  assert.match(readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),/const token=this\._characterToken\(\);return obstacleCarryContext\(\{[^}]*choices:token\?obstacleChoices\(token/);
+});
+
+// A stand-in for the few Handlebars forms the obstacle controls use: {{#if}},
+// {{#unless}} and {{#each}} (with {{else}}), and escaped {{path}} values.
+function renderHandlebars(source,context) {
+  const tokens=source.split(/({{[^}]*}})/);let at=0;
+  const parse=()=>{
+    const body=[];let current=body,otherwise=[];
+    while(at<tokens.length){
+      const token=tokens[at++],block=token.match(/^{{#(if|unless|each) ([\w.@]+)}}$/);
+      if(block){const [yes,no]=parse();current.push({kind:block[1],path:block[2],yes,no});}
+      else if(/^{{\/\w+}}$/.test(token))return [body,otherwise];
+      else if(token==="{{else}}")current=otherwise;
+      else current.push(token);
+    }
+    return [body,otherwise];
+  };
+  const value=(frames,path)=>{const [head,...rest]=path.split(".");const frame=frames.find(candidate=>candidate&&typeof candidate==="object"&&head in candidate);return rest.reduce((found,key)=>found?.[key],frame?.[head]);};
+  const truthy=found=>Array.isArray(found)?found.length>0:Boolean(found);
+  const escape=found=>String(found??"").replace(/[&<>"]/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[character]);
+  const run=(nodes,frames)=>nodes.map(node=>{
+    if(typeof node==="string"){const path=node.match(/^{{([\w.@]+)}}$/);return path?escape(value(frames,path[1])):node;}
+    const found=value(frames,node.path);
+    if(node.kind==="each")return truthy(found)?found.map(item=>run(node.yes,[item,...frames])).join(""):run(node.no,frames);
+    return truthy(found)===(node.kind==="if")?run(node.yes,frames):run(node.no,frames);
+  }).join("");
+  return run(parse()[0],[context]);
+}
+
+test("the rendered obstacle controls send the selected obstacle and each correction's entry id",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const corrections=[{entryId:"s.cancel",name:"Crate",mode:"cancel"},{entryId:"s.adopt",name:"Barrel",mode:"adopt"},{entryId:"s.placed",name:"Cone",mode:"reconcile"}];
+  const context=obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate"},{id:"r2",name:"Drum"}],corrections,gm:true});
+  const html=renderHandlebars(section,context);
+  assert.deepEqual([...html.matchAll(/<option value="([^"]*)">/g)].map(match=>match[1]),["r1","r2"]);
+  // Choose the second obstacle, then press every rendered button through the sheet's own actions.
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:person,element:{querySelector:selector=>selector==='[data-input="obstacleRegion"]'?{value:"r2"}:null}});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  const press=rendered=>{sent.length=0;for(const [,attributes] of rendered.matchAll(/<button([^>]*)>/g)){
+    const action=attributes.match(/data-action="(\w+)"/)[1],entryId=attributes.match(/data-entry-id="([^"]*)"/)?.[1];
+    BallisticActorSheet.DEFAULT_OPTIONS.actions[action].call(sheet,null,{dataset:entryId===undefined?{}:{entryId}});
+  }return sent;};
+  press(html);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2"}],["cancelObstaclePickUp",{entryId:"s.cancel"}],["adoptCarriedObstacle",{entryId:"s.adopt"}],["reconcileObstaclePutDown",{entryId:"s.placed"}]]);
+  // A carried obstacle offers Put down, and the GM's release once the carrier can't act.
+  const carrier={...person,system:{...person.system,health:{value:0,max:3}}},entry={id:"s.held",name:"Crate"};
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:carrier,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
+  // A player's sheet renders no correction buttons.
+  const player=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[],corrections,gm:false}));
+  assert.doesNotMatch(player,/data-entry-id/);
 });
 
 test("a seated character's sheet names its vehicle's selected or only counter",()=>{
