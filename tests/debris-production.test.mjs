@@ -131,7 +131,7 @@ test("a retried phase end does not place the counter twice",async()=>{
   const {fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   assert.equal(saved.phase,1);
@@ -145,7 +145,7 @@ test("a failed placement and a failed record save give no by-hand instruction, a
   await fire("4d6");
   const create=scene.createEmbeddedDocuments,set=game.settings.set;
   scene.createEmbeddedDocuments=async()=>{throw new Error("lost Region write");};
-  game.settings.set=async function(...args){if(args[1]==="phaseDebris")throw new Error("lost debris record");return set.apply(this,args);};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.baseline)throw new Error("lost debris record");return set.apply(this,args);};
   let message="";
   try{await command("next");}catch(error){message=error.message;}
   finally{scene.createEmbeddedDocuments=create;game.settings.set=set;}
@@ -191,7 +191,7 @@ test("a damaged debris record stops the advance until the GM discards it, even w
   await assert.rejects(command("next"),/lost phase save/);
   restore();
   const ledger=game.settings.get(ID,"phaseDebris");delete ledger.baseline[b.uuid];await game.settings.set(ID,"phaseDebris",ledger);
-  await assert.rejects(command("next"),/The debris record saved for this phase end is damaged or unreadable \(its check failed\), so the phase was not advanced[^]*use "Discard debris record" and advance again/);
+  await assert.rejects(command("next"),/The debris record saved for this phase end is damaged or unreadable \(its check failed\), so the phase was not advanced[^]*use "Discard and re-run" and advance again/);
   assert.equal(saved.phase,1);
   assert.equal(produced().length,1);
   assert.deepEqual(produced().map(region=>region.toObject().flags[ID].terrain.kind),["debris"],"the debris is not turned into an obstacle");
@@ -200,7 +200,7 @@ test("a damaged debris record stops the advance until the GM discards it, even w
   assert.match(await command("discardPhaseDebris"),/Debris record discarded/);
   assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it/);
   assert.equal(saved.phase,2);
-  await assert.rejects(command("discardPhaseDebris"),/not damaged; nothing was discarded/);
+  await assert.rejects(command("discardPhaseDebris"),/not damaged or unconfirmed; nothing was discarded/);
 });
 
 test("only the GM can discard a damaged debris record",async()=>{
@@ -251,7 +251,7 @@ test("a repeated report checks the Region found under another id by its record",
   await fire("4d6");
   // The first attempt's record save fails, so the retry searches the scene.
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost debris record/);
   game.settings.set=set;
   const [region]=produced();region.id="SomeOtherRegion1";region.source._id=region.id;
@@ -280,7 +280,7 @@ test("a retry checks a found Region whose saved shape cannot be read and asks th
   const {fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost debris record/);
   game.settings.set=set;
   const [region]=produced();region.source.levels=5; // not a list: checking it throws
@@ -292,7 +292,7 @@ test("a retry that now calls for an obstacle, or a scene that cannot be read, is
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":0});
@@ -311,7 +311,7 @@ test("a retry whose damage now points at another side asks the GM to move the Re
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.left.value":7});
@@ -323,7 +323,7 @@ test("a retry whose damage was lowered below 10 reports the Region already place
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":11});
@@ -353,7 +353,7 @@ test("an unclear point hit is said in a by-hand report too",async()=>{
 // Fails the save that would move the encounter to phase 2, once.
 function failPhaseSave() {
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
   return ()=>{game.settings.set=set;};
 }
 const otherScene=()=>({id:"other",grid:scene.grid,levels:scene.levels,tokens:new Collection(),drawings:new Collection(),regions:new Collection()});
@@ -622,7 +622,9 @@ test("an explosion whose vehicle update fails leaves a check-this-vehicle note, 
   finally{b.update=update;globalThis.Roll=Fixed;}
   assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
   assert.deepEqual({...(saved.explosionReminders??{})},{});
-  // The retry rolls no explosion.
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  // The GM finds the effects not applied and re-runs them; no explosion now.
+  await command("discardPhaseDebris");
   const report=await command("next");
   assert.match(report,/Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for B, but its effects were not confirmed; check this vehicle/);
   assert.doesNotMatch(report,/B exploded: drop five/);
@@ -657,7 +659,10 @@ test("a lost save after the explosion destroyed the vehicle is completed by the 
   finally{globalThis.Roll=Fixed;game.settings.set=set;}
   assert.equal(b.system.destroyed,true);
   assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
-  // The retry rolls ordinary dice; the vehicle's mark confirms the explosion.
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  // The GM confirms the effects were applied; the vehicle's mark completes
+  // the explosion record without rolling anything again.
+  assert.match(await command("confirmPhaseEnd"),/Phase end confirmed applied/);
   const report=await command("next");
   assert.match(report,/B exploded: drop five debris counters/);
   assert.doesNotMatch(report,/Possible incomplete explosion/);
@@ -733,8 +738,8 @@ test("discarding a damaged phase-5 record warns that the fire will be applied ag
   const {b}=await duel();
   for(let phase=1;phase<5;phase++)await command("next");
   await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:5`,fire:{summaries:[]},digest:"forged"});
-  await assert.rejects(command("next"),/At the end of phase 5, end-of-turn fire is then rolled and applied again too/);
-  assert.match(await command("discardPhaseDebris"),/End-of-turn fire is rolled and applied again too; if it was already applied, undo the repeated fire damage by hand/);
+  await assert.rejects(command("next"),/At the end of phase 5, the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) are then applied again too/);
+  assert.match(await command("discardPhaseDebris"),/the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) are then applied again too: undo by hand any that were already applied/);
   assert.equal(b.system.destroyed,false);
 });
 
@@ -742,7 +747,7 @@ test("several Regions recording a counter no longer due are all to be removed",a
   const {b,fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost debris record/);
   game.settings.set=set;
   const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
@@ -756,13 +761,61 @@ test("several Regions recording the same counter are reported, not silently igno
   const {fire}=await duel();
   await fire("4d6");
   const set=game.settings.set;let failed=false;
-  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
   await assert.rejects(command("next"),/lost debris record/);
   game.settings.set=set;
   const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
   const report=await command("next");
   assert.match(report,/2 Regions record B's counter for this phase end, which should have one; keep one and remove the others by hand/);
   assert.match(report,/already placed in front of it/);
+});
+
+test("a DP gain never offsets damage: losses are summed value by value, and magazine hardware cannot be added mid-encounter",async()=>{
+  const {b}=await duel();
+  await command("end");
+  const bGun=await gun(b);
+  await command("start");
+  // 9 armor lost at the front and 1 DP lost on the weapon, while the rear
+  // armor and the plant gain DP: the gains offset nothing.
+  await b.update({"system.armor.front.value":b.system.armor.front.value-9,"system.armor.rear.value":b.system.armor.rear.value+5});
+  await bGun.update({"system.durability.value":bGun.system.durability.value-1});
+  assert.match(await command("next"),/B produced debris \(10 damage this phase\), placed in front of it/);
+  // The one command that adds weapon DP (a magazine) is refused in play, so
+  // no command raises a value and hides later damage within a phase.
+  await assert.rejects(command("magazine",b,{itemId:bGun.id,operation:"add"}),/between encounters/);
+});
+
+test("a vehicle whose wheel is disabled loses 30 mph once when the end-of-turn record cannot be saved",async()=>{
+  const {b}=await duel();
+  for(let phase=1;phase<5;phase++)await command("next");
+  b.system.speed=50;
+  b.system.tires=[{label:"Tire 1",corner:"front-left",value:0,max:9,wheelLost:true},{label:"Tire 2",corner:"front-right",value:0,max:9,wheelLost:true}];
+  await command("skipMovement",b);
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.fire){failed=true;throw new Error("lost end-of-turn record");}return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied, but its record could not be saved/);}
+  finally{game.settings.set=set;}
+  assert.equal(b.system.speed,20);
+  await assert.rejects(command("next"),/did not confirm them/);
+  assert.equal(b.system.speed,20,"not slowed again");
+  await assert.rejects(command("damage",b,{side:"front",amount:1}),/Finish advancing the phase first/);
+  await command("confirmPhaseEnd");
+  await command("next");
+  assert.equal(saved.turn,2);
+  assert.equal(b.system.speed,20);
+});
+
+test("a debris step that stops part-way refuses play (picking up its counter) until the phase is advanced",async()=>{
+  const {a,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost debris record/);
+  game.settings.set=set;
+  assert.equal(produced().length,1);
+  await assert.rejects(command("pickUpObstacle",a,{regionUuid:produced()[0].uuid}),/Finish advancing the phase first/);
+  assert.match(await command("next"),/already placed in front of it/);
+  assert.equal(produced().length,1);
 });
 
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
@@ -790,7 +843,9 @@ test("an explosion interrupted before it destroys the vehicle does not hide a la
   finally{b.update=update;}
   assert.equal(b.system.destroyed,false);
   assert.equal(saved.exploded?.[b.uuid],undefined,"not recorded as exploded");
-  // The retry explodes again: one reminder, and now the wreck is recorded.
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  await command("discardPhaseDebris");
+  // The re-run explodes again: one reminder, and now the wreck is recorded.
   try{assert.equal((await command("next")).match(/B exploded: drop five debris counters/g).length,1);}
   finally{globalThis.Roll=Fixed;}
   assert.equal(b.system.destroyed,true);

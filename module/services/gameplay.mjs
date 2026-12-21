@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -1165,7 +1165,22 @@ async function advancePhase(user,payload) {
   // End-of-turn fire is applied once per phase end: a retry after the fire
   // step was saved repeats its reports instead of rolling it again.
   const fireDone=state.phase===5?endTurnFireDone(state):null,fireFrom=summaries.length;
-  if(fireDone)summaries.push(...fireDone);
+  if(fireDone) {
+    summaries.push(...fireDone);
+    // An explosion whose wreck update landed (the vehicle carries this phase
+    // end's mark) is recorded even though the effects are not run again.
+    const stamp=`${state.id}:${state.turn}:${state.phase}`;
+    for(const uuid of Object.keys(state.explosionPending??{})) {
+      const actor=await fromUuid(uuid);
+      if(actor?.system.destroyed!==true||actor.system.turnState?.explosion!==stamp)continue;
+      const {[uuid]:_done,...pending}=state.explosionPending;
+      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[uuid]:actor.name}});
+      await saveEncounter(state);
+    }
+  }
+  // Marked before any end-of-turn effect: an attempt stopped part-way is not
+  // run again without the GM's choice.
+  else if(state.phase===5)await beginEndTurnFire(state);
   if(state.phase===5&&!fireDone) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
     if(actor.type==="driver") {
@@ -1299,6 +1314,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
+  if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
   if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   // While a saved phase-end step waits on the advance, the old phase is over:

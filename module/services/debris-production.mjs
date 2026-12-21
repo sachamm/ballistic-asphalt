@@ -90,14 +90,16 @@ const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(val
 // The digest covers the phase mark too, so a record whose mark was changed
 // (to another phase or to nothing) fails its check instead of passing as
 // some other phase's record.
-const recordDigest=({stamp,fire,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,fire,baseline,summaries,placements])}`);
+const recordDigest=({stamp,step,fire,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements])}`);
 const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
 const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
-// A record holds this phase end's end-of-turn fire (phase 5), its debris, or
-// both; each part present must be whole.
+// A record holds this phase end's end-of-turn effects (phase 5), its debris,
+// or both; each part present must be whole. `step` marks a step begun but
+// not finished: "fire" (the end-of-turn effects) or "debris".
 const wholeRecord=record=>{try{
   const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
   const debris=["baseline","summaries","placements"].filter(key=>key in record);
+  if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
   const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);
   return typeof record.stamp==="string"&&fireOk&&debrisOk&&record.digest===recordDigest(record);
 }catch{return false;}};
@@ -110,7 +112,9 @@ async function saveLedger(record) {
 
 /**
  * The saved record as it bears on this phase end: `use` (a whole record of
- * its debris), `fireDone` (a whole record of its end-of-turn fire only),
+ * its debris), `fireDone` (a whole record of its end-of-turn effects only),
+ * `fireStarted` (those effects begun but not confirmed: the GM decides),
+ * `debrisStarted` (the debris step begun; it is safe to run again),
  * `fresh` (none for it, or the GM discarded it) or `damaged` (one that
  * cannot be read, or one for this phase end, or of unknown kind, that fails
  * its check). A damaged record stops the phase advance: running the debris
@@ -127,15 +131,18 @@ export function phaseDebrisStatus(state) {
   if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:"fresh"}:{status:"damaged",problem:"its check failed"};
   if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
   if(ledger.stamp!==stamp)return {status:"fresh"};
-  return {status:"baseline" in ledger?"use":"fireDone",ledger};
+  return {status:ledger.step==="fire"?"fireStarted":ledger.step==="debris"?"debrisStarted":"baseline" in ledger?"use":"fireDone",ledger};
 }
 
-const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. At the end of phase 5, end-of-turn fire is then rolled and applied again too: if it was already applied, undo the repeated fire damage by hand`;
+const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard and re-run" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. ${RERUN_WARNING}`;
+const RERUN_WARNING="At the end of phase 5, the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) are then applied again too: undo by hand any that were already applied";
+const startedNote="An earlier attempt at this phase end began the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) but did not confirm them, so the phase was not advanced. Check the vehicles: if the effects were applied, use \"Confirm phase end applied\" and advance; if not, use \"Discard and re-run\" and advance (undo by hand any effect that was applied)";
 
 /** Throws the GM note when the record is damaged; otherwise returns the status. */
 export function assertPhaseDebrisUsable(state) {
   const status=phaseDebrisStatus(state);
   if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
+  if(status.status==="fireStarted")throw Object.assign(new Error(startedNote),{code:"phase-end-started"});
   return status;
 }
 
@@ -148,7 +155,7 @@ export function assertPhaseDebrisUsable(state) {
 export function phaseEndInProgress(state) {
   // A damaged record stops the advance, so it stops play too until the GM
   // discards it.
-  return ["use","fireDone","damaged"].includes(phaseDebrisStatus(state).status);
+  return ["use","fireDone","fireStarted","debrisStarted","damaged"].includes(phaseDebrisStatus(state).status);
 }
 
 /**
@@ -157,19 +164,37 @@ export function phaseEndInProgress(state) {
  */
 export function endTurnFireDone(state) {
   const {status,ledger}=assertPhaseDebrisUsable(state);
-  return ["use","fireDone"].includes(status)&&ledger.fire?[...ledger.fire.summaries]:null;
+  return ledger?.fire?[...ledger.fire.summaries]:null;
+}
+
+/** Marks the end-of-turn effects begun, before any is applied. */
+export async function beginEndTurnFire(state) {
+  const record={stamp:phaseStamp(state),step:"fire"};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`The phase end could not be marked as begun (${problem}), so nothing at the end of the turn was applied; advance again.`);
+}
+
+/** GM only: the end-of-turn effects begun by an earlier attempt were applied. */
+export async function confirmPhaseEnd(state) {
+  if(phaseDebrisStatus(state).status!=="fireStarted")throw new Error("No unconfirmed phase end to confirm.");
+  const record={stamp:phaseStamp(state),fire:{summaries:["End-of-turn effects confirmed applied by the GM"]}};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`The confirmation could not be saved (${problem}); try again.`);
+  return "Phase end confirmed applied: the next advance goes on from the debris step without applying the end-of-turn effects again.";
 }
 
 /**
- * Saves that this phase end's end-of-turn fire was applied, with its reports,
- * before the debris step; a retry then skips the fire. If the save fails the
- * phase end stops here (the retry rolls the fire again).
+ * Saves that this phase end's end-of-turn effects were applied, with their
+ * reports, before the debris step; a retry then skips them. If the save
+ * fails the phase end stops here, and the begun mark makes the GM decide.
  */
 export async function recordEndTurnFire(state,summaries) {
   const record={stamp:phaseStamp(state),fire:{summaries:[...summaries]}};
   record.digest=recordDigest(record);
   const problem=await saveLedger(record);
-  if(problem)throw new Error(`End-of-turn fire was applied, but its record could not be saved (${problem}), so the phase was not advanced. Advancing again rolls the fire again; check the burning vehicles first.`);
+  if(problem)throw new Error(`End-of-turn fire was applied, but its record could not be saved (${problem}), so the phase was not advanced. Check the vehicles, then confirm the phase end applied (or discard and re-run it) and advance again.`);
 }
 
 /** Clears the record when an encounter starts (confirmed; throws if not). */
@@ -184,13 +209,13 @@ export async function clearPhaseDebris() {
  */
 export async function discardPhaseDebris(state) {
   const {status}=phaseDebrisStatus(state);
-  if(status!=="damaged")throw new Error("The debris record for this phase end is not damaged; nothing was discarded.");
+  if(!["damaged","fireStarted"].includes(status))throw new Error("The debris record for this phase end is not damaged or unconfirmed; nothing was discarded.");
   const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
   let error=null,confirmed=false;
   try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
   try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(marker);}catch(caught){error??=caught;}
   if(!confirmed)throw new Error(`The debris record could not be discarded (${readFailure(error)}); try again.`);
-  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?" End-of-turn fire is rolled and applied again too; if it was already applied, undo the repeated fire damage by hand.":""}`;
+  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?` ${RERUN_WARNING}.`:""}`;
 }
 
 // A replayed report checks each Region it says is in place; one missing or
@@ -226,9 +251,15 @@ export async function phaseEndDebris(state,options) {
     state.damageBaseline=structuredClone(ledger.baseline);
     return replayed(ledger);
   }
+  // The step is marked begun, so play in the old phase stays refused if it
+  // stops part-way (a counter picked up then would be placed again).
+  const fire=ledger?.fire?{fire:ledger.fire}:{},begun={stamp,step:"debris",...fire};
+  begun.digest=recordDigest(begun);
+  const unmarked=await saveLedger(begun);
+  if(unmarked)throw new Error(`The debris step could not be marked as begun (${unmarked}), so no debris was placed; advance again.`);
   const {summaries,placements}=await produceDebrisDetailed(state,options);
-  // The fire step's record is kept, so a retry skips the fire as well.
-  const record={stamp,...(status==="fireDone"?{fire:ledger.fire}:{}),baseline:state.damageBaseline,summaries:[...summaries],placements};
+  // The end-of-turn record is kept, so a retry skips those effects as well.
+  const record={stamp,...fire,baseline:state.damageBaseline,summaries:[...summaries],placements};
   record.digest=recordDigest(record);
   const problem=await saveLedger(record);
   // Without the record, grenades resolved next could be counted against

@@ -279,8 +279,12 @@ five debris counters over the site and mark them as debris Regions.
 
 If the debris record saved for a phase end is damaged or unreadable, the
 phase will not advance. Check the vehicles and their debris Regions, press
-**Discard debris record** in the GM encounter controls, and advance again; the
-phase end's debris is then worked out again from the phase start.
+**Discard and re-run** in the GM encounter controls, and advance again; the
+phase end's debris is then worked out again from the phase start. If an
+attempt at the end of phase 5 stopped after the end-of-turn effects began,
+check the vehicles and press **Confirm phase end applied** (if they were
+applied) or **Discard and re-run** (undoing by hand any that were applied).
+Until the phase advances, other commands are refused.
 
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same

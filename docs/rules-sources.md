@@ -401,13 +401,18 @@ and the service `module/services/debris-production.mjs`:
   fails, the phase end stops before the grenades without giving the
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
-  debris step again as below. At the end of phase 5, the end-of-turn fire
-  step is saved the same way before the debris step (its reports, in the
-  same record), so a retry repeats its reports instead of rolling and
-  applying the fire again; if that save fails the phase end stops before the
-  debris (that retry rolls the fire again). Only this step is checkpointed:
-  general resumable phase ends remain #149/#164's scope. While a saved step
-  waits on the advance, every actor command is refused ("Finish advancing
+  debris step again as below. At the end of phase 5, the end-of-turn
+  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  are marked begun in the same record before any is applied, and saved as
+  done (with their reports) before the debris step, so a retry repeats their
+  reports instead of applying them again. An attempt that stopped after
+  they began is not run again on its own: the advance stops, and the GM
+  checks the vehicles and either confirms them applied or discards and
+  re-runs them (undoing by hand any already applied). The debris step is
+  marked begun too; running it again is safe. Only these steps are
+  checkpointed: general resumable phase ends remain #149/#164's scope. While
+  a step is marked begun or saved and waits on the advance, or the record is
+  damaged, every actor command is refused ("Finish advancing
   the phase first"), so play in the old phase cannot change what was
   recorded; the GM encounter controls still work. Starting an encounter
   clears the record. When several Regions record the same counter, the
@@ -424,8 +429,8 @@ and the service `module/services/debris-production.mjs`:
   button shown only then), and the next advance works the debris out again.
   A repeated report checks that each Region it says is in place (by the id
   it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
-  other steps before the debris (and the fire step when its own save fails,
-  or when a damaged record holding it is discarded) are not resumable, so a
+  other steps before the debris (and the end-of-turn effects when the GM
+  discards and re-runs them) are not resumable, so a
   retry runs them again, and damage they deal on the retry counts toward the
   next phase (resumable phase ends are #149/#164's scope). A damaged record
   also refuses actor commands until it is discarded. The records
@@ -486,10 +491,11 @@ Interpretations, flagged for Sacha on #13:
   losses count, value by value: a part added or a value raised in the phase
   does not offset damage elsewhere. Occupant injuries are not vehicle damage.
 - **Known limit.** The phase end compares values with the phase start, not
-  each write. A value that is damaged and raised again in the same phase (a
-  GM edit, or a magazine that adds DP to a weapon) counts only its net loss.
-  Recording every damage write would touch each damage path; Classic has no
-  repairs within a phase, so this is left for the GM.
+  each write, value by value: no gain offsets a loss elsewhere. A single
+  value that is raised and then damaged in the same phase counts only its
+  net loss. No command raises a vehicle value during an encounter (magazine
+  hardware, repairs and parts are fitted between encounters), so only a GM
+  edit can do this; Classic has no repairs within a phase.
 - **The point hit** is the side whose armor (a sidecar's sides count as the
   vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
   at the front or back for a centre wheel). Component damage has no side. A
