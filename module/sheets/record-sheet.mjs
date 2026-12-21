@@ -22,6 +22,7 @@ import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
+import {linkCommandHelp} from "./link-availability.mjs";
 import {SKILLS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
@@ -1072,6 +1073,7 @@ function recordSheet(Base) {
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
+        linkCommandHelp:vehicle?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
         automaticGroundProfiles:vehicle?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
