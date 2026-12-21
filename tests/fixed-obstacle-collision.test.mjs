@@ -277,3 +277,21 @@ for(const [label,change]of [
   finally{globalThis.Roll=Previous;}
   assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),40);assert.equal(saved.collisionContacts,undefined);
 });
+
+test("a speed edited while the Region saves is not overwritten; the collision is interrupted",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const armor=JSON.stringify(car.system.armor),update=tree.update;
+  tree.update=async data=>{const result=await update(data);car.system.speed=25;return result;};
+  await assert.rejects(collide({type:"sideswipe",side:"left"}),/the vehicle's speed changed while the obstacle was saved; the final speed was not written over it\. The collision with Tree .* is recorded as interrupted/);
+  assert.equal(car.system.speed,25);assert.equal(JSON.stringify(car.system.armor),armor,"no vehicle effect after the conflict");
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+for(const [label,options]of [["a lowered DP",{dp:40,speed:40}],["a removed tag",{dp:5,speed:80}]])test(`a Region save that resolves without persisting ${label} is caught before vehicle damage`,async()=>{
+  const {car,tree,collide}=await setup(options);
+  const armor=JSON.stringify(car.system.armor),flags=JSON.stringify(tree.source.flags);
+  tree.update=async()=>tree;tree.unsetFlag=async()=>tree;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree: the obstacle's remaining DP did not save\. The collision with Tree .* is recorded as interrupted/);
+  assert.equal(JSON.stringify(tree.source.flags),flags);assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(car.system.speed,options.speed);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});

@@ -1890,6 +1890,8 @@ async function collideFixedObstacle(actor,payload,state,user) {
     await configureTerrainRegion(document,terrain,user);
     const saved=document.toObject(true).flags?.[ID]?.terrain;
     if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
+    // A speed edited while the Region saved would otherwise be overwritten below.
+    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the obstacle was saved; the final speed was not written over it.`);
     await refreshHandlingEquipment(actor);
     await damageVehicle(actor,hit,state,prepared);
     await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
