@@ -1794,9 +1794,8 @@ made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a key
 from the encounter id and the count of hits resolved so far, saved with the
 queue shift. Before its damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
-keyed by actor UUID, hit key and component, as "planned", then "issued" once checked against other writes, just
-before the write; once read-back confirms the write it becomes "written". A
-plan never issued is ignored on retry, which recomputes the hit. Each save carries its own attempt
+keyed by actor UUID, hit key and component, as "planned"; once read-back
+confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It records every field the write
 sets, before and after, and each crew injury with its interception dice. An injury larger than what penetrated, or
 a face other than the hit's (or, for the far face, its opposite), is
@@ -1804,7 +1803,7 @@ malformed. The fire effect carries the hit's key; one with that key but another
 modifier or expiry stops the hit for GM review.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component is kept. An issued record is compared with the saved
+to the same component is kept. A planned record is compared with the saved
 values after the write and on retry: a value at the after value is applied, one
 still at the before value is written from the record (never recomputed), and
 any other value stops the hit for GM review without overwriting it. While one

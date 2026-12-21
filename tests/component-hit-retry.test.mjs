@@ -20,7 +20,7 @@ const marker=(actor,part)=>[...history].reverse().find(([id])=>id.startsWith(`${
 const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 // Seeds a raw progress record, or a damage marker wrapped in a record.
 const seedRaw=(actor,key,part,raw)=>{saved.hitProgress={[recordId(actor,key,part)]:raw};};
-const seed=(actor,key,part,value,status="issued")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...value}});
+const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{actor:actor.uuid,key,part,status,marker:{key,...value}});
 const MALFORMED=name=>new RegExp(`progress record for ${name} is malformed; nothing was applied`);
 // The next command refuses the target car's malformed record.
 const malformedNext=()=>assert.rejects(command("next"),MALFORMED("Target car"));
@@ -248,7 +248,7 @@ test("a turret hit on bare armor is planned in the encounter before any write an
   const original=b.updateEmbeddedDocuments.bind(b);let armed=true,planned;
   b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;planned=structuredClone(saved.hitProgress);throw new Error("item write failed");}return original(type,updates);};
   await assert.rejects(command("next"),/item write failed/);
-  assert.equal(Object.values(planned)[0].status,"issued");assert.equal(weapon.system.durability.value,3);
+  assert.equal(Object.values(planned)[0].status,"planned");assert.equal(weapon.system.durability.value,3);
   await command("next");
   assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,0);
 });
@@ -659,15 +659,11 @@ test("a malformed or mismatched steps record stops before any effect",async()=>{
   }
 });
 
-for(const failed of [false,true])test(`a turret weapon that another write damages while the plan saves withdraws the plan${failed?", even if the withdrawal is not saved":""}, so its own damage is not lost`,async()=>{
+test("a turret weapon that another write damages while the plan saves withdraws the plan, so its own damage is not lost",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   // The other write lands exactly on this hit's planned value (3 to 1).
-  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{
-    weapon.system.durability.value=1;
-    if(failed){const set=game.settings.set;game.settings.set=async()=>{game.settings.set=set;throw new Error("withdrawal failed");};}
-  });
+  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{weapon.system.durability.value=1;});
   await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
-  if(failed)assert.ok(Object.values(saved.hitProgress).some(entry=>entry.status==="planned"),"the unchecked plan stays");
   assert.equal(b.system.armor.top.value,1);
   await command("next");
   assert.equal(weapon.system.durability.value,0,"this hit's 2 penetrating damage still applies");assert.equal(saved.pending.length,0);

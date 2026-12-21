@@ -27,9 +27,7 @@ function records(state,actor) {
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
   return all??{};
 }
-// planned: saved, not yet checked against concurrent writes (no write issued);
-// issued: checked, so its write may have been sent; written: confirmed.
-const STATUSES=["planned","issued","written"];
+const STATUSES=["planned","written"];
 
 // This hit's stored marker, else null; `written` once its write was confirmed.
 // Owner-editable flag markers are never read (see holdLegacyHit).
@@ -42,9 +40,6 @@ export function hitMarker(state,actor,key,part,fields,consistent=()=>true) {
   const marker=raw.marker,written=raw.status==="written";
   for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
   if(!consistent(marker))throw malformedRecord(actor);
-  // A plan never checked issued no write: the hit recomputes, never taking a
-  // value at its planned result as its own.
-  if(raw.status==="planned")return null;
   return {...marker,written};
 }
 
@@ -63,18 +58,14 @@ async function saveRecord(state,actor,id,value,what) {
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
 export async function planHit(state,actor,key,part,marker,unchanged=null) {
-  const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="issued");
+  const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
   if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
   const id=recordId(actor,key,part);
-  const record={actor:actor.uuid,key,part,status:unchanged?"planned":"issued",marker};
-  await saveRecord(state,actor,id,record,"planned damage");
-  if(!unchanged)return;
-  if(!unchanged()) {
-    // If the withdrawal fails, the record stays planned, which a retry ignores.
-    await saveRecord(state,actor,id,undefined,"plan withdrawn").catch(()=>{});
+  await saveRecord(state,actor,id,{actor:actor.uuid,key,part,status:"planned",marker},"planned damage");
+  if(unchanged&&!unchanged()) {
+    await saveRecord(state,actor,id,undefined,"plan withdrawn");
     throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
   }
-  await saveRecord(state,actor,id,{...record,status:"issued"},"damage issued");
 }
 // Records that the damage write was confirmed.
 export async function markWritten(state,actor,key,part) {
