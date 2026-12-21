@@ -57,9 +57,10 @@ const guardOf=(what,expect=()=>null)=>({what,expect});
 // `initial` and moves with the transfer's own writes to it, and the carrier
 // holds no other stored obstacle, and `holds` (a GM takeover's conditions)
 // still returns null.
+const holdsOther=(carrier,key)=>Object.values(carriedStore()).some(other=>other?.carrier===carrier&&other.id!==key);
 function tracked(what,key,initial,carrier,holds=()=>null) {
   let expected=JSON.stringify(initial??null);
-  return {what,expect:()=>JSON.stringify(rawStore()[key]??null)!==expected?`the GM's record of this obstacle changed during the ${what}`:Object.values(carriedStore()).some(other=>other?.carrier===carrier&&other.id!==key)?`another obstacle was given to this character during the ${what}`:holds(),moved:changes=>{if(key in changes)expected=JSON.stringify(changes[key]??null);}};
+  return {what,expect:()=>JSON.stringify(rawStore()[key]??null)!==expected?`the GM's record of this obstacle changed during the ${what}`:holdsOther(carrier,key)?`another obstacle was given to this character during the ${what}`:holds(),moved:changes=>{if(key in changes)expected=JSON.stringify(changes[key]??null);}};
 }
 
 // Tolerates an error raised after the change persisted (for example by a
@@ -212,9 +213,9 @@ const sceneById=id=>globalThis.game?.scenes?.get?.(id)??(globalThis.canvas?.scen
 // A stored copy whose pick-up never removed its source Region.
 const unfinishedPickUp=(scene,regionId)=>Object.values(carriedStore()).find(entry=>entry?.from?.scene===scene?.id&&entry.from.region===regionId)??null;
 const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its carrier must put it down again first.";
-const ORPHANED_PUT_DOWN="This obstacle's last put-down isn't finished and its carrier no longer exists; the GM must finish the orphaned put-down from a character's sheet, or remove this Region if it no longer matches the stored obstacle.";
+const ORPHANED_PUT_DOWN="This obstacle's last put-down isn't finished and its carrier no longer exists; the GM must finish the orphaned put-down with reconcileObstaclePutDown, or remove this Region if it no longer matches the stored obstacle.";
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
-const ORPHANED_PICK_UP="Another character's pick-up of this obstacle isn't finished and that character no longer exists; the GM can take it over or cancel it from a character's sheet.";
+const ORPHANED_PICK_UP="Another character's pick-up of this obstacle isn't finished and that character no longer exists; the GM can take it over by picking it up through a character, or cancel it with cancelObstaclePickUp.";
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
@@ -223,7 +224,7 @@ const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrie
 const formerOperation=(entry,actor)=>{const key=OPERATION+entry?.carrier,live=rawStore()[key];return entry&&entry.carrier!==actor.uuid&&carrierGone(entry)&&live?.kind==="obstacleCarry"&&(live.entry===entry.id||live.region===entry.from?.region&&live.scene===entry.from?.scene)?{[key]:live}:{};};
 // Whether the GM record a mirrored operation copies is gone or still that
 // attempt; a newer one saved meanwhile means the old mirror is not restored.
-const notSuperseded=operation=>{const live=rawStore()[OPERATION+operation?.owner];return !live||live.attempt===operation?.attempt;};
+const notSuperseded=(operation,actor)=>[operation?.owner,actor?.uuid].every(owner=>{const live=rawStore()[OPERATION+owner];return !live||live.attempt===operation?.attempt;});
 // Tests a mirror for being a recreated carrier's copy of that operation (the
 // same attempt); applied when the mirror is cleared, not before.
 const copyOf=former=>{const live=Object.values(former)[0];return mirror=>Boolean(live)&&mirror?.kind==="obstacleCarry"&&mirror.owner===live.owner&&mirror.attempt===live.attempt;};
@@ -391,9 +392,9 @@ async function settleFields(actor,guard,cleared,before,entry,what) {
   try{await guard.settle();}
   catch(error){
     const changes=Object.fromEntries(cleared.map(path=>[path,true]));
-    const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind&&notSuperseded(before.operation)?{"system.personalOperation":replace(before.operation)}:{})};
+    const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor)?{"system.personalOperation":replace(before.operation)}:{})};
     if(JSON.stringify(rawStore()[entry.id]??null)===JSON.stringify(entry)&&Object.keys(restore).length) {
-      const still=guardOf(what,()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind&&notSuperseded(before.operation))?null:"the character's record changed");
+      const still=guardOf(what,()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor))?null:"the character's record changed");
       const head=error.message.replace(/\.$/,"");
       try{await confirmedUpdate(actor,restore,document=>(!restore["system.carriedObstacle"]||document.system.carriedObstacle?.id===before.carried.id)&&(!restore["system.personalOperation"]||document.system.personalOperation?.attempt===before.operation.attempt),"The character's previous record",still);error.message=`${head}; the character's record was put back too.`;}
       catch(restoreError){error.message=`${head}; the character's record was not put back (${restoreError.message.replace(/\.$/,"")}), so the GM must check it.`;}
@@ -468,9 +469,9 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // and was not that id before, then the stored copy, through rollBack.
   const head=failure.message.replace(/\.$/,"");
   let mirrorError="",storeError=null;
-  const restoreRecord=actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=cleared.includes("system.personalOperation")&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation);
+  const restoreRecord=actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=cleared.includes("system.personalOperation")&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor);
   if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
-    const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation))?null:"the character's record changed during the adoption");
+    const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor))?null:"the character's record changed during the adoption");
     try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||document.system.personalOperation?.attempt===previousOperation.attempt),"The character's previous record",unchanged);}
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
@@ -589,9 +590,11 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   // A record removed meanwhile is saved again from this pick-up (the Region
   // is gone, so it is the obstacle's last copy), only while still absent; a
   // record reassigned meanwhile is left as it is.
-  let resaved=false;
-  if(lostRecord&&!rawStore()[record.id])try{await writeCarried(record.id,entry,guardOf("pick-up",()=>rawStore()[record.id]?"the GM's record of this obstacle was saved again meanwhile":null));resaved=true;}catch{}
-  if(lostRecord)note+=resaved?` The GM's record of ${record.name} was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it.`:` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it${rawStore()[record.id]?"":" and recreate the obstacle if it should still exist"}.`;
+  // A character given another obstacle meanwhile gets it back as an orphan
+  // (no carrier), left for the GM's adoptCarriedObstacle.
+  let resaved=null;
+  if(lostRecord&&!rawStore()[record.id]){const other=holdsOther(actor.uuid,record.id),copy=other?{...entry,carrier:""}:entry;try{await writeCarried(record.id,copy,guardOf("pick-up",()=>rawStore()[record.id]?"the GM's record of this obstacle was saved again meanwhile":holdsOther(actor.uuid,record.id)!==other?"this character's obstacles changed":null));resaved=other?"orphan":"carried";}catch{}}
+  if(lostRecord)note+=resaved==="orphan"?` The GM's record of ${record.name} was removed while its Region was removed and this character now holds another obstacle, so it was saved again without a carrier; the GM can give it to a character with adoptCarriedObstacle.`:resaved?` The GM's record of ${record.name} was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it.`:` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it${rawStore()[record.id]?"":" and recreate the obstacle if it should still exist"}.`;
   // The departed carrier's pending operation ends only while the takeover
   // still holds; a carrier back meanwhile keeps it, and the GM is told.
   if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",transferred));}catch(error){note+=error instanceof TransferStopped&&resume&&!carrierGone(resume)?` The character it was reserved for exists again, so that character's pending action was kept; the GM must check which character carries ${record.name}.`:lostRecord?"":" The former carrier's pending action is cleared when the next encounter starts.";}
@@ -618,7 +621,7 @@ export function placedObstacleData(entry,token,center,scale) {
 }
 
 // The GM release for a carrier who can't act is in a stacked change.
-const NO_RELEASE="the obstacle stays carried; the GM release for a carrier who can't act arrives in a stacked PR";
+const NO_RELEASE="the obstacle stays carried; the GM release for a carrier who can't act is not yet available";
 const MISSING_RECORD=NO_CARRIED_RECORD.replace(/\.$/,"");
 const STALE_PLACEMENT="The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept, and once the GM removes the placed Region the obstacle can be put down again";
 
@@ -781,7 +784,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // Setting down a departed carrier's copy through a recreated one follows
   // with the GM release; adopting it first makes it this character's own.
-  if(kind==="putDown"&&orphaned(actor,entry))throw new Error(`This character's obstacle is stored for a carrier that no longer exists; ${{cancel:"the GM can cancel its interrupted pick-up from the sheet",reconcile:"the GM can finish the orphaned put-down from the sheet",adopt:"the GM can give it to this character from the sheet first"}[obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.entryId===entry.id)?.mode]??"no correction is offered for it now, so the GM must check it; a placed Region that no longer matches must be removed first"}, and a put-down through a recreated carrier ${NO_RELEASE.slice(NO_RELEASE.indexOf("arrives"))}.`);
+  if(kind==="putDown"&&orphaned(actor,entry))throw new Error(`This character's obstacle is stored for a carrier that no longer exists; ${{cancel:"the GM can cancel its interrupted pick-up with cancelObstaclePickUp",reconcile:"the GM can finish the orphaned put-down with reconcileObstaclePutDown",adopt:"the GM can give it to this character first with adoptCarriedObstacle"}[obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.entryId===entry.id)?.mode]??"no correction is offered for it now, so the GM must check it; a placed Region that no longer matches must be removed first"}, and a put-down through a recreated carrier is not yet available.`);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
   // The GM can also take over an orphaned reservation found by its source
@@ -812,7 +815,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(kind==="putDown"&&!entry) {
     // A departed carrier's stored copy is resolved only by a GM correction.
     const backing=carriedStore()[actor.system.carriedObstacle?.id];
-    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it from this character's sheet.");
+    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it with a GM correction (cancelObstaclePickUp, reconcileObstaclePutDown or adoptCarriedObstacle).");
     // Cleared only while this character has no stored copy and mirrors this id.
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
