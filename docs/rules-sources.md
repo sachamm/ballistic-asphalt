@@ -2744,7 +2744,10 @@ saved the same values (a purchase then keeps its payment). A purchase is refused
 refunded, if an encounter started or the launcher became unusable while it was paid,
 and any load is undone if an encounter started while the launcher write was pending.
 Only a ledger entry this attempt created stands in for a lost payment response. A shot
-is recorded only while both the launcher and the firing action still show it. A queued command still carries its requested phase, which
+is recorded only while both the launcher and the firing action still show it, and
+while the character is still on foot and able to fire an available launcher. Encounter
+and campaign-log persistence are shared with the other grenade and funds services,
+whose writes are serialized by the primary GM's command queue. A queued command still carries its requested phase, which
 is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
 by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.

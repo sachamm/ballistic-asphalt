@@ -406,7 +406,7 @@ test("a double fire from one launcher spends one round, one firing action and re
 test("two characters firing launchers in the same phase both keep their grenades, even with a slow encounter save",async()=>{
   const {p,item}=await grenadier();
   // An encounter save that settles on a later tick, as over Foundry's socket.
-  const set=game.settings.set;game.settings.set=(...args)=>new Promise((resolve,reject)=>setTimeout(()=>set.apply(game.settings,args).then(resolve,reject),5));
+  await withSettings({set:set=>(...args)=>new Promise((resolve,reject)=>setTimeout(()=>set(...args).then(resolve,reject),5))},async()=>{
   const q=driver("Second grenadier");q.system.campaign={funds:0,log:[]};q.system.pedestrian={pace:"stationary"};game.actors.push(q);token(q,200,400,0);
   await command("setupPersonal",q,{preset:"grenadeLauncher"});const other=q.items.at(-1);
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
@@ -416,9 +416,9 @@ test("two characters firing launchers in the same phase both keep their grenades
     command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),
     command("firePersonalGrenadeLauncher",q,{itemId:other.id,x:2.25,y:2.5})
   ]);
-  game.settings.set=set;
   assert.deepEqual(saved.grenades.map(grenade=>grenade.type).sort(),["paint","smoke"]);
   assert.equal(item.system.ammunition.value,0);assert.equal(other.system.ammunition.value,0);
+  });
 });
 
 test("a setup load that changes nothing writes nothing and succeeds",async()=>{
@@ -652,4 +652,15 @@ test("the setup control is labelled as replacing the load",async()=>{
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{weaponActionLabel\}\}">Replace load during setup<\/button>/);
+});
+
+test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
+  for(const [change,message] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher/]]) {
+    resetGameplay();
+    const {p,item}=await launcherInEncounter();
+    const update=p.update.bind(p);let armed=true;
+    p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;change(p,item);}return result;};
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{assert.match(error.message,message);assert.match(error.message,/changed before the grenade was recorded; nothing was fired\.$/);return true;});
+    assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");
+  }
 });

@@ -190,6 +190,13 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // Both documents must still show this shot: a launcher refilled or an action changed while
   // the other write was pending would otherwise fire a grenade without its cost.
   if(!steps.every(step=>step.is(step.written)))await recover(new Error("The launcher or firing action changed before the grenade was recorded; nothing was fired."),steps);
+  // Eligibility outside the snapshots (boarding, incapacity, a stored, destroyed or removed
+  // launcher) is checked again too, as it stands after both writes.
+  try {
+    if(actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
+    if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+    if(launcher(actor,payload.itemId)!==item)throw new Error("Choose a hand-held grenade launcher.");
+  } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;
   try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
