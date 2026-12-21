@@ -21,8 +21,7 @@ export function pendingHitKey(state) {
 }
 
 export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
-// Flagged malformed: the GM repairs the record or discards the hit (gameplay.mjs).
-const malformedRecord=actor=>Object.assign(new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`),{malformed:true});
+const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 function records(state,actor) {
   const all=state.hitProgress;
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
@@ -106,10 +105,10 @@ function legacyHit(state,key) {
 // (or the GM discards it).
 export async function holdLegacyHit(state,actor,key) {
   if(!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
-  const id=`hold:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
+  const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-  if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text);}
+  if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text,key);}
   throw new Error(`${text}. Nothing was applied.`);
 }
 
@@ -206,6 +205,8 @@ const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slic
 // started into a GM reconciliation note (state.reconcile); the caller saves
 // it in the same write that removes the hit from its queue.
 export function settleHitProgress(state,actor,key) {
+  // Notes held for this hit (its stops, a legacy hold) leave with it.
+  if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
   const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
   let steps;
@@ -214,13 +215,14 @@ export function settleHitProgress(state,actor,key) {
   for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
 }
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
-export function noteForGM(state,id,text) {
+// hit: the queue head's key, for a note the GM can answer by discarding it.
+export function noteForGM(state,id,text,hit=null) {
   const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
-  if(!notes.some(note=>note?.id===id))notes.push({id,text});
+  if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
 }
 // Saves a note at once, confirmed by read-back.
-export async function saveNoteForGM(state,id,text) {
-  noteForGM(state,id,text);
+export async function saveNoteForGM(state,id,text,hit=null) {
+  noteForGM(state,id,text,hit);
   let error=null;
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
   if(!(readEncounter().reconcile??[]).some(note=>note?.id===id))throw new Error(`A note for the GM (${text}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);

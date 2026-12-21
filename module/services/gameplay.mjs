@@ -1265,8 +1265,8 @@ export async function migrateLegacyHitCutoff() {
 // The GM confirms an interrupted step was reconciled: removes its note (by
 // id), or every note when no id is given. It never blocks play.
 // The GM's way out for a queue head that cannot go on (held at the upgrade, or
-// with a malformed record): drops it unapplied, with its records and hold
-// note, in one write. Any part already applied stays as it is.
+// or stopped for GM review): drops it unapplied, with its records and notes,
+// in one write. Any part already applied stays as it is.
 async function discardPendingHit(user,payload={}) {
   requireGM(user);
   const state=encounter();
@@ -1274,7 +1274,6 @@ async function discardPendingHit(user,payload={}) {
   const hit=state.pending.shift(),target=await fromUuid(hit.actorUuid);
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key);
-  state.reconcile=(state.reconcile??[]).filter(note=>note?.id!==`hold:${payload.key}`);
   await saveEncounter(state);
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
@@ -1299,8 +1298,8 @@ async function advancePhase(user,payload) {
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state), target = await fromUuid(hit.actorUuid);
+    if(target)await holdLegacyHit(state,target,key);
     if(target) try {
-      await holdLegacyHit(state,target,key);
       let targetPose=null;
       if(target.type==="driver") {
         const activeTokens=target.getActiveTokens(false,true);
@@ -1309,8 +1308,10 @@ async function advancePhase(user,payload) {
       }
       summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state,undefined,key));
     } catch(error) {
-      // A malformed record never passes: the GM repairs it or discards the hit.
-      if(error.malformed)await mutateEncounter(draft=>noteForGM(draft,`hold:${key}`,`${target.name}: hit ${key} has a malformed progress record; repair it, or discard the hit (any part already applied stays)`)).catch(()=>{});
+      // Every stop of a queued hit (a malformed record, a conflict, a part
+      // gone) leaves one note, with its latest reason, that the GM can answer
+      // by fixing the cause or discarding the hit; it leaves when the hit settles.
+      await mutateEncounter(draft=>{draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`${target.name}: hit ${key} stopped: ${error.message} Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);}).catch(()=>{});
       throw error;
     }
     // The count advances with the shift, in the same save, so the next hit gets

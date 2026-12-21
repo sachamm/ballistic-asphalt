@@ -889,7 +889,7 @@ test("an interrupted injury's note survives a later failing hit and stays until 
   const update=b.update.bind(b);let second=true;
   b.update=async changes=>{if(second&&saved.resolvedHits===1&&Object.keys(changes).some(path=>path.startsWith("system.armor"))){second=false;throw new Error("armor write failed");}return update(changes);};
   await assert.rejects(command("next"),/armor write failed/);b.update=update;
-  assert.equal(saved.pending.length,1);assert.equal(saved.reconcile.length,1,"saved with the first hit's removal");
+  assert.equal(saved.pending.length,1);assert.equal(saved.reconcile.filter(note=>!note.hit).length,1,"saved with the first hit's removal");assert.ok(saved.reconcile.some(note=>note.hit),"the failing hit leaves a stop note");
   const note=/GM to reconcile \(acknowledge when done\): Target car: Driver's injury from hit \S+ was interrupted and may or may not have applied/;
   assert.match(await command("next"),note);
   assert.match(await command("next"),note,"shown again until acknowledged");
@@ -1063,10 +1063,19 @@ test("the GM discards a queue head held by a malformed record; the queue goes on
   const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));
   const key=`${saved.id}:0`;seed(b,key,"tire",{tire:"bad"});
   await malformedNext();
-  assert.ok(saved.reconcile.some(note=>note.id===`hold:${key}`&&/malformed progress record; repair it, or discard the hit/.test(note.text)));
+  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`&&note.hit===key&&/stopped: The progress record for Target car is malformed.* or discard the hit/.test(note.text)));
   await assert.rejects(execute({action:"discardPendingHit",payload:{key}},owner),/GM/);
   await assert.rejects(execute({action:"discardPendingHit",payload:{key:`${saved.id}:1`}},gm),/no longer the queue head/);
   assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit \S+ on Target car/);
-  assert.equal(saved.pending.length,1);assert.equal(Object.keys(saved.hitProgress??{}).length,0);assert.ok(!saved.reconcile.some(note=>note.id===`hold:${key}`));
+  assert.equal(saved.pending.length,1);assert.equal(Object.keys(saved.hitProgress??{}).length,0);assert.ok(!saved.reconcile.some(note=>note.hit===key));
   await command("next");assert.equal(b.system.tires[0].value,9);assert.equal(lamp.system.durability.value,2);
+});
+
+test("any stop of a queued hit, such as its light removed before the damage was confirmed, leaves the one discardable note",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"light",{light:lamp.id,from:{durability:5},to:{durability:2}});await b.deleteEmbeddedDocuments("Item",[lamp.id]);
+  await assert.rejects(command("next"),/no longer installed/);await assert.rejects(command("next"),/no longer installed/);
+  assert.equal(saved.reconcile.filter(note=>note.hit===key).length,1,"one note, kept current");
+  await execute({action:"discardPendingHit",payload:{key}},gm);
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.deepEqual(saved.reconcile,[]);
 });
