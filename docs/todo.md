@@ -125,7 +125,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
   cap, ditch falls, pedestrian rubble movement, the GM Region terrain form, tire
-  targeting and dropped weapons in water, and off-road roll damage are done.
+  targeting and dropped weapons in water, off-road roll damage, and debris and
+  obstacles produced by damage are done.
   Drowning out remains under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,

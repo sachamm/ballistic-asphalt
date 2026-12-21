@@ -473,6 +473,75 @@ export function obstacleContactResult({ tireRolls = [], startedOnObstacle = fals
   };
 }
 
+// The damage a vehicle took during one phase, compared between two records
+// of its damage points (see vehicleDamageRecord in the service). Classic
+// pp. 22-23 count the points a car takes in a phase. Interpretation: armor
+// (plastic and metal, sidecar armor included), component DP and tire DP all
+// count, and only decreases do; a repair or a newly added part never offsets
+// a loss. Occupant injuries are not vehicle damage. The point hit is the side
+// whose armor and tires lost the most (top and underbody count as behind, as
+// their debris goes behind); component damage has no side. With no armor or
+// tire loss, or a tie between sides, the point is unclear (`located: false`)
+// and the counter goes behind the vehicle for the GM to move.
+const DAMAGE_PLACEMENTS = ["front", "rear", "left", "right"];
+const loss = (before, after) => Math.max(0, (Number(before) || 0) - (Number(after) || 0));
+const tirePlacement = corner => {
+  const text = String(corner ?? "");
+  return text.includes("left") ? "left" : text.includes("right") ? "right" : text.includes("front") ? "front" : "rear";
+};
+export function phaseDamageTaken(before, after) {
+  for (const [record, label] of [[before, "Earlier damage record"], [after, "Current damage record"]]) {
+    if (!record || typeof record !== "object" || !record.armor || typeof record.armor !== "object") throw new RangeError(`${label} must list armor.`);
+  }
+  const bySide = Object.fromEntries(DAMAGE_PLACEMENTS.map(side => [side, 0]));
+  let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
+  for (const key of ["armor", "sidecarArmor"]) {
+    for (const side of HIT_LOCATIONS) {
+      const was = before[key]?.[side], now = after[key]?.[side];
+      if (!was || !now) continue;
+      const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
+      phaseDamage += plastic + metal; metalArmorLost += metal;
+      if (key === "armor") bySide[side === "top" || side === "underbody" ? "rear" : side] += plastic + metal;
+    }
+  }
+  for (const [id, dp] of Object.entries(before.components ?? {})) {
+    if (Object.hasOwn(after.components ?? {}, id)) phaseDamage += loss(dp, after.components[id]);
+  }
+  // Tires are matched by their position in the list (an array or an object keyed by index).
+  for (const [index, was] of Object.entries(before.tires ?? {})) {
+    const now = after.tires?.[index];
+    if (!was || !now) continue;
+    const tireLoss = loss(was.value, now.value);
+    phaseDamage += tireLoss;
+    bySide[tirePlacement(now.corner)] += tireLoss;
+    if (!was.wheelLost && now.wheelLost) wholeWheelLost = true;
+  }
+  const most = Math.max(...Object.values(bySide));
+  const sides = DAMAGE_PLACEMENTS.filter(side => bySide[side] === most);
+  const located = most > 0 && sides.length === 1;
+  return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: located ? sides[0] : "rear", located };
+}
+
+// Where a produced debris or obstacle counter goes: a 1/2" by 1/4" counter
+// (Classic p. 22, the debris counter size; the obstacle size is not given, so
+// the same counter is used) touching the middle of the vehicle's side, its
+// long edge along that side. Pose and sizes in inches; returns the counter's
+// corners in inches.
+export const PRODUCED_COUNTER = Object.freeze({ long: 0.5, short: 0.25 });
+export function producedCounterCorners(pose, placement, { length = 1, width = 0.5 } = {}) {
+  const at = validPose(pose, "Vehicle pose");
+  choice(placement, DAMAGE_PLACEMENTS, "counter placement");
+  finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
+  const { long, short } = PRODUCED_COUNTER;
+  const forward = placement === "front" ? 1 : placement === "rear" ? -1 : 0, right = placement === "right" ? 1 : placement === "left" ? -1 : 0;
+  const angle = at.rotation * Math.PI / 180;
+  const ahead = { x: Math.sin(angle), y: -Math.cos(angle) }, aside = { x: Math.cos(angle), y: Math.sin(angle) };
+  const reach = forward ? length / 2 + short / 2 : width / 2 + short / 2;
+  const center = { x: at.x + ahead.x * forward * reach + aside.x * right * reach, y: at.y + ahead.y * forward * reach + aside.y * right * reach, rotation: at.rotation };
+  // Across the car at the front or rear, along it at the sides.
+  return forward ? counterCorners(center, short, long) : counterCorners(center, long, short);
+}
+
 // Classic pp. 22-23: debris (10+ phase damage) vs obstacle (20+ damage, whole wheel lost, or metal armor lost).
 export function debrisOrObstacleGenerated({ phaseDamage = 0, wholeWheelLost = false, metalArmorLost = 0, hitLocation = "rear" } = {}) {
   nonnegative(phaseDamage, "Phase damage");

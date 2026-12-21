@@ -367,6 +367,50 @@ Interpretations, flagged for Sacha on #13:
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 
+### Debris and obstacle production, December 21, 2026
+
+Classic pp. 22–23: a car that takes 10 or more points of damage in one phase
+leaves a debris counter next to it at the point hit, and debris from top or
+underbody damage goes behind it. Losing a wheel (not only a tire), taking 20 or
+more points in a phase or losing any metal armor leaves an obstacle instead.
+An exploding car scatters five debris counters. The pure rule
+`debrisOrObstacleGenerated` (December 14) is now applied, with
+`phaseDamageTaken` and `producedCounterCorners` (`module/rules/terrain.mjs`)
+and the service `module/services/debris-production.mjs`:
+
+- **Phase damage.** The encounter keeps each vehicle's damage points as the
+  phase began (`damageBaseline`, set when the encounter starts and at each
+  phase end). At the phase end, after pending hits and end-of-turn fire, the
+  vehicle is compared with that record.
+- **Placement.** A debris or obstacle terrain Region (a polygon) is created
+  touching the middle of the side hit, its long edge along that side. Its name
+  gives the vehicle, turn and phase. A vehicle whose counter is not on the
+  current scene is reported for the GM to place by hand, and so is a Region
+  that could not be created or read back. The phase still ends.
+- **Retries.** Each Region records the encounter, turn, phase and vehicle it
+  came from, so a phase end that is retried after a failed save reports it as
+  already placed instead of creating it again.
+- **Explosions.** The phase-end report tells the GM to drop the five debris
+  counters (the one-foot drop is done at the table, not simulated).
+
+Interpretations, flagged for Sacha on #13:
+- **What counts as damage.** Plastic and metal armor (sidecar armor included),
+  every item's DP except personal gear stowed in the vehicle, and tire DP. Only
+  losses count: a repair or a part added in the phase does not offset damage.
+  Occupant injuries are not vehicle damage.
+- **The point hit** is the side whose armor and tires lost the most in the
+  phase (top and underbody count as behind; a tire counts on its own side, or
+  at the front or back for a centre wheel). Component damage has no side. With
+  no armor or tire loss, or a tie, the counter goes behind the vehicle and the
+  report says the point is unclear so the GM can move it.
+- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
+  pick a random counter whose drawing may fill one or two squares; one size is
+  used. The obstacle counter's size is not given, so the same size is used.
+- **Explosion damage** also counts as phase damage, so an exploding car gets
+  its own counter at the point hit as well as the five scattered ones.
+
+Tests: `tests/debris-production.test.mjs`.
+
 ## Collision geometry and conforming movement helpers
 
 The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter

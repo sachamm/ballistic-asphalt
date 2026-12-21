@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic (2014) pp. 22-23 debris and obstacle production (#13): at the end
+// of a phase, a vehicle that took 10 or more points of damage gets a debris
+// Region beside the point hit; 20 or more points, a lost wheel or lost metal
+// armor give an obstacle Region instead. Recorded in docs/rules-sources.md.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
+import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const ID="ballistic-asphalt";
+const record=(overrides={})=>({armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{plastic:10,metal:0}])),sidecarArmor:{},components:{plant:10},tires:{0:{corner:"front-left",value:5,wheelLost:false}},...overrides});
+const sides=(changes)=>{const base=record().armor;return Object.fromEntries(Object.entries(base).map(([side,value])=>[side,{...value,...changes[side]}]));};
+// B faces south (rotation 180) with its counter centred at (0.25, 0.5) in, so
+// its front edge is at y = 1 in; A sits 4 in further south, facing B.
+async function duel({frontArmor=20}={}) {
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  b.system.armor.front={value:frontArmor,max:frontArmor,metal:0,metalMax:0};
+  const ta=token(a,0,400,0),tb=token(b,0,0,180),weapon=await gun(a);canvas.scene=scene;
+  await command("start");
+  const fire=async damage=>{await weapon.update({"system.damage":damage});return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"});};
+  return {a,b,weapon,fire,ta,tb};
+}
+const produced=()=>[...scene.regions].filter(region=>region.toObject().flags?.[ID]?.producedBy);
+const bounds=region=>{const points=region.toObject().shapes[0].points,xs=points.filter((_,i)=>i%2===0),ys=points.filter((_,i)=>i%2===1);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)].map(value=>Math.round(value*1000)/1000+0);};
+
+test("the rules: phase damage counts armor, metal, components and tires, and names the side that lost most",()=>{
+  const before=record(),after=record({armor:sides({front:{plastic:4},left:{plastic:9}}),components:{plant:7},tires:{0:{corner:"front-left",value:5,wheelLost:false}}});
+  assert.deepEqual(phaseDamageTaken(before,after),{phaseDamage:10,metalArmorLost:0,wholeWheelLost:false,hitLocation:"front",located:true});
+  const metal=phaseDamageTaken(record({armor:sides({rear:{metal:3}})}),record({armor:sides({rear:{metal:1}})}));
+  assert.deepEqual([metal.phaseDamage,metal.metalArmorLost,metal.hitLocation],[2,2,"rear"]);
+  // Top and underbody damage counts as behind; repairs never offset a loss.
+  const top=phaseDamageTaken(before,record({armor:sides({top:{plastic:0},front:{plastic:12}})}));
+  assert.deepEqual([top.phaseDamage,top.hitLocation],[10,"rear"]);
+  const wheel=phaseDamageTaken(before,record({tires:{0:{corner:"front-left",value:0,wheelLost:true}}}));
+  assert.deepEqual([wheel.phaseDamage,wheel.wholeWheelLost,wheel.hitLocation],[5,true,"left"]);
+  // Component damage alone, or a tie between sides, leaves the point unclear.
+  assert.deepEqual(phaseDamageTaken(before,record({components:{plant:0}})),{phaseDamage:10,metalArmorLost:0,wholeWheelLost:false,hitLocation:"rear",located:false});
+  assert.equal(phaseDamageTaken(before,record({armor:sides({front:{plastic:5},rear:{plastic:5}})})).located,false);
+  // A part added during the phase, or one removed, adds nothing.
+  assert.equal(phaseDamageTaken(before,record({components:{other:0}})).phaseDamage,0);
+  assert.throws(()=>phaseDamageTaken(null,after),/Earlier damage record/);
+});
+
+test("the rules: the counter touches the middle of the side hit, across the car at front and rear",()=>{
+  const round=points=>points.map(({x,y})=>[Math.round(x*1000)/1000,Math.round(y*1000)/1000]).sort();
+  const pose={x:1,y:1,rotation:0};
+  assert.deepEqual(round(producedCounterCorners(pose,"front")),[[0.75,0.25],[0.75,0.5],[1.25,0.25],[1.25,0.5]]);
+  assert.deepEqual(round(producedCounterCorners(pose,"rear")),[[0.75,1.5],[0.75,1.75],[1.25,1.5],[1.25,1.75]]);
+  assert.deepEqual(round(producedCounterCorners(pose,"right")),[[1.25,0.75],[1.25,1.25],[1.5,0.75],[1.5,1.25]]);
+  assert.deepEqual(round(producedCounterCorners({...pose,rotation:90},"left")),[[0.75,0.5],[0.75,0.75],[1.25,0.5],[1.25,0.75]]);
+  assert.throws(()=>producedCounterCorners(pose,"top"),/counter placement/);
+});
+
+test("12 points on the front in a phase leave a debris Region in front of the car at the phase end",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  assert.equal(produced().length,0,"nothing is produced before the phase ends");
+  const report=await command("next");
+  assert.equal(b.system.armor.front.value,8);
+  assert.match(report,/B produced debris \(12 damage this phase\), placed in front of it/);
+  const [region]=produced();
+  assert.deepEqual(region.toObject().flags[ID].terrain,{kind:"debris"});
+  assert.equal(region.name,"Debris from B (turn 1, phase 1)");
+  assert.deepEqual(bounds(region),[0,100,50,125],"1/2 in across the car, 1/4 in deep, touching its front edge");
+  // The next phase starts from the new damage, so nothing more is placed.
+  assert.doesNotMatch(await command("next"),/produced/);
+  assert.equal(produced().length,1);
+});
+
+test("9 points in a phase leave nothing, and damage does not carry over into the next phase",async()=>{
+  const {b,fire}=await duel();
+  await fire("3d6");
+  assert.doesNotMatch(await command("next"),/produced/);
+  // Another 3 points in the next phase make 12 in two phases, not in one.
+  await b.update({"system.armor.front.value":b.system.armor.front.value-3});
+  assert.doesNotMatch(await command("next"),/produced/);
+  assert.equal(produced().length,0);
+});
+
+test("21 points, or any lost metal armor, leave an obstacle instead",async()=>{
+  // Armor thick enough that all 21 points stay in the armor.
+  const {b,fire}=await duel({frontArmor:30});
+  await fire("7d6");
+  assert.match(await command("next"),/B produced an obstacle \(21 damage this phase\), placed in front of it/);
+  assert.deepEqual(produced().map(region=>({...region.toObject().flags[ID].terrain})),[{kind:"obstacle"}]);
+  assert.equal(carriedRegionLoss(produced()[0].toObject()),null,"a pedestrian can carry a produced obstacle");
+  // Metal added during a phase is no loss; losing 3 of it in the next phase is.
+  await b.update({"system.armor.front":{value:9,max:30,metal:5,metalMax:5}});
+  assert.doesNotMatch(await command("next"),/produced/);
+  await b.update({"system.armor.front.metal":2});
+  assert.match(await command("next"),/B produced an obstacle \(3 damage this phase, 3 metal armor lost\), placed in front of it/);
+  assert.equal(produced().length,2);
+});
+
+test("top damage goes behind the car, a lost wheel goes at its side, and an unclear point is said so",async()=>{
+  const {b}=await duel();
+  await b.update({"system.armor.top.value":8});
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed behind it\b(?! \()/);
+  assert.deepEqual(bounds(produced()[0]),[0,-25,50,0],"behind a south-facing car is north of it");
+  await b.update({"system.tires":[{label:"Tire 1",corner:"front-left",value:0,max:9,wheelLost:true,missing:true}]});
+  assert.match(await command("next"),/B produced an obstacle \(9 damage this phase, a wheel lost\), placed on the left of it/);
+  assert.deepEqual(bounds(produced()[1]),[50,25,75,75],"the car's left is east when it faces south");
+  await b.update({"system.armor.front.value":14,"system.armor.rear.value":14});
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed behind it \(the point hit is unclear, so the GM may move it\)/);
+});
+
+test("a retried phase end does not place the counter twice",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  assert.equal(saved.phase,1);
+  assert.equal(produced().length,1);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
+  assert.equal(produced().length,1);
+});
+
+test("a Region that is not read back is reported for the GM, and the phase still ends",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records,options)=>type==="Region"?[]:create(type,records,options);
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved; check the scene and place debris in front of it by hand if it is missing/);
+  assert.equal(saved.phase,2);
+});
+
+test("an encounter saved without damage records starts them at the next phase end",async()=>{
+  const {b,fire}=await duel({frontArmor:30});
+  delete saved.damageBaseline;
+  await fire("4d6");
+  assert.doesNotMatch(await command("next"),/produced/);
+  assert.equal(saved.damageBaseline[b.uuid].armor.front.plastic,18);
+  await b.update({"system.armor.front.value":6});
+  assert.match(await command("next"),/B produced debris/);
+});
+
+test("an exploding car tells the GM to drop five debris counters",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try{
+    const report=await command("next");
+    assert.match(report,/B exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region/);
+  }finally{globalThis.Roll=Fixed;}
+});
