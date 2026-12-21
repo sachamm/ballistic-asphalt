@@ -223,3 +223,10 @@ test("polygon size, omitted display settings, nested inherited names and exact o
   // An edge of exactly one scaled pixel passes wherever the shape sat.
   for(const x of [0,2])assert.doesNotThrow(()=>shapesCenteredAt([{type:"polygon",points:[x,0,x+3,0,x+3,30,x,30]}],{x:100.5,y:100.5},1/3));
 });
+
+test("a self-crossing outline is refused at admission, as it would be at put-down",()=>{
+  const crossed={type:"polygon",points:[0,0,40,40,0,40,30,0]};
+  assert.throws(()=>obstacleRegionData(obstacle({shapes:[crossed]})),/must not cross or touch themselves/);
+  assert.match(carriedRegionLoss(obstacle({shapes:[crossed]})),/obstacle data can't be carried \(Obstacle outlines must not cross/);
+  assert.throws(()=>shapesCenteredAt([crossed],{x:20,y:20}),/collapse/);
+});
