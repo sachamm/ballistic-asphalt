@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {movementInputView} from "../module/sheets/movement-inputs.mjs";
 import {attackNumberGroup,attackNumberKeys,personalInjuryKindView,PERSONAL_INJURY_KINDS} from "../module/sheets/attack-inputs.mjs";
 import {PERSONAL_INJURY_INPUT_CASES,PERSONAL_INJURY_KIND_READOUT_CASES,PERSONAL_INJURY_KIND_LABELS} from "./fixtures/personal-injury-inputs.mjs";
@@ -1185,6 +1186,19 @@ test("a character sheet names its selected or only counter, and none when severa
   assert.equal(choose(person([counter("linked"),copy("unlinked")])),"linked","an unlinked copy isn't this character");
   assert.equal(choose(person([counter("linked"),copy("unlinked",true)])),"linked","nor is a selected copy");
   assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
+});
+
+test("a character sheet offers obstacles around the counter its commands act through",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
+  const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
+  const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
+  // A selected unlinked copy is another actor: the linked counter is used, as by the command.
+  assert.equal(sheet(person([counter("linked"),copy("unlinked",true)]))._characterToken()?.uuid,"linked");
+  assert.equal(sheet(person([counter("a"),counter("b")]))._characterToken(),null);
+  const own={uuid:"own"};assert.equal(sheet(person([counter("a")],own))._characterToken(),own);
+  // The obstacle choices and corrections are built from that counter.
+  assert.match(readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),/const token=this\._characterToken\(\);return obstacleCarryContext\(\{[^}]*choices:token\?obstacleChoices\(token/);
 });
 
 test("a seated character's sheet names its vehicle's selected or only counter",()=>{

@@ -1231,6 +1231,13 @@ function recordSheet(Base) {
       if(this.document.token?.uuid)return this.document.token.uuid;
       return this._counterOf(this.document);
     }
+    // That counter's document, so what the sheet offers is worked out around
+    // the counter the command will act through.
+    _characterToken() {
+      const uuid=this._characterCounter();
+      if(!uuid)return null;
+      return this.document.token?.uuid===uuid?this.document.token:(this.document.getActiveTokens?.(false,true)??[]).find(token=>token.uuid===uuid)??null;
+    }
     // A seated character acts through its vehicle's counter, chosen by the
     // same rule. The vehicle is the one the services accept (an encounter
     // participant it crews or rides in an attached sidecar of); with no single
@@ -1431,7 +1438,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
-        ...(document.type==="driver"?(()=>{const tokens=document.getActiveTokens?.(false,true)??[],token=document.token??tokens.find(token=>token.object?.controlled)??tokens[0];return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?obstacleChoices(token,{gm:game.user.isGM}):null,...carriedStatus(document,{gm:game.user.isGM}),corrections:game.user.isGM?obstacleCorrections(document,token?.parent??canvas.scene):[],gm:game.user.isGM});})():{}),
+        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?obstacleChoices(token,{gm:game.user.isGM}):null,...carriedStatus(document,{gm:game.user.isGM}),corrections:game.user.isGM?obstacleCorrections(document,token?.parent??canvas.scene):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
