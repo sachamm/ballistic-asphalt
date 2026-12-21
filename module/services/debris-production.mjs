@@ -71,7 +71,11 @@ async function produceDebrisDetailed(state,{counter,tokenPose,participants,scene
     const now=vehicleDamageRecord(actor);
     next[actor.uuid]={...now,sceneId:found.token?.parent?.id??null};
     if(!before)continue;
-    const taken=phaseDamageTaken(before,now),result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
+    // A phase-start record that cannot be read is reported, not allowed to
+    // stop every later phase end; the fresh record above replaces it.
+    let taken;
+    try{taken=phaseDamageTaken(before,now);}catch(error){summaries.push(`${actor.name}'s damage record from the phase start could not be read (${readFailure(error)}); check by hand whether it produced debris or an obstacle this phase`);continue;}
+    const result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
     if(!result.kind){if(placed)summaries.push(placed.others?`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, but its damage this phase (${taken.phaseDamage}) no longer produces one; remove them all by hand`:staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
     if(placed?.others)summaries.push(`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, which should have one; keep one and remove the others by hand`);
     const outcome=await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose});

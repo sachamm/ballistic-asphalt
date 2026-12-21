@@ -1007,6 +1007,32 @@ test("a read-back point that is not a number does not pass as 0",async()=>{
   assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
 });
 
+test("an explosion whose wreck update is refused without an error stops the phase end for the GM",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,update=b.update;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  b.update=async function(data){if(data["system.destroyed"]===true)return this;return update.call(this,data);};
+  try{await assert.rejects(command("next"),/B exploded, but the update destroying it was not saved/);}
+  finally{b.update=update;globalThis.Roll=Fixed;}
+  assert.equal(saved.phase,5);
+  assert.equal(saved.exploded?.[b.uuid],undefined);
+  await assert.rejects(command("next"),/did not confirm them/);
+});
+
+test("a phase-start record that cannot be read is reported and does not stop the phase end",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  await game.settings.set(ID,"encounter",{...saved,damageBaseline:{...saved.damageBaseline,[b.uuid]:{armor:"broken"}}});
+  const report=await command("next");
+  assert.match(report,/B's damage record from the phase start could not be read/);
+  assert.equal(saved.phase,2);
+  assert.ok(saved.damageBaseline[b.uuid].armor.front,"replaced by a fresh record");
+});
+
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;

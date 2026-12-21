@@ -1229,7 +1229,10 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    if(newExplosion&&actor.system.destroyed===true&&actor.system.turnState?.explosion===stamp)await confirmExplosion();
+    // An explosion whose wreck update did not land (refused without an error)
+    // stops here; the begun mark leaves the GM to recover it.
+    if(newExplosion&&(actor.system.destroyed!==true||actor.system.turnState?.explosion!==stamp))throw new Error(`${actor.name} exploded, but the update destroying it was not saved, so the phase was not advanced. Check the vehicle, then confirm the phase end applied or discard and re-run it.`);
+    if(newExplosion)await confirmExplosion();
     summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
