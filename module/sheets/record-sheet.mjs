@@ -11,6 +11,7 @@ import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
+import {crewMechanismHelp} from "./crew-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -1041,6 +1042,7 @@ function recordSheet(Base) {
         weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
+        crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         equipment: document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];

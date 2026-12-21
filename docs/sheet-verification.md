@@ -750,6 +750,45 @@ cap. No live Foundry render, real browser zoom, screen-reader announcement or
 human/AT check was done. Other sheet commands, such as movement, hazards,
 personal combat and linked groups, do not yet explain refusals in advance.
 
+## Crew mechanism command explanations
+
+A #36 slice explains why a crew-operated mechanism command would be refused.
+Raising or concealing a concealed turret, and raising or retracting a
+retractable wheelguard pair, each use a crew member's firing action. During an
+encounter that includes the vehicle, the record sheet shows a sentence before
+these buttons when a vehicle- or mechanism-level rule blocks one. The sentence
+gives the service's own refusal and, where one exists, what would make the
+command legal. The button's `aria-describedby` points at it. Ready buttons get
+no extra text.
+
+- Raise turret / Conceal turret: destroyed vehicle, a disabled turret, a
+  turret already moving, and the turret already in the chosen position.
+- Raise wheelguards / Retract wheelguards: destroyed vehicle, a pair that no
+  longer forms a valid axle pair (`wheelguardPair`), disabled actuators, a
+  destroyed wheelguard, a pair already moving, and both guards already in the
+  chosen position.
+
+`module/rules/crew-readiness.mjs` runs the same checks as the turret and
+wheelguard services, in the same order, and calls the same `wheelguardPair`
+rule. Nothing is gated client-side and the services are unchanged; they check
+everything again when a command is sent. The crew member chosen in the Firer
+list is not predicted: being absent, unable to act, on foot, in another
+vehicle, busy, a passenger or having already acted this turn is still reported
+only after sending, and those refusals come before the mechanism's own.
+Unreadable records produce no sentence and are left to the service. A
+mechanism that is already moving hides its buttons, so that refusal is covered
+for parity but not shown. Crew
+assignment, seat and aiming-aid controls are offered only between encounters,
+so they have no encounter explanation.
+
+`tests/crew-readiness.test.mjs` runs the real `deployTurret` and
+`deployGuardPair` commands through the gameplay fixture for each explained
+state. It asserts that the refusal message equals the explanation's reason and
+that the crew action is not spent. It also checks remedies, check order, stable
+sheet-unique description ids, template wiring and escaping, and that the
+services still raise each explained refusal. No live Foundry render,
+screen-reader announcement or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

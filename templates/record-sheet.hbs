@@ -159,7 +159,7 @@
     {{#if weaponDeclaration.length}}<section class="ba-panel"><h2>Declared weapon ports</h2><p>What other players are told about this vehicle's weapons: each port's class and location, not the exact weapon. Weapons in a concealed turret aren't listed.</p><ul class="ba-list">{{#each weaponDeclaration}}<li>{{text}}</li>{{/each}}</ul></section>{{/if}}
     {{#if popupTurrets.length}}<section class="ba-panel"><h2>Concealed turrets</h2><ul class="ba-list">{{#each popupTurrets}}<li><strong>{{name}}</strong><span>{{#if raised}}Raised{{else}}Concealed{{/if}}{{#if pending}} · Moving; completes one turn after its firing action{{/if}}</span>
       {{#unless ../encounterActive}}<label><input type="checkbox" data-turret-initial data-input="turretInitial_{{id}}" {{#if raised}}checked{{/if}}> Initially raised</label><button type="button" data-action="configureTurret" data-item-id="{{id}}">Save initial turret position</button>
-      {{else}}{{#unless pending}}<button type="button" data-action="deployTurret" data-raised="true" data-item-id="{{id}}">Raise turret</button><button type="button" data-action="deployTurret" data-raised="false" data-item-id="{{id}}">Conceal turret</button>{{/unless}}{{/unless}}
+      {{else}}{{#unless pending}}{{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.raiseUnavailable}}<p id="{{help.raiseHelpId}}" class="ba-action-unavailable" data-turret-raise-unavailable>Raise turret unavailable now: {{help.raiseUnavailable}}</p>{{/if}}{{#if help.concealUnavailable}}<p id="{{help.concealHelpId}}" class="ba-action-unavailable" data-turret-conceal-unavailable>Conceal turret unavailable now: {{help.concealUnavailable}}</p>{{/if}}{{/with}}<button type="button" data-action="deployTurret" data-raised="true" data-item-id="{{id}}"{{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.raiseUnavailable}} aria-describedby="{{help.raiseHelpId}}"{{/if}}{{/with}}>Raise turret</button><button type="button" data-action="deployTurret" data-raised="false" data-item-id="{{id}}"{{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.concealUnavailable}} aria-describedby="{{help.concealHelpId}}"{{/if}}{{/with}}>Conceal turret</button>{{/unless}}{{/unless}}
     </li>{{/each}}</ul></section>{{/if}}
     {{#if guardActuators.length}}<section class="ba-panel"><h2>Retractable wheelguard pairs</h2><ul class="ba-list">
       {{#each guardActuators}}<li><strong>{{name}}</strong>
@@ -169,8 +169,9 @@
           <label><input type="checkbox" data-guard-initial data-input="guardInitial_{{id}}" {{#if raised}}checked{{/if}}> Initially raised</label>
           <button type="button" data-action="configureGuardPair" data-item-id="{{id}}">Save retractable pair</button>
         {{else}}{{#if ../active}}{{#if configured}}{{#unless pending}}
-          <button type="button" data-action="deployGuardPair" data-raised="true" data-item-id="{{id}}">Raise wheelguards</button>
-          <button type="button" data-action="deployGuardPair" data-raised="false" data-item-id="{{id}}">Retract wheelguards</button>
+          {{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.raiseUnavailable}}<p id="{{help.raiseHelpId}}" class="ba-action-unavailable" data-guard-raise-unavailable>Raise wheelguards unavailable now: {{help.raiseUnavailable}}</p>{{/if}}{{#if help.retractUnavailable}}<p id="{{help.retractHelpId}}" class="ba-action-unavailable" data-guard-retract-unavailable>Retract wheelguards unavailable now: {{help.retractUnavailable}}</p>{{/if}}{{/with}}
+          <button type="button" data-action="deployGuardPair" data-raised="true" data-item-id="{{id}}"{{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.raiseUnavailable}} aria-describedby="{{help.raiseHelpId}}"{{/if}}{{/with}}>Raise wheelguards</button>
+          <button type="button" data-action="deployGuardPair" data-raised="false" data-item-id="{{id}}"{{#with (lookup ../crewMechanismHelp id) as |help|}}{{#if help.retractUnavailable}} aria-describedby="{{help.retractHelpId}}"{{/if}}{{/with}}>Retract wheelguards</button>
         {{/unless}}{{/if}}{{/if}}{{/unless}}
       </li>{{/each}}
     </ul></section>{{/if}}
