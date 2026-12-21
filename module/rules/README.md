@@ -5,6 +5,7 @@ persistence remain in module/services and module/sheets.
 
 - movement.mjs: phase schedules, speed changes, braking and maneuver budgets.
 - movement-readiness.mjs: read-side reasons and remedies for refused vehicle speed, movement, maneuver and hazard commands.
+- utility-readiness.mjs: read-side reasons and remedies for refused Select feed, portable extinguisher and ignition commands.
 - geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
 - handling.mjs: reflexes, control, recovery and crash effects.
 - maneuver-readiness.mjs: read-side reasons and remedies for refused Continue special maneuver, crash movement and Waive remaining movement commands.

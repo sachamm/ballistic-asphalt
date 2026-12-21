@@ -15,6 +15,7 @@ import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
 import {crewMechanismHelp} from "./crew-availability.mjs";
+import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
@@ -328,6 +329,8 @@ function recordSheet(Base) {
       this._actionFeedbackHooks=undefined;
       for(const [event,id]of this._movementAvailabilityHooks??[])Hooks.off(event,id);
       this._movementAvailabilityHooks=undefined;
+      for(const [event,id]of this._utilityHelpHooks??[])Hooks.off(event,id);
+      this._utilityHelpHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
@@ -879,6 +882,42 @@ function recordSheet(Base) {
       };
       this._movementAvailabilityHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
     }
+    // A character sheet's ignition explanations describe the vehicle the
+    // character occupies; ignition commands update only that vehicle, so
+    // re-render when one of its updates changes them.
+    _utilityHelpView(state=encounter(),inspector=true) {
+      const document=this.document;
+      const view=document?.documentName==="Actor"?utilityCommandHelp({sheetId:this.id,document,state,actors:game.actors?.contents??[...(game.actors??[])],user:game.user,inspector}):utilityCommandHelp({});
+      if(document?.type==="driver") {
+        this._utilityHelpSignature=JSON.stringify(view.ignition);
+        this._utilityVehicleId=state?.active?occupiedVehicleId({person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):"";
+        // Every vehicle that seated this character at the last check: removing
+        // the character from one of several can make another the occupied one.
+        this._utilityCandidateIds=new Set((game.actors?.contents??[...(game.actors??[])]).filter(actor=>this._namesCharacter(actor)).map(actor=>actor.id));
+      }
+      return view;
+    }
+    _namesCharacter(actor) {
+      if(actor?.type!=="vehicle")return false;
+      try{const person=this.document.id;return Boolean(actor.system?.crew?.some?.(member=>member?.actorId===person)||actor.system?.sidecar?.passengerId===person);}
+      catch{return false;}
+    }
+    _bindUtilityHelp() {
+      if(this._utilityHelpHooks||this.document?.documentName!=="Actor"||this.document.type!=="driver")return;
+      // The occupied vehicle, or one that might become it by seating this character.
+      const relevant=actor=>actor?.type==="vehicle"&&(actor.id===this._utilityVehicleId||this._utilityCandidateIds?.has(actor.id)||this._namesCharacter(actor));
+      const refresh=actor=>{
+        if(this._closing||!this.rendered||!relevant(actor)||this._utilityHelpQueued)return;
+        this._utilityHelpQueued=true;
+        queueMicrotask(()=>{
+          this._utilityHelpQueued=false;if(this._closing||!this.rendered)return;
+          const before=this._utilityHelpSignature;
+          if(JSON.stringify(this._utilityHelpView().ignition)!==before)this.render();
+        });
+      };
+      const itemRefresh=item=>refresh(item?.parent);
+      this._utilityHelpHooks=[["updateActor",Hooks.on("updateActor",refresh)],...["createItem","updateItem","deleteItem"].map(event=>[event,Hooks.on(event,itemRefresh)])];
+    }
     _bindActionFeedback() {
       if(!this.element?.querySelector("[data-action-status]"))return;
       this._refreshActionFeedback();
@@ -915,6 +954,7 @@ function recordSheet(Base) {
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindUtilityHelp();
       this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
       this._bindReloadInputs({signal:early.signal});
@@ -932,6 +972,7 @@ function recordSheet(Base) {
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindUtilityHelp();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindReloadInputs(listenerOptions);
@@ -1130,6 +1171,7 @@ function recordSheet(Base) {
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},
+        utilityCommandHelp:this._utilityHelpView(state,inspector),
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.
         equipment: concealEquipmentRows(document.items?.contents.map(item => {
