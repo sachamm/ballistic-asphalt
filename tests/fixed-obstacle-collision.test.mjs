@@ -7,7 +7,7 @@ import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -258,7 +258,7 @@ test("an exterior-excess decision preserves the rolled impact and writes nothing
   const before=JSON.stringify([car.system,tree.source]);let writes=0;
   for(const record of new Set(documents.values()))if(record.update)record.update=async()=>{writes++;throw new Error("Unexpected write");};
   tree.update=async()=>{writes++;throw new Error("Unexpected Region write");};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code==="collision-exterior-excess"&&error.details.impact.region===`Scene.scene.Region.${tree.id}`&&error.details.impact.total===3&&/planned damage \d+ to the vehicle and \d+ to Tree\. No collision effects were applied/.test(error.message));
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code==="collision-exterior-excess"&&error.details.impact.region===`Scene.scene.Region.${tree.id}`&&error.details.impact.total===3&&error.details.impact.finalSpeed===0&&error.details.impact.destroyed===false&&error.details.impact.remainingDp<40&&error.details.impact.hazard===2&&/planned damage \d+ to the vehicle and \d+ to Tree \(\d+ DP left\), final speed 0 mph, control hazard D2\. No collision effects were applied/.test(error.message));
   assert.equal(writes,0);assert.equal(JSON.stringify([car.system,tree.source]),before);assert.equal(saved.collisionContacts,undefined);
 });
 
@@ -681,4 +681,24 @@ test("an admission save that persists and then rejects explains the saved record
   try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/^Error: Socket timeout\. No collision effects were applied, and its record reads as interrupted, so repeating the command is refused\.$/);}
   finally{game.settings.set=set;}
   assert.equal(car.system.speed,40);
+});
+
+test("road modifiers for the control roll come from the selected counter, not the vehicle's first one",async()=>{
+  const {car,counter,collide}=await setup({dp:40});
+  // A second linked counter, listed first, sits in oil far from the obstacle.
+  const other=token(car,1500,1500,0);
+  car.getActiveTokens=()=>[other,counter];
+  roadDrawing({x:1450,y:1450,rotation:0,shape:{width:150,height:200},flags:{"ballistic-asphalt":{hazard:{kind:"oil"}}}});
+  car.system.handling=3;
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.equal(car.system.handling,3-4,"D4 from the stop, with no oil from the unrelated counter");
+});
+
+test("a control write that drops its crash record leaves the collision interrupted",async()=>{
+  const {car,collide}=await setup({dp:40});
+  car.system.handling=-6;// the control roll is lost and writes a crash record
+  const update=car.update.bind(car);
+  car.update=async(data,options)=>{if("system.turnState.crash" in data){const {"system.turnState.crash":_,...rest}=data;return update(rest,options);}return update(data,options);};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while the control roll did not save/);
+  assert.equal(car.system.turnState.crash,undefined);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });

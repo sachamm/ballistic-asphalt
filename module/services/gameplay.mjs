@@ -610,10 +610,12 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
   if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
 }
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null}={}) {
+// `token` names the counter the control check is made for; without it the
+// actor's first active counter is used.
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null}={}) {
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
-  const token=actor.getActiveTokens(false,true)[0];
+  const token=counter??actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
     const geometry=tokenPose(token);
     // `at` reads oil where the event happened; otherwise the saved token pose.
@@ -1965,8 +1967,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
   catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage};
-      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      // Everything the GM needs to finish by hand without rolling again.
+      const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
+      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
+      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${result.destroyed?"destroyed":`${result.remainingDp} DP left`}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
@@ -1987,13 +1991,19 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     return out;
   };
   // [path, value] for every field a write names; value is undefined for a deletion.
+  // A ForcedReplacement (the crash record, for example) names its whole
+  // payload; it is unwrapped so the saved value can be checked against it.
+  const Replacement=foundry.data?.operators?.ForcedReplacement;
+  const replaced=value=>Boolean(Replacement)&&value instanceof Replacement;
+  const unwrap=value=>typeof Replacement.get==="function"?Replacement.get(value):value.value;
   const namedFields=(data,prefix="")=>Object.entries(data??{}).flatMap(([key,value])=>{
     const removed=/(^|\.)-=/.test(key),name=`${prefix}${key.replace(/(^|\.)-=/g,"$1")}`;
+    if(!removed&&replaced(value)){const payload=unwrap(value);return [[name,payload===undefined?undefined:JSON.parse(JSON.stringify(payload)),"replace"]];}
     return isPlain(value)&&!removed?[[name,undefined,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:Array.isArray(value)?JSON.parse(JSON.stringify(value)):value]];
   });
   const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
   const covered=(path,fields)=>fields.some(([name,,kind])=>kind!=="branch"&&(path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`)));
-  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(value!==null&&typeof value==="object"&&!Array.isArray(value))||canonical(readPath(source,name))===canonical(value));
+  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(kind!=="replace"&&value!==null&&typeof value==="object"&&!Array.isArray(value))||canonical(readPath(source,name))===canonical(value));
   const guardWrites=async(step,owns,write)=>{
     const changed=()=>new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
     const start=expected;let last=fingerprint(),wrote=false;
@@ -2078,7 +2088,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     // writes is held to the fields it names.
     await commit("vehicle damage was applied",["vehicle","handling"],vehicle=>damageVehicle(vehicle,hit,state,{...prepared,actor:vehicle}));
     // The control roll is made at the original speed (p. 20); the guard keeps it.
-    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,shape.pose.rotation));
+    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,shape.pose.rotation,{token:source}));
     // A sideswipe keeps its speed and writes nothing.
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
