@@ -1072,7 +1072,7 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
   const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
   const counter={parent:{regions:{contents:[region]}},toObject:()=>({elevation:0})};
   sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
-  let chosen;sheet._tokenUuid=()=>chosen;
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map([["obstacleRegion","r1"]]);
   sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
   sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
   const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
@@ -1084,17 +1084,21 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     assert.equal(button.disabled,false);assert.equal(obstacle.disabled,false);
     assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["","Choose an obstacle"],["r1","Tree (20 DP)"]]);
     assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
-    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
     // A chosen obstacle that disappears is not replaced by another one.
-    obstacle.value="r1";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene.","choosing an obstacle updates the status");
+    obstacle.value="r1";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
     const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
     counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
     assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
-    assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene. Choose a fixed-obstacle Region on this counter's scene and level.");
-    obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene.","the lost-selection warning clears");
-    // An emptied list resets the warning before a new obstacle appears.
+    assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
+    obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
+    // An emptied list resets the warning before a new obstacle appears, and
+    // focus on the now-disabled select moves to the explaining status.
+    status.focus=function(){dom.activeElement=this;};dom.activeElement=obstacle;
     counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();assert.equal(button.disabled,true);
+    assert.equal(dom.activeElement,status);assert.equal(status.textContent,NO_FIXED_OBSTACLE);
+    assert.equal(sheet._controlValues.get("obstacleRegion"),"","the cached choice is cleared");
     counter.parent.regions.contents.push({...region,id:"r3"});sheet._refreshFixedObstacles();
-    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene. Choose a fixed-obstacle Region on this counter's scene and level.");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
   } finally {foundry.utils.fromUuidSync=previous;}
 });

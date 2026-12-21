@@ -813,6 +813,8 @@ function recordSheet(Base) {
           select._baObstacleSignature=signature;
           const kept=view.options.some(row=>row.value===previous);
           select.value=kept?previous:"";
+          // Keep the cached control value in step so a later render cannot restore it.
+          if(!kept&&this._controlValues)this._controlValues.set("obstacleRegion","");
           if(previous&&!kept&&view.available)select._baObstacleLost=true;
         }
         if(select.value||!view.available)select._baObstacleLost=false;
@@ -821,6 +823,10 @@ function recordSheet(Base) {
       }
       if(button)button.disabled=!view.available;
       const status=group.querySelector("[data-obstacle-status]");if(status&&status.textContent!==view.status)status.textContent=view.status;
+      // As for the source select: focus on a control that just became disabled
+      // moves to the status that explains why.
+      const active=group.ownerDocument?.activeElement;
+      if(!view.available&&status&&(active===select||active===button)){status.tabIndex=-1;status.focus?.();}
       const help=group.querySelector("[data-obstacle-help]");
       if(help&&help._baObstacleNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baObstacleNotes=JSON.stringify(view.notes);}
     }

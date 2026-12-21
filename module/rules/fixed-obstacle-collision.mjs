@@ -17,7 +17,7 @@ export const TOUCH_TOLERANCE = 1e-6;
 
 // Shared refusal texts: the record sheet explains its disabled control with
 // exactly the message the command would give.
-export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene. Tag a Region as a fixed obstacle with its DP first.";
+export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene and level. Tag a Region as a fixed obstacle with its DP first.";
 export const OBSTACLE_DM_REQUIRED = "A head-on collision with a fixed obstacle needs the obstacle's damage modifier (DM). The rules give no DM for fixed objects, so the GM enters it; it sets the vehicle's Temporary Speed if the obstacle is destroyed.";
 export const SIDESWIPE_SIDE_REQUIRED = "Select the side (left or right) that scrapes the obstacle.";
 export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's scene and level.";
@@ -32,7 +32,7 @@ export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another veh
 export function fixedObstacleChoices(sources) {
   const options = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "fixedObstacle")
     .map(source => ({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` }));
-  return { options, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene.` : NO_FIXED_OBSTACLE };
+  return { options, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene and level.` : NO_FIXED_OBSTACLE };
 }
 
 /** Parse a printed DM label ("1/3", "2/3", "1"–"20") or the matching number. */
