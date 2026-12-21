@@ -44,7 +44,7 @@ import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting,pedestrianTarget} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {boardingAction,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -80,7 +80,7 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
@@ -1772,7 +1772,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
   const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
-  const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
