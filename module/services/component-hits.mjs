@@ -180,7 +180,8 @@ export async function markWritten(state,actor,key,part) {
 // hits up to the queue head (legacyHitsBefore). True when newly set, for the
 // caller to save in one write before any hit.
 export function legacyHitCutoff(state) {
-  if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
+  // A malformed counter saves no cutoff; it is taken once the counter is repaired.
+  if(state.hitRecords===true||state.legacyHitsBefore!==undefined||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
   // The earlier version stopped at the first failing hit, so only the queue
   // head can have been interrupted.
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
@@ -215,7 +216,7 @@ export const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // A steps record must name this actor, hit and part, and list each step's
 // start before its done, each once.
 const STEP=/^(start|done):.+$/;
-const stepsOf=(state,actor,key)=>{
+export const stepsOf=(state,actor,key)=>{
   const raw=records(state,actor)[recordId(actor,key,"steps")];
   if(raw===undefined)return [];
   const steps=raw?.steps;

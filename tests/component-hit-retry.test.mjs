@@ -934,3 +934,48 @@ test("a hook that edits the control update in place cannot make it read back as 
   assert.equal(b.system.handling,3);
   await command("next");assert.equal(b.system.handling,2);assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
+
+test("a steps record without this hit's armor record is malformed, so applied damage is never computed again",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));const key=`${saved.id}:0`,armor=structuredClone(b.system.armor);
+  for(const steps of [["start:injuries"],["start:hazard","done:hazard"]]) {
+    seedRaw(b,key,"steps",{actor:b.uuid,key,part:"steps",steps});
+    await malformedNext();assert.deepEqual(b.system.armor,armor);assert.equal(saved.pending.length,1);
+  }
+});
+
+test("a door that closes while a keyed hit's plan saves withdraws the plan; the retry reads the closed door",async()=>{
+  const {b}=await setup();b.system.doors={front:true};queue(frontHit(b,6));
+  afterSave(value=>entries(value).some(entry=>entry?.status==="planned"),()=>{b.system.doors.front=false;});
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  assert.equal(b.system.armor.front.value,20);assert.deepEqual(openRecords(b),[]);
+  await command("next");assert.equal(b.system.armor.front.value,14);assert.equal(saved.pending.length,0);
+});
+
+// A hook that edits the outgoing fire effect in place.
+function editFireInPlace(actor) {
+  const original=actor.update.bind(actor);let armed=true;
+  actor.update=async update=>{const effects=update["system.turnState.fireEffects"];if(armed&&effects){armed=false;effects.at(-1).modifier=5;}return original(update);};
+}
+for(const retry of [false,true])test(`a fire effect a hook edits in place on the ${retry?"retry's":"first"} write does not change what is expected`,async()=>{
+  const {b}=await setup({turret:true});queue(fireHit(b));
+  if(retry){dropField(b,"system.turnState.fireEffects");await assert.rejects(command("next"));assert.deepEqual(fireOf(b,`${saved.id}:0`),[]);}
+  editFireInPlace(b);
+  await assert.rejects(command("next"),/the fire effect saved for this hit differs from the one recorded \(modifier 1,/);
+  assert.equal(markerOf(b,"armor").fire.modifier,1);assert.equal(saved.pending.length,1);
+});
+
+for(const [label,change] of [["a total other than the queued hit's",{amount:99,absorbed:20,remaining:79}],["absorbed and penetrated not adding up to its total",{amount:3,absorbed:3,remaining:2}]])test(`an armor record with ${label} is malformed`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,3));const health=p.system.health.value;
+  seed(b,`${saved.id}:0`,"armor",{side:"front",...change,from:{plastic:20,metal:0},to:{plastic:0,metal:0},items:[],fire:null,far:null,crew:[{id:p.id,received:2,kit:null,vest:null}]});
+  await malformedNext();
+  assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,health);
+});
+
+test("an upgrade with a malformed hit count saves no cutoff until the count is repaired, so the head still waits",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;saved.resolvedHits=-1;
+  await migrateLegacyHitCutoff();assert.equal(saved.legacyHitsBefore,undefined);
+  await assert.rejects(command("next"),/pending-hit progress record is malformed/);assert.equal(saved.legacyHitsBefore,undefined);
+  saved.resolvedHits=0;
+  await assert.rejects(command("next"),/was queued before an upgrade and may be partly applied/);
+  assert.equal(saved.legacyHitsBefore,1);assert.equal(b.system.armor.top.value,20);
+});

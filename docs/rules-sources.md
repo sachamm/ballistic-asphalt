@@ -1822,8 +1822,9 @@ confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It records
 every field the write sets, before and after (armor, fire effect, and each
 struck weapon's DP and rockets), and each crew injury with its interception
-dice. An injury larger than what penetrated, or a face other than the hit's
-(or, for the far face, its opposite), is malformed. The fire effect carries the
+dice. A total other than the queued hit's, absorbed and penetrated damage
+that do not add up to it, an injury larger than what penetrated, or a face
+other than the hit's (or, for the far face, its opposite), is malformed. The fire effect carries the
 hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
 expiry stops the hit for GM review. The vehicle is read before any roll (such
@@ -1835,10 +1836,12 @@ to the same component is kept. A planned record follows the same rule as a
 marker: applied, missing (written from the record, never recomputed), or
 stopped for GM review. A hit that changes nothing, such as a turret hit on bare
 armor, is confirmed by its record. While one hit's write on an actor is
-unconfirmed, a new hit on it waits. If another write changes a plan's "before"
-values (armor, fire effects, items with their mounts (recorded for every
-weapon) and rocket pods) while the plan saves, the plan is withdrawn and the
-retry recomputes the hit. An item write is marked issued before it is sent: an
+unconfirmed, a new hit on it waits. If another write changes the vehicle
+(armor, fire effects, items, doors or crew) while the plan saves, the plan is
+withdrawn and the retry recomputes the hit. Steps saved without the hit's
+armor record are malformed, so damage that may be applied is never computed
+again. The written fire effect is a copy, so a hook that edits it cannot change
+the record. An item write is marked issued before it is sent: an
 item already at this hit's result before then was set by another write, and
 the GM reconciles it. Items are checked again after that mark saves and after
 each armor write (a turret weapon must still be one, with the same rocket
@@ -1862,7 +1865,8 @@ ending reports them, and they carry into the next encounter.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
-the earlier version could have left interrupted. That version kept turret
+the earlier version could have left interrupted (taken only once the
+hit count is well formed). That version kept turret
 progress in owner-editable flags, which are no longer read for turret or armor
 hits, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
