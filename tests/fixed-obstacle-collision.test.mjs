@@ -591,7 +591,17 @@ test("a completion save that does not persist says the collision was fully appli
 test("the obstacle's DP before the collision is named for recovery when another user's edit lands inside the Region save",async()=>{
   const {tree,collide}=await setup({dp:40});registerGameplay();
   const update=tree.update;tree.update=async data=>{tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};hooks.updateRegion(tree,{},{}, "other-user");return update(data);};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/to the obstacle, which had 40 DP, 34 DP left/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/to the obstacle, which had 40 DP, 34 DP left.* Another user edited Tree during the collision, leaving it as a fixed obstacle with 7 DP; the collision's own save may have written over that edit, so reconcile it\.$/);
+});
+
+test("an exterior-excess refusal whose obstacle changed during the rolls offers no stale numbers",async()=>{
+  const {car,tree,collide}=await setup({speed:20,dp:40});
+  await gun(car);await gun(car);car.items.filter(item=>item.type==="weapon")[0].system.durability.value=1;car.system.armor.front.value=0;
+  const Previous=globalThis.Roll;let changed=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(!changed){changed=true;tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:1};}return this;}};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code===undefined&&/changed while the collision was being resolved\. No collision effects were applied; resolve the collision again\./.test(error.message));}
+  finally{globalThis.Roll=Previous;}
+  assert.ok(changed);assert.equal(saved.collisionContacts,undefined);
 });
 
 test("an encounter changed between validation and the baseline is refused before any effect",async()=>{

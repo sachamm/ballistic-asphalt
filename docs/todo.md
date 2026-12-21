@@ -234,7 +234,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
   - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
     collision's own writes is detected afterwards and interrupts the collision,
-    but is not prevented (Foundry has no conditional update). Its encounter
+    but is not prevented (Foundry has no conditional update); for the obstacle,
+    the report names the terrain the outside edit left so the GM can restore it. Its encounter
     writes go through the encounter store, so a stale save on the active GM
     cannot erase its contact record; writes from a second GM client remain the
     store's documented limit. Option tagging through embedded, flag and setting

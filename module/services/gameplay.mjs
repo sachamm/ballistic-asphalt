@@ -231,7 +231,12 @@ export async function requestAction(action, actorUuid, payload = {}) {
 // told apart from that write. A watch ends with its collision.
 const editWatches=new Set(),ENCOUNTER_WATCH="Setting.encounter";
 function noteOutsideEdit(document,options) {
-  for(const watch of editWatches)if(options?.[ID]?.collision!==watch.id)for(const target of [document,document?.parent])if(target?.uuid&&watch.counts.has(target.uuid))watch.counts.set(target.uuid,watch.counts.get(target.uuid)+1);
+  for(const watch of editWatches)if(options?.[ID]?.collision!==watch.id)for(const target of [document,document?.parent])if(target?.uuid&&watch.counts.has(target.uuid)){
+    watch.counts.set(target.uuid,watch.counts.get(target.uuid)+1);
+    // An outside edit to the obstacle may be written over by the collision's
+    // own Region save; its terrain is kept so the GM can restore it.
+    if(target===document&&target.uuid===watch.region){try{watch.regionSeen=JSON.parse(JSON.stringify(target.toObject?.(true)?.flags?.[ID]?.terrain??null));}catch{watch.regionSeen=undefined;}}
+  }
 }
 // A view of a document whose writes carry the operation id. Methods run on the
 // document itself, except unsetFlag, which must reach update through the view.
@@ -1965,6 +1970,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // Same availability text as the sheet when only unusable obstacles exist.
   if(!obstacle)throw new Error(choices.available?CHOOSE_OBSTACLE:choices.status);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
+  watch.region=document?.uuid;
   const shape=tokenPose(source);
   if(!counterTouchesPolygon(shape,obstacle.points))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
   // Classic p. 20: sliding along an object is not a new collision.
@@ -2029,6 +2035,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
   catch(error) {
     if(error.code==="collision-exterior-excess") {
+      // Numbers from inputs that changed during the rolls are not offered for adjudication.
+      if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved. No collision effects were applied; resolve the collision again.`);
       // Everything the GM needs to finish by hand without rolling again.
       const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
       error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
@@ -2043,6 +2051,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const conflictKept=conflict.replace(/, or resolve the collision again\.$/,".");
   if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(conflict);
   let expected=baseline,completed="none";
+  const terrainLabel=terrain=>terrain?.kind==="fixedObstacle"?`a fixed obstacle with ${terrain.dp} DP`:terrain?`terrain ${JSON.stringify(terrain)}`:"no terrain tag";
+  const outsideRegionEdit=()=>watch.regionSeen===undefined?"":` Another user edited ${obstacle.name} during the collision, leaving it as ${terrainLabel(watch.regionSeen)}; the collision's own save may have written over that edit, so reconcile it.`;
   // The collision's own vehicle writes go through a guarded view of the actor;
   // other code keeps the plain actor. Before each write nothing may have
   // changed since the last one; after it, the write may have changed only the
@@ -2170,7 +2180,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.`;
+    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
     throw error;
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
