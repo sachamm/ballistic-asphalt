@@ -15,8 +15,8 @@ function visit(field,path,context) {
   if(field instanceof foundry.data.fields.SchemaField)for(const [key,child]of Object.entries(field.fields))visit(child,path?`${path}.${key}`:key,context);
   else if(field instanceof foundry.data.fields.ArrayField)visit(field.element,`${path}[]`,context);
   else {
-    if(!["NumberField","StringField","BooleanField","ObjectField","AnyField","RawRulesField"].includes(kind))throw new Error(`Classify new field type ${kind} at ${path} before claiming inventory coverage.`);
-    const rawValue=["AnyField","RawRulesField"].includes(kind);
+    if(!["NumberField","StringField","BooleanField","ObjectField","AnyField","RawRulesField","RawLedgerField"].includes(kind))throw new Error(`Classify new field type ${kind} at ${path} before claiming inventory coverage.`);
+    const rawValue=["AnyField","RawRulesField","RawLedgerField"].includes(kind);
     rows.push({...context,path:`system.${path}`,kind,openObject:kind==="ObjectField",rawValue,valueScope:rawValue?"Unrestricted raw value; current rules/departure consumers validate separately. Nested keys and malformed shapes require review.":kind==="ObjectField"?"Open object; dynamic keys not enumerated":"Declared scalar leaf",audience:"public-information mode only; delivered document data is inspectable",actualAuthority:"GM and document owners retain Foundry document-update capabilities; individual supported form/service write-sites need audit",requiredAuthority:"Shared resolver queue for gameplay/campaign/designer effects; administrative form writes need separate explicit admission",writerAudit:"pending per-field supported write-site classification",retention:path==="notes"?"Document lifetime; user-controlled text":"Document lifetime unless workflow removes/resets it; field-specific archive/migration review pending",representations:["document source and export","owner/nonowner/observer/GM delivered collections","synthetic Actor/Token data where applicable","sheet projection where displayed"]});
   }
 }

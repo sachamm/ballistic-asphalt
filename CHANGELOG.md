@@ -2,6 +2,89 @@
 
 ## Unreleased
 
+- During an encounter, explain beside a vehicle's Continue special maneuver,
+  Resolve next crash movement and Waive remaining movement controls why the
+  command would be refused, and link that sentence to the control for screen
+  readers.
+- Hand weapons can target a vehicle's searchlight at −3, numbered as for
+  vehicle weapons. A light is a vehicle component other than a tire, so it
+  takes damage only from weapons that affect vehicles, or 1 point from a
+  point-blank shot at a stationary vehicle. Damage resolves at phase end
+  through the same light-damage step as vehicle-weapon hits.
+- Fix phase-end hits on a searchlight, tire or turret being applied twice. If
+  the damage saved but the hazard check after it failed, the hit stayed pending
+  and the retry damaged the part again. The damage write now records the hit,
+  and a retry skips the damage and finishes the hazard check.
+- Refuse a reinforced ram face mounted anywhere but the front, in construction
+  and in campaign retrofits, as the decoy already was. While an encounter runs,
+  a weapon on automatic keeps its programmed magazine order, and its feed can
+  be chosen by hand again once it is taken off automatic.
+- Searchlights now affect area sweeps, tripods and melee. A tracked target takes
+  no darkness penalty from them, and an area sweep checks each pedestrian
+  separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod
+  fire. A blinded driver's maneuvers, including braking of D1 or more, are at
+  +D3. Grenades don't use searchlights yet.
+- Add the searchlight ($200, 50 lb, 1 space, 1 DP) and the armored searchlight
+  ($500, 75 lb, 1 space, 5 DP). At night a crew member rolls to track a target
+  (3 or more), which removes the darkness penalty for vehicle-weapon and
+  hand-weapon fire at it this turn. A blinding attempt (6 or more, not through
+  smoke) also gives the target vehicle's occupants −10 on those attacks. Area
+  sweeps, tripods, grenades and melee do not use searchlights yet. Vehicle
+  weapons can target a light at −3.
+- Fix relative target speed for side-by-side vehicles: headings are compared the
+  short way round, so 0° and 10° no longer count as moving toward each other.
+- Show each vehicle's declared weapon ports on its sheet: the class from the
+  weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
+  location, never the exact weapon. A multi-fire rocket pod counts as one rocket.
+  Weapons in a lowered concealed turret aren't listed.
+- Hide a vehicle's exact weapons from viewers who aren't its owner or the GM.
+  They see its weapons only as the declared ports, and its weapon records don't
+  open for them. This is display only: Foundry still sends the item data to
+  anyone who can view the vehicle. Firing doesn't reveal a weapon yet.
+- Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
+  with 2 DP each. The +1 portable-workshop repair option now needs a working
+  case on the serviced vehicle. With cases missing or destroyed, a 1d100 part
+  search (25% per working case) decides each attempt, and a missing part leaves
+  the mechanic with the tools they carry.
+- During an encounter, explain beside a vehicle weapon's Fire weapon or Start
+  auto button why the command would be refused and what would make it legal,
+  and link that sentence to the button for screen readers. Cap system windows
+  at the viewport height and scroll their content instead of clipping it.
+- Add body blades for cars and trikes, priced as three plastic armor points of
+  the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
+  in a square beside the counter, and a roll destroys them. Add $20 imitation
+  blades with no effect.
+- During an encounter, explain beside a vehicle's Change speed, Commit movement,
+  maneuver choice and hazard controls why the command would be refused and what
+  would make it legal, and link that sentence to the control for screen readers.
+- Add universal variants of every turret for $1,000 more with no extra weight or
+  space. The item sheet shows that they fire straight up while ordinary turrets
+  stop at 45°. Add a rules check for street-level fire at targets 30 ft or more up.
+- Explain beside a character's Strike adjacent target button during an
+  encounter, and beside the GM's Attempt first aid button for the chosen helper
+  and contact, why the command would be refused and, where the rules say, what
+  would make it legal. Link that sentence to the button for screen readers.
+- Explain beside a character's Fire personal weapon and Start reload buttons
+  during an encounter, and beside Roll skill check whenever it would be refused,
+  why the command would be refused and what would make it legal. Link that
+  sentence to the button for screen readers.
+- Keep the practice-duel button disabled and announced as busy while its request
+  is pending, so a second press cannot create duplicate records. Show a failed
+  send in the dialog and return focus to the retry button.
+- Add the front brush blade ($100, 20 lb, no space): one per vehicle behind front
+  armor, never with bumper spikes, destroyed with the front armor. A new
+  "Small tree" hazard control resolves a D2/D3 small tree, which a working blade
+  clears without a control roll.
+- Keep disabled, focused, invalid and error states distinguishable in Windows
+  High Contrast (forced colors) mode, give practice and review errors an opaque
+  surface with checked contrast, and keep system windows within the viewport at
+  high browser zoom.
+- Add front and rear bumper spikes: five armor points of the vehicle's material
+  in cost and weight, one set per end on an armored facing, never with a
+  reinforced ram face. Spikes at the contact facing add their own die to the
+  collision damage their vehicle gives, and are destroyed with that facing's armor.
+- Add the decoy ram face: five front armor points of cost and weight, no
+  collision effect, destroyed with the front armor. Reject ram faces on cycles.
 - Let the GM buy supported campaign accessories such as wheelguards, ramplates,
   stabilizers and weapon links. Each purchase gets a retrofit quote based on the
   vehicle's original fittings, and a failed installation keeps the paid part.

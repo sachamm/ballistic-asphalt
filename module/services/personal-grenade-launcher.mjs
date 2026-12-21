@@ -9,11 +9,10 @@ import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const launcherState=system=>({ammunition:system.ammunition?.value,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
 const launcherChanges=(system,value)=>({"system.ammunition":{...system.ammunition,value:value.ammunition},"system.grenadeRounds":value.grenadeRounds,"system.lastFired":value.lastFired});
-const fundsState=system=>({funds:system.campaign?.funds??0,log:[...(system.campaign?.log??[])]});
-const fundsChanges=(system,value)=>({"system.campaign.funds":value.funds,"system.campaign.log":value.log});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
 const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system.pedestrian.pace":value.pace});
 // One tracked document write. Foundry resolves update() without a document when a
@@ -31,8 +30,8 @@ function tracked(label,document,read,changes,written) {
 }
 // Rolls back only writes this command attempted, and only while the document still holds
 // exactly what it wrote. A document changed by someone else in between is reported, not
-// overwritten. The original error is always kept.
-async function recover(error,steps) {
+// overwritten. Returns what could not be restored.
+async function rollback(steps) {
   const problems=[];
   for(const step of steps.filter(step=>step.attempted&&!step.is(step.before))) {
     if(!step.is(step.written)){problems.push(`${step.label} (changed elsewhere since this command wrote it)`);continue;}
@@ -41,8 +40,13 @@ async function recover(error,steps) {
       if(!updated||!step.is(step.before))problems.push(step.label);
     } catch { problems.push(step.label); }
   }
-  if(!problems.length)throw error;
-  throw Object.assign(new Error(`${error.message} Recovery incomplete for ${problems.join(" and ")}; check them before retrying.`,{cause:error}),{code:"personal-launcher-recovery-incomplete",unrestored:problems});
+  return problems;
+}
+const incomplete=(error,problems,note="")=>Object.assign(new Error(`${error.message} Recovery incomplete for ${problems.join(" and ")}; check them before retrying.${note}`,{cause:error}),{code:"personal-launcher-recovery-incomplete",unrestored:problems});
+// Keeps the original error; reports anything the rollback could not restore.
+async function recover(error,steps) {
+  const problems=await rollback(steps);
+  throw problems.length?incomplete(error,problems):error;
 }
 function launcher(actor,itemId) {
   const item=actor.items.get(itemId);
@@ -52,18 +56,38 @@ function launcher(actor,itemId) {
   if(item.system.durability.value<=0)throw new Error("The launcher is destroyed.");
   return item;
 }
-// Writes the launcher, then (for a purchase only) the character's funds.
+// A setup load writes only the launcher. A purchase pays first through the funds ledger:
+// one entry keyed by this command's transaction id (so resolving the same command again is
+// refused rather than charged), with the planned load in the campaign log of the same
+// update. The launcher write follows, guarded against a load that changed meanwhile. If it
+// fails and the launcher is confirmed back at its earlier load, a compensating credit keyed
+// to that payment refunds it, so a failed load never costs anything. If the launcher may
+// already hold the rounds, the payment is kept and the error names the transaction.
 export async function loadPersonalGrenadeLauncher(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load the grenade launcher.");
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-  const funds=fundsState(actor.system);
-  if(paid&&funds.funds<plan.addedCost)throw new Error(`Insufficient campaign funds; these grenades cost $${plan.addedCost}.`);
-  const steps=[tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""})];
-  if(paid)steps.push(tracked("the campaign funds",actor,fundsState,fundsChanges,{funds:funds.funds-plan.addedCost,log:[...funds.log,{kind:"personalAmmunition",name:item.name,rounds:plan.addedRounds,amount:-plan.addedCost}]}));
-  try { for(const step of steps)await step.write(); }
-  catch(error) { await recover(error,steps); }
+  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
+  if(!paid) {
+    try { await step.write(); } catch(error) { await recover(error,[step]); }
+  } else {
+    const record={name:item.name,itemId:item.id,rounds:plan.addedRounds};
+    const payment=await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"personalAmmunition",label:item.name,insufficient:`Insufficient campaign funds; these grenades cost $${plan.addedCost}.`},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunition",...record,amount:-plan.addedCost}]});
+    try {
+      if(!step.is(step.before))throw new Error("The launcher's load changed while the purchase was being recorded; nothing was loaded.");
+      await step.write();
+    } catch(error) {
+      const problems=await rollback([step]);
+      if(problems.length)throw Object.assign(incomplete(error,problems,` Payment ${payment.txId} was kept because the launcher may already hold these rounds.`),{txId:payment.txId});
+      try {
+        await applyFundsTransaction(actor,{txId:`${payment.txId}-refund`,delta:plan.addedCost,kind:"personalAmmunitionRefund",label:item.name},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunitionRefund",...record,amount:plan.addedCost,refunds:payment.txId}]});
+      } catch(refundError) {
+        throw Object.assign(incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`),{txId:payment.txId});
+      }
+      throw error;
+    }
+  }
   return `${actor.name}, ${item.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:" during loadout setup"}.`;
 }
 // On-foot firing. Writes the launcher, then the firing action, then the encounter. The

@@ -52,6 +52,20 @@ export function skillCheck({dice,level=-1,modifier=0}) {
   return {dice,total,success:dice!==2&&total>=7};
 }
 
+// Classic p. 40: everyone has base-level Climbing. A tree is -1, a fence -2 and
+// some buildings -3 to -5; the referee grades the building. Climbing time,
+// distance and fall injury are not given there and stay with the GM.
+export const CLIMBING_TASKS=Object.freeze({
+  tree:Object.freeze({label:"Tree",modifier:-1}),
+  fence:Object.freeze({label:"Fence",modifier:-2}),
+  building3:Object.freeze({label:"Building, GM grade",modifier:-3}),
+  building4:Object.freeze({label:"Building, GM grade",modifier:-4}),
+  building5:Object.freeze({label:"Building, GM grade",modifier:-5})
+});
+export function climbingTask(task) {
+  return CLIMBING_TASKS[choice(task,Object.keys(CLIMBING_TASKS),"climbing task")];
+}
+
 export function campaignTransaction({kind,amount,prestige=0,funds=0,personalUse=false}) {
   choice(kind,["arenaPrize","newVehicle","repairBill","ammunition","upkeep"],"transaction type");
   finite(amount,"Amount",{min:0});finite(prestige,"Prestige",{integer:true});finite(funds,"Funds",{min:0});

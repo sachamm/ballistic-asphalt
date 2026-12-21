@@ -6,6 +6,7 @@ import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherRounds,planPersonalLauncherLo
 import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
 import {saved,scene,driver,token,command,phases,resetGameplay,observer,roadDrawing} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
+import {actorFunds,withFundsScope} from "../module/services/funds.mjs";
 
 beforeEach(resetGameplay);
 const empty=()=>structuredClone(PERSONAL_PRESETS.grenadeLauncher.system);
@@ -56,8 +57,9 @@ test("an on-foot character loads, fires in order and resolves each grenade after
   const {p,item}=await grenadier({funds:200});
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke:impact"]});
   const report=await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint:impact"],paid:true});
-  assert.match(report,/\[smoke:impact, paint:impact\] \(\$70 paid\)/);assert.equal(p.system.campaign.funds,130);
-  assert.deepEqual(p.system.campaign.log.at(-1),{kind:"personalAmmunition",name:item.name,rounds:["paint:impact"],amount:-70});
+  assert.match(report,/\[smoke:impact, paint:impact\] \(\$70 paid\)/);assert.equal(actorFunds(p),130);
+  assert.deepEqual(p.system.campaign.log.at(-1),{kind:"personalAmmunition",name:item.name,itemId:item.id,rounds:["paint:impact"],amount:-70});
+  assert.deepEqual(Object.values(p.system.campaign.ledger).map(entry=>[entry.delta,entry.kind]),[[-70,"personalAmmunition"]]);
   await assert.rejects(command("refillPersonal",p,{itemId:item.id}),/loading action/);
   await command("start");
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/between encounters/);
@@ -77,7 +79,7 @@ test("an on-foot character loads, fires in order and resolves each grenade after
 test("launcher purchases and firing reject unsafe or unsupported states without spending",async()=>{
   const {p,item}=await grenadier({funds:10});
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/Insufficient campaign funds; these grenades cost \$100/);
-  assert.equal(item.system.ammunition.value,0);assert.equal(p.system.campaign.funds,10);
+  assert.equal(item.system.ammunition.value,0);assert.equal(actorFunds(p),10);
   await command("start");
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/empty/);
   assert.equal(p.system.lastFired,"");
@@ -89,16 +91,6 @@ test("launcher purchases and firing reject unsafe or unsupported states without 
   p.system.onFoot=false;
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot/);
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);
-});
-
-test("a failed funds write restores the launcher load so a retry charges and loads once",async()=>{
-  const {p,item}=await grenadier({funds:100});
-  const update=p.update.bind(p);let fail=true;
-  p.update=async changes=>{if(fail&&"system.campaign.funds" in changes){fail=false;throw new Error("funds write failed");}return update(changes);};
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true}),/funds write failed/);
-  assert.equal(item.system.ammunition.value,0);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(p.system.campaign.funds,100);
-  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true});
-  assert.equal(item.system.ammunition.value,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.campaign.funds,60);
 });
 
 test("a failed encounter write restores the round, launcher and firing action so a retry fires once",async()=>{
@@ -203,26 +195,6 @@ test("a cancelled firing-action write restores the consumed round",async()=>{
   assert.equal(saved.grenades?.length??0,0);
 });
 
-test("a cancelled funds write restores the load, so no rounds are free and a retry charges once",async()=>{
-  const {p,item}=await grenadier({funds:100});
-  cancelNext(p,changes=>"system.campaign.funds" in changes);
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true}),/Saving the campaign funds was not confirmed/);
-  assert.equal(item.system.ammunition.value,0);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(p.system.campaign.funds,100);
-  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true});
-  assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.campaign.funds,60);assert.equal(p.system.campaign.log.length,1);
-});
-
-test("a failed restoration keeps the original error and reports the unrestored launcher",async()=>{
-  const {p,item}=await grenadier({funds:100});
-  failNext(p,changes=>"system.campaign.funds" in changes,"funds write failed");
-  failNext(item,changes=>JSON.stringify(changes["system.grenadeRounds"])==="[]","restore write failed");
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
-    assert.match(error.message,/^funds write failed Recovery incomplete for the launcher's rounds; check them before retrying\.$/);
-    assert.equal(error.code,"personal-launcher-recovery-incomplete");assert.equal(error.cause.message,"funds write failed");return true;
-  });
-  assert.equal(p.system.campaign.funds,100);
-});
-
 test("an unconfirmed restoration after a failed encounter write is reported for both documents",async()=>{
   const {p,item}=await grenadier();
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
@@ -299,23 +271,6 @@ test("an unreadable encounter after the save reports the uncertainty instead of 
   assert.deepEqual(item.system.grenadeRounds,["paint"]);
 });
 
-test("a failed setup load rolls back only the launcher and leaves campaign changes made meanwhile",async()=>{
-  const {p,item}=await grenadier({funds:100});
-  applyThenFail(item,changes=>"system.grenadeRounds" in changes&&changes["system.grenadeRounds"].length,"launcher response lost",()=>{p.system.campaign.funds=999;p.system.campaign.log.push({kind:"other"});});
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: launcher response lost$/);
-  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(item.system.ammunition.value,0);
-  assert.equal(p.system.campaign.funds,999);assert.deepEqual(p.system.campaign.log,[{kind:"other"}]);
-});
-
-test("rollback reports a launcher changed elsewhere instead of overwriting it, and still restores the funds",async()=>{
-  const {p,item}=await grenadier({funds:100});
-  applyThenFail(p,changes=>"system.campaign.funds" in changes,"funds response lost",()=>{item.system.grenadeRounds=["thermal"];item.system.ammunition.value=1;});
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
-    assert.match(error.message,/^funds response lost Recovery incomplete for the launcher's rounds \(changed elsewhere since this command wrote it\)/);return true;
-  });
-  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(p.system.campaign.funds,100);assert.deepEqual(p.system.campaign.log,[]);
-});
-
 test("rollback after an unsaved grenade leaves a firing action changed elsewhere and restores the launcher",async()=>{
   const {p,item}=await launcherInEncounter();
   await withSettings({set:set=>async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length){p.system.lastFired="other-action";return undefined;}return set(...args);}},async()=>{
@@ -331,4 +286,113 @@ test("the sheet readout separates invalid launcher records from repairable load 
   assert.match(personalLauncherSummary({...empty(),ammunition:{value:0,max:6}}),/^Invalid launcher record \(Launcher capacity must be/);
   assert.match(personalLauncherSummary({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/^Invalid launcher record \(Hand-held grenade launchers use a single five-round load\.\)/);
   assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["concussion"]}),"Load order needs repair: replace it during setup");
+});
+
+const ledgerKey=changes=>Object.keys(changes).some(key=>key.startsWith("system.campaign.ledger."));
+const ledgerKinds=p=>Object.values(p.system.campaign.ledger??{}).map(entry=>[entry.delta,entry.kind]);
+
+test("a failed or cancelled payment loads nothing, and the next purchase charges once",async()=>{
+  for(const mode of ["throw","cancel"]) {
+    resetGameplay();
+    const {p,item}=await grenadier({funds:100});
+    (mode==="throw"?(doc,when)=>failNext(doc,when,"ledger write failed"):cancelNext)(p,ledgerKey);
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true}),mode==="throw"?/ledger write failed/:/was not confirmed/);
+    assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+    await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"],paid:true});
+    assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(actorFunds(p),60);assert.equal(ledgerKinds(p).length,1);
+  }
+});
+
+test("resolving the same purchase command again is refused, so it charges and loads once",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const run=()=>withFundsScope("launcherMessage1",()=>command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}));
+  await run();
+  await assert.rejects(run(),error=>error.code==="funds-replayed");
+  assert.deepEqual(item.system.grenadeRounds,["smoke"]);assert.equal(actorFunds(p),80);assert.deepEqual(Object.keys(p.system.campaign.ledger),["launcherMessage1-1"]);
+});
+
+test("a launcher write that fails after payment is refunded once, and a fresh purchase then charges once",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  failNext(item,changes=>"system.grenadeRounds" in changes,"launcher write failed");
+  await withFundsScope("launcherMessage2",async()=>{
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher write failed$/);
+  });
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+  assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
+  assert.deepEqual(Object.keys(p.system.campaign.ledger),["launcherMessage2-1","launcherMessage2-1-refund"]);
+  assert.equal(p.system.campaign.log.at(-1).refunds,"launcherMessage2-1");
+  await withFundsScope("launcherMessage3",()=>command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}));
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),0);
+});
+
+test("a launcher that may hold the paid rounds keeps the payment and names the transaction",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  applyThenFail(item,changes=>"system.grenadeRounds" in changes,"launcher response lost",()=>{item.system.grenadeRounds=["thermal"];item.system.ammunition.value=1;});
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
+    assert.match(error.message,/^launcher response lost Recovery incomplete for the launcher's rounds \(changed elsewhere since this command wrote it\); check them before retrying\. Payment \S+ was kept/);
+    assert.equal(error.txId,Object.keys(p.system.campaign.ledger)[0]);return true;
+  });
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),80);
+});
+
+test("a failed refund is reported with the payment it leaves charged",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  failNext(item,changes=>"system.grenadeRounds" in changes,"launcher write failed");
+  const update=p.update.bind(p);
+  p.update=async changes=>{if(Object.keys(changes).some(key=>key.endsWith("-refund")))throw new Error("refund write failed");return update(changes);};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
+    assert.match(error.message,/^launcher write failed Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: refund write failed$/);
+    assert.ok(error.txId);return true;
+  });
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),80);
+});
+
+test("a setup load never writes campaign data, and its rollback leaves changes made meanwhile",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const writes=[];const update=p.update.bind(p);p.update=async changes=>{writes.push(changes);return update(changes);};
+  applyThenFail(item,changes=>"system.grenadeRounds" in changes&&changes["system.grenadeRounds"].length,"launcher response lost",()=>{p.system.campaign.log.push({kind:"other"});});
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: launcher response lost$/);
+  assert.deepEqual(item.system.grenadeRounds,[]);assert.deepEqual(writes,[]);
+  assert.equal(actorFunds(p),100);assert.deepEqual(p.system.campaign.log,[{kind:"other"}]);
+});
+
+test("overlapping purchases on one character keep every deduction",async()=>{
+  const {p,item}=await grenadier({funds:500});
+  await command("setupPersonal",p,{preset:"grenadeLauncher"});const second=p.items.at(-1);
+  await Promise.all([
+    command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),
+    command("loadPersonalGrenadeLauncher",p,{itemId:second.id,rounds:["thermal","smoke"],paid:true}),
+    command("buyPersonal",p,{preset:"smokeGrenade"})
+  ]);
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.deepEqual(second.system.grenadeRounds,["thermal","smoke"]);
+  assert.equal(actorFunds(p),500-100-120-20);assert.equal(Object.keys(p.system.campaign.ledger).length,3);
+});
+
+test("overlapping purchases on one launcher charge exactly for the rounds it ends up holding",async()=>{
+  const {p,item}=await grenadier({funds:500});
+  const results=await Promise.allSettled([
+    command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),
+    command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint"],paid:true})
+  ]);
+  const prices={thermal:100,paint:20};
+  assert.equal(Object.values(p.system.campaign.ledger).filter(entry=>entry.kind==="personalAmmunitionRefund").length,results.filter(result=>result.status==="rejected").length);
+  assert.ok(results.some(result=>result.status==="fulfilled"));
+  for(const result of results.filter(result=>result.status==="rejected"))assert.match(result.reason.message,/load changed while the purchase was being recorded/);
+  assert.equal(item.system.ammunition.value,item.system.grenadeRounds.length);
+  assert.equal(actorFunds(p),500-item.system.grenadeRounds.reduce((sum,round)=>sum+prices[round],0));
+});
+
+test("the sheet shows the launcher's effective to-hit number and range from the rules",async()=>{
+  const {personalLauncherLimits}=await import("../module/rules/personal-grenade-launcher.mjs");
+  assert.deepEqual(personalLauncherLimits(empty()),{toHit:7,maxRange:20});
+  assert.deepEqual(personalLauncherLimits({...empty(),toHit:8,maxRange:12}),{toHit:8,maxRange:12});
+  assert.deepEqual(personalLauncherLimits({...empty(),maxRange:1000}),{toHit:7,maxRange:20});
+  assert.throws(()=>personalLauncherLimits({...empty(),toHit:13}),/to-hit number/);
+  const shot=planPersonalLauncherShot({...loaded(["smoke"]),toHit:8,maxRange:12},{origin:{x:0,y:0},target:{x:0,y:2}});
+  assert.equal(shot.required,8);
+  assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:12},{origin:{x:0,y:0},target:{x:0,y:13}}),/12 inches/);
+  const {readFileSync}=await import("node:fs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/On foot only: \{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
+  assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
 });

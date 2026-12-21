@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {installedWorking, LINK_KINDS} from "../rules/equipment.mjs";
+import {installedWorking, LINK_KINDS, armorLossFlags} from "../rules/equipment.mjs";
 import {
   SIDECAR_FRAMES, isCycleBody, cycleFrontRearLocation, cycleSideLocation,
   sidecarPassThrough, cycleBladeOutcome
 } from "../rules/cycles-trikes.mjs";
 import {finite} from "../rules/validation.mjs";
+import {meleeAdjacent} from "../rules/melee.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -68,7 +69,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   }
   await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  if (settleDependents) await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
@@ -115,7 +116,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
         update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
       }
       await actor.update(update);
-      await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+      await settleDependents(actor, armorLossFlags(actor.system.armor));
       await settleAerodynamics(actor, side, amount);
       await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
@@ -191,7 +192,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
   if (Object.keys(update).length) await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  await settleDependents(actor, {frontArmorLost: actor.system.armor.front.value + actor.system.armor.front.metal === 0});
+  await settleDependents(actor, armorLossFlags(actor.system.armor));
   await settleAerodynamics(actor, side, amount);
   await refreshHandlingEquipment(actor);
 
@@ -281,25 +282,29 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;
 }
 
+// Classic p. 53 cycle blades; p. 57 body blades work "like cycle blades" on
+// cars and trikes. Body blades use the adjacent-square test against the
+// vehicle's counter, since the cycle's centre-distance test assumes its size.
 export async function cycleBladePassAction(actor, payload, state, user, {
   tokenFor, tokenPose, localState, assertMovementComplete, roll, applyControl, saveEncounter
 }) {
+  const cycle = isCycleBody(actor?.system?.design?.body ?? "");
+  const noun = cycle ? "cycle" : "vehicle", kind = cycle ? "cycleBlades" : "bodyBlades", blades = cycle ? "cycle blades" : "body blades";
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
-    throw new Error("Own this cycle to resolve a cycle-blade pass.");
+    throw new Error(`Own this ${noun} to resolve a ${cycle ? "cycle-blade" : "body-blade"} pass.`);
   }
-  if (!isCycleBody(actor.system.design.body)) throw new Error("Only cycles can use cycle blades.");
   const phase = `${state.id}:${state.turn}:${state.phase}`;
   if (!state.active || !state.participants.includes(actor.uuid) || payload.phase !== phase) {
-    throw new Error("Use the current encounter phase for an active cycle.");
+    throw new Error(`Use the current encounter phase for an active ${noun}.`);
   }
-  if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
-  if (!installedWorking(actor.items.contents, "cycleBlades")) {
-    throw new Error("Operational cycle blades are required.");
+  if (actor.system.destroyed) throw new Error(`The ${noun} is destroyed.`);
+  if (!installedWorking(actor.items.contents, kind)) {
+    throw new Error(`Operational ${blades} are required.`);
   }
   await assertMovementComplete(state);
   const local = localState(actor, state);
   if (!(local.spent > 0 || (local.trace?.length ?? 0) > 1)) {
-    throw new Error("The cycle must move past the pedestrian in the current phase to strike with cycle blades.");
+    throw new Error(`The ${noun} must move past the pedestrian in the current phase to strike with ${blades}.`);
   }
   const source = await tokenFor(actor, payload.tokenUuid, user);
   const target = await fromUuid(payload.targetUuid);
@@ -308,33 +313,35 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   }
   const passKey = `${phase}:${actor.uuid}:${target.actor.uuid}`;
   if ((state.cycleBladePasses ?? []).includes(passKey)) {
-    throw new Error("Cycle blades have already been checked against this pedestrian in this phase.");
+    throw new Error(`${cycle ? "Cycle" : "Body"} blades have already been checked against this pedestrian in this phase.`);
   }
-  const first = tokenPose(source).pose;
+  const shape = tokenPose(source), first = shape.pose;
   const second = tokenPose(target).pose;
-  const distance = Math.hypot(second.x - first.x, second.y - first.y);
-  if (distance > 0.75 + 1e-8) {
-    throw new Error("The cycle must pass adjacent to the pedestrian to strike with cycle blades.");
+  const adjacent = cycle
+    ? Math.hypot(second.x - first.x, second.y - first.y) <= 0.75 + 1e-8
+    : meleeAdjacent(second, first, shape);
+  if (!adjacent) {
+    throw new Error(`The ${noun} must pass adjacent to the pedestrian to strike with ${blades}.`);
   }
   const speed = Math.abs(actor.system.speed);
   if (speed < 20) {
-    throw new Error("Cycle blades require at least 20 mph to inflict damage on an adjacent pass.");
+    throw new Error(`${cycle ? "Cycle" : "Body"} blades require at least 20 mph to inflict damage on an adjacent pass.`);
   }
   const check = await roll("1d6");
   state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
   const outcome = cycleBladeOutcome({speed, die: check.total, ram: false});
   if (!outcome.hit) {
     await saveEncounter(state);
-    return `${actor.name} cycle blades -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (miss).`;
+    return `${actor.name} ${blades} -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (miss).`;
   }
   state.pending.push({
     actorUuid: target.actor.uuid,
     amount: outcome.damage,
     dice: [],
     vehicleEffect: "full",
-    cause: "cycle blades"
+    cause: blades
   });
   await saveEncounter(state);
   const control = await applyControl(actor, outcome.hazard, 2, state, first.rotation);
-  return `${actor.name} cycle blades -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (hit); ${outcome.damage} damage queued for phase end (D2 hazard)${control ? `; ${control}` : ""}.`;
+  return `${actor.name} ${blades} -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (hit); ${outcome.damage} damage queued for phase end (D2 hazard)${control ? `; ${control}` : ""}.`;
 }

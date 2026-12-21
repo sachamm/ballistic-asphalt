@@ -122,7 +122,8 @@ export function accessoryDesignKey(item,design=null) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
-  if(kind==="turret")return JSON.stringify([kind,data.capacity??0,Boolean(data.popUp)]);
+  // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
+  if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
     const plantKey=data.plant||design?.plant||"";
     return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
@@ -288,11 +289,16 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(kind==="ramplate") {
     if(cycle)throw new Error("Cycles cannot carry a reinforced ram face.");
     if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
+    if((data.mount??"front")!=="front")throw new Error("A reinforced ram face mounts only at the front.");
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
     base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
+  } else if(kind==="bodyBlades") {
+    if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
+    base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
+    weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
     if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");

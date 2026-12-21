@@ -36,17 +36,24 @@ export function planPersonalLauncherLoad(data,{rounds,paid=false,mode="replace"}
   return {nextRounds,addedRounds:incoming,addedCost:paid?grenadeRoundsCost(incoming,capacity):0,ammunition:{...data.ammunition,value:nextRounds.length}};
 }
 
+// Effective firing limits: the record's to-hit number and its range, capped at the 20-inch
+// hand-weapon maximum. Firing and the sheet both read these.
+export function personalLauncherLimits(data) {
+  return {
+    toHit:finite(data.toHit,"Launcher to-hit number",{min:2,max:12,integer:true}),
+    maxRange:Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}))
+  };
+}
 // Pops the next round in load order and builds the landing-roll modifiers. Launched
 // grenades activate on firing (p. 34); range penalties follow the hand-weapon table.
 export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse}={}) {
   const {rounds}=personalLauncherRounds(data);
   if(!rounds.length)throw new Error("The grenade launcher is empty.");
   const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"));
-  const maxRange=Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}));
+  const {toHit:required,maxRange}=personalLauncherLimits(data);
   if(range>maxRange+1e-9)throw new Error(`Hand weapons have a maximum range of ${maxRange} inches.`);
   const next=parseGrenadeRound(rounds[0]);
   if(fuse!==undefined&&fuse!==next.fuse)throw new Error(next.fuse==="impact"?"The next loaded grenade uses an impact fuse.":"The next loaded grenade uses a timer fuse; load impact-fused rounds explicitly.");
-  const required=finite(data.toHit,"Launcher to-hit number",{min:2,max:12,integer:true});
   const timer=next.fuse==="impact"?1:finite(delay,"Grenade delay",{min:1,max:5,integer:true});
   [skill,visibility,other].forEach(value=>finite(value,"Modifier"));
   return {

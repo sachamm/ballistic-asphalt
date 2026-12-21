@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
@@ -16,6 +16,8 @@ import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,
   tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
 } from "../rules/personal-tripods.mjs";
+import {searchlightConditions} from "./searchlights.mjs";
+import {chargeCampaign} from "./funds.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -65,17 +67,10 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     }
     checkCarryLimit(actor, [...actor.items.contents, item]);
     const price = personalLoadedPrice(item);
-    const funds = actor.system.campaign?.funds ?? 0;
-    if (action === "buyTripod" && funds < price) {
-      throw new Error(`Insufficient campaign funds; loaded tripod costs $${price}.`);
+    if (action === "buyTripod") {
+      await chargeCampaign(actor, {cost: price, kind: "personalPurchase", name: item.name, insufficient: `Insufficient campaign funds; loaded tripod costs $${price}.`});
     }
     await actor.createEmbeddedDocuments("Item", [item]);
-    if (action === "buyTripod") {
-      await actor.update({
-        "system.campaign.funds": funds - price,
-        "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: item.name, amount: -price}]
-      });
-    }
     return `${actor.name}: ${item.name} added${action === "buyTripod" ? ` for $${price}` : " during loadout setup"}.`;
   }
   if (["setupTripodMagazine", "buyTripodMagazine"].includes(action)) {
@@ -88,17 +83,10 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
       mag.system.storagePose = pose;
     }
     checkCarryLimit(actor, [...actor.items.contents, mag]);
-    const funds = actor.system.campaign?.funds ?? 0;
-    if (action === "buyTripodMagazine" && funds < mag.system.cost) {
-      throw new Error(`Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`);
+    if (action === "buyTripodMagazine") {
+      await chargeCampaign(actor, {cost: mag.system.cost, kind: "personalPurchase", name: mag.name, insufficient: `Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`});
     }
     await actor.createEmbeddedDocuments("Item", [mag]);
-    if (action === "buyTripodMagazine") {
-      await actor.update({
-        "system.campaign.funds": funds - mag.system.cost,
-        "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: mag.name, amount: -mag.system.cost}]
-      });
-    }
     return `${actor.name}: ${mag.name} added${action === "buyTripodMagazine" ? ` for $${mag.system.cost}` : " during loadout setup"}.`;
   }
   throw new Error("Unsupported tripod equipment action.");
@@ -293,7 +281,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     targetSpeed,
     firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
     targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-    approaching: Math.abs((first.rotation - second.rotation + 360) % 360) > 90
+    approaching: headingsApproaching(first.rotation,second.rotation)
   });
   const local = carrier ? localState(carrier, state) : {};
   if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
@@ -304,6 +292,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const key = `${state.id}:${state.turn}`;
   const sustained = data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
   const vision = personalVision(actor, {night: state.nightCombat});
+  // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
+  // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
+  const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? ""});
   const modifiers = attackModifiers({
     range,
     firerSpeed: speed,
@@ -314,7 +305,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     sustained,
     target: person ? "pedestrian" : part,
     size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
-    visibility: personalImpairment(actor.system).penalty + vision.night + vision.paint - cloudMeasures,
+    visibility: personalImpairment(actor.system).penalty + lit.night + lit.blinded + vision.paint - cloudMeasures,
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
   const attacks = [];
