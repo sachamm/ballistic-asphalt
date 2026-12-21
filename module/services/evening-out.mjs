@@ -45,15 +45,13 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
   return found;
 }
 
-export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey}) {
-  const phase=phaseKey(state);
-  const early=evenOutRefusal(localState(actor,state),phase);if(early)throw new Error(early);
-  const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
-  // From here to the counter update there is no await: every check below,
-  // starting with the turn state read again after the lookup, sees the scene
-  // as the counter is moved.
-  const local=localState(actor,state);
-  const refusal=evenOutRefusal(local,phase,token.uuid);if(refusal)throw new Error(refusal);
+// Every check for one evening-out, synchronously against the counter as it
+// stands now: the vehicle's eligibility, the counter's pose, and the target
+// position's contacts, surface and native endpoint. Returns the move or throws.
+function evenOutPlan(actor,token,payload,{state,phase,user,tokenPose,localState,roadZones,spent=false}) {
+  const local=localState(actor,state),shape=tokenPose(token);
+  // On the second pass this phase's use is already spent, by this command.
+  const refusal=evenOutRefusal(spent?{...local,evenedOut:undefined}:local,phase,token.uuid);if(refusal)throw new Error(refusal);
   if(!parallelToGrid(shape.pose.rotation))throw new Error("Evening-out needs the counter parallel to the grid lines.");
   // Saved token x/y are whole pixels; allow up to that rounding.
   const pixelTolerance=Math.SQRT1_2/shape.scale+1e-6;
@@ -69,35 +67,42 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
   const added=[...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));
   if(added.length)throw new Error(`Evening-out cannot bring the counter into contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}; move it there by ordinary movement instead.`);
   // The vehicle is on the surface under its counter's centre. Evening-out
-  // settles no road conditions, so it may not change that surface.
+  // settles no road conditions, so the centre's whole path keeps one surface.
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
-  // The whole path of the centre counts, not only where it ends.
   const surfaces=regions.filter(region=>SURFACE_KINDS.includes(region.kind)),surfaceBefore=surfaceAtPoint(regions,shape.pose);
   const crossed=segmentSamples(shape.pose,target,surfaces.map(region=>region.points)).map(point=>surfaceAtPoint(regions,point)).find(found=>found.surface!==surfaceBefore.surface||found.conflict!==surfaceBefore.conflict);
   if(crossed)throw new Error(`Evening-out cannot move the counter's centre over a different road surface${user.isGM?` (${crossed.regions.map(region=>region.name).join(", ")||"no surface Region"})`:""}; move it there by ordinary movement instead.`);
   // Walls and scene bounds: the same native endpoint check as ordinary movement.
   verifyNativeTokenMovement(token,patch);
-  const level=levelOf(token);
+  return {shape,patch,target,level:levelOf(token),pixelTolerance};
+}
+
+// The phase's use is the source of truth. It is spent, with a confirmed write,
+// before the counter moves, and refunded only when provably unused: the same
+// checks, repeated after the write with no await before the move, refused it.
+export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey}) {
+  const phase=phaseKey(state);
+  const early=evenOutRefusal(localState(actor,state),phase);if(early)throw new Error(early);
+  const token=await tokenFor(actor,payload.tokenUuid,user),options={state,phase,user,tokenPose,localState,roadZones};
+  evenOutPlan(actor,token,payload,options);
+  const previous=actor.system.turnState?.evenedOut??null;
+  try{await actor.update({"system.turnState.evenedOut":phase});}
+  catch(error){throw new Error(`The evening-out record was not saved (${error.message}); the counter was not moved.`);}
+  if(actor.system.turnState?.evenedOut!==phase)throw new Error("The evening-out record was not saved; the counter was not moved.");
+  let plan;
+  try{plan=evenOutPlan(actor,token,payload,{...options,spent:true});}
+  catch(error) {
+    // Unused: refund it, unless something else has changed the record since.
+    let refunded=false;
+    if(actor.system.turnState?.evenedOut===phase)try{await actor.update({"system.turnState.evenedOut":previous});refunded=(actor.system.turnState?.evenedOut??null)===previous;}catch(refund){console.warn("ballistic-asphalt | evening-out refund not saved",refund);}
+    throw new Error(`${error.message} The counter was not moved; this phase's evening-out is ${refunded?"still available":"spent (its refund was not saved)"}.`);
+  }
+  const {shape,patch,target,level,pixelTolerance}=plan;
   await token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false});
-  // Read back what was saved. Still at the start: the update was refused and
-  // nothing is spent. Anywhere other than the checked position: something
-  // redirected the update, so the use is recorded and the GM reviews it.
+  // Read back what was saved. The use stays spent either way.
   const landed=tokenPose(token).pose,landedLevel=levelOf(token);
-  if(samePose(landed,shape.pose,1e-9)&&landedLevel===level)throw new Error("The counter was not moved (its update was refused); evening-out is still available this phase.");
-  if(!samePose(landed,target,pixelTolerance)||landedLevel!==level) {
-    await actor.update({"system.turnState.evenedOut":phase}).catch(error=>console.warn("ballistic-asphalt | evening-out record not saved",error));
-    throw new Error(`The counter's update was changed: it was saved at (${landed.x.toFixed(3)}, ${landed.y.toFixed(3)})${landedLevel!==level?" on another scene level":""}, not the checked evened-out position. Its effects there were not checked or resolved; the GM reviews it. This phase's evening-out is spent.`);
-  }
+  if(samePose(landed,shape.pose,1e-9)&&landedLevel===level)throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
+  if(!samePose(landed,target,pixelTolerance)||landedLevel!==level)throw new Error(`The counter's update was changed: it was saved at (${landed.x.toFixed(3)}, ${landed.y.toFixed(3)})${landedLevel!==level?" on another scene level":""}, not the checked evened-out position. Its effects there were not checked or resolved; the GM reviews it. This phase's evening-out is spent.`);
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
-  const report=`${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
-  // Recorded after the move. A failed record cannot allow a second
-  // adjustment: the counter is no longer where the maneuver left it.
-  try {
-    await actor.update({"system.turnState.evenedOut":phase});
-    if(actor.system.turnState?.evenedOut!==phase)throw new Error("the record was not saved");
-  } catch(error) {
-    console.warn("ballistic-asphalt | evening-out record not saved",error);
-    return `${report} The evening-out record was not saved (${error.message}); the counter has left the maneuver's end position, so it cannot even out again.`;
-  }
-  return report;
+  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
 }

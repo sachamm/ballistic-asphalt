@@ -279,25 +279,7 @@ test("a terrain Region on another scene level does not block evening-out",async(
   assert.equal(t.x,425);
 });
 
-test("a refused counter update spends nothing; evening-out is still available",async()=>{
-  const {a,t}=await drifted();
-  const update=t.update;t.update=async()=>undefined;
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter was not moved.*still available/);
-  t.update=update;assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,undefined);
-  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
-});
 
-test("a record that fails after the move cannot allow a second adjustment",async()=>{
-  const {a,t}=await drifted();
-  const update=a.update.bind(a);
-  a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))throw new Error("record refused");return update(changes,...rest);};
-  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
-  a.update=update;
-  assert.match(report,/evened out onto the grid lines.*record was not saved \(record refused\); .*cannot even out again/);
-  assert.equal(t.x,425);
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/comes straight out of the maneuver/);
-  assert.equal(t.x,425);
-});
 
 test("a wall or scene bound that would shorten the move refuses it before anything is spent",async()=>{
   const {a,t}=await drifted();
@@ -350,4 +332,59 @@ test("an update that also changes the counter's level is reported for GM review"
   const update=t.update.bind(t);
   t.update=async(changes,...rest)=>{const result=await update(changes,...rest);t.level="upperLevel";return result;};
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/on another scene level, not the checked evened-out position/);
+});
+
+test("a refused counter update leaves the phase's evening-out spent",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update;t.update=async()=>undefined;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter was not moved \(its update was refused\); this phase's evening-out is spent/);
+  t.update=update;assert.equal(t.x,435);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
+});
+
+test("the use is spent before the move: a failed record moves nothing, and moving back cannot regain it",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))throw new Error("record refused");return update(changes,...rest);};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/record was not saved \(record refused\); the counter was not moved/);
+  a.update=update;assert.equal(t.x,435);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+  // Put back where the maneuver left it, the counter still cannot even out again.
+  t.x=435;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
+  assert.equal(t.x,435);
+});
+
+test("the checks are repeated after the record write; a refusal then refunds the use",async()=>{
+  const {a,t}=await drifted();
+  const q=driver("Walker");game.actors.push(q);const walker=token(q,900,300,0);
+  const update=a.update.bind(a);let once=true;
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once){once=false;walker.x=380;}return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/contact with Walker .*The counter was not moved; this phase's evening-out is still available/);
+  assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,null);
+  walker.x=900;a.update=update;
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("a counter moved during the record write is not moved, and the use is refunded",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);let once=true;
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once){once=false;t.x=900;}return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/has moved, turned or changed level since\. The counter was not moved; this phase's evening-out is still available/);
+  a.update=update;assert.equal(t.x,900);
+});
+
+test("a refund that cannot be saved leaves the use spent",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);let calls=0;
+  a.update=async(changes,...rest)=>{calls++;if(calls===2)throw new Error("refund refused");const result=await update(changes,...rest);if(calls===1)t.x=900;return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/evening-out is spent \(its refund was not saved\)/);
+  a.update=update;
+});
+
+test("a counter turned to another parallel facing since the maneuver cannot even out",async()=>{
+  const {a,t}=await drifted();
+  t.rotation=90;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/comes straight out of the maneuver/);
+  assert.equal(t.x,435);assert.equal(t.rotation,90);
 });

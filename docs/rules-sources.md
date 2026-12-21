@@ -494,13 +494,16 @@ Interpretations for confirmation:
 - **Recording.** A maneuver move allows evening-out only when the counter is
   saved at the maneuver's end. The record is written after the move's road
   effects, so a failure there is reported and the move still completes.
-  Evening-out runs every check with no await between them and the counter
-  update. A refused update spends nothing. Its use is recorded after the move;
-  if that record fails, the move stands and is reported. If something else
-  changes the update and the counter is saved anywhere but the checked
-  position or level, evening-out is spent and the GM reviews it. No second adjustment
-  is possible either way, because the counter has left the maneuver's end
-  position.
+  The phase's use is the source of truth. Evening-out runs every check, then
+  spends the use with a confirmed write before the counter moves. It then
+  repeats the same checks against the scene as it now stands, with no await
+  before the counter update. If that second check refuses, nothing moved and
+  the use is refunded through a guarded write. If the refund cannot be saved,
+  the use stays spent. Once the counter update has been attempted, the use
+  stays spent: a refused update leaves it spent, and an update that puts the
+  counter anywhere but the checked position or level is reported to the GM for
+  review. Moving the counter back to where the maneuver left it never regains
+  the use.
 
 Tests: `tests/evening-out.test.mjs`.
 
