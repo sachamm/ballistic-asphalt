@@ -220,6 +220,18 @@ test("a counter moved during the water speed write is saved but flagged for the 
   assert.match(await endTurn(car),/Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss/);
 });
 
+test("linked counters in two dry scenes do not block braking over D3 or leave a water note (pre-review)",async()=>{
+  const {car}=await builtCar(40);
+  const elsewhere={...scene,id:"elsewhere",tokens:new Collection(),drawings:new Collection(),regions:new Collection()};
+  const other=token(car,2000,2000,0);scene.tokens.splice(scene.tokens.indexOf(other),1);other.parent=elsewhere;elsewhere.tokens.push(other);
+  terrainRegion("Lot",{kind:"gravel"},[rect(2000,2000,100,100)]);
+  const scenes=game.scenes;game.scenes={contents:[scene,elsewhere]};
+  try {
+    assert.match(await command("speed",car,{speed:10}),/Car: speed 10 mph/);
+    assert.doesNotMatch(await endTurn(car),/water|counter/i);
+  } finally {game.scenes=scenes;}
+});
+
 test("linked counters in two scenes are ambiguous whichever scene is viewed (pre-review)",async()=>{
   const {car}=await moving({speed:40});
   terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);

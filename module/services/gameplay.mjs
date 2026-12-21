@@ -504,13 +504,18 @@ function verifyOwnMovement(actor,readSet) {
 // token actor's token, otherwise its one linked counter across all scenes
 // (getActiveTokens would see only the viewed canvas). Unlinked copies of the
 // base actor are never it. More than one linked counter, in any scenes, is
-// ambiguous and refused, so the viewed scene never decides which is real.
+// ambiguous and refused when any of them is in water, so the viewed scene
+// never decides which is real. When none is, the water rules have nothing to
+// apply whichever is real, so there is no counter to choose (null).
 export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter across the scenes; remove the extra counter so its position is unambiguous.";
 function encounterCounter(actor) {
   if(actor.isToken)return actor.token??null;
   const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);
   const linked=scenes.flatMap(scene=>(scene?.tokens?.contents??[]).filter(token=>token.actorLink&&(token.actorId===actor.id||token.actor===actor)));
-  if(linked.length>1)throw new Error(AMBIGUOUS_COUNTER);
+  if(linked.length>1) {
+    if(linked.every(token=>!vehicleWater(token,{tokenPose}).length))return null;
+    throw new Error(AMBIGUOUS_COUNTER);
+  }
   return linked[0]??null;
 }
 // Names of the water Regions the token's saved counter is in, for sheet notes;

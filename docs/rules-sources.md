@@ -213,8 +213,11 @@ too.
   asks the GM to rule on it. A speed change
   refuses braking over D3 while the vehicle's counter is in water. Outside a
   move command, that counter is the token actor's own token or the vehicle's
-  single linked counter across all scenes. Unlinked copies are ignored, and
-  two or more linked counters, in any scenes, are refused as ambiguous.
+  single linked counter across all scenes. Unlinked copies are ignored. Two
+  or more linked counters, in any scenes, are refused as ambiguous when any
+  of them is in water; when none is, no water rule applies either way. Water
+  contact along a path is tested on the sampled counter poses the movement
+  preview already uses, not on a continuous sweep.
 - `settleWaterDeceleration` (`module/services/terrain-regions.mjs`) runs in
   the end-of-turn vehicle pass, after the existing engine-out and crash
   slowdowns. It takes one snapshot (speed, suspension and counter),
