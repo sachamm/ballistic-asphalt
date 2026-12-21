@@ -1192,7 +1192,9 @@ it: the light's DP; the tire's DP and loss flags, HC and any handling change
 (with its tire-loss events); the wheelguard's armor and DP; or the turret's
 armor, fire effect and each turret weapon's DP and rockets. The fire effect
 carries the hit's key, so a retry finds it by that id and never mistakes an
-identical effect from an earlier hit for it; it is read back after each write. One rule
+identical effect from an earlier hit for it; it is read back after each write, and an
+effect with that key whose modifier or expiry differs from the marker stops the hit
+for GM review. One rule
 compares saved values with the marker, after the write and again on retry. A
 value equal to the after value is applied. A value still equal to the before
 value is missing, and the retry writes the marker's recorded value for it, even
@@ -1203,8 +1205,11 @@ it. Once the GM sets the before or the after value, the hit can go on. A write
 that changes a value is confirmed by the saved value. A hit that changes
 nothing, such as a turret hit on bare armor, is confirmed only when its whole
 marker saved. On retry, applied damage is skipped, missing turret weapon
-fields are written alone, and the later steps run. A null or malformed marker,
-or a marker naming another component, stops the hit before any effect.
+fields are written alone, and the later steps run. Turret weapon values are
+checked again after the armor write, so a change made meanwhile is kept and stops
+the hit. A null or malformed marker, a marker naming another component, or one
+whose after values would raise a value or clear a loss flag, stops the hit before
+any effect.
 Limitations: later steps that had partly run, such as a tire-loss hazard
 check before the one that failed, run again on retry. If a hook drops the
 marker from a write that changes the value, the hit goes on without retry

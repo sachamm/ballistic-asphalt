@@ -3,7 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {markerUpdate,hitMarker,isCount,isText,isValues,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
+import {markerUpdate,hitMarker,isCount,isText,isValues,lowers,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -68,7 +68,7 @@ const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.va
 export async function interceptWheelguard(actor,index,hit,roll,key) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0)for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner)) {
-    const armor=isValues(["plastic","metal","durability"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor});
+    const armor=isValues(["plastic","metal","durability"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor},lowers);
     if(!recorded)continue;
     // With a marker, complete any armor field still missing from its recorded values; never roll again.
     const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);

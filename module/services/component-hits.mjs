@@ -26,14 +26,15 @@ export function pendingHitKey(state) {
 }
 
 // The stored marker when it belongs to this hit, else null. Fields maps each
-// required field to its check.
-export function hitMarker(document,key,fields) {
+// required field to its check; consistent checks the record as a whole.
+export function hitMarker(document,key,fields,consistent=()=>true) {
   const raw=document?.flags?.[ID]?.[FLAG];
   if(raw===undefined)return null;
   const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   if(!plain(raw)||!isText(raw.key))throw malformed();
   if(raw.key!==key)return null;
   for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
+  if(!consistent(raw))throw malformed();
   return raw;
 }
 
@@ -101,4 +102,15 @@ export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map
 // A turret hit's fire effect carries the hit's key, so a retry finds this
 // hit's effect by id, never by an identical modifier and expiry.
 export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
-export const fireSaved=(actor,key)=>(actor.system.turnState?.fireEffects??[]).some(effect=>effect?.hit===key);
+// Whether the recorded fire effect saved: true when exactly one effect has its
+// id and its contents; false when none has its id. Any other effect with the
+// id (changed contents or a duplicate) is a conflict for GM review.
+export function fireSaved(actor,fire) {
+  const found=(actor.system.turnState?.fireEffects??[]).filter(effect=>effect?.hit===fire.hit);
+  if(!found.length)return false;
+  if(found.length===1&&found[0].modifier===fire.modifier&&found[0].expires===fire.expires)return true;
+  throw new Error(`${actor.name}: the fire effect saved for this hit differs from the one recorded (modifier ${fire.modifier}, expires ${fire.expires}); nothing more was applied. The hit stays pending for GM review.`);
+}
+// Damage only lowers recorded values and only sets loss flags. A record that
+// raises a value, or clears a flag, is malformed.
+export const lowers=record=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field]));

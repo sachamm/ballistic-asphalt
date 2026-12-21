@@ -468,3 +468,59 @@ test("a turret weapon conflict on retry stops before the missing armor and fire 
   await assert.rejects(command("next"),/Test gun durability is 2, neither/);
   assert.equal(b.system.armor.top.value,1);assert.equal((b.system.turnState.fireEffects??[]).length,0);
 });
+
+test("a fire effect a hook changes while keeping this hit's id is a conflict, not a confirmation",async()=>{
+  const {b}=await setup({turret:true});queue(fireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.turnState.fireEffects" in update){armed=false;b.system.turnState.fireEffects.at(-1).modifier=4;}return result;};
+  await assert.rejects(command("next"),/fire effect saved for this hit differs from the one recorded \(modifier 1, expires 2\)/);
+  await assert.rejects(command("next"),/differs from the one recorded/);
+  assert.equal(b.system.turnState.fireEffects.length,1);assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,1);
+});
+
+test("a turret weapon a hook changes during the retry's armor write is not overwritten",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  dropFields(b,["system.armor.top.value"]);
+  await assert.rejects(command("next"),/top armor damage not recorded/);
+  assert.equal(weapon.system.durability.value,3);
+  const original=b.update.bind(b);
+  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)weapon.system.durability.value=0;return result;};
+  await assert.rejects(command("next"),/Test gun durability is 0, neither its value before this hit \(3\) nor after it \(1\)/);
+  assert.equal(weapon.system.durability.value,0,"the hook's value is kept");assert.equal(b.system.armor.top.value,0);
+});
+
+test("markers that would raise a value or clear a loss flag are malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});queue(tireHit(b));
+  const fields={durability:9,wheelLost:false,missing:false,handlingClass:3},events={classChange:0,handlingLost:false,forcedCrash:false,hazards:[]};
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0,from:fields,to:{...fields,durability:12},amount:0,summary:"",events}}};
+  await assert.rejects(command("next"),/progress marker on Target car is malformed/);assert.equal(b.system.tires[0].value,9);
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0,from:{...fields,wheelLost:true},to:fields,amount:0,summary:"",events}}};
+  await assert.rejects(command("next"),/progress marker on Target car is malformed/);
+  saved.pending.length=0;queue(turretHit(b));
+  const turret=(items,armor={plastic:17,metal:0})=>({key:`${saved.id}:0`,side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:armor,items,fire:null});
+  b.flags={[FLAG]:{componentHit:turret([],{plastic:25,metal:0})}};
+  await assert.rejects(command("next"),/progress marker on Target car is malformed/);
+  b.flags={[FLAG]:{componentHit:turret([{id:weapon.id,from:{durability:1},to:{durability:3}}])}};
+  await assert.rejects(command("next"),/progress marker on Target car is malformed/);
+  assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
+});
+
+test("a wheelguard marker that would raise its armor is malformed",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:5});
+  guard.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,guard:guard.id,amount:0,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:5,metal:0,durability:1}}}};
+  await assert.rejects(command("next"),/progress marker on .* is malformed/);assert.equal(guard.system.guardArmor.value,2);
+});
+
+test("two identical hits on the same light are both applied; a retry of the second applies it once",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));queue(lightHit(b,lamp));
+  // Fail the second hit's control check only.
+  const original=b.update.bind(b);let controls=0;
+  b.update=async update=>{if("system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)&&++controls===2)throw new Error("control hook failed");return original(update);};
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.equal(lamp.system.durability.value,0,"both hits applied: 5, then 2, then 0");assert.equal(saved.pending.length,1);assert.equal(saved.resolvedHits,1);
+  assert.match(await command("next"),/damage was already recorded \(DP 0\)/);
+  assert.equal(lamp.system.durability.value,0);assert.equal(saved.pending.length,0);assert.equal(saved.resolvedHits,2);
+});
