@@ -62,6 +62,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
@@ -1104,6 +1105,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
+  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);

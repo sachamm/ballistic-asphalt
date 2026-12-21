@@ -25,6 +25,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(action==="refillPersonal") {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
+    if(data?.kind==="personalGrenadeLauncher")throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
     if(!data?.personal||!preset||preset.system.disposable||!data.ammunition?.max)throw new Error("Choose a reusable personal weapon or spare clip.");
     const missing=data.ammunition.max-data.ammunition.value,cost=missing*preset.system.ammoCost;
     if(missing<=0)throw new Error("This weapon or clip is already full.");

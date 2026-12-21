@@ -36,4 +36,7 @@ for(const [key,name,grenadeType,cost]of [["smokeGrenade","Smoke capsule","smoke"
 PERSONAL_PRESETS.vest={name:"Pocketed field vest",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalVest",cost:75,ge:6,wearMode:"carried",durability:{value:1,max:1}}};
 PERSONAL_PRESETS.armoredVest={name:"Protected pocketed field vest",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:46}}},system:{personal:true,kind:"personalVest",vestArmored:true,cost:225,ge:6,wearMode:"carried",durability:{value:3,max:3}}};
 PERSONAL_PRESETS.backpack={name:"Five-GE field backpack",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalBackpack",cost:40,ge:5,wearMode:"carried",durability:{value:1,max:1}}};
+// Hand-held launcher: p. 47 row (2 GE, to hit 7, $300, five rounds); grenades are bought by type, so it is sold empty.
+PERSONAL_PRESETS.grenadeLauncher=weapon("Hand-held grenade launcher",2,"0",7,300,5,0,"none",{kind:"personalGrenadeLauncher",grenadeRounds:[]});
+PERSONAL_PRESETS.grenadeLauncher.system.ammunition.value=0;
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;
