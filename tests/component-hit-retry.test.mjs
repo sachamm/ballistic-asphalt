@@ -524,3 +524,21 @@ test("two identical hits on the same light are both applied; a retry of the seco
   assert.match(await command("next"),/damage was already recorded \(DP 0\)/);
   assert.equal(lamp.system.durability.value,0);assert.equal(saved.pending.length,0);assert.equal(saved.resolvedHits,2);
 });
+
+test("a turret weapon a hook changes during the first armor write is not overwritten",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.update.bind(b);
+  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)weapon.system.durability.value=0;return result;};
+  await assert.rejects(command("next"),/Test gun durability is 0, neither its value before this hit \(3\) nor after it \(1\)/);
+  assert.equal(weapon.system.durability.value,0,"the hook's value is kept");assert.equal(saved.pending.length,1);
+});
+
+test("a turret weapon removed during the retry's armor write stops with the no-longer-installed error",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  dropFields(b,["system.armor.top.value"]);
+  await assert.rejects(command("next"),/top armor damage not recorded/);
+  const original=b.update.bind(b);
+  b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)await b.deleteEmbeddedDocuments("Item",[weapon.id]);return result;};
+  await assert.rejects(command("next"),/a turret weapon this hit damaged \(.*\) is no longer installed; nothing more was applied/);
+  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,1);
+});

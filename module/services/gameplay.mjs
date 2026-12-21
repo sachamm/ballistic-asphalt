@@ -682,7 +682,9 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const unconfirmed=turretMarker&&unconfirmedWrite(actor,faceArmor(actor,side),turretMarker,Boolean(turretKey&&fire)&&fireSaved(actor,fire));
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(turretMarker)confirmFire(actor,turretMarker);
-  if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
+  // A keyed hit checks its weapons again after the armor write, whose hooks may change them.
+  const itemWrites=turretKey?turretWeaponWrites(actor,itemRecords):itemUpdates;
+  if (itemWrites.length) await actor.updateEmbeddedDocuments("Item",itemWrites);
   if(turretKey)confirmItemDamage(actor,itemRecords);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await settleAerodynamics(actor,side,amount);
@@ -704,6 +706,17 @@ function itemDamage(item,value) {
 const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Object.fromEntries(fields.map(field=>[ITEM_PATHS[field],record.to[field]]))});
 const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:item.system.durability.value]));
 const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:actor.system.armor[side].metal});
+// The writes completing each recorded turret weapon's missing fields. A weapon
+// no longer installed, or one whose value conflicts, stops the hit before any write.
+function turretWeaponWrites(actor,records) {
+  const gone=records.filter(record=>!actor.items.get(record.id));
+  if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?"a turret weapon":"turret weapons"} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
+  return records.flatMap(record=>{
+    const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
+    if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
+    return missing.length?[itemWrite(record,missing)]:[];
+  });
+}
 // The shared rule per turret weapon: conflicts stop for GM review, and any
 // field still at its value before the hit is reported as not recorded.
 function confirmItemDamage(actor,records) {
@@ -730,17 +743,10 @@ async function resumeTurretHit(actor,hit,state,key) {
   const armor=isValues(["plastic","metal"]);
   const recorded=hitMarker(actor,key,{side:side=>side===hit.side,amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isTurretItems(actor),fire:isFireEffect(key)},raw=>lowers(raw)&&raw.items.every(lowers));
   if(!recorded)return null;
-  const gone=recorded.items.filter(record=>!actor.items.get(record.id));
-  if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?"a turret weapon":"turret weapons"} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
   // Check every recorded weapon before any write, so a conflict writes nothing,
-  // and again after the armor write, since its hooks may change a weapon.
-  const weaponWrites=()=>recorded.items.flatMap(record=>{
-    const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
-    if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
-    return missing.length?[itemWrite(record,missing)]:[];
-  });
-  weaponWrites();
+  // and again after the armor write, since its hooks may change or remove a weapon.
+  turretWeaponWrites(actor,recorded.items);
   const effects=actor.system.turnState.fireEffects??[],fireMissing=Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
   if(missingArmor.length||fireMissing) {
     await actor.update({...Object.fromEntries(missingArmor.map(field=>[`system.armor.${side}.${field==="plastic"?"value":"metal"}`,recorded.to[field]])),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})});
@@ -748,7 +754,7 @@ async function resumeTurretHit(actor,hit,state,key) {
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
   }
-  const writes=weaponWrites();
+  const writes=turretWeaponWrites(actor,recorded.items);
   if(writes.length){await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,recorded.items);}
   // No settleAerodynamics: turret hits strike the top, and only front and rear airfoils take hits.
   await settleDependents(actor,armorLossFlags(actor.system.armor));

@@ -1206,8 +1206,8 @@ that changes a value is confirmed by the saved value. A hit that changes
 nothing, such as a turret hit on bare armor, is confirmed only when its whole
 marker saved. On retry, applied damage is skipped, missing turret weapon
 fields are written alone, and the later steps run. Turret weapon values are
-checked again after the armor write, so a change made meanwhile is kept and stops
-the hit. A null or malformed marker, a marker naming another component, or one
+checked again after each armor write, first or retry, so a change made meanwhile
+(or a weapon removed) is kept and stops the hit. A null or malformed marker, a marker naming another component, or one
 whose after values would raise a value or clear a loss flag, stops the hit before
 any effect.
 Limitations: later steps that had partly run, such as a tire-loss hazard
