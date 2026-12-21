@@ -187,6 +187,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
   catch(error) { await recover(error,steps); }
   // Append to the encounter as it is now, so another character's grenade saved meanwhile is
   // kept. Nothing has been saved yet, so a failure here can safely roll back.
+  // Both documents must still show this shot: a launcher refilled or an action changed while
+  // the other write was pending would otherwise fire a grenade without its cost.
+  if(!steps.every(step=>step.is(step.written)))await recover(new Error("The launcher or firing action changed before the grenade was recorded; nothing was fired."),steps);
   let latest;
   try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);

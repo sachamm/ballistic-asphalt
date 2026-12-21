@@ -637,3 +637,19 @@ test("a payment refused as a replay is never mistaken for a lost response",async
   });
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),100);assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"]]);
 });
+
+test("a launcher refilled while the firing-action write is pending records no grenade",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;item.system.grenadeRounds=["smoke","paint"];item.system.ammunition.value=2;item.system.lastFired="";}return result;};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
+    assert.match(error.message,/^The launcher or firing action changed before the grenade was recorded; nothing was fired\.$/);assert.equal(error.code,undefined);return true;
+  });
+  assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
+});
+
+test("the setup control is labelled as replacing the load",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{weaponActionLabel\}\}">Replace load during setup<\/button>/);
+});

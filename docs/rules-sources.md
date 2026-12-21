@@ -2743,7 +2743,8 @@ is reported and left as found rather than reverted, since another editor could h
 saved the same values (a purchase then keeps its payment). A purchase is refused, and
 refunded, if an encounter started or the launcher became unusable while it was paid,
 and any load is undone if an encounter started while the launcher write was pending.
-Only a ledger entry this attempt created stands in for a lost payment response. A queued command still carries its requested phase, which
+Only a ledger entry this attempt created stands in for a lost payment response. A shot
+is recorded only while both the launcher and the firing action still show it. A queued command still carries its requested phase, which
 is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
 by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.
