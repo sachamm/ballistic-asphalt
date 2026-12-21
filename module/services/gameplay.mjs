@@ -215,12 +215,13 @@ export async function requestAction(action, actorUuid, payload = {}) {
   });
 }
 
-// Edits other users make, counted per document, so a collision in progress can
-// tell an edit that landed inside one of its own writes from that write.
-const remoteEdits=new Map();
+// Edits other users make to the documents a collision in progress watches,
+// counted per document, so it can tell an edit that landed inside one of its
+// own writes from that write. A watch ends with its collision.
+const remoteWatches=new Set();
 function noteRemoteEdit(document,userId) {
   if(typeof userId!=="string"||userId===game.user?.id)return;
-  for(const target of [document,document?.parent])if(target?.uuid)remoteEdits.set(target.uuid,(remoteEdits.get(target.uuid)??0)+1);
+  for(const watch of remoteWatches)for(const target of [document,document?.parent])if(target?.uuid&&watch.has(target.uuid))watch.set(target.uuid,watch.get(target.uuid)+1);
 }
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
@@ -1840,6 +1841,11 @@ function fixedObstacleRegion(token,regionId) {
 // the Region's remaining DP is read back after saving, and an interrupted
 // collision is never repeated.
 async function collideFixedObstacle(actor,payload,state,user) {
+  const watch=new Map();remoteWatches.add(watch);
+  try{return await resolveFixedObstacle(actor,payload,state,user,watch);}
+  finally{remoteWatches.delete(watch);}
+}
+async function resolveFixedObstacle(actor,payload,state,user,watch) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
   const choices=fixedObstacleChoices(terrainRegionSources(scene,source));
@@ -1886,10 +1892,11 @@ async function collideFixedObstacle(actor,payload,state,user) {
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
         // Another user's edit counts even when it leaves the same values.
-        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>remoteEdits.get(uuid)??0))
+        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>watch.get(uuid)??0))
       };
     } catch {return null;}
   };
+  for(const uuid of [actor.uuid,source.uuid,document.uuid])if(uuid&&!watch.has(uuid))watch.set(uuid,0);
   const PARTS=["token","region","scene","speed","handling","vehicle","remote"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
@@ -1971,16 +1978,20 @@ async function collideFixedObstacle(actor,payload,state,user) {
   await saveEncounter(state);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
-  const durable=(()=>{try{const key=contactKey(actor.uuid,reference);return readContacts(game.settings.get(ID,"encounter")?.collisionContacts).some(record=>record.key===key&&record.status==="applying");}catch{return false;}})();
-  if(!durable)throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
+  const key=contactKey(actor.uuid,reference);
+  // The saved record's status: "applying", "applied", null when absent, or
+  // undefined when the saved list cannot be read.
+  const savedStatus=()=>{try{return readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key)?.status??null;}catch{return undefined;}};
+  if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   // A change during that save is still before any effect: withdraw the new
   // record so a corrected retry is not blocked. If the withdrawal cannot be
   // saved, the record stays and the collision is reported as interrupted.
   if(!sameParts(fingerprint(),expected)) {
-    const key=contactKey(actor.uuid,reference);
     state.collisionContacts=readContacts(state.collisionContacts).filter(record=>record.key!==key);
+    const kept=`${conflict} The collision record could not be withdrawn, so it reads as interrupted and a retry is refused; the GM adjudicates with the damage tools.`;
     try{await saveEncounter(state);}
-    catch(error){error.message=`${error.message} ${conflict} The collision record could not be withdrawn, so it reads as interrupted; the GM adjudicates with the damage tools.`;throw error;}
+    catch(error){error.message=`${error.message} ${kept}`;throw error;}
+    if(savedStatus()!==null)throw new Error(kept);
     throw new Error(conflict);
   }
   try {
@@ -1999,12 +2010,14 @@ async function collideFixedObstacle(actor,payload,state,user) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
+    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
   }
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
+  const stale=`The collision was fully applied (final speed ${finalSpeed} mph), but its record still reads as interrupted; do not reapply any of its effects.`;
   try{await saveEncounter(state);}
-  catch(error){error.message=`${error.message} The collision was fully applied (final speed ${finalSpeed} mph), but its record still reads as interrupted; do not reapply any of its effects.`;throw error;}
+  catch(error){error.message=`${error.message} ${stale}`;throw error;}
+  if(savedStatus()!=="applied")throw new Error(stale);
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
     :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;

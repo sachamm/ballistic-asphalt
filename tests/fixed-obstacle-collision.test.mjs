@@ -535,3 +535,27 @@ test("an encounter save that does not persist the collision record applies no ef
   finally{game.settings.set=set;}
   assert.equal(car.system.armor.front.value,front);assert.equal(dpOf(tree),40);
 });
+
+test("a withdrawal that does not persist says the record stays and a retry is refused",async()=>{
+  const {counter,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{if(++saves===1){counter.rotation=90;return set(...args);}};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/could not be withdrawn, so it reads as interrupted and a retry is refused/);}
+  finally{game.settings.set=set;}
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("a completion save that does not persist says the collision was fully applied",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{if(++saves===1)return set(...args);};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/^Error: The collision was fully applied \(final speed 0 mph\), but its record still reads as interrupted; do not reapply any of its effects\.$/);}
+  finally{game.settings.set=set;}
+  assert.equal(car.system.speed,0);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("the obstacle's DP before the collision is named for recovery when another user's edit lands inside the Region save",async()=>{
+  const {tree,collide}=await setup({dp:40});registerGameplay();
+  const update=tree.update;tree.update=async data=>{tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};hooks.updateRegion(tree,{},{}, "other-user");return update(data);};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/to the obstacle, which had 40 DP, 34 DP left/);
+});
