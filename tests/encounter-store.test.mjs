@@ -20,6 +20,14 @@ test("two overlapping snapshot saves both survive",async()=>{
   assert.deepEqual(second.collisionContacts,live().collisionContacts,"the saved snapshot is brought up to date");
 });
 
+test("a new encounter set up while another save lands still starts",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,400,450,0);canvas.scene=scene;
+  const update=a.update.bind(a);let done=false;
+  a.update=async(...args)=>{if(!done){done=true;await mutateEncounter(state=>{state.nightCombat=true;});}return update(...args);};
+  assert.match(await command("start"),/Encounter started/);
+  assert.equal(live().active,true);assert.equal(live().nightCombat,true);
+});
+
 test("a stale snapshot cannot erase a newer contact record",async()=>{
   const stale=readEncounter(),current=readEncounter();
   current.collisionContacts=[...(current.collisionContacts??[]),{key:"x|y",status:"applying"}];await saveEncounter(current);
@@ -27,12 +35,41 @@ test("a stale snapshot cannot erase a newer contact record",async()=>{
   assert.deepEqual(live().collisionContacts.map(record=>record.key),["x|y"]);
 });
 
-test("a stale snapshot removes only what it removed itself",async()=>{
+test("a stale snapshot may add entries but not remove ones it cannot identify",async()=>{
   const seed=readEncounter();seed.pending=[{actorUuid:"A",amount:1},{actorUuid:"B",amount:2}];await saveEncounter(seed);
   const stale=readEncounter(),current=readEncounter();
   current.pending.push({actorUuid:"C",amount:3});await saveEncounter(current);
-  stale.pending.shift();await saveEncounter(stale);
-  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["B","C"]);
+  const adder=readEncounter();
+  stale.pending.shift();
+  await assert.rejects(saveEncounter(stale),/pending lost an entry that another save may have queued again/);
+  adder.pending.push({actorUuid:"E",amount:5});await saveEncounter(adder);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A","B","C","E"]);
+});
+
+test("a hit consumed and queued again is not removed by a stale snapshot",async()=>{
+  const seed=readEncounter();seed.pending=[{actorUuid:"A",amount:1}];await saveEncounter(seed);
+  const stale=readEncounter();
+  const consumer=readEncounter();consumer.pending.shift();await saveEncounter(consumer);
+  const requeue=readEncounter();requeue.pending.push({actorUuid:"A",amount:1});await saveEncounter(requeue);
+  stale.pending.shift();
+  await assert.rejects(saveEncounter(stale),/lost an entry/);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
+});
+
+test("two snapshots claiming the same new record conflict even with equal content",async()=>{
+  const seed=readEncounter();seed.collisionContacts=[];await saveEncounter(seed);
+  const one=readEncounter(),two=readEncounter();
+  one.collisionContacts.push({key:"a|b",status:"applying"});two.collisionContacts.push({key:"a|b",status:"applying"});
+  await saveEncounter(one);
+  await assert.rejects(saveEncounter(two),/collisionContacts \(a\|b\) was added by both saves/);
+});
+
+test("added entries keep the submitted order",async()=>{
+  const seed=readEncounter();seed.pending=[{actorUuid:"A"}];await saveEncounter(seed);
+  const stale=readEncounter(),other=readEncounter();
+  other.pending.push({actorUuid:"X"});await saveEncounter(other);
+  stale.pending=[{actorUuid:"A"},{actorUuid:"B"},{actorUuid:"A"}];await saveEncounter(stale);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A","X","B","A"]);
 });
 
 test("both changing the same value differently is refused and writes nothing",async()=>{
@@ -48,7 +85,7 @@ test("two records for the same pair from different snapshots are a conflict, not
   const stale=readEncounter(),current=readEncounter();
   current.collisionContacts=[{key:"a|b",status:"applying"}];await saveEncounter(current);
   stale.collisionContacts=[{key:"a|b",status:"applied"}];
-  await assert.rejects(saveEncounter(stale),/both changed collisionContacts \(a\|b\)/);
+  await assert.rejects(saveEncounter(stale),/collisionContacts \(a\|b\) was added by both saves/);
   assert.deepEqual(live().collisionContacts,[{key:"a|b",status:"applying"}]);
 });
 

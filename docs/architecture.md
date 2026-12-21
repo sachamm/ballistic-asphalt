@@ -158,9 +158,11 @@ the setting directly.
     only the other save changed keeps the other save's value;
   - records with a string `key` or `id` (contact records, grenades) are
     matched by it and merged field by field; a record one save removed and
-    the other changed is a conflict;
-  - other list entries are counted, so an entry the command did not remove
-    stays and two equal entries added independently are both kept;
+    the other changed, or a record both saves added, is a conflict;
+  - other list entries (pending hits, for example) have no identity: the
+    command's additions are appended in its order, so two equal entries added
+    independently are both kept, but a stale save that removes one is refused,
+    since it cannot be told apart from an equal entry queued since;
   - a snapshot read before the encounter moved to another turn or phase,
     ended, or was replaced (a different `id`) is refused, since its action was
     decided against a state that no longer holds;
@@ -181,7 +183,8 @@ the setting directly.
   - edits made during the write cannot be carried onto what was saved;
   - it was rebased and edits made during the write change the phase.
 
-  A new encounter (`start`) is based on the write it replaces.
+  A new encounter (`start`) replaces whatever is saved when its turn in the
+  queue comes, unless another encounter has started meanwhile.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no

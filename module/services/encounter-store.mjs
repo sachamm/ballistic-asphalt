@@ -73,10 +73,11 @@ function merge(base,fresh,ours,path="") {
   throw new EncounterConflict(path);
 }
 // Records with a string key or id are matched by it and merged field by field;
-// a record one side deleted and the other changed is a conflict. Other entries
-// are counted: what this command removed relative to its base is removed from
-// the fresh list, and what it added is appended, so two equal entries added
-// independently are both kept.
+// a record one side deleted and the other changed is a conflict, and so is a
+// record both added (two claims to the same contact, for example). Other
+// entries are counted: what this command added is appended in its own order, so
+// two equal entries added independently are both kept. A stale save may not
+// remove such an entry (see assertNoUnkeyedRemovals).
 const identity=item=>{if(!isPlain(item))return undefined;const id=item.key??item.id;return typeof id==="string"&&id?id:undefined;};
 function byIdentity(list,path) {
   const map=new Map();
@@ -88,20 +89,24 @@ function mergeList(base,fresh,ours,path) {
   const count=list=>{const counts=new Map();for(const item of list)if(identity(item)===undefined){const key=json(item);counts.set(key,(counts.get(key)??0)+1);}return counts;};
   const [plainBase,plainOurs]=[count(base),count(ours)];
   const removed=new Map([...plainBase].map(([key,n])=>[key,n-(plainOurs.get(key)??0)]).filter(([,n])=>n>0));
-  const added=new Map([...plainOurs].map(([key,n])=>[key,n-(plainBase.get(key)??0)]).filter(([,n])=>n>0));
+  // Entries of ours matched against the base in order; the rest are additions.
+  const unmatched=new Map(plainBase);
   const result=[];
   for(const item of fresh) {
     const id=identity(item);
     if(id===undefined){const key=json(item),n=removed.get(key)??0;if(n>0){removed.set(key,n-1);continue;}result.push(copy(item));continue;}
     const where=`${path} (${id})`;
-    if(inOurs.has(id)){result.push(merge(inBase.get(id),item,inOurs.get(id),where));continue;}
+    if(inOurs.has(id)){
+      if(!inBase.has(id))throw new EncounterConflict(where,`${where} was added by both saves`);
+      result.push(merge(inBase.get(id),item,inOurs.get(id),where));continue;
+    }
     if(!inBase.has(id)){result.push(copy(item));continue;}
     // This command deleted the record; the other save must not have changed it.
     if(json(item)!==json(inBase.get(id)))throw new EncounterConflict(where,`${where} was changed by one save and removed by the other`);
   }
   for(const item of ours) {
     const id=identity(item);
-    if(id===undefined){const key=json(item),n=added.get(key)??0;if(n>0){added.set(key,n-1);result.push(copy(item));}continue;}
+    if(id===undefined){const key=json(item),n=unmatched.get(key)??0;if(n>0)unmatched.set(key,n-1);else result.push(copy(item));continue;}
     if(inFresh.has(id))continue;
     if(!inBase.has(id)){result.push(copy(item));continue;}
     // The other save deleted the record; this command must not have changed it.
@@ -109,6 +114,27 @@ function mergeList(base,fresh,ours,path) {
     if(json(item)!==json(inBase.get(id)))throw new EncounterConflict(where,`${where} was changed by one save and removed by the other`);
   }
   return result;
+}
+
+// Entries without a key or id cannot be told apart from an equal entry added
+// since: removing one from a stale snapshot could remove someone else's (a
+// hit consumed and then queued again, for example). A stale save that removes
+// any is refused.
+function assertNoUnkeyedRemovals(base,ours,path="") {
+  if(Array.isArray(base)) {
+    const list=Array.isArray(ours)?ours:[],have=new Map();
+    for(const item of list)if(identity(item)===undefined){const key=json(item);have.set(key,(have.get(key)??0)+1);}
+    for(const item of base) {
+      const id=identity(item);
+      if(id!==undefined){const match=list.find(other=>identity(other)===id);if(match!==undefined)assertNoUnkeyedRemovals(item,match,`${path} (${id})`);continue;}
+      const key=json(item),n=have.get(key)??0;
+      if(n<1)throw new EncounterConflict(path,`${path||"a list"} lost an entry that another save may have queued again`);
+      have.set(key,n-1);
+    }
+    return;
+  }
+  if(isPlain(base)&&isPlain(ours))for(const key of Object.keys(base))assertNoUnkeyedRemovals(base[key],ours[key],path?`${path}.${key}`:key);
+  else if(isPlain(base)&&ours===undefined)assertNoUnkeyedRemovals(base,{},path);
 }
 
 let queue=Promise.resolve();
@@ -181,6 +207,7 @@ export function saveEncounter(state,options) {
       // Moving to another phase, ending or replacing the encounter must be
       // decided against the latest state, not merged over saves it never saw.
       if(epoch(ours)!==epoch(from))throw new EncounterConflict("","another save landed before this phase change, ending or new encounter");
+      assertNoUnkeyedRemovals(from,ours);
       next=merge(from,now,ours);
     }
     let saved;
