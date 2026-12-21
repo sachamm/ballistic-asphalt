@@ -1245,6 +1245,33 @@ The controlled-skid distance continuation above is an explicit interpretation
 for declared controlled skids, not a change to the p. 17 half-move limit for
 uncontrolled table skids.
 
+Crash Table 1 (p. 17) moves a skidding or spinning vehicle along the direction
+it was travelling before the maneuver or hazard that caused the crash, which may
+differ from where it points. Every crash heading is therefore its direction of
+travel: the counter's facing, or the opposite direction while it reverses. This
+covers maneuvers, controlled skids, speed-change and GM hazards, road zones,
+jump landings, tire and wheel loss, bootleggers, cycle blades, sidecar jettison
+and queued hits (gunfire, grenade blasts, melee and personal fire), as well as
+collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
+target's speed when the hit is queued. A control roll given no heading (sidecar
+jettison, area-sweep and mine-burst hits) reads the counter's current facing and
+speed; it used to default to 0 degrees. GM hazards, braking and jump landings
+also read the counter's current facing rather than the facing recorded at the
+last move, because crash movement such as a fishtail can turn the counter
+without recording a move.
+A crash that replaces one under way, or pending from an earlier phase, keeps the
+recorded heading, since the vehicle is still moving that way. Later replacements
+in the same phase keep it too (the record marks the heading as inherited). A crash recorded
+earlier in the same phase has not moved the vehicle yet, so a worse one replacing
+it (for example a maneuver's crash after a road hazard on the same move) uses its
+own heading. After a skid's slide, the rest of
+the phase's move is ordinary travel, so a reversing vehicle continues backwards.
+A road zone met while a crash moves the counter takes the crash's heading on the
+slide itself and ordinary travel on the rest of a skid's move, including in the
+crash's final phase after its record is cleared. A crash from a contact on that
+ordinary-travel part takes the ordinary heading even when a follow-up skid is
+already pending.
+
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.
 Solid road fields therefore check movement paths, while burning-oil exposure
