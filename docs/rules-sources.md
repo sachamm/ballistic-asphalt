@@ -310,6 +310,8 @@ formula is introduced.
   headings (more than 90 degrees apart counts as opposite). The sheet now offers
   this choice. Before, it never sent one, so every sheet sideswipe counted as
   same-direction.
+- A vehicle that loses control after a collision crashes along its direction of
+  travel: backwards, opposite its facing, when it was reversing.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected
@@ -339,12 +341,66 @@ Not implemented, and still open under Issue #22:
   extracted text gives no corner choices because Figure 10 is an image, so the
   pivot is not automated. The `conformCollisionPoses` deflection helpers stay
   unwired and the GM positions counters.
-- Fixed objects and barriers (p. 22). `fixedObstacleImpact` in
-  `module/rules/terrain.mjs` covers the damage cap. The service still lacks a scene
-  representation of fixed objects. The text also gives no obstacle DM for the
-  Temporary Speed Table after a breach, so barrier collisions are not wired.
-- Collisions that involve more than two vehicles at once, sheet/canvas
-  previews, and live Foundry v14 verification.
+- Collisions that involve more than two vehicles at once. Classic pp. 18–21
+  define only two-party collisions, and p. 20 treats hitting something else
+  during contact as a new pairwise collision. No source procedure was found for
+  simultaneous multi-vehicle impacts, so this needs a design decision.
+- Sheet/canvas previews and live Foundry v14 verification.
+
+## Fixed-object collisions, December 20, 2026 (Issue #22)
+
+`module/rules/fixed-obstacle-collision.mjs`, the GM `obstacleCollision` command
+in `module/services/gameplay.mjs` and `tests/fixed-obstacle-collision.test.mjs`
+implement Classic 2014 printed p. 22 (Fixed Objects). It uses the Head-On and
+Sideswipe procedures on pp. 20–21 that p. 22 refers to. The obstacle is a scene
+Region tagged `fixedObstacle` with a DP value, as added for Issue #13.
+
+Sourced outcomes:
+- The vehicle's ram damage (the p. 19 speed-table roll plus any bumper-spike
+  die per p. 57, times its own DM, as for vehicle collisions) is dealt to the
+  object. The object deals exactly
+  the damage it takes back to the vehicle, never more than its remaining DP.
+  Damage equal to the DP destroys it. Both p. 22 worked examples are tests.
+- The GM classifies the collision as Head-On or Sideswipe. An unbroken obstacle
+  stops a Head-On. A destroyed one leaves the vehicle at its Temporary Speed
+  (p. 21 TST). A Sideswipe never changes speed (p. 21, step 7), and the vehicle
+  slides along an unbroken obstacle.
+- Hazards: one step per 10 mph of speed change for a Head-On and per 10 mph of
+  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll is made
+  at the original speed through the same path as vehicle collisions.
+- Later phases still in contact are not new collisions (p. 20, which names
+  sliding along a building as an example). The contact is recorded with the
+  vehicle collision contacts and cleared at a phase end once the counter is
+  clear of the Region, or the Region is gone or no longer a fixed obstacle.
+- Contact (implementation choice): a counter touches the obstacle when their
+  areas overlap or their outlines are within √½ pixel, converted to inches at
+  the scene scale. Foundry v14 saves token x and y as whole pixels, so a counter
+  stopped exactly at the boundary may be saved up to that far away. A margin of
+  a millionth of an inch keeps a gap of exactly √½ pixel from being lost to
+  floating-point error. The allowance is far below the ¼-inch movement step,
+  and terrain zones use the same saved poses.
+- A reversing vehicle that loses control crashes backwards along its direction
+  of travel.
+
+Interpretations for confirmation:
+- **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
+  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
+  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+- **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
+  p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
+  (the object is stationary), divided by 4 and rounded up to 5 mph.
+- **Remaining DP.** The Region's `dp` is read as the object's current DP and is
+  lowered after each collision. A destroyed object's `fixedObstacle` tag is
+  removed.
+- **Impact facing.** A Head-On strikes with the leading face (front, or rear
+  when reversing) unless the GM names front or rear. A Sideswipe needs the GM
+  to name left or right.
+- **Not automated.** A stationary vehicle is refused, since there is no
+  collision speed. A front ramplate impact is refused, because p. 57 defines
+  ramplate damage only against another vehicle. Building and wall double breaches
+  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  stay with the GM, as they do for vehicle collisions.
+
 
 ## Jumping, falling, and edge drops, December 14, 2026
 

@@ -10,7 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
-import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied} from "../rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -69,6 +69,7 @@ import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -76,8 +77,9 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
-import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
+import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -234,6 +236,36 @@ export async function requestAction(action, actorUuid, payload = {}) {
   });
 }
 
+// Every write a collision makes carries its operation id. Any other create,
+// update or delete of a document it watches (from any user or window) is
+// counted, so an edit that lands inside one of the collision's own writes is
+// told apart from that write. A watch ends with its collision.
+const editWatches=new Set(),ENCOUNTER_WATCH="Setting.encounter";
+function noteOutsideEdit(document,options) {
+  for(const watch of editWatches)if(options?.[ID]?.collision!==watch.id)for(const target of [document,document?.parent])if(target?.uuid&&watch.counts.has(target.uuid)){
+    watch.counts.set(target.uuid,watch.counts.get(target.uuid)+1);
+    // An outside edit to the obstacle may be written over by the collision's
+    // own Region save; its terrain is kept so the GM can restore it.
+    if(target===document&&target.uuid===watch.region){try{watch.regionSeen=JSON.parse(JSON.stringify(target.toObject?.(true)?.flags?.[ID]?.terrain??null));}catch{watch.regionSeen=undefined;}}
+  }
+}
+// A view of a document whose writes carry the operation id. Methods run on the
+// document itself, except unsetFlag, which must reach update through the view.
+function taggedDocument(document,id,overrides={}) {
+  const tag=options=>({...options,[ID]:{...options?.[ID],collision:id}});
+  const writes={
+    update:(data,options)=>document.update(data,tag(options)),
+    updateEmbeddedDocuments:(type,rows,options)=>document.updateEmbeddedDocuments(type,rows,tag(options)),
+    ...overrides
+  };
+  const view=new Proxy(document,{get(target,key){
+    if(Object.hasOwn(writes,key))return writes[key];
+    if(key==="unsetFlag")return (...args)=>target.unsetFlag.apply(view,args);
+    const value=Reflect.get(target,key,target);
+    return typeof value==="function"&&key!=="constructor"?value.bind(target):value;
+  }});
+  return view;
+}
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -252,12 +284,14 @@ export function registerGameplay() {
     for(const person of people)for(const app of Object.values(person.apps))if(app.rendered)app.render({force:true});
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:refreshCharacterSheets});
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,refreshCharacterSheets);
   // A character's counter moving or being selected changes what is in reach.
   for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>{if(token?.actor?.type==="driver")refreshCharacterSheets();});
   Hooks.on("controlToken",token=>{if((token?.document??token)?.actor?.type==="driver")refreshCharacterSheets();});
-  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
-  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  // The encounter setting is watched too; its own saves carry the same id.
+  for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);refreshCharacterSheets();});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
@@ -632,10 +666,12 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
   if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
 }
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null}={}) {
+// `token` names the counter the control check is made for; without it the
+// actor's first active counter is used.
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null}={}) {
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
-  const token=actor.getActiveTokens(false,true)[0];
+  const token=counter??actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
     const geometry=tokenPose(token);
     // `at` reads oil where the event happened; otherwise the saved token pose.
@@ -1319,12 +1355,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
   // even derived handling writes. The resolver refreshes after its preflight.
   if(action==="collision") return collide(actor,payload,state,user);
+  if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
@@ -1875,6 +1912,9 @@ async function collide(actor,payload,state,user) {
   if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision between them is possible after a phase end finds their counters apart.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,target.actor.uuid);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
+  // A crash after the collision travels the way each vehicle was moving:
+  // backwards for a reversing vehicle.
+  const headingA=travelHeadingOf(sourceShape.pose,actor.system.speed),headingB=travelHeadingOf(targetShape.pose,target.actor.system.speed);
   const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
   if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle. A ${selected.type} collision treats the vehicle whose record resolves it as the rammer, so resolve it from ${target.actor.name}'s record. On a border case the GM may confirm that ${actor.name} rammed.`);
   // Retain the existing configuration admission even when its design weight
@@ -1916,7 +1956,7 @@ async function collide(actor,payload,state,user) {
     await refreshHandlingEquipment(actor);
     await damageVehicle(actor,hitA,state,preparedA);
     await damageVehicle(target.actor,hitB,state,preparedB);
-    await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
+    await applyControl(actor,result.hazardA,2,state,headingA);await applyControl(target.actor,result.hazardB,2,state,headingB);
     await actor.update({"system.speed":finalSpeedA});await target.actor.update({"system.speed":finalSpeedB});
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
@@ -1932,18 +1972,322 @@ async function collide(actor,payload,state,user) {
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
   return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
 }
+// The fixed-obstacle Region `regionId` on the token's scene, converted to
+// tabletop inches, or null when it is absent, untagged, out of the token's
+// elevation range or not a fixed obstacle. An unsupported shape throws.
+function fixedObstacleRegion(token,regionId) {
+  const entry=terrainRegionSources(token.parent,token).find(source=>source.id===regionId&&source.terrain?.kind==="fixedObstacle");
+  if(!entry)return null;
+  const {regions:[region],unsupported:[problem]}=sceneTerrainRegions([entry],tokenPose(token).scale);
+  if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
+  return region;
+}
+
+// Classic p. 22: a vehicle collides with a DP-rated fixed object. The GM
+// classifies it as Head-On or Sideswipe and, for a Head-On, enters the
+// obstacle's DM for the Temporary Speed Table. Writes follow the vehicle
+// collision: the contact is recorded as "applying" before the first effect,
+// the Region's remaining DP is read back after saving, and an interrupted
+// collision is never repeated.
+async function collideFixedObstacle(actor,payload,state,user) {
+  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
+  try{return await resolveFixedObstacle(actor,payload,state,user,watch);}
+  finally{editWatches.delete(watch);}
+}
+async function resolveFixedObstacle(actor,payload,state,user,watch) {
+  requireGM(user);
+  // The encounter this command was validated against; the live setting must
+  // still match it when the collision starts writing.
+  const loaded=JSON.parse(JSON.stringify(state));
+  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
+  const choices=fixedObstacleChoices(terrainRegionSources(scene,source));
+  if(!choices.tagged)throw new Error(NO_FIXED_OBSTACLE);
+  const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
+  // Same availability text as the sheet when only unusable obstacles exist.
+  if(!obstacle)throw new Error(choices.available?CHOOSE_OBSTACLE:choices.status);
+  const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
+  watch.region=document?.uuid;
+  const shape=tokenPose(source);
+  if(!counterTouchesPolygon(shape,obstacle.points,{tolerance:savedPositionTolerance(shape.scale)}))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
+  // Classic p. 20: sliding along an object is not a new collision.
+  const prior=findContact(state.collisionContacts,actor.uuid,reference);
+  const admission=contactAdmission(prior);
+  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${obstacle.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. Repeating it would apply effects twice, so it is refused; the GM adjudicates the remaining effects with the damage tools. A phase end clears this record once the counter is clear of the obstacle.`);
+  if(admission==="continued")throw new Error(`${actor.name} has stayed in contact with ${obstacle.name} since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision is possible after a phase end finds the counter clear of the obstacle.`);
+  assertContactCapacity(state.collisionContacts,actor.uuid,reference);
+  const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
+  if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
+  // One guard for every write. The fingerprint covers every input the outcome
+  // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
+  // level), the Region (identity, terrain, shape, elevation), the scene (grid
+  // scale, level membership), the scene's Drawings (road hazards), the speed, the handling state (handling and
+  // turn state) and the rest of the vehicle (system data and items). Before each write all
+  // parts must match what this command last saw. Each write names the parts it
+  // changes; every other part must be identical after it, and the Region
+  // terrain and final speed must be exactly what was written. Handling refreshes
+  // and the control roll may change only the handling part; only vehicle damage
+  // may change armor and items, since its result is not known in advance.
+  // Canonical JSON (sorted keys) so a saved key order never reads as a change.
+  const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
+  const HANDLING_FIELDS=["handling","handlingClass","equipmentHandling","activeSuspension","turnState"];
+  const fingerprint=()=>{
+    try {
+      const token=scene.tokens.get(source.id),region=scene.regions.get(obstacle.id),pose=token?.toObject?.(true),area=region?.toObject?.(true);
+      const {speed:current,...system}=actor.toObject().system;
+      const handling=Object.fromEntries(HANDLING_FIELDS.map(name=>[name,system[name]??null]));
+      for(const name of HANDLING_FIELDS)delete system[name];
+      return {
+        token:canonical([token===source,token?.actor?.uuid,pose&&[pose.x,pose.y,pose.rotation,pose.elevation,pose.width,pose.height,pose.level??null]]),
+        region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
+        // Contact and eligibility also depend on the grid scale and level membership.
+        scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
+        // Road hazards add to the control roll's difficulty only through oil or
+        // burning oil under the counter (applyControl): those zones, by id and
+        // kind, read as applyControl reads them. Hazards elsewhere do not count.
+        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state).filter(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
+        speed:canonical(current),
+        handling:canonical(handling),
+        vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
+        // Another user's edit counts even when it leaves the same values.
+        remote:canonical([actor.uuid,source.uuid,document.uuid,ENCOUNTER_WATCH].map(uuid=>watch.counts.get(uuid)??0)),
+        encounter:canonical(game.settings.get(ID,"encounter")??null)
+      };
+    } catch {return null;}
+  };
+  for(const uuid of [actor.uuid,source.uuid,document.uuid,ENCOUNTER_WATCH])if(uuid&&!watch.counts.has(uuid))watch.counts.set(uuid,0);
+  const PARTS=["token","region","scene","road","speed","handling","vehicle","remote","encounter"];
+  const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
+  const baseline=fingerprint();
+  if(!baseline)throw new Error(`The counter, ${obstacle.name}, the vehicle or the encounter could not be read, so the collision was not resolved and no dice were rolled.`);
+  // Another resolution of this pair may have saved its contact record while
+  // this one rolled or waited. Its roll is then the one that counts: this
+  // command's numbers are not offered for adjudication or a retry.
+  const pairKey=contactKey(actor.uuid,reference),loadedRecord=canonical(readContacts(loaded.collisionContacts).find(record=>record.key===pairKey)??null);
+  const rival=()=>{
+    let record;try{record=readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===pairKey);}catch{return null;}
+    return record&&record.operation!==watch.id&&canonical(record)!==loadedRecord?record:null;
+  };
+  const refusal=fallback=>{
+    const record=rival();
+    return record?`Another resolution of the collision between ${actor.name} and ${obstacle.name} was recorded while this one was being resolved (turn ${record.turn}, phase ${record.phase}, ${record.status==="applied"?"applied":"in progress or interrupted"}). This command applied no effects and its roll is discarded: do not adjudicate or repeat it; the recorded collision stands.`:fallback;
+  };
+  const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
+  const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
+  const initial=fixedObstacleCollision(input);
+  const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
+  const spikes=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
+  const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
+  const result=fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0}),combined=result.combinedRoll;
+  // Report the signed modified roll, any spike die and the combined total used.
+  const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
+  const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}`;
+  const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
+  let prepared;
+  try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
+  catch(error) {
+    if(error.code==="collision-exterior-excess") {
+      // Numbers from inputs that changed during the rolls are not offered for adjudication.
+      if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(refusal(`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved. No collision effects were applied; resolve the collision again.`));
+      // Everything the GM needs to finish by hand without rolling again.
+      const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
+      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
+      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${result.destroyed?"destroyed":`${result.remainingDp} DP left`}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+    }
+    throw error;
+  }
+  const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
+  const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved, so its roll (${impact}) is discarded: the damage, speed and hazard depend on what changed. No collision effects were applied; resolve the collision again.`;
+  // Without the retry: used where a collision record may remain, and the
+  // appended record status says whether a repeat is refused.
+  const conflictKept=conflict.replace(/; resolve the collision again\.$/,".");
+  if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(refusal(conflict));
+  let expected=baseline,completed="none";
+  const terrainLabel=terrain=>terrain?.kind==="fixedObstacle"?`a fixed obstacle with ${terrain.dp} DP`:terrain?`terrain ${JSON.stringify(terrain)}`:"no terrain tag";
+  const outsideRegionEdit=()=>watch.regionSeen===undefined?"":` Another user edited ${obstacle.name} during the collision, leaving it as ${terrainLabel(watch.regionSeen)}; the collision's own save may have written over that edit, so reconcile it.`;
+  // The collision's own vehicle writes go through a guarded view of the actor;
+  // other code keeps the plain actor. Before each write nothing may have
+  // changed since the last one; after it, the write may have changed only the
+  // fields it names, those fields must hold the values it sent, and no part
+  // the step does not own may differ from the step's start.
+  const isPlain=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
+  const vehicleSource=()=>({system:actor.toObject().system,items:Object.fromEntries(actor.items.contents.map(item=>[item.id,{system:item.toObject?.().system??item.system}]))});
+  const changedPaths=(a,b,path,out=[])=>{
+    if(isPlain(a)&&isPlain(b)){for(const key of new Set([...Object.keys(a),...Object.keys(b)]))changedPaths(a[key],b[key],path?`${path}.${key}`:key,out);}
+    else if(canonical(a)!==canonical(b))out.push(path);
+    return out;
+  };
+  // [path, value] for every field a write names; value is undefined for a deletion.
+  // A ForcedReplacement (the crash record, for example) names its whole
+  // payload; it is unwrapped so the saved value can be checked against it.
+  const Replacement=foundry.data?.operators?.ForcedReplacement;
+  const replaced=value=>Boolean(Replacement)&&value instanceof Replacement;
+  const unwrap=value=>typeof Replacement.get==="function"?Replacement.get(value):value.value;
+  const namedFields=(data,prefix="")=>Object.entries(data??{}).flatMap(([key,value])=>{
+    const removed=/(^|\.)-=/.test(key),name=`${prefix}${key.replace(/(^|\.)-=/g,"$1")}`;
+    if(!removed&&replaced(value)){const payload=unwrap(value);return [[name,payload===undefined?undefined:JSON.parse(JSON.stringify(payload)),"replace"]];}
+    return isPlain(value)&&!removed?[[name,undefined,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:Array.isArray(value)?JSON.parse(JSON.stringify(value)):value]];
+  });
+  const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
+  const covered=(path,fields)=>fields.some(([name,,kind])=>kind!=="branch"&&(path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`)));
+  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(kind!=="replace"&&value!==null&&typeof value==="object"&&!Array.isArray(value))||canonical(readPath(source,name))===canonical(value));
+  const guardWrites=async(step,owns,write)=>{
+    const changed=()=>new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
+    const start=expected;let last=fingerprint(),wrote=false;
+    const guarded=(method,fields)=>async(...args)=>{
+      if(!sameParts(fingerprint(),last))throw changed();
+      // What the write names is read before it runs, since an update may change its own argument.
+      const named=fields(args),before=vehicleSource(),result=await tagged[method](...args),after=vehicleSource(),now=fingerprint();
+      if(changedPaths(before,after,"").some(path=>!covered(path,named))||!sameParts(now,start,owns))throw changed();
+      if(!persisted(after,named))throw new Error(`${actor.name}: a vehicle write while ${step} did not save.`);
+      last=now;wrote=true;return result;
+    };
+    const tagged=taggedDocument(actor,watch.id);
+    const writes={
+      update:guarded("update",([data])=>namedFields(data)),
+      updateEmbeddedDocuments:guarded("updateEmbeddedDocuments",([type,rows])=>type==="Item"?(rows??[]).flatMap(({_id,...data})=>namedFields(data,`items.${_id}.`)):[["documents"]])
+    };
+    const view=taggedDocument(actor,watch.id,writes);
+    await write(view);
+    if(wrote&&!sameParts(fingerprint(),last))throw changed();
+  };
+  // owns: parts the write may change; exact: the value an owned part must then have.
+  const commit=async(step,owns,write,exact={})=>{
+    if(!sameParts(fingerprint(),expected))throw new Error(`${obstacle.name}, the counter or the vehicle changed before ${step}; nothing more was written.`);
+    await guardWrites(step,owns,write);
+    const now=fingerprint();
+    if(!sameParts(now,expected,owns)||Object.entries(exact).some(([part,value])=>now[part]!==value))throw new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
+    expected=now;completed=step;
+  };
+  const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return canonical([identity,terrain,shapes,elevation]);};
+  const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
+  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id,operation:watch.id});
+  // Every encounter write goes through the encounter store's queue, so no
+  // other encounter save runs while it does. The admission and the applied
+  // mark are made only if, inside that queue, the saved encounter is still the
+  // one this collision last saw; a change someone else made is never saved over.
+  const key=contactKey(actor.uuid,reference);
+  const tag={[ID]:{collision:watch.id}},unchanged=new Error();
+  const saveIfUnchanged=async(seen,change)=>{
+    const saved=await mutateEncounter(latest=>{if(liveEncounter()!==seen)throw unchanged;return change(latest);},{options:tag});
+    for(const name of Object.keys(state))delete state[name];
+    Object.assign(state,saved);
+  };
+  // A save that did not read back as written is judged by the checks after
+  // it, which read the saved record and encounter themselves.
+  const unconfirmed=error=>error?.code==="encounter-unconfirmed";
+  // The saved record's status: "applying" or "applied" when it is this
+  // resolution's record, "foreign" when another resolution's record for the
+  // pair replaced it, null when absent, or undefined when unreadable.
+  const savedStatus=()=>{try{const record=readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key);return !record?null:record.operation===watch.id?record.status:"foreign";}catch{return undefined;}};
+  const liveEncounter=()=>{try{return canonical(game.settings.get(ID,"encounter")??null);}catch{return null;}};
+  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied",foreign:"the saved record for this pair belongs to another resolution and was left as it is"}[savedStatus()]??(savedStatus()===null?"its record is missing, so repeating the command would not be refused; do not repeat it":"the saved collision records cannot be read, so repeating the command would not be refused; repair or remove the malformed contact record before resolving anything else, and do not repeat this collision"));
+  // Withdraws this resolution's record from the live encounter, keeping
+  // anything else in it, including another resolution's record for the pair.
+  // Another writer's encounter save that overlaps one of these saves may have
+  // been saved over; nothing more is written and the GM reconciles first.
+  const outsideSaves=()=>watch.counts.get(ENCOUNTER_WATCH)??0;
+  const overlapped=message=>{const state=recordState();return new Error(`${message} Another encounter save overlapped this collision's own and may have been lost; reconcile the encounter (recorded contacts, phase and pending actions) before resolving anything again. ${state[0].toUpperCase()}${state.slice(1)}.`);};
+  // The retry offer is kept only once the record is confirmed withdrawn.
+  const withdraw=async message=>{
+    const kept=message===conflict?conflictKept:message;
+    const before=outsideSaves();
+    const unwithdrawn=()=>`${kept} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
+    try{await mutateEncounter(live=>{live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);},{options:tag});}
+    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());error.message=`${error.message} ${unwithdrawn()}`;throw error;}
+    if(outsideSaves()!==before)throw overlapped(kept);
+    const status=savedStatus();
+    if(status==="foreign")throw new Error(refusal(`${kept} ${recordState()}.`));
+    if(status!==null)throw new Error(unwithdrawn());
+    throw new Error(message);
+  };
+  const beforeAdmission=outsideSaves();
+  const admitting=JSON.parse(JSON.stringify(state));
+  try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
+  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
+  if(outsideSaves()!==beforeAdmission)throw overlapped(conflictKept);
+  // Effects start only once the applying record is durable, so a retry after
+  // a partial failure is refused rather than repeated.
+  if(savedStatus()==="foreign")throw new Error(refusal(`${conflictKept} ${recordState()}.`));
+  if(savedStatus()===undefined)throw new Error(`No collision effects were applied, and ${recordState()}.`);
+  if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
+  const written=canonical(state),admitted=fingerprint();
+  // Someone else's encounter change during that save, or any other change,
+  // is still before any effect: withdraw the record so a retry is not blocked.
+  if(!admitted||admitted.encounter!==written)await withdraw(conflict);
+  expected={...expected,encounter:written};
+  if(!sameParts(admitted,expected))await withdraw(conflict);
+  try {
+    await commit("the obstacle's remaining DP was saved",["region"],async()=>{
+      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user);
+      const saved=document.toObject(true).flags?.[ID]?.terrain;
+      if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
+    },{region:regionAfter()});
+    await commit("handling was refreshed",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
+    // Damage's effect on armor and items is not known in advance; each of its
+    // writes is held to the fields it names.
+    await commit("vehicle damage was applied",["vehicle","handling"],vehicle=>damageVehicle(vehicle,hit,state,{...prepared,actor:vehicle}));
+    // The control roll is made at the original speed (p. 20); the guard keeps it.
+    // A crash travels the way the vehicle was moving: backwards when reversing.
+    const travelHeading=travelHeadingOf(shape.pose,initialSpeed);
+    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source}));
+    // A sideswipe keeps its speed and writes nothing.
+    // A stop records its time, as other stops do, so a full stationary turn is
+    // recognised later; it also ends any pending T-stop or bootlegger.
+    const stopFields=vehicle=>finalSpeed!==0?{}:{"system.turnState.stopStamp":state.turn*5+state.phase-1,"system.turnState.stoppedTurn":false,...(vehicle.system.turnState?.special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
+    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
+    await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
+  } catch(error) {
+    error.message=`${error.message} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
+    throw error;
+  }
+  const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
+  // Saving over an encounter someone else changed would discard their change.
+  // Another writer's encounter save, even one that left the same values, counts.
+  // Only encounter saves count here; the documents were last checked by the final step.
+  const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
+  if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
+  try{await saveIfUnchanged(expected.encounter,latest=>{latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);});}
+  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){error.message=`${error.message} ${stale()}`;throw error;}}
+  if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
+  if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
+  const outcome=result.destroyed
+    ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
+    :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;
+  return `${actor.name}, ${selected.type} with ${obstacle.name}: ${result.collisionSpeed} mph impact on the ${selected.side}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given, ${result.vehicleDamage} taken by each. ${outcome}. Final speed ${finalSpeed} mph, D${result.hazard} hazard. Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}).${result.destroyed?"":" Continued contact is recorded and will not count as a new collision."} The GM positions the counter.`;
+}
 // Drop recorded contacts whose counters have separated or left the scene, so
 // a later meeting of the same vehicles is resolved as a new collision.
 // A reference that cannot be resolved counts as gone, never as an error.
 async function resolveContactTokens(records) {
   const resolved=new Map();
-  for(const record of readContacts(records))resolved.set(record.key,await Promise.all(record.tokens.map(async uuid=>{try{return await fromUuid(uuid)??null;}catch{return null;}})));
+  const resolve=async uuid=>{try{return await fromUuid(uuid)??null;}catch{return null;}};
+  for(const record of readContacts(records)) {
+    if(record.kind===FIXED_OBSTACLE_CONTACT) {
+      // The Region is looked up on the vehicle counter's own scene.
+      // A lookup that throws is not confirmed removal: keep the record.
+      let token=null,region=null,failed=false;
+      try{token=await fromUuid(record.tokens[0])??null;region=token?.parent?.regions?.get?.(record.region)??null;}catch{failed=true;}
+      resolved.set(record.key,failed?"unknown":[token,region]);
+    } else resolved.set(record.key,await Promise.all(record.tokens.map(resolve)));
+  }
   return resolved;
 }
 async function settleContacts(state,contactTokens) {
   if(state.collisionContacts===undefined||state.collisionContacts===null)return;
   state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
-    const [first,second]=contactTokens.get(record.key)??[];
+    const entry=contactTokens.get(record.key);
+    if(entry==="unknown")return true;
+    const [first,second]=entry??[];
+    if(record.kind===FIXED_OBSTACLE_CONTACT) {
+      if(!first||!second||first.parent?.id!==record.scene||first.actor?.uuid!==record.actors[0])return false;
+      // Only confirmed separation, or a Region that is gone or no longer a
+      // fixed obstacle, clears the record. Geometry that cannot be read now
+      // (an unsupported shape) keeps it, so contact is never re-charged.
+      let obstacle;
+      try{obstacle=fixedObstacleRegion(first,record.region);}catch{return true;}
+      if(!obstacle)return false;
+      try{const pose=tokenPose(first);return counterTouchesPolygon(pose,obstacle.points,{tolerance:savedPositionTolerance(pose.scale)});}catch{return true;}
+    }
     if(!first||!second||!first.parent?.id||first.parent.id!==second.parent?.id)return false;
     // The tokens must still represent the recorded vehicles.
     if(first.actor?.uuid!==record.actors[0]||second.actor?.uuid!==record.actors[1])return false;

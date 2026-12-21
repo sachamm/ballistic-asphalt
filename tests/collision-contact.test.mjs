@@ -96,6 +96,15 @@ test("an automatic collision applies the geometric type and facings and records 
   assert.equal(saved.collisionContacts.length,1);assert.deepEqual(saved.collisionContacts[0].tokens,[source.uuid,target.uuid]);
 });
 
+test("a reversing vehicle that loses control in a collision crashes backwards along its travel",async()=>{
+  const {a,b,source,payload}=await tbone();
+  // The rammer faces away from the crossing car and backs into it, rear first.
+  source.rotation=180;a.system.speed=-40;a.system.handling=-6;
+  await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.ok(a.system.turnState.crash,"the rammer lost control");
+  assert.equal(a.system.turnState.crash.travelHeading,0,"it crashes along its travel, opposite its 180° facing");
+});
+
 test("continued contact is not a new collision, and no payload flag reopens it",async()=>{
   const {a,b,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
   const armor=JSON.stringify([a.system.armor,b.system.armor]),speeds=[a.system.speed,b.system.speed];
