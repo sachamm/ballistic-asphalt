@@ -383,20 +383,27 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     const startedInside = startHit;
     let endedInside = startHit;
     let contactAfterStart = false;
+    // Still in contact at the first sample after the start (it did not leave first).
+    let persistedFromStart = false;
     let firstContactIndex = startHit ? 0 : -1;
     let firstContactPose = startHit ? samples[0] : null;
     let entries = 0;
+    // Every entry from outside, at its earliest-contact position along the
+    // sampled path (fractional sample index), including later re-entries.
+    const entryPoints = [];
     let previousHit = startHit;
 
     for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
       const endHit = polygonsOverlapInterior(footprints[sampleIndex], polygon);
       if (endHit) contactAfterStart = true;
+      if (sampleIndex === 1 && startHit && endHit) persistedFromStart = true;
       if (sampleIndex === footprints.length - 1) endedInside = endHit;
       if (!previousHit) {
         const earliestT = findEarliestContact(samples[sampleIndex - 1], samples[sampleIndex], length, width, polygon);
         if (earliestT !== null) {
           contactAfterStart = true;
           entries++;
+          entryPoints.push({ index: (sampleIndex - 1) + earliestT, pose: interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT) });
           if (firstContactIndex === -1) {
             firstContactIndex = (sampleIndex - 1) + earliestT;
             firstContactPose = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT);
@@ -420,8 +427,10 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
         startedInside,
         endedInside,
         contactAfterStart,
+        persistedFromStart,
         entered: entries > 0,
         entries,
+        entryPoints,
         firstContactIndex,
         firstContactPose
       });
