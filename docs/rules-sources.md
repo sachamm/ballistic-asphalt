@@ -3307,14 +3307,13 @@ Commands and records:
   removed is finished by picking it up again; nobody else can take that Region
   meanwhile. A Region edited during the pick-up's final writes is left in
   place.
-- GM recovery here: set down for a carrier who can't act (or through a
-  character that still records the copy); take over a reservation whose
-  carrier no longer exists by picking it up; clear a record no copy backs.
-  Cancelling, adopting and reconciling by stored entry follow in a separate
-  change; until then a transfer that needs them fails closed, keeping its
-  stored copy and saying what is missing.
-- Open character sheets refresh when the store, a Region or a character's
-  counter changes, or a counter is selected.
+- GM recovery here: only clearing a record that no stored copy backs. An
+  incapacitated or prone carrier can't put down in this change; the obstacle
+  stays carried. The GM release, recovery through a recreated carrier,
+  takeover of an orphaned reservation, and cancelling, adopting and
+  reconciling by stored entry follow separately; until then a transfer
+  needing one fails closed, keeping its stored copy, and says so.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
   carrying. Switching automatic fire off, turrets and wheelguards stay

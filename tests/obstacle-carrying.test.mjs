@@ -1124,3 +1124,19 @@ test("after a GM handoff at any write, a pick-up or put-down writes nothing more
     if(writes<n)break;
   }
 });
+
+test("a pick-up leaves a record another GM gave the carrier during its first write",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,other={id:"other",name:"Barrel",carrier:p.uuid};
+  game.settings.set=async(scope,key,value)=>{await set(scope,key,value);if(key==="carriedObstacles"){game.settings.set=set;await set(scope,key,{...game.settings.get(scope,key),other});p.system.carriedObstacle={id:"other",name:"Barrel"};}};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/another obstacle was given to this character during the pick-up/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{other});
+  assert.deepEqual(p.system.carriedObstacle,{id:"other",name:"Barrel"});assert.equal(scene.regions.length,1);
+});
+
+test("a carrier who can't act keeps the obstacle, with nothing changed",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const before=game.settings.get("ballistic-asphalt","carriedObstacles");p.system.health.value=1;
+  for(const user of [owner,undefined])await assert.rejects(user?execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{}},user):command("putDownObstacle",p,{release:true}),/cannot act\. The obstacle stays carried; this version has no GM release for a carrier who can't act\./);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before);assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);
+});
