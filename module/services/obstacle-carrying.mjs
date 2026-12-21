@@ -21,9 +21,16 @@ export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this c
 // request in place can't change what the write is checked against.
 const replace=value=>new foundry.data.operators.ForcedReplacement(structuredClone(value));
 
-// Every write goes through guardedWrite: this client must still be the primary
-// GM and guard.expect() ({what, expect}) must return null, or nothing is
-// written and a TransferStopped says why. A test checks nothing bypasses it.
+// Guarded writes. Every write this module makes (the GM's store, a
+// character's record and pace, obstacle Regions) goes through guardedWrite:
+// immediately before it, this client must still be the primary GM and the
+// guard's expect() must still find the state the write was planned against.
+// Otherwise nothing is written and a TransferStopped error says why, so a GM
+// handoff or a correction made meanwhile stops a transfer at its next write.
+// A guard is {what, expect}: `what` names the action, and expect() returns
+// null while the expected state holds, or the reason it doesn't. Transfers
+// build theirs with tracked(), GM corrections with correctionWrite(). A test
+// checks that no write in this file bypasses the guard.
 class TransferStopped extends Error {
   constructor(what,reason){super(`The ${what} stopped: ${reason}`);this.reason=reason;}
 }
@@ -63,9 +70,16 @@ async function confirmedUpdate(document,changes,saved,label,guard) {
   throw failure??new Error(`${label} was not saved`);
 }
 
-// The GM-only record of carried obstacles, keyed by record id, each naming its
-// carrier; the actor field only mirrors it. It also holds each authorised
-// operation under "operation:<carrier UUID>", mirrored by personalOperation.
+// The GM-only record of carried obstacles, keyed by record id. Each entry
+// names its carrier's UUID, the sanitised Region (`region`) and where it was
+// picked up (`from`: scene, Region id, elevation, level and grid scale); a
+// put-down in progress adds its saved destination (`placing`). The store,
+// not the owner-editable actor field, is the authority on what a character
+// carries; the actor field mirrors it for display and the movement and weapon
+// limits. The same setting also holds each authorised obstacle operation
+// under "operation:<carrier UUID>"; the character's personalOperation only
+// mirrors it, so editing that mirror can't create, shorten or complete an
+// operation. (Other personal operations keep the owner-trusted model.)
 const OPERATION="operation:";
 const rawStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
 const carriedStore=()=>Object.fromEntries(Object.entries(rawStore()).filter(([key])=>!key.startsWith(OPERATION)));
@@ -80,9 +94,13 @@ async function writeStoreKeys(changes,label,guard) {
   if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null))){const error=failure??new Error(label);error.submitted=store;throw error;}
   guard.moved?.(changes);
 }
-// Compare-and-swap rollback: a key goes back to `before` only while it holds
-// what this attempt wrote (or a hook altered it to); any other value is kept
-// and reported with a TransferStopped.
+// The one compare-and-swap rollback of a store write: each key written in
+// `changes` goes back to its `before` value only while it still holds what
+// this attempt wrote, or, after a failed write (`error.submitted`), what a
+// hook altered that request to. A key already at its `before` value needs
+// nothing. Any other value, say a GM correction saved meanwhile, is kept;
+// once the rest is restored, a TransferStopped reports the conflict. Region
+// removals get the same treatment in completePutDown's remove().
 async function rollBack(what,changes,before,error=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
   const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&key in error.submitted&&holds(key,error.submitted[key]));
@@ -139,8 +157,12 @@ const savedDestination=region=>Object.values(carriedStore()).find(entry=>entry?.
 // or destination); a later correction makes the placement stale.
 const obstacleFingerprint=entry=>{const {carrier,placing,...rest}=entry??{};return JSON.stringify(rest);};
 const placingCurrent=entry=>Boolean(entry?.placing)&&entry.placing.source===obstacleFingerprint(entry);
-// Whether an earlier put-down's Region is exactly its saved destination;
-// only then does recovery consume the stored copy.
+// Whether a Region placed by an earlier put-down is the carried obstacle as
+// stored: obstacle terrain, this record's transfer marker, and exactly the
+// destination the put-down saved before creating it (id, scene, shape and
+// configuration), saved from the stored copy as it still is. Recovery
+// consumes the stored copy only for such a Region; a placement without a
+// saved destination can't be verified, so it is left for the GM.
 function placementMatches(region,entry) {
   const source=region.toObject(true),data=entry.placing?.data;
   if(!data||!placingCurrent(entry)||source.flags?.[ID]?.terrain?.kind!=="obstacle"||source.flags?.[ID]?.placedFrom!==entry.id)return false;
@@ -527,10 +549,23 @@ export function placedObstacleData(entry,token,center,scale) {
 const MISSING_RECORD=NO_CARRIED_RECORD.replace(/\.$/,"");
 const STALE_PLACEMENT="The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept, and once the GM removes the placed Region the obstacle can be put down again";
 
-// Recreates the carried Region on the carrier's square, consumes the GM's
-// copy (which completes the transfer), then clears the mirror. endOperation, a
-// GM release or superseded operation, is removed with the copy only while
-// unchanged.
+// Recreates the carried Region on the carrier's square, then consumes the
+// GM's copy, then clears the carrier's mirrored record and any pending
+// obstacle operation. In order:
+// 1. an interrupted earlier put-down whose placement is exactly its saved
+//    destination, in reach, is finished instead of placing a second copy;
+// 2. the destination (Region id, scene, data) is saved on the stored copy
+//    before creation, so the Region can be found and checked by id even if
+//    creation is interrupted or a hook removes the transfer marker;
+// 3. the Region is created with that id and checked: obstacle terrain, the
+//    marker, the expected shape and configuration, in the carrier's reach on
+//    its floor and level, with no other copy placed meanwhile on any scene;
+// 4. consuming the stored copy completes the transfer, so a later failure
+//    can't leave a copy that would place a second Region.
+// A failure before 4 removes only this attempt's Regions, each only while it
+// is unchanged since creation, then drops the saved destination.
+// endOperation (a GM release or superseded operation) is removed with the
+// copy only while it is unchanged, so a newer one and its mirror are kept.
 async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={}) {
   if(!entry)throw new Error(MISSING_RECORD);
   const guard=tracked("put-down",entry.id,entry,actor.uuid),key=OPERATION+actor.uuid;
