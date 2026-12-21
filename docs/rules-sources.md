@@ -483,13 +483,17 @@ and the service `module/services/debris-production.mjs`:
   waits for the GM (see Saved once per phase end). Discarding and re-running
   them also removes this phase end's explosion records and vehicle marks, so
   the re-run decides afresh; explosions of earlier phases stay recorded.
-  After a discard, play stays refused until the phase is advanced.
+  After a discard, play stays refused until the phase is advanced. The discard
+  saves its list of vehicles first, so an interrupted discard is finished
+  from that list. An advance resumed after its debris record was saved
+  treats a pedestrian already moved on to the next phase as having finished
+  this phase's movement.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor and
   wheelguard armor included; a wheelguard's metal counts as lost metal armor,
   and its loss is placed at its wheel's side), every other item's DP except
-  personal gear stowed in the vehicle, and tire DP. A wheelguard's own DP is a
+  personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
   marker that stays 1 while its armor lasts, so it is not counted. Only
   losses count, value by value: a part added or a value raised in the phase
   does not offset damage elsewhere. Occupant injuries are not vehicle damage.

@@ -19,7 +19,7 @@ const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",r
 export function vehicleDamageRecord(actor) {
   const armor=source=>Object.fromEntries(SIDES.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
   const guards=actor.items.contents.filter(item=>item.system?.kind==="wheelguard");
-  const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&!String(item.system.kind??"").startsWith("personal"));
+  const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&item.system.personal!==true&&!String(item.system.kind??"").startsWith("personal"));
   return {
     armor:armor(actor.system.armor),
     sidecarArmor:armor(actor.system.sidecarArmor),
@@ -91,7 +91,7 @@ const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(val
 // The digest covers the phase mark too, so a record whose mark was changed
 // (to another phase or to nothing) fails its check instead of passing as
 // some other phase's record.
-const recordDigest=({stamp,step,fire,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements])}`);
+const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles])}`);
 const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
 const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
 // A record holds this phase end's end-of-turn effects (phase 5), its debris,
@@ -100,7 +100,8 @@ const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
 const wholeRecord=record=>{try{
   const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
   const debris=["baseline","summaries","placements"].filter(key=>key in record);
-  if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
+  if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&debris.length===0&&record.digest===recordDigest(record);
+  if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&record.vehicles===undefined&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
   const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);
   return typeof record.stamp==="string"&&fireOk&&debrisOk&&record.digest===recordDigest(record);
 }catch{return false;}};
@@ -134,7 +135,7 @@ export function phaseDebrisStatus(state) {
   if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:ledger.discarded===stamp?"discarded":"fresh"}:{status:"damaged",problem:"its check failed"};
   if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
   if(ledger.stamp!==stamp)return {status:"fresh"};
-  return {status:ledger.step==="fire"?"fireStarted":ledger.step==="debris"?"debrisStarted":"baseline" in ledger?"use":"fireDone",ledger};
+  return {status:ledger.step==="discard"?"discarding":ledger.step==="fire"?"fireStarted":ledger.step==="debris"?"debrisStarted":"baseline" in ledger?"use":"fireDone",ledger};
 }
 
 const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard and re-run" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. ${RERUN_WARNING}`;
@@ -146,6 +147,7 @@ export function assertPhaseDebrisUsable(state) {
   const status=phaseDebrisStatus(state);
   if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
   if(status.status==="fireStarted")throw Object.assign(new Error(startedNote),{code:"phase-end-started"});
+  if(status.status==="discarding")throw Object.assign(new Error("A discard of this phase end was interrupted; use \"Discard and re-run\" again to finish it, then advance."),{code:"phase-end-discarding"});
   return status;
 }
 
@@ -158,7 +160,7 @@ export function assertPhaseDebrisUsable(state) {
 export function phaseEndInProgress(state) {
   // A damaged record stops the advance, so it stops play too until the GM
   // discards it.
-  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded"].includes(phaseDebrisStatus(state).status);
+  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded","discarding"].includes(phaseDebrisStatus(state).status);
 }
 
 /**
@@ -211,17 +213,27 @@ export async function clearPhaseDebris() {
  * debris step out again. Refused when the record is not damaged.
  */
 export async function discardPhaseDebris(state) {
-  const {status}=phaseDebrisStatus(state);
-  if(!["damaged","fireStarted"].includes(status))throw new Error("The debris record for this phase end is not damaged or unconfirmed; nothing was discarded.");
+  const {status,ledger}=phaseDebrisStatus(state);
+  if(!["damaged","fireStarted","discarding"].includes(status))throw new Error("The debris record for this phase end is not damaged or unconfirmed; nothing was discarded.");
   // An explosion recorded by this phase end is re-run with the rest: its
   // vehicle mark and its encounter records go, so the re-run decides afresh
   // (the GM has undone its effects by hand).
+  // The vehicles are saved first (an interrupted discard is finished from
+  // this list, not from marks it may already have cleared), then their
+  // encounter records go, then their marks.
   if(state.phase===5) {
-    const stamp=phaseStamp(state),marked=[];
-    for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)marked.push(actor);}
-    for(const actor of marked)await actor.update({"system.turnState.explosion":null});
-    const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!marked.some(actor=>actor.uuid===uuid)));
+    const stamp=phaseStamp(state);
+    let vehicles=status==="discarding"?ledger.vehicles:null;
+    if(!vehicles) {
+      vehicles=[];
+      for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)vehicles.push(uuid);}
+      const pending={stamp,step:"discard",vehicles};pending.digest=recordDigest(pending);
+      const problem=await saveLedger(pending);
+      if(problem)throw new Error(`The discard could not be started (${problem}); nothing was changed. Try again.`);
+    }
+    const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!vehicles.includes(uuid)));
     await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending)});});
+    for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)await actor.update({"system.turnState.explosion":null});}
   }
   const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
   let error=null,confirmed=false;

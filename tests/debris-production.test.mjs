@@ -868,6 +868,58 @@ test("an encounter whose old record cannot be cleared does not start, and its ve
   assert.equal(car.system.handling,1);
 });
 
+test("a running pedestrian moved on by a failed advance does not block the retry",async()=>{
+  const p=driver("Runner");p.system.pedestrian={pace:"run",speed:12.5};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
+  await command("start");
+  await command("movePedestrian",p,{dx:1,dy:0});
+  const restore=failAdvance();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  assert.equal(saved.phase,1);
+  assert.equal(p.system.pedestrian.phase,`${saved.id}:1:2`,"the pedestrian record was moved on to phase 2");
+  await assert.rejects(command("finishPedestrianMove",p),/Finish advancing the phase first/);
+  await command("next");
+  assert.equal(saved.phase,2);
+  await command("movePedestrian",p,{dx:1,dy:0});
+});
+
+test("stowed tripod gear is not vehicle damage: a cargo tripod losing 3 DP with 9 armor leaves nothing",async()=>{
+  const {b}=await duel();
+  await command("end");
+  const tripod=await b.createEmbeddedDocuments("Item",[{name:"Cargo tripod",type:"weapon",system:{kind:"tripodWeapon",personal:true,location:"cargo",durability:{value:4,max:4}}}]).then(([item])=>item);
+  await command("start");
+  await tripod.update({"system.durability.value":1});
+  await b.update({"system.armor.front.value":b.system.armor.front.value-9});
+  assert.doesNotMatch(await command("next"),/produced/);
+});
+
+test("an interrupted phase-5 discard is finished from its saved list, not the cleared vehicle marks",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  await b.update({"system.destroyed":false,"system.burning":false});
+  // The discard's encounter write fails after its list is saved.
+  let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"){failed=true;throw new Error("lost discard save");}return set.apply(this,args);};
+  try{await assert.rejects(command("discardPhaseDebris"),/lost discard save/);}
+  finally{game.settings.set=set;}
+  assert.equal(saved.exploded[b.uuid],true,"not yet dropped");
+  await assert.rejects(command("next"),/A discard of this phase end was interrupted/);
+  await assert.rejects(command("damage",b,{side:"front",amount:1}),/Finish advancing the phase first/);
+  assert.match(await command("discardPhaseDebris"),/Debris record discarded/);
+  assert.equal(saved.exploded?.[b.uuid],undefined);
+  assert.equal(saved.explosionReminders?.[b.uuid],undefined);
+  assert.equal(b.system.turnState.explosion,null);
+  assert.doesNotMatch(await command("next"),/exploded/);
+});
+
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;
