@@ -3022,8 +3022,9 @@ Interpretations for confirmation:
   of the carrier's square (for a rectangle, its centre), keeping its saved
   shape and tabletop size. A concave shape therefore always lands partly
   under the carrier. A shape that would collapse at the new scene's scale
-  (a side under one pixel, an outline that touches itself, or rounding that
-  leaves the drop point outside it) is refused.
+  (a side or edge under one pixel before rounding, an outline that touches
+  itself, or a drop point that isn't strictly inside the rounded shape) is
+  refused.
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).

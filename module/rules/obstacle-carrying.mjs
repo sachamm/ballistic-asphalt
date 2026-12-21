@@ -100,13 +100,18 @@ export function shapesCenteredAt(shapes,center,factor=1) {
     const scaledWidth=finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor,scaledHeight=finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor;
     const width=Math.round(scaledWidth),height=Math.round(scaledHeight);
     if(scaledWidth<1||scaledHeight<1)throw new RangeError("The obstacle would be too small to place at this scene's scale.");
-    return [{type:"rectangle",x:Math.round(outline[0].x+dx),y:Math.round(outline[0].y+dy),width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
+    const x=Math.round(outline[0].x+dx),y=Math.round(outline[0].y+dy);
+    // The drop point must be strictly inside, not on an edge.
+    if(!(x<center.x&&center.x<x+width&&y<center.y&&center.y<y+height))throw new RangeError(OFF_SQUARE);
+    return [{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   }
+  // Every scaled edge must be at least a pixel long before rounding.
+  if(outline.some((point,index)=>{const next=outline[(index+1)%outline.length];return Math.hypot(next.x-point.x,next.y-point.y)<1;}))throw new RangeError("The obstacle would be too small to place at this scene's scale.");
   const points=outline.map(point=>({x:Math.round(point.x+dx),y:Math.round(point.y+dy)}));
   if(!simplePolygon(points))throw new RangeError("The obstacle's outline would collapse at this scene's scale.");
   interiorPoint(points);
   // Rounding must not leave the drop point outside the outline.
-  if(!insidePolygon(center,points))throw new RangeError("The obstacle can't be placed over the carrier's square at this scene's scale.");
+  if(!insidePolygon(center,points))throw new RangeError(OFF_SQUARE);
   return [{type:"polygon",points:points.flatMap(point=>[point.x,point.y]),gridBased:false,hole:false}];
 }
 
@@ -210,8 +215,11 @@ function segmentsTouch(a,b,c,d) {
   if(o1!==o2&&o3!==o4)return true;
   return (o1===0&&onSegment(a,b,c))||(o2===0&&onSegment(a,b,d))||(o3===0&&onSegment(c,d,a))||(o4===0&&onSegment(c,d,b));
 }
-// Whether a point lies strictly inside a simple outline (even-odd rule).
+const OFF_SQUARE="The obstacle can't be placed over the carrier's square at this scene's scale.";
+// Whether a point lies strictly inside a simple outline (even-odd rule); a
+// point on an edge is not inside.
 function insidePolygon(point,points) {
+  for(let index=0;index<points.length;index++){const a=points[index],b=points[(index+1)%points.length];if(orientation(a,b,point)===0&&onSegment(a,b,point))return false;}
   let inside=false;
   for(let index=0,previous=points.length-1;index<points.length;previous=index++) {
     const a=points[index],b=points[previous];
@@ -292,7 +300,7 @@ const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",_shapeC
 export function carriedRegionLoss(source) {
   if(!source||typeof source!=="object")return "the Region data is missing";
   for(const [key,value] of Object.entries(source)) {
-    if(key in INERT_KEYS){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
+    if(Object.hasOwn(INERT_KEYS,key)){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
     if(!KEPT_KEYS.has(key))return `it has Region settings ("${key}") that carrying can't keep`;
   }
   const flags=source.flags??{},own=flags["ballistic-asphalt"]??{};
