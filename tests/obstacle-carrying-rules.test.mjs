@@ -262,6 +262,9 @@ test("shape equivalence is point for point within a pixel, with one common trans
   for(const anyPosition of [false,true])assert.equal(shapesEquivalent([{...want[0],points:[0,0,2,0,4,20]}],want,{anyPosition}),false);
   assert.equal(shapesEquivalent([{...want[0],points:[50,50,54,50,52,70]}],want,{anyPosition:true}),true,"moved as a whole");
   assert.equal(shapesEquivalent([{...want[0],points:[50,50,54,50,54,70]}],want,{anyPosition:true}),false,"a point two pixels off the common translation");
+  // The tolerance is inclusive: one pixel either way passes, after the first point's translation.
+  for(const anyPosition of [false,true])for(const off of [1,-1])assert.equal(shapesEquivalent([{...want[0],points:[0,0,4+off,0,2,20-off]}],want,{anyPosition}),true,`${off} px, ${anyPosition}`);
+  assert.equal(shapesEquivalent([{...want[0],points:[50,50,55,50,52,69]}],want,{anyPosition:true}),true);
   assert.equal(shapesEquivalent([{...want[0],points:[0,0,4,0,2,20,1,10]}],want),false,"another point");
   assert.equal(shapesEquivalent([{...want[0],points:[4,0,2,20,0,0]}],want),false,"another order");
   assert.equal(shapesEquivalent([{type:"rectangle",x:0,y:0,width:4,height:20}],want),false,"another type");
