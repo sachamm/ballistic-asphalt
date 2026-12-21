@@ -64,8 +64,9 @@ function accessoryChecks({preset,corner,accessoryPart,accessoryQuote}) {
 // service's own `accessoryPart(payload)` and `accessoryQuote(part)`, so the
 // wheelguard position and accessory plan are prepared exactly as on purchase.
 export function purchaseBlocker({kind,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote}) {
+  // An unknown kind is a caller bug, not a refusal.
+  choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
-    choice(kind,PURCHASE_KINDS,"purchase kind");
     tools=contextChecks({user,active,system,items,mechanic,tools});
     const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});

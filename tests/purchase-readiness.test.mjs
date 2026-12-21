@@ -172,6 +172,10 @@ test("during an encounter an unsupported participant leaves the explanation to t
   assert.deepEqual(view({...encounter(),participants:[...encounter().participants,other.uuid]}),{weapon:"",accessory:""});
 });
 
+test("an unknown purchase kind is a caller error, not a refusal",()=>{
+  assert.throws(()=>purchaseBlocker({kind:"armor",user:gm,system:{}}),RangeError);
+});
+
 test("the sheet connects each explanation to its Buy button",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{#if gm\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}" class="ba-action-unavailable" data-purchase-unavailable="weapon" hidden><\/p><p id="\{\{purchaseHelpIds\.accessory\}\}" class="ba-action-unavailable" data-purchase-unavailable="accessory" hidden><\/p><div class="ba-controls"><label>Purchased weapon mount/);
