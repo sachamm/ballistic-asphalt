@@ -55,10 +55,11 @@ const deleteRegions=(scene,ids,guard)=>guardedWrite(guard,()=>WRITE.deleteRegion
 const guardOf=(what,expect=()=>null)=>({what,expect});
 // The guard of every transfer write: the stored value at `key` starts at
 // `initial` and moves with the transfer's own writes to it, and the carrier
-// holds no other stored obstacle.
-function tracked(what,key,initial,carrier) {
+// holds no other stored obstacle, and `holds` (a GM takeover's conditions)
+// still returns null.
+function tracked(what,key,initial,carrier,holds=()=>null) {
   let expected=JSON.stringify(initial??null);
-  return {what,expect:()=>JSON.stringify(rawStore()[key]??null)!==expected?`the GM's record of this obstacle changed during the ${what}`:Object.values(carriedStore()).some(other=>other?.carrier===carrier&&other.id!==key)?`another obstacle was given to this character during the ${what}`:null,moved:changes=>{if(key in changes)expected=JSON.stringify(changes[key]??null);}};
+  return {what,expect:()=>JSON.stringify(rawStore()[key]??null)!==expected?`the GM's record of this obstacle changed during the ${what}`:Object.values(carriedStore()).some(other=>other?.carrier===carrier&&other.id!==key)?`another obstacle was given to this character during the ${what}`:holds(),moved:changes=>{if(key in changes)expected=JSON.stringify(changes[key]??null);}};
 }
 
 // Tolerates an error raised after the change persisted (for example by a
@@ -188,6 +189,8 @@ const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrie
 // A departed carrier's pending operation on this copy ({key: record} or {}),
 // ended with any recovery of the copy by another character; others stay.
 const formerOperation=(entry,actor)=>{const key=OPERATION+entry?.carrier,live=rawStore()[key];return entry&&entry.carrier!==actor.uuid&&carrierGone(entry)&&live?.kind==="obstacleCarry"&&(live.entry===entry.id||live.region===entry.from?.region&&live.scene===entry.from?.scene)?{[key]:live}:{};};
+// A recreated carrier's copied mirror of that operation (the same attempt).
+const copiedMirror=(actor,former)=>{const live=Object.values(former)[0],mirror=actor.system.personalOperation;return Boolean(live)&&mirror?.kind==="obstacleCarry"&&mirror.owner===live.owner&&mirror.attempt===live.attempt;};
 const ended=records=>Object.fromEntries(Object.keys(records).map(key=>[key,null]));
 const stillHeld=records=>Object.entries(records).every(([key,value])=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value));
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
@@ -196,7 +199,7 @@ function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   if(putDown)return carrierGone(putDown)?ORPHANED_PUT_DOWN:UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
   // The GM may take over a reservation whose carrier no longer exists.
-  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)))return OTHER_PICK_UP;
+  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)&&!pending.placing))return OTHER_PICK_UP;
   const loss=carriedRegionLoss(source);
   return loss?`This obstacle can't be carried: ${loss}.`:null;
 }
@@ -324,7 +327,7 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   if(matches(live))removals[OPERATION+entry.carrier]=null;
   // The attempt being cancelled, fixed before the write: a mirror saved for a
   // newer attempt meanwhile is that attempt's, and is kept.
-  const attempt=owner?(matches(live)?live.attempt:mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null):null;
+  const attempt=owner?(matches(live)?live.attempt:mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null):matches(live)&&mirror?.kind==="obstacleCarry"&&matches(mirror)&&mirror.attempt===live.attempt?live.attempt:null;
   const cancelled=operation=>attempt!==null&&operation?.kind==="obstacleCarry"&&matches(operation)&&operation.attempt===attempt;
   // The original Region must still be there, or cancelling would lose both copies.
   const guard=await correctionWrite("cancellation",removals,()=>orphanHolds(entry,"cancel",actor,scene));
@@ -365,12 +368,15 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
   // The placed Region must still be the stored obstacle, or the last copy goes.
   // The departed carrier's pending put-down of it ends with it; others stay.
-  const guard=await correctionWrite("correction",{[entry.id]:null,...ended(formerOperation(entry,actor))},()=>orphanHolds(entry,"reconcile",actor,scene));
-  // A recreated carrier that still mirrors this record is cleared too.
+  const former=formerOperation(entry,actor),copied=copiedMirror(actor,former);
+  const guard=await correctionWrite("correction",{[entry.id]:null,...ended(former)},()=>orphanHolds(entry,"reconcile",actor,scene));
+  // A recreated carrier still mirroring this record, or a copy of the ended
+  // operation of the same attempt, is cleared too.
   let note="";
-  if(actor.system.carriedObstacle?.id===target.entryId) {
-    const changes={"system.carriedObstacle":replace({})},before={carried:structuredClone(actor.system.carriedObstacle)};
-    try{await confirmedUpdate(actor,changes,carriedSaved({}),"The character's carried-obstacle record",guard);}
+  const changes={...(actor.system.carriedObstacle?.id===target.entryId?{"system.carriedObstacle":replace({})}:{}),...(copied?{"system.personalOperation":replace({})}:{})};
+  if(Object.keys(changes).length) {
+    const before={carried:structuredClone(actor.system.carriedObstacle??{}),operation:structuredClone(actor.system.personalOperation??{})};
+    try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!(copied&&document.system.personalOperation?.attempt===before.operation.attempt),"The character's obstacle record",guard);}
     catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
     await settleFields(actor,guard,changes,before,entry,"correction");
   }
@@ -406,11 +412,15 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // write and after the last.
   let written=false;
   const free=()=>JSON.stringify(actor.system.carriedObstacle??{})!==JSON.stringify(previous)&&!(written&&actor.system.carriedObstacle?.id===entry.id)?"another obstacle was given to this character meanwhile":orphanHolds(entry,"adopt",actor,scene);
-  const guard=await correctionWrite("adoption",{[entry.id]:adopted,...ended(formerOperation(entry,actor))},free);
+  // Every key it writes is snapshotted here, before the first await: the
+  // stored copy and the departed carrier's pending operation on it.
+  const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)},before={[entry.id]:entry,...former};
+  const copied=copiedMirror(actor,former),previousOperation=structuredClone(actor.system.personalOperation??{});
+  const guard=await correctionWrite("adoption",changes,free);
   let failure,late=false;
   try{
     written=true;
-    await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",guard);
+    await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...(copied?{"system.personalOperation":replace({})}:{})},document=>carriedSaved(record)(document)&&!(copied&&document.system.personalOperation?.attempt===previousOperation.attempt),"The carried obstacle",guard);
     const reason=checked(guard.expect);
     if(!reason)return `${actor.name}: now carries ${entry.name}.`;
     failure=new Error(`The adoption stopped: ${reason.message}`);late=true;
@@ -420,12 +430,13 @@ async function adoptCarriedObstacle(actor,payload,user) {
   // and was not that id before, then the stored copy, through rollBack.
   const head=failure.message.replace(/\.$/,"");
   let mirrorError="",storeError=null;
-  if(!(failure instanceof TransferStopped)&&actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
-    const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
-    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
+  const restoreRecord=actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=copied&&!actor.system.personalOperation?.kind;
+  if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
+    const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind)?null:"the character's record changed during the adoption");
+    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||document.system.personalOperation?.attempt===previousOperation.attempt),"The character's previous record",unchanged);}
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
-  try{await rollBack("adoption",{[entry.id]:adopted},{[entry.id]:entry});}catch(rollback){storeError=rollback;}
+  try{await rollBack("adoption",changes,before);}catch(rollback){storeError=rollback;}
   throw adoptionAdvice({actor,entry,scene,head,mirrorError,storeError,failure:late?new Error(`${head}; the adoption was undone.`):failure});
 }
 // A failed adoption's outcome, from what persisted (read back from the store
@@ -472,18 +483,21 @@ const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObsta
 // `attempt`: the operation the command found and the one a completion ends.
 const SOURCE_BACK="The original obstacle Region is still on its scene; pick it up again to finish the pick-up";
 const sourceBack=(entry,scene)=>Boolean(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null));
-async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{original=null,endOperation=null}={}) {
+async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{original=null,endOperation=null,former:given=null}={}) {
   // A retry finishes an interrupted pick-up from the Region as it is now.
   const held=resumeEntry??carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
   if(held&&!resume)throw new Error("This character is already carrying an obstacle.");
   if(resume?.placing)throw new Error(UNFINISHED_PUT_DOWN);
-  const snapshot=JSON.stringify(region.toObject(true)),former=formerOperation(resume,actor);
+  const snapshot=JSON.stringify(region.toObject(true)),former=given??formerOperation(resume,actor);
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
   const record={id:resume?.id??`${token.parent.id}.${region.id}.${foundry.utils.randomID()}`,name:data.name};
   const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
   // Writes in reversible order: the stored copy, the character's record and
   // pace, and only then the destructive removal of the Region.
-  const guard=tracked("pick-up",record.id,resume,actor.uuid),startAttempt=original?.attempt,previousMirror=structuredClone(actor.system.carriedObstacle??{});
+  // A takeover of a departed carrier's reservation holds only while that
+  // carrier is still gone and its pending operation unchanged, at every write.
+  const takeover=()=>(resume&&resume.carrier!==actor.uuid?orphanHolds(resume,"cancel",actor,token.parent):null)??(stillHeld(former)?null:"the former carrier's pending action changed");
+  const guard=tracked("pick-up",record.id,resume,actor.uuid,takeover),startAttempt=original?.attempt,previousMirror=structuredClone(actor.system.carriedObstacle??{});
   // A saved sprint or crawl would otherwise carry into the next encounter.
   const previousPace=actor.system.pedestrian?.pace,pace=["sprint","crawl"].includes(previousPace)?{"system.pedestrian.pace":"stationary"}:{};
   // Undo only what this pick-up wrote, while it still has authority, saying
@@ -524,7 +538,9 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   try{await deleteRegions(token.parent,[region.id],guard);}catch(error){if(error instanceof TransferStopped)return undo(error);failure=error;}
   if(token.parent.regions?.get(region.id))return undo(failure??new Error("The obstacle Region was not removed"));
   let note=pending&&actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt)?" The character's earlier pending action still shows; it is cleared when next checked.":"";
-  if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",()=>stillHeld(former)?null:"it changed"));}catch{note+=" The former carrier's pending action is cleared when the next encounter starts.";}
+  // The departed carrier's pending operation ends only while the takeover
+  // still holds; a carrier back meanwhile keeps it, and the GM is told.
+  if(Object.keys(former).length)try{await writeStoreKeys(ended(former),"The former carrier's obstacle action was not cleared",guardOf("pick-up",takeover));}catch(error){note+=error instanceof TransferStopped&&resume&&!carrierGone(resume)?` The character it was reserved for exists again, so that character's pending action was kept; the GM must check which character carries ${record.name}.`:" The former carrier's pending action is cleared when the next encounter starts.";}
   if(endOperation)try{await writeOperation(actor,null,guardOf("pick-up",()=>JSON.stringify(obstacleOperation(actor))===JSON.stringify(endOperation)?null:"a newer obstacle action was saved"));}catch{note+=" Its earlier obstacle action is cleared when the next encounter starts.";}
   return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}`;
 }
@@ -566,15 +582,39 @@ const STALE_PLACEMENT="The stored obstacle was changed after an earlier put-down
 // is unchanged since creation, then drops the saved destination.
 // endOperation (a GM release or superseded operation) is removed with the
 // copy only while it is unchanged, so a newer one and its mirror are kept.
-async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={}) {
+async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,former:given=null}={}) {
   if(!entry)throw new Error(MISSING_RECORD);
-  const guard=tracked("put-down",entry.id,entry,actor.uuid),key=OPERATION+actor.uuid;
+  // Through a recreated carrier, every write up to the consuming one needs the
+  // departed carrier still gone and its pending operation still as found.
+  const former=given??formerOperation(entry,actor);let consumed=false;
+  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(former)?null:"the former carrier's pending action changed during the put-down"),key=OPERATION+actor.uuid;
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
-  const former=formerOperation(entry,actor);
-  const consume=()=>{
-    const ending=Boolean(endOperation)&&unchanged(),formerEnds=stillHeld(former)?ended(former):{};
+  let consumedWrite=null;
+  const consume=async()=>{
+    const ending=Boolean(endOperation)&&unchanged();
     const both=ending?{...guard,expect:()=>guard.expect()??(unchanged()?null:"another obstacle action was saved for this character during the release")}:guard;
-    return writeStoreKeys({[entry.id]:null,...formerEnds,...(ending?{[key]:null}:{})},"The GM's carried-obstacle record was not saved",both);
+    const written={[entry.id]:null,...ended(former),...(ending?{[key]:null}:{})},store=rawStore();
+    consumedWrite={written,prior:Object.fromEntries(Object.keys(written).map(name=>[name,store[name]??null]))};
+    await writeStoreKeys(written,"The GM's carried-obstacle record was not saved",both);consumed=true;
+  };
+  // Puts back every key the consuming write changed, through rollBack's
+  // per-key compare-and-swap (a partly saved write included); returns a note
+  // when some key couldn't be.
+  const reverseConsume=async(failed=null)=>{
+    if(!consumedWrite)return "";
+    try{await rollBack("put-down",consumedWrite.written,consumedWrite.prior,failed);consumed=false;return "";}
+    catch(rollback){return rollback instanceof TransferStopped?`; the GM's records it still held were put back and the others left as they are, because ${rollback.reason}`:"; the GM's records could not all be put back, so the GM must check them";}
+  };
+  // Once consumed, the placed copy must still be there as checked and a
+  // departed carrier still gone; otherwise the consuming write is reversed and
+  // a copy this put-down created is undone.
+  const confirmPlaced=async(present,created=null)=>{
+    const lost=checked(()=>orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
+    if(!lost)return;
+    const note=await reverseConsume();
+    if(note)throw new Error(`${lost.message}${note}`);
+    if(created)return undo(lost,[created]);
+    throw new Error(`${lost.message}; the GM's stored copy was put back`);
   };
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
@@ -587,7 +627,9 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     if(!placingCurrent(entry))throw new Error(STALE_PLACEMENT);
     if(earlier.length!==1||scene.regions?.get(earlier[0].id)!==earlier[0]||!placementMatches(earlier[0],entry))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
     if(!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down already placed this obstacle out of this character's reach; move back into reach and put it down again to finish");
-    await consume();
+    try{await consume();}
+    catch(error){if(error instanceof TransferStopped&&!primaryGM())throw error;throw new Error(`${error.message.replace(/\.$/,"")}${await reverseConsume(error)}.`);}
+    await confirmPlaced(()=>scene.regions?.get(earlier[0].id)===earlier[0]&&placementMatches(earlier[0],entry));
     return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,guard,entry.id)}`;
   }
   // Save the destination first, so the Region can be found by id and checked
@@ -601,9 +643,12 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     throw error;
   }
   // Region compare-and-swap: a placed copy is removed only while it is as this
-  // attempt found it after creation; a changed one is kept and reported.
+  // attempt found it after creation; a changed one is kept and reported. As a
+  // rollback it needs the primary GM's authority and the stored copy still
+  // holding this attempt's destination (so the last copy is never removed),
+  // not the transfer's forward conditions.
   let snaps={};
-  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,{...guard,expect:()=>guard.expect()??(ids.some(id=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)!==snaps[id])?`the placed copy changed during the ${guard.what}`:null)});}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
+  const remove=async candidates=>{const ids=candidates.filter(candidate=>scene.regions?.get(candidate));try{if(ids.length)await deleteRegions(scene,ids,guardOf(guard.what,()=>JSON.stringify(rawStore()[entry.id]??null)!==JSON.stringify({...entry,placing})?`the GM's stored copy changed during the ${guard.what}`:(ids.some(id=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)!==snaps[id])?`the placed copy changed during the ${guard.what}`:null)));}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
   // An unfinished put-down drops its destination once no placed copy is left.
   const unplace=async error=>{
     try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry});}
@@ -642,12 +687,15 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   if(sourceBack(entry,scene))return undo(new Error(SOURCE_BACK),[id]);
   try{await consume();}
   catch(error){
-    if(error instanceof TransferStopped)throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
+    if(error instanceof TransferStopped&&!primaryGM())throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
+    const note=await reverseConsume(error);
+    if(note)throw new Error(`${error.message.replace(/\.$/,"")}${note}; the placed copy was left for the active GM to check against this character's carried obstacle`);
     const stopped=await remove([id]);
     if(stopped)throw new Error(`${error.message.replace(/\.$/,"")}; ${stopped.replace(/^The/,"the").replace(/\.$/,"")}, so the placed copy was left for the active GM to check against this character's carried obstacle`);
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
     return unplace(error);
   }
+  await confirmPlaced(()=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)===snaps[id],id);
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id)}`;
 }
 
@@ -686,10 +734,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const requested=kind==="pickUp"&&user.isGM&&!entry&&payload.tokenUuid?globalThis.foundry?.utils?.fromUuidSync?.(payload.tokenUuid):null;
   if(kind==="pickUp"&&user.isGM&&!entry&&payload.tokenUuid&&(requested?.documentName!=="Token"||requested.actor?.uuid!==actor.uuid))throw new Error("Select this character's owned scene token first.");
   const lookupScene=requested?.parent??correctionScene(actor);
-  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&candidate.from.scene===lookupScene?.id&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
+  const orphanReservation=kind==="pickUp"&&user.isGM&&!entry?Object.values(carriedStore()).find(candidate=>candidate?.from?.region===payload.regionId&&candidate.from.scene===lookupScene?.id&&!candidate.placing&&!globalThis.foundry?.utils?.fromUuidSync?.(candidate.carrier)&&sceneById(candidate.from.scene)?.regions?.get(payload.regionId))??null:null;
   const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:orphanReservation;
   // Snapshot with the eligibility check; scheduling writes only over it.
-  const key=OPERATION+actor.uuid,checkedOperation=rawStore()[key]??null;
+  const key=OPERATION+actor.uuid,checkedOperation=rawStore()[key]??null,former=formerOperation(kind==="putDown"?entry:resumable,actor);
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
@@ -706,8 +754,13 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const token=await tokenFor(actor,payload.tokenUuid,user);
   if(!userCanViewScene(token.parent,user))throw new Error(SCENE_NOT_VISIBLE);
   if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
+  // A retry is of the reservation on this counter's own scene only.
+  if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error("This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.");
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
+    // A departed carrier's stored copy is resolved only by a GM correction.
+    const backing=carriedStore()[actor.system.carriedObstacle?.id];
+    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it from this character's sheet.");
     // Cleared only while this character has no stored copy and mirrors this id.
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
@@ -724,7 +777,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     // A put-down ends, with the copy, only the operation checked above: one a
     // GM release overrides, or one left from an earlier encounter.
     const superseded=gmRelease||checkedOperation&&!(state.active&&checkedOperation.committed===true&&checkedOperation.encounter===state.id);
-    const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null};
+    const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null,former};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
