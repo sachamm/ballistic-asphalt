@@ -795,8 +795,8 @@ A #36 slice explains why the GM's Campaign service form would refuse its
 current selection. Between encounters the vehicle record sheet re-checks the
 selected mechanic, target, operation, tools, destination tire and transfer
 destination whenever one of them changes or Attempt service gains focus. When
-a check would refuse, a sentence appears before the button giving the
-service's own refusal and the button's `aria-describedby` points at it. A
+a check would refuse, a sentence appears above the service controls giving
+the service's own refusal and the Attempt service button's `aria-describedby` points at it. A
 legal selection shows no sentence and no description.
 
 A remedy is added only where the service's rules compute it exactly:

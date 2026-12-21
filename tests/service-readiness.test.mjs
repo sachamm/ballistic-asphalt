@@ -126,7 +126,8 @@ test("the sheet adapter prefixes the explanation and stays quiet when legal or u
 
 test("the sheet connects the explanation to Attempt service",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/<p id="\{\{serviceHelpId\}\}" class="ba-action-unavailable" data-service-unavailable hidden><\/p><button type="button" data-action="service">Attempt service<\/button>/);
+  assert.match(template,/\n    <p id="\{\{serviceHelpId\}\}" class="ba-action-unavailable" data-service-unavailable hidden><\/p>\n    <div class="ba-controls"><label>Mechanic<select data-input="mechanic">/);
+  assert.match(template,/<\/select><\/label><\/div><button type="button" data-action="service">Attempt service<\/button>/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/serviceHelpId:`\$\{this\.id\}-service-unavailable`/);
   assert.match(sheet,/if\(text\)button\.setAttribute\("aria-describedby",help\.id\);else button\.removeAttribute\("aria-describedby"\);/);
