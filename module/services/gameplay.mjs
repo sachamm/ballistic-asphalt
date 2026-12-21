@@ -76,7 +76,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
-import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,NO_DITCH,CHOOSE_DITCH,STATIONARY_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -1325,13 +1325,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
   // even derived handling writes. The resolver refreshes after its preflight.
   if(action==="collision") return collide(actor,payload,state,user);
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
+  if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
@@ -1942,8 +1943,8 @@ async function collide(actor,payload,state,user) {
 // The fixed-obstacle Region `regionId` on the token's scene, converted to
 // tabletop inches, or null when it is absent, untagged, out of the token's
 // elevation range or not a fixed obstacle. An unsupported shape throws.
-function fixedObstacleRegion(token,regionId) {
-  const entry=terrainRegionSources(token.parent,token).find(source=>source.id===regionId&&source.terrain?.kind==="fixedObstacle");
+function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
+  const entry=terrainRegionSources(token.parent,token).find(source=>source.id===regionId&&source.terrain?.kind===kind);
   if(!entry)return null;
   const {regions:[region],unsupported:[problem]}=sceneTerrainRegions([entry],tokenPose(token).scale);
   if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
@@ -1956,22 +1957,28 @@ function fixedObstacleRegion(token,regionId) {
 // collision: the contact is recorded as "applying" before the first effect,
 // the Region's remaining DP is read back after saving, and an interrupted
 // collision is never repeated.
-async function collideFixedObstacle(actor,payload,state,user) {
+// Classic p. 24: a vehicle under 20 mph trying to cross a 2-4 ft ditch falls in
+// and hits the far wall at full speed. The "ditch" mode resolves that through
+// the same path as a Head-On with a fixed object that does not break: the
+// vehicle takes the full ram damage for its speed and stops; the ditch Region
+// is not written.
+async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
   const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
-  try{return await resolveFixedObstacle(actor,payload,state,user,watch);}
+  try{return await resolveFixedObstacle(actor,payload,state,user,watch,mode);}
   finally{editWatches.delete(watch);}
 }
-async function resolveFixedObstacle(actor,payload,state,user,watch) {
+async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   requireGM(user);
+  const ditch=mode==="ditch";
   // The encounter this command was validated against; the live setting must
   // still match it when the collision starts writing.
   const loaded=JSON.parse(JSON.stringify(state));
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
-  const choices=fixedObstacleChoices(terrainRegionSources(scene,source));
-  if(!choices.tagged)throw new Error(NO_FIXED_OBSTACLE);
-  const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
+  const choices=(ditch?ditchFallChoices:fixedObstacleChoices)(terrainRegionSources(scene,source));
+  if(!choices.tagged)throw new Error(ditch?NO_DITCH:NO_FIXED_OBSTACLE);
+  const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId,ditch?"ditch":"fixedObstacle"):null;
   // Same availability text as the sheet when only unusable obstacles exist.
-  if(!obstacle)throw new Error(choices.available?CHOOSE_OBSTACLE:choices.status);
+  if(!obstacle)throw new Error(choices.available?(ditch?CHOOSE_DITCH:CHOOSE_OBSTACLE):choices.status);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
   watch.region=document?.uuid;
   const shape=tokenPose(source);
@@ -1982,7 +1989,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${obstacle.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. Repeating it would apply effects twice, so it is refused; the GM adjudicates the remaining effects with the damage tools. A phase end clears this record once the counter is clear of the obstacle.`);
   if(admission==="continued")throw new Error(`${actor.name} has stayed in contact with ${obstacle.name} since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision is possible after a phase end finds the counter clear of the obstacle.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,reference);
-  const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
+  // A fall meets the far wall head-on with the leading face; nothing is chosen.
+  if(ditch&&actor.system.speed===0)throw new Error(STATIONARY_DITCH);
+  const selected=ditch?{type:"head-on",side:actor.system.speed<0?"rear":"front",derived:["side"],obstacleDm:null,obstacleDmLabel:null}:selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
@@ -2040,11 +2049,15 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   };
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
   const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
-  const initial=fixedObstacleCollision(input);
+  const fall={speed,weight:mass.mass,widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)};
+  // A ditch that this speed does not fall into is refused here, before any dice.
+  const initial=ditch?ditchFallCollision(fall):fixedObstacleCollision(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
-  const spikes=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
+  // The wall does not break, so spikes would add only to damage it never takes.
+  const spikes=!ditch&&initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
-  const result=fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0}),combined=result.combinedRoll;
+  const result=ditch?ditchFallCollision({...fall,damageRoll:signedRoll}):fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0}),combined=result.combinedRoll;
+  const objectState=ditch?"the far wall does not break":result.destroyed?"destroyed":`${result.remainingDp} DP left`;
   // Report the signed modified roll, any spike die and the combined total used.
   const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
   const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}`;
@@ -2058,7 +2071,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
       // Everything the GM needs to finish by hand without rolling again.
       const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
       error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
-      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${result.destroyed?"destroyed":`${result.remainingDp} DP left`}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${objectState}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
@@ -2184,7 +2197,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   expected={...expected,encounter:written};
   if(!sameParts(admitted,expected))await withdraw(conflict);
   try {
-    await commit("the obstacle's remaining DP was saved",["region"],async()=>{
+    // The ditch is not written: its far wall takes no damage.
+    if(!ditch)await commit("the obstacle's remaining DP was saved",["region"],async()=>{
       await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user);
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
@@ -2204,7 +2218,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
+    error.message=`${error.message} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
     throw error;
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
@@ -2217,6 +2231,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){error.message=`${error.message} ${stale()}`;throw error;}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
+  if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.side}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard. Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
     :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;
@@ -2251,7 +2266,7 @@ async function settleContacts(state,contactTokens) {
       // fixed obstacle, clears the record. Geometry that cannot be read now
       // (an unsupported shape) keeps it, so contact is never re-charged.
       let obstacle;
-      try{obstacle=fixedObstacleRegion(first,record.region);}catch{return true;}
+      try{obstacle=fixedObstacleRegion(first,record.region)??fixedObstacleRegion(first,record.region,"ditch");}catch{return true;}
       if(!obstacle)return false;
       try{const pose=tokenPose(first);return counterTouchesPolygon(pose,obstacle.points,{tolerance:savedPositionTolerance(pose.scale)});}catch{return true;}
     }

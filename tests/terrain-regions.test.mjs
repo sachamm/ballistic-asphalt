@@ -165,7 +165,7 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   terrainRegion("Tree",{kind:"fixedObstacle",dp:12},[rect(160,400,30,10)]);
   const before=structuredClone(car.system.armor),report=await move(1);
-  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph \(GM resolves the collision\)/);
+  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
   assert.match(report,/Car, Tree \(fixed obstacle\): also touched after Trench; not applied/);
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
 });
