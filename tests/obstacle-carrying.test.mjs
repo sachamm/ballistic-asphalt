@@ -1662,7 +1662,7 @@ test("a takeover of a departed carrier's reservation ends that carrier's pending
     let message;try{message=await outcome(pickingUp(copy,obstacle));}finally{game.settings.set=set;}
     const store=carriedStore(),id=Object.keys(store).find(id=>id!=="barrel");
     if(change==="reassigned"){
-      assert.match(message,/^Carrier copy: picked up Crate\..* The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/);
+      assert.match(message,/^Error: The pick-up did not finish as intended: its stored copy names another character, .* The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/);
       assert.equal(store[id].carrier,"Actor.elsewhere");assert.deepEqual(copy.system.carriedObstacle,{});
     }else{
       assert.match(message,/^Error: .* The GM's record of Crate was removed while the former carrier's pending action was cleared, so it was saved again from this pick-up; the GM must check which character carries it\. This character now holds another obstacle, so Crate was stored without a carrier; giving it to a character is not yet available, so the GM must edit its stored record to name a carrier\. The character's record still names it; repairing the record is not yet available, so the GM must edit the character's record to name barrel\.$/);
@@ -1883,11 +1883,39 @@ test("every consuming command settles who holds the obstacle from the final stor
     const store=carriedStore();
     const [pattern,named,carrier,mine]=expected[command][change],label=`${command} / ${change}`;
     assert.match(message,pattern,label);
-    // Two stored obstacles are reported instead of success; a pick-up otherwise completes.
-    assert.equal(message.startsWith("Error: "),command!=="pick-up"||change==="two entries kept",label);
+    // None of these ends as the command intended, so none reports success.
+    assert.ok(message.startsWith("Error: "),label);
     assert.equal(context.actor.system.carriedObstacle?.id===id,named,label);
     assert.equal(store[id]?.carrier??null,{actor:context.actor.uuid,other:other.uuid,departed:initial.carrier}[carrier]??carrier,label);
     assert.deepEqual(Object.values(store).filter(copy=>copy?.carrier===context.actor.uuid).map(copy=>copy.id),mine,label);
+  }
+  // Changes made outside the store, and controls: each command, with what
+  // happens and when, against its intended end state read after its last write.
+  const placedOf=id=>scene.regions.find(region=>region.toObject(true).flags?.["ballistic-asphalt"]?.placedFrom===id);
+  const runs={
+    "pick-up":async()=>{const {obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0];return {actor:copy,id,run:()=>pickingUp(copy,obstacle),region:()=>null};},
+    "put-down":async()=>{const {p}=await carrying(),id=carriedEntry(p).id;return {actor:p,id,run:()=>puttingDown(p),region:()=>placedOf(id)};},
+    "cancel":async()=>{const {obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0];copy.system.carriedObstacle={id,name:"Crate"};return {actor:copy,id,run:()=>cancelling(copy,id),region:()=>obstacle};},
+    "reconcile":async()=>{const {copy,id,placed}=await orphanedPlacement();return {actor:copy,id,run:()=>reconciling(copy,id),region:()=>placed};},
+  };
+  const nothingLeft=/did not finish as intended: no stored copy, no placed Region, no source Region, and this character's record doesn't name it; the GM must check Crate and recreate it if it should still exist\.$/;
+  // [message, whether the record names the copy, its carrier, whether the change was made].
+  const cases={
+    "nothing changes":{"pick-up":[/^Carrier copy: picked up Crate\./,true,"actor"],"put-down":[/^Carrier: put down Crate/,false,null],"cancel":[/^Carrier copy: interrupted pick-up of Crate cancelled/,false,null],"reconcile":[/^Crate: the interrupted put-down was finished/,false,null]},
+    "Region removed during the final actor update":{"put-down":[nothingLeft,false,null],"cancel":[/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back; the character's record was put back too\.$/,true,"departed"],"reconcile":[/^Error: The correction stopped: the placed Region changed or was removed; the GM's records were put back; the character's record was put back too\.$/,true,"departed"]},
+    "reservation restored during the takeover's deletion":{"pick-up":[/^Error: The pick-up did not finish as intended: its stored copy names another character, no placed Region, no source Region, and this character's record doesn't name it; the GM must check Crate\. The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/,false,"departed"]},
+  };
+  for(const [change,byCommand] of Object.entries(cases))for(const [command,[pattern,named,carrier]] of Object.entries(byCommand)){
+    resetGameplay();
+    const context=await runs[command](),initial=structuredClone(carriedStore()[context.id]),label=`${command} / ${change}`;
+    const update=context.actor.update.bind(context.actor),remove=scene.deleteEmbeddedDocuments;let made=change==="nothing changes";
+    if(change.startsWith("Region removed"))context.actor.update=async changes=>{const result=await update(changes);const target=context.region();if(!made&&target&&!carriedStore()[context.id]){made=true;await remove.call(scene,"Region",[target.id]);}return result;};
+    else if(change.startsWith("reservation"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;await saveStore({...carriedStore(),[context.id]:initial});}return result;};
+    let message;try{message=await outcome(context.run());}finally{context.actor.update=update;scene.deleteEmbeddedDocuments=remove;}
+    assert.ok(made,`${label}: the change was made`);
+    assert.match(message,pattern,label);assert.equal(message.startsWith("Error: "),change!=="nothing changes",label);
+    assert.equal(context.actor.system.carriedObstacle?.id===context.id,named,label);
+    assert.equal(carriedStore()[context.id]?.carrier??null,{actor:context.actor.uuid,departed:initial.carrier}[carrier]??carrier,label);
   }
 });
 
