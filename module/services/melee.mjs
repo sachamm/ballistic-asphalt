@@ -29,7 +29,8 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(!meleeAdjacent(first,second,shape))throw new Error("Stand in an adjacent occupied square before striking.");
   const scale=tokenPose(source).scale;
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks contact.");
-  const posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
+  // Classic p. 37's -4 is for being fired on, not for melee.
+  const posture=person?pedestrianTarget(target.actor.system,{fire:false}):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
   const mode=choice(payload.mode??"fist",["fist","carriedWeapon","object","blade"],"melee object"),held=["carriedWeapon","blade"].includes(mode)?actor.items.get(payload.itemId):null;
   if(held?.system.storedIn)throw new Error("Retrieve this weapon from its backpack before using it.");
   if(held?.system.attachedTo&&!bladeAvailable(held,actor.items.contents))throw new Error("Retrieve the available rifle before using its attached bayonet.");

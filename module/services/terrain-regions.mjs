@@ -4,9 +4,22 @@
 import {detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
+import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
+import {pedestrianTarget} from "../rules/pedestrians.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+
+// Classic p. 37: whether a pedestrian token's quarter-inch square overlaps a
+// rubble Region's interior (on its level and elevation), as rubble movement
+// reads it. Anything other than a pedestrian token is not in rubble.
+export function pedestrianInRubble(token,{tokenPose}) {
+  if(token?.documentName!=="Token"||!token.parent||token.actor?.type!=="driver")return false;
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rubbleUnder(regions,[shape.pose]).length>0;
+}
+// A targeted pedestrian's cover and rubble modifier (see pedestrianTarget).
+export const pedestrianPosture=(token,{tokenPose})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose})});
 
 // Saved Region source data only: shapes and flags as persisted, not the
 // prepared client geometry. With a token, Regions whose elevation range or
