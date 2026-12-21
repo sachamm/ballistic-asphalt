@@ -367,6 +367,161 @@ Interpretations, flagged for Sacha on #13:
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 
+### Debris and obstacle production, December 21, 2026
+
+Classic pp. 22–23: a car that takes 10 or more points of damage in one phase
+leaves a debris counter next to it at the point hit, and debris from top or
+underbody damage goes behind it. Losing a wheel (not only a tire), taking 20 or
+more points in a phase or losing any metal armor leaves an obstacle instead.
+An exploding car scatters five debris counters. The pure rule
+`debrisOrObstacleGenerated` (December 14) is now applied, with
+`phaseDamageTaken` and `producedCounterCorners` (`module/rules/terrain.mjs`)
+and the service `module/services/debris-production.mjs`:
+
+- **Phase damage.** The encounter keeps each vehicle's damage points as the
+  phase began (`damageBaseline`, set when the encounter starts and at each
+  phase end). At the phase end, after pending hits and end-of-turn fire, the
+  vehicle is compared with that record.
+- **Placement.** A debris or obstacle terrain Region (a polygon) is created
+  touching the middle of the side hit, its long edge along that side. Its name
+  gives the vehicle, turn and phase. It goes on the scene of the vehicle's
+  counter, whichever scene the GM is viewing, and covers only that counter's
+  level and exactly its elevation, so a road above or below is unaffected. A
+  vehicle whose counter cannot be found is reported for the GM to place by
+  hand, and so is a Region that could not be created or read back (its kind,
+  source, placement, polygon (not a subtractive hole) and floor are all
+  checked). The phase still ends.
+- **Saved once per phase end.** Steps after the debris (the next phase's
+  grenades, for example) can damage vehicles before the phase advance is
+  saved. So straight after the debris step, the new phase-start records and
+  the reports are saved in their own GM setting (`phaseDebris`), marked with
+  the encounter, turn and phase and confirmed by read-back. A retry after a
+  failed advance repeats those reports and takes those records, so damage
+  dealt after the debris step counts toward the next phase. If that save
+  fails, the phase end stops before the grenades without giving the
+  reports (a counter placed by hand then would have no source record, and the
+  retry would place another); the GM advances again, and the retry runs the
+  debris step again as below. At the end of phase 5, the end-of-turn
+  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  are marked begun in the same record before any is applied, and saved as
+  done (with their reports) before the debris step, so a retry repeats their
+  reports instead of applying them again. An attempt that stopped after
+  they began is not run again on its own: the advance stops, and the GM
+  checks the vehicles and either confirms them applied or discards and
+  re-runs them (undoing by hand any already applied). The debris step is
+  marked begun too; running it again is safe. Only these steps are
+  checkpointed: general resumable phase ends remain #149/#164's scope. While
+  a step is marked begun or saved and waits on the advance, or the record is
+  damaged, every actor command is refused ("Finish advancing
+  the phase first"), so play in the old phase cannot change what was
+  recorded; the GM encounter controls still work. Starting an encounter
+  clears the record. When several Regions record the same counter, the
+  report says so and asks the GM to keep one. Limit: a record reset to empty by hand is
+  taken as no record, so the next advance works the debris out again and
+  may count damage dealt after the debris step toward this phase; wiping the
+  GM-only setting is a deliberate GM action. The record's digest covers its phase mark,
+  records, reports and placements, and is checked before the mark is trusted.
+  A record that fails its check, or one that cannot be read, stops the
+  advance before any phase-end effect (and again at the debris step), with a
+  note: working the
+  debris out again could count later damage toward this phase. The GM checks
+  the table and discards it (GM-only command `discardPhaseDebris`, a sheet
+  button shown only then), and the next advance works the debris out again.
+  A repeated report checks that each Region it says is in place (by the id
+  it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
+  other steps before the debris (and the end-of-turn effects when the GM
+  discards and re-runs them) are not resumable, so a
+  retry runs them again, and damage they deal on the retry counts toward the
+  next phase (resumable phase ends are #149/#164's scope). A damaged record
+  also refuses actor commands until it is discarded. The records
+  hold the same values as the vehicles' own data, which every client
+  already receives. (The encounter itself can't take a separate save
+  before the advance, because the store refuses a phase change made over a
+  save it did not read.)
+- **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it
+  came from, and its id is derived from that source, so a phase end that is
+  retried after a failed save finds it (by id only when its record was lost:
+  a Region recording another source is never taken for it; Foundry also
+  refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
+  polygon, elevation including its inclusive top, and level); one that does
+  not match is reported for the GM to fix. Each phase end goes through every
+  scene's Regions once (the scene recorded for each counter at the phase
+  start and the counters' current scenes included), but reads in full only
+  candidates: a Region with one of this phase end's derived ids, or whose
+  flags name one of its sources (flags that cannot be read make the check
+  inconclusive). It indexes them by source. The scan runs at every phase
+  end, even when no vehicle reached 10 damage, because a retry whose damage
+  was lowered or restored must still find the Region an earlier attempt
+  placed. If the retry calls for another kind or
+  side (more damage since), the report asks the GM to change it. A retry whose
+  damage no longer produces anything (lowered or restored after the failed
+  save) reports the Region to remove. When a Region may exist but could not be
+  confirmed, the report asks the GM to check before placing one by hand; an
+  unreadable Region gives one note that the check was inconclusive, and no
+  counter is placed while it might duplicate one. Tires are assumed to have
+  distinct corners, as the vehicle's wheel positions give them. Tires are matched by position, or by a corner only one tire has, so
+  a reordered tire list neither adds nor hides damage. Limit: a produced
+  obstacle picked up before its phase end is retried loses its source record,
+  so the retry places another; the GM removes it.
+- **Explosions.** The phase-end report tells the GM to drop the five debris
+  counters (the one-foot drop is done at the table, not simulated), once per
+  vehicle per encounter. When a vehicle's first explosion is rolled, a
+  pending note (`explosionPending`) is saved before its effects. The vehicle
+  update that destroys it also marks the vehicle with this encounter, turn
+  and phase (`turnState.explosion`). Once that update is confirmed, one save
+  turns the note into the five-counter reminder (`explosionReminders`) and
+  records the vehicle in `exploded`, so the reminder and the record cannot
+  diverge, and a wreck that rolls another explosion adds no more. A retry
+  that finds a pending note and the vehicle's mark for this phase end
+  completes that save, even if it rolls no explosion; a vehicle marked in
+  this encounter never gives a second instruction. Every attempt at that phase
+  end repeats both kinds of note, and they are cleared in the save that
+  advances the phase. If the effects were interrupted and the retry rolls no
+  explosion, the report says a possible incomplete explosion needs checking
+  instead of asking for counters. A retry after the end-of-turn effects were
+  saved does not roll fire again; one after they began but were not saved
+  waits for the GM (see Saved once per phase end). Discarding and re-running
+  them also removes this phase end's explosion records and vehicle marks, so
+  the re-run decides afresh; explosions of earlier phases stay recorded.
+  After a discard, play stays refused until the phase is advanced. The discard
+  saves its list of vehicles first, so an interrupted discard is finished
+  from that list; the list holds every vehicle with explosion provenance from
+  this phase end (a pending note, a five-counter reminder or its mark), and a mark that cannot be cleared
+  leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
+  on to the next phase counts as having finished this phase's
+  movement and cannot move again in it. With a damaged or discarded record,
+  movement and casualty selection (what the advance needs first) stay
+  possible; other play waits for the advance.
+
+Interpretations, flagged for Sacha on #13:
+- **What counts as damage.** Plastic and metal armor (sidecar armor and
+  wheelguard armor included; a wheelguard's metal counts as lost metal armor,
+  and its loss is placed at its wheel's side), every other item's DP except
+  personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
+  marker that stays 1 while its armor lasts, so it is not counted. Only
+  losses count, value by value: a part added or a value raised in the phase
+  does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **Known limit.** The phase end compares values with the phase start, not
+  each write, value by value: no gain offsets a loss elsewhere. A single
+  value that is raised and then damaged in the same phase counts only its
+  net loss. No command raises a vehicle value during an encounter (magazine
+  hardware, repairs and parts are fitted between encounters), so only a GM
+  edit can do this; Classic has no repairs within a phase.
+- **The point hit** is the side whose armor (a sidecar's sides count as the
+  vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
+  at the front or back for a centre wheel). Component damage has no side. A
+  wheel lost with no armor or tire loss on any side (its tire was already at
+  0 DP) puts the counter at that wheel's side. Otherwise, with
+  no armor or tire loss, or a tie, the counter goes behind the vehicle and the
+  report says the point is unclear so the GM can move it.
+- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
+  pick a random counter whose drawing may fill one or two squares; one size is
+  used. The obstacle counter's size is not given, so the same size is used.
+- **Explosion damage** also counts as phase damage, so an exploding car gets
+  its own counter at the point hit as well as the five scattered ones.
+
+Tests: `tests/debris-production.test.mjs`.
+
 ## Collision geometry and conforming movement helpers
 
 The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter
@@ -1797,33 +1952,28 @@ queue shift.
 Every keyed component hit (a light, tire, wheelguard, turret or armor hit): before the damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
-confirms the write it becomes "written". Each save carries its own attempt
-id, so another client's record never reads back as this one's. It records
-every field the write sets, before and after (the light's DP; armor, fire effect, each
-struck weapon's DP and rockets; the tire's DP and loss flags, HC and any
-handling change, with its tire-loss events; the wheelguard's armor and DP),
-and each crew injury with its interception
-dice. A total other than the queued hit's, absorbed and penetrated damage
-that do not add up to it, an injury larger than what penetrated, or a face
-other than the hit's (or, for the far face, its opposite), is malformed. One
-check, run on the plan before it saves and on every retry, also recomputes each
-face's change with the armor rules (Classic pp. 41, 48–49): the near face must
-lose exactly what the share of the damage its recorded door (open with its
-roll, or closed; never for a collision; for a planned record, the vehicle's
-door) sends to it takes, with the recorded absorption, and the far face what
-some damage up to the penetrating total takes. Items lose no more DP in all
-than penetrated (an airfoil's impact damage aside, bounded by the faces'
-damage), and a rocket pod 2 rockets per DP. The same check allows
-only the steps a record's status can have: none while planned, only the item
-write while applied, any once written. The fire effect carries the
-hit's key, so a retry finds it by that id and never mistakes an identical
-effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review, as does a missing one when the fire
-effects changed since the plan (one saved without its key, say). A keyed tire hit first saves the struck tire's identity: its corner, its
+confirms the armor and fire write it becomes "written". Any other status is malformed. Each save carries its own attempt
+id, so another client's record never reads back as this one's. It stores the
+plain inputs the hit reads (the struck and opposite faces, door, items, crew
+gear, turn) and every die rolled for it (door, layer selections,
+location, interception dice). A record is valid only if it equals exactly the
+plan recomputed from those inputs and dice by the same pure function that made
+it (Classic pp. 41, 48–49): each face's armor, the far face, crew injuries,
+and the fire effect with its modifier, expiry and hit key; steps need a written
+record. Item damage keeps the turret-weapon rule it had before these records,
+now for every keyed hit: each damaged item's from/to values (DP, and rockets
+for a pod) follow from the written record. They are checked after the armor
+write, whose hooks may change an item, and read back after the item write. The
+first item write needs every item at its value before the hit (a turret hit's
+items still turret weapons); a retry writes only the fields still at that value.
+Any other value, or an item no longer installed, stops for the GM. A body hit's airfoil
+damage runs once, as a step. The vehicle is read before any roll, and a change made while the
+damage is prepared stops the hit before any plan.
+A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums and DP (but its
-own). Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
+own), and its loss flags, which must not change before its write. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
-review. A tire or wheelguard record without that identity is malformed. A
+review. A tire or wheelguard record without that identity, or naming another, is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
 plan if the guard moves or its armor or armor type changes. The wheelguard
 interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
@@ -1846,18 +1996,23 @@ a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
 when no guard intercepted), is malformed. A guard record must match a fresh
 armor roll on its recorded armor type: a bypass passes the whole hit on unchanged,
-and an interception passes on exactly what the armor did not stop. A tire record
+and an interception, only by a guard with durability and armor at its recorded start, passes on exactly what the armor did not stop. A tire record
 must also match its own events: the wheel is lost only on wheel damage that
 leaves it no DP, and the HC change and handling loss come only from its recorded
 events, which must be exactly what the tire-loss rules give for its own change
-to the tires it recorded. A tire record keeps a copy of every tire and names
+to the tires and tire options (body family, active suspension) it recorded, not
+the vehicle's current ones. A tire record keeps a copy of every tire and names
 the target it was planned for (another target record is malformed), so an
-outstanding tire write stops if any tire changed other than by reordering, and
+outstanding tire write stops if any tire changed other than by reordering or
+the tire options changed (a plan whose options change while it saves is
+withdrawn), and
 an outstanding guard write stops if the guard's armor type changed. Every
-keyed tire write, fresh or retried, reads back all the tires, so another
+keyed tire write, fresh or retried, reads back all the tires (even one that throws), so another
 wheel's change during it stops the hit before any loss effect. A retried
-report names the tire's current slot; an unkeyed hit whose paired tires were
-swapped during its write names none. A light record whose DP drop is not its hit's damage from the recorded DP is
+report names the tire's current slot, or none if it is no longer found; an unkeyed hit whose paired tires were
+swapped during its write names none. A direct GM tire command keeps no record,
+so its stop says nothing is pending.
+A light record whose DP drop is not its hit's damage from the recorded DP is
 malformed. A light plan (including a no-change plan) is withdrawn unless the light is still a
 searchlight at its DP once the plan saves; a light hit with nothing to absorb
 is recorded as done, and a light removed after its confirmed damage lets the
@@ -1866,9 +2021,7 @@ as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component is kept. A record is marked applied once its armor and
-fire writes read back (when item writes follow), and written once every write
-does. A write that throws is read back at once, so one that saved anyway is
+to the same component is kept. A write that throws is read back at once, so one that saved anyway is
 confirmed in the same run. On retry, a change found already saved (even partly)
 whose write was never confirmed stops for the GM, since it may be this hit's or
 another write's: the GM restores the value before the hit and advances again,
@@ -1878,35 +2031,33 @@ withdrawn and the hit recomputed. A hit that changes nothing, such as a turret
 hit on bare armor, is confirmed by its record. Only a GM encounter record's
 written mark ends these checks; an actor flag's never does. While one hit's
 write on an actor is unconfirmed, a new hit on it waits. If another write
-changes the vehicle (armor, fire effects, items and their identities, doors,
-crew, or the people aboard and their protective gear) while the plan saves, or a recorded item is gone, the plan is withdrawn
-before any write and the retry recomputes the hit. If that withdrawal (or an
-item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
+changes the vehicle (armor, items and their identities, doors,
+crew, or the people aboard and their protective gear) while the plan saves, the plan is withdrawn
+before any write and the retry recomputes the hit. If that withdrawal cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
 acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
 acknowledgment; a note lost without one is saved again. The acknowledgment is
 consumed in the save that releases the hold, so it never releases a later
-one; each hold has its own note id. A hold is saved only while its hit is still the queue head of the same
+one; each hold has its own note id, and acknowledging every note at once
+releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
-stops for the GM to discard it; so does a failed target lookup. If even
+(or an upgraded head whose target is gone, acknowledged or not)
+stops for the GM to discard it; so does a failed participant or target lookup
+(the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
-malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
-the record. An item write is marked issued before it is sent: an
-item already at this hit's result before then was set by another write, and
-the GM reconciles it, as for one found so before the item write was confirmed. Items are checked again after that mark saves and after
-each armor write (a turret weapon must still be one, with the same rocket
-pod), so a change made meanwhile (or a weapon removed) is kept and stops the
-hit. A completed record or step is checked for shape only, so a remounted or
-removed item does not block it. A malformed record, or one whose after values
+malformed, so damage that may be applied is never computed again. A written record is recomputed from its own inputs, not the
+vehicle. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked started, then done; a retry runs
 only steps not done. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
-is not repeated and the GM reconciles it. Each person's injury (a crew member's
+is not repeated and the GM reconciles it. An injury runs only against the
+protection the hit was computed with (gear, and health, body armor and worn
+armor DP each). Each person's injury (a crew member's
 or a queued pedestrian's) is its own step. It goes only to a person still
 aboard, checked once its start saves; otherwise it is not applied, and the
 GM's note is saved in the write that marks the step done. It is done only when
@@ -1920,7 +2071,9 @@ uncertain, or a crew member no longer aboard, keeps the recorded damage and
 interception dice (a queued pedestrian's, the hit's damage, even once the
 pedestrian is removed) in its GM note.
 Injuries that the earlier one-step version marked done are not repeated; ones
-it marked started hold the hit for the GM. The write that
+it marked started hold the hit for the GM, with every recorded person's damage
+and dice (or the pedestrian's damage) in the hold and in the note a discard
+keeps. The write that
 takes a settled hit out of its queue stores a reconciliation note for each step
 left uncertain; every phase-advance report repeats it until the GM acknowledges
 it (an Acknowledge button on a record sheet). Notes block play only as holds;
@@ -1935,7 +2088,8 @@ waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) Encounters started under the intermediate versions get a cutoff only for the
 hits that still kept flag markers then: `hitRecords` true for tire and light
-hits, 2 for light hits (new encounters are marked 3). Any error that stops a queued hit (including malformed progress, a malformed
+hits, 2 for light hits (new encounters are marked 3). A cutoff that applies but
+cannot be read stops the queue head as malformed. Any error that stops a queued hit (including malformed progress, a malformed
 hold record, or a failed save taking it out of the queue while it is still the
 head) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied

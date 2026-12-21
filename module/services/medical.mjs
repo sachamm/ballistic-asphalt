@@ -12,18 +12,17 @@ import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
+import {same} from "./component-hits.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-// Structural equality: arrays in order, objects whatever their key order.
-const sameData=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>Object.hasOwn(b,key)&&sameData(a[key],b[key])));
 export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
   // The worn armor as the injury first reads it, before any await: any change
   // to it (which item, or its durability) before its own write leaves the
   // injury uncertain for the GM rather than overwriting that change.
-  const wornId=person.system.wornArmor,wornDP=person.items.get(wornId)?.system.durability?.value;
+  const wornId=person.system.wornArmor,wornItem=person.items.get(wornId),wornBefore=wornItem?.system.kind==="personalArmor",wornDP=wornItem?.system.durability?.value;
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",vestReport="";
   const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose):null;
   if(shield) {
@@ -71,20 +70,22 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
   // Read back against a copy taken before the write, so a hook that edits the
   // payload cannot change it: an update that resolves without saving is not an
-  // injury. The person is checked before the worn armor is touched.
-  const expected=structuredClone(medical),wornBefore=person.items.get(wornId)?.system.kind==="personalArmor";
-  await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
-  const saved=()=>{const pedestrian=person.system.pedestrian;return person.system.health.value===result.health&&person.system.bodyArmor.value===result.armor&&sameData(person.system.medical,expected)&&!(down&&(pedestrian?.standingUntil!==null||pedestrian?.pace!=="rest"||pedestrian?.prone!==true));};
-  if(!saved())throw new Error(`${person.name}: the injury was not saved.`);
+  // injury, and one that throws after saving is. The worn armor is checked
+  // against its snapshot before the person is touched, and again after.
+  const expected=structuredClone(medical);
+  const saved=()=>{const pedestrian=person.system.pedestrian;return person.system.health.value===result.health&&person.system.bodyArmor.value===result.armor&&same(person.system.medical,expected)&&!(down&&(pedestrian?.standingUntil!==null||pedestrian?.pace!=="rest"||pedestrian?.prone!==true));};
   // The armor worn when the injury was computed: a change during either write
   // leaves the injury uncertain rather than damaging another item.
-  const worn=person.items.get(wornId),sameWorn=()=>person.system.wornArmor===wornId&&(person.items.get(wornId)?.system.kind==="personalArmor")===wornBefore;
+  const worn=person.items.get(wornId),sameWorn=()=>person.system.wornArmor===wornId&&(person.items.get(wornId)?.system.kind==="personalArmor")===wornBefore&&(!wornBefore||person.items.get(wornId).system.durability.value===wornDP);
+  if(!sameWorn())throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
+  try{await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});}catch(error){if(!saved())throw error;}
+  if(!saved())throw new Error(`${person.name}: the injury was not saved.`);
   if(!sameWorn())throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
   if(wornBefore) {
-    if(worn.system.durability.value!==wornDP)throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
-    await worn.update({"system.durability.value":result.armor});
-    if(!sameWorn())throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
-    if(person.items.get(worn.id)?.system.durability.value!==result.armor||!saved())throw new Error(`${person.name}: the injury was not saved (worn armor).`);
+    const wornSaved=()=>person.system.wornArmor===wornId&&person.items.get(wornId)?.system.durability.value===result.armor;
+    try{await worn.update({"system.durability.value":result.armor});}catch(error){if(!wornSaved())throw error;}
+    if(person.system.wornArmor!==wornId||person.items.get(wornId)?.system.kind!=="personalArmor")throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
+    if(!wornSaved()||!saved())throw new Error(`${person.name}: the injury was not saved (worn armor).`);
   }
   return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }

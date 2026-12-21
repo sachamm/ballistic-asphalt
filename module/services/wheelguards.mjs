@@ -3,7 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {planHit,markWritten,recordMarker,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue} from "./component-hits.mjs";
+import {planHit,markWritten,recordMarker,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -98,8 +98,11 @@ function guardResult(hit,record) {
 // result that is exactly this hit's from the recorded armor); null if none.
 export function guardRecord(state,actor,key,part,hit) {
   const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
-  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor},raw=>{
-    try{const result=guardResult(hit,raw);return lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
+  // It names the tire it protected (the hit's saved target).
+  const target=savedTarget(state,actor,key);
+  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
+    // An interception needs the guard intact at its recorded start, as planning does.
+    try{const result=guardResult(hit,raw);return (raw.bypass||raw.from.durability>0&&raw.from.plastic+raw.from.metal>0)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
   });
 }
 // checkTire: throws unless the struck tire is still the one this hit names.
@@ -151,11 +154,11 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice)) {
     const summary=`shroud bypassed (${dice})`;
     // A keyed hit records the bypass too, so a retry never rolls again.
-    if(key){const marker={key,guard:guard.id,armorType,bypass:true,amount:hit.amount,summary,from:guardArmor(guard),to:guardArmor(guard)};await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));await markWritten(state,actor,key,`guard:${guard.id}`);}
+    if(key){const marker={key,guard:guard.id,target:targetText(savedTarget(state,actor,key)),armorType,bypass:true,amount:hit.amount,summary,from:guardArmor(guard),to:guardArmor(guard)};await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));await markWritten(state,actor,key,`guard:${guard.id}`);}
     return {amount:hit.amount,summary};
   }
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,armorType,bypass:false,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,...(key?{target:targetText(savedTarget(state,actor,key))}:{}),armorType,bypass:false,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));
   revalidateTireAndGuard(actor,guard.id,corner,checkTire);
   await readBack(()=>guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value]))),()=>key&&!unconfirmedRecord(guardArmor(actor.items.get(guard.id)),marker));

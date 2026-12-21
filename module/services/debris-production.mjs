@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic pp. 22-23: a car that takes 10 or more points of damage in a phase
+// leaves a debris counter beside it, at the point hit; 20 or more points, a
+// lost wheel or lost metal armor leave an obstacle instead. The encounter
+// keeps each vehicle's damage points as they stood when the phase began, and
+// the phase end compares them with the vehicle now.
+import {mutateEncounter} from "./encounter-store.mjs";
+import {phaseDamageTaken,producedCounterCorners,debrisOrObstacleGenerated} from "../rules/terrain.mjs";
+
+const ID="ballistic-asphalt";
+const SIDES=["front","rear","left","right","top","underbody"];
+const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
+
+// A vehicle's damage points: armor per side (plastic and metal), sidecar
+// armor, each item's DP, each wheelguard's armor layers and each tire.
+// Personal gear stowed in the vehicle is not part of it. A wheelguard's DP is
+// only a marker that stays 1 while its armor lasts, so its plastic and metal
+// are recorded instead.
+export function vehicleDamageRecord(actor) {
+  const armor=source=>Object.fromEntries(SIDES.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
+  const guards=actor.items.contents.filter(item=>item.system?.kind==="wheelguard");
+  const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&item.system.personal!==true&&!String(item.system.kind??"").startsWith("personal"));
+  return {
+    armor:armor(actor.system.armor),
+    sidecarArmor:armor(actor.system.sidecarArmor),
+    components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
+    wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
+    // Keyed by position rather than listed, so the saved encounter holds no list here.
+    tires:Object.fromEntries((actor.system.tires??[]).map((tire,index)=>[index,{corner:tire.corner??"",value:tire.value??0,wheelLost:Boolean(tire.wheelLost)}]))
+  };
+}
+
+// The vehicle's counter, found on any scene, or null with the reason.
+const findCounter=(counter,actor)=>{try{return {token:counter(actor)??null};}catch(error){return {token:null,error:readFailure(error)};}};
+// A vehicle's record also names the scene its counter was on, so a retried
+// phase end looks there first for the Region an earlier attempt placed.
+const recordOf=(actor,counter)=>({...vehicleDamageRecord(actor),sceneId:findCounter(counter,actor).token?.parent?.id??null});
+
+// Records for every vehicle among `actors`, keyed by UUID.
+export const damageBaselines=(actors,{counter})=>Object.fromEntries(actors.filter(actor=>actor?.type==="vehicle").map(actor=>[actor.uuid,recordOf(actor,counter)]));
+
+const sourceKey=(state,actor)=>`${state.id}:${state.turn}:${state.phase}:${actor.uuid}`;
+
+/**
+ * At the end of a phase, compares each participating vehicle with the record
+ * from the phase's start, places any debris or obstacle Region the damage
+ * produces, and stores fresh records in `state.damageBaseline` for the next
+ * phase. A vehicle with no record yet (an encounter saved before this
+ * existed) only gets one. Each Region goes on the scene of the vehicle's
+ * counter (never simply the viewed scene) and carries the encounter, turn,
+ * phase and vehicle it came from, so a retried phase end finds it on any
+ * scene instead of placing it twice. Placement failures are reported for the
+ * GM instead of stopping the phase. `counter(actor)` returns the vehicle's
+ * token on any scene, or null; `scenes()` lists every scene.
+ */
+export async function produceDebris(state,options) {
+  return (await produceDebrisDetailed(state,options)).summaries;
+}
+// As produceDebris, also listing each Region confirmed in place, so a report
+// replayed later can check it is still there.
+async function produceDebrisDetailed(state,{counter,tokenPose,participants,scenes}) {
+  const previous=state.damageBaseline??{},next={},summaries=[],placements=[];
+  const vehicles=participants.filter(actor=>actor?.type==="vehicle").map(actor=>({actor,found:findCounter(counter,actor),before:previous[actor.uuid],source:sourceKey(state,actor)}));
+  // One read of every Region an earlier attempt at this phase end placed, on
+  // the recorded scenes, the counters' scenes and every other scene.
+  const all=scenes?.()??[];
+  const searched=[...new Set([...vehicles.map(({before})=>all.find(scene=>scene?.id===before?.sceneId)),...vehicles.map(({found})=>found.token?.parent),...all].filter(Boolean))];
+  const earlier=phaseRegions(searched,vehicles.map(({source})=>source));
+  if(earlier.problem)summaries.push(`Some Regions could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end (${earlier.problem}); check the scenes for any that no longer apply`);
+  for(const {actor,found,before,source} of vehicles) {
+    const now=vehicleDamageRecord(actor);
+    next[actor.uuid]={...now,sceneId:found.token?.parent?.id??null};
+    if(!before)continue;
+    // A phase-start record that cannot be read is reported, not allowed to
+    // stop every later phase end; the fresh record above replaces it.
+    let taken;
+    try{taken=phaseDamageTaken(before,now);}catch(error){summaries.push(`${actor.name}'s damage record from the phase start could not be read (${readFailure(error)}); check by hand whether it produced debris or an obstacle this phase`);continue;}
+    const result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
+    if(!result.kind){if(placed)summaries.push(placed.others?`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, but its damage this phase (${taken.phaseDamage}) no longer produces one; remove them all by hand`:staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
+    if(placed?.others)summaries.push(`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, which should have one; keep one and remove the others by hand`);
+    const outcome=await placeCounter(actor,result,taken,{state,source,found,placed,problem:earlier.problem,tokenPose});
+    if(typeof outcome==="string"){summaries.push(outcome);continue;}
+    placements.push({index:summaries.length,...outcome.check});
+    summaries.push(outcome.text);
+  }
+  state.damageBaseline=next;
+  return {summaries,placements};
+}
+
+/** World setting: the last phase end's debris records and reports (GM-written). */
+export const PHASE_DEBRIS="phaseDebris";
+const json=value=>JSON.stringify(value??null);
+const phaseStamp=state=>`${state.id}:${state.turn}:${state.phase}`;
+const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+// The digest covers the phase mark too, so a record whose mark was changed
+// (to another phase or to nothing) fails its check instead of passing as
+// some other phase's record.
+const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles])}`);
+const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
+const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
+// A record holds this phase end's end-of-turn effects (phase 5), its debris,
+// or both; each part present must be whole. `step` marks a step begun but
+// not finished: "fire" (the end-of-turn effects) or "debris".
+const wholeRecord=record=>{try{
+  const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
+  const debris=["baseline","summaries","placements"].filter(key=>key in record);
+  if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&debris.length===0&&record.digest===recordDigest(record);
+  if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&record.vehicles===undefined&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
+  const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);
+  return typeof record.stamp==="string"&&fireOk&&debrisOk&&record.digest===recordDigest(record);
+}catch{return false;}};
+async function saveLedger(record) {
+  let error=null,confirmed=false;
+  try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
+  try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
+  return confirmed?null:readFailure(error);
+}
+
+/**
+ * The saved record as it bears on this phase end: `use` (a whole record of
+ * its debris), `fireDone` (a whole record of its end-of-turn effects only),
+ * `fireStarted` (those effects begun but not confirmed: the GM decides),
+ * `debrisStarted` (the debris step begun; it is safe to run again),
+ * `fresh` (none for it, or the GM discarded it) or `damaged` (one that
+ * cannot be read, or one for this phase end, or of unknown kind, that fails
+ * its check). A damaged record stops the phase advance: running the debris
+ * step again would count damage dealt after it (a next-phase grenade) against
+ * this phase.
+ */
+export function phaseDebrisStatus(state) {
+  const stamp=phaseStamp(state);
+  let ledger;
+  try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch(error){return {status:"damaged",problem:readFailure(error)};}
+  if(ledger==null||(isPlain(ledger)&&!Object.keys(ledger).length))return {status:"fresh"};
+  if(!isPlain(ledger))return {status:"damaged",problem:"not a record"};
+  // The record is checked before its phase mark is trusted.
+  // A discarded phase end is worked out afresh, but play stays refused until
+  // it is advanced.
+  if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:ledger.discarded===stamp?"discarded":"fresh"}:{status:"damaged",problem:"its check failed"};
+  if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
+  if(ledger.stamp!==stamp)return {status:"fresh"};
+  return {status:ledger.step==="discard"?"discarding":ledger.step==="fire"?"fireStarted":ledger.step==="debris"?"debrisStarted":"baseline" in ledger?"use":"fireDone",ledger};
+}
+
+const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard and re-run" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. ${RERUN_WARNING}`;
+const RERUN_WARNING="At the end of phase 5, the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) are then applied again too: undo by hand any that were already applied";
+const startedNote="An earlier attempt at this phase end began the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) but did not confirm them, so the phase was not advanced. Check the vehicles: if the effects were applied, use \"Confirm phase end applied\" and advance; if not, use \"Discard and re-run\" and advance (undo by hand any effect that was applied)";
+
+/** Throws the GM note when the record is damaged; otherwise returns the status. */
+export function assertPhaseDebrisUsable(state) {
+  const status=phaseDebrisStatus(state);
+  if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
+  if(status.status==="fireStarted")throw Object.assign(new Error(startedNote),{code:"phase-end-started"});
+  if(status.status==="discarding")throw Object.assign(new Error("A discard of this phase end was interrupted; use \"Discard and re-run\" again to finish it, then advance."),{code:"phase-end-discarding"});
+  return status;
+}
+
+/**
+ * True while a record of this phase end waits on its advance (the advance
+ * failed after the fire or debris step was saved). Play in the old phase
+ * then could change what that record says happened, so gameplay commands
+ * are refused until the phase is advanced.
+ */
+export function phaseEndInProgress(state,action) {
+  const {status}=phaseDebrisStatus(state);
+  // With a damaged or discarded record the phase end works everything out
+  // again, so what the advance needs first (movement, casualty selection)
+  // stays possible; all else waits for the advance.
+  if(["damaged","discarded"].includes(status)&&PHASE_PREREQUISITES.has(action))return false;
+  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded","discarding"].includes(status);
+}
+/**
+ * Every vehicle with explosion provenance from this phase end: a pending
+ * note (an explosion rolled whose wreck update may not have landed), a
+ * five-counter reminder, or this phase end's mark on the vehicle. Pending
+ * notes and reminders are cleared at each advance, so they are all this
+ * phase end's; `exploded` also holds earlier phases' explosions, which are
+ * kept, so it is not a source here (its entries for these vehicles go).
+ */
+async function phaseExplosions(state) {
+  const stamp=phaseStamp(state),vehicles=[...Object.keys(state.explosionPending??{}),...Object.keys(state.explosionReminders??{})];
+  for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)vehicles.push(uuid);}
+  return [...new Set(vehicles)];
+}
+
+/** The GM sheet's recovery controls: which buttons to show. */
+export function phaseEndRecoveryControls(state,user) {
+  if(!user?.isGM||!state.active)return {debrisRecordDamaged:false,phaseEndUnconfirmed:false};
+  const {status}=phaseDebrisStatus(state);
+  return {debrisRecordDamaged:["damaged","fireStarted","discarding"].includes(status),phaseEndUnconfirmed:status==="fireStarted"};
+}
+const PHASE_PREREQUISITES=new Set(["move","skipMovement","movePedestrian","finishPedestrianMove","selectSweepCasualties"]);
+
+/**
+ * End-of-turn fire (phase 5) is applied once per phase end: the reports of a
+ * fire step already saved for this phase end, or null when it must run.
+ */
+export function endTurnFireDone(state) {
+  const {status,ledger}=assertPhaseDebrisUsable(state);
+  return ledger?.fire?[...ledger.fire.summaries]:null;
+}
+
+/** Marks the end-of-turn effects begun, before any is applied. */
+export async function beginEndTurnFire(state) {
+  const record={stamp:phaseStamp(state),step:"fire"};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`The phase end could not be marked as begun (${problem}), so nothing at the end of the turn was applied; advance again.`);
+}
+
+/** GM only: the end-of-turn effects begun by an earlier attempt were applied. */
+export async function confirmPhaseEnd(state) {
+  if(phaseDebrisStatus(state).status!=="fireStarted")throw new Error("No unconfirmed phase end to confirm.");
+  const record={stamp:phaseStamp(state),fire:{summaries:["End-of-turn effects confirmed applied by the GM"]}};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`The confirmation could not be saved (${problem}); try again.`);
+  return "Phase end confirmed applied: the next advance goes on from the debris step without applying the end-of-turn effects again.";
+}
+
+/**
+ * Saves that this phase end's end-of-turn effects were applied, with their
+ * reports, before the debris step; a retry then skips them. If the save
+ * fails the phase end stops here, and the begun mark makes the GM decide.
+ */
+export async function recordEndTurnFire(state,summaries) {
+  const record={stamp:phaseStamp(state),fire:{summaries:[...summaries]}};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  if(problem)throw new Error(`End-of-turn fire was applied, but its record could not be saved (${problem}), so the phase was not advanced. Check the vehicles, then confirm the phase end applied (or discard and re-run it) and advance again.`);
+}
+
+/** Clears the record when an encounter starts (confirmed; throws if not). */
+export async function clearPhaseDebris() {
+  const problem=await saveLedger({});
+  if(problem)throw new Error(`The previous encounter's debris record could not be cleared (${problem}); try starting the encounter again.`);
+}
+
+/**
+ * GM only: discards a damaged debris record, so the next advance works the
+ * debris step out again. Refused when the record is not damaged.
+ */
+export async function discardPhaseDebris(state) {
+  const {status,ledger}=phaseDebrisStatus(state);
+  if(!["damaged","fireStarted","discarding"].includes(status))throw new Error("The debris record for this phase end is not damaged or unconfirmed; nothing was discarded.");
+  // An explosion recorded by this phase end is re-run with the rest: its
+  // vehicle mark and its encounter records go, so the re-run decides afresh
+  // (the GM has undone its effects by hand).
+  // The vehicles are saved first (an interrupted discard is finished from
+  // this list, not from marks it may already have cleared), then their
+  // encounter records go, then their marks.
+  if(state.phase===5) {
+    const stamp=phaseStamp(state);
+    let vehicles=status==="discarding"?ledger.vehicles:null;
+    if(!vehicles) {
+      vehicles=await phaseExplosions(state);
+      const pending={stamp,step:"discard",vehicles};pending.digest=recordDigest(pending);
+      const problem=await saveLedger(pending);
+      if(problem)throw new Error(`The discard could not be started (${problem}); nothing was changed. Try again.`);
+    }
+    const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!vehicles.includes(uuid)));
+    await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending)});});
+    for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)await actor.update({"system.turnState.explosion":null});}
+    // A mark still there (an update refused without an error) leaves the
+    // discard to be finished.
+    for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)throw new Error(`${actor.name}'s explosion mark could not be cleared; use "Discard and re-run" again.`);}
+  }
+  const problem=await saveLedger({discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))});
+  if(problem)throw new Error(`The debris record could not be discarded (${problem}); try again.`);
+  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?` ${RERUN_WARNING}.`:""}`;
+}
+
+// A replayed report checks each Region it says is in place; one missing or
+// changed since gets the GM a note to check it instead.
+function replayed({summaries,placements}) {
+  const reports=[...summaries];
+  for(const {index,sceneId,regionId,request,note} of placements) {
+    let ok=false;
+    try{
+      const scene=game.scenes?.get?.(sceneId)??(canvas?.scene?.id===sceneId?canvas.scene:null);
+      ok=matchesRequest(scene?.regions?.get(regionId)?.toObject(true),request);
+    }catch{ok=false;}
+    if(!ok&&Number.isInteger(index)&&index>=0&&index<reports.length)reports[index]=note;
+  }
+  return reports;
+}
+
+/**
+ * Debris for this phase end, done once. Steps after it (the next phase's
+ * grenades, for example) can damage vehicles before the phase advance is
+ * saved. So the new records and the reports are saved straight away in their
+ * own setting, marked with this phase end, with a digest, and confirmed by
+ * read-back. A retry after a failed advance finds the mark, repeats the
+ * reports (checking each Region they say is in place) and takes the saved
+ * records, so later damage counts toward the next phase, not this one. A
+ * damaged record stops the advance until the GM discards it.
+ * (The encounter itself cannot take a separate save before the advance: the
+ * store refuses a phase change over a save it did not read.)
+ */
+export async function phaseEndDebris(state,options) {
+  const stamp=phaseStamp(state),{status,ledger}=assertPhaseDebrisUsable(state);
+  if(status==="use") {
+    state.damageBaseline=structuredClone(ledger.baseline);
+    return replayed(ledger);
+  }
+  // The step is marked begun, so play in the old phase stays refused if it
+  // stops part-way (a counter picked up then would be placed again).
+  const fire=ledger?.fire?{fire:ledger.fire}:{},begun={stamp,step:"debris",...fire};
+  begun.digest=recordDigest(begun);
+  const unmarked=await saveLedger(begun);
+  if(unmarked)throw new Error(`The debris step could not be marked as begun (${unmarked}), so no debris was placed; advance again.`);
+  const {summaries,placements}=await produceDebrisDetailed(state,options);
+  // The end-of-turn record is kept, so a retry skips those effects as well.
+  const record={stamp,...fire,baseline:state.damageBaseline,summaries:[...summaries],placements};
+  record.digest=recordDigest(record);
+  const problem=await saveLedger(record);
+  // Without the record, grenades resolved next could be counted against
+  // this phase on a retry, so the phase end stops here. The reports are not
+  // given: a counter placed by hand now has no record of its source, so the
+  // retry would place another. The retry finds any Region already placed
+  // and gives the reports once its record is saved.
+  if(problem)throw new Error(`The debris record for this phase end could not be saved (${problem}), so the phase was not advanced. Don't place any debris or obstacle by hand yet: advance the phase again, and its report says what was placed and what is still needed.`);
+  return summaries;
+}
+
+// Each produced Region's id is derived from its source, so a retried phase
+// end finds it even if its flags were lost, and Foundry refuses to create a
+// second Region with the same id. 16 letters and digits, as Foundry's own ids.
+const ID_CHARACTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+// Four independent 32-bit hashes (FNV-1a with distinct seeds, then a final
+// avalanche) give four characters each.
+export function producedRegionId(source) {
+  let id="";
+  for(const seed of [0x811c9dc5,0x9e3779b9,0x85ebca6b,0xc2b2ae35]) {
+    let hash=seed>>>0;
+    for(const character of String(source))hash=Math.imul(hash^character.codePointAt(0),0x01000193)>>>0;
+    hash^=hash>>>16;hash=Math.imul(hash,0x85ebca6b)>>>0;hash^=hash>>>13;hash=Math.imul(hash,0xc2b2ae35)>>>0;hash^=hash>>>16;hash>>>=0;
+    for(let digit=0;digit<4;digit++){id+=ID_CHARACTERS[hash%62];hash=Math.floor(hash/62);}
+  }
+  return id;
+}
+
+// A read failure's text, never empty, so an inconclusive search always blocks
+// a possible duplicate.
+const readFailure=error=>error?.message||String(error??"")||"unknown error";
+
+// The Regions this phase end's sources produced, found by derived id or by
+// their source flag, with their saved data and scene; and the first read
+// problem, if any. Only candidates are serialized: a Region with one of the
+// derived ids, or whose document flags (read without serializing it) name
+// one of the sources. One unreadable Region does not hide the others, and an
+// unrelated one is never read.
+function phaseRegions(scenes,sources) {
+  const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
+  // Flags that cannot be read make the search inconclusive rather than
+  // passing the Region over.
+  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch(error){problem??=readFailure(error);return undefined;}};
+  for(const scene of scenes) {
+    let regions;
+    try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error);continue;}
+    for(const region of regions) {
+      if(!ids.has(region?.id)&&!wanted.has(flagSource(region)))continue;
+      let data;
+      try{data=region.toObject(true);}catch(error){problem??=readFailure(error);continue;}
+      // The source record decides; the derived id only finds a Region whose
+      // record is missing. A Region recording another source is not ours.
+      const flagged=data?.flags?.[ID]?.producedBy?.source;
+      const source=typeof flagged==="string"?(wanted.has(flagged)?flagged:null):ids.get(region.id)??null;
+      // More than one Region for a source is reported, not silently ignored.
+      if(source&&found.has(source))found.get(source).others+=1;
+      else if(source)found.set(source,{data,scene,id:region.id,others:0});
+    }
+  }
+  return {found,problem};
+}
+// A retried phase end whose damage no longer produces anything (the GM lowered
+// or restored it after a failed save) reports the Region the earlier attempt placed.
+const staleCounter=(actor,taken,flags)=>`${actor.name}'s damage this phase (${taken.phaseDamage}) no longer produces a counter, but ${flags?.terrain?.kind??"a Region"} was already placed ${PLACEMENT_NAMES[flags?.producedBy?.placement]??"beside"} it for this phase; remove it by hand`;
+
+// The Region data for a counter: on the counter's own floor (its level, and
+// exactly its elevation, as terrainRegionSources reads them), so a road above
+// or below is unaffected.
+function counterRequest(token,result,{actor,state,source,tokenPose}) {
+  const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width});
+  const position=token.toObject(true),elevation=Number.isFinite(position.elevation)?position.elevation:0;
+  return {
+    _id:producedRegionId(source),
+    name:`${result.kind==="obstacle"?"Obstacle":"Debris"} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`,
+    shapes:[{type:"polygon",points:corners.flatMap(point=>[point.x*shape.scale,point.y*shape.scale])}],
+    elevation:{bottom:elevation,top:elevation,topInclusive:true},
+    ...(position.level!=null?{levels:[position.level]}:{}),
+    flags:{[ID]:{terrain:{kind:result.kind},producedBy:{source,placement:result.placement}}}
+  };
+}
+// Whether saved Region data holds the requested counter: its source record,
+// kind, polygon (to a pixel) and floor.
+function matchesRequest(saved,request) {
+  const flags=saved?.flags?.[ID],want=request.flags[ID];
+  if(flags?.producedBy?.source!==want.producedBy.source||flags?.producedBy?.placement!==want.producedBy.placement||flags?.terrain?.kind!==want.terrain.kind)return false;
+  const shape=saved.shapes?.length===1?saved.shapes[0]:null,points=request.shapes[0].points;
+  // A subtractive (hole) polygon has no area, so it is not the counter.
+  if(shape?.type!=="polygon"||shape.hole||shape.points?.length!==points.length||!shape.points.every((value,index)=>Number.isFinite(value)&&Math.abs(value-points[index])<=1))return false;
+  const elevation=saved.elevation??{};
+  if(elevation.bottom!==request.elevation.bottom||elevation.top!==request.elevation.top||elevation.topInclusive!==true)return false;
+  // A counter with no level gets a Region with none (every level).
+  return JSON.stringify([...(saved.levels??[])])===JSON.stringify(request.levels??[]);
+}
+
+// Every report names what was produced, why and where; an unclear point hit
+// is said in each, since the GM may need to move or place the counter. The
+// scenes are checked for this phase's Region first, so no report asks for a
+// second counter by hand while one may already be there.
+async function placeCounter(actor,result,taken,{state,source,found,placed,problem,tokenPose}) {
+  const label=result.kind==="obstacle"?"an obstacle":"debris";
+  const why=`${taken.phaseDamage} damage this phase${taken.wholeWheelLost?", a wheel lost":""}${taken.metalArmorLost?`, ${taken.metalArmorLost} metal armor lost`:""}`;
+  const side=placement=>`${PLACEMENT_NAMES[placement]??"beside"} it`;
+  const where=`${side(result.placement)}${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
+  const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
+  const recheck=`${produced}, but the Region placed for this phase could not be found as placed when this report was repeated; check it and make sure it is ${label} ${where}`;
+  const token=found.token,scene=token?.parent;
+  let request=null,requestError=null,readable=false;
+  try{readable=Boolean(scene?.regions);}catch(error){requestError=readFailure(error);}
+  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=readFailure(error);}}
+  // A retried phase end finds its own Region and checks it like a fresh one.
+  // If the damage now calls for another kind or side (more damage since the
+  // failed attempt), or the Region is not what was asked for, the GM decides.
+  if(placed) {
+    const flags=placed.data.flags?.[ID],kind=flags?.terrain?.kind,at=flags?.producedBy?.placement;
+    if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
+    let matches=false;
+    try{matches=Boolean(request)&&placed.scene===scene&&matchesRequest(placed.data,request);}catch{matches=false;}
+    if(matches)return {text:`${produced}, already placed ${where}`,check:{sceneId:scene.id,regionId:placed.id??request._id,request,note:recheck}};
+    return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is ${label} ${where}`;
+  }
+  if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
+  if(!token)return `${produced}, but its counter could not be found${found.error?` (${found.error})`:" on any scene"}; ${byHand}`;
+  if(!request)return `${produced}, but it could not be placed (${requestError??"its scene is unavailable"}); ${byHand}`;
+  let created;
+  try{[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
+  catch(error){
+    // The write may still have landed, so the GM checks before placing one.
+    return `${produced}, but it could not be placed (${readFailure(error)}); check the scene and ${byHand} if it is missing`;
+  }
+  const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
+  try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}
+  catch{return unconfirmed;}
+  return {text:`${produced}, placed ${where}`,check:{sceneId:scene.id,regionId:request._id,request,note:recheck}};
+}
+
+// Classic p. 22: an exploding car scatters five random debris counters.
+// Dropping them from a foot above the table is left to the GM.
+export const explosionDebrisNote=name=>`${name} exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region`;
+// An explosion rolled by an earlier attempt at this phase end whose effects
+// were not confirmed (the vehicle was not saved as destroyed).
+export const incompleteExplosionNote=name=>`Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for ${name}, but its effects were not confirmed; check this vehicle (destroyed, components and occupants) and whether to drop five debris counters`;
