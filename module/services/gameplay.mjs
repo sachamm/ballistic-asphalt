@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {phaseEndDebris,discardPhaseDebris,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -1138,6 +1138,9 @@ async function advancePhase(user,payload) {
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
+  // A damaged debris record stops the advance before any phase-end effect
+  // (checked again at the debris step).
+  assertPhaseDebrisUsable(state);
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);

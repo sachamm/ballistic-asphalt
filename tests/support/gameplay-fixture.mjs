@@ -35,6 +35,9 @@ class TokenDocument {static schema={getField:key=>positionFields[key]};}
 export class RegionDocument {
   constructor({hidden=false}={}){this.id=`r${++sequence}`;this.parent=scene;this.hidden=hidden;this.behaviors=new Collection();this.attachment={token:null};this.restriction={enabled:false};this.source={behaviors:[],attachment:{token:null},restriction:{enabled:false},_shapeConstraints:null};}
   toObject(){return structuredClone(this.source);}
+  // As a Foundry document, its flags are read from its source.
+  get flags(){return this.source?.flags;}
+  set flags(value){this.source={...this.source,flags:value};}
   includedInLevel(){return true;}
   async _handleEvent(){}
 }

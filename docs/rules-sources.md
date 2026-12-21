@@ -399,14 +399,16 @@ and the service `module/services/debris-production.mjs`:
   failed advance repeats those reports and takes those records, so damage
   dealt after the debris step counts toward the next phase. If that save
   fails, the phase end stops before the grenades, and the retry runs the
-  debris step again as below. The record's digest covers its records,
-  reports and placements. A record for this phase end that fails its check,
-  or one that cannot be read, stops the advance with a note: working the
+  debris step again as below. The record's digest covers its phase mark,
+  records, reports and placements, and is checked before the mark is trusted.
+  A record that fails its check, or one that cannot be read, stops the
+  advance before any phase-end effect (and again at the debris step), with a
+  note: working the
   debris out again could count later damage toward this phase. The GM checks
   the table and discards it (GM-only command `discardPhaseDebris`, a sheet
   button shown only then), and the next advance works the debris out again.
-  A repeated report checks that each Region it says is in place is still
-  there as placed; one that is not gets a note to check it. Limit: the
+  A repeated report checks that each Region it says is in place (by the id
+  it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
   steps before the debris (end-of-turn fire included) are not resumable, so
   a retry rolls them again, and damage they deal on the retry counts toward
   the next phase (resumable phase ends are #149/#164's scope). The records

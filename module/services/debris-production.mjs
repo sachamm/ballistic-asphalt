@@ -86,8 +86,12 @@ export const PHASE_DEBRIS="phaseDebris";
 const json=value=>JSON.stringify(value??null);
 const phaseStamp=state=>`${state.id}:${state.turn}:${state.phase}`;
 const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
-const recordDigest=({baseline,summaries,placements})=>producedRegionId(`ledger:${json([baseline,summaries,placements])}`);
-const wholeRecord=record=>{try{return isPlain(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&Array.isArray(record.placements)&&record.placements.every(isPlain)&&record.digest===recordDigest(record);}catch{return false;}};
+// The digest covers the phase mark too, so a record whose mark was changed
+// (to another phase or to nothing) fails its check instead of passing as
+// some other phase's record.
+const recordDigest=({stamp,baseline,summaries,placements})=>producedRegionId(`ledger:${json([stamp,baseline,summaries,placements])}`);
+const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
+const wholeRecord=record=>{try{return typeof record.stamp==="string"&&isPlain(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&Array.isArray(record.placements)&&record.placements.every(isPlain)&&record.digest===recordDigest(record);}catch{return false;}};
 
 /**
  * The saved record as it bears on this phase end: `use` (a whole record for
@@ -103,13 +107,20 @@ export function phaseDebrisStatus(state) {
   try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch(error){return {status:"damaged",problem:readFailure(error)};}
   if(ledger==null||(isPlain(ledger)&&!Object.keys(ledger).length))return {status:"fresh"};
   if(!isPlain(ledger))return {status:"damaged",problem:"not a record"};
-  if(typeof ledger.discarded==="string"&&!("stamp" in ledger))return {status:"fresh"};
-  if(typeof ledger.stamp!=="string")return {status:"damaged",problem:"no phase mark"};
-  if(ledger.stamp!==stamp)return {status:"fresh"};
-  return wholeRecord(ledger)?{status:"use",ledger}:{status:"damaged",problem:"its check failed"};
+  // The record is checked before its phase mark is trusted.
+  if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:"fresh"}:{status:"damaged",problem:"its check failed"};
+  if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
+  return ledger.stamp===stamp?{status:"use",ledger}:{status:"fresh"};
 }
 
 const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard debris record" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found`;
+
+/** Throws the GM note when the record is damaged; otherwise returns the status. */
+export function assertPhaseDebrisUsable(state) {
+  const status=phaseDebrisStatus(state);
+  if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
+  return status;
+}
 
 /**
  * GM only: discards a damaged debris record, so the next advance works the
@@ -118,7 +129,7 @@ const damagedNote=problem=>`The debris record saved for this phase end is damage
 export async function discardPhaseDebris(state) {
   const {status}=phaseDebrisStatus(state);
   if(status!=="damaged")throw new Error("The debris record for this phase end is not damaged; nothing was discarded.");
-  const marker={discarded:phaseStamp(state)};
+  const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
   let error=null,confirmed=false;
   try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
   try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(marker);}catch(caught){error??=caught;}
@@ -130,11 +141,11 @@ export async function discardPhaseDebris(state) {
 // changed since gets the GM a note to check it instead.
 function replayed({summaries,placements}) {
   const reports=[...summaries];
-  for(const {index,sceneId,request,note} of placements) {
+  for(const {index,sceneId,regionId,request,note} of placements) {
     let ok=false;
     try{
       const scene=game.scenes?.get?.(sceneId)??(canvas?.scene?.id===sceneId?canvas.scene:null);
-      ok=matchesRequest(scene?.regions?.get(request._id)?.toObject(true),request);
+      ok=matchesRequest(scene?.regions?.get(regionId)?.toObject(true),request);
     }catch{ok=false;}
     if(!ok&&Number.isInteger(index)&&index>=0&&index<reports.length)reports[index]=note;
   }
@@ -154,8 +165,7 @@ function replayed({summaries,placements}) {
  * store refuses a phase change over a save it did not read.)
  */
 export async function phaseEndDebris(state,options) {
-  const stamp=phaseStamp(state),{status,ledger,problem}=phaseDebrisStatus(state);
-  if(status==="damaged")throw Object.assign(new Error(damagedNote(problem)),{code:"phase-debris-damaged"});
+  const stamp=phaseStamp(state),{status,ledger}=assertPhaseDebrisUsable(state);
   if(status==="use") {
     state.damageBaseline=structuredClone(ledger.baseline);
     return replayed(ledger);
@@ -217,7 +227,7 @@ function phaseRegions(scenes,sources) {
       // record is missing. A Region recording another source is not ours.
       const flagged=data?.flags?.[ID]?.producedBy?.source;
       const source=typeof flagged==="string"?(wanted.has(flagged)?flagged:null):ids.get(region.id)??null;
-      if(source&&!found.has(source))found.set(source,{data,scene});
+      if(source&&!found.has(source))found.set(source,{data,scene,id:region.id});
     }
   }
   return {found,problem};
@@ -278,7 +288,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
     if(kind!==result.kind||at!==result.placement)return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
     let matches=false;
     try{matches=Boolean(request)&&placed.scene===scene&&matchesRequest(placed.data,request);}catch{matches=false;}
-    if(matches)return {text:`${produced}, already placed ${where}`,check:{sceneId:scene.id,request,note:recheck}};
+    if(matches)return {text:`${produced}, already placed ${where}`,check:{sceneId:scene.id,regionId:placed.id??request._id,request,note:recheck}};
     return `${produced}, and a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is ${label} ${where}`;
   }
   if(problem)return `${produced}, but the scenes' Regions could not all be checked (${problem}); check them and ${byHand} if it is missing`;
@@ -293,7 +303,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
   try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}
   catch{return unconfirmed;}
-  return {text:`${produced}, placed ${where}`,check:{sceneId:scene.id,request,note:recheck}};
+  return {text:`${produced}, placed ${where}`,check:{sceneId:scene.id,regionId:request._id,request,note:recheck}};
 }
 
 // Classic p. 22: an exploding car scatters five random debris counters.
