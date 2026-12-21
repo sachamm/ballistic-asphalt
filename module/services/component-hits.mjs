@@ -192,16 +192,21 @@ export async function markWritten(state,actor,key,part) {
 // caller to save in one write before any hit.
 export function legacyHitCutoff(state) {
   // A malformed counter saves no cutoff; it is taken once the counter is repaired.
-  if(state.hitRecords===true||state.legacyHitsBefore!==undefined||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
+  if(state.hitRecords===2||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
   // The earlier version stopped at the first failing hit, so only the queue
-  // head can have been interrupted.
-  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
-  return true;
+  // head can have been interrupted. Tire hits kept flag markers until
+  // hitRecords 2, so an encounter marked `true` gets a tire cutoff only.
+  const cutoff=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
+  let changed=false;
+  if(state.hitRecords!==true&&state.legacyHitsBefore===undefined){state.legacyHitsBefore=cutoff;changed=true;}
+  if(state.legacyTiresBefore===undefined){state.legacyTiresBefore=cutoff;changed=true;}
+  return changed;
 }
-function legacyHit(state,key) {
-  if(state.hitRecords===true||!isCount(state.legacyHitsBefore)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
+function legacyHit(state,key,tire) {
+  const before=state.hitRecords===2?undefined:tire?state.legacyTiresBefore:state.hitRecords===true?undefined:state.legacyHitsBefore;
+  if(!isCount(before)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
-  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
+  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<before;
 }
 // Fails closed for that queue head: the earlier version kept its progress in
 // owner-editable flags, which turret and armor hits no longer read, so without a record here the
@@ -209,7 +214,7 @@ function legacyHit(state,key) {
 // undone any part already applied and acknowledged it, the hit applies in full
 // (or the GM discards it). Light hits still use their flag markers.
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  if(hit?.searchlight||!legacyHit(state,key,hit?.tire!==undefined)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;

@@ -1835,8 +1835,10 @@ tire plan is withdrawn if any tire changes while it saves, and a wheelguard
 plan if the guard moves or its armor or armor type changes. The wheelguard
 interception is found by the hit, so a guard removed after its confirmed
 interception still reduces the tire damage without a new roll. A confirmed tire
-hit settles even if the tire was removed since. An unkeyed tire write is read
-back too. The vehicle is read before any roll (such
+hit settles even if the tire was removed since, but a tire record without its
+saved identity is malformed even once written. An unkeyed tire hit also
+follows its tire through the wheelguard roll (a swap of paired tires stops it),
+and its write is read back too, against copies taken before the write. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
@@ -1880,7 +1882,9 @@ progress in owner-editable flags, which are no longer read for tire, turret or a
 hits, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
-is a separate follow-up change.) A light head keeps its flag marker
+is a separate follow-up change.) An encounter started after the turret change but before this tire change
+(`hitRecords` true, not 2) gets a cutoff for tire hits only, since its tire
+hits still kept flag markers. A light head keeps its flag marker
 and is not held. Any error that stops a queued hit leaves one note for it,
 replaced on each stop. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied

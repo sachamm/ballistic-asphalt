@@ -16,7 +16,7 @@ test("GM departure recording writes only the versioned record and explicit repla
   const {a}=await fixture(),before=structuredClone(a.toObject());await command("recordTripMass",a,{mass:4001});const first=structuredClone(a.system.tripMass);assert.equal(first.mass,4001);assert.deepEqual(first.rules,legacyRules());
   const after=a.toObject();delete after.system.tripMass;assert.deepEqual(after,before);await command("recordTripMass",a,{mass:4000});assert.equal(a.system.tripMass.mass,4000);assert.equal(first.mass,4001);
 });
-for(const [label,prepare]of [["owner",()=>{}],["active encounter",()=>{saved.active=true;saved.hitRecords=true;}],["pending crash",a=>{a.system.turnState.crash={kind:"vault",remaining:2};}],["pending special",a=>{a.system.turnState.special={kind:"bootlegger"};}]])test(`departure recording rejects ${label} before gameplay mutation`,async()=>{
+for(const [label,prepare]of [["owner",()=>{}],["active encounter",()=>{saved.active=true;saved.hitRecords=2;}],["pending crash",a=>{a.system.turnState.crash={kind:"vault",remaining:2};}],["pending special",a=>{a.system.turnState.special={kind:"bootlegger"};}]])test(`departure recording rejects ${label} before gameplay mutation`,async()=>{
   const {a}=await fixture();prepare(a);const before=worldSnapshot();await assert.rejects(execute({action:"recordTripMass",actorUuid:a.uuid,payload:{mass:4001}},label==="owner"?owner:gm));assert.deepEqual(worldSnapshot(),before);
 });
 for(const mass of [0,-1,4000.5,Number.MAX_SAFE_INTEGER+1,NaN,"4001"])test(`invalid departure input ${String(mass)} preserves the previous snapshot`,async()=>{
