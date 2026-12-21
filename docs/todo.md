@@ -220,6 +220,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Install supported salvaged components without restoring their condition,
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
+  - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
+  - [ ] Automate corner-pivot conforming (blocked: Figure 10 choices unverified),
+    multi-vehicle collisions (no Classic procedure), and sheet/canvas previews.
 - [x] Record original chassis/suspension, lock the sheet choices after first build
   and reject changed choices on rebuild or encounter start; identify legacy snapshots.
 - [x] Buy supported campaign weapon presets with a separate quote, original-slot

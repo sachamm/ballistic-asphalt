@@ -10,7 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
-import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied} from "../rules/collision-contact.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -71,8 +71,9 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent} from "./terrain-regions.mjs";
-import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes} from "../rules/terrain-scene.mjs";
+import {planTerrainRegions,resolveTerrainEvent,terrainRegionSources,configureTerrainRegion} from "./terrain-regions.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -1215,12 +1216,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
   // even derived handling writes. The resolver refreshes after its preflight.
   if(action==="collision") return collide(actor,payload,state,user);
+  if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
@@ -1812,18 +1814,106 @@ async function collide(actor,payload,state,user) {
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
   return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
 }
+// The fixed-obstacle Region `regionId` on the token's scene, converted to
+// tabletop inches, or null when it is absent, untagged, out of the token's
+// elevation range or not a fixed obstacle. An unsupported shape throws.
+function fixedObstacleRegion(token,regionId) {
+  const entry=terrainRegionSources(token.parent,token).find(source=>source.id===regionId&&source.terrain?.kind==="fixedObstacle");
+  if(!entry)return null;
+  const {regions:[region],unsupported:[problem]}=sceneTerrainRegions([entry],tokenPose(token).scale);
+  if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
+  return region;
+}
+
+// Classic p. 22: a vehicle collides with a DP-rated fixed object. The GM
+// classifies it as Head-On or Sideswipe and, for a Head-On, enters the
+// obstacle's DM for the Temporary Speed Table. Writes follow the vehicle
+// collision: the contact is recorded as "applying" before the first effect,
+// the Region's remaining DP is read back after saving, and an interrupted
+// collision is never repeated.
+async function collideFixedObstacle(actor,payload,state,user) {
+  requireGM(user);
+  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
+  if(!fixedObstacleChoices(terrainRegionSources(scene,source)).available)throw new Error(NO_FIXED_OBSTACLE);
+  const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
+  if(!obstacle)throw new Error("Choose a fixed-obstacle Region on this counter's scene and level.");
+  const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
+  const shape=tokenPose(source);
+  if(!counterTouchesPolygon(shape,obstacle.points))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
+  // Classic p. 20: sliding along an object is not a new collision.
+  const prior=findContact(state.collisionContacts,actor.uuid,reference);
+  const admission=contactAdmission(prior);
+  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${obstacle.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. Repeating it would apply effects twice, so it is refused; the GM adjudicates the remaining effects with the damage tools. A phase end clears this record once the counter is clear of the obstacle.`);
+  if(admission==="continued")throw new Error(`${actor.name} has stayed in contact with ${obstacle.name} since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision is possible after a phase end finds the counter clear of the obstacle.`);
+  assertContactCapacity(state.collisionContacts,actor.uuid,reference);
+  const selected=selectFixedObstacleCollision(payload,{speed:actor.system.speed});
+  if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
+  const design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(actor.system.speed);
+  const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
+  const initial=fixedObstacleCollision(input);
+  const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
+  const spikes=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
+  const result=fixedObstacleCollision({...input,damageRoll:damage.total,spike:spikes?.total??0});
+  const impact=`impact ${rollReport(formula,damage)}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}`;
+  const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
+  let prepared;
+  try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
+  catch(error) {
+    if(error.code==="collision-exterior-excess") {
+      error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:damage.total,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage};
+      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+    }
+    throw error;
+  }
+  const finalSpeed=(Math.sign(actor.system.speed)*result.finalSpeed)||0;
+  const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
+  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
+  await saveEncounter(state);
+  try {
+    await configureTerrainRegion(document,terrain,user);
+    const saved=document.toObject(true).flags?.[ID]?.terrain;
+    if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
+    await refreshHandlingEquipment(actor);
+    await damageVehicle(actor,hit,state,prepared);
+    await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
+    await actor.update({"system.speed":finalSpeed});
+    await refreshHandlingEquipment(actor);
+  } catch(error) {
+    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, final speed ${finalSpeed} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
+    throw error;
+  }
+  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
+  try{await saveEncounter(state);}
+  catch(error){error.message=`${error.message} The collision was fully applied (final speed ${finalSpeed} mph), but its record still reads as interrupted; do not reapply any of its effects.`;throw error;}
+  const outcome=result.destroyed
+    ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${payload.obstacleDm}`:""}`
+    :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;
+  return `${actor.name}, ${selected.type} with ${obstacle.name}: ${result.collisionSpeed} mph impact on the ${selected.side}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given, ${result.vehicleDamage} taken by each. ${outcome}. Final speed ${finalSpeed} mph, D${result.hazard} hazard. Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
+}
 // Drop recorded contacts whose counters have separated or left the scene, so
 // a later meeting of the same vehicles is resolved as a new collision.
 // A reference that cannot be resolved counts as gone, never as an error.
 async function resolveContactTokens(records) {
   const resolved=new Map();
-  for(const record of readContacts(records))resolved.set(record.key,await Promise.all(record.tokens.map(async uuid=>{try{return await fromUuid(uuid)??null;}catch{return null;}})));
+  const resolve=async uuid=>{try{return await fromUuid(uuid)??null;}catch{return null;}};
+  for(const record of readContacts(records)) {
+    if(record.kind===FIXED_OBSTACLE_CONTACT) {
+      // The Region is looked up on the vehicle counter's own scene.
+      const token=await resolve(record.tokens[0]);
+      let region=null;try{region=token?.parent?.regions?.get?.(record.region)??null;}catch{region=null;}
+      resolved.set(record.key,[token,region]);
+    } else resolved.set(record.key,await Promise.all(record.tokens.map(resolve)));
+  }
   return resolved;
 }
 async function settleContacts(state,contactTokens) {
   if(state.collisionContacts===undefined||state.collisionContacts===null)return;
   state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
     const [first,second]=contactTokens.get(record.key)??[];
+    if(record.kind===FIXED_OBSTACLE_CONTACT) {
+      if(!first||!second||first.parent?.id!==record.scene||first.actor?.uuid!==record.actors[0])return false;
+      try{const obstacle=fixedObstacleRegion(first,record.region);return Boolean(obstacle)&&counterTouchesPolygon(tokenPose(first),obstacle.points);}catch{return false;}
+    }
     if(!first||!second||!first.parent?.id||first.parent.id!==second.parent?.id)return false;
     // The tokens must still represent the recorded vehicles.
     if(first.actor?.uuid!==record.actors[0]||second.actor?.uuid!==record.actors[1])return false;

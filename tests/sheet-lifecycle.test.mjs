@@ -1028,3 +1028,33 @@ test("the collision control maps sideswipe direction and the rammer confirmation
     }
   } finally {game.user=previousUser;}
 });
+
+test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
+  const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  for(const [values,expected]of [
+    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto",obstacleDm:"2/3"},{regionId:"r1",type:"head-on",side:"auto",obstacleDm:"2/3"}],
+    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left",obstacleDm:""},{regionId:"r1",type:"sideswipe",side:"left",obstacleDm:undefined}]
+  ]) {
+    const sheet=new BallisticActorSheet(),calls=[];
+    sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in values?{value:values[key]}:null;}};
+    sheet._command=(...args)=>calls.push(args);
+    sheet.constructor.DEFAULT_OPTIONS.actions.obstacleCollision.call(sheet);
+    assert.deepEqual(calls,[["obstacleCollision",expected]]);
+  }
+  const sheet=new BallisticActorSheet();sheet.id="sheet";
+  const scene={regions:{contents:[]}},counter={parent:scene,toObject:()=>({elevation:0})};
+  sheet.document={system:{speed:0},items:{contents:[]}};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._tokenUuid=()=>undefined;
+    assert.match(sheet._fixedObstacleView().status,/Choose your counter on this scene/);
+    sheet._tokenUuid=()=>"Scene.s.Token.t";
+    let view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
+    assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
+    const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+    scene.regions.contents.push(region);sheet.document.system.speed=30;
+    view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.notes.length],[true,[{value:"r1",label:"Tree (20 DP)"}],2]);
+  } finally {foundry.utils.fromUuidSync=previous;}
+});

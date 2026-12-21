@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Fixed-object collisions (Classic 2014 p. 22, with the pp. 20-21 procedures
+// it points to) through the pure rules and the GM collision command.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
+import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
+import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+test("the object returns the damage it takes, capped at its DP",()=>{
+  // 3d6 rolled 12 at 40 mph by a DM 1 car against a 20 DP tree.
+  const light=fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:20,obstacleDm:1,damageRoll:12});
+  assert.deepEqual([light.collisionSpeed,light.dice.count,light.damageGiven,light.vehicleDamage,light.objectDamage,light.remainingDp,light.destroyed,light.stopped],[40,3,12,12,12,8,false,true]);
+  assert.equal(light.finalSpeed,0);assert.equal(light.hazard,4,"a stop from 40 mph is a 4-step speed change");
+  // 11d6 rolled 41 at 80 mph: the tree breaks and the car takes only its 20 DP.
+  const heavy=fixedObstacleCollision({type:"head-on",speed:80,weight:5000,dp:20,obstacleDm:1,damageRoll:41});
+  assert.deepEqual([heavy.dice.count,heavy.damageGiven,heavy.vehicleDamage,heavy.objectDamage,heavy.remainingDp,heavy.destroyed,heavy.stopped],[11,41,20,20,0,true,false]);
+  assert.equal(heavy.finalSpeed,temporarySpeed(80,1,1));assert.equal(heavy.hazard,Math.ceil((80-heavy.finalSpeed)/10));
+  // Damage equal to the DP destroys the object.
+  assert.equal(fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:12,obstacleDm:1,damageRoll:12}).destroyed,true);
+});
+
+test("the vehicle's DM and bumper-spike die set the damage given",()=>{
+  const kart=fixedObstacleCollision({type:"head-on",speed:40,weight:3000,dp:30,obstacleDm:1,damageRoll:14,spike:4});
+  assert.equal(kart.dm,2/3);assert.equal(kart.damageGiven,Math.floor(18*2/3));
+  const truck=fixedObstacleCollision({type:"head-on",speed:40,weight:12000,dp:30,obstacleDm:1,damageRoll:14});
+  assert.equal(truck.dm,damageModifier(12000));assert.equal(truck.vehicleDamage,28);
+});
+
+test("a sideswipe uses the swipe speed, keeps the vehicle's speed and slides along an unbroken object",()=>{
+  const swipe=fixedObstacleCollision({type:"sideswipe",speed:50,weight:5000,dp:30,damageRoll:3});
+  assert.deepEqual([swipe.collisionSpeed,swipe.dice.count,swipe.dice.modifier,swipe.finalSpeed,swipe.hazard,swipe.slides,swipe.stopped],[15,1,-1,50,2,true,false]);
+  const breaks=fixedObstacleCollision({type:"sideswipe",speed:50,weight:5000,dp:2,damageRoll:3});
+  assert.deepEqual([breaks.destroyed,breaks.slides,breaks.finalSpeed,breaks.vehicleDamage],[true,false,50,2]);
+  assert.throws(()=>fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:20}),{message:OBSTACLE_DM_REQUIRED});
+});
+
+test("selection validates the type, facing and obstacle DM before any dice",()=>{
+  assert.deepEqual(selectFixedObstacleCollision({type:"head-on",obstacleDm:"2/3"},{speed:30}),{type:"head-on",side:"front",derived:["side"],obstacleDm:2/3});
+  assert.equal(selectFixedObstacleCollision({type:"head-on",obstacleDm:"3"},{speed:-10}).side,"rear","a reversing vehicle leads with its rear");
+  assert.equal(selectFixedObstacleCollision({type:"sideswipe",side:"left"},{speed:30}).obstacleDm,null);
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on"},{speed:30}),{message:OBSTACLE_DM_REQUIRED});
+  assert.throws(()=>selectFixedObstacleCollision({type:"sideswipe"},{speed:30}),{message:SIDESWIPE_SIDE_REQUIRED});
+  assert.throws(()=>selectFixedObstacleCollision({type:"sideswipe",side:"front"},{speed:30}),/sideswipe side/);
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on",side:"left",obstacleDm:"1"},{speed:30}),/head-on facing/);
+  assert.throws(()=>selectFixedObstacleCollision({type:"t-bone",obstacleDm:"1"},{speed:30}),/collision type/);
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on",obstacleDm:"1"},{speed:0}),/stationary vehicle/);
+  assert.throws(()=>obstacleDm("21"),/printed value/);assert.throws(()=>obstacleDm("0.5"),/printed value/);
+  assert.equal(obstacleDm(1/3),1/3);assert.equal(obstacleDm("20"),20);
+});
+
+test("a counter touches an obstacle at an edge or overlap, not across a gap",()=>{
+  const counter={pose:{x:1.75,y:5.5,rotation:0},length:1,width:0.5};
+  const square=(y)=>[{x:1.6,y:y-0.2},{x:1.9,y:y-0.2},{x:1.9,y},{x:1.6,y}];
+  assert.equal(counterTouchesPolygon(counter,square(5)),true,"flush with the front edge");
+  assert.equal(counterTouchesPolygon(counter,square(5.1)),true,"overlapping");
+  assert.equal(counterTouchesPolygon(counter,square(4.99)),false,"a hundredth of an inch away");
+  // A corner meeting a polygon corner also counts.
+  assert.equal(counterTouchesPolygon(counter,[{x:2,y:5},{x:2.5,y:5},{x:2.5,y:4.5}]),true);
+});
+
+test("fixed-obstacle contact records validate their Region reference",()=>{
+  const reference=regionReference("scene","r1");
+  const records=recordContact([],{actors:["Actor.a",reference],tokens:["Token.t",reference],scene:"scene",turn:1,phase:1,kind:"fixedObstacle",region:"r1"});
+  assert.equal(readContacts(records)[0].region,"r1");
+  for(const bad of [{kind:"wall"},{region:""},{region:"r2"},{scene:"other"}])
+    assert.throws(()=>readContacts([{...records[0],...bad}]),/contact record/);
+});
+
+// Command path. The fixture scene has 100 px per tabletop inch and every die rolls 3.
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function obstacle(name,terrain,shape) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes:[shape],flags:terrain===undefined?{}:{"ballistic-asphalt":{terrain}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  region.unsetFlag=async(scope,key)=>{delete region.source.flags?.[scope]?.[key];return region;};
+  scene.regions.push(region);return region;
+}
+// The counter's front edge is at y = 500 px; the tree sits flush against it.
+async function setup({speed=40,dp=20,shape=rect(160,480,30,20)}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,0),tree=obstacle("Tree",{kind:"fixedObstacle",dp},shape);
+  canvas.scene=scene;await command("start");car.system.speed=speed;car.system.handling=6;
+  const collide=payload=>command("obstacleCollision",car,{tokenUuid:counter.uuid,regionId:tree.id,phase:phaseKey(saved),...payload});
+  return {car,counter,tree,collide};
+}
+const dpOf=region=>region.source.flags["ballistic-asphalt"]?.terrain?.dp;
+
+test("a head-on collision that leaves the obstacle standing stops the vehicle and lowers its DP",async()=>{
+  const {car,tree,collide}=await setup(),front=car.system.armor.front.value;
+  const report=await collide({type:"head-on",side:"auto",obstacleDm:"1"});
+  const given=Math.floor(9*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+  assert.ok(given>0&&given<20);
+  assert.match(report,/^Car, head-on with Tree: 40 mph impact on the front \(leading face\); impact 3d6 \[3, 3, 3\] = 9;/);
+  assert.match(report,new RegExp(`Tree has ${20-given} DP left; the vehicle stops\\. Final speed 0 mph, D4 hazard\\.`));
+  assert.equal(car.system.speed,0);assert.equal(dpOf(tree),20-given);
+  assert.ok(car.system.armor.front.value<front);
+  assert.deepEqual(saved.collisionContacts.map(record=>[record.kind,record.region,record.status]),[["fixedObstacle",tree.id,"applied"]]);
+});
+
+test("destroying the obstacle removes its tag and leaves the vehicle at its Temporary Speed",async()=>{
+  const {car,tree,collide}=await setup({speed:80,dp:5});
+  const report=await collide({type:"head-on",obstacleDm:"2"});
+  const dm=damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])),expected=temporarySpeed(80,dm,2);
+  assert.match(report,/Tree is destroyed and its fixed-obstacle tag is removed; the vehicle continues at its Temporary Speed against obstacle DM 2\./);
+  assert.match(report,/5 taken by each/);
+  assert.equal(car.system.speed,expected);assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);
+});
+
+test("a sideswipe keeps the vehicle's speed and records the obstacle's remaining DP",async()=>{
+  // The wall runs along the counter's right side (x = 200 px).
+  const {car,tree,collide}=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});
+  const report=await collide({type:"sideswipe",side:"right"});
+  assert.match(report,/sideswipe with Tree: 10 mph impact on the right; impact 1d6-2/);
+  assert.match(report,/the vehicle finishes the phase sliding along it\. Final speed 40 mph, D1 hazard\./);
+  const given=Math.floor(1*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+  assert.equal(car.system.speed,40);assert.equal(dpOf(tree),30-given);
+});
+
+test("refusals come before any dice or writes",async()=>{
+  const {car,tree,collide}=await setup();
+  let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
+  const snapshot=()=>JSON.stringify([car.system,saved.collisionContacts]),before=snapshot();
+  try {
+    await assert.rejects(collide({type:"head-on"}),{message:OBSTACLE_DM_REQUIRED});
+    await assert.rejects(collide({type:"sideswipe"}),{message:SIDESWIPE_SIDE_REQUIRED});
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1",regionId:"missing"}),/Choose a fixed-obstacle Region/);
+    car.system.speed=0;await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/stationary vehicle/);car.system.speed=40;
+    assert.equal(dpOf(tree),20);tree.source.shapes=[rect(160,300,30,20)];await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Position the counter at actual contact with Tree/);
+    tree.source.flags={};await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),{message:NO_FIXED_OBSTACLE});
+  } finally {globalThis.Roll=Previous;}
+  assert.equal(dice,0);assert.equal(snapshot(),before);
+});
+
+test("a ramplate impact is left to the GM",async()=>{
+  const {car,collide}=await setup();
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
+  const armor=JSON.stringify(car.system.armor);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/ramplate impact with a fixed obstacle is not automated/);
+  assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("continued contact is not a new collision until a phase end finds the counter clear",async()=>{
+  const {car,counter,collide}=await setup({dp:40});
+  await collide({type:"head-on",obstacleDm:"1"});
+  car.system.speed=40;const armor=JSON.stringify(car.system.armor);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/has stayed in contact with Tree since their collision in turn 1, phase 1/);
+  assert.equal(JSON.stringify(car.system.armor),armor);
+  car.system.speed=0;await command("next");assert.equal(saved.collisionContacts.length,1,"still touching");
+  counter.y=700;await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});
+
+test("an interrupted collision is refused on repeat",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  tree.update=async()=>{throw new Error("Region save failed.");};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Region save failed\. The collision with Tree .* is recorded as interrupted/);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/was interrupted and may be partly applied/);
+});
+
+test("phase end forgets a contact whose obstacle was destroyed or removed",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  await collide({type:"head-on",obstacleDm:"1"});car.system.speed=0;
+  scene.regions.splice(scene.regions.indexOf(tree),1);
+  await command("next");assert.deepEqual(saved.collisionContacts,[]);
+});

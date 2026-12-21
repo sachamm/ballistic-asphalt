@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 22: a vehicle colliding with a fixed object that has a damage
+// point (DP) rating. Pure rules; callers pass counters in tabletop inches and
+// the obstacle polygon from terrain-scene's Region conversion.
+import { counterCorners } from "./geometry.mjs";
+import { polygonsOverlapInterior, fixedObstacleImpact } from "./terrain.mjs";
+import { ramDice, temporarySpeed, damageModifier } from "./collision.mjs";
+import { choice, finite, nonnegative } from "./validation.mjs";
+
+export const FIXED_OBSTACLE_TYPES = ["head-on", "sideswipe"];
+export const AUTOMATIC = "auto";
+// Printed Temporary Speed Table damage modifiers (Classic p. 21).
+export const OBSTACLE_DMS = ["1/3", "2/3", ...Array.from({ length: 20 }, (_, index) => String(index + 1))];
+// Counters stopped by movement rest at the boundary found by bisection; a gap
+// this small (tabletop inches) still counts as touching.
+export const TOUCH_TOLERANCE = 1e-6;
+
+// Shared refusal texts: the record sheet explains its disabled control with
+// exactly the message the command would give.
+export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene. Tag a Region as a fixed obstacle with its DP first.";
+export const OBSTACLE_DM_REQUIRED = "A head-on collision with a fixed obstacle needs the obstacle's damage modifier (DM). The rules give no DM for fixed objects, so the GM enters it; it sets the vehicle's Temporary Speed if the obstacle is destroyed.";
+export const SIDESWIPE_SIDE_REQUIRED = "Select the side (left or right) that scrapes the obstacle.";
+export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
+export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another vehicle only (Classic p. 57), so a ramplate impact with a fixed obstacle is not automated. The GM adjudicates it with the damage tools.";
+
+/**
+ * Fixed-obstacle choices among saved Region sources ({id,name,terrain}) on a
+ * counter's scene and level. The command and the record sheet share it, so
+ * the sheet's unavailable state carries the command's own refusal.
+ */
+export function fixedObstacleChoices(sources) {
+  const options = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "fixedObstacle")
+    .map(source => ({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` }));
+  return { options, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene.` : NO_FIXED_OBSTACLE };
+}
+
+/** Parse a printed DM label ("1/3", "2/3", "1"–"20") or the matching number. */
+export function obstacleDm(value) {
+  const label = typeof value === "number" ? (value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value)) : value;
+  if (!OBSTACLE_DMS.includes(label)) throw new RangeError("Obstacle damage modifier must be a printed value: 1/3, 2/3 or 1–20.");
+  return label === "1/3" ? 1 / 3 : label === "2/3" ? 2 / 3 : Number(label);
+}
+
+function segmentDistance(a, b, c, d) {
+  const point = (p, s, e) => {
+    const dx = e.x - s.x, dy = e.y - s.y, length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((p.x - s.x) * dx + (p.y - s.y) * dy) / length)) : 0;
+    return Math.hypot(p.x - (s.x + t * dx), p.y - (s.y + t * dy));
+  };
+  const cross = (o, p, q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const d1 = cross(a, b, c), d2 = cross(a, b, d), d3 = cross(c, d, a), d4 = cross(c, d, b);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(point(a, c, d), point(b, c, d), point(c, a, b), point(d, a, b));
+}
+
+/**
+ * A counter ({pose,length,width}) touches an obstacle polygon when their
+ * interiors overlap or their outlines meet within the tolerance.
+ */
+export function counterTouchesPolygon(counter, polygon, { tolerance = TOUCH_TOLERANCE } = {}) {
+  nonnegative(tolerance, "Contact tolerance");
+  if (!Array.isArray(polygon) || polygon.length < 3) throw new RangeError("Obstacle polygon requires at least 3 points.");
+  const corners = counterCorners(counter.pose, counter.length, counter.width);
+  if (polygonsOverlapInterior(corners, polygon)) return true;
+  for (let i = 0; i < corners.length; i++)
+    for (let j = 0; j < polygon.length; j++)
+      if (segmentDistance(corners[i], corners[(i + 1) % corners.length], polygon[j], polygon[(j + 1) % polygon.length]) <= tolerance) return true;
+  return false;
+}
+
+/**
+ * Validate the GM's selection before any dice. A Head-On strikes with the
+ * leading face (front, or rear while reversing; "auto" picks it); a Sideswipe
+ * scrapes a side the GM names.
+ */
+export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed }) {
+  finite(speed, "Vehicle speed");
+  const selected = choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
+  if (speed === 0) throw new Error(STATIONARY_VEHICLE);
+  const leading = speed < 0 ? "rear" : "front";
+  let facing;
+  if (selected === "head-on") {
+    facing = side === AUTOMATIC ? leading : choice(side, ["front", "rear"], "head-on facing");
+    if (dm === undefined || dm === null || dm === "") throw new Error(OBSTACLE_DM_REQUIRED);
+  } else {
+    if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
+    facing = choice(side, ["left", "right"], "sideswipe side");
+  }
+  return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: selected === "head-on" ? obstacleDm(dm) : null };
+}
+
+/**
+ * Classic p. 22 with the p. 20–21 procedures it points to. Collision speed is
+ * the vehicle's speed for a Head-On and its Swipe-Speed (a quarter, rounded up
+ * to 5 mph) for a Sideswipe. The vehicle gives its rolled ram damage times its
+ * DM (bumper spikes add their die first); the object returns exactly the
+ * damage it takes, which stops at its remaining DP. An unbroken Head-On stops
+ * the vehicle; a destroyed obstacle leaves it at its Temporary Speed. A
+ * Sideswipe never changes speed; an unbroken obstacle is slid along.
+ */
+export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0 }) {
+  choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
+  nonnegative(speed, "Vehicle speed");
+  finite(dp, "Obstacle DP", { min: 1, integer: true });
+  [damageRoll, spike].forEach(value => nonnegative(value, "Collision input"));
+  const dmVehicle = damageModifier(weight);
+  const collisionSpeed = type === "head-on" ? speed : Math.ceil(speed / 20) * 5;
+  const given = Math.floor((damageRoll + spike) * dmVehicle);
+  if (type === "head-on" && dm === null) throw new Error(OBSTACLE_DM_REQUIRED);
+  const impact = fixedObstacleImpact({ collisionType: type, incomingDamage: given, objectDp: dp, postBreachSpeed: type === "head-on" ? temporarySpeed(speed, dmVehicle, dm) : null });
+  const { objectDamage, destroyed } = impact, finalSpeed = type === "head-on" ? impact.newSpeed : speed;
+  const hazard = Math.max(1, Math.ceil((type === "head-on" ? speed - finalSpeed : collisionSpeed) / 10));
+  return {
+    type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, damageGiven: given,
+    vehicleDamage: objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
+    stopped: type === "head-on" && !destroyed, slides: type === "sideswipe" && !destroyed,
+    finalSpeed, hazard
+  };
+}
