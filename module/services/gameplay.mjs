@@ -1455,7 +1455,18 @@ export async function execute({version,action,actorUuid,payload={}},user) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
       const priorTurnState=clone(actor.system.turnState);
-      await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>readTokenGeometry(token),original:readTokenGeometry(token),intended:{...readTokenGeometry(token),...tokenPatch}});
+      try{await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>readTokenGeometry(token),original:readTokenGeometry(token),intended:{...readTokenGeometry(token),...tokenPatch}});}
+      catch(error) {
+        if(!error.adjusted)throw error;
+        // The counter moved, though not where planned, and the move's
+        // allowance is spent: movement has begun this phase, and road effects
+        // are resolved along the straight line to where the counter was saved.
+        const zoneOutcome={},road=await processZones(actor,token,[path[0],tokenPose(token).pose],state,zoneOutcome);
+        state.movementStarted=true;await saveEncounter(state);clearPreview();
+        const surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+        const reports=[...road,...surface].filter(Boolean);
+        throw new Error(`${error.message}${reports.length?` Resolved at the saved position: ${reports.join("; ")}.`:""}`);
+      }
     } else {
       await actor.update({"system.turnState":replace(nextTurnState)});
       await token.update(tokenPatch,{animate:false});

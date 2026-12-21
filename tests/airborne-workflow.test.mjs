@@ -111,10 +111,11 @@ async function landedFlight() {
 }
 
 // Fails the first matching actor update, or every one while `always` is set.
-function failUpdates(vehicleRecord,matches,{always=false,cancel=false}={}) {
+// With `saved`, the update is saved first and then throws.
+function failUpdates(vehicleRecord,matches,{always=false,cancel=false,saved=false}={}) {
   const original=vehicleRecord.update.bind(vehicleRecord);let failed=false;
   vehicleRecord.update=async update=>{
-    if((always||!failed)&&matches(update)){failed=true;if(cancel)return undefined;throw new Error("Simulated write failure");}
+    if((always||!failed)&&matches(update)){failed=true;if(cancel)return undefined;if(saved)await original(update);throw new Error("Simulated write failure");}
     return original(update);
   };
   return ()=>{vehicleRecord.update=original;};
@@ -338,6 +339,8 @@ test("a counter saved at an adjusted position keeps the full move and asks the G
   const original=counter.update;
   counter.update=async function(update,options){return original.call(this,{...update,x:update.x+7},options);};
   await assert.rejects(command("move",vehicleRecord,straight(counter)),/counter was saved at x 7, .*flight progress counts the full move; the GM should reconcile/);
+  // Movement has begun this phase, so other vehicles can no longer change speed.
+  assert.equal(saved.movementStarted,true);
   // No extra movement is granted on retry.
   assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
   assert.equal(vehicleRecord.system.turnState.spent,1);
@@ -393,4 +396,90 @@ test("a grounded vehicle moves under a counter in flight",async()=>{
   // flyer's movement so the ground car may move.
   for(const phase of [2,3]){await command("next");assert.equal(saved.phase,phase);await command("skipMovement",flyer);}
   await assert.rejects(command("move",ground,straight(groundCounter)),/Movement contacts/);
+});
+
+test("a flight progress write saved before it threw still moves the counter, once",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const before=counter.y;
+  const restore=failUpdates(vehicleRecord,update=>update["system.turnState"]?.value?.airborne?.flownInches===1,{saved:true});
+  assert.match(await command("move",vehicleRecord,straight(counter)),/in flight, 1\/2 inches flown/);
+  restore();
+  assert.notEqual(counter.y,before);
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
+  assert.equal(saved.movementStarted,true);
+});
+
+test("landing progress writes saved before they threw finish the landing without repeating tire damage",async()=>{
+  for(const matches of [update=>"system.turnState.airborne.landing.applied" in update,update=>update["system.turnState.airborne"]===null]) {
+    resetGameplay();
+    const vehicleRecord=await landedFlight();
+    const restore=failUpdates(vehicleRecord,matches,{saved:true});
+    const dice=scriptDice([1,4,4,4]);
+    assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard D/);
+    restore();
+    assert.equal(dice.remaining(),0);
+    assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,9,9,9]);
+    assert.equal(vehicleRecord.system.turnState.airborne,null);
+  }
+});
+
+test("saved tire checks that do not match the vehicle's tires are refused without writes",async()=>{
+  const check=(id,eligible,roll,reason=null)=>({id,eligible,exemptReason:eligible?null:reason,roll:eligible?roll:null,damage:eligible&&roll<=3?1:0});
+  // A damaging check on a solid tire.
+  const solid=await landedFlight();
+  solid.system.design.tire="solid";
+  solid.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,true,1),...[1,2,3].map(id=>check(id,false,null,"solid"))],applied:[]};
+  let before=structuredClone(solid.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",solid,sheetPayload),/saved tire checks do not match them/);
+  assert.deepEqual(solid.system,before);
+  // Every healthy pneumatic tire exempted as destroyed.
+  resetGameplay();
+  const exempt=await landedFlight();
+  exempt.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2,3].map(id=>check(id,false,null,"destroyed")),applied:[]};
+  before=structuredClone(exempt.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",exempt,sheetPayload),/saved tire checks do not match them/);
+  assert.deepEqual(exempt.system,before);
+});
+
+test("a tire destroyed by the applied landing damage still resumes the saved landing",async()=>{
+  const vehicleRecord=await landedFlight();
+  // The saved landing already applied its damage, which destroyed tire 1.
+  const check=(id,roll)=>({id,eligible:true,exemptReason:null,roll,damage:roll<=3?1:0});
+  vehicleRecord.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,1),check(1,4),check(2,4),check(3,4)],applied:["tires"]};
+  vehicleRecord.system.tires[0].value=0;
+  scriptDice([]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/resuming the jump landing.*tire damage already applied/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[0,9,9,9]);
+});
+
+test("a deceleration scheduled in flight applies once, at the first phase change after landing",async()=>{
+  const {vehicleRecord,counter}=await car({speed:40});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.deceleration={amount:10,at:0};
+  await command("move",vehicleRecord,straight(counter));
+  await command("next");assert.equal(vehicleRecord.system.speed,40);
+  await command("move",vehicleRecord,straight(counter));
+  scriptDice([4,4,4,4]);
+  await command("jumpLanding",vehicleRecord,sheetPayload);
+  assert.equal(vehicleRecord.system.speed,40);
+  await command("next");
+  assert.equal(vehicleRecord.system.speed,30);assert.equal(vehicleRecord.system.turnState.deceleration,null);
+  await command("skipMovement",vehicleRecord);await command("next");
+  assert.equal(vehicleRecord.system.speed,30);
+});
+
+test("automatic fire from the airborne vehicle takes -2",async()=>{
+  const {vehicleRecord,counter}=await car();
+  const other=driver("Target driver"),targetCar=vehicle("Target car",other);game.actors.push(other,targetCar);
+  token(targetCar,0,400,180);const weapon=await gun(vehicleRecord);weapon.system.automatic=true;
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  // Automatic fire is resolved at the end of phase 5; the GM waives movement
+  // until then, so the vehicle is still in flight.
+  for(let phase=1;phase<5;phase++){await command("skipMovement",vehicleRecord);await command("next");}
+  await command("skipMovement",vehicleRecord);
+  assert.ok(vehicleRecord.system.turnState.airborne);
+  const report=await command("next");
+  assert.match(report,/"other":-2/);
 });

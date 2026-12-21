@@ -39,8 +39,9 @@ export function planJumpLanding(actor,payload) {
     if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${airborne.inches}" jump remain.`);
     const slope=choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
     const launch=requireLaunch({speed:airborne.speed,angle:airborne.angle});
-    if(airborne.landing&&airborne.landing.tireChecks.length!==actor.system.tires.length)throw new Error("The vehicle's tires changed since the landing was rolled; review the saved landing record.");
-    return {angle:airborne.angle,slope,speed:airborne.speed,launch,tires:tireEntries(actor),airborne};
+    const tires=tireEntries(actor);
+    if(airborne.landing&&!landingMatchesTires(airborne.landing,tires))throw new Error("The vehicle's tires changed since the landing was rolled, or the saved tire checks do not match them; review the saved landing record.");
+    return {angle:airborne.angle,slope,speed:airborne.speed,launch,tires,airborne};
   }
   const {angle,slope}=jumpLandingInputs(payload);
   const speed=Math.abs(actor.system.speed);
@@ -51,13 +52,41 @@ export function planJumpLanding(actor,payload) {
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
 const sameJSON=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
 
-// A flight-record write is confirmed by reading the record back: a hook can
-// cancel update() so that it resolves without saving. Both a rejected and an
-// unsaved write report the same message, which says what was already applied.
+// Makes a write, then decides what happened by reading back, whether or not
+// the call threw: a write can be saved and still reject, or resolve without
+// saving. The same helper as evening-out's (PR #159), copied minimally until
+// both have merged; they should then be unified.
+export async function confirmedWrite(write,isSaved) {
+  let error=null;
+  try{await write();}catch(caught){error=caught;}
+  return {saved:Boolean(isSaved()),error};
+}
+
+// A flight-record write is judged by reading the record back. A write that
+// saved and then threw counts as saved (so a retry never repeats what it
+// recorded); a rejected or unsaved write reports the message, which says what
+// was already applied.
 export async function writeFlight(actor,update,saved,message) {
-  try {await actor.update(update);}
-  catch(error) {throw new Error(`${message} (${error?.message??error})`);}
-  if(!saved(actor.system.turnState?.airborne))throw new Error(message);
+  const result=await confirmedWrite(()=>actor.update(update),()=>saved(actor.system.turnState?.airborne));
+  if(!result.saved)throw new Error(result.error?`${message} (${result.error?.message??result.error})`:message);
+  if(result.error)console.warn("ballistic-asphalt | flight record saved with an error",result.error);
+}
+
+// Whether a saved landing still matches the vehicle's tires, allowing for the
+// damage already applied: a check may not cover a solid tire or exempt a
+// healthy pneumatic one, and a "destroyed" exemption needs a tire that is
+// still destroyed (nothing repairs a tire in flight).
+function landingMatchesTires(landing,tires) {
+  if(landing.tireChecks.length!==tires.length)return false;
+  const applied=landing.applied.includes("tires");
+  return landing.tireChecks.every((check,index)=>{
+    const tire=tires[index],destroyed=tire.wheelLost||tire.missing||tire.value===0;
+    if(tire.solid)return !check.eligible&&check.exemptReason==="solid";
+    if(!check.eligible)return check.exemptReason==="destroyed"&&destroyed;
+    // An eligible check: before the damage step the tire must still be
+    // eligible; afterwards its own damage may have destroyed it.
+    return applied||!destroyed;
+  });
 }
 
 // Runs one landing effect and confirms it by reading the vehicle back. A throw
@@ -94,9 +123,11 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   const restorable=turnState=>({airborne:turnState?.airborne,spent:turnState?.spent,phase:turnState?.phase});
   const prior=structuredClone(restorable(actor.system.turnState));
   const progressed=record=>record?.flownInches===airborne.flownInches;
-  try {await saveProgress();}
-  catch(error) {throw new Error(`The flight progress was not saved; the counter was not moved. Try again. (${error?.message??error})`);}
-  if(!progressed(actor.system.turnState?.airborne))throw new Error("The flight progress was not saved; the counter was not moved. Try again.");
+  // Judged by read-back: progress saved before the write threw still counts,
+  // and the counter then moves to match it.
+  const progress=await confirmedWrite(saveProgress,()=>progressed(actor.system.turnState?.airborne));
+  if(!progress.saved)throw new Error(`The flight progress was not saved; the counter was not moved. Try again.${progress.error?` (${progress.error?.message??progress.error})`:""}`);
+  if(progress.error)console.warn("ballistic-asphalt | flight progress saved with an error",progress.error);
   let failure=null;
   try {await moveToken();}
   catch(error) {failure=error?.message??String(error);}
@@ -104,7 +135,7 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   const same=(first,second)=>["x","y","rotation"].every(key=>first[key]===second[key]);
   if(same(at,intended))return;
   const reason=failure??"the counter update was not saved as requested";
-  if(!same(at,original))throw new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`);
+  if(!same(at,original))throw Object.assign(new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`),{adjusted:true});
   try {await restoreProgress();}catch {}
   if(!sameJSON(restorable(actor.system.turnState),prior))throw new Error(`The counter did not move (${reason}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
   throw new Error(`The counter did not move (${reason}); the flight progress was restored. Try the move again.`);
