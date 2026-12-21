@@ -762,7 +762,7 @@ test("put-down checks the persisted Region, reconciliation clears a mirrored car
   await command("pickUpObstacle",p,{regionId:obstacle.id});
   // A creation hook reshapes the placed Region: the stored copy is kept.
   const create=scene.createEmbeddedDocuments;
-  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);made[0].source.shapes=[rect(88,88,30,30)];return made;};
+  scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);made[0].source.shapes=[rect(88,88,30,30)];return made;};
   await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
   scene.createEmbeddedDocuments=create;
   assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p));
@@ -822,14 +822,14 @@ test("a put-down accepts a reordered shape, and recovery accepts only the stored
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});
   const create=scene.createEmbeddedDocuments;
-  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);const [shape]=made[0].source.shapes;made[0].source.shapes=[Object.fromEntries(Object.entries(shape).reverse())];return made;};
+  scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);const [shape]=made[0].source.shapes;made[0].source.shapes=[Object.fromEntries(Object.entries(shape).reverse())];return made;};
   assert.match(await command("putDownObstacle",p),/put down Crate/);
   scene.createEmbeddedDocuments=create;
   // A hook reshapes a placement and its removal fails: neither the carrier's
   // retry nor the GM's reconciliation consumes the stored copy.
   await command("pickUpObstacle",p,{regionId:scene.regions[0].id});
   const id=carriedEntry(p).id,remove=scene.deleteEmbeddedDocuments;
-  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);made[0].source.shapes=[rect(88,88,30,30)];return made;};
+  scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);made[0].source.shapes=[rect(88,88,30,30)];return made;};
   scene.deleteEmbeddedDocuments=async()=>{};
   await assert.rejects(command("putDownObstacle",p),/must remove it/);
   scene.createEmbeddedDocuments=create;scene.deleteEmbeddedDocuments=remove;
@@ -849,7 +849,7 @@ test("a put-down keeps the copy when the placed Region loses configuration",asyn
   obstacle.source.restriction={enabled:true,type:"move",priority:7};
   await command("pickUpObstacle",p,{regionId:obstacle.id});
   const create=scene.createEmbeddedDocuments;
-  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);made[0].source.restriction={enabled:false};return made;};
+  scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);made[0].source.restriction={enabled:false};return made;};
   await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
   scene.createEmbeddedDocuments=create;
   assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p),"the stored copy is kept");
@@ -925,4 +925,37 @@ test("a forged carried mirror can't cancel a pick-up, and a failed pick-up resto
   await assert.rejects(command("pickUpObstacle",runner,{regionId:other.id,tokenUuid:scene.tokens.at(-1).uuid}),/disconnected/);
   scene.deleteEmbeddedDocuments=remove;
   assert.equal(runner.system.pedestrian.pace,"sprint","the pace is put back");assert.equal(carriedEntry(runner),null);
+});
+
+test("a hook editing the creation request in place can't pass a moved Region, and an unmarked survivor stays reserved",async()=>{
+  const {p}=walker(),obstacle=crate(),other=driver("Helper");other.system.pedestrian={pace:"stationary"};game.actors.push(other);
+  const helperFoot=Object.assign(token(other,100,100,0),{width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const create=scene.createEmbeddedDocuments,remove=scene.deleteEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records,options)=>{records[0].shapes[0].x+=25;return create(type,records,options);};
+  await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
+  assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p));
+  // The marker is stripped, creation throws and removal fails: the survivor
+  // is still the saved destination, so nobody can pick it up and recovery
+  // refuses it as unmarked.
+  scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);delete made[0].source.flags["ballistic-asphalt"].placedFrom;throw new Error("hook failed after saving");};
+  scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p),/must remove it/);
+  scene.createEmbeddedDocuments=create;scene.deleteEmbeddedDocuments=remove;
+  assert.equal(scene.regions.length,1);
+  await assert.rejects(command("pickUpObstacle",other,{regionId:scene.regions[0].id,tokenUuid:helperFoot.uuid}),/last put-down isn't finished/);
+  await assert.rejects(command("putDownObstacle",p),/misplaced copy of this obstacle/);
+  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  assert.deepEqual(obstacleCorrections(copy,scene),[]);
+  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/No orphaned put-down/);
+});
+
+test("a pick-up rollback reports a pace that didn't come back",async()=>{
+  const {p}=walker(),obstacle=crate();p.system.pedestrian.pace="sprint";
+  const remove=scene.deleteEmbeddedDocuments,update=p.update.bind(p);
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  p.update=async changes=>{if(changes["system.pedestrian.pace"]==="sprint")delete changes["system.pedestrian.pace"];return update(changes);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/carried-obstacle record was not cleared/);
+  scene.deleteEmbeddedDocuments=remove;p.update=update;
 });

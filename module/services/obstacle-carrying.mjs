@@ -264,7 +264,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null) {
   // which of them the GM must still clear.
   const undo=async error=>{
     let message=error.message.replace(/\.$/,"");
-    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pace["system.pedestrian.pace"]?{"system.pedestrian.pace":previousPace}:{})},carriedSaved({}),"The carried obstacle");}
+    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pace["system.pedestrian.pace"]?{"system.pedestrian.pace":previousPace}:{})},document=>carriedSaved({})(document)&&(!pace["system.pedestrian.pace"]||document.system.pedestrian?.pace===previousPace),"The carried obstacle");}
     catch{message+="; the character's carried-obstacle record was not cleared, so the GM must clear it with Put down";}
     try{await writeCarried(record.id,null);}
     catch{message+="; the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up";}
@@ -335,14 +335,16 @@ async function completePutDown(actor,token,tokenPose,entry) {
   const placing={id:foundry.utils.randomID(),scene:scene.id,data:structuredClone(data)};
   await writeCarried(entry.id,{...entry,placing});
   let failure,created;
-  try{created=await scene.createEmbeddedDocuments("Region",[{...data,_id:placing.id}],{keepId:true});}catch(error){failure=error;}
+  // Creation gets its own copy: a hook editing the request in place can't
+  // change what the result is checked against.
+  try{created=await scene.createEmbeddedDocuments("Region",[{...structuredClone(placing.data),_id:placing.id}],{keepId:true});}catch(error){failure=error;}
   // Find what was actually created, even if the call threw after saving.
   const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id),...(scene.regions?.get(placing.id)?[placing.id]:[])])];
   const id=ids[0],document=id&&scene.regions?.get(id);
   // The persisted Region must be the one asked for: obstacle terrain, its
   // transfer marker and the expected shape, in the carrier's reach.
   const persisted=document?.toObject(true);
-  if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,data.shapes)||!placedConfigMatches(persisted,data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
+  if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
     await remove(ids);
     const error=failure??new Error("The obstacle Region was not placed on the carrier's square");
     if(ids.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the misplaced copy was not removed, so the GM must remove it`);
