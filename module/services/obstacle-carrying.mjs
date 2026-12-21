@@ -191,109 +191,7 @@ function placementRefusal(token,region,tokenPose) {
   return null;
 }
 
-// Interrupted pick-ups the GM can cancel from this character's sheet: the
-// character's own (or mirrored) reservation, and orphaned ones on its scene.
-// Stored copies the GM can correct from this character's sheet, by entry id:
-// - "cancel": an interrupted pick-up (its source Region still exists) by this
-//   character, mirrored on it, or orphaned on its scene;
-// - "adopt": an orphaned carried obstacle (its carrier no longer exists and
-//   no put-down of it is pending), which this character may take over when it
-//   carries nothing.
-export function obstacleCorrections(actor,scene) {
-  const mirrored=actor.system.carriedObstacle?.id,holds=Boolean(carriedEntry(actor));
-  const list=[];
-  for(const entry of Object.values(carriedStore())) {
-    const sourceExists=Boolean(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region));
-    // A mirrored id reaches another carrier's entry only once that carrier is gone.
-    const gone=carrierGone(entry),mine=entry.carrier===actor.uuid||entry.id===mirrored&&gone;
-    if(sourceExists&&(mine||gone&&entry.from.scene===scene?.id))list.push({entryId:entry.id,name:entry.name,mode:"cancel"});
-    else if(!sourceExists&&gone) {
-      const placed=(globalThis.game?.scenes?.contents??[scene].filter(Boolean)).flatMap(candidate=>entryPlacements(entry,[candidate]).map(region=>({region,scene:candidate})));
-      // Placed by an interrupted put-down: the GM only needs to finish it,
-      // if the placed Region is the stored obstacle. A changed placement
-      // must be removed first; the copy can then be given to a character.
-      if(placed.length===1&&placementMatches(placed[0].region,entry))list.push({entryId:entry.id,name:entry.name,mode:"reconcile"});
-      else if(!placed.length&&!holds)list.push({entryId:entry.id,name:entry.name,mode:"adopt"});
-    }
-  }
-  return list;
-}
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
-
-// GM correction: cancel the interrupted pick-up stored as `payload.entryId`.
-// The original Region stays as it is. Only records belonging to that entry
-// are cleared: the stored copy, this character's mirrored record of it and a
-// pending pick-up operation of that same Region.
-async function cancelInterruptedPickUp(actor,payload,user) {
-  if(!user.isGM)throw new Error("Only the GM can cancel an interrupted pick-up.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="cancel"&&candidate.entryId===payload.entryId);
-  const entry=target&&carriedStore()[target.entryId];
-  if(!entry)throw new Error("No interrupted pick-up of that obstacle can be cancelled for this character.");
-  const matches=operation=>operation?.action==="pickUp"&&operation.scene===entry.from.scene&&operation.region===entry.from.region;
-  // Remove the reservation and the matching operations (this character's and
-  // the entry's own carrier's, if it still exists) in one write.
-  const removals={[entry.id]:null};
-  for(const uuid of new Set([actor.uuid,entry.carrier]))if(matches(rawStore()[OPERATION+uuid]))removals[OPERATION+uuid]=null;
-  const guard=tracked("cancellation",entry.id,entry);
-  await writeStoreKeys(removals,"The GM's carried-obstacle record was not saved",guard);
-  const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(actor.system.personalOperation?.kind==="obstacleCarry"&&matches(actor.system.personalOperation)?{"system.personalOperation":replace({})}:{})};
-  let note="";
-  if(Object.keys(changes).length) {
-    try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!(document.system.personalOperation?.kind==="obstacleCarry"&&matches(document.system.personalOperation)),"The character's obstacle record",guard);}
-    catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
-  }
-  return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${note}`;
-}
-
-// GM correction: finish an orphaned put-down that already placed its Region,
-// by consuming the stored copy. The placed Region stays.
-async function reconcileOrphanedPutDown(actor,payload,user) {
-  if(!user.isGM)throw new Error("Only the GM can finish an orphaned put-down.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
-  if(!target)throw new Error("No orphaned put-down with that record can be finished.");
-  const guard=tracked("correction",target.entryId,carriedStore()[target.entryId]);
-  await writeCarried(target.entryId,null,guard);
-  // A recreated carrier that still mirrors this record is cleared too.
-  let note="";
-  if(actor.system.carriedObstacle?.id===target.entryId) {
-    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The character's carried-obstacle record",guard);}
-    catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
-  }
-  return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.${note}`;
-}
-
-// GM correction: this character takes over the orphaned carried obstacle
-// stored as `payload.entryId`.
-async function adoptCarriedObstacle(actor,payload,user) {
-  if(!user.isGM)throw new Error("Only the GM can give a character an orphaned obstacle.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
-  const entry=target&&carriedStore()[target.entryId];
-  if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
-  const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
-  const guard=tracked("adoption",entry.id,entry);
-  await writeCarried(entry.id,{...entry,carrier:actor.uuid},guard);
-  try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",guard);}
-  catch(error){
-    if(error instanceof TransferStopped)throw error;
-    // Only this adoption is undone, and only while it still holds: first the
-    // character's record, if it saved this adoption's id (even renamed by a
-    // hook), then the stored copy.
-    let note="";
-    if(actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
-      const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
-      try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
-      catch(rollback){note=`; the character's record still names the obstacle (${rollback.message.replace(/\.$/,"")}), so clear it with Put down as GM`;}
-    }
-    try{await writeCarried(entry.id,entry,guard);}
-    catch(rollback){
-      if(rollback instanceof TransferStopped)throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy was left as it is, because ${rollback.reason}.`);
-      throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
-    }
-    if(note)throw new Error(`${error.message.replace(/\.$/,"")}${note}.`);
-    throw error;
-  }
-  return `${actor.name}: now carries ${entry.name}.`;
-}
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   const region=token.parent.regions?.get(regionId);
@@ -477,9 +375,6 @@ async function clearCarrier(actor,guard) {
 
 export async function obstacleAction(actor,action,payload,state,user,{tokenFor,tokenPose,assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to handle an obstacle.");
-  if(action==="cancelObstaclePickUp")return cancelInterruptedPickUp(actor,payload,user);
-  if(action==="adoptCarriedObstacle")return adoptCarriedObstacle(actor,payload,user);
-  if(action==="reconcileObstaclePutDown")return reconcileOrphanedPutDown(actor,payload,user);
   if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   // The GM may set down an obstacle held by a carrier who can no longer act.
