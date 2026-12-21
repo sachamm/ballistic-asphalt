@@ -1533,3 +1533,19 @@ test("an adoption whose undos both fail says it stands instead of advising a ret
   assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
   assert.doesNotMatch(String(obstacleCorrections(copy,scene).map(candidate=>candidate.mode)),/adopt/,"no retry is offered");
 });
+
+test("cancelling a pick-up keeps the mirror of a newer attempt saved during the cancellation",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  store["x.own"]={id:"x.own",name:"Crate",carrier:p.uuid,region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  const pending={kind:"obstacleCarry",action:"pickUp",owner:p.uuid,scene:scene.id,region:obstacle.id,attempt:"old",entry:""};
+  store[`operation:${p.uuid}`]=pending;await set("ballistic-asphalt","carriedObstacles",store);
+  p.system.personalOperation={...pending};p.system.carriedObstacle={id:"x.own",name:"Crate"};
+  game.settings.set=async(...args)=>{const result=await set(...args);p.system.personalOperation={...pending,attempt:"newer"};return result;};
+  try{assert.match(await command("cancelObstaclePickUp",p,{entryId:"x.own"}),/interrupted pick-up of Crate cancelled/);}finally{game.settings.set=set;}
+  assert.equal(p.system.personalOperation.attempt,"newer");assert.equal(carryingObstacle(p.system),false);
+  // Without a newer attempt, the cancelled attempt's mirror is cleared.
+  store[`operation:${p.uuid}`]=pending;await set("ballistic-asphalt","carriedObstacles",store);p.system.personalOperation={...pending};
+  await command("cancelObstaclePickUp",p,{entryId:"x.own"});
+  assert.deepEqual(p.system.personalOperation,{});assert.equal(obstacleOperation(p),null);
+});

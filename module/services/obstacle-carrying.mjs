@@ -250,14 +250,18 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   // carrier's matching pick-up) in one write. The mirror decides nothing: any
   // other character's pending pick-up of the same Region is its own action.
   const owner=entry.carrier===actor.uuid;
-  const removals={[entry.id]:null};
-  if(matches(rawStore()[OPERATION+entry.carrier]))removals[OPERATION+entry.carrier]=null;
+  const removals={[entry.id]:null},live=rawStore()[OPERATION+entry.carrier],mirror=actor.system.personalOperation;
+  if(matches(live))removals[OPERATION+entry.carrier]=null;
+  // The attempt being cancelled, fixed before the write: a mirror saved for a
+  // newer attempt meanwhile is that attempt's, and is kept.
+  const attempt=owner?(matches(live)?live.attempt:mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null):null;
+  const cancelled=operation=>attempt!==null&&operation?.kind==="obstacleCarry"&&matches(operation)&&operation.attempt===attempt;
   const guard=tracked("cancellation",entry.id,entry);
   await writeStoreKeys(removals,"The GM's carried-obstacle record was not saved",guard);
-  const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(owner&&actor.system.personalOperation?.kind==="obstacleCarry"&&matches(actor.system.personalOperation)?{"system.personalOperation":replace({})}:{})};
+  const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(cancelled(actor.system.personalOperation)?{"system.personalOperation":replace({})}:{})};
   let note="";
   if(Object.keys(changes).length) {
-    try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!(owner&&document.system.personalOperation?.kind==="obstacleCarry"&&matches(document.system.personalOperation)),"The character's obstacle record",guard);}
+    try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!cancelled(document.system.personalOperation),"The character's obstacle record",guard);}
     catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
   }
   return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${note}`;
