@@ -309,6 +309,8 @@ function recordSheet(Base) {
       this._sceneSourceHooks=undefined;
       for(const [event,id]of this._actionFeedbackHooks??[])Hooks.off(event,id);
       this._actionFeedbackHooks=undefined;
+      for(const [event,id]of this._movementAvailabilityHooks??[])Hooks.off(event,id);
+      this._movementAvailabilityHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
@@ -797,6 +799,28 @@ function recordSheet(Base) {
       this._actionFeedbackAnnounced=view.text;
       if(button){const focused=this.element.ownerDocument?.activeElement===button;button.disabled=!view.canOpen;if(focused&&button.disabled)status.focus();}
     }
+    // The assigned driver is a separate Actor. Its health and effects feed the
+    // movement explanations, so re-render when an update changes them.
+    _assignedDriver() {return game.actors?.get(this.document?.system?.crew?.find(member=>member.role==="driver")?.actorId)??null;}
+    _movementAvailabilityView(state=encounter()) {
+      const document=this.document;
+      const view=document?.documentName==="Actor"&&document.type==="vehicle"&&this._rulesSupported!==false&&state?.active&&state.participants?.includes(document.uuid)?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:this._assignedDriver(),state}):{};
+      this._movementAvailabilitySignature=JSON.stringify(view);
+      return view;
+    }
+    _bindMovementAvailability() {
+      if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
+      const refresh=actor=>{
+        if(this._closing||!this.rendered||!actor||actor.id!==this._assignedDriver()?.id||this._movementAvailabilityQueued)return;
+        this._movementAvailabilityQueued=true;
+        queueMicrotask(()=>{
+          this._movementAvailabilityQueued=false;if(this._closing||!this.rendered)return;
+          const before=this._movementAvailabilitySignature;
+          if(JSON.stringify(this._movementAvailabilityView())!==before)this.render();
+        });
+      };
+      this._movementAvailabilityHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
+    }
     _bindActionFeedback() {
       if(!this.element?.querySelector("[data-action-status]"))return;
       this._refreshActionFeedback();
@@ -832,6 +856,7 @@ function recordSheet(Base) {
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
+      this._bindMovementAvailability();
       this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
       this._bindReloadInputs({signal:early.signal});
@@ -848,6 +873,7 @@ function recordSheet(Base) {
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
+      this._bindMovementAvailability();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindReloadInputs(listenerOptions);
@@ -1005,7 +1031,7 @@ function recordSheet(Base) {
         actionStatusText:this._actionFeedbackView().text,
         attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
-        ...(vehicle&&active&&this._rulesSupported?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:game.actors.get(document.system.crew?.find(member=>member.role==="driver")?.actorId)??null,state}):{}),
+        ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,

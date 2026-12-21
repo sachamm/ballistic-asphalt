@@ -177,5 +177,7 @@ test("the record sheet links each unavailable movement or hazard control to its 
   assert.match(template,/data-action="smallTreeHazard" aria-describedby="\{\{attackErrorPrefix\}\}-small-tree-help\{\{#if hazardUnavailable\}\} \{\{hazardHelpId\}\}\{\{\/if\}\}">Small tree<\/button>/);
   assert.doesNotMatch(template,/\{\{\{(speed|acceleration|maneuver|move|hazard)Unavailable\}\}\}/,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/vehicle&&active&&this\._rulesSupported\?movementAvailabilityContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,items:document\.items\.contents,driver:game\.actors\.get\(document\.system\.crew\?\.find\(member=>member\.role==="driver"\)\?\.actorId\)\?\?null,state\}\)/);
+  assert.match(sheet,/\.\.\.this\._movementAvailabilityView\(state\),/);
+  assert.match(sheet,/movementAvailabilityContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,items:document\.items\.contents,driver:this\._assignedDriver\(\),state\}\)/);
+  assert.match(sheet,/_assignedDriver\(\) \{return game\.actors\?\.get\(this\.document\?\.system\?\.crew\?\.find\(member=>member\.role==="driver"\)\?\.actorId\)\?\?null;\}/);
 });

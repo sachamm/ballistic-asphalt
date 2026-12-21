@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+
+class BaseSheet {
+  constructor(){this.rendered=true;this.isEditable=false;}
+  async close(){this.rendered=false;return this;}
+}
+globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}}};
+const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
+const {resetGameplay,driver,vehicle,token,command,scene}=await import("./support/gameplay-fixture.mjs");
+
+test("open vehicle sheets re-render when the assigned driver's update changes a movement explanation",async()=>{
+  resetGameplay();
+  const pilot=driver("Pilot"),stranger=driver("Stranger"),car=vehicle("Car",pilot);game.actors.push(pilot,stranger,car);car.system.speed=10;
+  await car.createEmbeddedDocuments("Item",[{name:"Power unit",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+  token(car,0,400,0);canvas.scene=scene;await command("start");
+  const registered=new Map(),removed=[];let sequence=0,renders=0;
+  globalThis.Hooks={on:(event,callback)=>{const id=++sequence;registered.set(id,{event,callback});return id;},off:(event,id)=>{removed.push({event,id});registered.delete(id);}};
+  const fire=async actor=>{for(const row of registered.values())if(row.event==="updateActor")row.callback(actor,{});await Promise.resolve();await Promise.resolve();};
+  const sheet=new BallisticActorSheet();sheet.document=car;sheet.render=()=>{renders++;};
+  assert.equal(sheet._movementAvailabilityView().speedUnavailable,"","a ready driver needs no explanation");
+  for(let i=0;i<5;i++)sheet._bindMovementAvailability();
+  assert.equal(registered.size,1,"one hook across renders");
+
+  stranger.system.health.value=0;await fire(stranger);assert.equal(renders,0,"other actors are ignored");
+  await fire(pilot);assert.equal(renders,0,"an unchanged driver does not re-render");
+  pilot.system.health.value=0;await fire(pilot);
+  assert.equal(renders,1,"incapacitation re-renders");assert.match(sheet._movementAvailabilityView().speedUnavailable,/cannot act/);
+  await fire(pilot);await fire(pilot);assert.equal(renders,1,"repeated identical updates do not re-render");
+  pilot.system.health.value=3;await fire(pilot);
+  assert.equal(renders,2,"recovery re-renders");assert.equal(sheet._movementAvailabilityView().speedUnavailable,"");
+
+  await sheet.close();
+  assert.equal(registered.size,0);assert.deepEqual(removed,[{event:"updateActor",id:1}]);
+  pilot.system.health.value=0;await fire(pilot);assert.equal(renders,2,"a closed sheet stays closed");
+});
+
+test("item and non-vehicle sheets do not bind the driver refresh",()=>{
+  resetGameplay();
+  let bound=0;globalThis.Hooks={on:()=>++bound,off:()=>{}};
+  const sheet=new BallisticActorSheet();sheet.document=driver("Walker");sheet._bindMovementAvailability();
+  assert.equal(bound,0);assert.deepEqual(sheet._movementAvailabilityView(),{});
+});

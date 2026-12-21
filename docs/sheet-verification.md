@@ -651,6 +651,11 @@ against other participants, typed values, the scene counter and contacts are
 not predicted. Unreadable records produce no sentence and are left to the
 service.
 
+The assigned driver is a separate Actor. An open vehicle sheet listens for
+`updateActor` on that driver and re-renders only when the update changes an
+explanation, so recovery or incapacitation is reflected without a vehicle
+update. The hook is removed when the sheet closes.
+
 `tests/movement-readiness.test.mjs` runs the real speed, move and hazard
 commands through the gameplay fixture for each explained state and asserts the
 refusal message equals the explanation's reason. It also checks remedies, the
