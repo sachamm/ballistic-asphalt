@@ -1978,7 +1978,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
   // level), the Region (identity, terrain, shape, elevation), the scene (grid
-  // scale, level membership), the speed, the handling state (handling and
+  // scale, level membership), the scene's Drawings (road hazards), the speed, the handling state (handling and
   // turn state) and the rest of the vehicle (system data and items). Before each write all
   // parts must match what this command last saw. Each write names the parts it
   // changes; every other part must be identical after it, and the Region
@@ -1999,6 +1999,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
         region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
         // Contact and eligibility also depend on the grid scale and level membership.
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
+        // Road hazards set the control roll's difficulty; any Drawing counts.
+        road:canonical([...(scene.drawings?.contents??scene.drawings??[])].map(drawing=>drawing?.toObject?.(true)??drawing)),
         speed:canonical(current),
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
@@ -2009,7 +2011,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     } catch {return null;}
   };
   for(const uuid of [actor.uuid,source.uuid,document.uuid,ENCOUNTER_WATCH])if(uuid&&!watch.counts.has(uuid))watch.counts.set(uuid,0);
-  const PARTS=["token","region","scene","speed","handling","vehicle","remote","encounter"];
+  const PARTS=["token","region","scene","road","speed","handling","vehicle","remote","encounter"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
@@ -2036,6 +2038,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   }
   const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
   const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
+  // Without the retry: used where a collision record may remain, and the
+  // appended record status says whether a repeat is refused.
+  const conflictKept=conflict.replace(/, or resolve the collision again\.$/,".");
   if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(conflict);
   let expected=baseline,completed="none";
   // The collision's own vehicle writes go through a guarded view of the actor;
@@ -2121,14 +2126,16 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // been saved over; nothing more is written and the GM reconciles first.
   const outsideSaves=()=>watch.counts.get(ENCOUNTER_WATCH)??0;
   const overlapped=message=>{const state=recordState();return new Error(`${message} Another encounter save overlapped this collision's own and may have been lost; reconcile the encounter (recorded contacts, phase and pending actions) before resolving anything again. ${state[0].toUpperCase()}${state.slice(1)}.`);};
+  // The retry offer is kept only once the record is confirmed withdrawn.
   const withdraw=async message=>{
+    const kept=message===conflict?conflictKept:message;
     const before=outsideSaves();
-    const unwithdrawn=()=>`${message} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
+    const unwithdrawn=()=>`${kept} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
     try{await mutateEncounter(live=>{live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);},{options:tag});}
     catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());error.message=`${error.message} ${unwithdrawn()}`;throw error;}
-    if(outsideSaves()!==before)throw overlapped(message);
+    if(outsideSaves()!==before)throw overlapped(kept);
     const status=savedStatus();
-    if(status==="foreign")throw new Error(`${message} ${recordState()}.`);
+    if(status==="foreign")throw new Error(`${kept} ${recordState()}.`);
     if(status!==null)throw new Error(unwithdrawn());
     throw new Error(message);
   };
@@ -2136,10 +2143,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const admitting=JSON.parse(JSON.stringify(state));
   try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
   catch(error){if(error===unchanged)throw new Error(conflict);if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
-  if(outsideSaves()!==beforeAdmission)throw overlapped(conflict);
+  if(outsideSaves()!==beforeAdmission)throw overlapped(conflictKept);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
-  if(savedStatus()==="foreign")throw new Error(`${conflict} ${recordState()}.`);
+  if(savedStatus()==="foreign")throw new Error(`${conflictKept} ${recordState()}.`);
   if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   const written=canonical(state),admitted=fingerprint();
   // Someone else's encounter change during that save, or any other change,

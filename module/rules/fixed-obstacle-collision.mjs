@@ -117,6 +117,7 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
 export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0 }) {
   choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   nonnegative(speed, "Vehicle speed");
+  if (speed === 0) throw new Error(STATIONARY_VEHICLE);
   finite(dp, "Obstacle DP", { min: 1, integer: true });
   finite(damageRoll, "Modified ram roll", { integer: true });
   nonnegative(spike, "Bumper-spike die");

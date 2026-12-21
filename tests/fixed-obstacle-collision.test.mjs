@@ -3,7 +3,7 @@
 // it points to) through the pure rules and the GM collision command.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
@@ -11,6 +11,10 @@ import {mutateEncounter} from "../module/services/encounter-store.mjs";
 import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
+
+test("the collision calculation itself refuses a stationary vehicle for both collision types",()=>{
+  for(const type of ["head-on","sideswipe"])assert.throws(()=>fixedObstacleCollision({type,speed:0,weight:3000,dp:20,obstacleDm:1,damageRoll:6}),{message:STATIONARY_VEHICLE});
+});
 
 test("the object returns the damage it takes, capped at its DP",()=>{
   // 3d6 rolled 12 at 40 mph by a DM 1 car against a 20 DP tree.
@@ -556,6 +560,25 @@ test("a withdrawal that does not persist says the record stays and a retry is re
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
+test("a conflict that leaves the collision record in place does not offer a retry; one withdrawn does",async()=>{
+  {
+    const {counter,collide}=await setup({dp:40});
+    const set=game.settings.set;let saves=0;
+    game.settings.set=async(...args)=>{if(++saves===1){counter.rotation=90;return set(...args);}};
+    let error;try{await collide({type:"head-on",obstacleDm:"1"});}catch(caught){error=caught;}finally{game.settings.set=set;}
+    assert.match(error.message,/repeating the command is refused/);assert.doesNotMatch(error.message,/resolve the collision again/);
+  }
+  resetGameplay();registerGameplay();
+  {
+    const {counter,collide}=await setup({dp:40});
+    const set=game.settings.set;let saves=0;
+    game.settings.set=async(...args)=>{await set(...args);if(++saves===1)counter.rotation=90;};
+    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied\. Preserve these numbers for GM adjudication, or resolve the collision again\.$/);}
+    finally{game.settings.set=set;}
+    assert.deepEqual(saved.collisionContacts,[]);
+  }
+});
+
 test("a completion save that does not persist says the collision was fully applied",async()=>{
   const {car,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;
@@ -706,6 +729,17 @@ test("road modifiers for the control roll come from the selected counter, not th
   car.system.handling=3;
   await collide({type:"head-on",obstacleDm:"1"});
   assert.equal(car.system.handling,3-4,"D4 from the stop, with no oil from the unrelated counter");
+});
+
+test("an oil Drawing placed under the counter during the control roll interrupts the collision before the control write",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const Previous=globalThis.Roll;let placed=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&!placed){placed=true;roadDrawing({x:100,y:450,rotation:0,shape:{width:150,height:200},flags:{"ballistic-asphalt":{hazard:{kind:"oil"}}}});}return this;}};
+  car.system.handling=0;const handling=car.system.handling;
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the control roll; nothing more was written/);}
+  finally{globalThis.Roll=Previous;}
+  assert.ok(placed,"the control die was rolled");
+  assert.equal(car.system.handling,handling);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
 test("a control write that drops its crash record leaves the collision interrupted",async()=>{
