@@ -7,6 +7,10 @@
   case on the serviced vehicle. With cases missing or destroyed, a 1d100 part
   search (25% per working case) decides each attempt, and a missing part leaves
   the mechanic with the tools they carry.
+- During an encounter, explain beside a vehicle weapon's Fire weapon or Start
+  auto button why the command would be refused and what would make it legal,
+  and link that sentence to the button for screen readers. Cap system windows
+  at the viewport height and scroll their content instead of clipping it.
 - Add body blades for cars and trikes, priced as three plastic armor points of
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation

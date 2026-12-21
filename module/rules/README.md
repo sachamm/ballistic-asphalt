@@ -11,6 +11,7 @@ persistence remain in module/services and module/sheets.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
+- weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,
