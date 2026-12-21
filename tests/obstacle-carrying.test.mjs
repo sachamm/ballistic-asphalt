@@ -1607,3 +1607,21 @@ test("a failed scheduling's rollback keeps an operation the GM deleted meanwhile
   try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/refused/);}finally{p.update=update;}
   assert.equal(obstacleOperation(p),null);
 });
+
+test("a put-down whose source Region is restored during creation removes only its placement",async()=>{
+  const {p}=walker(),obstacle=crate(),create=scene.createEmbeddedDocuments;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);scene.regions.push(obstacle);return result;};
+  try{await assert.rejects(command("putDownObstacle",p),/^Error: The original obstacle Region is still on its scene/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.deepEqual([...scene.regions].map(region=>region.id),[obstacle.id]);assert.equal(carriedEntry(p).placing,undefined);
+});
+
+test("a hook that edits a cloned committed operation still leaves nothing to run",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,key=`operation:${p.uuid}`;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  game.settings.set=async(scope,name,value)=>{if(value?.[key]?.committed===true){value=structuredClone(value);value[key].at+=100;}return set(scope,name,value);};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/was not saved/);}finally{game.settings.set=set;}
+  assert.equal(obstacleOperation(p),null);
+  await phases(5);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+});
