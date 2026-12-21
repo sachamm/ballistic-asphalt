@@ -1079,3 +1079,29 @@ test("any stop of a queued hit, such as its light removed before the damage was 
   await execute({action:"discardPendingHit",payload:{key}},gm);
   await command("next");assert.equal(b.system.tires[0].value,6);assert.deepEqual(saved.reconcile,[]);
 });
+
+test("a change made while a keyed hit's damage is prepared stops it before any plan; the retry recomputes it",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed){armed=false;b.system.armor.front.value-=1;}return result;}};
+  try{await assert.rejects(command("next"),/changed while this hit's damage was being prepared; nothing was applied/);}finally{globalThis.Roll=Base;}
+  const front=b.system.armor.front.value;assert.equal(Object.keys(saved.hitProgress??{}).length,0);
+  await command("next");assert.ok(b.system.armor.front.value<front);assert.equal(saved.pending.length,0);
+});
+
+test("a body-mounted weapon remounted after the plan saves is not damaged as struck",async()=>{
+  const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");b.system.armor.front.value=1;queue(frontHit(b,6));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;weapon.system.mount="rear";}return result;};
+  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
+  assert.equal(weapon.system.durability.value,3);
+});
+
+// The person's own write saves, but part of it does not: uncertain, so the GM reconciles it.
+for(const worn of [false,true])test(`an injury whose ${worn?"worn armor update is cancelled":"medical record is stripped"} is not marked done`,async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  if(worn){await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});armor.update=async()=>armor;}
+  else{const update=p.update.bind(p);let armed=true;p.update=async changes=>{if(armed&&"system.medical" in changes){armed=false;const {"system.medical":_,...rest}=changes;return update(rest);}return update(changes);};}
+  await command("start");queue(frontHit(b,25));
+  await assert.rejects(command("next"),/Driver: the injury was not saved/);
+  assert.match(await command("next"),/injury from this hit was interrupted and may or may not have applied/);
+});

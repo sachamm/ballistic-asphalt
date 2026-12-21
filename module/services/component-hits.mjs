@@ -242,10 +242,11 @@ export const isTurretItems=actor=>isHitItems(actor,{turret:true});
 // live=false checks the records' shape only (a completed record's items may
 // since have been removed or remounted).
 export const isHitItems=(actor,{turret=false,live=true}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
-  if(!plain(entry)||!isText(entry.id))return false;
+  // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
+  if(!plain(entry)||!isText(entry.id)||(entry.mount!==undefined&&!isText(entry.mount)))return false;
   const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
-  return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+  return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(entry.mount===undefined||item.system.mount===entry.mount)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });
 // A turret hit's fire effect carries the hit's key, so a retry finds this
 // hit's effect by id, never by an identical modifier and expiry.

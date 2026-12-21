@@ -768,6 +768,8 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   const data = actor.system;
   const open=amount>0&&Boolean(data.doors?.[side])&&!hit.collision,doorRoll=open&&!hit.burst?await roll("1d6"):null;
   const exposure=openDoorDamage(amount,{open,area:hit.burst,dice:doorRoll?.total??6});
+  // The vehicle as this damage reads it, so a keyed hit never plans over a change made while it rolls.
+  const seen=stepState([actor]);
   const armor = penetrateArmor({amount:exposure.armor,plastic: data.armor[side].value,metal: data.armor[side].metal,laser: hit.laser,reflective: data.design.armorType.startsWith("reflective"),collision: hit.collision,dice: hit.dice ?? [],burst: hit.burst});
   armor.remaining+=exposure.direct;
   const itemComponent = item => ({id: `item:${item.id}`,value: item.system.durability.value});
@@ -800,7 +802,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
     personalDice.set(person.id,{kit:kitDie,vest:vestDie});crew.find(member=>member.id===event.id).personalShield=personalInterception({amount:event.received,kitDP:kit?.system.durability.value??0,kitDie,vestDP:vest?.system.durability.value??0,vestDie}).total;
   }
   if(personalDice.size)result=interiorDamage(armor.remaining,compartments,damageOptions);
-  return {actor,side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice};
+  return {actor,side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice,seen};
 }
 
 async function damageTireDetailed(actor, index, hit, state, key) {
@@ -925,7 +927,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   // Every keyed hit writes its progress marker with its armor damage.
   const markerKey=!prepared?key:undefined,resumed=markerKey&&await resumeArmorHit(actor,hit,state,markerKey);
   if(resumed)return resumed;
-  const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice}=prepared??await prepareVehicleDamage(actor,hit,state);
+  const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice,seen}=prepared??await prepareVehicleDamage(actor,hit,state);
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   let farRecord=null;
   if(!hit.turret&&result.remaining) {
@@ -955,10 +957,9 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const marker=markerKey&&{key:markerKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceArmor(actor,side),to:{plastic:armor.plastic,metal:armor.metal},items:itemRecords,fire,...(hit.turret?{}:{far:farRecord,crew})};
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs).
-  // Item mounts and rocket pods too, so a remount meanwhile withdraws the plan.
-  const itemConfig=()=>JSON.stringify(itemRecords.map(record=>{const item=actor.items.get(record.id);return [item?.system.mount??null,item?.system.rocketPod??null];}));
-  const effectsBefore=JSON.stringify(data.turnState.fireEffects??[]),configBefore=itemConfig();
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore&&itemRecords.every(record=>{const item=actor.items.get(record.id);return item&&same(itemValues(item,record),record.from);})&&itemConfig()===configBefore);
+  if(marker&&stepState([actor])!==seen)throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
+  const effectsBefore=JSON.stringify(data.turnState.fireEffects??[]);
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore&&itemRecords.every(record=>{const item=actor.items.get(record.id);return item&&same(itemValues(item,record),record.from);})&&isHitItems(actor,{turret:Boolean(hit.turret)})(itemRecords));
   await actor.update(update);
   const unconfirmed=marker&&(unconfirmedWrite(faceArmor(actor,side),marker)??farUnconfirmed(actor,farRecord));
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -992,7 +993,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",impactDamage:"system.impactDamage"};
 function itemDamage(item,value) {
   const from={durability:item.system.durability.value,...(item.system.rocketPod?{rockets:item.system.rockets}:{})};
-  return {id:item.id,from,to:{durability:value,...(item.system.rocketPod?{rockets:Math.max(0,item.system.rockets-2*Math.max(0,from.durability-value))}:{})}};
+  return {id:item.id,...(item.type==="weapon"?{mount:item.system.mount}:{}),from,to:{durability:value,...(item.system.rocketPod?{rockets:Math.max(0,item.system.rockets-2*Math.max(0,from.durability-value))}:{})}};
 }
 const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Object.fromEntries(fields.map(field=>[ITEM_PATHS[field],record.to[field]]))});
 const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:field==="impactDamage"?item.system.impactDamage??0:item.system.durability.value]));
@@ -1004,8 +1005,8 @@ const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapo
 function markedItemWrites(actor,records,turret,issued) {
   const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
   // An outstanding write goes only to the item as it was struck: still a
-  // turret weapon for a turret hit, with the same rocket-pod configuration.
-  const moved=records.filter(record=>{const item=actor.items.get(record.id);return item&&((turret&&(item.type!=="weapon"||item.system.mount!=="turret"))||Boolean(item.system.rocketPod)!==Object.hasOwn(record.from,"rockets"));});
+  // turret weapon for a turret hit, on the same mount, with the same rocket-pod configuration.
+  const moved=records.filter(record=>actor.items.get(record.id)&&!isHitItems(actor,{turret})([record]));
   if(moved.length)throw new Error(`${actor.name}: ${moved.map(record=>actor.items.get(record.id).name).join(", ")} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
   if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
