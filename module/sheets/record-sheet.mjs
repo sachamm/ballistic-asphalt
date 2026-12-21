@@ -227,6 +227,7 @@ function recordSheet(Base) {
         releaseObstacle: function() {return this._command("putDownObstacle",{release:true});},
         cancelObstaclePickUp: function(event,target) {return this._command("cancelObstaclePickUp",{entryId:target.dataset.entryId});},
         adoptCarriedObstacle: function(event,target) {return this._command("adoptCarriedObstacle",{entryId:target.dataset.entryId});},
+        reconcileObstaclePutDown: function(event,target) {return this._command("reconcileObstaclePutDown",{entryId:target.dataset.entryId});},
         standUp: function() {return this._command("standUp");},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},

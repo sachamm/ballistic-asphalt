@@ -21,7 +21,7 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
   // GM corrections by stored entry id: cancel an interrupted pick-up (the
   // obstacle stays in place) or take over an orphaned carried obstacle.
   const fixes=gm?corrections:[];
-  const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt")}),context);
+  const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt"),reconcilable:fixes.filter(fix=>fix.mode==="reconcile")}),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
   if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume}));

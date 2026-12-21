@@ -3033,7 +3033,11 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   Region id, and clear only that entry, its mirrored record and a pending
   pick-up of that same Region; the Region stays as it is. The GM can also
   give an orphaned carried obstacle (its carrier gone, no put-down pending)
-  to a character who carries nothing. Open character sheets refresh when the store, a Region or a
+  to a character who carries nothing. If an orphaned carrier's put-down already placed
+  its Region, the GM finishes that put-down instead, keeping the placed
+  Region. A cancellation removes the reservation and its matching pending
+  operation in one write. The store is written only by the primary GM's
+  serialised command queue. Open character sheets refresh when the store, a Region or a
   character's counter changes, or a counter is selected.
 - The movement and weapon limits read the carrier's own record, like the
   other owner-editable personal fields (pace, other pending operations). The service
