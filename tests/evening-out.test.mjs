@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-out.mjs";
 import {evenOutRefusal} from "../module/services/evening-out.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
@@ -242,4 +242,58 @@ test("a counter moved during the record write is not moved again",async()=>{
   a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))t.x=900;return result;};
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved while evening out was being recorded/);
   a.update=update;assert.equal(t.x,900);
+});
+
+test("the maneuver's landing level is the one it landed on, not one set during road effects",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  // Oil on the drift's path; recording its contact moves the counter to another level.
+  const oil=roadDrawing({x:400,y:300,rotation:0,shape:{width:100,height:60},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  const setFlag=oil.setFlag.bind(oil);
+  oil.setFlag=async(...args)=>{const result=await setFlag(...args);t.level="upperLevel";return result;};
+  await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
+  assert.equal(a.system.turnState.maneuverPose.level,"defaultLevel0000");
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level since/);
+  assert.equal(t.x,435);
+});
+
+test("a counter that enters the swept area during the record write stops evening-out",async()=>{
+  const {a,t}=await drifted();
+  // The car spans x 435-485 px and moves left to 425. A walker starts well clear.
+  const q=driver("Walker");game.actors.push(q);const walker=token(q,900,300,0);
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))walker.x=380;return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/would now bring the counter into contact with Walker .*it was not moved, and this phase's evening-out is spent/);
+  a.update=update;assert.equal(t.x,435);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
+});
+
+// A fixed-obstacle terrain Region, in scene pixels.
+function terrainRegion(name,{x,y,width,height},{level=true}={}) {
+  const document=new RegionDocument();
+  document.name=name;document.documentName="Region";document.uuid=`Scene.scene.Region.${document.id}`;
+  Object.assign(document.source,{name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}});
+  document.includedInLevel=()=>level;
+  scene.regions.push(document);return document;
+}
+
+test("a terrain Region in the swept area refuses evening-out; one already touched does not",async()=>{
+  const {a,t}=await drifted();
+  // Between the car's left edge (435) and the grid line it would move to (425).
+  terrainRegion("Stump",{x:427,y:320,width:5,height:20});
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/contact with Stump/);
+  assert.equal(t.x,435);
+  resetGameplay();
+  const {a:b,t:u}=await drifted();
+  // A Region the car already overlaps does not block it.
+  terrainRegion("Hedge",{x:440,y:320,width:20,height:20});
+  await command("evenOut",b,{tokenUuid:u.uuid,dx:-1,dy:0});
+  assert.equal(u.x,425);
+});
+
+test("a terrain Region on another scene level does not block evening-out",async()=>{
+  const {a,t}=await drifted();
+  terrainRegion("Upper stump",{x:427,y:320,width:5,height:20},{level:false});
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  assert.equal(t.x,425);
 });

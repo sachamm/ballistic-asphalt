@@ -59,10 +59,12 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   const pixel=(value,offset)=>(Math.round(value*shape.scale-offset)+offset)/shape.scale;
   const target={...ideal,x:pixel(ideal.x,shape.offsetX),y:pixel(ideal.y,shape.offsetY)};
   // Evening-out only tidies the position: it may not reach anything new.
-  const deps={tokenPose,roadZones,state},before=contacts(token,shape,deps,shape.pose);
-  const added=[...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));
   // Only the GM is told what would be touched: it may be hidden from players.
-  if(added.length)throw new Error(`Evening-out cannot bring the counter into contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}; move it there by ordinary movement instead.`);
+  const deps={tokenPose,roadZones,state};
+  const newContacts=()=>{const before=contacts(token,shape,deps,shape.pose);return [...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));};
+  const contactText=added=>`contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}`;
+  const added=newContacts();
+  if(added.length)throw new Error(`Evening-out cannot bring the counter into ${contactText(added)}; move it there by ordinary movement instead.`);
   // Use the phase's evening-out first: a failure after this leaves it spent
   // rather than allowing a second free adjustment.
   await actor.update({"system.turnState.evenedOut":phase});
@@ -71,6 +73,10 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   // contact check were computed from where it stood.
   const now=tokenPose(token);
   if(!samePose(now.pose,shape.pose,1e-9)||levelOf(token)!==local.maneuverPose.level)throw new Error("The counter moved while evening out was being recorded; it was not moved, and this phase's evening-out is spent.");
+  // Anything else may have moved during that write too. Repeat the full
+  // contact check with no await between it and the counter update.
+  const late=newContacts();
+  if(late.length)throw new Error(`Evening-out would now bring the counter into ${contactText(late)}; it was not moved, and this phase's evening-out is spent.`);
   await updatePose(token,target,shape.scale);
   if(!samePose(tokenPose(token).pose,target,pixelTolerance))throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
