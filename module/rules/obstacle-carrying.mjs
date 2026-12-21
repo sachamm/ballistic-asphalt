@@ -15,6 +15,13 @@ export const OBSTACLE_HANDLING_PHASES=5;
 // One quarter-inch square per turn is the 2.5 mph pedestrian pace (p. 44).
 export const OBSTACLE_CARRY_SPEED=2.5;
 export const CARRYING_WEAPON_REFUSAL="Put the carried obstacle down before using a weapon.";
+// Every command that fires, throws, strikes with or aims a weapon. The
+// dispatcher refuses all of them, before anything else, for a person holding
+// an obstacle; tests/obstacle-carrying.test.mjs requires every dispatcher
+// action to be classified so a new attack command can't skip the guard.
+export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","fireGrenadeLauncher","fireTripod","meleeAttack","personalAttack","setGrenadeTimer","throwGrenade"]);
+// The one carrying check for weapon use, or null.
+export const weaponUseRefusal=system=>carryingObstacle(system)?CARRYING_WEAPON_REFUSAL:null;
 export const NO_CARRIED_RECORD="The GM's record of this carried obstacle is missing, so the GM must restore the obstacle and clear the carrier.";
 
 // The actor records only an id and a name; the Region data itself is kept in

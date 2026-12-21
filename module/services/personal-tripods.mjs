@@ -17,7 +17,6 @@ import {
   tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 import {chargeCampaign} from "./funds.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
@@ -171,7 +170,6 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!state.active || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) throw new Error("Use the current encounter phase.");
   if (!controlsAvailable(actor.system)) throw new Error("This character cannot act.");
   if (actor.system.personalOperation?.encounter) throw new Error("Finish the pending personal equipment action before firing.");
-  if (carryingObstacle(actor.system)) throw new Error(CARRYING_WEAPON_REFUSAL);
   const ped = actor.system.pedestrian ?? {};
   if (actor.system.boarding?.encounter || ped.standingUntil > phaseStamp(state) || resting(ped)) {
     throw new Error("Finish boarding, standing or resting before firing.");

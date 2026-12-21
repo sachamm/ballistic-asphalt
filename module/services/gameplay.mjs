@@ -61,8 +61,8 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,reachableObstacles,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {carryingObstacle,carriedRegionLoss,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {weaponUseRefusal,WEAPON_ACTIONS} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
@@ -162,12 +162,20 @@ function vehicleDriver(actor,state) {
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
 
-// A crew member still holding a carried obstacle (Classic p. 23) can't use
-// any weapon, vehicle-mounted ones included.
-function weaponCrew(actor,id) {
-  const person=crewActor(actor,id,"driver");
-  if(carryingObstacle(person?.system))throw new Error(CARRYING_WEAPON_REFUSAL);
-  return person;
+// Classic p. 23: a person holding a carried obstacle can't use any weapon,
+// vehicle-mounted ones included. The person is the acting character, or the
+// selected (else the driving) crew member of a vehicle. Switching automatic
+// fire off stays allowed.
+function assertMayUseWeapons(actor,action,payload) {
+  if(!WEAPON_ACTIONS.includes(action)||!actor)return;
+  if(action==="automatic"&&actor.items?.get(payload.itemId)?.system.automatic)return;
+  let person=actor;
+  if(actor.type==="vehicle") {
+    const id=payload.person||actor.system.crew?.find(member=>member.role==="driver")?.actorId;
+    person=id?game.actors.get(id):null;
+  }
+  const refusal=person?.type==="driver"?weaponUseRefusal(person.system):null;
+  if(refusal)throw new Error(refusal);
 }
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
@@ -224,8 +232,8 @@ const facing = (source,target) => {
 
 // Movable obstacles within reach of a character's counter, for the sheet.
 export function obstacleChoices(token) {
-  // Regions a pick-up would refuse for losing data are not offered.
-  try{return reachableObstacles(token,tokenPose).filter(region=>!carriedRegionLoss(token.parent.regions?.get(region.id)?.toObject(true))).map(region=>({id:region.id,name:region.name}));}catch{return [];}
+  // Regions a pick-up would refuse (unfinished transfers, data loss) are not offered.
+  try{return pickUpChoices(token,tokenPose).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
@@ -1122,6 +1130,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
   if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
+  assertMayUseWeapons(actor,action,payload);
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
@@ -1316,7 +1325,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
-    const person=weapon.system.automatic?crewActor(actor,payload.person,"driver"):weaponCrew(actor,payload.person);if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
+    const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})});
     await person.update({"system.lastFired":turnKey(state)});
     return `${weapon.name}: automatic fire ${weapon.system.automatic?"enabled":"disabled"}.`;
@@ -1372,7 +1381,7 @@ async function prepareAttackVolley(actor,payload,state,user) {
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined)}):null;
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
-  const gunner=weaponCrew(actor,payload.person);
+  const gunner=crewActor(actor,payload.person,"driver");
   let frontLinked=false;
   if(group?.trikeFront) {
     const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -1562,7 +1571,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
   await assertMovementComplete(state);
-  const gunner=automatic?null:weaponCrew(actor,payload.person),data=weapon.system,local=localState(actor,state);
+  const gunner=automatic?null:crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});

@@ -7,7 +7,6 @@ import {spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 import {phaseStamp,hazardTiming,hazardState,cloudDistance,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
@@ -47,7 +46,6 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Throw grenades from an on-foot participant in the current encounter.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-  if(carryingObstacle(actor.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   const item=ready(actor,payload.itemId),origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,range=Math.hypot(target.x-origin.x,target.y-origin.y);
   const rangeModifier=grenadeRangeModifier(range);
@@ -76,7 +74,6 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
   if(actor.system.personalOperation?.encounter||actor.system.boarding?.encounter)throw new Error("Finish the pending action before throwing a grenade.");
-  if(carryingObstacle(actor.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   if(actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
   const {carrier,role}=occupiedVehicle(actor,state),local=deps.localState?.(carrier,state)??{};
   if(local.specialAimBlocked&&carrier.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
@@ -259,7 +256,6 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
   requireWeaponMount(actor.items.contents,data);
   const gunner=crewActor(actor,payload.person,"driver");
-  if(carryingObstacle(gunner?.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   if(!gunner||actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(gunner.id===actor.system.sidecar?.passengerId&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");

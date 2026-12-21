@@ -11,7 +11,7 @@ import {martialArts} from "./melee.mjs";
 import {characterSkill} from "./characters.mjs";
 import {resting,normalRunningSpeed} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "./obstacle-carrying.mjs";
+import {weaponUseRefusal} from "./obstacle-carrying.mjs";
 import {firstAidEligibility} from "./medical.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
@@ -27,13 +27,14 @@ const ruleRefusal=error=>{if(error?.constructor!==Error&&error?.constructor!==Ra
 export function meleeBlocker({person,state,owner=true}) {
   if(!owner)return blocker("Own this pedestrian to make a melee attack.");
   const system=person.system;
+  // The dispatcher refuses weapon use while carrying before anything else.
+  if(weaponUseRefusal(system))return blocker(weaponUseRefusal(system),"Put the obstacle down (one turn) to use weapons again.");
   if(!state?.active||!state.participants.includes(person.uuid)||system.onFoot===false)return blocker("Use an on-foot participant in the current encounter phase.",state?.active&&system.onFoot!==false?"Ask the GM to add this character to the encounter.":"");
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   let arts;
   try{arts=martialArts(characterSkill(system,"martialArts"));}catch(error){return blocker(ruleRefusal(error));}
   const previous=data.melee?.turn===key?data.melee:{turn:key,count:0,vehicles:0};
   if(!controlsAvailable(system)||system.boarding?.encounter||system.personalOperation?.encounter||resting(data)||data.standingUntil>phaseStamp(state))return blocker("This character cannot make a melee attack while incapacitated or busy.","Melee needs the character conscious, not stunned, and finished boarding, any pending equipment action, resting or standing.");
-  if(carryingObstacle(system))return blocker(CARRYING_WEAPON_REFUSAL,"Put the obstacle down (one turn) to use weapons again.");
   if(["sprint","crawl"].includes(data.pace))return blocker("Finish sprinting or crawling before melee.","Choose a pace other than sprinting or crawling.");
   if(system.lastFired===key&&!previous.count)return blocker("This character has already used this turn's firing action.","Each character has one firing action per turn. Melee is possible next turn.");
   if(previous.count>=arts.attacks)return blocker("No melee attacks remain this turn.",`This character's Martial Arts level allows ${plural(arts.attacks,"melee attack")} per turn. Strike again next turn.`);

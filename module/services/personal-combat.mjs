@@ -13,14 +13,12 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
-  if(carryingObstacle(actor.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
   if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);

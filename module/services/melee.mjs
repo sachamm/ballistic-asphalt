@@ -10,13 +10,11 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
   const data=actor.system.pedestrian??{},key=`${state.id}:${state.turn}`,arts=martialArts(characterSkill(actor.system,"martialArts")),previous=data.melee?.turn===key?data.melee:{turn:key,count:0,vehicles:0};
   if(!controlsAvailable(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(data)||data.standingUntil>phaseStamp(state))throw new Error("This character cannot make a melee attack while incapacitated or busy.");
-  if(carryingObstacle(actor.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   if(["sprint","crawl"].includes(data.pace))throw new Error("Finish sprinting or crawling before melee.");
   if(actor.system.lastFired===key&&!previous.count)throw new Error("This character has already used this turn's firing action.");
   if(previous.count>=arts.attacks)throw new Error("No melee attacks remain this turn.");
