@@ -9,10 +9,10 @@ import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
-import {applyFundsTransaction} from "./funds.mjs";
+import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const launcherState=system=>({ammunition:system.ammunition?.value,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
-const launcherChanges=(system,value)=>({"system.ammunition":{...system.ammunition,value:value.ammunition},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
+const launcherState=system=>({ammunition:system.ammunition?.value,capacity:system.ammunition?.max,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
+const launcherChanges=(system,value)=>({"system.ammunition":{value:value.ammunition,max:value.capacity},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
 const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system.pedestrian.pace":value.pace});
 // One tracked document write. Foundry resolves update() without a document when a
@@ -23,8 +23,11 @@ function tracked(label,document,read,changes,written) {
   step.is=value=>same(read(document.system),value);
   step.write=async()=>{
     // Foundry also resolves an empty-diff update without a document, so a write that would
-    // change nothing is skipped rather than mistaken for a cancelled one.
-    if(step.is(written))return;
+    // change nothing from the snapshot is skipped rather than mistaken for a cancelled one.
+    if(same(step.before,written))return;
+    // Anything else must still find the document as this command read it: a firing action
+    // spent or a launcher edited meanwhile is a conflict, never a silent no-op.
+    if(!step.is(step.before))throw new Error(`${label[0].toUpperCase()}${label.slice(1)} changed while this command was running; nothing further was written.`);
     step.attempted=true;
     const updated=await document.update(changes(document.system,written));
     if(!updated||!step.is(written))throw new Error(`Saving ${label} was not confirmed; nothing further was written.`);
@@ -85,14 +88,23 @@ async function loadLauncher(actor,payload,state,user) {
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
+  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
   if(!paid) {
     try { await step.write(); } catch(error) { await recover(error,[step]); }
   } else {
     const record={name:item.name,itemId:item.id,rounds:plan.addedRounds};
-    const payment=await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"personalAmmunition",label:item.name,insufficient:`Insufficient campaign funds; these grenades cost $${plan.addedCost}.`},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunition",...record,amount:-plan.addedCost}]});
+    // The id is taken up front, so a payment whose response was lost after it persisted is
+    // still recognised from the ledger and the load goes ahead instead of leaving a charge.
+    const txId=nextTransactionId();let payment;
+    try { payment=await applyFundsTransaction(actor,{txId,delta:-plan.addedCost,kind:"personalAmmunition",label:item.name,insufficient:`Insufficient campaign funds; these grenades cost $${plan.addedCost}.`},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunition",...record,amount:-plan.addedCost}]}); }
+    catch(error) {
+      const entry=actor.system.campaign?.ledger?.[txId];
+      if(entry?.delta!==-plan.addedCost||entry?.kind!=="personalAmmunition")throw error;
+      payment={txId};
+    }
+    if(payment.duplicate)throw new Error(`Payment ${txId} was already recorded; review the launcher before loading again.`);
     try {
-      if(!step.is(step.before))throw new Error("The launcher's load changed while the purchase was being recorded; nothing was loaded.");
+      if(!step.is(step.before))throw new Error("The launcher changed while the purchase was being recorded; nothing was loaded.");
       await step.write();
     } catch(error) {
       const problems=await rollback([step]);
@@ -133,7 +145,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   const steps=[
-    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,grenadeRounds:shot.remainingRounds,lastFired:key}),
+    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),
     tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"})
   ];
   try { for(const step of steps)await step.write(); }

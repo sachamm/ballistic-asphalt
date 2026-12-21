@@ -2716,7 +2716,7 @@ on-foot participant. It uses the throw's on-foot guards and carry limit, the
 shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
 four inches), Handgunner skill with the wound penalty, and the throw's vision and
 cloud penalties. The record goes into the existing grenade lifecycle with
-`required: 7`. Following the vehicle launcher, the timer delay is chosen when
+the effective landing roll from the item (7 for the preset). Following the vehicle launcher, the timer delay is chosen when
 the grenade is fired, and impact-fused rounds detonate on landing. There is no
 adjacent placement. A document write counts only when Foundry returns the document
 and a re-read shows the saved fields, so a hook-cancelled update is treated as a
@@ -2724,19 +2724,25 @@ failure. A shot is committed when its grenade ID is found in the re-read encount
 even if the save call itself reported an error; if the encounter cannot be re-read,
 nothing is refunded and the error says so. After a failed write, only writes this
 command attempted are rolled back, and only while the document still holds what it
-wrote. A document changed elsewhere in between is reported, not overwritten. A setup
+wrote. A document changed elsewhere in between is reported, not overwritten, and a
+write is refused when its document no longer matches the state the command planned
+against. A setup
 load never writes campaign data. The original error is always kept.
 
 A purchase pays first through the keyed funds ledger (#141): one entry under the
 command's transaction id, with the planned load in the campaign log of the same
 update, so resolving the same command again is refused rather than charged. The
 launcher write follows, and is refused if the load changed while the payment was
-recorded. If the launcher write fails and the launcher is confirmed at its earlier
+recorded (rounds, count or capacity). If the payment call fails after its ledger
+entry persisted, the entry is found by transaction id and the load continues as
+paid, so it is charged once. If the launcher write fails and the launcher is confirmed at its earlier
 load, a compensating credit keyed to the payment (`<id>-refund`) refunds it. If the
 launcher may already hold the rounds, the payment is kept and the error names it.
 Launcher commands run one at a time and plan against fresh state, a write
 that would change nothing is skipped, and a shot appends its grenade to the
-encounter as re-read just before saving, within the same phase.
+encounter as re-read just before saving, within the same phase. The sheet shows
+the rule-computed landing roll and maximum range, and offers Fire only for a
+launcher with a valid, nonempty load.
 
 Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
 hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed

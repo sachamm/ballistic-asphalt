@@ -444,3 +444,39 @@ test("the sheet shows the launcher's effective to-hit number and range from the 
   assert.match(template,/On foot only: \{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
   assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
 });
+
+test("a firing action spent elsewhere during the launcher write is a conflict, and the round is restored",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const update=item.update.bind(item);let armed=true;
+  item.update=async changes=>{const result=await update(changes);if(armed&&changes["system.lastFired"]){armed=false;p.system.lastFired=changes["system.lastFired"];p.system.pedestrian.pace="stationary";}return result;};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: The character's firing action changed while this command was running/);
+  assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a capacity edit made while the payment is recorded refunds the purchase and keeps the edit",async()=>{
+  const {p,item}=await grenadier({funds:200});
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","smoke"]});
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed&&ledgerKey(changes)){armed=false;item.system.ammunition.max=3;}return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["paint","paint","paint"],paid:true}),/launcher changed while the purchase was being recorded/);
+  assert.equal(item.system.ammunition.max,3);assert.deepEqual(item.system.grenadeRounds,["smoke","smoke"]);
+  assert.equal(actorFunds(p),200);assert.deepEqual(ledgerKinds(p),[[-60,"personalAmmunition"],[60,"personalAmmunitionRefund"]]);
+});
+
+test("a payment that persisted but whose response was lost still loads the rounds and charges once",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  applyThenFail(p,ledgerKey,"payment response lost");
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true});
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),0);assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"]]);
+});
+
+test("the sheet offers firing only for a valid, nonempty launcher",async()=>{
+  const {personalLauncherFireable}=await import("../module/rules/personal-grenade-launcher.mjs");
+  assert.equal(personalLauncherFireable(loaded(["smoke"])),true);
+  assert.equal(personalLauncherFireable(empty()),false);
+  assert.equal(personalLauncherFireable({...empty(),ammunition:{value:2,max:5},grenadeRounds:["smoke"]}),false);
+  assert.equal(personalLauncherFireable({...loaded(["smoke"]),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),false);
+  assert.equal(personalLauncherFireable({...loaded(["smoke"]),toHit:13}),false);
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherFireable\}\}<button type="button" data-action="firePersonalGrenadeLauncher"/);
+});

@@ -64,6 +64,10 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
   };
 }
 
+// Whether the sheet should offer firing: valid limits and a consistent, nonempty load.
+export function personalLauncherFireable(data) {
+  try { personalLauncherLimits(data);return personalLauncherRounds(data).rounds.length>0; } catch { return false; }
+}
 // Sheet readout: loaded count and the firing order, or why the record cannot fire. Only a
 // round list that disagrees with the loaded count can be repaired by a setup replacement;
 // an invalid capacity, extra magazines or the wrong kind need the record itself corrected.
