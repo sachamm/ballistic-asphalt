@@ -514,7 +514,7 @@ async function adopt(actor,entry,scene) {
   const restoreRecord=released&&actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id,restoreOperation=released&&cleared.includes("system.personalOperation")&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor);
   if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
     const unchanged=guardOf("adoption",()=>(!restoreRecord||actor.system.carriedObstacle?.id===entry.id)&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor))?null:"the character's record changed during the adoption");
-    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||document.system.personalOperation?.attempt===previousOperation.attempt),"The character's previous record",unchanged);}
+    try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||restoredMatches(previousOperation,document.system.personalOperation)),"The character's previous record",unchanged);}
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
   throw adoptionOutcome({actor,entry,scene,head,before,snapshot,previous:restoreRecord?previous:null,operation:restoreOperation?previousOperation:null,copied,errors:{store:storeError,mirror:mirrorError}});
@@ -544,8 +544,8 @@ function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,operat
   }
   if(stands)unconfirmed.unshift(`the stored copy could not be put back${storeWhy}`);
   if(stands&&copied(actor.system.personalOperation))unconfirmed.push("the character's pending action still shows and is cleared at the next phase");
-  if(previous&&record?.id!==previous.id)unconfirmed.push(`the character's record ${names?"still names the obstacle":"was not put back"}${errors.mirror}`);
-  if(operation&&actor.system.personalOperation?.attempt!==operation.attempt)unconfirmed.push(`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
+  if(previous&&!restoredMatches(previous,record))unconfirmed.push(`the character's record ${names?"still names the obstacle":"was not put back"}${errors.mirror}`);
+  if(operation&&!restoredMatches(operation,actor.system.personalOperation))unconfirmed.push(`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
   // The remedy follows the state left: a standing adoption, a record to
   // repair, a retry, or a check by the GM.
   const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);

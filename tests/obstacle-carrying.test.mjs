@@ -1886,15 +1886,17 @@ test("a failed adoption says it was undone only when every field its rollback re
     ["former pending action","operation:Actor.gone",/; the former carrier's pending action could not be put back[^;]*, so the GM must check it\.$/],
     ["record dropped","system.carriedObstacle",/; the character's record still names the obstacle \(.+\)/],
     ["record replaced","other id",/; the character's record was not put back \(.+\)/],
-    ["mirror dropped","system.personalOperation",/; the character's pending action could not be put back \(.+\)/]];
+    ["mirror dropped","system.personalOperation",/; the character's pending action could not be put back \(.+\)/],
+    // Its attempt kept, its owner lost: not restored.
+    ["mirror stripped","owner",/; the character's pending action could not be put back \(.+\)/]];
   for(const [name,field,outcome] of rows){
     const {p,obstacle}=await removedCrate(),pending=goneOp(),orphan=goneCopy("x.b","x.b",obstacle.id);
     await saveStore({"x.b":orphan,"operation:Actor.gone":pending});p.system.personalOperation={...pending};
     // The source Region returns during the adoption's record write, failing it late.
     const update=p.update.bind(p),set=game.settings.set;let calls=0,writes=0;
     p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}
-      if(field==="other id")changes["system.carriedObstacle"]={id:"other",name:"Other"};else if(field?.startsWith("system."))delete changes[field];return update(changes);};
-    game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2&&field&&!field.startsWith("system.")&&field!=="other id")delete value[field];return set(scope,key,value);};
+      if(field==="other id")changes["system.carriedObstacle"]={id:"other",name:"Other"};else if(field==="owner")delete changes["system.personalOperation"]?.value?.owner;else if(field?.startsWith("system."))delete changes[field];return update(changes);};
+    game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2&&field?.includes(".")&&!field.startsWith("system."))delete value[field];return set(scope,key,value);};
     try{const error=await command("adoptCarriedObstacle",p,{entryId:"x.b"}).then(()=>null,error=>error);
       assert.ok(error,name);assert.match(String(error),/^Error: The adoption stopped: its source Region is back; /,name);assert.match(String(error),outcome,name);
       if(field)assert.doesNotMatch(String(error),/undone/,name);}
