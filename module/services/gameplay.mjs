@@ -1864,6 +1864,9 @@ async function collideFixedObstacle(actor,payload,state,user) {
 }
 async function resolveFixedObstacle(actor,payload,state,user,watch) {
   requireGM(user);
+  // The encounter this command was validated against; the live setting must
+  // still match it when the collision starts writing.
+  const loaded=JSON.parse(JSON.stringify(state));
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
   const choices=fixedObstacleChoices(terrainRegionSources(scene,source));
   if(!choices.tagged)throw new Error(NO_FIXED_OBSTACLE);
@@ -1941,8 +1944,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     throw error;
   }
   const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
-  const conflict=`${obstacle.name}, the counter's position, or the vehicle's speed, armor or equipment changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
-  if(!sameParts(fingerprint(),baseline))throw new Error(conflict);
+  const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
+  if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(conflict);
   let expected=baseline,completed="none";
   // The collision's own vehicle writes go through a guarded view of the actor;
   // other code keeps the plain actor. Before each write nothing may have
@@ -1994,28 +1997,33 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return canonical([identity,terrain,shapes,elevation]);};
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
-  await saveEncounter(state);
-  // Effects start only once the applying record is durable, so a retry after
-  // a partial failure is refused rather than repeated.
+  // Each encounter save writes this command's state, is read back, and is
+  // made only while the live encounter is the one last written, so a change
+  // someone else made is never saved over.
   const key=contactKey(actor.uuid,reference);
   // The saved record's status: "applying", "applied", null when absent, or
   // undefined when the saved list cannot be read.
   const savedStatus=()=>{try{return readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===key)?.status??null;}catch{return undefined;}};
+  const liveEncounter=()=>{try{return canonical(game.settings.get(ID,"encounter")??null);}catch{return null;}};
+  const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied"}[savedStatus()]??"its record is missing or unreadable, so repeating the command would not be refused; do not repeat it");
+  // Withdraws the new record from the live encounter, keeping anything else in it.
+  const withdraw=async message=>{
+    const unwithdrawn=()=>`${message} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
+    try{const live=encounter();live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key);await saveEncounter(live);}
+    catch(error){error.message=`${error.message} ${unwithdrawn()}`;throw error;}
+    if(savedStatus()!==null)throw new Error(unwithdrawn());
+    throw new Error(message);
+  };
+  await saveEncounter(state);
+  // Effects start only once the applying record is durable, so a retry after
+  // a partial failure is refused rather than repeated.
   if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
-  // A change during that save is still before any effect: withdraw the new
-  // record so a corrected retry is not blocked. If the withdrawal cannot be
-  // saved, the record stays and the collision is reported as interrupted.
-  // The encounter itself changed by that save; it is the new expectation.
-  const admitted=fingerprint();
-  if(admitted)expected={...expected,encounter:admitted.encounter};
-  if(!sameParts(admitted,expected)) {
-    state.collisionContacts=readContacts(state.collisionContacts).filter(record=>record.key!==key);
-    const kept=`${conflict} The collision record could not be withdrawn, so it reads as interrupted and a retry is refused; the GM adjudicates with the damage tools.`;
-    try{await saveEncounter(state);}
-    catch(error){error.message=`${error.message} ${kept}`;throw error;}
-    if(savedStatus()!==null)throw new Error(kept);
-    throw new Error(conflict);
-  }
+  const written=canonical(state),admitted=fingerprint();
+  // Someone else's encounter change during that save, or any other change,
+  // is still before any effect: withdraw the record so a retry is not blocked.
+  if(!admitted||admitted.encounter!==written)await withdraw(conflict);
+  expected={...expected,encounter:written};
+  if(!sameParts(admitted,expected))await withdraw(conflict);
   try {
     await commit("the obstacle's remaining DP was saved",["region"],async()=>{
       await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user);
@@ -2032,16 +2040,16 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
+    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;
   }
-  const stale=`The collision was fully applied (final speed ${finalSpeed} mph), but its record still reads as interrupted; do not reapply any of its effects.`;
+  const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
   // Saving over an encounter someone else changed would discard their change.
-  if(!sameParts(fingerprint(),expected,PARTS.filter(part=>part!=="encounter")))throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale}`);
+  if(liveEncounter()!==expected.encounter)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
   try{await saveEncounter(state);}
-  catch(error){error.message=`${error.message} ${stale}`;throw error;}
-  if(savedStatus()!=="applied")throw new Error(stale);
+  catch(error){error.message=`${error.message} ${stale()}`;throw error;}
+  if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
     :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;
