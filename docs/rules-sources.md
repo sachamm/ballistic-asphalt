@@ -605,6 +605,20 @@ replacement remains recorded across failed installation attempts. Mixed grenade
 loads remain a separate, explicit TODO until their individual effects are ready.
 `tests/ammunition.test.mjs` and saved gameplay tests cover these relationships.
 
+The p. 57 magazine switch entry also says a weapon on automatic fires all of one
+magazine before moving to the next feed the player programmed before combat.
+During an encounter the selector therefore refuses to change the feed of a
+weapon on automatic; taking it off automatic (p. 31, a firing action) makes the
+selector available again. Programming the order stays a between-encounter
+action. The page does not say what happens when a firer selects an empty feed,
+or what a weapon without a selector does when its feed runs dry. The existing
+behaviour is kept and recorded as an interpretation: the shot comes from the
+first loaded feed in the programmed order, then in record order, and that feed
+becomes the selected one. No weapon draws more than one round from a magazine
+feed per firing (rocket pods are single-use with no extra magazines), so a burst
+split across two feeds cannot arise and is not modelled.
+`tests/ramplate-magazine.test.mjs` covers these cases.
+
 The campaign maintenance procedure uses Classic (2014), p. 41, in
 `module/rules/maintenance.mjs`: dedicated repair thresholds, tools, time,
 three-point armor work, one-point component work, one-time jury-rigging and
@@ -931,7 +945,9 @@ plastic material multipliers. A front facing carrying only metal armor uses
 metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
 uses the plastic material, as an explicit interpretation because the page does
 not address layered fronts. A decoy has no collision effect and uses no space.
-Like a real face it mounts only at the front, and front-armor depletion destroys
+Like a real face it mounts only at the front (construction and campaign
+retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
+none is enforced), and front-armor depletion destroys
 it through the same dependency as the real plate. Cargo spares neither operate
 nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
 and reversed trikes) is now enforced in construction for cycles as well as

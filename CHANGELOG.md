@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refuse a reinforced ram face mounted anywhere but the front, in construction
+  and in campaign retrofits, as the decoy already was. While an encounter runs,
+  a weapon on automatic keeps its programmed magazine order, and its feed can
+  be chosen by hand again once it is taken off automatic.
 - Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
   with 2 DP each. The +1 portable-workshop repair option now needs a working
   case on the serviced vehicle. With cases missing or destroyed, a 1d100 part

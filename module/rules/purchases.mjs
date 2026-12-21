@@ -289,6 +289,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(kind==="ramplate") {
     if(cycle)throw new Error("Cycles cannot carry a reinforced ram face.");
     if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
+    if((data.mount??"front")!=="front")throw new Error("A reinforced ram face mounts only at the front.");
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
