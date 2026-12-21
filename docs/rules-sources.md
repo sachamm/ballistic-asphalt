@@ -1973,7 +1973,7 @@ without retry protection.
 Turret and armor hits: before the damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
-confirms the write it becomes "written". Each save carries its own attempt
+confirms the armor and fire write it becomes "written". Any other status is malformed. Each save carries its own attempt
 id, so another client's record never reads back as this one's. It stores the
 plain inputs the hit reads (the struck and opposite faces, door, items, crew
 gear, turn) and every die rolled for it (door, layer selections,
@@ -1981,9 +1981,13 @@ location, interception dice). A record is valid only if it equals exactly the
 plan recomputed from those inputs and dice by the same pure function that made
 it (Classic pp. 41, 48–49): each face's armor, the far face, crew injuries,
 and the fire effect with its modifier, expiry and hit key; steps need a written
-record. Item damage is not recorded: it is written, as before, once the armor
-reads back, and the record is marked written only after it, so a failed item
-write leaves the hit held for the GM. The vehicle is read before any roll, and a change made while the
+record. Item damage keeps the turret-weapon rule it had before these records,
+now for every keyed hit: each damaged item's from/to values (DP, and rockets
+for a pod) follow from the written record. They are checked after the armor
+write, whose hooks may change an item, and read back after the item write. A
+retry writes only the fields still at their value before the hit, and any other
+value, or an item no longer installed, stops for the GM. A body hit's airfoil
+damage runs once, as a step. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
@@ -2023,7 +2027,7 @@ the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury is done only when the person
 and their worn armor read back its values, and runs only against the
-protection (gear, health and armor) the hit was computed with. A hit's crew injuries (or a queued
+protection the hit was computed with (gear, and health, body armor and worn armor DP each). A hit's crew injuries (or a queued
 pedestrian's injury) run as one step, started only if every recorded person
 still exists (else the hit stops for the GM): after a throw they rerun only if the
 vehicle and the people are unchanged; otherwise they are not repeated, and the
