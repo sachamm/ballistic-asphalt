@@ -3,7 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {HIT_MARKER_PATH,hitMarker,isCount,isText} from "./component-hits.mjs";
+import {markerUpdate,markerSaved,hitMarker,isCount,isText} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -66,7 +66,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0)for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner)) {
     const recorded=hitMarker(item,key,{amount:isCount,summary:isText,plastic:isCount,metal:isCount});
-    if(recorded&&recorded.plastic===item.system.guardArmor.value&&recorded.metal===item.system.guardMetal.value)return {amount:recorded.amount,summary:recorded.summary};
+    if(recorded&&recorded.plastic===item.system.guardArmor.value&&recorded.metal===item.system.guardMetal.value){await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};}
   }
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
@@ -74,9 +74,9 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`;
-  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0,...(key?{[HIT_MARKER_PATH]:{key,amount:result.remaining,summary,plastic:result.plastic,metal:result.metal}}:{})});
-  const saved=actor.items.get(guard.id)?.system;
-  if(key&&(saved?.guardArmor.value!==result.plastic||saved?.guardMetal.value!==result.metal))throw new Error(`${actor.name}: ${guard.name} damage not recorded (saved armor is ${saved?.guardArmor.value}/${saved?.guardMetal.value}, expected ${result.plastic}/${result.metal}); the hit stays pending for GM review.`);
+  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0,...(key?markerUpdate({key,amount:result.remaining,summary,plastic:result.plastic,metal:result.metal}):{})});
+  const saved=actor.items.get(guard.id);
+  if(key&&(saved?.system.guardArmor.value!==result.plastic||saved?.system.guardMetal.value!==result.metal||!markerSaved(saved,key)))throw new Error(`${actor.name}: ${guard.name} damage not recorded (saved armor is ${saved?.system.guardArmor.value}/${saved?.system.guardMetal.value}, expected ${result.plastic}/${result.metal}${markerSaved(saved,key)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
   await refreshHandlingEquipment(actor);
   return {amount:result.remaining,summary};
 }

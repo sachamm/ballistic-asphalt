@@ -10,7 +10,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {HIT_MARKER_PATH,hitMarker,isCount} from "./component-hits.mjs";
+import {markerUpdate,hitMarker,isCount} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -69,7 +69,7 @@ export async function damageSearchlight(actor,hit,key) {
   const result=searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
   if(result.absorbed) {
-    try {await light.update({"system.durability.value":result.value,...(key?{[HIT_MARKER_PATH]:{key,value:result.value}}:{})});}
+    try {await light.update({"system.durability.value":result.value,...(key?markerUpdate({key,value:result.value}):{})});}
     catch(error) {failure=error;}
     const persisted=actor.items.get(light.id)?.system.durability.value;
     if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);

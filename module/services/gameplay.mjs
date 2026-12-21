@@ -35,7 +35,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {HIT_MARKER_PATH,pendingHitKey,hitMarker,isCount,isText,isTireEvents,isItemValues} from "./component-hits.mjs";
+import {markerUpdate,markerSaved,pendingHitKey,hitMarker,isCount,isText,isTireEvents,isItemValues} from "./component-hits.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
@@ -643,9 +643,9 @@ async function damageVehicle(actor, hit, state, prepared, key) {
     update["system.turnState.fireEffects"] = effects;
   }
   const turretItems=itemUpdates.map(entry=>({id:entry._id,value:entry["system.durability.value"]}));
-  if(turretKey)update[HIT_MARKER_PATH]={key:turretKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,value:armor.plastic,metal:armor.metal,items:turretItems};
+  if(turretKey)Object.assign(update,markerUpdate({key:turretKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,value:armor.plastic,metal:armor.metal,items:turretItems}));
   await actor.update(update);
-  if(turretKey&&(actor.system.armor[side].value!==armor.plastic||actor.system.armor[side].metal!==armor.metal))throw new Error(`${actor.name}: ${side} armor damage not recorded (saved armor is ${actor.system.armor[side].value}/${actor.system.armor[side].metal}, expected ${armor.plastic}/${armor.metal}); the hit stays pending for GM review.`);
+  if(turretKey&&(actor.system.armor[side].value!==armor.plastic||actor.system.armor[side].metal!==armor.metal||!markerSaved(actor,turretKey)))throw new Error(`${actor.name}: ${side} armor damage not recorded (saved armor is ${actor.system.armor[side].value}/${actor.system.armor[side].metal}, expected ${armor.plastic}/${armor.metal}${markerSaved(actor,turretKey)?"":", progress marker not saved"}); the hit stays pending for GM review.`);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item",itemUpdates);
   if(turretKey)confirmItemDamage(actor,turretItems);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
@@ -660,7 +660,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
 
 function itemDamageUpdate(item,value) {
   const update={_id:item.id,"system.durability.value":value};
-  if(item.system.rocketPod)update["system.rockets"]=Math.max(0,item.system.rockets-2*(item.system.durability.value-value));
+  if(item.system.rocketPod)update["system.rockets"]=Math.max(0,item.system.rockets-2*Math.max(0,item.system.durability.value-value));
   return update;
 }
 function confirmItemDamage(actor,entries) {
@@ -677,6 +677,7 @@ async function resumeTurretHit(actor,hit,state,key) {
   if(!recorded||armor.value!==recorded.value||armor.metal!==recorded.metal)return null;
   const missing=recorded.items.filter(entry=>actor.items.get(entry.id)&&actor.items.get(entry.id).system.durability.value!==entry.value);
   if(missing.length){await actor.updateEmbeddedDocuments("Item",missing.map(entry=>itemDamageUpdate(actor.items.get(entry.id),entry.value)));confirmItemDamage(actor,missing);}
+  // No settleAerodynamics: turret hits strike the top, and only front and rear airfoils take hits.
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await refreshHandlingEquipment(actor);
   const hazard=damageHazard(hit.controlAmount??recorded.amount),driver=vehicleDriver(actor,state);
@@ -1226,7 +1227,7 @@ async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage
 async function updateTires(actor,tires,state,heading,progress) {
   const result=progress?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[],marker=progress?.key?{...progress,value:tires[progress.tire].value,events:result}:null;
-  if(!progress?.events)await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(marker?{[HIT_MARKER_PATH]:marker}:{})});
+  if(!progress?.events)await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(marker?markerUpdate(marker):{})});
   if(marker&&actor.system.tires[marker.tire]?.value!==marker.value)throw new Error(`${actor.name}: tire ${marker.tire+1} damage not recorded (saved DP is ${actor.system.tires[marker.tire]?.value}, expected ${marker.value}); the hit stays pending for GM review.`);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {

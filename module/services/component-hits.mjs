@@ -33,6 +33,13 @@ export function hitMarker(document,key,fields) {
   return raw;
 }
 
+// The update entry for a marker. It replaces the whole flag, so no field of an
+// earlier hit's marker lingers in it.
+export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
+// Whether this hit's marker saved. A write that leaves the values unchanged,
+// such as a turret hit on bare armor, is confirmed only by its marker.
+export const markerSaved=(document,key)=>document?.flags?.[ID]?.[FLAG]?.key===key;
+
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
 export const isItemValues=value=>Array.isArray(value)&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.value));

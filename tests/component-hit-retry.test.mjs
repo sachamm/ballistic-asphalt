@@ -179,3 +179,43 @@ test("a hand weapon's light hit uses the same marker, so a control failure does 
   assert.match(await command("next"),/damage was already recorded \(DP 2\)/);
   assert.equal(lamp.system.durability.value,2);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
 });
+
+test("a penetrating turret hit whose control check throws does not damage the turret weapon twice",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.equal(b.system.armor.top.value,0);assert.equal(weapon.system.durability.value,1);
+  assert.match(await command("next"),/3 damage to top was already recorded; armor absorbed 1; 2 penetrated/);
+  assert.equal(weapon.system.durability.value,1);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
+});
+
+test("a cancelled turret write on bare armor is caught by its missing marker and applied once on retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=0;queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.armor.top.value" in update){armed=false;return undefined;}return original(update);};
+  await assert.rejects(command("next"),/top armor damage not recorded \(saved armor is 0\/0, expected 0\/0, progress marker not saved\)/);
+  assert.equal(weapon.system.durability.value,3,"the turret weapon is not damaged before the armor write is confirmed");
+  await command("next");
+  assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,0);
+});
+
+test("an adjusted turret armor write is written afresh on retry",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.top.value" in update){armed=false;b.system.armor.top.value=19;}return result;};
+  await assert.rejects(command("next"),/top armor damage not recorded/);
+  await command("next");
+  assert.equal(b.system.armor.top.value,16);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
+});
+
+test("a destroyed tire's loss events are recorded with the hit and replayed on retry without changing HC again",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;queue(tireHit(b));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  const handlingClass=b.system.handlingClass,recorded=marker(b);
+  assert.equal(b.system.tires[0].value,0);assert.equal(b.system.tires[0].wheelLost,true);
+  assert.ok(recorded.events.hazards.length>0||recorded.events.forcedCrash,"the tire loss has a follow-up step");
+  const report=await command("next");
+  assert.match(report,/tire 1 damage was already recorded \(3 damage, DP 0\)/);
+  // The recorded wheel-loss hazard still runs on retry.
+  assert.match(report,/Target car, front-left: handling -6/);
+  assert.equal(b.system.handlingClass,handlingClass);assert.equal(saved.pending.length,0);
+});
