@@ -671,11 +671,15 @@ constant already applies it to jumps.
   restrictions remain. Retrying the landing resumes the unfinished steps with
   the saved rolls and never falls back to the unrecorded shortcut. The
   shortcut only runs when no flight record exists, and a sheet request names
-  the recorded flight (by its takeoff turn and phase), so a repeated request
-  after that flight has landed is refused. The rolls are saved with each
+  the recorded flight by its unique id (records saved before ids existed fall
+  back to the takeoff turn and phase), so a repeated request after that flight
+  has landed, or a request for an earlier flight, is refused. The rolls are saved with each
   tire's target DP, and the damage step sets tires to those targets (never
   raising them), so repeating it after an unmarked success damages nothing
-  twice. The hazard is marked as attempted before it is rolled: if it fails
+  twice. The hazard counts as saved only after the control check reaches its
+  write (an explicit marker), so a crash roll that throws first is never
+  taken as done, even when handling was already at the value the check
+  would set. The hazard is marked as attempted before it is rolled: if it fails
   without changing handling or crash state the mark is removed for a clean
   retry; otherwise it is never rolled again and a retry only ends the flight,
   with the GM told to review handling. The landing control check uses the
@@ -693,7 +697,20 @@ constant already applies it to jumps.
     tire that is still destroyed (after the damage step, a checked tire may
     have been destroyed by that damage)
   - each tire check's damage follows its die
+  - the steps are in order (tire damage, then the hazard; the hazard may
+    come first only when the landing deals no tire damage)
+  - each tire's DP when the landing was rolled and its target are saved,
+    and each target is exactly the rolled damage below that DP; no tire is
+    above its saved DP, a tire marked damaged is at or below its target, and
+    a tire not yet marked is either untouched or already at its target (damage
+    applied by an attempt whose mark was lost)
   - the hazard difficulty matches the recorded flight distance and slope
+- Another vehicle's flight record is read before a counter moves past it: a
+  valid record lets the counter pass over or under it, and an unreadable one
+  refuses the move and asks the GM to review it, instead of skipping the
+  contact check.
+- Water under a vehicle still in flight at the end of the turn does not slow
+  it; the water deceleration applies only to vehicles on the surface.
 - The takeoff write is confirmed by reading it back. A cancelled or rejected
   takeoff reports that the vehicle is not in flight.
 - A move in flight saves its progress, confirms it by read-back (flight

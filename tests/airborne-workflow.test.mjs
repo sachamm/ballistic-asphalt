@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,gun} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,gun,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const corners=["front-left","front-right","rear-left","rear-right"];
@@ -25,7 +25,7 @@ test("a recorded 40 mph jump flies two phases, blocks in-flight actions and land
   const {vehicleRecord,counter}=await car();
   const report=await command("jumpTakeoff",vehicleRecord,{angle:30});
   assert.match(report,/30 ft \(2"\) of flight, ending in turn 1, phase 2/);
-  assert.deepEqual(vehicleRecord.system.turnState.airborne,{kind:"jump",angle:30,speed:40,feet:30,inches:2,flownInches:0,takeoff:{turn:1,phase:1},expectedLanding:{turn:1,phase:2}});
+  assert.deepEqual(vehicleRecord.system.turnState.airborne,{kind:"jump",angle:30,speed:40,feet:30,inches:2,flownInches:0,takeoff:{turn:1,phase:1},expectedLanding:{turn:1,phase:2},id:"duel"});
 
   await assert.rejects(command("speed",vehicleRecord,{speed:30}),/cannot accelerate or decelerate/);
   await assert.rejects(command("move",vehicleRecord,{tokenUuid:counter.uuid,kind:"bend",distance:1,angle:15}),/cannot maneuver/);
@@ -315,7 +315,7 @@ test("a landing effect that throws is reported as possibly partly applied",async
 test("a saved landing that no longer covers every tire is refused without writes",async()=>{
   const vehicleRecord=await landedFlight();
   const airborne=vehicleRecord.system.turnState.airborne;
-  airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2].map(id=>({id,eligible:true,exemptReason:null,roll:5,damage:0})),applied:[]};
+  airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2].map(id=>({id,eligible:true,exemptReason:null,roll:5,damage:0})),from:[9,9,9],targets:[9,9,9],applied:[]};
   const before=structuredClone(vehicleRecord.system);scriptDice([]);
   await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/tires changed since the landing was rolled/);
   assert.deepEqual(vehicleRecord.system,before);
@@ -436,14 +436,14 @@ test("saved tire checks that do not match the vehicle's tires are refused withou
   // A damaging check on a solid tire.
   const solid=await landedFlight();
   solid.system.design.tire="solid";
-  solid.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,true,1),...[1,2,3].map(id=>check(id,false,null,"solid"))],applied:[]};
+  solid.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,true,1),...[1,2,3].map(id=>check(id,false,null,"solid"))],from:[9,9,9,9],targets:[8,9,9,9],applied:[]};
   let before=structuredClone(solid.system);scriptDice([]);
   await assert.rejects(command("jumpLanding",solid,sheetPayload),/saved tire checks do not match them/);
   assert.deepEqual(solid.system,before);
   // Every healthy pneumatic tire exempted as destroyed.
   resetGameplay();
   const exempt=await landedFlight();
-  exempt.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2,3].map(id=>check(id,false,null,"destroyed")),applied:[]};
+  exempt.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[0,1,2,3].map(id=>check(id,false,null,"destroyed")),from:[9,9,9,9],targets:[9,9,9,9],applied:[]};
   before=structuredClone(exempt.system);scriptDice([]);
   await assert.rejects(command("jumpLanding",exempt,sheetPayload),/saved tire checks do not match them/);
   assert.deepEqual(exempt.system,before);
@@ -453,7 +453,7 @@ test("a tire destroyed by the applied landing damage still resumes the saved lan
   const vehicleRecord=await landedFlight();
   // The saved landing already applied its damage, which destroyed tire 1.
   const check=(id,roll)=>({id,eligible:true,exemptReason:null,roll,damage:roll<=3?1:0});
-  vehicleRecord.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,1),check(1,4),check(2,4),check(3,4)],applied:["tires"]};
+  vehicleRecord.system.turnState.airborne.landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,1),check(1,4),check(2,4),check(3,4)],from:[1,9,9,9],targets:[0,9,9,9],applied:["tires"]};
   vehicleRecord.system.tires[0].value=0;
   scriptDice([]);
   assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/resuming the jump landing.*tire damage already applied/);
@@ -520,7 +520,7 @@ test("a flight progress write that drops the movement spent is put back and the 
 
 test("a repeated landing request for a flight that has landed is refused",async()=>{
   const vehicleRecord=await landedFlight();
-  const takeoff=vehicleRecord.system.turnState.airborne.takeoff,request={...sheetPayload,flight:`${takeoff.turn}:${takeoff.phase}`};
+  const request={...sheetPayload,flight:vehicleRecord.system.turnState.airborne.id};
   scriptDice([1,4,4,4]);
   await command("jumpLanding",vehicleRecord,request);
   const tires=vehicleRecord.system.tires.map(tire=>tire.value),handling=vehicleRecord.system.handling;scriptDice([]);
@@ -541,4 +541,93 @@ test("tire damage applied but not marked is not applied again on retry, even whe
   assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/resuming the jump landing.*tire damage already applied/);
   assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[0,9,9,9]);
   assert.equal(vehicleRecord.system.turnState.airborne,null);
+});
+
+test("each flight has its own id, and a landing request names the flight it is for",async()=>{
+  const {vehicleRecord}=await car();
+  let next=0;foundry.utils.randomID=()=>`flight${++next}`;
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const first=vehicleRecord.system.turnState.airborne.id;
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;
+  scriptDice([4,4,4,4]);
+  await command("jumpLanding",vehicleRecord,{...sheetPayload,flight:first});
+  // A second jump gets a new id; the old sheet's request is refused.
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const second=vehicleRecord.system.turnState.airborne.id;
+  assert.notEqual(second,first);
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;
+  const before=structuredClone(vehicleRecord.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{...sheetPayload,flight:first}),/already landed or been replaced/);
+  assert.deepEqual(vehicleRecord.system,before);
+  scriptDice([4,4,4,4]);
+  await command("jumpLanding",vehicleRecord,{...sheetPayload,flight:second});
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
+});
+
+test("saved landing tire damage must be on the vehicle before the landing resumes",async()=>{
+  const check=(id,roll)=>({id,eligible:true,exemptReason:null,roll,damage:roll<=3?1:0});
+  const landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[check(0,1),check(1,4),check(2,4),check(3,4)],from:[9,9,9,9],targets:[8,9,9,9]};
+  // Marked applied, but the tire still shows its starting DP.
+  const unapplied=await landedFlight();
+  unapplied.system.turnState.airborne.landing={...landing,applied:["tires"]};
+  let before=structuredClone(unapplied.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",unapplied,sheetPayload),/saved tire checks do not match them/);
+  assert.deepEqual(unapplied.system,before);
+  // A tire above its saved DP was repaired or replaced since the roll.
+  resetGameplay();
+  const repaired=await landedFlight();
+  repaired.system.turnState.airborne.landing={...landing,from:[8,9,9,9],targets:[7,9,9,9],applied:[]};
+  before=structuredClone(repaired.system);scriptDice([]);
+  await assert.rejects(command("jumpLanding",repaired,sheetPayload),/saved tire checks do not match them/);
+  assert.deepEqual(repaired.system,before);
+  // Damage applied on an earlier attempt whose mark was lost is accepted, not repeated.
+  resetGameplay();
+  const retried=await landedFlight();
+  retried.system.turnState.airborne.landing={...landing,applied:[]};retried.system.tires[0].value=8;
+  scriptDice([4]);
+  await command("jumpLanding",retried,sheetPayload);
+  assert.deepEqual(retried.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  assert.equal(retried.system.turnState.airborne,null);
+});
+
+test("a hazard that throws before its control write is not taken as saved",async()=>{
+  // Handling already at its floor: the hazard leaves it unchanged, so only
+  // the explicit write mark tells an interrupted check from a saved one.
+  const {vehicleRecord}=await car({speed:60,handling:-6});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;
+  // The control roll (1) fails, and the crash roll throws before any write.
+  let rolls=0;const queue=[4,4,4,4,1];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(rolls>=queue.length)throw new Error("Simulated crash-roll failure");this.total=queue[rolls++];this.dice=[{results:[{result:this.total,active:true}]}];return this;}};
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard failed before changing anything \(Simulated crash-roll failure\)\. Resolve the landing again/);
+  assert.equal(vehicleRecord.system.handling,-6);assert.equal(vehicleRecord.system.turnState.crash??null,null);
+  // The flight stays, with the hazard still to roll.
+  assert.deepEqual(vehicleRecord.system.turnState.airborne.landing.applied,[]);
+  // A retry rolls the hazard for the first time (no tire dice again).
+  scriptDice([4,4,4,4]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard D3: handling -6; 1d6 4, control target 5, lost/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
+});
+
+test("a vehicle in flight at the end of the turn takes no water deceleration from the water below",async()=>{
+  const {vehicleRecord}=await car({speed:40});
+  const region=new RegionDocument();region.name="Lake";region.documentName="Region";
+  Object.assign(region.source,{name:"Lake",shapes:[{type:"rectangle",x:0,y:0,width:5000,height:5000,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});
+  scene.regions.push(region);
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  // The GM waives movement through the turn's end; the vehicle is still in flight.
+  let report="";
+  for(let phase=1;phase<=5;phase++){await command("skipMovement",vehicleRecord);report=await command("next");}
+  assert.ok(vehicleRecord.system.turnState.airborne);
+  assert.doesNotMatch(report,/Lake/);
+  assert.equal(vehicleRecord.system.speed,40);
+});
+
+test("another vehicle's malformed flight record refuses the move until the GM reviews it",async()=>{
+  const {vehicleRecord,counter}=await car();
+  const other=driver("Other"),otherCar=vehicle("Glider",other);game.actors.push(other,otherCar);token(otherCar,2000,2000,0);
+  otherCar.system.turnState.airborne={kind:"jump",angle:30};
+  const before={x:counter.x,y:counter.y};
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/Glider's saved flight record is unsupported; the GM reviews it before any counter moves past it/);
+  assert.deepEqual({x:counter.x,y:counter.y},before);
 });

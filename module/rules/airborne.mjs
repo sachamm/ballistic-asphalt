@@ -65,6 +65,8 @@ export function readAirborne(value) {
     if(!(finite(value.inches,"Jump distance",{min:0})>0))throw new RangeError("Jump distance");
     finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
     phaseStamp(value.takeoff??{});
+    // A flight's unique id (optional for records saved before ids existed).
+    if(value.id!==undefined&&(typeof value.id!=="string"||!value.id))throw new TypeError("Flight id");
     if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
     // The distance must be the one this speed and ramp launch.
     const launch=jumpLaunch({speed:value.speed,angle:value.angle});
@@ -113,8 +115,10 @@ function readLanding(value,distanceFeet) {
   if(value.difficulty!==jumpLandingDifficulty({distanceFeet,slope:value.slope}).difficulty)throw new RangeError("Landing hazard");
   finite(value.totalTireDamage,"Landing tire damage",{min:0,integer:true});
   if(!Array.isArray(value.tireChecks)||!Array.isArray(value.applied))throw new TypeError("Landing record");
-  for(const step of value.applied)choice(step,LANDING_STEPS,"landing step");
-  if(new Set(value.applied).size!==value.applied.length)throw new TypeError("Landing record");
+  // Steps run in order: tire damage, then the hazard. The tire step is
+  // skipped (never marked) when the landing deals no tire damage.
+  const steps=JSON.stringify(value.applied);
+  if(!["[]",'["tires"]','["tires","hazard"]',...(value.totalTireDamage===0?['["hazard"]']:[])].includes(steps))throw new TypeError("Landing record");
   let damage=0;
   for(const check of value.tireChecks) {
     if(!check||typeof check!=="object")throw new TypeError("Landing record");
@@ -129,7 +133,10 @@ function readLanding(value,distanceFeet) {
   // One check per tire, numbered 0 to n-1 in order; the service matches n to
   // the vehicle before applying anything.
   if(value.tireChecks.some((check,index)=>check.id!==index))throw new TypeError("Landing record");
-  // Optional saved target DP per tire (one non-negative whole number each).
-  if(value.targets!==undefined&&(!Array.isArray(value.targets)||value.targets.length!==value.tireChecks.length||value.targets.some(target=>!Number.isInteger(target)||target<0)))throw new TypeError("Landing record");
+  // Each tire's DP when the landing was rolled (`from`) and the DP its damage
+  // leaves (`targets`): one non-negative whole number per tire, with each
+  // target exactly the rolled damage below its starting DP.
+  for(const list of [value.from,value.targets])if(!Array.isArray(list)||list.length!==value.tireChecks.length||list.some(entry=>!Number.isInteger(entry)||entry<0))throw new TypeError("Landing record");
+  if(value.tireChecks.some((check,index)=>value.targets[index]!==Math.max(0,value.from[index]-check.damage)||(check.eligible&&value.from[index]===0)))throw new TypeError("Landing record");
   return value;
 }

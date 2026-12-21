@@ -595,7 +595,7 @@ export function vehicleWaterNames(token) {
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
-  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name,...(other.actor.system.turnState?.airborne!=null?{airborne:true}:{})}))});
+  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name,...(flightOf(other.actor)?{airborne:true}:{})}))});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -680,6 +680,16 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 
 // `token` names the counter the control check is made for; without it the
 // actor's first active counter is used.
+// Another vehicle's flight, read for contact: only a valid flight record lets
+// a counter pass over or under others. A malformed record fails closed: the
+// move is refused until the GM reviews it.
+function flightOf(actor) {
+  const value=actor.system.turnState?.airborne;
+  if(value===undefined||value===null)return null;
+  try{return readAirborne(value);}
+  catch{throw new Error(`${actor.name}'s saved flight record is unsupported; the GM reviews it before any counter moves past it.`);}
+}
+
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,result=null,speed:controlSpeed=null}={}) {
   // `speed`: the speed the check is made at, when it is not the current one
   // (a jump landing uses the recorded takeoff speed).
@@ -727,6 +737,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
+  // The control check reaches its write: a landing confirms its hazard only after this.
+  if(result)result.writing=true;
   await actor.update(update);
   return summary;
 }
@@ -1153,7 +1165,8 @@ async function advancePhase(user,payload) {
     // takeoff speed until the GM resolves the landing.
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
     await actor.update(update);
-    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
+    // A vehicle in flight is not in the water below it (and keeps its speed).
+    if(actor.system.turnState?.airborne==null)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
@@ -1642,7 +1655,7 @@ async function continueSpecial(actor,payload,state,user) {
   const distance=Math.min(remaining,1,operation.kind==="tStop"?actor.system.speed/20:1);
   const preview=specialPreview(geometry.pose,{...operation,length:geometry.length,width:geometry.width,continuing:true,distance});
   const path=sweptPoses(geometry.pose,preview);
-  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.system.turnState?.airborne==null) {
+  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
@@ -1686,7 +1699,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="spin"||(crash.kind==="roll"&&!crash.started))result.rotation=(geometry.pose.rotation+90*crash.direction+360)%360;
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
   const path=skidCorner?[...sweptPoses(geometry.pose,skidCorner),...sweptPoses(skidCorner,result).slice(1)]:sweptPoses(geometry.pose,result);
-  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.system.turnState?.airborne==null) {
+  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
   }

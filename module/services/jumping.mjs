@@ -35,7 +35,8 @@ const tireEntries=actor=>{
 // and waits until the full jump distance has been moved. Without one, the
 // takeoff speed is the vehicle's current speed: an airborne vehicle cannot
 // accelerate or decelerate, so it lands at the speed it launched.
-export const flightKey=record=>record?.takeoff?`${record.takeoff.turn}:${record.takeoff.phase}`:null;
+// A flight's unique id; records saved before ids existed fall back to the takeoff phase.
+export const flightKey=record=>record?.id??(record?.takeoff?`${record.takeoff.turn}:${record.takeoff.phase}`:null);
 export function planJumpLanding(actor,payload) {
   const airborne=readAirborne(actor.system.turnState?.airborne);
   // A request made for a recorded flight names it, so a repeated request
@@ -76,12 +77,17 @@ function landingMatchesTires(landing,tires) {
   if(landing.tireChecks.length!==tires.length)return false;
   const applied=landing.applied.includes("tires");
   return landing.tireChecks.every((check,index)=>{
-    const tire=tires[index],destroyed=tire.wheelLost||tire.missing||tire.value===0;
+    const tire=tires[index],destroyed=tire.wheelLost||tire.missing||tire.value===0,from=landing.from[index],target=landing.targets[index];
     if(tire.solid)return !check.eligible&&check.exemptReason==="solid";
+    // Nothing repairs a tire in flight: it is at or below its saved DP.
+    if(tire.value>from)return false;
     if(!check.eligible)return check.exemptReason==="destroyed"&&destroyed;
-    // An eligible check: before the damage step the tire must still be
-    // eligible; afterwards its own damage may have destroyed it.
-    return applied||!destroyed||landing.targets?.[index]===0;
+    // An eligible check: once the damage step is marked applied, the tire
+    // must show it; before that it is either untouched or already at its
+    // target (applied, but the mark was not saved). Its own damage may have
+    // destroyed it.
+    if(applied)return tire.value<=target;
+    return tire.value<=target||(tire.value===from&&!destroyed);
   });
 }
 
@@ -99,7 +105,7 @@ async function landingEffect(run,{saved,failed,unsaved}) {
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
 export async function recordJumpTakeoff(actor,payload,local,state) {
-  const record=planJumpTakeoff(actor,payload,local,state);
+  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID()};
   await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameJSON(saved,record),"The takeoff was not saved; the vehicle is not in flight. Try again.");
   const landing=record.expectedLanding;
   return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
@@ -163,7 +169,7 @@ export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,a
     const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
     // Each tire's target DP is saved with the rolls, so the damage step can be
     // repeated safely after an interruption.
-    landing={slope:plan.slope,difficulty:result.difficulty,totalTireDamage:result.totalTireDamage,tireChecks:result.tireChecks.map(({id,eligible,exemptReason,roll,damage})=>({id,eligible,exemptReason,roll,damage})),targets:plan.tires.map((tire,index)=>Math.max(0,tire.value-result.tireChecks[index].damage)),applied:[]};
+    landing={slope:plan.slope,difficulty:result.difficulty,totalTireDamage:result.totalTireDamage,tireChecks:result.tireChecks.map(({id,eligible,exemptReason,roll,damage})=>({id,eligible,exemptReason,roll,damage})),from:plan.tires.map(tire=>tire.value),targets:plan.tires.map((tire,index)=>Math.max(0,tire.value-result.tireChecks[index].damage)),applied:[]};
     if(plan.airborne) {
       const saved=landing;
       await writeFlight(actor,{"system.turnState.airborne.landing":saved},record=>sameJSON(record?.landing,saved),"The landing rolls were not saved; no landing effect was applied. Try again.");
@@ -181,7 +187,7 @@ export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,a
   else if(landing.totalTireDamage) {
     // Each damaged tire is set to its saved target DP (never raised), so
     // applying the step again after an interruption cannot damage it twice.
-    const goals=landing.tireChecks.map((check,index)=>check.damage?landing.targets?.[index]??Math.max(0,actor.system.tires[index].value-check.damage):null);
+    const goals=landing.tireChecks.map((check,index)=>check.damage?landing.targets[index]:null);
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     goals.forEach((goal,index)=>{if(goal!==null)tires[index].value=Math.min(tires[index].value,goal);});
     // Tire-loss consequences can lower a tire further, never raise it.
@@ -207,7 +213,9 @@ export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,a
     const unchanged=()=>actor.system.handling===before.handling&&JSON.stringify(actor.system.turnState?.crash??null)===before.crash;
     if(recorded)await writeFlight(actor,{"system.turnState.airborne.landing.applied":[...applied,"hazard"]},record=>record?.landing?.applied?.includes("hazard"),"The landing hazard could not be marked as attempted; it was not rolled. Try again.");
     const control={};
-    const hazardSaved=()=>control.handling!==undefined&&actor.system.handling===control.handling&&(!control.crash||(actor.system.turnState?.crash?.kind===control.crash.kind&&actor.system.turnState.crash.total===control.crash.total));
+    // Accepted only once the control check reached its write (it marks
+    // `writing`): a crash roll that throws earlier is never taken as done.
+    const hazardSaved=()=>control.writing===true&&control.handling!==undefined&&actor.system.handling===control.handling&&(!control.crash||(actor.system.turnState?.crash?.kind===control.crash.kind&&actor.system.turnState.crash.total===control.crash.total));
     let hazard,error=null;
     try{hazard=await applyControl(actor,landing.difficulty,2,state,heading,{result:control,speed:plan.speed});}catch(caught){error=caught;}
     if(!hazardSaved()) {
