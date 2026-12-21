@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,weaponUseRefusal,WEAPON_ACTIONS,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,weaponUseRefusal,WEAPON_ACTIONS,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
 import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
@@ -854,6 +854,7 @@ test("only Region configuration the carried copy keeps may be picked up",async()
   await refuse({_shapeConstraints:{}},/shape constraints/);
   await refuse({somethingNew:1},/Region settings \("somethingNew"\) that carrying can't keep/);
   await refuse({visibility:7},/"visibility" setting can't be kept/);
+  await refuse({flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",customProperty:42}}}},/its terrain settings can't be kept/);
   // Inert native values are fine and are what a recreated Region has.
   // Restriction settings, enabled or not, are carried whole and recreated.
   Object.assign(obstacle.source,{attachment:{token:null},restriction:{enabled:true,type:"move",priority:7},_shapeConstraints:null,behaviors:[],sort:3,_stats:{}});
@@ -899,14 +900,16 @@ test("put-down checks the persisted Region, reconciliation clears a mirrored car
   // runs, the phase still advances and the operation is tried again later.
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   await command("pickUpObstacle",copy,{regionId:scene.regions[0].id});
+  // Only the first removal fails: the same phase must not run it anyway.
   let failing=true;
-  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&failing)throw new Error("disconnected");return set(...args);};
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&failing){failing=false;throw new Error("disconnected");}return set(...args);};
   await phases(4);
   const report=await command("next");
   assert.match(report,/pick-up waits; disconnected, so it is tried again when next checked/);
+  assert.doesNotMatch(report,/picked up/);
   assert.equal(saved.phase,1);assert.equal(saved.turn,2);
   assert.equal(carryingObstacle(copy.system),false);assert.equal(scene.regions.length,1);
-  failing=false;
+  game.settings.set=set;
   assert.match(await command("next"),/picked up Crate/);
   assert.equal(obstacleOperation(copy),null);assert.equal(carryingObstacle(copy.system),true);
   assert.equal(Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles")).length,1);
@@ -973,4 +976,32 @@ test("placed shapes are compared field by field, and recovery accepts only the s
 
 test("token prompts name the kind of record",()=>{
   assert.equal(NO_OBSTACLE_TOKEN,"Select this character's owned scene token first.");
+});
+
+test("a put-down keeps the copy when the placed Region loses configuration",async()=>{
+  const {p}=walker(),obstacle=crate();
+  obstacle.source.restriction={enabled:true,type:"move",priority:7};
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records)=>{const made=await create(type,records);made[0].source.restriction={enabled:false};return made;};
+  await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);
+  scene.createEmbeddedDocuments=create;
+  assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p),"the stored copy is kept");
+  // Field order and inert defaults don't count as a change.
+  assert.equal(sameSettings({priority:7,type:"move",enabled:true,extra:null},{enabled:true,type:"move",priority:7}),true);
+  assert.equal(sameSettings({enabled:false},{enabled:true,type:"move",priority:7}),false);
+});
+
+test("a pending put-down only places the obstacle it named",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");
+  assert.match(await command("putDownObstacle",p),/putting the obstacle down/);
+  // The carried record is swapped for another obstacle before the deadline.
+  const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),old=carriedEntry(p);
+  delete store[old.id];store["other"]={...old,id:"other",name:"Barrel"};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",store);p.system.carriedObstacle={id:"other",name:"Barrel"};
+  await phases(4);
+  assert.match(await command("next"),/put-down cancelled; the character now carries a different obstacle/);
+  assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p).id,"other");
 });

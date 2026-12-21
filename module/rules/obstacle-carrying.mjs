@@ -133,6 +133,27 @@ export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
   });
 }
 
+// Whether `have` holds the settings in `want`: plain values equal, objects
+// and arrays compared member by member, whatever their order, and members
+// only one side has only at an inert value (null, false, 0, "" or empty).
+const inertValue=value=>value==null||value===false||value===0||value===""||(Array.isArray(value)&&!value.length);
+export function sameSettings(have,want) {
+  if(want===null||typeof want!=="object")return have===want||(have===undefined&&inertValue(want))||(want===undefined&&inertValue(have));
+  if(have==null&&inertValue(want))return true;
+  if(!have||typeof have!=="object"||Array.isArray(have)!==Array.isArray(want))return false;
+  if(Array.isArray(want))return have.length===want.length&&want.every((item,index)=>sameSettings(have[index],item));
+  return Object.entries(want).every(([key,value])=>sameSettings(have[key],value))&&Object.keys(have).every(key=>key in want||inertValue(have[key]));
+}
+// Whether a placed Region keeps the carried copy's configuration: display
+// and restriction settings and the terrain flag, plus elevation and levels
+// when `placed` is the exact placement asked for (recovery checks a Region
+// that may have been placed from another floor).
+export function placedConfigMatches(persisted,expected,{placed=true}={}) {
+  const keys=["name","color","visibility","highlightMode","displayMeasurements","locked","restriction",...(placed?["elevation","levels"]:[])];
+  return keys.every(key=>expected[key]===undefined||sameSettings(persisted?.[key],expected[key]))
+    &&sameSettings(persisted?.flags?.["ballistic-asphalt"]?.terrain,expected.flags?.["ballistic-asphalt"]?.terrain);
+}
+
 // The placed shape's outline in tabletop inches, for the reach check.
 export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({x:point.x/scale,y:point.y/scale}));
 
@@ -197,6 +218,8 @@ export function carriedRegionLoss(source) {
   try{kept=obstacleRegionData(source);}catch{return null;}
   for(const key of ["name","color","visibility","highlightMode","displayMeasurements","locked"])
     if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
+  // Terrain data the copy normalises must lose nothing but inert values.
+  if(!sameSettings(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
   // Movement restriction settings are copied whole, or the pick-up is refused.
   if(source.restriction!=null&&JSON.stringify(source.restriction)!==JSON.stringify(kept.restriction))return "its movement restriction settings can't be kept";
   return null;

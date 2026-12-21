@@ -995,7 +995,7 @@ async function startEncounter(user) {
   const reflexReports=[];
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
   for(const person of withOperations([...game.actors,...actors])){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
-  await finishRecordedObstacleOperations(state,{reset:true,tokenPose});
+  await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withOperations([...game.actors,...actors])});
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -1120,7 +1120,7 @@ async function advancePhase(user,payload) {
     const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
-  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose}));
+  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withOperations([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
     if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}

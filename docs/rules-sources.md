@@ -3013,7 +3013,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   actor can't supply Region data. Admission is a positive allowlist: every key
   of the Region must either be kept unchanged by the carried copy, or sit at
   its inert value (no behaviors, no token attachment, no shape constraints). Anything else, such as another
-  module's flags or a setting the copy can't keep, refuses the pick-up rather
+  module's flags, terrain data beyond the supported fields, or a setting the
+  copy can't keep, refuses the pick-up rather
   than being stripped, so nothing is lost.
 - The stored copy, not the actor's record, decides what a character carries:
   clearing the actor's record doesn't allow a second pick-up. The GM can also
@@ -3054,15 +3055,20 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   clears the carrier's record. Each write is read back, and a write that
   throws after it saved counts as saved. The created Region must carry the
   transfer marker and the expected shape, compared field by field (to a
-  pixel, ignoring field order and inert native defaults); otherwise it is
-  removed and the copy kept. If the copy can't be consumed, the
+  pixel, ignoring field order and inert native defaults), and keep the copy's
+  display, restriction, elevation, level and terrain settings; otherwise it
+  is removed and the copy kept. Recovery of an earlier placement checks the
+  same settings except elevation and level. If the copy can't be consumed, the
   placed Region is removed again. If only the carrier's record fails to clear,
   the put-down stands and the next put-down finishes clearing it.
 - A pending operation's GM record is removed before it runs, so it runs at
   most once: if that removal fails nothing happens, the phase still advances
   and it is tried again next phase; once removed, a cancellation or a failed
   cleanup can't leave it to run later. Cleanup failures are reported, never
-  thrown.
+  thrown. Each character's operation is handled once a phase, in one pass
+  over the GM's records and the characters' mirrors. A put-down operation
+  names the carried record it was given for, and is cancelled if the
+  character carries a different one by then.
 - Pixel sizes are converted between scenes with different pixels-per-inch
   scales, so the obstacle keeps its tabletop size.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
