@@ -19,7 +19,7 @@ export const CARRYING_WEAPON_REFUSAL="Put the carried obstacle down before using
 // dispatcher refuses all of them, before anything else, for a person holding
 // an obstacle; tests/obstacle-carrying.test.mjs requires every dispatcher
 // action to be classified so a new attack command can't skip the guard.
-export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","fireGrenadeLauncher","fireTripod","meleeAttack","personalAttack","setGrenadeTimer","throwGrenade"]);
+export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","fireGrenadeLauncher","firePersonalGrenadeLauncher","fireTripod","meleeAttack","personalAttack","setGrenadeTimer","throwGrenade"]);
 // The one carrying check for weapon use, or null.
 export const weaponUseRefusal=system=>carryingObstacle(system)?CARRYING_WEAPON_REFUSAL:null;
 export const NO_CARRIED_RECORD="The GM's record of this carried obstacle is missing, so the GM must restore the obstacle and clear the carrier.";

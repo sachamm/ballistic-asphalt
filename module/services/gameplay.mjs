@@ -64,6 +64,7 @@ import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {weaponUseRefusal,WEAPON_ACTIONS} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
@@ -253,7 +254,15 @@ export function registerGameplay() {
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
-  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
+  // Open character sheets show obstacle choices and carried state; refresh
+  // them when the store or any Region changes, so a finished or rolled-back
+  // transfer never leaves stale controls.
+  const refreshCharacterSheets=()=>{
+    const people=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)].filter(actor=>actor.type==="driver"));
+    for(const person of people)for(const app of Object.values(person.apps))if(app.rendered)app.render({force:true});
+  };
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:refreshCharacterSheets});
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,refreshCharacterSheets);
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
@@ -1134,6 +1143,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
+  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);

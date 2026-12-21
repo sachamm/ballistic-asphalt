@@ -54,7 +54,7 @@ async function writeCarried(id,entry) {
 export function carriedStatus(actor,{gm=false}={}) {
   const entry=carriedEntry(actor,{gm});
   // A pick-up interrupted before its Region was removed: offer to finish it.
-  const source=entry?.carrier===actor.uuid?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
+  const source=entry?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
   if(source)return {entry,resume:{id:source.id,name:source.name||entry.name}};
   // The GM can always clear a record with no stored copy behind it.
   return {entry,placed:!entry&&Boolean(actor.system.carriedObstacle?.id)&&(gm||placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0)};
@@ -77,11 +77,11 @@ const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its car
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
-function transferRefusal(scene,region,actor) {
+function transferRefusal(scene,region,actor,resumeId="") {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
   if(placedFrom&&carriedStore()[placedFrom])return UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
-  if(pending&&pending.carrier!==actor?.uuid)return OTHER_PICK_UP;
+  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId)return OTHER_PICK_UP;
   const loss=carriedRegionLoss(source);
   return loss?`This obstacle can't be carried: ${loss}.`:null;
 }
@@ -93,7 +93,7 @@ export function pickUpChoices(token,tokenPose) {
   });
 }
 
-function reachableRegion(token,regionId,tokenPose,actor) {
+function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   const region=token.parent.regions?.get(regionId);
   if(!region)throw new Error("Choose an obstacle Region on this character's scene.");
   const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
@@ -102,7 +102,7 @@ function reachableRegion(token,regionId,tokenPose,actor) {
   // Refuse a shape that could not be put down again before anything changes:
   // it must sanitise and, placed on the carrier's square, be in reach.
   const shape=tokenPose(token);
-  const transfer=transferRefusal(token.parent,region,actor);
+  const transfer=transferRefusal(token.parent,region,actor,resumeId);
   if(transfer)throw new Error(transfer);
   try{
     const data=obstacleRegionData(source);
@@ -115,10 +115,10 @@ function reachableRegion(token,regionId,tokenPose,actor) {
 const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObstacle??{})===JSON.stringify(record);
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
-async function completePickUp(actor,token,region,tokenPose) {
+async function completePickUp(actor,token,region,tokenPose,resumeEntry=null) {
   // A retry after an interrupted pick-up finishes that pick-up, refreshing the
   // stored copy from the Region as it is now.
-  const held=carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
+  const held=resumeEntry??carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
   if(held&&!resume)throw new Error("This character is already carrying an obstacle.");
   const snapshot=JSON.stringify(region.toObject(true));
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
@@ -229,19 +229,22 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // The GM may set down an obstacle held by a carrier who can no longer act.
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
+  // A retry of an interrupted pick-up: by its carrier, or by the GM for an
+  // orphaned copy, whose carrier is then rebound to this character.
+  const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:null;
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
     if(actor.system.onFoot===false)throw new Error("Place this character's counter on foot before setting the obstacle down.");
   } else {
     // A retry of an interrupted pick-up isn't refused as already carrying.
-    const resuming=kind==="pickUp"&&entry?.carrier===actor.uuid&&entry.from?.region===payload.regionId&&Boolean(sceneById(entry.from.scene)?.regions?.get(payload.regionId));
+    const resuming=Boolean(resumable);
     const refusal=obstacleHandlingRefusal({system:resuming?{...actor.system,carriedObstacle:{}}:system,state,participant:state.active&&state.participants.includes(actor.uuid),action:kind});
     if(refusal)throw new Error(refusal);
     if(state.active)await assertMovementComplete(state);
   }
   const token=await tokenFor(actor,payload.tokenUuid,user);
-  const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor):null;
+  const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
     // A put-down whose last write failed left only the mirrored id: finish it.
     if(placedRegions(actor.system.carriedObstacle?.id,game.scenes?.contents??[token.parent]).length)return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
@@ -251,8 +254,8 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   }
   // Recovering an orphaned copy (a GM correction) and finishing an
   // interrupted pick-up complete at once.
-  const resumed=kind==="pickUp"&&entry?.carrier===actor.uuid&&entry.from?.scene===token.parent.id&&entry.from?.region===region.id;
-  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose):completePutDown(actor,token,tokenPose,entry);
+  const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
+  if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed):completePutDown(actor,token,tokenPose,entry);
   const operation={kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",at:phaseStamp(state)+OBSTACLE_HANDLING_PHASES};
   await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;

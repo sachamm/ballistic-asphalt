@@ -2702,6 +2702,86 @@ payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenad
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.
 
+## Hand-held grenade launcher
+
+The Classic (2014) p. 47 hand-weapon table supplies the personal launcher row:
+2 GE, to hit 7, $300 and five shots, with damage and per-shot cost set by grenade
+type and a pointer to the grenade rules on pp. 34-36. Those pages say launched
+grenades activate when fired, take one second (five phases) to land and make
+their to-hit roll on landing; p. 34 caps other hand weapons at 20 inches and
+applies the ordinary vehicular-weapon modifiers with Handgunner skill.
+
+`grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
+$300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
+payload list, per-type costs and `:impact` surcharge, and keeps one ordered
+five-round load whose count must match the saved rounds. Setup loading may
+replace or append; a setup replacement can also unload the launcher or repair a
+mismatched record. A purchase always appends and debits campaign funds for the
+added rounds only. Loading happens between encounters. The p. 47 row gives no
+spare magazine and Classic gives no field-reload time for this weapon, so neither
+is offered, and the clip, refill and ordinary firearm actions reject it.
+
+`module/services/personal-grenade-launcher.mjs` fires the next round from an
+on-foot participant. It uses the throw's on-foot guards and carry limit, the
+shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
+four inches), Handgunner skill with the wound penalty, and the throw's vision and
+cloud penalties. The record goes into the existing grenade lifecycle with
+the effective landing roll from the item (7 for the preset). Following the vehicle launcher, the timer delay is chosen when
+the grenade is fired, and impact-fused rounds detonate on landing. There is no
+adjacent placement. A document write counts only when Foundry returns the document
+and a re-read shows the saved fields, so a hook-cancelled update is treated as a
+failure. A shot is committed when its grenade ID is found in the re-read encounter,
+even if the save call itself reported an error; if the encounter cannot be re-read,
+nothing is refunded and the error says so. After a failed write, only writes this
+command attempted are rolled back, and only while the document still holds what it
+wrote. A document changed elsewhere in between is reported, not overwritten, and a
+write is refused when its document no longer matches the state the command planned
+against. The token is resolved once and every firing check, and the pose, is taken again
+after it, just before the snapshots. A hook-cancelled write (which persists nothing) is
+never rolled back, and a document found at the written state after its write rejected
+is reported and left as found rather than reverted, since another editor could have
+saved the same values (a purchase then keeps its payment). A purchase is refused, and
+refunded, if an encounter started or the launcher became unusable while it was paid,
+and any load is undone if an encounter started while the launcher write was pending.
+Only a ledger entry this attempt created stands in for a lost payment response. A shot
+is recorded only while both the launcher and the firing action still show it, and
+while every firing check (on foot, controls, carrying limit, an available launcher
+with a valid record) still passes. Each tracked document is also fingerprinted apart from the
+fields the command writes, so any other edit to the launcher or character (range,
+to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
+campaign log are left to the funds service) while a command runs is a conflict, and the
+token must still be the character's, in the scene, where the shot was planned from. The
+landing roll is planned again from the latest encounter, scene and equipment, and a
+changed plan (smoke, lighting, vision gear) refuses the shot. Rounds are sold only
+for a launcher whose firing limits are valid. Encounter
+and campaign-log persistence are shared with the other grenade and funds services,
+whose writes are serialized by the primary GM's command queue. A queued command still carries its requested phase, which
+is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
+by re-reading the document or ledger. A setup
+load never writes campaign data. The original error is always kept.
+
+A purchase pays first through the keyed funds ledger (#141): one entry under the
+command's transaction id, with the planned load in the campaign log of the same
+update, so resolving the same command again is refused rather than charged. The
+launcher write follows, and is refused if the load changed while the payment was
+recorded (rounds, count or capacity). If the payment call fails after its ledger
+entry persisted, the entry is found by transaction id and the load continues as
+paid, so it is charged once. If the launcher write fails and the launcher is confirmed at its earlier
+load, a compensating credit keyed to the payment (`<id>-refund`) refunds it. If the
+launcher may already hold the rounds, the payment is kept and the error names it.
+Launcher commands run one at a time and plan against fresh state, a write
+that would change nothing is skipped, and a shot appends its grenade to the
+encounter as re-read just before saving, within the same phase. The sheet shows
+the rule-computed landing roll and maximum range, and offers Fire only for a
+launcher with a valid, nonempty load; the timer input is checked only when the next
+round is timer-fused.
+
+Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
+hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
+to transfer), status payloads (#19), and live Foundry verification.
+`tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
+sheet input grouping and failed-write recovery.
+
 ## Mine pedestrian bursts and multi-person area sweeps
 
 Classic (2014), pp. 28 and 32, governs mine pedestrian bursts and area-effect
@@ -2822,7 +2902,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   Region was removed is finished by picking that Region up again (the sheet
   offers it), at once even in an encounter, with the stored copy and its
   scale and elevation refreshed. Nobody else can pick that Region up
-  meanwhile.
+  meanwhile, except the GM finishing it for a recreated unlinked carrier,
+  which rebinds the stored copy to the new counter.
 - The movement and weapon limits read the carrier's own record, like the
   other owner-editable personal fields (pace, pending operations). The service
   keeps scene Regions safe from those edits, but doesn't police an owner who
@@ -2853,7 +2934,7 @@ Interpretations for confirmation:
 - "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
   all melee, including unarmed strikes, because both hands hold the obstacle.
   Aboard a vehicle, it also refuses firing vehicle weapons (single, linked,
-  area sweeps and grenade launcher), aiming and switching automatic fire on.
+  area sweeps and grenade launcher), personal grenade launchers, aiming and switching automatic fire on.
   One shared guard in the command dispatcher applies this to every command in
   `WEAPON_ACTIONS`, before any other check. A test requires every dispatcher
   action to be classified, so a new attack command can't skip the guard.
