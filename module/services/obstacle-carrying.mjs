@@ -382,6 +382,14 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     throw error;
   }
   const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guard);}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
+  // A source Region restored meanwhile ends the put-down: the destination is
+  // dropped, once no placed copy of this put-down is left.
+  const unplace=async error=>{
+    try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry});}
+    catch(rollback){error.message+=`; the GM's stored copy still records the put-down (${rollback.message.replace(/\.$/,"")}), so the GM must check it`;}
+    throw error;
+  };
+  if(sourceBack(entry,scene))return unplace(new Error(SOURCE_BACK));
   let failure,created;
   // Creation gets its own copy: a hook editing the request in place can't
   // change what the result is checked against.
@@ -411,6 +419,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     if(!expected||!shapesEquivalent(expected.shapes,placing.data.shapes)||JSON.stringify(expected.elevation??null)!==JSON.stringify(placing.data.elevation??null)||JSON.stringify(expected.levels??null)!==JSON.stringify(placing.data.levels??null))return "The character moved during the put-down";
   });
   if(moved)return undo(moved,[id]);
+  if(sourceBack(entry,scene)){const back=new Error(SOURCE_BACK);await undo(back,[id]).catch(error=>{if(error!==back)throw error;});return unplace(back);}
   try{await consume();}
   catch(error){
     if(error instanceof TransferStopped)throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
@@ -529,7 +538,12 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     let note="";
     const wrote=JSON.stringify(rawStore()[key]??null)===JSON.stringify(uncommitted)?uncommitted:sent;
     try{await rollBack("obstacle command",{[key]:wrote},{[key]:checkedOperation},error);}
-    catch(rollback){if(!(rollback instanceof TransferStopped))note="; its GM record could not be removed and may still run, so cancel it as the GM";}
+    catch(rollback){
+      // A record of this attempt (however a hook changed it) is still ended.
+      const seen=rawStore()[key]??null;
+      if(rollback instanceof TransferStopped&&seen?.attempt===operation.attempt)try{await rollBack("obstacle command",{[key]:seen},{[key]:checkedOperation});rollback=null;}catch(again){rollback=again;}
+      if(rollback&&(seen?.attempt===operation.attempt||!(rollback instanceof TransferStopped)))note=`; its GM record could not be removed (${rollback.message.replace(/\.$/,"")}) and may still run, so cancel it as the GM`;
+    }
     const restoreMirror=mirrored(actor),restorePace=Boolean(previous.pace)&&previous.pace!=="stationary"&&stationary(actor);
     // Put back only what this command wrote, while it is still there.
     const unchanged=guardOf("obstacle command",()=>(!restoreMirror||mirrored(actor))&&(!restorePace||stationary(actor))?null:"the character's record changed during the obstacle command");
