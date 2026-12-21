@@ -216,7 +216,7 @@ test("a retry after the GM views another scene finds the Region on the counter's
   assert.equal(saved.damageBaseline[b.uuid].sceneId,"scene","the record names the counter's scene");
 });
 
-test("an unreadable Region makes the stale-counter check say it is inconclusive",async()=>{
+test("an unreadable Region makes the check for earlier counters say it is inconclusive, once",async()=>{
   const {b,fire}=await duel();
   await fire("4d6");
   const restore=failPhaseSave();
@@ -225,8 +225,32 @@ test("an unreadable Region makes the stale-counter check say it is inconclusive"
   const [region]=produced();region.toObject=()=>{throw new Error("bad Region");};
   await b.update({"system.armor.front.value":11});
   const report=await command("next");
-  assert.match(report,/B's damage this phase \(9\) produces no counter, but the scenes' Regions could not all be checked for one placed by an earlier attempt at this phase end \(bad Region\); remove any such Region by hand/);
-  assert.doesNotMatch(report,/A's damage/,"an undamaged vehicle is not checked");
+  assert.match(report,/Some Regions could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(bad Region\); check the scenes for any that no longer apply/);
+  assert.equal(report.match(/could not be read/g).length,1);
+  assert.doesNotMatch(report,/no longer produces/);
+});
+
+test("a retry after all the damage was restored still reports the Region already placed",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const restore=failPhaseSave();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  await b.update({"system.armor.front.value":20});
+  assert.match(await command("next"),/B's damage this phase \(0\) no longer produces a counter, but debris was already placed in front of it for this phase; remove it by hand/);
+});
+
+test("a read-back whose shape or floor changed is not confirmed",async()=>{
+  for(const change of [data=>{data.shapes[0].points[0]+=10;},data=>{data.elevation.bottom=5;}]) {
+    resetGameplay();
+    const {fire}=await duel();
+    await fire("4d6");
+    const create=scene.createEmbeddedDocuments;
+    scene.createEmbeddedDocuments=async(...args)=>{const regions=await create(...args);for(const region of regions)change(region.source);return regions;};
+    const report=await command("next");
+    scene.createEmbeddedDocuments=create;
+    assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
+  }
 });
 
 test("a read-back whose placement was changed is not confirmed",async()=>{
