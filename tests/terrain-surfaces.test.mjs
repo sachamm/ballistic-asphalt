@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Surface Regions set the vehicle's road surface (#13). Expected values follow
+// the Classic (2014) road-condition and off-road rules (pp. 15, 23) recorded in
+// docs/rules-sources.md; the centre-point rule is this project's interpretation.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {surfaceAtPoint,SURFACE_KINDS} from "../module/rules/terrain-scene.mjs";
+import {conditionsChange} from "../module/rules/conditions.mjs";
+import {conditionsRecord,writeRoadConditions,CONDITIONS_UNCONFIRMED} from "../module/services/terrain-regions.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function terrainRegion(name,terrain,shapes) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes,flags:{"ballistic-asphalt":{terrain}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  scene.regions.push(region);return region;
+}
+// The car's centre starts at (1.75, 5.5) in and a 1 in straight move ends it at (1.75, 4.5).
+async function moving({speed=10,surface="paved",handlingClass=3}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;
+  car.system.conditions={surface,weather:"dry",bank:"flat"};car.system.handlingClass=handlingClass;car.system.handling=handlingClass;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
+  return {car,counter,move:(payload={})=>command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload})};
+}
+const END=rect(100,380,150,120),START=rect(100,500,150,100);
+
+test("the surface under the counter's centre is read from surface Regions only, and disagreeing Regions are a conflict",()=>{
+  const square=(id,kind,x,y)=>({id,name:id,kind,points:[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]});
+  const regions=[square("lot","gravel",0,0),square("pond","water",0,0),square("field","offroad",0.5,0),square("verge","gravel",0,0.5)];
+  assert.deepEqual(SURFACE_KINDS,["paved","gravel","offroad"]);
+  assert.deepEqual(surfaceAtPoint(regions,{x:0.25,y:0.25}),{surface:"gravel",conflict:false,regions:[{id:"lot",name:"lot",kind:"gravel"}]});
+  assert.equal(surfaceAtPoint(regions,{x:0.25,y:0.75}).surface,"gravel");
+  assert.deepEqual(surfaceAtPoint(regions,{x:0.75,y:0.25}),{surface:null,conflict:true,regions:[{id:"lot",name:"lot",kind:"gravel"},{id:"field",name:"field",kind:"offroad"}]});
+  assert.equal(surfaceAtPoint(regions,{x:1.5,y:0.5}).surface,"offroad");
+  assert.deepEqual(surfaceAtPoint(regions,{x:5,y:5}),{surface:null,conflict:false,regions:[]});
+});
+
+test("a road-conditions change moves the handling class and status by the off-road difference (p. 23)",()=>{
+  const record=(design,handlingClass=3,handling=3,conditions={})=>({design,record:{conditions,handlingClass,handling}});
+  const car=record({body:"midsize",suspension:"heavy"});
+  assert.deepEqual(conditionsChange(car.design,car.record,{surface:"offroad"}),{conditions:{surface:"offroad",weather:"dry",bank:"flat"},handlingClass:0,handling:0});
+  assert.deepEqual(conditionsChange(car.design,{...car.record,conditions:{surface:"offroad",weather:"lightRain"}},{surface:"paved"}),{conditions:{surface:"paved",weather:"lightRain",bank:"flat"},handlingClass:6,handling:6});
+  assert.equal(conditionsChange({body:"midsize",suspension:"offroad"},car.record,{surface:"offroad"}).handlingClass,3);
+  assert.equal(conditionsChange({body:"cycleLight",suspension:"light"},car.record,{surface:"offroad"}).handlingClass,1);
+  assert.equal(conditionsChange(car.design,{...car.record,handling:-5},{surface:"offroad"}).handling,-6);
+  assert.equal(conditionsChange(car.design,car.record,{surface:"gravel"}).handlingClass,3);
+});
+
+test("ending a move with the centre in an off-road Region records open country and lowers the car's handling class by 3",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const report=await move();
+  assert.match(report,/Car, Field: road surface Paved to Open country; handling class 0/);
+  assert.deepEqual(car.system.conditions,{surface:"offroad",weather:"dry",bank:"flat"});
+  assert.equal(car.system.handlingClass,0);assert.equal(car.system.handling,0);
+});
+
+test("ending a move in a paved Region restores the handling class lost off-road",async()=>{
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  terrainRegion("Highway",{kind:"paved"},[END]);
+  const report=await move();
+  assert.match(report,/Car, Highway: road surface Open country to Paved; handling class 3/);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);assert.equal(car.system.handling,3);
+});
+
+test("a gravel Region records gravel without a handling-class change",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Lot",{kind:"gravel"},[END]);
+  assert.match(await move(),/Car, Lot: road surface Paved to Gravel; handling class 3/);
+  assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.handlingClass,3);
+});
+
+test("surface Regions that disagree under the centre leave the surface to the GM",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);terrainRegion("Lot",{kind:"gravel"},[END]);
+  assert.match(await move(),/Car: the counter's centre is in surface Regions that disagree \(Field: Open country, Lot: Gravel\); road surface left as Paved, GM sets it/);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+});
+
+test("leaving a surface Region for uncovered ground keeps the recorded surface and says so",async()=>{
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  terrainRegion("Field",{kind:"offroad"},[START]);
+  assert.match(await move(),/Car: left Field for ground no surface Region covers; road surface left as Open country, GM sets it/);
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
+});
+
+test("scenes without surface Regions leave the GM's road conditions alone",async()=>{
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  terrainRegion("Pond",{kind:"water",depthFeet:0.5},[rect(2000,2000,100,100)]);
+  assert.doesNotMatch(await move(),/surface/);
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
+});
+
+test("a terrain stop earlier in the move leaves the surface for the GM to set",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Rubble",{kind:"rubble"},[rect(160,470,30,20)]);terrainRegion("Field",{kind:"offroad"},[END]);
+  const report=await move();
+  assert.match(report,/Rubble \(rubble\): vehicles cannot enter rubble/);
+  assert.match(report,/Car: road surface left as Paved; automation stopped at Rubble, so the GM sets the surface once the vehicle is placed/);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+});
+
+test("the maneuver's control check uses the surface it started on; the new surface follows it",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,200)]);
+  const report=await move({kind:"bend",angle:15});
+  assert.match(report,/handling 2; no control roll required.*Car, Field: road surface Paved to Open country; handling class 0/);
+  assert.equal(car.system.handling,-1);assert.equal(car.system.handlingClass,0);
+});
+
+test("an unconfirmed surface write is reported, not assumed, and the GM action refuses with the same explanation",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const update=car.update;car.update=async function(patch,...rest){return Object.hasOwn(patch,"system.conditions")?undefined:update.call(this,patch,...rest);};
+  const report=await move();
+  assert.ok(report.includes(`Car, Field: road surface not changed to Open country. ${CONDITIONS_UNCONFIRMED}`));
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+  await assert.rejects(command("conditions",car,{surface:"offroad",weather:"dry",bank:"flat"}),error=>error.message===CONDITIONS_UNCONFIRMED);
+});
+
+test("a road-conditions write refuses a stale snapshot before writing",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const snapshot=conditionsRecord(car);car.system.handling=2;
+  let writes=0;const update=car.update;car.update=async function(...args){writes++;return update.apply(this,args);};
+  assert.deepEqual(await writeRoadConditions(car,{surface:"offroad"},{snapshot}),{saved:false,reason:"changed",change:null});
+  assert.equal(writes,0);
+  const result=await writeRoadConditions(car,{surface:"offroad"});
+  assert.equal(result.saved,true);assert.equal(car.system.handlingClass,0);assert.equal(car.system.handling,-1);
+});
+
+test("the GM conditions action still records conditions with the off-road handling change",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  assert.match(await command("conditions",car,{surface:"offroad",weather:"lightRain",bank:"flat"}),/Car: offroad, lightRain, flat; handling class 0\./);
+  assert.equal(car.system.handling,0);
+});

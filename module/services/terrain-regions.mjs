@@ -2,7 +2,8 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint} from "../rules/terrain-scene.mjs";
+import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -85,6 +86,59 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }
   return reports;
+}
+
+// Every field a road-conditions change is derived from or writes: the saved
+// conditions, handling class and status, and the design fields that the
+// off-road handling rule reads.
+const CONDITION_DESIGN=["body","suspension","radial","reversed","offroad"];
+export function conditionsRecord(actor) {
+  const {conditions,handlingClass,handling,design={}}=actor.system;
+  return JSON.stringify({conditions:roadConditions(conditions),handlingClass,handling,design:CONDITION_DESIGN.map(key=>design[key]??null)});
+}
+export const CONDITIONS_CHANGED="The vehicle's road conditions or handling changed; refresh and try again.";
+export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. Review the vehicle's road conditions and handling class before trying again.";
+
+// Writes new road conditions together with the handling change they cause.
+// `snapshot` (conditionsRecord, taken when the change was decided) is compared
+// once, immediately before the write, and the saved record is then read back.
+// Returns {saved, reason: null | "changed" | "unconfirmed", change}.
+export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(actor)}={}) {
+  if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
+  const change=conditionsChange(actor.system.design,actor.system,next);
+  const updated=await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});
+  const saved=actor.system;
+  const confirmed=Boolean(updated)&&JSON.stringify(roadConditions(saved.conditions))===JSON.stringify(change.conditions)&&saved.handlingClass===change.handlingClass&&saved.handling===change.handling;
+  return {saved:confirmed,reason:confirmed?null:"unconfirmed",change};
+}
+
+// After a vehicle movement segment: the surface Region under the counter's
+// centre at `to` (default: the saved token pose) becomes the vehicle's road
+// surface, with its handling change (Classic pp. 15, 23). The surface is not
+// changed, and the GM is told why, when automation stopped earlier in the move
+// (`halted`), when the centre lies in surface Regions that disagree, or when
+// the vehicle left a surface Region (centre at `from`) for ground that no
+// surface Region covers. Scenes without surface Regions are unaffected.
+// `refresh(actor)` re-derives equipment handling after a confirmed change.
+export async function settleSurfaceRegion(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
+  if(actor?.type!=="vehicle"||!token)return [];
+  const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
+  const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
+  if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
+  const end=surfaceAtPoint(regions,to??geometry.pose);
+  if(end.conflict)return [`${actor.name}: the counter's centre is in surface Regions that disagree (${end.regions.map(region=>`${region.name}: ${SURFACES[region.kind]}`).join(", ")}); ${kept}, GM sets it`];
+  if(!end.surface) {
+    const start=from?surfaceAtPoint(regions,from):null;
+    return start?.regions.length?[`${actor.name}: left ${start.regions.map(region=>region.name).join(", ")} for ground no surface Region covers; ${kept}, GM sets it`]:[];
+  }
+  if(end.surface===current)return [];
+  const names=end.regions.map(region=>region.name).join(", ");
+  const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
+  if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`];
+  await refresh(actor);
+  return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
 }
 
 // GM helper for macros and the console: validate and store (or clear, with

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
-import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult} from "./terrain.mjs";
+import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
 import {sweptPoses,normalizeAngle} from "./geometry.mjs";
 
@@ -19,6 +19,20 @@ export function terrainRegionData(raw) {
   }
   if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
   return {kind};
+}
+
+// Surface Regions name the road surface that the conditions rules read
+// (Classic p. 15: gravel adds D1 to hazards and maneuvers; p. 23: off-road
+// adds D1 to maneuvers and changes handling). Interpretation: a vehicle is on
+// the surface under its counter's centre. If the centre lies in Regions of
+// different surfaces, that is a conflict, and the caller leaves the surface to
+// the GM.
+export const SURFACE_KINDS=["paved","gravel","offroad"];
+export function surfaceAtPoint(regions,point) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const matches=regions.filter(region=>SURFACE_KINDS.includes(region.kind)&&pointInPolygon(point,region.points));
+  const kinds=[...new Set(matches.map(region=>region.kind))];
+  return {surface:kinds.length===1?kinds[0]:null,conflict:kinds.length>1,regions:matches.map(({id,name,kind})=>({id,name,kind}))};
 }
 
 // Foundry v14 Region elevation containment (RegionDocument._testElevation in

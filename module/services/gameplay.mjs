@@ -73,7 +73,7 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent} from "./terrain-regions.mjs";
+import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED} from "./terrain-regions.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -328,7 +328,9 @@ async function standOnOil(actor,state) {
   if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
   return `${actor.name}, standing on oil: ${rollReport("2d6",check)}, target 7; ${success?"standing":"still prone"}`;
 }
-async function processZones(actor,token,path,state) {
+// `outcome`, when given, receives where the vehicle's move ends for zone
+// purposes (`end`) and what stopped automation, if anything (`halted`).
+async function processZones(actor,token,path,state,outcome=null) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -413,6 +415,7 @@ async function processZones(actor,token,path,state) {
   // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
   // ends, which is the stop or loss-of-control position when there is one.
   const end=stopPose??path.at(-1);
+  if(outcome)Object.assign(outcome,{end,halted});
   for(const field of fields) {
     if(field.ignored||field.skipped||field.consumed)continue;
     const {zone,mine,proximity}=field,data=zone.data;
@@ -493,7 +496,9 @@ function verifyOwnMovement(actor,readSet) {
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
 }
 function movementSceneInputs(token,geometry,state) {
-  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))});
+  // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
+  // so a Region edited during preparation refuses the move like a Drawing edit.
+  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name}))});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -1149,9 +1154,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="conditions") {
     requireGM(user);
-    const conditions=roadConditions(payload);
-    const difference=terrainHandling(actor.system.design,conditions)-terrainHandling(actor.system.design,actor.system.conditions);
-    await actor.update({"system.conditions":conditions,"system.handlingClass":actor.system.handlingClass+difference,"system.handling":Math.max(-6,actor.system.handling+difference)});
+    const snapshot=conditionsRecord(actor),conditions=roadConditions(payload);
+    const result=await writeRoadConditions(actor,conditions,{snapshot});
+    if(!result.saved)throw new Error(result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED);
     await refreshHandlingEquipment(actor);
     return `${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`;
   }
@@ -1314,17 +1319,21 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
-    const road=await processZones(actor,token,path,state);
+    const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,geometry.pose.rotation,{road:false,crashModifier:special?.crashModifier??0})}`:"";
     const specialReports=special?await beginSpecial(actor,special,state,geometry.pose.rotation):[];
+    // The surface is settled after this move's maneuver control check, which
+    // used the conditions at the maneuver's start.
+    const surfaceReports=await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${[control,...road,...specialReports].filter(Boolean).length?` ${[control,...road,...specialReports].filter(Boolean).join("; ")}.`:""}`;
+    const reports=[control,...road,...specialReports,...surfaceReports].filter(Boolean);
+    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
@@ -1470,9 +1479,11 @@ async function continueSpecial(actor,payload,state,user) {
   await updatePose(token,preview,geometry.scale);
   await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
-  reports.push(...await processZones(actor,token,path,state));
+  const zoneOutcome={};reports.push(...await processZones(actor,token,path,state,zoneOutcome));
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
-  await refreshHandlingEquipment(actor);state.movementStarted=true;await saveEncounter(state);clearPreview();
+  await refreshHandlingEquipment(actor);
+  reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
+  state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${step.complete?"complete":"continues"}; ${step.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
 
@@ -1533,7 +1544,8 @@ async function resolveCrash(actor,payload,state,user) {
   const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   await refreshHandlingEquipment(actor);
-  const road=!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state):[];
+  const zoneOutcome={},road=!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome):[];
+  road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??null,halted:zoneOutcome.halted??null}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }

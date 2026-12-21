@@ -32,6 +32,16 @@ export function terrainHandling(design,data) {
   return (design.suspension==="offroad"?0:{car:-3,cycle:-2,trike:-1}[family])-(design.radial&&!cappedRadial?1:0)+(design.offroad?1:0);
 }
 
+// The record change for new road conditions. The off-road handling difference
+// (p. 23) moves the handling class and the current handling status together;
+// handling status keeps its -6 floor.
+export function conditionsChange(design,{conditions,handlingClass,handling},next) {
+  finite(handlingClass,"Handling class");finite(handling,"Handling status");
+  const current=roadConditions(conditions),target=roadConditions({...current,...next});
+  const difference=terrainHandling(design,target)-terrainHandling(design,current);
+  return {conditions:target,handlingClass:handlingClass+difference,handling:Math.max(-6,handling+difference)};
+}
+
 export function terrainCrashModifier(data) {return roadConditions(data).surface==="offroad"?-3:0;}
 
 export function offroadWearChecks(design,data,speed) {
