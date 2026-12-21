@@ -246,9 +246,10 @@ export function settleHitProgress(state,actor,key,hit=null) {
   // An injury's note keeps its recorded damage and interception dice, the
   // only record the GM has to finish it without rolling again.
   // A crew member's comes from the armor record; a queued pedestrian's is the hit's.
-  const crew=all[`${prefix}armor`]?.marker?.crew,detail=step=>{
+  // A removed target settles under a stand-in that has only its UUID, whose last part is its ID.
+  const crew=all[`${prefix}armor`]?.marker?.crew,actorId=actor.id??String(actor.uuid).split(".").at(-1),detail=step=>{
     if(!step.startsWith("injury:"))return "";
-    const id=step.slice(7),entry=(Array.isArray(crew)?crew.find(member=>member?.id===id):null)??(hit&&id===actor.id&&isCount(hit.amount)?{received:hit.amount}:null);
+    const id=step.slice(7),entry=(Array.isArray(crew)?crew.find(member=>member?.id===id):null)??(hit&&id===actorId&&isCount(hit.amount)?{received:hit.amount}:null);
     return entry?` ${injuryDetail(entry)}`:"";
   };
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);

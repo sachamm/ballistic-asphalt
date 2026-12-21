@@ -87,14 +87,15 @@ export function targetSearchlight(actor,{id,index}={}) {
 // is saved before the write, and a retry finding this hit's DP saved skips it.
 export async function damageSearchlight(actor,hit,key,state) {
   const light=actor.items.get(hit.searchlight),dp=isValues(["durability"]);
+  // A record is this hit's damage from its recorded DP: anything else is malformed.
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),fits=record=>lowers(record)&&record.to.durability===searchlightDamage({durability:record.from.durability,amount}).value;
   if(!light||light.system.kind!==SEARCHLIGHT_KIND) {
     // Removed after confirmed damage: follow-ups still run.
-    const confirmed=key?recordMarker(state,actor,key,"light",{light:id=>id===hit.searchlight,from:dp,to:dp},lowers):null;
+    const confirmed=key?recordMarker(state,actor,key,"light",{light:id=>id===hit.searchlight,from:dp,to:dp},fits):null;
     if(confirmed?.written)return `${actor.name}: the searchlight's damage was already recorded (DP ${confirmed.to.durability}); it has since been removed.`;
     throw new Error("The targeted searchlight is no longer installed.");
   }
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true});
-  const recorded=key?recordMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},lowers):null;
+  const recorded=key?recordMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},fits):null;
   if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light");return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
   // With a marker whose DP is still missing, write its recorded DP, not a new result.
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});

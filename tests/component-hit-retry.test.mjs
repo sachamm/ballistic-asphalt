@@ -1637,3 +1637,40 @@ test("a hit injuring three crew keeps the first, leaves the interrupted second t
   assert.deepEqual([...writes],[["Driver",1],["Gunner",1],["Passenger",1]],"each person is written once");
   assert.equal(saved.pending.length,0);
 });
+
+for(const change of ["unequipped","the injury undone"])test(`worn armor ${change} during its own write leaves the injury uncertain`,async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});
+  const update=armor.update.bind(armor);let armed=true;
+  armor.update=async changes=>{const result=await update(changes);if(armed&&"system.durability.value" in changes){armed=false;if(change==="unequipped")p.system.wornArmor="";else p.system.health.value=3;}return result;};
+  await command("start");queue(frontHit(b,25));
+  await assert.rejects(command("next"),change==="unequipped"?/Driver: the injury was not saved \(worn armor changed during the write\)/:/Driver: the injury was not saved \(worn armor\)/);
+  assert.equal(armed,false,"the armor write ran");
+  assert.ok(!stepsSaved(b).includes(`done:injury:${p.id}`));
+  assert.match(await command("next"),/Driver's injury from this hit was interrupted and may or may not have applied/);
+});
+
+for(const settle of ["retry","discard"])test(`a removed pedestrian's interrupted injury note keeps the hit's damage on ${settle}`,async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;
+  const update=p.update.bind(p);let armed=true;p.update=async changes=>{const result=await update(changes);if(armed&&"system.health.value" in changes){armed=false;throw new Error("socket lost");}return result;};
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:1});
+  await assert.rejects(command("next"),/socket lost/);
+  documents.delete(p.uuid);game.actors.splice(game.actors.indexOf(p),1);
+  if(settle==="retry")await command("next");else await command("discardPendingHit",null,{key:`${saved.id}:0`});
+  assert.equal(saved.pending.length,0);
+  assert.ok(saved.reconcile.some(note=>/injury from hit \S+ \(1 damage\) was interrupted/.test(note.text)),JSON.stringify(saved.reconcile));
+});
+
+for(const [label,to,status] of [["excessive",0,"planned"],["insufficient",4,"planned"],["excessive written",0,"written"]])test(`a light record with ${label} damage for its hit is malformed`,async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));const key=`${saved.id}:0`;
+  seed(b,key,"light",{light:lamp.id,from:{durability:5},to:{durability:to}},status);
+  await malformedNext();
+  assert.equal(lamp.system.durability.value,5);assert.equal(saved.pending.length,1);
+});
+
+test("a light record matching its hit's damage resumes the write",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));const key=`${saved.id}:0`;
+  seed(b,key,"light",{light:lamp.id,from:{durability:5},to:{durability:2}});
+  await command("next");
+  assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,0);
+});
