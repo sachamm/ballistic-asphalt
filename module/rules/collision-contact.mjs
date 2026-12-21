@@ -93,7 +93,8 @@ export function readContacts(records) {
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
       && CONTACT_STATUSES.includes(record.status)
-      && (record.kind === undefined || (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
+      && (record.kind === undefined ? record.region === undefined : (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
+        && typeof record.scene === "string" && record.scene.length > 0
         && record.actors[1] === record.tokens[1] && record.actors[1] === regionReference(record.scene, record.region)));
     if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
     if (keys.has(record.key)) throw new Error("Duplicate saved collision contact record; GM review is required.");

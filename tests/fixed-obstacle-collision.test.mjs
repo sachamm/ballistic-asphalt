@@ -40,7 +40,7 @@ test("a sideswipe uses the swipe speed, keeps the vehicle's speed and slides alo
 });
 
 test("selection validates the type, facing and obstacle DM before any dice",()=>{
-  assert.deepEqual(selectFixedObstacleCollision({type:"head-on",obstacleDm:"2/3"},{speed:30}),{type:"head-on",side:"front",derived:["side"],obstacleDm:2/3});
+  assert.deepEqual(selectFixedObstacleCollision({type:"head-on",obstacleDm:"2/3"},{speed:30}),{type:"head-on",side:"front",derived:["side"],obstacleDm:2/3,obstacleDmLabel:"2/3"});
   assert.equal(selectFixedObstacleCollision({type:"head-on",obstacleDm:"3"},{speed:-10}).side,"rear","a reversing vehicle leads with its rear");
   assert.equal(selectFixedObstacleCollision({type:"sideswipe",side:"left"},{speed:30}).obstacleDm,null);
   assert.throws(()=>selectFixedObstacleCollision({type:"head-on"},{speed:30}),{message:OBSTACLE_DM_REQUIRED});
@@ -194,4 +194,20 @@ test("a negative modified ram roll deals no damage instead of failing",async()=>
     assert.match(report,/impact 1d6-2 \[1\] = 0; 0 damage given, 0 taken by each\. Tree has 30 DP left/);
     assert.equal(dpOf(tree),30);assert.equal(car.system.speed,40);
   } finally {globalThis.Roll=Previous;}
+});
+
+test("a Region with more than one shape is refused before any dice",async()=>{
+  const {car,tree,collide}=await setup();
+  tree.source.shapes=[rect(160,480,30,20),rect(160,300,30,20)];const before=JSON.stringify(car.system);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree: Terrain regions need exactly one shape/);
+  assert.equal(JSON.stringify(car.system),before);assert.equal(saved.collisionContacts,undefined);
+});
+
+test("a reversing vehicle strikes with its rear and keeps its reverse sign; spikes add their die",async()=>{
+  const {car,counter,tree,collide}=await setup({speed:-20,dp:40,shape:rect(160,600,30,20)});
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Spikes",system:{kind:"bumperSpikes",mount:"rear",durability:{value:1,max:1}}}]);
+  const rear=car.system.armor.rear.value,report=await collide({type:"head-on",obstacleDm:"2/3"});
+  assert.match(report,/20 mph impact on the rear \(leading face\); impact 1d6 \[3\] = 3; bumper spikes 1d6 \[3\] = 3;/);
+  const given=Math.floor(6*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+  assert.equal(dpOf(tree),40-given);assert.ok(car.system.armor.rear.value<rear);assert.equal(car.system.speed,0);assert.ok(counter);
 });

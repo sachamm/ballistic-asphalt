@@ -86,7 +86,8 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
     if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
     facing = choice(side, ["left", "right"], "sideswipe side");
   }
-  return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: selected === "head-on" ? obstacleDm(dm) : null };
+  const value = selected === "head-on" ? obstacleDm(dm) : null;
+  return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: value, obstacleDmLabel: value === null ? null : value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value) };
 }
 
 /**

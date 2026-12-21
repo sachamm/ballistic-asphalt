@@ -241,8 +241,9 @@ Sideswipe procedures on pp. 20–21 that p. 22 refers to. The obstacle is a scen
 Region tagged `fixedObstacle` with a DP value, as added for Issue #13.
 
 Sourced outcomes:
-- The vehicle's ram damage (the p. 19 speed table times its own DM, plus a
-  bumper-spike die per p. 57) is dealt to the object. The object deals exactly
+- The vehicle's ram damage (the p. 19 speed-table roll plus any bumper-spike
+  die per p. 57, times its own DM, as for vehicle collisions) is dealt to the
+  object. The object deals exactly
   the damage it takes back to the vehicle, never more than its remaining DP.
   Damage equal to the DP destroys it. Both p. 22 worked examples are tests.
 - The GM classifies the collision as Head-On or Sideswipe. An unbroken obstacle

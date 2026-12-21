@@ -181,8 +181,8 @@ touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
   matters if the obstacle breaks.
 - A sideswipe needs the side that scrapes.
 
-The vehicle rolls ram damage at its speed (a quarter of it for a sideswipe) times
-its own DM, plus any bumper-spike die. The obstacle takes that damage and gives
+The vehicle rolls ram damage at its speed (a quarter of it for a sideswipe),
+adds any bumper-spike die, and multiplies the total by its own DM. The obstacle takes that damage and gives
 the same back, but never more than its remaining DP. The Region keeps the DP
 that is left; a destroyed obstacle loses its tag. A head-on into an obstacle
 that survives stops the vehicle, and one that breaks it leaves the vehicle at

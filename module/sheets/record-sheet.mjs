@@ -692,7 +692,8 @@ function recordSheet(Base) {
       const ids={helpId:`${this.id}-obstacle-help`,statusId:`${this.id}-obstacle-status`};
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
-      const view=token?.parent?fixedObstacleChoices(terrainRegionSources(token.parent,token)):{options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
+      let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
+      if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
       const notes=[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
