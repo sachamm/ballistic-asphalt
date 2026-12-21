@@ -165,9 +165,20 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   terrainRegion("Tree",{kind:"fixedObstacle",dp:12},[rect(160,400,30,10)]);
   const before=structuredClone(car.system.armor),report=await move(1);
-  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph \(GM resolves the collision\)/);
+  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
   assert.match(report,/Car, Tree \(fixed obstacle\): also touched after Trench; not applied/);
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
+});
+
+test("a fall reported by movement is resolved by the ditch fall command where the counter stopped",async()=>{
+  const {car,counter,move}=await moving({speed:10});
+  const trench=terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
+  const front=car.system.armor.front.value;
+  assert.match(await move(1),/Trench \(ditch\): too slow to cross; the vehicle falls in/);
+  const report=await command("ditchFall",car,{tokenUuid:counter.uuid,regionId:trench.id,phase:phaseKey(saved)});
+  assert.match(report,/^Car falls into Trench \(3 ft\) and hits the far wall head-on at 10 mph on the front;/);
+  assert.ok(car.system.armor.front.value<=front);assert.equal(car.system.speed,0);
+  assert.deepEqual(saved.collisionContacts.map(record=>[record.region,record.status]),[[trench.id,"applied"]]);
 });
 
 test("a fixed obstacle reached first is reported and nothing behind it is applied",async()=>{

@@ -3,7 +3,7 @@
 // point (DP) rating. Pure rules; callers pass counters in tabletop inches and
 // the obstacle polygon from terrain-scene's Region conversion.
 import { counterCorners } from "./geometry.mjs";
-import { polygonsOverlapInterior, fixedObstacleImpact } from "./terrain.mjs";
+import { polygonsOverlapInterior, fixedObstacleImpact, ditchCrossingResult } from "./terrain.mjs";
 import { ramDice, temporarySpeed, damageModifier } from "./collision.mjs";
 import { choice, finite, nonnegative } from "./validation.mjs";
 import { sceneTerrainRegions } from "./terrain-scene.mjs";
@@ -151,5 +151,60 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
     vehicleDamage: objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
     stopped: type === "head-on" && !destroyed, slides: type === "sideswipe" && !destroyed,
     finalSpeed, hazard
+  };
+}
+
+// Classic p. 24: a vehicle under 20 mph that tries to cross a 2-4 ft ditch
+// falls in and collides with the far wall at full speed, taking full damage
+// for its speed. The far wall is treated as a fixed object (p. 22) that does
+// not break: it has no DP to stop the damage, so the vehicle takes all the
+// ram damage it gives and stops.
+export const NO_DITCH = "No ditch Region is on this counter's scene and level. Tag a Region as a ditch with its width first.";
+export const CHOOSE_DITCH = "Choose a ditch Region on this counter's scene and level.";
+export const STATIONARY_DITCH = "A stationary vehicle does not fall into a ditch; there is no collision speed.";
+export const UNSUPPORTED_DITCHES = "The ditch Regions on this counter's scene and level cannot be used as drawn. Redraw each as one rectangle or polygon (see the listed reasons).";
+const CROSSING_TEXT = {
+  cross: "it is crossed, with a hazard, not fallen into",
+  adjudicate: "the rules give no result at this speed, so the GM adjudicates it",
+  "requires-ramp-or-traverse": "it is too wide to cross without a ramp",
+  "jump-required": "it has a ramp, so the crossing is a jump"
+};
+
+/** Ditch Regions a counter may fall into, listed like fixed obstacles. */
+export function ditchFallChoices(sources) {
+  const tagged = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "ditch");
+  const unsupported = [], options = [];
+  for (const source of tagged) {
+    const [problem] = sceneTerrainRegions([source], 1).unsupported;
+    if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.widthFeet} ft${source.terrain.hasRamp ? ", ramp" : ""})` });
+  }
+  if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_DITCHES };
+  const counts = options.reduce((map, option) => map.set(option.label, (map.get(option.label) ?? 0) + 1), new Map());
+  for (const option of options) if (counts.get(option.label) > 1) option.label = `${option.label} · ${option.value}`;
+  return { options, unsupported, tagged: tagged.length > 0, available: options.length > 0, status: options.length ? `${options.length} ditch${options.length === 1 ? "" : "es"} on this counter's scene and level.` : NO_DITCH };
+}
+
+/**
+ * The fall into a ditch: a Head-On with the far wall at the vehicle's speed.
+ * Refused unless the ditch crossing rule gives a fall. damageRoll is the
+ * modified ram roll; the wall gives back all of it times the vehicle's DM.
+ */
+/** Refuses, with the crossing rule's reason, a speed and ditch that make no fall. */
+export function assertDitchFall({ speed, widthFeet, hasRamp = false }) {
+  nonnegative(speed, "Vehicle speed");
+  if (speed === 0) throw new Error(STATIONARY_DITCH);
+  const crossing = ditchCrossingResult({ widthFeet, speed, hasRamp });
+  if (crossing.outcome !== "fall-in") throw new Error(`Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in (Classic p. 24). At ${speed} mph this ${widthFeet} ft ditch is not a fall: ${CROSSING_TEXT[crossing.outcome] ?? "the crossing rule gives no fall"}.`);
+}
+
+export function ditchFallCollision({ speed, weight, widthFeet, hasRamp = false, damageRoll = 0 }) {
+  assertDitchFall({ speed, widthFeet, hasRamp });
+  finite(damageRoll, "Modified ram roll", { integer: true });
+  const dm = damageModifier(weight), combinedRoll = Math.max(0, damageRoll), damage = Math.floor(combinedRoll * dm);
+  return {
+    type: "head-on", collisionSpeed: speed, dice: ramDice(speed), dm, combinedRoll, damageGiven: damage,
+    vehicleDamage: damage, objectDamage: 0, remainingDp: null, destroyed: false, stopped: true, slides: false,
+    finalSpeed: 0, hazard: Math.max(1, Math.ceil(speed / 10))
   };
 }
