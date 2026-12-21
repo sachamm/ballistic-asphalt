@@ -200,7 +200,7 @@ test("the explanations read records without changing them",async()=>{
 
 test("sheet context gives stable, sheet-unique description ids only for unavailable controls",async()=>{
   const f=await encounterFixture(),view=(sheetId="sheet",state=saved)=>movementAvailabilityContext({sheetId,...input(f.car),state});
-  const empty={speedUnavailable:"",speedHelpId:"",accelerationUnavailable:"",accelerationHelpId:"",moveUnavailable:"",moveHelpId:"",maneuverUnavailable:"",maneuverHelpId:"",hazardUnavailable:"",hazardHelpId:""};
+  const empty={speedUnavailable:"",speedHelpId:"",accelerationUnavailable:"",accelerationHelpId:"",moveUnavailable:"",moveHelpId:"",maneuverUnavailable:"",maneuverHelpId:"",hazardUnavailable:"",hazardHelpId:"",waterLimit:"",waterHelpId:""};
   assert.deepEqual(view(),empty);
   thisPhase(f.car,{maneuvered:true});
   const maneuver=view();
@@ -221,14 +221,15 @@ test("the record sheet links each unavailable movement or hazard control to its 
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const [key,text] of [["speed","Change speed unavailable now"],["acceleration","Acceleration unavailable now"],["maneuver","Maneuvers other than straight unavailable now"],["move","Commit movement unavailable now"],["hazard","Hazard rolls unavailable now"]])
     assert.match(template,new RegExp(`\\{\\{#if ${key}Unavailable\\}\\}<p id="\\{\\{${key}HelpId\\}\\}" class="ba-action-unavailable"[^>]*>${text}: \\{\\{${key}Unavailable\\}\\}</p>\\{\\{/if\\}\\}`));
-  assert.match(template,/data-action="speed" aria-describedby="\{\{attackErrorPrefix\}\}-speed-help\{\{#if speedUnavailable\}\} \{\{speedHelpId\}\}\{\{\/if\}\}\{\{#if accelerationUnavailable\}\} \{\{accelerationHelpId\}\}\{\{\/if\}\}">Change speed<\/button>/);
-  assert.match(template,/<select data-input="maneuver"\{\{#if maneuverUnavailable\}\} aria-describedby="\{\{maneuverHelpId\}\}"\{\{\/if\}\}>/);
+  assert.match(template,/data-action="speed" aria-describedby="\{\{attackErrorPrefix\}\}-speed-help\{\{#if speedUnavailable\}\} \{\{speedHelpId\}\}\{\{\/if\}\}\{\{#if accelerationUnavailable\}\} \{\{accelerationHelpId\}\}\{\{\/if\}\}\{\{#if waterLimit\}\} \{\{waterHelpId\}\}\{\{\/if\}\}">Change speed<\/button>/);
+  assert.match(template,/<select data-input="maneuver"\{\{#if maneuverUnavailable\}\} aria-describedby="\{\{maneuverHelpId\}\}\{\{#if waterLimit\}\} \{\{waterHelpId\}\}\{\{\/if\}\}"\{\{else\}\}\{\{#if waterLimit\}\} aria-describedby="\{\{waterHelpId\}\}"\{\{\/if\}\}\{\{\/if\}\}>/);
+  assert.match(template,/\{\{#if waterLimit\}\}<p id="\{\{waterHelpId\}\}" class="ba-action-unavailable" data-water-limit>\{\{waterLimit\}\}<\/p>\{\{\/if\}\}/);
   assert.match(template,/data-action="move" aria-describedby="\{\{movementPreviewHelpId\}\} \{\{movementPreviewStatusId\}\}\{\{#if moveUnavailable\}\} \{\{moveHelpId\}\}\{\{\/if\}\}">Commit movement<\/button>/);
   assert.match(template,/data-action="hazard"\{\{#if hazardUnavailable\}\} aria-describedby="\{\{hazardHelpId\}\}"\{\{\/if\}\}>Resolve hazard<\/button>/);
   assert.match(template,/data-action="smallTreeHazard" aria-describedby="\{\{attackErrorPrefix\}\}-small-tree-help\{\{#if hazardUnavailable\}\} \{\{hazardHelpId\}\}\{\{\/if\}\}">Small tree<\/button>/);
   assert.doesNotMatch(template,/\{\{\{(speed|acceleration|maneuver|move|hazard)Unavailable\}\}\}/,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/\.\.\.this\._movementAvailabilityView\(state\),/);
-  assert.match(sheet,/movementAvailabilityContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,items:document\.items\.contents,driver:this\._assignedDriver\(\),state\}\)/);
+  assert.match(sheet,/movementAvailabilityContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,items:document\.items\.contents,driver:this\._assignedDriver\(\),state,water:this\._waterNames\(\)\}\)/);
   assert.match(sheet,/_assignedDriver\(\) \{/);
 });

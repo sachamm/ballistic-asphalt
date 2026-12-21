@@ -67,22 +67,23 @@ import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
+import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
-import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT} from "./terrain-regions.mjs";
+import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
-import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions} from "../rules/terrain-scene.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
 // ObjectField updates merge by default. Transient state and new crash outcomes
 // must discard keys belonging to the previous encounter or crash type.
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
-export const encounter = () => clone(game.settings.get(ID,"encounter"));
+export const encounter = readEncounter;
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const turnKey = fireTurnKey;
 const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(data)).map(([key,value])=>[`system.${key}`,value]));
@@ -187,6 +188,11 @@ function prepareSpeedChange(actor,payload,state) {
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+  // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
+  if(speed.difficulty>WATER_MANEUVER_CAP) {
+    const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
+    if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
+  }
   return {local,speed};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
@@ -206,7 +212,6 @@ async function randomIndex(length) {
   const result = await new Roll(`1d${finite(length,"Location count",{min:2,max:100,integer:true})}`).evaluate();
   return result.total-1;
 }
-const saveEncounter = state => game.settings.set(ID,"encounter",state);
 const facing = (source,target) => {
   const angle = targetBearing(source,target);
   return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
@@ -523,6 +528,29 @@ function ownMovementInputs(actor,state) {
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   if(!sameMovementData(ownMovementInputs(actor,readSet.state),readSet.expected))throw new Error("This vehicle changed while preparing movement; preview again.");
+}
+// The vehicle's own counter for scene rules read outside a move command: a
+// token actor's token, otherwise its one linked counter across all scenes
+// (getActiveTokens would see only the viewed canvas). Unlinked copies of the
+// base actor are never it. More than one linked counter, in any scenes, is
+// ambiguous and refused when any of them is in water, so the viewed scene
+// never decides which is real. When none is, the water rules have nothing to
+// apply whichever is real, so there is no counter to choose (null).
+export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter across the scenes; remove the extra counter so its position is unambiguous.";
+function encounterCounter(actor) {
+  if(actor.isToken)return actor.token??null;
+  const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);
+  const linked=scenes.flatMap(scene=>(scene?.tokens?.contents??[]).filter(token=>token.actorLink&&(token.actorId===actor.id||token.actor===actor)));
+  if(linked.length>1) {
+    if(linked.every(token=>!vehicleWater(token,{tokenPose}).length))return null;
+    throw new Error(AMBIGUOUS_COUNTER);
+  }
+  return linked[0]??null;
+}
+// Names of the water Regions the token's saved counter is in, for sheet notes;
+// unreadable scenes give none (the services check again on each command).
+export function vehicleWaterNames(token) {
+  try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
@@ -948,7 +976,8 @@ async function refreshInstalledPerformance(actor) {
 
 async function startEncounter(user) {
   requireGM(user);
-  if(encounter().active) throw new Error("End the current encounter before starting another.");
+  const previous=encounter();
+  if(previous.active) throw new Error("End the current encounter before starting another.");
   const candidates=canvas.scene?canvas.scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
@@ -956,11 +985,16 @@ async function startEncounter(user) {
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:encounter().nightCombat??false};
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  // Setup resets actors before the encounter is saved. Authority and the saved
+  // encounter are checked again before each actor, so a handoff or another
+  // start stops setup at the next actor rather than after all of them.
+  const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
   for(const actor of actors) {
+    stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
@@ -979,10 +1013,26 @@ async function startEncounter(user) {
       reflex=check.handlingBonus;reflexCheck={version:1,status:"rolled",encounterId:state.id,driverUuid:driver.uuid,formula:"1d6",dice:[...result.dice],...check,skillModifier:ability.skill,personalPenalty};
       reflexReports.push(`${actor.name}: reflex ${rollReport("1d6",result)}, modifier ${check.modifier}, total ${check.total}, handling bonus ${check.handlingBonus}`);
     }
+    // The reflex roll and the resets above wait on other work, so authority and
+    // the saved encounter are checked again before this encounter's phase key is written.
+    stillStarting();
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck})});
   }
-  await saveEncounter(state);
-  const wear=[];for(const actor of actors.filter(actor=>actor.type==="vehicle")){const summary=await offroadWear(actor,state);if(summary)wear.push(summary);}
+  // The new encounter replaces whatever is saved when its turn in the queue
+  // comes, so a save made during the setup above cannot leave it refused
+  // after the vehicles were already reset. Night combat keeps its latest value.
+  const started=await mutateEncounter(latest=>{
+    if(latest.active||(latest.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was set up; end it before starting another.");
+    return {...state,nightCombat:latest.nightCombat??false};
+  });
+  Object.assign(state,started);
+  // Off-road wear follows the save; each vehicle waits until this GM still
+  // resolves and the saved encounter is still the one just started.
+  const wear=[];for(const actor of actors.filter(actor=>actor.type==="vehicle")){
+    const current=encounter();
+    if(!primaryGM()||!current.active||current.id!==state.id)throw new Error(`The encounter started, but the active GM or the encounter changed before off-road wear was checked for ${actor.name}; check off-road wear for it and later vehicles by hand.`);
+    const summary=await offroadWear(actor,state);if(summary)wear.push(summary);
+  }
   return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
@@ -1054,6 +1104,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
@@ -1508,9 +1559,18 @@ async function continueSpecial(actor,payload,state,user) {
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
   const step=specialStep(operation,actor.system.speed,distance);
+  // Water on this stage's path was checked when the maneuver began (p. 24).
+  // Water there now was added or moved since; the stage still resolves, and
+  // the GM rules on it.
+  let waterNote=null;
+  if(operation.difficulty>WATER_MANEUVER_CAP)try {
+    const water=waterAlong(token,path,{tokenPose});
+    if(water.length)waterNote=`${actor.name}: this stage crosses water (${water.map(region=>region.name).join(", ")}) that was not on its path when the ${operation.kind==="bootlegger"?"bootlegger reversal":"T-stop"} began; GM rules on it`;
+  } catch(error){waterNote=`${actor.name}: water on this stage's path could not be checked (${error.message}); GM checks it`;}
   await updatePose(token,preview,geometry.scale);
   await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
+  if(waterNote)reports.unshift(waterNote);
   const zoneOutcome={};reports.push(...await processZones(actor,token,path,state,zoneOutcome));
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
