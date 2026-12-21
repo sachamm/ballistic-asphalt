@@ -240,6 +240,40 @@ test("whole-record effects may not carry deletion operators or dotted funds keys
   assert.equal(actorFunds(p),100);
 });
 
+test("an explicit transaction id with no change is recorded once and conflicts with a different amount",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  const first=await applyFundsTransaction(p,{txId:"zero-1",delta:0,kind:"award"});
+  const retry=await applyFundsTransaction(p,{txId:"zero-1",delta:-0,kind:"award"});
+  assert.equal(first.duplicate,false);assert.equal(retry.duplicate,true);
+  assert.deepEqual(p.system.campaign.ledger["zero-1"].delta,0);assert.ok(Object.is(p.system.campaign.ledger["zero-1"].delta,0));
+  await applyFundsTransaction(p,{txId:"paid-1",delta:-10,kind:"x"});
+  await assert.rejects(applyFundsTransaction(p,{txId:"paid-1",delta:0,kind:"x"}),error=>error.code==="funds-conflict");
+  await assert.rejects(applyFundsTransaction(p,{txId:"bad id",delta:0,kind:"x"}),/transaction id/);
+  assert.equal(actorFunds(p),90);
+});
+
+test("an empty command scope records no marker, and a longer scope id is not a replay",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  await withFundsScope("",()=>applyFundsTransaction(p,{delta:0,kind:"x"}));
+  assert.deepEqual(p.system.campaign.ledger,{});
+  p.system.campaign.ledger["msg-a-1"]={delta:-1,kind:"x",label:"",at:1};
+  await withFundsScope("msg",()=>applyFundsTransaction(p,{delta:-2,kind:"x"}));
+  assert.ok(Object.hasOwn(p.system.campaign.ledger,"msg-1"));
+  await assert.rejects(withFundsScope("msg",()=>applyFundsTransaction(p,{delta:-2,kind:"x"})),error=>error.code==="funds-replayed");
+});
+
+test("effects may not carry equality operators either",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  for(const effects of [{"system.campaign.==ledger":{}},{"system.==campaign":{}},{"==system":{}},{"system.campaign":{"==ledger":{}}}])
+    await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"},effects),/operator|ledger entry/);
+  assert.equal(actorFunds(p),100);
+});
+
+test("a negative zero settles to zero",()=>{
+  assert.ok(Object.is(fundsBalance(record(0,{a:{delta:-0,kind:"x"}})),0));
+  assert.ok(Object.is(planFundsTransaction(record(5),{txId:"n",delta:-0,kind:"x"}).entry.delta,0));
+});
+
 // Acceptance: every funds writer goes through applyFundsTransaction. No module
 // source writes a stored funds total or ledger key directly.
 test("no module source writes funds directly",()=>{

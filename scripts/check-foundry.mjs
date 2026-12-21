@@ -295,6 +295,9 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
         assert.throws(()=>fundsBalance(broken._source[key]),/malformed/);
         assert.throws(()=>broken.updateSource({[key]:{ledger:{z:{delta:5,kind:"x",label:"",at:1}}}}),/malformed/);
         assert.deepEqual(broken._source[key].ledger,malformed);
+        // Unpaid whole-record work still saves and leaves the malformed ledger alone.
+        broken.updateSource({[key]:{log:[{note:"unpaid"}]}});
+        assert.deepEqual(broken._source[key].ledger,malformed,`${Model.name}: an unpaid update keeps a malformed ledger`);
       }
     }
     // A whole-ledger replacement value is refused on a well-formed ledger too.

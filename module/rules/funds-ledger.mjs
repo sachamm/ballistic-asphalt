@@ -11,7 +11,7 @@ export const FUNDS_LEDGER_VERSION=1;
 const TX_ID=/^[A-Za-z0-9_-]{1,64}$/;
 // Cancels binary floating error from summing cent amounts while keeping the
 // sub-cent precision a legacy opening balance may carry.
-const settle=value=>Math.round(value*1e6)/1e6;
+const settle=value=>Math.round(value*1e6)/1e6||0;
 
 export class FundsRefusal extends Error {
   constructor(message,code) {super(message);this.name="FundsRefusal";this.code=code;}
@@ -84,7 +84,7 @@ export function withoutFunds(record) {
 // refusal text for a debit the balance cannot cover. Returns {duplicate:true}
 // when the same transaction is already recorded, so a retry charges once.
 export function planFundsTransaction(record,{txId,delta,kind,label="",at=null},insufficient="Insufficient funds.") {
-  validTransactionId(txId);finiteNumber(delta,"A funds change");
+  validTransactionId(txId);finiteNumber(delta,"A funds change");if(delta===0)delta=0;
   if(typeof kind!=="string"||!kind)throw new FundsRefusal("A funds change needs a kind.","funds-invalid");
   const balance=fundsBalance(record),existing=record?.ledger&&Object.hasOwn(record.ledger,txId)?record.ledger[txId]:undefined;
   if(existing) {

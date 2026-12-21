@@ -24,7 +24,8 @@ export const actorFunds=actor=>fundsBalance(actor?.system?.[fundsRoot(actor)]);
 let scope=null,fallback=0,queue=Promise.resolve();
 export function withFundsScope(scopeId,task) {
   const run=queue.then(async()=>{
-    scope=scopeId?{id:String(scopeId).replace(/[^A-Za-z0-9_-]/g,"").slice(0,48),next:0}:null;
+    const id=String(scopeId??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,48);
+    scope=id?{id,next:0}:null;
     try{return await task();}finally{scope=null;}
   });
   queue=run.catch(()=>{});
@@ -42,7 +43,7 @@ export function assertCommandFresh(actor) {
   if(!scope?.id||!ROOT[actor?.type])return;
   const ledger=actor.system?.[ROOT[actor.type]]?.ledger;
   if(!plainObject(ledger))return;
-  const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix));
+  const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length)));
   if(seen)throw replayed(seen);
 }
 const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
@@ -69,21 +70,26 @@ const serialized=task=>{const run=writes.then(task);writes=run.catch(()=>{});ret
 // alone. A malformed ledger is never written: unpaid work then proceeds
 // without a marker, and paid work is refused.
 export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient},effects={}) {
-  const root=fundsRoot(actor),path=`system.${root}`,scoped=txId===undefined;
+  // inScope is fixed now: the scope may change while this write waits its turn.
+  const root=fundsRoot(actor),path=`system.${root}`,auto=txId===undefined,inScope=auto&&Boolean(scope?.id);
   txId??=nextTransactionId();
   const update={...effects};
-  if(update.system!==undefined)throw new Error("Pass actor update paths, not a nested system object.");
+  const operator=key=>/(^|\.)(-=|==)/.test(key);
+  if(update.system!==undefined||Object.keys(update).some(key=>key.startsWith("system")&&operator(key)||/^(-=|==)/.test(key)))throw new Error("Pass plain actor update paths, not a nested system object or operator.");
   if(update[path]!==undefined) {
-    if(!plainObject(update[path])||Object.keys(update[path]).some(key=>key.startsWith("-=")||key.includes(".")))throw new Error("Funds change only through their ledger entry.");
+    if(!plainObject(update[path])||Object.keys(update[path]).some(key=>/^(-=|==)/.test(key)||key.includes(".")))throw new Error("Funds change only through their ledger entry.");
     update[path]=withoutFunds(update[path]);
   }
   for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`)||key.startsWith(`${path}.-=`))throw new Error("Funds change only through their ledger entry.");
   return serialized(async()=>{
     const recorded=actor.system[root]?.ledger,wellFormed=plainObject(recorded);
-    if(scoped&&scope&&wellFormed&&Object.hasOwn(recorded,txId))throw replayed(txId);
-    if(delta===0) {
+    if(inScope&&wellFormed&&Object.hasOwn(recorded,txId))throw replayed(txId);
+    // An explicit id always goes through planning, so it is validated,
+    // recorded and idempotent even for a zero change.
+    if(delta===0&&auto) {
       let balance=null;try{balance=actorFunds(actor);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
-      if(!(scoped&&scope&&balance!==null)) {
+      // A scoped zero change still records a marker so a replay is refused.
+      if(!(inScope&&balance!==null)) {
         if(Object.keys(update).length)await actor.update(update);
         return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
       }
