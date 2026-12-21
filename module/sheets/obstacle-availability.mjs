@@ -14,13 +14,14 @@ export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's s
 // record) and `placed` says a put-down already placed it. The commands stay
 // enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,cancellable=[],pending="",gm=false}) {
+export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false}) {
   // The GM's record of a pending obstacle operation counts, whatever the
   // character's own mirror says.
   const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
-  // Interrupted pick-ups the GM can cancel, leaving the obstacle in place.
-  const cancel=gm?cancellable:[];
-  const withCancel=context=>(context.obstacleCarry&&(context.obstacleCarry.cancellable=cancel),context);
+  // GM corrections by stored entry id: cancel an interrupted pick-up (the
+  // obstacle stays in place) or take over an orphaned carried obstacle.
+  const fixes=gm?corrections:[];
+  const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt")}),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
   if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume}));

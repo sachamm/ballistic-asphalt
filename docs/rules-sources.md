@@ -2887,7 +2887,9 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   put-down only from that record. The character's `personalOperation` is a
   display mirror: forging, shortening or clearing it can neither create,
   speed up, complete nor cancel an operation, and a mirror with no GM record
-  is cleared. This applies to obstacle operations only; other personal
+  is cleared. The record is saved uncommitted and committed only after the
+  character's mirror saves, so a command that failed never runs later. This
+  applies to obstacle operations only; other personal
   operations keep the owner-trusted model pending a project decision.
 - A pick-up keeps a sanitised copy of the Region in a world setting
   (`carriedObstacles`) that only the GM can write (players can read it), keyed by a record id and naming the carrier's UUID.
@@ -2914,9 +2916,11 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   which rebinds the stored copy to the new counter (the GM's sheet offers
   such orphaned reservations). The GM can instead cancel an interrupted
   pick-up from the character sheet, even if the Region has since become
-  immovable or gained behaviors. That clears the stored copy, the pending
-  operation and the character's mirrored records, and leaves the Region as
-  it is. Open character sheets refresh when the store, a Region or a
+  immovable or gained behaviors. Corrections name the stored entry, not a
+  Region id, and clear only that entry, its mirrored record and a pending
+  pick-up of that same Region; the Region stays as it is. The GM can also
+  give an orphaned carried obstacle (its carrier gone, no put-down pending)
+  to a character who carries nothing. Open character sheets refresh when the store, a Region or a
   character's counter changes, or a counter is selected.
 - The movement and weapon limits read the carrier's own record, like the
   other owner-editable personal fields (pace, other pending operations). The service
