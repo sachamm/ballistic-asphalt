@@ -40,6 +40,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   The [selected component values](vehicle-component-values-contract.md) have an
   independent source-approved numeric oracle; broader operational and catalogue
   scope remains open.
+- [x] Add remote-only and dual-trigger mine layers (p. 32), with remote detonation
+  as a firing action by the laying vehicle's crew; dual mines cost double.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [x] Track mixed grenade ammunition in exact load order and resolve each round's

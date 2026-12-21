@@ -1640,9 +1640,6 @@ weapons, hand weapons, tripods, area sweeps and searchlights.
 Not implemented:
 
 - The table convention that a blinded player turns away from the board.
-- Tracking's removal of the darkness penalty, and the −10 for blinded
-  characters, for thrown or launched grenades. PRs #108 and #110 own those
-  paths.
 - Campaign retrofits, which quote the listed price but cannot be bought
   because no installation roll is verified.
 
@@ -3033,6 +3030,48 @@ hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assume
 to transfer), status payloads (#19), and live Foundry verification.
 `tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
 sheet input grouping and failed-write recovery.
+
+## Remote-controlled mines, December 21, 2026 (Issue #9)
+
+Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
+cable. Setting them off this way is a firing action, and the mines go off when
+the controller chooses. Mines that go off either by remote control or when run
+over cost double. The p. 32 blast is unchanged: each tire within 1" of any edge
+of the mine counter takes the mine's tire damage, the vehicle that set the
+mines off takes the underbody damage, and the counter is removed.
+
+- **Layers.** The mine and reinforced mine layers each have a remote-only and
+  a dual-trigger variant (`remoteMine`, `dualMine`, `remoteImprovedMine`,
+  `dualImprovedMine`). The weapon records its `mineTrigger`. A field laid by
+  one records its trigger and the laying vehicle.
+- **Contact.** Remote-only fields are never set off by crossing them. Dual
+  fields keep the ordinary p. 32 crossing check.
+- **Setting off.** The `detonateMines` command, also on the record sheet, lets a
+  crew member of the laying vehicle who is not a passenger set off one of its
+  remote or dual fields on the vehicle's scene. It uses that person's firing
+  action for the turn, after movement is complete. The firing action is
+  recorded and the field removed before any damage is rolled, so the same mines
+  can't go off twice. Pedestrians within the burst radius take the ordinary
+  mine burst.
+
+Interpretations for confirmation:
+
+- "Double the cost" means the mines, which are the layer's ammunition; the layer
+  costs the same. Remote-only mines cost the same as ordinary ones.
+- The underbody damage, which p. 32 gives to "the vehicle that set the mines
+  off", goes to every vehicle whose counter overlaps the mine counter at
+  detonation. Vehicles merely within 1" take only tire damage.
+- The page gives no range for the control, so none is applied. It doesn't say
+  whether the controlling vehicle must still have its layer, so it needn't.
+  A destroyed vehicle cannot set off its mines.
+- Because the effect is p. 32's mine detonation, it is applied at once, as when
+  mines are run over, rather than at phase end like weapon fire. Damage-driven
+  hazards follow the ordinary damage rules for the vehicles hit.
+
+Not implemented: choosing radio or cable (p. 32 gives them no different
+effect), and cutting a control cable.
+
+Tests: `tests/remote-mines.test.mjs`.
 
 ## Mine pedestrian bursts and multi-person area sweeps
 

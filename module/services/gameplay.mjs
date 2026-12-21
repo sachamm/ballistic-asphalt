@@ -7,6 +7,7 @@ import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRul
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
+import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
@@ -410,7 +411,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
   const terrain=planTerrainRegions(actor,token,path,state,{tokenPose});
   summaries.push(...terrain.reports);
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
-  const fields=roadZones(token.parent,geometry.scale,state).map(zone=>{
+  // Remote-only mines go off only by remote control (Classic p. 32).
+  const fields=roadZones(token.parent,geometry.scale,state).filter(zone=>!remoteOnly(zone.data)).map(zone=>{
     const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     // A field already checked this occupancy is a no-op unless burning oil repeats.
@@ -1356,7 +1358,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","detonateMines","crash","move","attack","speed","hazard","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -1364,6 +1366,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="collision") return collide(actor,payload,state,user);
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
+  if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not
   // introduce a new mass/speed snapshot or certify the alpha landing formula.
@@ -2317,6 +2320,55 @@ async function settleContacts(state,contactTokens) {
   });
 }
 
+// Remote-controlled mines (Classic p. 32). A field laid by a remote or dual
+// layer records its trigger and the vehicle that holds the control.
+function remoteMineRecord(actor,weapon) {
+  const trigger=weapon.system.mineTrigger??"contact";
+  return ["mine","improvedMine"].includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
+}
+const remoteOnly=data=>["mine","improvedMine"].includes(data?.kind)&&data.trigger==="remote";
+
+// Setting off one of this vehicle's remote or dual mine fields is a firing
+// action (p. 32). The mines go off as if run over and triggered: each tire
+// within 1" of the counter's edge takes the tire damage, and the field is
+// removed. Interpretations: the underbody damage, which p. 32 gives to "the
+// vehicle that set the mines off", goes to every vehicle whose counter is over
+// the mine counter; the control works at any range; and pedestrians within the
+// burst radius take the ordinary mine burst.
+async function detonateMines(actor,payload,state,user) {
+  if(actor.type!=="vehicle")throw new Error("Set off mines from the vehicle that laid them.");
+  if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+  await assertMovementComplete(state);
+  const gunner=crewActor(actor,payload.person,"driver");
+  if(!gunner)throw new Error("Choose a crew member to set off the mines.");
+  if(actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot use vehicle weapon controls.");
+  if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
+  if(gunner.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
+  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
+  const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
+  if(!zone||!["mine","improvedMine"].includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
+  if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
+  // Spend the firing action, then remove the field, before any damage: the
+  // same mines can never go off twice.
+  await gunner.update({"system.lastFired":turnKey(state)});
+  if(gunner.system.lastFired!==turnKey(state))throw new Error("The firing action was not recorded; the mines did not go off.");
+  await scene.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);
+  if(scene.drawings?.get?.(zone.drawing.id))throw new Error("The mine field was not removed; the mines did not go off. This turn's firing action is spent.");
+  const effect=zoneEffect(zone.data.kind,{roll:1}),summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
+  for(const token of scene.tokens) {
+    const other=token.actor;if(other?.type!=="vehicle")continue;
+    const shape=tokenPose(token);
+    summaries.push(...await damageTires(other,effect.tireDamage,{wheelDamage:true,select:tire=>zoneDistance(tirePoint(shape.pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9}));
+    if(!polygonsOverlapInterior(counterCorners(shape.pose,shape.length,shape.width),counterCorners(zone.pose,zone.length,zone.width)))continue;
+    const damage=await roll(effect.underbodyDamage);
+    summaries.push(`${other.name}: underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(other,{side:"underbody",amount:damage.total,travelHeading:travelHeadingOf(shape.pose,other.system.speed)},state));
+  }
+  const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state);
+  if(burst.hits.length){state.pending.push(...burst.hits);await saveEncounter(state);summaries.push(...burst.reports);}
+  summaries.push("mine field removed");
+  return `${summaries.filter(Boolean).join("; ")}.`;
+}
+
 async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeEffect}={}) {
   if(weapon.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
@@ -2330,7 +2382,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   if(validateOnly)return;
   beforeEffect?.();
-  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
+  await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}]);
   await weapon.update({...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state)});
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${roadNames[kind]} field; ammunition ${weapon.system.ammunition.value}.`;

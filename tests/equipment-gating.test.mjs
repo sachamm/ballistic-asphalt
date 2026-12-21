@@ -33,6 +33,8 @@ test("special-action readiness allows implemented equipment actions and fails cl
     ["infraredHeavyLaser", "standardFire"],
     ["flame", "standardFire"],
     ["improvedMine", "dropHazard"],
+    ["remoteMine", "detonateMines"],
+    ["dualImprovedMine", "detonateMines"],
     ["spikeProjector", "projectSpikes"],
     ["grenadeLauncher", "loadGrenadeLauncher"],
     ["grenadeLauncher", "fireGrenadeLauncher"],

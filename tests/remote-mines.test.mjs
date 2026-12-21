@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 32 remote-controlled mines, through the real commands.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {isSpecialActionAllowed} from "../module/rules/equipment-gating.mjs";
+import {resetGameplay,driver,vehicle,token,command,saved,scene} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+test("remote-only mines cost the same; mines that also go off when run over cost double",()=>{
+  for(const [key,base] of [["Mine","mine"],["ImprovedMine","improvedMine"]]) {
+    const remote=PRESETS[`remote${key}`],dual=PRESETS[`dual${key}`],plain=PRESETS[base];
+    assert.equal(plain.system.mineTrigger,undefined);
+    assert.equal(remote.system.mineTrigger,"remote");assert.equal(dual.system.mineTrigger,"dual");
+    assert.equal(remote.system.ammoCost,plain.system.ammoCost);assert.equal(dual.system.ammoCost,plain.system.ammoCost*2);
+    for(const variant of [remote,dual]) {
+      assert.equal(variant.system.cost,plain.system.cost);assert.equal(variant.system.weight,plain.system.weight);
+      assert.equal(variant.flags["ballistic-asphalt"].source.page,32);
+    }
+  }
+  assert.equal(isSpecialActionAllowed("remoteMine","detonateMines").allowed,true);
+  assert.equal(isSpecialActionAllowed("mine","detonateMines").allowed,false);
+});
+
+// A layer car whose rear drop puts a half-inch mine counter at x 0-50, y 500-550 px.
+async function laid(preset="remoteMine") {
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset});const layer=a.items.find(item=>item.system.mineTrigger==="remote"||item.system.mineTrigger==="dual"||item.system.kind.endsWith("ine"));
+  await command("start");
+  await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const drawing=scene.drawings[0];
+  return {p,a,t,layer,drawing};
+}
+const nextTurn=()=>{saved.turn+=1;saved.phase=1;};
+const forceTrigger=()=>{const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&this.forceOne!==false){this.total=1;this.dice[0].results[0].result=1;}return this;}};};
+
+test("a remote field records its trigger and layer, and crossing it sets nothing off",async()=>{
+  const {a,t,drawing}=await laid();
+  t.y=0;
+  assert.deepEqual({kind:drawing.getFlag("ballistic-asphalt","hazard").kind,trigger:drawing.getFlag("ballistic-asphalt","hazard").trigger,layer:drawing.getFlag("ballistic-asphalt","hazard").layer},{kind:"mine",trigger:"remote",layer:a.uuid});
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();
+  forceTrigger();b.system.speed=10;
+  const report=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(report,/mines/);
+  assert.equal(scene.drawings.length,1);assert.equal(b.system.armor.underbody.value,20);
+});
+
+test("the layer's crew sets the field off as a firing action: nearby tires, the vehicle over it and the field",async()=>{
+  const {p,a,drawing}=await laid();
+  // A second car stands over the mine counter.
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();
+  const underbody=b.system.armor.underbody.value,layerUnderbody=a.system.armor.underbody.value;
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.match(report,/Layer driver set off the mines field by remote control/);
+  assert.match(report,/Victim car: underbody 2d6 \[3, 3\] = 6/);
+  assert.match(report,/Victim car, tire 1: 1d6 \[3\] = 3; 3 damage/);
+  assert.match(report,/mine field removed/);
+  assert.equal(scene.drawings.length,0);
+  assert.ok(b.system.armor.underbody.value<underbody);
+  // The layer's own counter is not over the mines: its tires within 1" are hit, its underbody is not.
+  assert.equal(a.system.armor.underbody.value,layerUnderbody);
+  assert.match(report,/Layer, tire 3: 1d6 \[3\] = 3; 3 damage/);
+  assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
+
+test("only the laying vehicle, with a firing action left, can set off its remote or dual mines",async()=>{
+  const {p,a,drawing}=await laid();
+  // The drop itself used this turn's firing action.
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already used this turn's firing action/);
+  nextTurn();
+  const q=driver("Other"),b=vehicle("Other car",q);game.actors.push(q,b);token(b,300,0,0);saved.participants.push(b.uuid);
+  await assert.rejects(command("detonateMines",b,{fieldId:drawing.id,person:q.id}),/Only the vehicle that laid/);
+  await assert.rejects(command("detonateMines",a,{fieldId:"missing",person:p.id}),/Choose a mine field/);
+  assert.equal(scene.drawings.length,1);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn-1}`);
+  await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.equal(scene.drawings.length,0);
+});
+
+test("contact-only mines cannot be set off by remote control",async()=>{
+  const {p,a,drawing}=await laid("mine");
+  assert.equal(drawing.getFlag("ballistic-asphalt","hazard").trigger,undefined);
+  nextTurn();
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/Only the vehicle that laid remote-controlled mines/);
+  assert.equal(scene.drawings.length,1);
+});
+
+test("dual-trigger mines still go off when run over",async()=>{
+  const {t,drawing}=await laid("dualMine");
+  t.y=0;
+  assert.equal(drawing.getFlag("ballistic-asphalt","hazard").trigger,"dual");
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();
+  forceTrigger();b.system.speed=10;
+  const report=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});
+  assert.match(report,/mines: direct contact; trigger 1d6 \[1\] = 1, detonated/);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a remote detonation bursts on exposed pedestrians within one inch",async()=>{
+  const {p,a,drawing}=await laid();
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,60,500,0);saved.participants.push(walker.uuid);
+  nextTurn();
+  const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  assert.match(report,/Walker: burst 1d6 \[3\] = 3/);
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===walker.uuid&&hit.personalBurst));
+});
+
+test("a failed firing-action write sets nothing off",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();
+  const update=p.update.bind(p);p.update=async()=>p;
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/firing action was not recorded; the mines did not go off/);
+  p.update=update;assert.equal(scene.drawings.length,1);
+});
