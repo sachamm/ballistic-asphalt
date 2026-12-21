@@ -1095,7 +1095,7 @@ async function startEncounter(user) {
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck})});
   }
   // Each vehicle's damage points as the first phase begins (debris production).
-  state.damageBaseline=damageBaselines(actors);
+  state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat keeps its latest value.
@@ -1203,7 +1203,7 @@ async function advancePhase(user,payload) {
     state.detachedSidecars=remainingSidecars;
   }
   // Debris and obstacles from this phase's damage (Classic pp. 22-23).
-  summaries.push(...await produceDebris(state,{scene:canvas.scene,counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  summaries.push(...await produceDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[]});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));

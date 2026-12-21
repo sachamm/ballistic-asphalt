@@ -384,17 +384,23 @@ and the service `module/services/debris-production.mjs`:
   vehicle is compared with that record.
 - **Placement.** A debris or obstacle terrain Region (a polygon) is created
   touching the middle of the side hit, its long edge along that side. Its name
-  gives the vehicle, turn and phase. A vehicle whose counter is not on the
-  current scene is reported for the GM to place by hand, and so is a Region
-  that could not be created or read back. The phase still ends.
+  gives the vehicle, turn and phase. It goes on the scene of the vehicle's
+  counter, whichever scene the GM is viewing, and covers only that counter's
+  level and exactly its elevation, so a road above or below is unaffected. A
+  vehicle whose counter cannot be found is reported for the GM to place by
+  hand, and so is a Region that could not be created or read back (its kind,
+  source and placement are all checked). The phase still ends.
 - **Retries.** Each Region records the encounter, turn, phase and vehicle it
   came from, so a phase end that is retried after a failed save reports it as
-  already placed instead of creating it again. If the retry calls for another
-  kind or side (more damage since), the report asks the GM to change it. When
-  a Region may exist but could not be confirmed, the report asks the GM to
-  check the scene before placing one by hand. A retry whose damage no longer
-  produces anything (lowered after the failed save) reports the Region to
-  remove. Tires are matched by position, or by a corner only one tire has, so
+  already placed instead of creating it again. The search reads Regions one at
+  a time across every scene, starting with the scene recorded for the counter
+  at the phase start and the counter's current scene. If the retry calls for
+  another kind or side (more damage since), the report asks the GM to change
+  it. When a Region may exist but could not be confirmed, or some Region could
+  not be read, the report asks the GM to check before placing one by hand. A
+  retry whose damage no longer produces anything (lowered after the failed
+  save, but not to 0) reports the Region to remove, or says the check was
+  inconclusive. Tires are matched by position, or by a corner only one tire has, so
   a reordered tire list neither adds nor hides damage. Limit: a produced
   obstacle picked up before its phase end is retried loses its source record,
   so the retry places another; the GM removes it.

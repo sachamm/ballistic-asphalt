@@ -7,7 +7,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection} from "./support/gameplay-fixture.mjs";
+import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
 
 beforeEach(resetGameplay);
 
@@ -146,7 +147,7 @@ test("a retry that now calls for an obstacle, or a scene that cannot be read, is
   assert.equal(produced().length,1);
   await b.update({"system.armor.rear.value":8});
   const [region]=produced();region.toObject=()=>{throw new Error("unreadable Region");};
-  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but the scene's Regions could not be checked \(unreadable Region\); check the scene and place debris behind it by hand if it is missing/);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(unreadable Region\); check them and place debris behind it by hand if it is missing/);
   assert.equal(saved.phase,3);
 });
 
@@ -188,8 +189,68 @@ test("a Region created but not read back asks the GM to check before placing one
 test("an unclear point hit is said in a by-hand report too",async()=>{
   const {b,tb}=await duel();
   await b.update({"system.armor.front.value":14,"system.armor.rear.value":14});
-  tb.parent={id:"elsewhere"};
-  assert.match(await command("next"),/B produced debris \(12 damage this phase\); its counter is not on this scene, so place debris behind it \(the point hit is unclear, so the GM may move it\) by hand/);
+  scene.tokens.splice(scene.tokens.indexOf(tb),1);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but its counter could not be found on any scene; place debris behind it \(the point hit is unclear, so the GM may move it\) by hand/);
+  assert.equal(produced().length,0);
+});
+
+// Fails the save that would move the encounter to phase 2, once.
+function failPhaseSave() {
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  return ()=>{game.settings.set=set;};
+}
+const otherScene=()=>({id:"other",grid:scene.grid,levels:scene.levels,tokens:new Collection(),drawings:new Collection(),regions:new Collection()});
+
+test("a retry after the GM views another scene finds the Region on the counter's scene",async()=>{
+  const {b,fire}=await duel();
+  const other=otherScene();game.scenes={contents:[other,scene]};
+  await fire("4d6");
+  const restore=failPhaseSave();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  canvas.scene=other;
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
+  assert.equal(produced().length,1);
+  assert.equal(other.regions.length,0,"nothing is placed on the viewed scene");
+  assert.equal(saved.damageBaseline[b.uuid].sceneId,"scene","the record names the counter's scene");
+});
+
+test("an unreadable Region makes the stale-counter check say it is inconclusive",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const restore=failPhaseSave();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  const [region]=produced();region.toObject=()=>{throw new Error("bad Region");};
+  await b.update({"system.armor.front.value":11});
+  const report=await command("next");
+  assert.match(report,/B's damage this phase \(9\) produces no counter, but the scenes' Regions could not all be checked for one placed by an earlier attempt at this phase end \(bad Region\); remove any such Region by hand/);
+  assert.doesNotMatch(report,/A's damage/,"an undamaged vehicle is not checked");
+});
+
+test("a read-back whose placement was changed is not confirmed",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const regions=await create(...args);for(const region of regions)region.source.flags["ballistic-asphalt"].producedBy.placement="left";return regions;};
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved/);
+});
+
+test("a produced Region covers only the counter's level and elevation",async()=>{
+  const {tb,ta,fire}=await duel();
+  tb.elevation=20;
+  await fire("4d6");
+  await command("next");
+  const [region]=produced(),data=region.toObject();
+  assert.deepEqual(data.elevation,{bottom:20,top:20,topInclusive:true});
+  assert.deepEqual(data.levels,["defaultLevel0000"]);
+  const seen=at=>terrainRegionSources(scene,at).some(source=>source.id===region.id);
+  assert.equal(seen(ta),false,"a vehicle on the road below does not meet it");
+  ta.elevation=20;
+  assert.equal(seen(ta),true,"a vehicle on the same floor does");
 });
 
 test("a Region that is not read back is reported for the GM, and the phase still ends",async()=>{
