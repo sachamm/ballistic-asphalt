@@ -2295,7 +2295,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   try {
     // The ditch is not written: its far wall takes no damage.
     if(!ditch)await commit("the obstacle's remaining DP was saved",["region"],async()=>{
-      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user);
+      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user,{confirm:false});
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});

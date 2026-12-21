@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The GM terrain-Region form (#13): its explanations are the service's own
+// refusals, it saves only through the GM-only, snapshot-guarded service, and
+// its lifecycle follows the Region it edits.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_UNCONFIRMED} from "../module/services/terrain-regions.mjs";
+import {terrainFormData,terrainRegionFormView,applyTerrainFormView,readTerrainForm,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
+import {resetGameplay,scene,gm,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+const ellipse={type:"ellipse",x:0,y:0,radiusX:5,radiusY:5};
+function region(name,terrain,shapes=[rect(0,0,100,100)]) {
+  const document=new RegionDocument();
+  document.name=name;document.documentName="Region";
+  Object.assign(document.source,{name,shapes,flags:terrain===undefined?{}:{"ballistic-asphalt":{terrain}}});
+  document.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(document.source,path,value);return document;};
+  document.unsetFlag=async(scope,key)=>{delete document.source.flags?.[scope]?.[key];return document;};
+  scene.regions.push(document);return document;
+}
+const tag=document=>document.source.flags?.["ballistic-asphalt"]?.terrain;
+const refusal=async(document,data)=>{try{await configureTerrainRegion(document,data,gm);}catch(error){return error.message;}return "";};
+
+// A small stand-in for the form's own elements.
+function formRoot(values={}) {
+  const doc={activeElement:null};
+  const inputs={kind:{value:values.kind??""},depthFeet:{value:values.depthFeet??""},widthFeet:{value:values.widthFeet??""},hasRamp:{checked:values.hasRamp===true},immovable:{checked:values.immovable===true},dp:{value:values.dp??""}};
+  for(const input of Object.values(inputs))input.disabled=false;
+  const group=(field,names)=>({hidden:false,dataset:{terrainField:field},querySelectorAll:()=>names.map(name=>inputs[name])});
+  const groups=[group("water",["depthFeet"]),group("ditch",["widthFeet","hasRamp"]),group("obstacle",["immovable"]),group("fixedObstacle",["dp"])];
+  const make=()=>({focus(){doc.activeElement=this;}});
+  const save=make(),clear=make(),problem={textContent:""},listeners={};
+  const all=[...Object.values(inputs),save,clear,problem];
+  const root={ownerDocument:doc,inputs,groups,save,clear,problem,listeners,
+    contains:node=>all.includes(node),
+    addEventListener:(type,callback)=>{(listeners[type]??=[]).push(callback);},
+    querySelector:selector=>{const name=/^\[name="(\w+)"\]$/.exec(selector)?.[1];if(name)return inputs[name]??null;return {"[data-terrain-save]":save,'[data-action="clear"]':clear,"[data-terrain-problem]":problem}[selector]??null;},
+    querySelectorAll:selector=>selector==="[data-terrain-field]"?groups:[]};
+  return root;
+}
+
+// A stand-in for ApplicationV2 and the hook registry, set up per test.
+let hookList,notices;
+class Base {
+  static DEFAULT_OPTIONS={};
+  constructor(options={}){this.options=options;this.id=options.id;this.renders=0;this.closed=0;}
+  async _prepareContext(){return {};}
+  async _onFirstRender(){}
+  async _onRender(){}
+  _onClose(){}
+  render(){this.element??=formRoot();this.rendering=this.#render();return this.rendering;}
+  async #render(){this.renders++;if(this.renders===1){await this._onFirstRender({},{});}await this._onRender(await this._prepareContext({}),{});return this;}
+  async close(){this.closed++;this._onClose({});return this;}
+}
+beforeEach(()=>{
+  resetGameplay();
+  hookList=[];notices=[];let next=0;
+  globalThis.Hooks={on:(name,callback)=>{const id=++next;hookList.push({name,callback,id});return id;},off:(name,id)=>{hookList=hookList.filter(hook=>!(hook.name===name&&hook.id===id));}};
+  globalThis.foundry.applications={api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class},instances:new Map()};
+  globalThis.ui={notifications:{warn:message=>notices.push(message),error:message=>notices.push(message)}};
+});
+const fire=async(name,...args)=>{for(const hook of hookList.filter(hook=>hook.name===name))await hook.callback(...args);};
+const loadApp=()=>import("../module/sheets/terrain-region-config.mjs");
+async function openForm(document) {
+  const {TerrainRegionConfig}=await loadApp();
+  const app=TerrainRegionConfig.open(document);
+  await app.rendering;
+  return {app,TerrainRegionConfig};
+}
+
+test("form data keeps only the chosen kind's inputs and leaves blank numbers for the admission to explain",()=>{
+  assert.equal(terrainFormData({kind:""}),null);
+  assert.deepEqual(terrainFormData({kind:"water",depthFeet:"1.5",widthFeet:"9",dp:"4"}),{kind:"water",depthFeet:1.5});
+  assert.deepEqual(terrainFormData({kind:"water",depthFeet:""}),{kind:"water",depthFeet:undefined});
+  assert.deepEqual(terrainFormData({kind:"ditch",widthFeet:"3",hasRamp:"on"}),{kind:"ditch",widthFeet:3,hasRamp:true});
+  assert.deepEqual(terrainFormData({kind:"obstacle",immovable:true}),{kind:"obstacle",immovable:true});
+  assert.deepEqual(terrainFormData({kind:"obstacle",immovable:false}),{kind:"obstacle"});
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"6"}),{kind:"fixedObstacle",dp:6});
+  assert.deepEqual(terrainFormData({kind:"gravel",depthFeet:"2"}),{kind:"gravel"});
+});
+
+test("the form's explanation is exactly the service's refusal for the same draft",async()=>{
+  const creek=region("Creek"),round=region("Round",undefined,[ellipse]);
+  for(const [document,values] of [[creek,{kind:"water",depthFeet:""}],[creek,{kind:"water",depthFeet:"-1"}],[creek,{kind:"ditch",widthFeet:"0"}],[creek,{kind:"fixedObstacle",dp:"1.5"}],[round,{kind:"debris"}]]) {
+    const view=terrainRegionFormView({source:document.toObject(true),isGM:true,values});
+    assert.ok(view.problem.startsWith("Terrain was not set: "),view.problem);
+    assert.equal(view.problem,await refusal(document,terrainFormData(values)));
+  }
+  assert.equal(tag(creek),undefined);assert.equal(tag(round),undefined);
+  assert.equal(terrainRegionFormView({source:creek.toObject(true),isGM:true,values:{kind:"water",depthFeet:"1"}}).problem,"");
+  assert.equal(terrainRegionFormView({source:creek.toObject(true),isGM:false,values:{kind:"water",depthFeet:"1"}}).problem,TERRAIN_GM_ONLY);
+  assert.equal(await configureTerrainRegion(creek,{kind:"water",depthFeet:1},owner).catch(error=>error.message),TERRAIN_GM_ONLY);
+});
+
+test("the view shows the saved tag, flags one movement ignores, and shows only the chosen kind's inputs",()=>{
+  const view=terrainRegionFormView({source:region("Ford",{kind:"water",depthFeet:1}).toObject(true),isGM:true});
+  assert.equal(view.saved,"Saved: Water, 1 ft deep.");assert.equal(view.ignored,"");
+  assert.deepEqual(view.show,{water:true,ditch:false,obstacle:false,fixedObstacle:false});
+  assert.equal(view.options.find(option=>option.selected).value,"water");assert.equal(view.values.depthFeet,1);
+  const stale=terrainRegionFormView({source:region("Pond",{kind:"water",depthFeet:1},[ellipse]).toObject(true),isGM:true});
+  assert.match(stale.ignored,/^Movement ignores the saved tag: .*ellipse/);
+  assert.equal(terrainRegionFormView({source:region("Lot").toObject(true),isGM:true}).saved,"No terrain tag is saved on this Region.");
+  assert.equal(describeTerrain({kind:"obstacle",immovable:true}),"Obstacle, cannot be carried");
+  assert.equal(describeTerrain({kind:"ditch",widthFeet:3,hasRamp:true}),"Ditch, 3 ft wide, with a ramp");
+  const root=formRoot({kind:"ditch"});
+  applyTerrainFormView(root,terrainRegionFormView({source:region("Cut").toObject(true),isGM:true,values:readTerrainForm(root)}));
+  assert.deepEqual(root.groups.map(group=>group.hidden),[true,false,true,true]);
+  assert.equal(root.inputs.depthFeet.disabled,true);assert.equal(root.inputs.widthFeet.disabled,false);assert.equal(root.inputs.hasRamp.disabled,false);assert.equal(root.inputs.dp.disabled,true);
+});
+
+test("the service refuses a save when the Region's shapes or tag changed after the form was shown, and writes nothing",async()=>{
+  const creek=region("Creek",{kind:"water",depthFeet:1}),snapshot=terrainTagRecord(creek);
+  creek.source.shapes=[rect(0,0,50,50)];
+  await assert.rejects(configureTerrainRegion(creek,{kind:"water",depthFeet:2},gm,{snapshot}),error=>error.message===TERRAIN_CHANGED);
+  assert.deepEqual(tag(creek),{kind:"water",depthFeet:1});
+  const later=terrainTagRecord(creek);creek.source.flags["ballistic-asphalt"].terrain={kind:"debris"};
+  await assert.rejects(configureTerrainRegion(creek,null,gm,{snapshot:later}),error=>error.message===TERRAIN_CHANGED);
+  assert.deepEqual(tag(creek),{kind:"debris"});
+  await assert.rejects(configureTerrainRegion({documentName:"Drawing"},{kind:"debris"},gm),error=>error.message===TERRAIN_NOT_REGION);
+});
+
+test("a write that resolves without saving is reported as unconfirmed; a rejected one keeps its own error",async()=>{
+  const creek=region("Creek");creek.update=async()=>creek;
+  await assert.rejects(configureTerrainRegion(creek,{kind:"water",depthFeet:1},gm),error=>error.message===TERRAIN_UNCONFIRMED);
+  creek.update=async()=>{throw new Error("You lack permission to update this Region.");};
+  await assert.rejects(configureTerrainRegion(creek,{kind:"debris"},gm),error=>error.message==="You lack permission to update this Region.");
+  assert.equal(tag(creek),undefined);
+  creek.unsetFlag=async()=>creek;creek.source.flags={"ballistic-asphalt":{terrain:{kind:"debris"}}};
+  await assert.rejects(configureTerrainRegion(creek,null,gm),error=>error.message===TERRAIN_UNCONFIRMED);
+});
+
+test("only a GM can open the form, from the Region sheet's header menu or the API",async()=>{
+  const {TerrainRegionConfig,addTerrainHeaderControl}=await loadApp(),creek=region("Creek");
+  assert.equal(TerrainRegionConfig.open(creek,{user:owner}),null);
+  assert.equal(TerrainRegionConfig.open({documentName:"Drawing"}),null);
+  assert.deepEqual(notices,[TERRAIN_GM_ONLY,TERRAIN_NOT_REGION]);
+  const playerControls=[];game.user=owner;addTerrainHeaderControl({document:creek},playerControls);assert.deepEqual(playerControls,[]);
+  game.user=gm;const controls=[];addTerrainHeaderControl({document:{documentName:"Drawing"}},controls);assert.deepEqual(controls,[]);
+  addTerrainHeaderControl({document:creek},controls);
+  assert.equal(controls.length,1);assert.equal(controls[0].label,"Ballistic Asphalt terrain");assert.equal(controls[0].visible(),true);
+  const app=controls[0].onClick();await app.rendering;
+  assert.ok(app instanceof TerrainRegionConfig);assert.equal(app.region,creek);assert.equal(app.id,`ba-terrain-region-${creek.id}`);
+  foundry.applications.instances.set(app.id,app);
+  assert.equal(TerrainRegionConfig.open(creek),app,"a second open brings the same form forward");
+});
+
+test("saving from the form stores the admitted tag, reports it and returns focus to Save",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
+  const context=await app._prepareContext({});
+  assert.equal(context.regionName,"Creek");assert.equal(context.ids.problem,`ba-terrain-${creek.id}-problem`);
+  Object.assign(app.element.inputs.kind,{value:"water"});app.element.inputs.depthFeet.value="1";
+  app.element.ownerDocument.activeElement=app.element.save;
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.deepEqual(tag(creek),{kind:"water",depthFeet:1});
+  assert.equal(app.terrainStatus,"Terrain saved: Water, 1 ft deep.");assert.equal(app.terrainError,"");
+  assert.equal(app.element.ownerDocument.activeElement,app.element.save);
+});
+
+test("a refused save keeps the draft, shows the service's text as the error and returns focus to the control used",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek);
+  app.element.inputs.kind.value="water";
+  for(const listener of app.element.listeners.input)listener();
+  assert.equal(app.element.problem.textContent,"Terrain was not set: Water depth (feet) must be a positive number.");
+  assert.equal(app.element.groups[0].hidden,false);
+  app.element.ownerDocument.activeElement=app.element.save;
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,"Terrain was not set: Water depth (feet) must be a positive number.");
+  assert.deepEqual(app.terrainDraft.kind,"water");assert.equal(tag(creek),undefined);
+  assert.equal(app.element.ownerDocument.activeElement,app.element.save);
+});
+
+test("a Region changed by someone else after the form was shown is not overwritten",async()=>{
+  const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
+  creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
+  app.element.inputs.kind.value="gravel";
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,TERRAIN_CHANGED);assert.deepEqual(tag(creek),{kind:"rubble"});
+  // That failed save re-rendered with a fresh snapshot, so the GM can now save over what they see.
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.deepEqual(tag(creek),{kind:"gravel"});
+});
+
+test("removing the tag clears it; the form follows updates to its Region and closes when the Region is deleted",async()=>{
+  const creek=region("Creek",{kind:"debris"}),other=region("Other"),{app,TerrainRegionConfig}=await openForm(creek);
+  app.element.ownerDocument.activeElement=app.element.clear;
+  await TerrainRegionConfig.DEFAULT_OPTIONS.actions.clear.call(app);
+  assert.equal(tag(creek),undefined);assert.equal(app.terrainStatus,"Terrain tag removed.");
+  assert.equal(app.element.ownerDocument.activeElement,app.element.clear);
+  const renders=app.renders;
+  await fire("updateRegion",other);assert.equal(app.renders,renders);
+  await fire("updateRegion",creek);assert.equal(app.renders,renders+1);
+  await fire("deleteRegion",other);assert.equal(app.closed,0);
+  await fire("deleteRegion",creek);assert.equal(app.closed,1);
+  assert.deepEqual(hookList,[],"closing removes the form's hooks");
+});

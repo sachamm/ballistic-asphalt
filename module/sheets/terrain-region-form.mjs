@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// View logic for the GM terrain-Region form (#13). Pure apart from the small
+// DOM helpers at the end, which touch only the form's own elements. Every
+// explanation is the text the service refuses with, from the same admission
+// (terrainTagAdmission), so the form never accepts a tag the engine ignores.
+import {sceneTerrainRegions,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {TERRAIN_GM_ONLY} from "../services/terrain-regions.mjs";
+
+const ID="ballistic-asphalt";
+export const TERRAIN_KIND_LABELS=Object.freeze({
+  "":"No terrain",debris:"Debris",obstacle:"Obstacle",rubble:"Rubble",water:"Water",ditch:"Ditch",
+  fixedObstacle:"Fixed obstacle",paved:"Paved surface",gravel:"Gravel surface",offroad:"Open country (off-road surface)"
+});
+// The extra inputs each kind reads; every other input is hidden and disabled.
+export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp"]});
+const checked=value=>value===true||value==="on"||value==="true";
+
+// Form values (input strings, a checkbox boolean) to the data the service
+// receives. No kind means removing the tag (null). Empty numbers stay
+// undefined so the admission explains them instead of guessing a value.
+export function terrainFormData(values={}) {
+  const kind=String(values.kind??"");
+  if(!kind)return null;
+  const number=value=>value===""||value===null||value===undefined?undefined:Number(value);
+  const data={kind};
+  if(kind==="water")data.depthFeet=number(values.depthFeet);
+  if(kind==="ditch"){data.widthFeet=number(values.widthFeet);data.hasRamp=checked(values.hasRamp);}
+  if(kind==="obstacle"&&checked(values.immovable))data.immovable=true;
+  if(kind==="fixedObstacle")data.dp=number(values.dp);
+  return data;
+}
+
+// The form values that show a saved tag.
+export function terrainFormValues(terrain) {
+  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??""};
+}
+
+export function describeTerrain(terrain) {
+  if(!terrain?.kind)return "no terrain";
+  const label=TERRAIN_KIND_LABELS[terrain.kind]??String(terrain.kind);
+  if(terrain.kind==="water")return `${label}, ${terrain.depthFeet} ft deep`;
+  if(terrain.kind==="ditch")return `${label}, ${terrain.widthFeet} ft wide${terrain.hasRamp?", with a ramp":""}`;
+  if(terrain.kind==="fixedObstacle")return `${label}, ${terrain.dp} DP`;
+  if(terrain.kind==="obstacle"&&terrain.immovable)return `${label}, cannot be carried`;
+  return label;
+}
+
+// The whole form view for one Region's saved source data. `values` is the
+// GM's unsaved draft, or null to show the saved tag.
+export function terrainRegionFormView({source,isGM,values=null}) {
+  const saved=source?.flags?.[ID]?.terrain??null;
+  const current={...terrainFormValues(saved),...(values??{})};
+  let ignored="";
+  if(saved) {
+    const {unsupported}=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,terrain:saved}],1);
+    if(unsupported.length)ignored=`Movement ignores the saved tag: ${unsupported[0].reason}`;
+  }
+  let problem="";
+  if(!isGM)problem=TERRAIN_GM_ONLY;
+  else {
+    const data=terrainFormData(current);
+    if(data!==null){const {problem:reason}=terrainTagAdmission(source,data);if(reason)problem=terrainTagRefusal(reason);}
+  }
+  const kind=String(current.kind??"");
+  return {
+    gm:Boolean(isGM),
+    saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
+    ignored,problem,
+    options:Object.entries(TERRAIN_KIND_LABELS).map(([value,label])=>({value,label,selected:value===kind})),
+    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??""},
+    show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle"}
+  };
+}
+
+// Reads the draft from the form's own controls.
+export function readTerrainForm(root) {
+  const field=name=>root.querySelector(`[name="${name}"]`);
+  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??""};
+}
+
+// Updates the explanation and which kind's inputs are present, without a
+// re-render, so focus stays where the GM is typing. Inputs of other kinds are
+// hidden and disabled, so they are neither focusable nor submitted.
+export function applyTerrainFormView(root,view) {
+  const problem=root.querySelector("[data-terrain-problem]");
+  if(problem&&problem.textContent!==view.problem)problem.textContent=view.problem;
+  for(const group of root.querySelectorAll("[data-terrain-field]")) {
+    const shown=view.show[group.dataset.terrainField]===true;
+    group.hidden=!shown;
+    for(const input of group.querySelectorAll("input"))input.disabled=!shown;
+  }
+}
+
+// Sends one save or removal, ignoring a second one while the first is pending.
+// On success the status names what is saved and the error clears; on failure
+// the service's message is the error. Focus returns to the activating control (Save by default)
+// only if it was inside the form. `render` refreshes the form afterwards.
+export async function runTerrainSave(app,data,{configure,render,control=null}) {
+  if(app.terrainPending)return false;
+  app.terrainPending=true;app.terrainError="";app.terrainStatus=data===null?"Removing the terrain tag…":"Saving terrain…";
+  const root=app.element,doc=root?.ownerDocument;
+  const hadFocus=Boolean(doc&&root?.contains?.(doc.activeElement));
+  let saved=false;
+  try {
+    await configure(data,app.terrainSnapshot);
+    app.terrainDraft=null;app.terrainStatus=data===null?"Terrain tag removed.":`Terrain saved: ${describeTerrain(data)}.`;saved=true;
+  } catch(error) {
+    app.terrainStatus="";
+    app.terrainError=typeof error?.message==="string"&&error.message.trim()?error.message:"The terrain tag could not be saved.";
+  } finally {app.terrainPending=false;}
+  await render();
+  if(hadFocus){const target=app.element?.querySelector(control??'[data-terrain-save]');target?.focus?.();}
+  return saved;
+}

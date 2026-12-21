@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 
 const ID="ballistic-asphalt";
@@ -239,15 +239,34 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
   }
 }
 
-// GM helper for macros and the console: validate and store (or clear, with
-// null) the terrain flag on a scene Region.
-export async function configureTerrainRegion(region,data,user=game.user) {
-  if(!user?.isGM)throw new Error("Only a GM can configure terrain regions.");
-  if(!region||region.documentName!=="Region")throw new Error("Choose a scene Region.");
-  if(data===null)return region.unsetFlag(ID,"terrain");
-  const terrain=terrainRegionData(data),source=region.toObject(true);
-  const [problem]=sceneTerrainRegions([{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain}],1).unsupported;
-  if(problem)throw new Error(`Terrain was not set: ${problem.reason}`);
+export const TERRAIN_GM_ONLY="Only a GM can configure terrain regions.";
+export const TERRAIN_NOT_REGION="Choose a scene Region.";
+export const TERRAIN_CHANGED="The Region's shape or terrain changed while this was being saved; review it and save again.";
+export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Review the Region's terrain before trying again.";
+// The saved shapes and terrain flag a tag decision depends on.
+export const terrainTagRecord=region=>{const source=region.toObject(true);return JSON.stringify({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
+
+// Validate and store (or clear, with null) the terrain flag on a scene Region.
+// Used by the GM configuration form and by macros or the console. Admission is
+// terrainTagAdmission, the engine's own conversion. One snapshot of the
+// Region's shapes and flag, taken when the tag is decided (`snapshot`, or
+// now), is compared immediately before the write. A rejected write throws its
+// own error; one that resolves is read back unless the caller confirms the
+// saved flag itself (`confirm: false`, as the fixed-obstacle collision does,
+// to word its own recovery). Refusals throw the same texts the form shows.
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true}={}) {
+  if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
+  if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
+  const before=snapshot??terrainTagRecord(region);
+  let terrain=null;
+  if(data!==null) {
+    const admission=terrainTagAdmission(region.toObject(true),data);
+    if(admission.problem)throw new Error(terrainTagRefusal(admission.problem));
+    terrain=admission.terrain;
+  }
+  if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.
-  return region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
+  const result=terrain===null?await region.unsetFlag(ID,"terrain"):await region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
+  if(confirm&&JSON.stringify(region.toObject(true).flags?.[ID]?.terrain??null)!==JSON.stringify(terrain))throw new Error(TERRAIN_UNCONFIRMED);
+  return result??region;
 }
