@@ -2023,6 +2023,18 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const PARTS=["token","region","scene","road","speed","handling","vehicle","remote","encounter"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
+  // Another resolution of this pair may have saved its contact record while
+  // this one rolled or waited. Its roll is then the one that counts: this
+  // command's numbers are not offered for adjudication or a retry.
+  const pairKey=contactKey(actor.uuid,reference),loadedRecord=canonical(readContacts(loaded.collisionContacts).find(record=>record.key===pairKey)??null);
+  const rival=()=>{
+    let record;try{record=readContacts(game.settings.get(ID,"encounter")?.collisionContacts).find(record=>record.key===pairKey);}catch{return null;}
+    return record&&record.operation!==watch.id&&canonical(record)!==loadedRecord?record:null;
+  };
+  const refusal=fallback=>{
+    const record=rival();
+    return record?`Another resolution of the collision between ${actor.name} and ${obstacle.name} was recorded while this one was being resolved (turn ${record.turn}, phase ${record.phase}, ${record.status==="applied"?"applied":"in progress or interrupted"}). This command applied no effects and its roll is discarded: do not adjudicate or repeat it; the recorded collision stands.`:fallback;
+  };
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
   const input={type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm};
   const initial=fixedObstacleCollision(input);
@@ -2039,7 +2051,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   catch(error) {
     if(error.code==="collision-exterior-excess") {
       // Numbers from inputs that changed during the rolls are not offered for adjudication.
-      if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved. No collision effects were applied; resolve the collision again.`);
+      if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(refusal(`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved. No collision effects were applied; resolve the collision again.`));
       // Everything the GM needs to finish by hand without rolling again.
       const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
       error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
@@ -2052,7 +2064,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // Without the retry: used where a collision record may remain, and the
   // appended record status says whether a repeat is refused.
   const conflictKept=conflict.replace(/, or resolve the collision again\.$/,".");
-  if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(conflict);
+  if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(refusal(conflict));
   let expected=baseline,completed="none";
   const terrainLabel=terrain=>terrain?.kind==="fixedObstacle"?`a fixed obstacle with ${terrain.dp} DP`:terrain?`terrain ${JSON.stringify(terrain)}`:"no terrain tag";
   const outsideRegionEdit=()=>watch.regionSeen===undefined?"":` Another user edited ${obstacle.name} during the collision, leaving it as ${terrainLabel(watch.regionSeen)}; the collision's own save may have written over that edit, so reconcile it.`;
@@ -2148,18 +2160,18 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());error.message=`${error.message} ${unwithdrawn()}`;throw error;}
     if(outsideSaves()!==before)throw overlapped(kept);
     const status=savedStatus();
-    if(status==="foreign")throw new Error(`${kept} ${recordState()}.`);
+    if(status==="foreign")throw new Error(refusal(`${kept} ${recordState()}.`));
     if(status!==null)throw new Error(unwithdrawn());
     throw new Error(message);
   };
   const beforeAdmission=outsideSaves();
   const admitting=JSON.parse(JSON.stringify(state));
   try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
-  catch(error){if(error===unchanged)throw new Error(conflict);if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
+  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
   if(outsideSaves()!==beforeAdmission)throw overlapped(conflictKept);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
-  if(savedStatus()==="foreign")throw new Error(`${conflictKept} ${recordState()}.`);
+  if(savedStatus()==="foreign")throw new Error(refusal(`${conflictKept} ${recordState()}.`));
   if(savedStatus()!=="applying")throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   const written=canonical(state),admitted=fingerprint();
   // Someone else's encounter change during that save, or any other change,
@@ -2180,7 +2192,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     // The control roll is made at the original speed (p. 20); the guard keeps it.
     await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,shape.pose.rotation,{token:source}));
     // A sideswipe keeps its speed and writes nothing.
-    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
+    // A stop records its time, as other stops do, so a full stationary turn is
+    // recognised later; it also ends any pending T-stop or bootlegger.
+    const stopFields=vehicle=>finalSpeed!==0?{}:{"system.turnState.stopStamp":state.turn*5+state.phase-1,"system.turnState.stoppedTurn":false,...(vehicle.system.turnState?.special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
+    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;

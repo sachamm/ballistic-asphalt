@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
-import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
+import {readContacts,recordContact,regionReference,FIXED_OBSTACLE_CONTACT} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
 import {mutateEncounter} from "../module/services/encounter-store.mjs";
 import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks,roadDrawing} from "./support/gameplay-fixture.mjs";
@@ -579,6 +579,45 @@ test("a conflict that leaves the collision record in place does not offer a retr
   }
 });
 
+test("a same-pair resolution recorded while this one rolls discards this roll and names the recorded collision",async()=>{
+  const {car,counter,tree,collide}=await setup({dp:40});
+  const reference=regionReference("scene",tree.id),Previous=globalThis.Roll;let rival=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(!rival){rival=true;await mutateEncounter(state=>{state.collisionContacts=recordContact(state.collisionContacts,{actors:[car.uuid,reference],tokens:[counter.uuid,reference],scene:"scene",turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:tree.id,operation:"another"});});}return this;}};
+  let error;try{await collide({type:"head-on",obstacleDm:"1"});}catch(caught){error=caught;}finally{globalThis.Roll=Previous;}
+  assert.match(error?.message??"",/^Another resolution of the collision between Car and Tree was recorded while this one was being resolved \(turn 1, phase 1, in progress or interrupted\)\. This command applied no effects and its roll is discarded: do not adjudicate or repeat it; the recorded collision stands\.$/);
+  assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts.map(record=>record.operation),["another"]);
+});
+
+test("the collision's own embedded Item updates carry its operation id through the update hook",async()=>{
+  const {car,collide}=await setup({dp:40});registerGameplay();
+  const weapon=await gun(car);car.system.armor.front.value=0;
+  // Forward the options to the Item hook, as Foundry does for embedded updates.
+  const items=car.updateEmbeddedDocuments.bind(car);let forwarded=0;
+  car.updateEmbeddedDocuments=async(type,updates,options)=>{const result=await items(type,updates,options);for(const update of updates){forwarded++;hooks.updateItem({uuid:`${car.uuid}.Item.${update._id}`,parent:car},update,options,"gm");}return result;};
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.ok(forwarded>0,"penetrating damage updated an Item");
+  assert.ok(weapon.system.durability.value<3,"the weapon took damage");
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("an unbroken obstacle that stops the vehicle records the stop time and ends a pending special maneuver",async()=>{
+  const {car,collide}=await setup({dp:40});
+  car.system.turnState.stopStamp=null;car.system.turnState.stoppedTurn=false;
+  car.system.turnState.special={kind:"bootlegger",lost:0,notBefore:0};car.system.turnState.specialAimBlocked=true;
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.equal(car.system.speed,0);
+  assert.equal(car.system.turnState.stopStamp,saved.turn*5+saved.phase-1);assert.equal(car.system.turnState.stoppedTurn,false);
+  assert.equal(car.system.turnState.special,null);assert.equal(car.system.turnState.specialAimBlocked,false);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("a destroyed obstacle that leaves the vehicle moving records no stop",async()=>{
+  const {car,collide}=await setup({dp:1});
+  car.system.turnState.stopStamp=null;
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.ok(car.system.speed>0);assert.equal(car.system.turnState.stopStamp,null);
+});
+
 test("a completion save that does not persist says the collision was fully applied",async()=>{
   const {car,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;
@@ -650,11 +689,11 @@ test("the rule joins a signed modified roll and the spike die, then floors the s
   assert.throws(()=>at(1.5,0),/Modified ram roll/);assert.throws(()=>at(1,-1),/Bumper-spike die/);
 });
 
-test("a withdrawal keeps another resolution's record for the same pair",async()=>{
+test("a withdrawal keeps another resolution's record for the same pair and discards this roll",async()=>{
   const {counter,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;
   game.settings.set=async(...args)=>{await set(...args);if(++saves===1){counter.rotation=90;saved.collisionContacts=saved.collisionContacts.map(record=>({...record,operation:"another"}));}};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied.* the saved record for this pair belongs to another resolution and was left as it is\./);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Another resolution of the collision between Car and Tree was recorded while this one was being resolved .*its roll is discarded: do not adjudicate or repeat it/);}
   finally{game.settings.set=set;}
   assert.deepEqual(saved.collisionContacts.map(record=>[record.operation,record.status]),[["another","applying"]]);
 });
