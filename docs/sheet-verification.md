@@ -618,6 +618,56 @@ parity, higher-order effects, dense-scene performance, localization, browser zoo
 forced colors, human/AT evidence, full cockpit and durable P2 acceptance remain
 open. The rules profile and existing conformance limitations remain unchanged.
 
+## Movement and hazard command explanations
+
+A #36 slice explains why a vehicle's movement or hazard command would be
+refused. During an encounter, the record sheet shows a sentence beside the
+control when a vehicle-, driver- or phase-level rule blocks it. The sentence
+gives the service's own refusal and, where one exists, a generic statement of
+the rule that applies. Remedies never predict a later phase, distance or speed
+outcome; the reason is always the service's exact refusal. The control's `aria-describedby` points at it. Ready controls
+get no extra text.
+
+- Change speed: destroyed vehicle, pending special maneuver, missing wheels,
+  movement already started this phase, an absent or unavailable driver, and a
+  speed change already made this turn. When only acceleration is blocked (no
+  running, fueled, operational power unit) a separate sentence says so and
+  notes that braking or holding speed is still allowed.
+- Commit movement: destroyed vehicle, pending special maneuver, a crash due
+  this phase, and no movement left this phase.
+- Maneuver choice (shown only when straight movement is still possible):
+  missing wheels, a pending crash, no able driver at the controls, a driver
+  busy at a door or seat, a maneuver already made this phase, and less than a
+  whole inch left. A 5 mph vehicle that can still pivot is not reported.
+- Resolve hazard and Small tree: a destroyed vehicle only. The typed difficulty
+  is checked when sent.
+
+`module/rules/movement-readiness.mjs` runs the same checks and leaf rules as the
+speed command, the move planner and the hazard command, in the same order:
+`changeSpeed` for holding the current speed, `consumeMovement` for a
+quarter-inch straight move and a one-inch or pivot maneuver, and the same tire,
+power-unit and driver predicates. Nothing is gated client-side and the service
+is unchanged; it checks everything again when a command is sent. Movement order
+against other participants, typed values, the scene counter and contacts are
+not predicted. Unreadable records produce no sentence and are left to the
+service.
+
+The assigned driver is a separate Actor. An open vehicle sheet listens for
+`updateActor` on that driver and re-renders only when the update changes an
+explanation, so recovery or incapacitation is reflected without a vehicle
+update. The hook is removed when the sheet closes.
+Encounter changes, such as another participant starting movement or the next
+phase, re-render open sheets through the existing encounter setting refresh.
+
+`tests/movement-readiness.test.mjs` runs the real speed, move and hazard
+commands through the gameplay fixture for each explained state and asserts the
+refusal message equals the explanation's reason. It also checks remedies, the
+pivot and movement-order boundaries, that records are not mutated, stable
+sheet-unique description ids, template wiring and escaping. No live Foundry
+render, screen-reader announcement or human/AT check was done. Personal combat,
+pedestrian movement, linked groups and other commands do not yet explain
+refusals in advance.
+
 ## Practice setup request state
 
 The practice-duel dialog (#36) sends one GM command that creates two drivers,

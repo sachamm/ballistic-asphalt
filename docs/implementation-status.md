@@ -384,6 +384,11 @@ combat, pending movement and unsupported Token contexts still reject. Later hook
 post-allowance changes, other adapters, full geometry parity and recovery remain
 open; the new compatibility limits are explicit.
 
+Vehicle Change speed, Commit movement, maneuver and hazard controls now
+[explain refusals in advance](sheet-verification.md#movement-and-hazard-command-explanations)
+that depend only on the vehicle, its driver and the current phase. Movement
+order, typed values and scene contacts are still reported only after sending.
+
 [Inert annotation Regions](inert-regions-verification.md) now pass that native
 gate when prepared/stored behavior, attachment and restriction checks agree.
 Real entry/exit/crossing, both-client membership and owner reload observations,
