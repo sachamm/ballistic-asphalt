@@ -227,11 +227,48 @@ Interpretations for confirmation:
 
 Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
 unspent movement, which may make slower movers wait. "Finish movement here"
-declines it. This change does not touch rubble's attack modifiers (p. 37) or
-the GM's personal cover choice, and standing in a rubble Region does not set
-that cover. Building collapse does not create rubble Regions; the GM draws them.
+declines it. Building collapse does not create rubble Regions; the GM draws
+them. Rubble's attack modifiers are applied separately (below).
 
 Tests: `tests/pedestrian-rubble.test.mjs`.
+
+### Pedestrians fighting in rubble, December 21, 2026 (Issue #13, slice i)
+
+Classic p. 37 says fire at a pedestrian in rubble is at -4 (also listed in the
+to-hit table as a target in a rubble area), and that a pedestrian in rubble
+fires as though the rubble were not there and counts as braced, taking the
+to-hit table's +1 for a pedestrian braced against a solid object. P. 38 gives
+-5 for a pedestrian prone in rubble, which was already applied.
+
+- **In rubble** (`pedestrianInRubble`, `module/services/terrain-regions.mjs`):
+  the pedestrian's quarter-inch square overlaps a rubble Region's interior,
+  on its level and elevation, as rubble movement reads it. The GM's existing
+  rubble cover choice also counts, with or without a Region.
+- **Target** (`pedestrianTarget`, `module/rules/pedestrians.mjs`): -4
+  standing, -5 prone. Applied to vehicle weapons, hand weapons, tripod
+  weapons, area-effect sweeps and searchlight aiming, through
+  `pedestrianPosture`; it is part of the attack's `other` modifier, like
+  the other cover penalties. Standing rubble cover used to add nothing, which
+  contradicted p. 37.
+- **Firer**: a pedestrian on foot in rubble firing a hand or tripod weapon
+  gets `braced: +1`.
+
+Interpretations, flagged for Sacha on #13:
+- **The GM's other cover wins.** A pedestrian the GM marked peeking from, or
+  completely behind, solid cover keeps that effect (-2, or untargetable) even
+  when its square is in a rubble Region; rubble applies only with open or
+  rubble cover.
+- **Melee is not fire.** The -4 is for being fired on, so a standing target
+  in rubble takes no melee penalty. Prone in rubble is -5 in melee too, now
+  also when the rubble is a Region rather than the GM's cover choice.
+- **Searchlight aiming** uses the to-hit table, so its rubble entry applies.
+- **Braced elsewhere.** Bracing against other solid objects (the to-hit
+  table's general +1) is not detected; the GM adds it as a modifier.
+- **Line of sight.** Rubble still blocks sight as the building did (p. 37);
+  that, and seeing over it from an elevated position, are left to the scene's
+  walls and the GM.
+
+Tests: `tests/pedestrian-rubble-combat.test.mjs`.
 
 ### Water travel, December 21, 2026
 
