@@ -58,7 +58,7 @@ for(const [label,prepare,remedy] of specialCases)test(`Continue special maneuver
   await sameRefusal(explained,()=>command("continueSpecial",f.car,f.at),label);
 });
 
-test("a due crash shows no explanation and resolves; the same phase then explains the skid limit",async()=>{
+test("a due crash shows no explanation and resolves; the same phase then explains the once-per-phase crash limit",async()=>{
   const f=await encounterFixture();thisPhase(f.car,{crash:{...dueSkid(),distance:1.5}});
   assert.equal(crashResolutionBlocker(input(f.car)),null);
   await command("crash",f.car,f.at);
@@ -87,6 +87,9 @@ for(const [label,prepare,remedy] of crashCases)test(`Resolve next crash movement
 test("a legacy vault is explained by the same checks before its early dispatch",async()=>{
   const f=await encounterFixture();thisPhase(f.car,{crash:{kind:"vault",notBefore:phaseStamp(saved)+1,total:12,direction:1,travelHeading:0,remaining:3}});
   await sameRefusal(crashResolutionBlocker(input(f.car)),()=>command("crash",f.car,f.at),"vault not due");
+  Object.assign(f.car.system.turnState.crash,{notBefore:0});f.car.system.turnState.spent=1;
+  const spent=crashResolutionBlocker(input(f.car));assert.match(spent.remedy,/movement chart/);
+  await sameRefusal(spent,()=>command("crash",f.car,f.at),"due vault, phase movement used");
 });
 
 test("Waive remaining movement is explained only when the service refuses it",async()=>{
