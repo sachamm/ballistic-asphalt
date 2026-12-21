@@ -12,14 +12,14 @@ export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
 // a new pair before any dice rather than evicting a contact that may be active.
 export const MAX_CONTACTS = 64;
 
+/** The one contact predicate shared by admission, classification and pruning. */
+export const countersTouch = (first, second) => obbContact(first, second).contact;
+
 /**
  * Classify two counters ({pose,length,width}, tabletop inches) from their
  * saved positions and signed speeds. Returns null when the counters do not
  * touch, so callers can fall back to explicit GM selection.
  */
-/** The one contact predicate shared by admission, classification and pruning. */
-export const countersTouch = (first, second) => obbContact(first, second).contact;
-
 export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0 } = {}) {
   if (!countersTouch(first, second)) return null;
   const result = classifyCollision(first, second, { speedA, speedB });

@@ -288,6 +288,7 @@ function recordSheet(Base) {
           // The border-case rammer confirmation applies to one submission only.
           const rammerBox=this.element.querySelector('[data-input="collisionRammerConfirmed"]'),rammerConfirmed=Boolean(rammerBox?.checked);
           if(rammerBox)rammerBox.checked=false;
+          this._controlValues?.set("collisionRammerConfirmed",false);
           return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed});},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }

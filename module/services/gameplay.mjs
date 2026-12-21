@@ -1566,7 +1566,7 @@ async function collide(actor,payload,state,user) {
   }
   // Final speeds keep each vehicle's direction sign; computed once for the
   // update and for any recovery report.
-  const finalSpeedA=Math.sign(actor.system.speed||1)*result.speedA,finalSpeedB=Math.sign(target.actor.system.speed||1)*result.speedB;
+  const finalSpeedA=(Math.sign(actor.system.speed||1)*result.speedA)||0,finalSpeedB=(Math.sign(target.actor.system.speed||1)*result.speedB)||0;
   // Record the contact as "applying" before the first effect. If this save
   // fails nothing has been applied and an ordinary retry resolves it once.
   // Once it succeeds, a repeated command is refused until the record reads

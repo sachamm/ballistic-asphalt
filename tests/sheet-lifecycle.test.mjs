@@ -1017,13 +1017,13 @@ test("the collision control maps sideswipe direction and the rammer confirmation
   try {
     for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["","auto"]]) for(const checked of [false,true]) {
       const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:{checked}};
-      const sheet=new BallisticActorSheet(),calls=[];
+      const sheet=new BallisticActorSheet(),calls=[];sheet._controlValues=new Map([["collisionRammerConfirmed",checked]]);
       sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return boxes[key]??(key in values?{value:values[key]}:null);}};
       sheet._command=(...args)=>calls.push(args);
       sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet);
       // No new-impact override exists; the rammer confirmation applies to one submission.
       assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked}]]);
-      assert.equal(boxes.collisionRammerConfirmed.checked,false);
+      assert.equal(boxes.collisionRammerConfirmed.checked,false);assert.equal(sheet._controlValues.get("collisionRammerConfirmed"),false,"a cached render cannot re-tick it");
       assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
     }
   } finally {game.user=previousUser;}
