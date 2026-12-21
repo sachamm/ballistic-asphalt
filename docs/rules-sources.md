@@ -91,19 +91,15 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   project ruling, not an open interpretation. Change it only on new source
   evidence.
 - **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)
-  contact, but only where the vehicle actually gets that far. If automation
-  stops after the proximity contact but before the direct one, the field
-  resolves as an adjacent contact at its proximity pose. Before a terrain
-  stop, such pending fields resolve in path order (scene order on ties) just
-  before the stopping event. If one of them costs control, the rest and the
-  terrain stop are reported and not applied, and the stop is recorded at that
-  field's proximity pose. After a loss of control elsewhere, fields reached by
-  proximity before it resolve just after the event that cost control. Moving
-  past a blocker never removes an effect met before it.
-- **Rubble and fixed obstacles:** the event is at the start of the move when the
-  vehicle starts touching one and is still touching it at the first sample.
-  If the vehicle starts touching one, leaves it and reaches it again, the
-  event is at that later entry.
+  contact, but only where the vehicle actually gets that far. Terrain stops
+  depend only on geometry, speed and suspension, so the first one is known
+  before anything resolves. A field reached by proximity before it, with its
+  direct contact at or beyond it, is an adjacent contact at its proximity
+  position and resolves in path order like any other event. A loss of control
+  cannot be known in advance. When one cuts off a direct contact, fields
+  already reached by proximity resolve as adjacent contacts just after the
+  event that cost control, in path order. Moving past a blocker never removes
+  an effect met before it.
 - **Stops:** the move stops being automated at the first event that stops or
   could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
   result other than a crossing, or any repeat entry into water or a ditch.

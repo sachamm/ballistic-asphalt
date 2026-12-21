@@ -37,9 +37,9 @@ export function regionElevationIncludes(range,elevation) {
 function shapePoints(shape,scale) {
   if(!shape||typeof shape!=="object")throw new RangeError("Region shape data is missing.");
   if(shape.hole)throw new RangeError("Terrain regions cannot use hole shapes.");
+  if(shape.gridBased)throw new RangeError("Grid-based terrain shapes are not supported; use a pixel-sized rectangle or a polygon.");
   if(shape.type==="rectangle") {
     if((shape.rotation??0)!==0||(shape.anchorX??0)!==0||(shape.anchorY??0)!==0)throw new RangeError("Terrain rectangles must be unrotated with a top-left anchor; use a polygon instead.");
-    if(shape.gridBased)throw new RangeError("Grid-based terrain rectangles are not supported; use a pixel-sized rectangle or a polygon.");
     const x=finite(shape.x,"Rectangle x"),y=finite(shape.y,"Rectangle y"),width=positive(shape.width,"Rectangle width"),height=positive(shape.height,"Rectangle height");
     return [{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}].map(point=>({x:point.x/scale,y:point.y/scale}));
   }
@@ -141,8 +141,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
   const noted=new Set();
   return {
     get debrisTriggered(){return debrisTriggered;},
-    // With `preview`, returns the same event without changing any state.
-    next(candidate,halted=null,haltedBy=null,{preview=false}={}) {
+    next(candidate,halted=null,haltedBy=null) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
       if(halted) {
         // The Region that stopped the vehicle is not listed again.
@@ -150,7 +149,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
         // Debris already hit this phase cannot hit again: nothing for the GM to apply.
         if(kind==="debris"&&(debrisTriggeredThisPhase||debrisTriggered))return null;
         if(noted.has(`after:${id}`))return null;
-        if(!preview)noted.add(`after:${id}`);
+        noted.add(`after:${id}`);
         return {id,name,kind,index,pose,afterStop:true,halts:false,debrisHit:false,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]};
       }
       const own=[];let hitsDebris=false;
@@ -180,10 +179,8 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       // One note per Region for repeated re-entries.
       const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
       if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))return null;
-      if(!preview) {
-        for(const note of notes)noted.add(`${note.code}:${id}`);
-        if(hitsDebris)debrisTriggered=true;
-      }
+      for(const note of notes)noted.add(`${note.code}:${id}`);
+      if(hitsDebris)debrisTriggered=true;
       return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own};
     }
   };

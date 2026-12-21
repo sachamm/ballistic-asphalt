@@ -67,6 +67,11 @@ test("Region source shapes convert to tabletop inches and unsupported geometry i
   assert.match(unsupported[1].reason,/ellipse/);
 });
 
+test("grid-based polygons are reported, not read as pixel coordinates",()=>{
+  const {regions,unsupported}=sceneTerrainRegions([{id:"g",name:"Grid",terrain:{kind:"debris"},shapes:[{type:"polygon",points:[0,0,1,0,1,1],gridBased:true,hole:false}]}],100);
+  assert.equal(regions.length,0);assert.match(unsupported[0].reason,/Grid-based terrain shapes/);
+});
+
 test("the movement plan applies Classic debris, obstacle, water and ditch outcomes and leaves the rest to the GM",()=>{
   const region=(id,kind,points,extra={})=>({id,name:id,kind,points,...extra});
   const square=(x,y,size=0.5)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
@@ -624,7 +629,7 @@ test("spikes reached by proximity before a loss of control apply as an adjacent 
   assert.match(await clear.move(1),/Car, tire spikes: direct contact/);
 });
 
-test("pending proximity contacts before a terrain stop resolve in path order and stop at a loss of control (pre-review)",async()=>{
+test("proximity contacts before a terrain stop resolve in path order and stop at a loss of control (pre-review)",async()=>{
   const {car,move}=await moving({speed:100});
   car.system.handling=-3;
   car.system.tires.forEach(tire=>{tire.value=3;});
@@ -636,12 +641,46 @@ test("pending proximity contacts before a terrain stop resolve in path order and
   const restore=dice([1]);
   let report;try{report=await move(1);}finally{restore();}
   // The earlier spikes strike, destroy the tires and cost control.
-  const [strike,loss,wall,skipped]=order(report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/unavoidable control loss/,/Car, Wall \(fixed obstacle\): also touched after loss of control at tire spikes; not applied/,/Car, tire spikes: touched after loss of control at tire spikes; not applied/);
-  assert.ok(strike<loss&&loss<wall&&wall<skipped);
+  const [strike,loss,skipped,wall]=order(report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/unavoidable control loss/,/Car, tire spikes: touched after loss of control at tire spikes; not applied/,/Car, Wall \(fixed obstacle\): also touched after loss of control at tire spikes; not applied/);
+  assert.ok(strike<loss&&loss<skipped&&skipped<wall);
   assert.equal(report.match(/adjacent contact/g).length,1);
   assert.doesNotMatch(report,/contact with a fixed obstacle/);
   assert.deepEqual(earlier.flags["ballistic-asphalt"].hazard.checked,[car.uuid]);
   assert.deepEqual(later.flags["ballistic-asphalt"].hazard.checked,[]);
+});
+
+test("an event between a proximity contact and a terrain stop resolves after it, in path order (pre-review)",async()=>{
+  const layout=async({lose})=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:lose?100:10});
+    if(lose){car.system.handling=-3;car.system.tires.forEach(tire=>{tire.value=3;});}
+    // Spikes within 1/4 in after 0.25 in (direct at 0.50 in), debris at 0.30 in, the wall at 0.45 in.
+    field("spikes",440,10);
+    terrainRegion("Scrap",{kind:"debris"},[rect(160,460,30,10)]);
+    terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,445,30,10)]);
+    const restore=dice([1]);
+    try{return {car,report:await move(1)};}finally{restore();}
+  };
+  const calm=await layout({lose:false});
+  const [spikes,debris,wall]=order(calm.report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/Car, Scrap \(debris\): tire 1/,/Car, Wall \(fixed obstacle\): contact/);
+  assert.ok(spikes<debris&&debris<wall);
+  // Losing control at the spikes withholds the debris after them.
+  const lost=await layout({lose:true});
+  const [strike,after]=order(lost.report,/Car, tire spikes: adjacent contact/,/Car, Scrap \(debris\): also touched after loss of control at tire spikes; not applied/);
+  assert.ok(strike<after);
+  assert.doesNotMatch(lost.report,/Scrap \(debris\): tire 1|D1 hazard/);
+  assert.equal(lost.car.system.turnState.terrainDebrisPhase,undefined);
+});
+
+test("deep water applies its D2 hazard, stops automation and withholds a later road field",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Pond",{kind:"water",depthFeet:2},[rect(150,460,60,20)]);
+  field("paint",420,10);
+  const report=await move(1);
+  const [hazard,stall,paint]=order(report,/Car, Pond \(water\): D2 hazard/,/Car, Pond \(water\): 2 ft exceeds the 1.5 ft limit; the vehicle drowns out/,/Car, paint: touched after Pond; not applied/);
+  assert.ok(hazard<stall&&stall<paint);
+  assert.equal(car.system.handling,1);
+  assert.equal(car.system.turnState.paintedUntil,undefined);
 });
 
 test("terrain effects are applied only through contact-pose callbacks",async()=>{
