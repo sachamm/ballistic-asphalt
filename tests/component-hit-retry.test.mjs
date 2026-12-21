@@ -966,10 +966,10 @@ test("a change made while a keyed hit's damage is prepared stops it before any p
   await command("next");assert.ok(b.system.armor.front.value<front);assert.equal(saved.pending.length,0);
 });
 
-test("a body-mounted weapon remounted after the plan saves is not damaged as struck",async()=>{
+for(const [label,change] of [["remounted",weapon=>{weapon.system.mount="rear";}],["moved to cargo",weapon=>{weapon.system.location="cargo";}]])test(`a body-mounted weapon ${label} after the plan saves is not damaged as struck`,async()=>{
   const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");b.system.armor.front.value=1;queue(frontHit(b,6));
   const original=b.update.bind(b);let armed=true;
-  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;weapon.system.mount="rear";}return result;};
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;change(weapon);}return result;};
   await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
   assert.equal(weapon.system.durability.value,3);
 });
@@ -1373,4 +1373,35 @@ test("an armor record whose open door's roll let the hit past the armor resumes"
   const record=await realArmor(b);
   await command("next");
   assert.equal(b.system.armor.front.value,record.entry.marker.to.plastic);assert.equal(saved.pending.length,0);
+});
+
+// #164 pre-review round 12.
+for(const during of [false,true])test(`a crew member whose protection changes ${during?"while the injuries' start saves":"before the retry"} is not injured against the new protection`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,armor=()=>{p.system.bodyArmor={value:4,max:4};};
+  if(during)afterSave(value=>entries(value).some(entry=>entry.steps?.includes("start:injuries")),armor);
+  else{const restore=failInjuryOnce(p);await assert.rejects(command("next"),/socket lost/);restore();armor();}
+  await assert.rejects(command("next"),/the protection of a crew member this hit injures changed since it struck/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+
+test("a worn armor write a hook cancels leaves the injury unsaved",async()=>{
+  const {p}=await setup();await p.createEmbeddedDocuments("Item",[{name:"Vest",type:"equipment",system:{kind:"personalArmor",durability:{value:4,max:4}}}]);
+  const vest=p.items.at(-1);p.system.wornArmor=vest.id;p.system.bodyArmor={value:4,max:4};vest.update=async()=>vest;
+  await assert.rejects(command("injurePerson",p,{amount:2}),/Driver: the injury was not saved \(Vest\)/);
+  assert.equal(vest.system.durability.value,4);
+});
+
+test("an acknowledgment of every note leaves a conflict hold held",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  await execute({action:"acknowledgeReconciliation",payload:{}},gm);
+  assert.ok(conflictNote());await assert.rejects(command("next"),/then acknowledge this note, and the hit applies in full/);
+});
+
+test("an upgraded queue head whose target is already gone waits for the GM",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });

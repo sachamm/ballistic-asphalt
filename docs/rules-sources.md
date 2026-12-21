@@ -1856,8 +1856,10 @@ acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
 acknowledgment; a note lost without one is saved again. The acknowledgment is
 consumed in the save that releases the hold, so it never releases a later
-one; each hold has its own note id. A hold is saved only while its hit is still the queue head of the same
+one; each hold has its own note id, and acknowledging every note at once
+releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
+(or an upgraded head whose target is gone)
 stops for the GM to discard it; so does a failed participant or target lookup
 (the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
@@ -1866,7 +1868,7 @@ malformed, so damage that may be applied is never computed again. The written fi
 the record. An item write is marked issued before it is sent: an
 item already at this hit's result before then was set by another write, and
 the GM reconciles it, as for one found so before the item write was confirmed. Items are checked again after that mark saves and after
-each armor write (a turret weapon must still be one, with the same rocket
+each armor write (still where it was struck; a turret weapon must still be one, with the same rocket
 pod), so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. An applied or written record is recomputed from its own inputs, not the
 vehicle, so a remounted or removed item does not block it. A malformed record, or one whose after values
@@ -1877,7 +1879,8 @@ only steps not done. A hazard or crash is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury is done only when the person
-reads back its values. A hit's crew injuries (or a queued
+and their worn armor read back its values, and runs only against the
+protection (gear, health and armor) the hit was computed with. A hit's crew injuries (or a queued
 pedestrian's injury) run as one step, started only if every recorded person
 still exists (else the hit stops for the GM): after a throw they rerun only if the
 vehicle and the people are unchanged; otherwise they are not repeated, and the
