@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {carryingObstacle,obstacleHandlingRefusal,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD} from "../rules/obstacle-carrying.mjs";
+import {controlsAvailable} from "../rules/personal-effects.mjs";
+
+// The service's own refusals, in its order, for the sheet's obstacle controls.
+// The token check matches the dispatcher's token lookup.
+export const NO_OBSTACLE_TOKEN="Select this character's owned scene token first.";
+export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
+export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's scene.";
+
+// View-only context for the Movable obstacles controls. `choices` lists the
+// movable obstacles within reach of the character's counter ([] when none),
+// or is null when the character has no counter. `entry` is the GM's stored
+// copy of what the character carries (the authority over the actor's own
+// record) and `placed` says a put-down already placed it. The commands stay
+// enabled:
+// the service checks everything again when one is sent.
+export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false}) {
+  // The GM's record of a pending obstacle operation counts, whatever the
+  // character's own mirror says.
+  const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
+  // GM corrections by stored entry id: cancel an interrupted pick-up (the
+  // obstacle stays in place) or take over an orphaned carried obstacle.
+  const fixes=gm?corrections:[];
+  const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt"),reconcilable:fixes.filter(fix=>fix.mode==="reconcile")}),context);
+  // An interrupted pick-up (`resume`: its source Region) is finished by
+  // picking that Region up again, so the pick-up controls are shown for it.
+  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume}));
+  return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm}));
+}
+function resumeContext({sheetId,person,state,choices,resume}) {
+  const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
+  return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:[resume],resuming:true,
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)?"":RESUME_UNAVAILABLE),
+    pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
+}
+function carryContext({sheetId,person,state,choices,entry,placed,gm}) {
+  const system=entry?{...person.system,carriedObstacle:{id:entry.id,name:entry.name}}:person.system,carrying=carryingObstacle(system);
+  if(system.onFoot===false&&!carrying)return {obstacleCarry:null};
+  const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
+  const pick=obstacleHandlingRefusal({system,state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.length?"":NO_OBSTACLE_CHOSEN);
+  const drop=obstacleHandlingRefusal({system,state,participant,action:"putDown"})??(choices===null?NO_OBSTACLE_TOKEN:entry||placed?"":NO_CARRIED_RECORD);
+  return {obstacleCarry:{
+    carrying:carrying?system.carriedObstacle.name||"an obstacle":"",
+    weaponRefusal:CARRYING_WEAPON_REFUSAL,
+    choices:choices??[],
+    pickUpUnavailable:carrying?"":pick,pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,
+    putDownUnavailable:carrying?drop:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,
+    release:gm&&carrying&&system.onFoot!==false&&!controlsAvailable(system)
+  }};
+}
