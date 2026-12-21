@@ -466,7 +466,8 @@ Interpretations for confirmation:
 - **When.** Evening-out is allowed in the phase of a maneuver move (any kind
   other than straight), once per phase, after the maneuver. It doesn't use up
   the phase's one maneuver, since it is part of coming out of one. Only the
-  counter that made the maneuver may even out. Braking and
+  counter that made the maneuver may even out, and only while it is still
+  where the maneuver left it (so not after it has moved or turned again). Braking and
   special-maneuver continuations don't qualify. It is refused while a crash or
   special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
@@ -486,6 +487,8 @@ Interpretations for confirmation:
 - **Recording.** A maneuver move allows evening-out only when the counter is
   saved at the maneuver's end. The record is written after the move's road
   effects, so a failure there is reported and the move still completes.
+  Evening-out records its use before moving the counter, so if the counter
+  update is refused the phase's evening-out is spent rather than repeatable.
 
 Tests: `tests/evening-out.test.mjs`.
 

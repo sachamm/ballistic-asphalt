@@ -1416,7 +1416,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     await token.update(tokenPatch,{animate:false});
     // Evening-out eligibility needs the maneuver to have actually moved the
     // counter: an update a hook cancels leaves it where it was.
-    const landed=payload.kind!=="straight"&&(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6;})();
+    const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?saved.pose:null;})():null;
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
@@ -1432,8 +1432,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     }
     const reports=[control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
-    if(landed)try{await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid)).map(([key,value])=>[`system.turnState.${key}`,value])));}
-    catch(error){console.warn("ballistic-asphalt | evening-out eligibility not saved",error);reports.push(`evening-out is not available after this maneuver (${error.message})`);}
+    if(landed)try{
+      await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid,landed)).map(([key,value])=>[`system.turnState.${key}`,value])));
+      if(actor.system.turnState?.maneuverPhase!==phaseKey(state))throw new Error("the record was not saved");
+    } catch(error){console.warn("ballistic-asphalt | evening-out eligibility not saved",error);reports.push(`evening-out is not available after this maneuver (${error.message})`);}
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);

@@ -7,9 +7,11 @@ import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 
-// The phase key and counter recorded by a maneuver move, read by the
-// evening-out command: only the counter that maneuvered may even out.
-export const maneuverRecord=(phase,tokenUuid)=>({maneuverPhase:phase,maneuverToken:tokenUuid});
+// The phase key, counter and end pose recorded by a maneuver move, read by the
+// evening-out command: only the counter that maneuvered, still where the
+// maneuver left it, may even out.
+export const maneuverRecord=(phase,tokenUuid,pose)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{x:pose.x,y:pose.y,rotation:pose.rotation}});
+const samePose=(a,b,tolerance)=>Boolean(a&&b)&&Math.hypot(a.x-b.x,a.y-b.y)<=tolerance&&Math.abs(((a.rotation-b.rotation)%360+540)%360-180)<=1e-6;
 
 // Why the vehicle cannot even out now, or null. `local` is this phase's
 // movement state and `phase` the current phase key.
@@ -48,6 +50,9 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
   const refusal=evenOutRefusal(local,phase,token.uuid);if(refusal)throw new Error(refusal);
   if(!parallelToGrid(shape.pose.rotation))throw new Error("Evening-out needs the counter parallel to the grid lines.");
+  // Saved token x/y are whole pixels; allow up to that rounding.
+  const pixelTolerance=Math.SQRT1_2/shape.scale+1e-6;
+  if(!samePose(local.maneuverPose,shape.pose,pixelTolerance))throw new Error("Evening-out comes straight out of the maneuver; the counter has moved or turned since.");
   // Saved token x/y are whole pixels: half a pixel is the alignment tolerance.
   const ideal=evenOutPose(shape,{dx:payload.dx,dy:payload.dy},0.5/shape.scale+1e-6);
   // Check and save the position the token will actually hold: whole pixels.
@@ -58,8 +63,12 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   const added=[...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));
   // Only the GM is told what would be touched: it may be hidden from players.
   if(added.length)throw new Error(`Evening-out cannot bring the counter into contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}; move it there by ordinary movement instead.`);
-  await updatePose(token,target,shape.scale);
+  // Use the phase's evening-out first: a failure after this leaves it spent
+  // rather than allowing a second free adjustment.
   await actor.update({"system.turnState.evenedOut":phase});
+  if(actor.system.turnState?.evenedOut!==phase)throw new Error("The evening-out record was not saved; the counter was not moved.");
+  await updatePose(token,target,shape.scale);
+  if(!samePose(tokenPose(token).pose,target,pixelTolerance))throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
   return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
 }

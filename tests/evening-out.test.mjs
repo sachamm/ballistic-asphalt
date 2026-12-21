@@ -103,6 +103,9 @@ test("only the counter that made the maneuver can even out",async()=>{
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
 });
 
+// The counter's saved centre pose in tabletop inches.
+const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation};};
+
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
 async function fractional({x=130,y=396}={}) {
@@ -110,7 +113,7 @@ async function fractional({x=130,y=396}={}) {
   // y 396 px is a grid line (16 x 24.75 px).
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,x,y,0);canvas.scene=scene;
   await command("start");
-  a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid};
+  a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid,maneuverPose:poseOf(t)};
   return {a,t};
 }
 
@@ -154,7 +157,7 @@ test("an axis already on the grid keeps its saved pixel position",async()=>{
 
 test("contact anywhere in the swept area refuses evening-out",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,410,410,0);canvas.scene=scene;
-  await command("start");a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid};
+  await command("start");a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid,maneuverPose:poseOf(t)};
   // Up and right: the car's left edge goes 4.1 to 4.25 in and its top 4.1 to 4.0 in.
   // A speck of oil at (4.2, 4.06) is outside both rectangles but inside the sweep.
   roadDrawing({x:419.5,y:405.5,rotation:0,shape:{width:1,height:1},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
@@ -198,4 +201,30 @@ test("a failed eligibility write does not interrupt the move's road effects",asy
   assert.match(report,/evening-out is not available after this maneuver \(eligibility write refused\)/);
   assert.deepEqual(oil.getFlag("ballistic-asphalt","hazard").checked,[a.uuid]);
   assert.equal(saved.movementStarted,true);
+});
+
+test("evening-out comes straight out of the maneuver: not after the counter turns or moves",async()=>{
+  const {a,t}=await drifted();
+  // Turned off the grid by the maneuver, then back by hand.
+  t.rotation=15;t.rotation=0;t.x=436;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/comes straight out of the maneuver/);
+  t.x=435;
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("a refused counter update leaves the phase's evening-out spent",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update;t.update=async()=>undefined;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter was not moved/);
+  t.update=update;assert.equal(t.x,435);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
+});
+
+test("ending edge to edge with another counter is allowed and spends no movement",async()=>{
+  const {a,t}=await drifted();
+  // The car spans x 435-485 px; moving right ends its edge on 500 px, where a walker stands.
+  const q=driver("Walker");game.actors.push(q);token(q,500,300,0);
+  const spent=a.system.turnState.spent;
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,450);assert.equal(a.system.turnState.spent,spent,"movement is not spent");
 });
