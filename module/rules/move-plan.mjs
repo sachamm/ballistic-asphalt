@@ -7,13 +7,15 @@ import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
+import {blindedManeuverDifficulty} from "./searchlights.mjs";
+import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],driverAvailable=true,driverBusy=false,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
@@ -23,12 +25,28 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   for(const other of participants)if((other.speed>Math.abs(speed)||other.onFoot&&other.speed===Math.abs(speed))&&other.remaining>0)throw new MovePlanRejection("movement-order",`${other.name} has movement to resolve first.`);
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
   let difficulty=Math.max(0,(special?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+conditionDifficulty(conditions,payload)+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed)));
+  // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
+  difficulty+=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const spent=consumeMovement({allowance:movementSchedule(speed)[phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
   const continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;
   const path=sweptPoses(geometry.pose,preview);
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
+  // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
+  // is refused if any part of its path is in water. Reversing (+D1) and road
+  // modifiers are modifications, so they are left out of that difficulty.
+  const base=special?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
+  if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
+    // A special maneuver's later stages are checked now, along the path its
+    // continuation will take (as continueSpecial previews it, on the travel
+    // heading beginSpecial saves): a bootlegger's second stage, or the rest of
+    // a T-stop's slide after its first 1 in step (20 mph a inch, p. 13).
+    const slide=special?.kind==="tStop"?Math.max(0,Math.abs(speed)-20)/20:1;
+    const later=special&&slide>0?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,travelHeading:geometry.pose.rotation,distance:slide})):[];
+    const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,[...path,...later],geometry);
+    if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
+  }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
   for(const other of obstacles)if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
   return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};

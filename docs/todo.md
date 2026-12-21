@@ -56,6 +56,20 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Add night searchlights (plain and armored): per-turn tracking that removes
+  the darkness penalty, blinding at −10 to fire, and −3 shots at the light
+  (vehicle and hand weapons; hand weapons damage the light only through their
+  vehicle-damage profile or a point-blank hit on a stationary vehicle).
+- [x] Apply searchlight tracking and blinding to area sweeps, tripods and melee,
+  and +D3 to a blinded driver's maneuvers.
+- [x] Apply searchlight tracking and blinding to grenades: no night penalty at a
+  point on a tracked counter, and −10 for a thrower or launcher in a blinded vehicle.
+- [x] Add portable shop cases ($1,000, 75 lb, one space, 2 DP; at most four) and
+  require a working case for the +1 field tool, with a per-attempt part search.
+- [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
+  the front armor and clearing D2/D3 small trees without a hazard roll.
+- [x] Add car/trike body blades priced as three plastic armor points, with the
+  adjacent-pass strike, roll destruction and $20 imitation blades.
 - [x] Add front/rear bumper spikes priced as five armor points, with a separate
   collision die at the contact facing and facing-armor destruction.
 - [x] Add decoy ram faces priced as five front armor points, with no collision
@@ -84,6 +98,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   penetration; preserve the distinct called-turret side-shot overflow rule.
 - [x] Add concealed turret construction and timed crew deployment, prevent hidden
   turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
+- [x] Add universal turret variants (+$1,000, no weight or space) and the street-level
+  elevated-target check they bypass; apply it to attacks once scenes model elevation.
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 
@@ -97,12 +113,18 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   unfinished skid distance across fractional moves and defer wear until completion.
 - [x] Start crash firing penalties immediately, schedule crash movement for the
   next phase, preserve worse subsequent crashes and check grounded slide contact.
+- [x] Send every crash along its direction of travel (Crash Table 1, p. 17), so a
+  reversing vehicle crashes backwards from hazards, maneuvers, jumps and hits too.
 - [x] Persist GM-set per-vehicle road conditions, apply weather/gravel/banked-turn
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
 - [x] Check ordinary car off-road wear at turn beginnings, honor equipment
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
 - [ ] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
+  (Region detection, debris, obstacles, water and ditch hazards, and surface
+  Regions that set road conditions, water deceleration and the water maneuver
+  cap, ditch falls and pedestrian rubble movement are done. Drowning out and
+  a Region configuration UI remain under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
@@ -125,6 +147,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   direct-flame reduction and single-application crew penetration/overflow.
 - [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
+- [x] Add the p. 47 hand-held grenade launcher: ordered five-round loads, paid
+  rounds, on-foot firing through the shared grenade flight/landing/fuse lifecycle
+  (firing from inside a vehicle and live verification remain open).
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
@@ -176,6 +201,13 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   checks on oil and turn-end burning-oil injuries; exclude pedestrian mine triggers.
 - [x] Add stationary boarding through reserved crew positions, timed doors and
   open-door damage, explicit occupant state, safe exit placement and vehicle startup.
+- [x] Add immediate jumps from moving on-road vehicles with ram injury at 10 mph
+  less, impact-armor-only protection, adjacent landing and next-turn action. Off-road
+  jump injury stays GM-adjudicated; live Foundry verification remains separate.
+- [x] Let a cycle's rider push it backward at 2.5 mph without the engine (Classic p. 14);
+  other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
+- [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
+  ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field
@@ -202,6 +234,15 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Install supported salvaged components without restoring their condition,
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
+  - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
+  - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
+    collision's own writes is detected afterwards and interrupts the collision,
+    but is not prevented (Foundry has no conditional update); for the obstacle,
+    the report names the terrain the outside edit left so the GM can restore it. Its encounter
+    writes go through the encounter store, so a stale save on the active GM
+    cannot erase its contact record; writes from a second GM client remain the
+    store's documented limit. Option tagging through embedded, flag and setting
+    saves needs a live v14 check by a human.
 - [x] Record original chassis/suspension, lock the sheet choices after first build
   and reject changed choices on rebuild or encounter start; identify legacy snapshots.
 - [x] Buy supported campaign weapon presets with a separate quote, original-slot

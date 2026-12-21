@@ -5,6 +5,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {PORTABLE_EXTINGUISHER_CASES} from "./fixtures/classic-2014-portable-extinguisher.mjs";
 
 import {documents,saved,scene,hooks,gm,owner,observer,Collection,Document,driver,vehicle,token,gun,command,retractableGuards,boardingFixture,phases,roadDrawing,resetGameplay,setSaved} from "./support/gameplay-fixture.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
 test("backpack storage persists timed access and prevents firing or removing packed weapons",async()=>{
   const p=driver("Backpack wearer"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
@@ -32,7 +33,7 @@ test("blade attacks combine explicit hand-weapon and martial profiles and preser
 
 test("paid armor spikes preserve DP and are charged once; detached blades require capacity",async()=>{
   const p=driver("Armor buyer");p.system.campaign={funds:100,log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);armor.system.durability.value=1;
-  await command("buyArmorSpikes",p,{itemId:armor.id});assert.equal(p.system.campaign.funds,0);assert.equal(armor.system.cost,350);assert.equal(armor.system.durability.value,1);await assert.rejects(command("buyArmorSpikes",p,{itemId:armor.id}),/without spikes/);
+  await command("buyArmorSpikes",p,{itemId:armor.id});assert.equal(fundsBalance(p.system.campaign),0);assert.equal(armor.system.cost,350);assert.equal(armor.system.durability.value,1);await assert.rejects(command("buyArmorSpikes",p,{itemId:armor.id}),/without spikes/);
   await command("setupPersonal",p,{preset:"blade"});const blade=p.items.at(-1);await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);await command("attachBayonet",p,{itemId:blade.id,rifleId:rifle.id});await command("setupPersonal",p,{preset:"heavyAntiVehicleRifle"});
   await assert.rejects(command("attachBayonet",p,{itemId:blade.id,rifleId:""}),/Make room/);assert.equal(blade.system.attachedTo,rifle.id);
 });
@@ -108,7 +109,7 @@ test("a timed smoke grenade lands only after its five-phase flight and detonates
 });
 
 test("impact-fused paint placement consumes one owned grenade and creates its field without a flight roll",async()=>{
-  const p=driver("Paint grenadier");p.system.campaign={funds:100,log:[]};p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("buyPersonal",p,{preset:"paintGrenade",impactFuse:true});const item=p.items.at(-1);assert.equal(item.system.cost,70);assert.equal(p.system.campaign.funds,30);await command("start");
+  const p=driver("Paint grenadier");p.system.campaign={funds:100,log:[]};p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("buyPersonal",p,{preset:"paintGrenade",impactFuse:true});const item=p.items.at(-1);assert.equal(item.system.cost,70);assert.equal(fundsBalance(p.system.campaign),30);await command("start");
   const report=await command("throwGrenade",p,{itemId:item.id,x:0.25,y:4.5});assert.match(report,/placed without a landing roll/);assert.equal(saved.grenades.length,0);assert.equal(scene.drawings[0].flags["ballistic-asphalt"].hazard.kind,"paint");assert.equal(item.system.charges.value,0);await assert.rejects(command("throwGrenade",p,{itemId:item.id,x:0.25,y:4.5}),/firing action/);
 });
 
@@ -233,19 +234,19 @@ test("ownership and GM authority apply before mutation",async()=>{
 
 test("personal loadout setup and paid purchases enforce bulk, money and ownership",async()=>{
   const p=driver("Personal kit");game.actors.push(p);p.system.campaign={funds:500,log:[]};
-  await command("setupPersonal",p,{preset:"smg"});assert.equal(p.items[0].system.ammunition.value,10);assert.equal(p.system.campaign.funds,500);
-  await command("buyPersonal",p,{preset:"rifle"});assert.equal(p.system.campaign.funds,360);assert.equal(p.system.campaign.log[0].amount,-140);
-  await assert.rejects(command("buyPersonal",p,{preset:"heavyAntiVehicleRifle"}),/six-GE/);assert.equal(p.system.campaign.funds,360);
-  await command("removePersonal",p,{itemId:p.items[0].id});assert.equal(p.items.length,1);assert.equal(p.system.campaign.funds,360);
+  await command("setupPersonal",p,{preset:"smg"});assert.equal(p.items[0].system.ammunition.value,10);assert.equal(fundsBalance(p.system.campaign),500);
+  await command("buyPersonal",p,{preset:"rifle"});assert.equal(fundsBalance(p.system.campaign),360);assert.equal(p.system.campaign.log[0].amount,-140);
+  await assert.rejects(command("buyPersonal",p,{preset:"heavyAntiVehicleRifle"}),/six-GE/);assert.equal(fundsBalance(p.system.campaign),360);
+  await command("removePersonal",p,{itemId:p.items[0].id});assert.equal(p.items.length,1);assert.equal(fundsBalance(p.system.campaign),360);
   await assert.rejects(command("buyPersonal",p,{preset:"bazooka"}),/Insufficient/);
   await assert.rejects(execute({action:"setupPersonal",actorUuid:p.uuid,payload:{preset:"rifle"}},observer),/Own/);
   token(p,0,400,0);canvas.scene=scene;await command("start");await assert.rejects(command("removePersonal",p,{itemId:p.items[0].id}),/between encounters/);
 });
 
 test("worn body armor preserves damage through removal and re-equipping without free repair",async()=>{
-  const p=driver("Armor wearer");p.system.campaign={funds:300,log:[]};game.actors.push(p);await command("buyPersonal",p,{preset:"bodyArmor"});const armor=p.items[0];assert.equal(p.system.campaign.funds,50);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,3);
+  const p=driver("Armor wearer");p.system.campaign={funds:300,log:[]};game.actors.push(p);await command("buyPersonal",p,{preset:"bodyArmor"});const armor=p.items[0];assert.equal(fundsBalance(p.system.campaign),50);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,3);
   await command("injurePerson",p,{amount:2});assert.equal(p.system.bodyArmor.value,1);assert.equal(armor.system.durability.value,1);await assert.rejects(command("removePersonal",p,{itemId:armor.id}),/Remove worn armor/);
-  await command("wearPersonalArmor",p);assert.equal(p.system.bodyArmor.value,0);assert.equal(armor.system.durability.value,1);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,1);assert.equal(p.system.health.value,3);assert.equal(p.system.campaign.funds,50);
+  await command("wearPersonalArmor",p);assert.equal(p.system.bodyArmor.value,0);assert.equal(armor.system.durability.value,1);await command("wearPersonalArmor",p,{itemId:armor.id});assert.equal(p.system.bodyArmor.value,1);assert.equal(p.system.health.value,3);assert.equal(fundsBalance(p.system.campaign),50);
   await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{}},observer),/Own/);
 });
 
@@ -309,8 +310,8 @@ test("on-foot extinguishing requires unobstructed adjacent reach and does not re
 });
 
 test("portable extinguisher refills charge the flat twenty-dollar price and never use the ammunition-refill action",async()=>{
-  const p=driver("Prepared responder");p.system.campaign={funds:25,log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"portableExtinguisher"});const item=p.items[0];item.system.charges.value=19;await command("refillPortableExtinguisher",p,{itemId:item.id});assert.equal(item.system.charges.value,20);assert.equal(p.system.campaign.funds,5);assert.equal(p.system.campaign.log[0].amount,-20);
-  await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/already full/);item.system.charges.value=0;await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/costs \$20/);await assert.rejects(command("refillPersonal",p,{itemId:item.id}),/reusable personal/);assert.equal(item.system.charges.value,0);assert.equal(p.system.campaign.funds,5);
+  const p=driver("Prepared responder");p.system.campaign={funds:25,log:[]};game.actors.push(p);await command("setupPersonal",p,{preset:"portableExtinguisher"});const item=p.items[0];item.system.charges.value=19;await command("refillPortableExtinguisher",p,{itemId:item.id});assert.equal(item.system.charges.value,20);assert.equal(fundsBalance(p.system.campaign),5);assert.equal(p.system.campaign.log[0].amount,-20);
+  await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/already full/);item.system.charges.value=0;await assert.rejects(command("refillPortableExtinguisher",p,{itemId:item.id}),/costs \$20/);await assert.rejects(command("refillPersonal",p,{itemId:item.id}),/reusable personal/);assert.equal(item.system.charges.value,0);assert.equal(fundsBalance(p.system.campaign),5);
   await assert.rejects(execute({action:"refillPortableExtinguisher",actorUuid:p.uuid,payload:{itemId:item.id}},observer),/Own/);
 });
 
@@ -415,9 +416,9 @@ test("using a carried handgun against adjacent vehicle armor disables its shooti
 
 test("paid spare clips and ammunition debit only their actual purchase costs",async()=>{
   const p=driver("Supplied character");game.actors.push(p);p.system.campaign={funds:100,log:[]};await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items[0];
-  await command("buyPersonalClip",p,{itemId:weapon.id,clipType:"standard"});const clip=p.items[1];assert.equal(p.system.campaign.funds,42);assert.equal(clip.system.ammunition.value,8);
-  weapon.system.ammunition.value=3;await command("refillPersonal",p,{itemId:weapon.id});assert.equal(p.system.campaign.funds,37);assert.equal(weapon.system.ammunition.value,8);
-  clip.system.ammunition.value=2;await command("refillPersonal",p,{itemId:clip.id});assert.equal(p.system.campaign.funds,31);assert.equal(clip.system.ammunition.value,8);
+  await command("buyPersonalClip",p,{itemId:weapon.id,clipType:"standard"});const clip=p.items[1];assert.equal(fundsBalance(p.system.campaign),42);assert.equal(clip.system.ammunition.value,8);
+  weapon.system.ammunition.value=3;await command("refillPersonal",p,{itemId:weapon.id});assert.equal(fundsBalance(p.system.campaign),37);assert.equal(weapon.system.ammunition.value,8);
+  clip.system.ammunition.value=2;await command("refillPersonal",p,{itemId:clip.id});assert.equal(fundsBalance(p.system.campaign),31);assert.equal(clip.system.ammunition.value,8);
   await assert.rejects(command("buyPersonalClip",p,{itemId:weapon.id,clipType:"extended"}),/Insufficient/);assert.equal(p.items.length,2);
 });
 
@@ -748,7 +749,7 @@ test("paid weapon modification spends parts and retrofit costs and records insta
   assert.equal(a.system.acceleration,10);assert.equal(a.system.topSpeed,122.5);a.system.power.value=17;a.system.armor.front.value=9;a.system.tires[0].value=4;
   a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
   const report=await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
-  assert.match(report,/\$1600, including \$100 retrofit/);assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.salvaged.length,0);
+  assert.match(report,/\$1600, including \$100 retrofit/);assert.equal(fundsBalance(a.system.service),400);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.salvaged.length,0);
   const weapon=a.items.find(item=>item.type==="weapon");assert.equal(weapon.system.ammunition.value,20);assert.equal(a.system.service.log[0].retrofitCost,100);
   assert.equal(a.system.acceleration,5);assert.equal(a.system.topSpeed,117.5);assert.equal(a.system.power.value,17);assert.equal(a.system.armor.front.value,9);assert.equal(a.system.tires[0].value,4);
   assert.deepEqual(a.system.originalWeapons.slots,[]);await command("build",a);assert.deepEqual(a.system.originalWeapons.slots,[]);
@@ -758,10 +759,10 @@ test("a failed paid installation retains purchased stock and retrying never char
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=0;game.actors.push(p,a);await command("build",a);
   a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
   await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
-  assert.equal(a.items.filter(item=>item.type==="weapon").length,0);assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,60);
+  assert.equal(a.items.filter(item=>item.type==="weapon").length,0);assert.equal(fundsBalance(a.system.service),400);assert.equal(a.system.service.minutes,60);
   const stock=a.system.service.salvaged[0];assert.equal(stock.purchaseCost,1600);assert.equal(stock.system.ammunition.value,20);assert.equal(a.system.service.log[1].success,false);
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
-  assert.equal(a.system.service.funds,400);assert.equal(a.system.service.minutes,90);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.items.filter(item=>item.type==="weapon").length,1);
+  assert.equal(fundsBalance(a.system.service),400);assert.equal(a.system.service.minutes,90);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.items.filter(item=>item.type==="weapon").length,1);
   assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
   assert.equal(a.system.acceleration,5);assert.equal(a.system.topSpeed,117.5);
 });
@@ -886,7 +887,7 @@ test("replacing an original weapon in its vacant slot avoids the retrofit premiu
   await command("preset",a,{preset:"gun"});await command("build",a);const weapon=a.items.find(item=>item.type==="weapon");
   await command("removeEquipment",a,{itemId:weapon.id});a.system.service={funds:1500,minutes:0,log:[],salvaged:[]};
   await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"});
-  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
+  assert.equal(fundsBalance(a.system.service),0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
 });
 
 test("purchase preflight rejects unsupported parts, inadequate skill, funds and mounting without expenditure",async()=>{
@@ -896,7 +897,7 @@ test("purchase preflight rejects unsupported parts, inadequate skill, funds and 
   await assert.rejects(command("purchaseWeapon",a,payload),/cannot be attempted/);p.system.mechanic=3;
   await assert.rejects(command("purchaseWeapon",a,{...payload,mount:"turret"}),/Turret capacity/);
   a.system.service.funds=100;await assert.rejects(command("purchaseWeapon",a,payload),/\$1600/);
-  assert.equal(a.system.service.funds,100);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
+  assert.equal(fundsBalance(a.system.service),100);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
   await assert.rejects(execute({action:"purchaseWeapon",actorUuid:a.uuid,payload},owner),/GM resolves/);
 });
 test("recalculating a built vehicle preserves damage, ammunition and power",async()=>{
@@ -1146,7 +1147,7 @@ test("paid guard armor repair restores three points and reactivates the appropri
   a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"});
   assert.equal(guard.system.guardArmor.value,3);assert.equal(guard.system.guardArmor.max,5);assert.equal(guard.system.durability.value,1);assert.equal(a.system.handlingClass,2);
-  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.log[0].cost,100);
+  assert.equal(fundsBalance(a.system.service),0);assert.equal(a.system.service.minutes,30);assert.equal(a.system.service.log[0].cost,100);
 });
 
 test("guard repair failures keep damage and funds while recording time",async()=>{
@@ -1154,7 +1155,7 @@ test("guard repair failures keep damage and funds while recording time",async()=
   await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"rear-left",plastic:5,metal:0});guard.system.guardArmor.value=1;
   a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"});
-  assert.equal(guard.system.guardArmor.value,1);assert.equal(a.system.service.funds,200);assert.equal(a.system.service.minutes,60);
+  assert.equal(guard.system.guardArmor.value,1);assert.equal(fundsBalance(a.system.service),200);assert.equal(a.system.service.minutes,60);
   assert.equal(a.system.service.log[0].success,false);assert.equal(a.system.service.log[0].cost,0);
   await assert.rejects(command("service",a,{operation:"juryRig",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"}),/repair only/);
 });
@@ -1164,7 +1165,7 @@ for(const [material,cost,remaining]of [["plastic",166.67,833.33],["reflective",3
   await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"rear-left",plastic:0,metal:2});
   guard.system.guardMetal.value=0;guard.system.durability.value=0;a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:`guard:${guard.id}:metal`,person:p.id,tools:"basic"});
-  assert.equal(guard.system.guardMetal.value,2);assert.equal(guard.system.durability.value,1);assert.equal(a.system.service.log[0].cost,cost);assert.equal(a.system.service.funds,remaining);
+  assert.equal(guard.system.guardMetal.value,2);assert.equal(guard.system.durability.value,1);assert.equal(a.system.service.log[0].cost,cost);assert.equal(fundsBalance(a.system.service),remaining);
 });
 
 test("campaign service saves repairs, failed-attempt time and one-time jury rigs",async()=>{
@@ -1178,6 +1179,8 @@ test("campaign service saves repairs, failed-attempt time and one-time jury rigs
   await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
   assert.equal(car.system.service.minutes,60);assert.equal(car.system.service.log[1].success,false);
   weapon.system.kind="projectile";weapon.system.durability.value=0;
+  // A complete four-case portable shop on the vehicle supplies the +1.
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"juryRig",tools:"portable"});
   assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.juryRigged,true);
   weapon.system.durability.value=0;
@@ -1221,7 +1224,7 @@ test("reloading bills only missing rounds in the selected magazine and records t
   const payload={operation:"reload",target:weapon.id,person:person.id,tools:"basic"};
   await command("service",car,payload);
   assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.magazines[0].ammunition.value,20);
-  assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,30);
+  assert.equal(fundsBalance(car.system.service),0);assert.equal(car.system.service.minutes,30);
   assert.equal(car.system.service.log[0].cost,500);
   assert.equal(car.system.service.log[0].target,"Test gun");assert.equal(car.system.service.log[0].threshold,1);
   await assert.rejects(command("service",car,payload),/full/);
@@ -1236,12 +1239,13 @@ test("disposable launcher replacement preserves a paid spare across failed insta
   const payload={target:weapon.id,person:person.id,tools:"basic"};
   await assert.rejects(command("service",car,{...payload,operation:"reload"}),/replacement/);
   await command("service",car,{...payload,operation:"replaceDisposable"});
-  assert.equal(car.system.service.funds,0);assert.equal(weapon.system.durability.value,0);
+  assert.equal(fundsBalance(car.system.service),0);assert.equal(weapon.system.durability.value,0);
   assert.equal(car.system.service.replacements[0].item.system.ammunition.value,1);
   await command("service",car,{...payload,operation:"replaceDisposable"});
   assert.equal(car.system.service.log.at(-1).success,false);assert.equal(car.system.service.replacements.length,1);
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"replaceDisposable",tools:"portable"});
-  assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,90);
+  assert.equal(fundsBalance(car.system.service),0);assert.equal(car.system.service.minutes,90);
   assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.durability.value,2);
   assert.equal(car.system.service.replacements.length,0);assert.equal(car.system.service.salvaged.length,1);
 });
@@ -1258,17 +1262,17 @@ test("campaign advancement persists restricted spending, money and training time
   await command("recordCampaign",person,{kind:"months",amount:3,note:"Downtime completed"});
   await command("improveSkill",person,{skill:"handgunner"});
   assert.equal(person.system.campaign.skills[0].level,0);
-  assert.equal(person.system.campaign.funds,0);assert.equal(person.system.campaign.months,0);
+  assert.equal(fundsBalance(person.system.campaign),0);assert.equal(person.system.campaign.months,0);
   await assert.rejects(execute({action:"recordCampaign",actorUuid:person.uuid,payload:{kind:"general",amount:10,note:"Self award"}},owner),/GM/);
   await assert.rejects(command("recordCampaign",person,{kind:"specific",skill:"running",amount:1,note:"Run"}),/does not earn/);
   await command("recordCampaign",person,{kind:"months",amount:12,note:"Mechanic apprenticeship"});
   await command("improveSkill",person,{skill:"mechanic"});
-  assert.equal(person.system.mechanic,0);assert.equal(person.system.campaign.funds,6000);
+  assert.equal(person.system.mechanic,0);assert.equal(fundsBalance(person.system.campaign),6000);
   await command("recordCampaign",person,{kind:"prestige",amount:17,note:"Recorded arena results"});
   await command("campaignTransaction",person,{kind:"arenaPrize",amount:1000});
-  assert.equal(person.system.campaign.funds,7170);
+  assert.equal(fundsBalance(person.system.campaign),7170);
   await command("campaignTransaction",person,{kind:"upkeep",amount:2});
-  assert.equal(person.system.campaign.funds,6870);
+  assert.equal(fundsBalance(person.system.campaign),6870);
   await assert.rejects(execute({action:"campaignTransaction",actorUuid:person.uuid,payload:{kind:"arenaPrize",amount:1000}},owner),/GM/);
 });
 
@@ -1288,7 +1292,7 @@ test("starting allocation is atomic, GM-only and unavailable after campaign adva
   assert.equal(p.system.mechanic,undefined);
   await command("startingSkills",p,{allocations});
   assert.equal(p.system.mechanic,2);assert.equal(p.system.driving,-1);assert.equal(p.system.gunnery,-1);
-  assert.equal(p.system.campaign.general,0);assert.equal(p.system.campaign.funds,0);assert.equal(p.system.campaign.months,0);
+  assert.equal(p.system.campaign.general,0);assert.equal(fundsBalance(p.system.campaign),0);assert.equal(p.system.campaign.months,0);
   assert.equal(p.system.campaign.log[0].pointsSpent,30);
   assert.equal(p.system.campaign.skills.find(skill=>skill.key==="running").level,0);
   await assert.rejects(command("startingSkills",p,{allocations}),/new character/);
@@ -1309,7 +1313,7 @@ test("tire service removes before replacement, preserves missing tires and insta
   await command("build",car);assert.equal(car.system.tires[0].missing,true);assert.equal(car.system.handlingClass,1);
   await command("service",car,{...payload,operation:"replaceTire"});
   assert.equal(car.system.tires[0].value,9);assert.equal(car.system.tires[0].missing,false);
-  assert.equal(car.system.handlingClass,3);assert.equal(car.system.service.funds,0);
+  assert.equal(car.system.handlingClass,3);assert.equal(fundsBalance(car.system.service),0);
   const id=car.system.service.salvaged[0].inventoryId;
   await command("service",car,{...payload,target:"tire:1",operation:"salvageTire"});
   await command("service",car,{...payload,target:`stock:${id}`,tire:1,operation:"installPart"});
@@ -1448,7 +1452,7 @@ test("paid pod replacement supplies six new rockets and preserves the spent pod 
   weapon.system.ammunition.value=0;weapon.system.rockets=0;
   a.system.service={funds:450,minutes:0,log:[],salvaged:[],replacements:[]};
   const payload={operation:"replaceDisposable",target:weapon.id,person:p.id,tools:"garage"};
-  await command("service",a,payload);assert.equal(a.system.service.funds,0);assert.equal(a.system.service.salvaged[0].system.rockets,0);
+  await command("service",a,payload);assert.equal(fundsBalance(a.system.service),0);assert.equal(a.system.service.salvaged[0].system.rockets,0);
   await command("service",a,payload);assert.equal(weapon.system.rockets,6);assert.equal(weapon.system.ammunition.value,1);
   assert.equal(a.system.service.replacements.length,0);
 });
@@ -1458,7 +1462,7 @@ test("a fully depleted armor facing can be repaired without restoring other faci
   a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:"armor:front",person:p.id,tools:"basic"});
   assert.equal(a.system.armor.front.value,3);assert.equal(a.system.armor.rear.value,20);
-  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].cost,100);
+  assert.equal(fundsBalance(a.system.service),0);assert.equal(a.system.service.log[0].cost,100);
 });
 
 for(const [armorType,expectedCost]of [["plastic",100],["fireproof",200],["reflective",200],["reflectiveFireproof",400]]) {
@@ -1467,7 +1471,7 @@ for(const [armorType,expectedCost]of [["plastic",100],["fireproof",200],["reflec
     a.system.design.armorType=armorType;a.system.armor.front.value=17;
     a.system.service={funds:500,minutes:0,log:[],salvaged:[]};
     await command("service",a,{operation:"repair",target:"armor:front",person:p.id,tools:"garage"});
-    assert.equal(a.system.armor.front.value,20);assert.equal(a.system.service.funds,500-expectedCost);
+    assert.equal(a.system.armor.front.value,20);assert.equal(fundsBalance(a.system.service),500-expectedCost);
     assert.equal(a.system.service.log[0].cost,expectedCost);
   });
 }
@@ -1477,9 +1481,9 @@ test("repair funding is checked before the roll, and failed repairs spend time w
   const payload={operation:"repair",target:weapon.id,person:p.id,tools:"basic"};
   await assert.rejects(command("service",a,payload),/Repair parts require/);assert.equal(a.system.service,undefined);
   a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
-  await command("service",a,payload);assert.equal(a.system.service.funds,66.67);assert.equal(a.system.service.log[0].cost,133.33);
+  await command("service",a,payload);assert.equal(fundsBalance(a.system.service),66.67);assert.equal(a.system.service.log[0].cost,133.33);
   weapon.system.kind="laser";await command("service",a,payload);
-  assert.equal(a.system.service.funds,66.67);assert.equal(a.system.service.minutes,60);
+  assert.equal(fundsBalance(a.system.service),66.67);assert.equal(a.system.service.minutes,60);
   assert.equal(a.system.service.log[1].cost,0);assert.equal(a.system.service.log[1].success,false);
 });
 
@@ -1489,7 +1493,7 @@ test("power-unit repair pricing uses the designer's original price rather than i
   a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:plant.id,person:p.id,tools:"garage"});
   assert.equal(plant.system.durability.value,plant.system.durability.max);
-  assert.equal(a.system.service.funds,1866.67);assert.equal(a.system.service.log[0].cost,133.33);
+  assert.equal(fundsBalance(a.system.service),1866.67);assert.equal(a.system.service.log[0].cost,133.33);
 });
 
 test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
@@ -1549,7 +1553,7 @@ test("untrained cycle handling applies once across encounter restarts and change
   await command("end");await command("start");assert.equal(a.system.handlingClass,-1);
   await command("end");p.system.campaign={skills:[{key:"cyclist",level:2}]};
   await command("start");assert.equal(a.system.handlingClass,2);assert.equal(a.system.reflex,1);assert.equal(a.system.handling,3);
-  await assert.rejects(command("speed",a,{speed:-2.5}),/powered reverse/);
+  await assert.rejects(command("speed",a,{speed:-5}),/powered reverse/);
 });
 
 test("GM terrain changes apply handling once, survive rebuild, and restore the paved baseline",async()=>{
@@ -2270,28 +2274,28 @@ test("paid weapon link purchase uses the easy tier, keeps stock on failure and i
   assert.equal(a.system.originalAccessories.recorded,true);assert.equal(a.system.originalAccessories.origin,"first-build");
   a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
   const report=await command("purchaseAccessory",a,{preset:"weaponLink",person:p.id,tools:"basic"});
-  assert.match(report,/\$55, including \$5 retrofit/);assert.equal(a.system.service.funds,45);
+  assert.match(report,/\$55, including \$5 retrofit/);assert.equal(fundsBalance(a.system.service),45);
   // Mechanic +1 needs 7 for an easy job; the fixture's 2d6 roll of 6 fails and keeps the paid stock.
   assert.equal(a.system.service.log.at(-1).operation,"installPart");assert.equal(a.system.service.log.at(-1).threshold,7);assert.equal(a.system.service.log.at(-1).success,false);
   const stock=a.system.service.salvaged[0];assert.equal(stock.system.kind,"weaponLink");stock.system.linkMembers=["stale-a","stale-b"];stock.system.linkAimedWeapon="stale-a";
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
   const link=a.items.find(item=>item.system.kind==="weaponLink");assert.deepEqual(link.system.linkMembers,[]);assert.equal(link.system.linkAimedWeapon,"");
-  assert.equal(a.system.service.funds,45);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.at(-1).threshold,3);
+  assert.equal(fundsBalance(a.system.service),45);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.at(-1).threshold,3);
 });
 
 test("paid wheelguard purchase targets an existing wheel, retains stock on failure and never charges twice",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=0;game.actors.push(p,a);await command("build",a);
   a.system.service={funds:200,minutes:0,log:[],salvaged:[]};
   await command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"});
-  assert.equal(a.system.service.funds,145);assert.equal(a.system.service.log[0].retrofitCost,5);assert.equal(a.system.service.log[1].success,false);assert.equal(a.system.service.log[1].threshold,11);
+  assert.equal(fundsBalance(a.system.service),145);assert.equal(a.system.service.log[0].retrofitCost,5);assert.equal(a.system.service.log[1].success,false);assert.equal(a.system.service.log[1].threshold,11);
   const stock=a.system.service.salvaged[0];assert.equal(stock.system.guardCorner,"front-left");assert.equal(stock.purchaseCost,55);
   assert.equal(a.items.some(item=>item.system.kind==="wheelguard"),false);
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
   const guard=a.items.find(item=>item.system.kind==="wheelguard");assert.equal(guard.system.guardCorner,"front-left");assert.equal(guard.system.guardArmor.max,5);
-  assert.equal(a.system.service.funds,145);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
+  assert.equal(fundsBalance(a.system.service),145);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
   await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a shroud/);
   await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"middle",person:p.id,tools:"basic"}),/wheel position/);
-  assert.equal(a.system.service.funds,145);
+  assert.equal(fundsBalance(a.system.service),145);
 });
 
 test("replacing an original wheelguard in its vacant slot avoids the retrofit premium",async()=>{
@@ -2300,7 +2304,7 @@ test("replacing an original wheelguard in its vacant slot avoids the retrofit pr
   await command("configureWheelguard",a,{itemId:original.id,corner:"front-right",plastic:5,metal:0});await command("build",a);
   await command("removeEquipment",a,{itemId:original.id});a.system.service={funds:50,minutes:0,log:[],salvaged:[]};
   await command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-right",person:p.id,tools:"basic"});
-  assert.equal(a.system.service.funds,0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
+  assert.equal(fundsBalance(a.system.service),0);assert.equal(a.system.service.log[0].retrofitCost,0);assert.equal(a.system.service.log[0].originalMatch,true);
   assert.equal(a.items.filter(item=>item.system.kind==="wheelguard").length,1);
 });
 
@@ -2312,6 +2316,6 @@ test("accessory purchase preflight rejects unverified installations, weapons, se
   await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"rollCage"}),/roll frame cannot be retrofitted/);
   await assert.rejects(command("purchaseAccessory",a,payload),/cannot be attempted/);p.system.mechanic=3;
   await assert.rejects(command("purchaseAccessory",a,payload),/\$55/);
-  assert.equal(a.system.service.funds,40);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
+  assert.equal(fundsBalance(a.system.service),40);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
   await assert.rejects(execute({action:"purchaseAccessory",actorUuid:a.uuid,payload},owner),/GM resolves/);
 });

@@ -7,8 +7,11 @@ import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,i
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertPortableShop} from "./portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
+import {fundsBalance} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -21,7 +24,10 @@ function purchaseContext(actor,payload,state,user) {
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
-  return {person,tools:mechanicToolChoice(person.items.contents,payload.tools)};
+  const tools=mechanicToolChoice(person.items.contents,payload.tools);
+  // Refuse a missing shop before the purchase is debited and stocked.
+  assertPortableShop(actor,tools);
+  return {person,tools};
 }
 
 export function originalAccessoryPlan(actor) {
@@ -52,16 +58,21 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
-  const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[],replacements:[]});
-  if((service.funds??0)<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
+  const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
+  if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
   part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;
-  service.funds=Math.round((service.funds-quote.total)*100)/100;
   service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
-  await actor.update({"system.service.funds":service.funds,"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate});
+  // The payment's ledger entry is written in the same update as the stock,
+  // and both are read back.
+  const warning=await confirmedUpdate(actor,{"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate},{
+    unsaved:`The purchase of ${part.name} was not saved, so nothing was charged.`,
+    partial:`The purchase of ${part.name} was only partly saved.`
+  },{delta:-quote.total,kind:"purchase",label:part.name,insufficient});
   const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
-  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
+  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning} ${result}`;
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
@@ -100,7 +111,7 @@ const serviceLog=actor=>foundry.utils.deepClone(actor.system.service?.log??[]);
 function assertStockFits(design,stock) {
   choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
-  if(stock.body&&design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");
+  if(!stock.body||design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");
   if(design.body?.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
   if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
 }
@@ -108,8 +119,12 @@ function assertStockFits(design,stock) {
 // Every pending entry must still fit, because it counts toward the design's
 // weight and toward the original armor still vacant.
 function validatedStock(actor) {
-  const stock=armorStock(actor);
-  for(const entry of stock)assertStockFits(actor.system.design,entry);
+  const stock=armorStock(actor),ids=new Set();
+  for(const entry of stock) {
+    // Each entry is selected by its id, which must be present and unique.
+    if(typeof entry?.stockId!=="string"||!entry.stockId||ids.has(entry.stockId))throw new Error("Paid armor stock has a missing or repeated stock id; resolve it before buying or installing armor.");
+    ids.add(entry.stockId);assertStockFits(actor.system.design,entry);
+  }
   return stock;
 }
 
@@ -152,15 +167,20 @@ function sameValue(left,right) {
 // as a failure); none changed means the step can be retried; any mixture is
 // reported as uncertain, never as safe to repeat.
 export class PartialArmorWrite extends Error {}
-async function confirmedUpdate(actor,update,{unsaved,partial}) {
+// A payment goes through the funds ledger (applyFundsTransaction) in the same
+// update, under a transaction id chosen here so its entry is read back too.
+async function confirmedUpdate(actor,update,{unsaved,partial},payment=null) {
   const intended=Object.entries(update).map(([path,value])=>[path,foundry.utils.deepClone(value)]);
   const previous=new Map(intended.map(([path])=>[path,foundry.utils.deepClone(readPath(actor,path))]));
+  const txId=payment?nextTransactionId():null,ledgerEntry=()=>txId?actor.system.service?.ledger?.[txId]:undefined;
+  const copy=()=>Object.fromEntries(intended.map(([path,value])=>[path,foundry.utils.deepClone(value)]));
   let failure;
-  try {await actor.update(Object.fromEntries(intended.map(([path,value])=>[path,foundry.utils.deepClone(value)])));} catch(error) {failure=error;}
-  const reason=failure?` (${failure.message})`:"";
-  if(intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
-  if(intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
-  const changed=intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,""));
+  try {await (payment?applyFundsTransaction(actor,{...payment,txId},copy()):actor.update(copy()));} catch(error) {failure=error;}
+  const reason=failure?` (${failure.message})`:"",entry=ledgerEntry();
+  const charged=!payment||entry?.delta===payment.delta&&entry?.kind===payment.kind;
+  if(charged&&intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
+  if(entry===undefined&&intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
+  const changed=[...intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,"")),...(entry===undefined?[]:[`funds ledger entry ${txId}`])];
   throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's service funds, paid armor stock and armor before doing anything else; do not repeat this step until the record is corrected.`);
 }
 
@@ -184,21 +204,22 @@ export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor)) 
 
 export async function purchaseArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
-  const stock=validatedStock(actor),log=serviceLog(actor),funds=actor.system.service?.funds??0;
+  const stock=validatedStock(actor),log=serviceLog(actor),funds=fundsBalance(actor.system.service);
   const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock);
   // The whole purchase must fit the design together with any armor still in stock.
   assertArmorDesign(designForArmor,armorWithAdded(actor,[...stock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}]));
   maintenanceRequirements({skill:characterSkill(context.person.system,"mechanic"),difficulty:quote.difficulty,tools:context.tools,wounded:context.person.system.health.value===2});
-  if(funds<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
+  if(funds<quote.total)throw new Error(insufficient);
   let stockId=`armor-${foundry.utils.randomID()}-${log.length}`;
   for(let suffix=0;stock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${log.length}-${suffix}`;
   const purchased={...createPaidModificationStock(quote),stockId};
   stock.push(purchased);
   log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
-  const warning=await confirmedUpdate(actor,{"system.service.funds":Math.round((funds-quote.total)*100)/100,"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
+  const warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
     unsaved:"The armor purchase was not saved, so nothing was charged.",
     partial:"The armor purchase was only partly saved."
-  });
+  },{delta:-quote.total,kind:"purchase",label:`${facing} ${layer} armor`,insufficient});
   const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
   // Once the purchase is saved, report installation problems instead of
   // throwing, so the paid stock is not mistaken for a failed purchase.
@@ -212,7 +233,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
 // Checks the selected stock against the vehicle as it is now. Runs before the
 // roll and again after it, so a change made while rolling is not overwritten.
 function installPlan(actor,stockId,designForArmor) {
-  const stock=typeof stockId==="string"&&stockId?armorStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
+  const stock=typeof stockId==="string"&&stockId?validatedStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
   if(index<0)throw new Error("The paid armor stock entry is not on the vehicle; select it again.");
   const entry=stock[index];assertStockFits(actor.system.design,entry);
   const batch=Math.min(entry.remainingPoints,entry.batchSize??3);

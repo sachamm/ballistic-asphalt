@@ -70,7 +70,8 @@ components require replacement or a permitted jury rig; tires and computers cann
 be repaired. Mechanic level -1 represents an untrained character.
 
 Each reload uses the selected magazine and pays for its missing rounds from
-**Campaign service funds**. Set those funds on the vehicle before servicing it.
+**Campaign service funds**. The GM adds those funds on the vehicle with the
+Campaign service funds adjustment (amount and reason) before servicing it.
 Use each weapon row to add empty magazines or a selector. Magazine selection
 does not consume a firing action; a selector is required to leave a nonempty
 feed. Program the next feed before combat to choose the automatic continuation
@@ -159,6 +160,38 @@ other vehicle. A collision labeled head-on can still involve another body face.
 A ramplate helps only when its installed front face participates; a packed spare
 does not help.
 
+**From counter contact** is the default for the type and both facings. It reads
+them from the saved token positions. Resolve the collision from the ramming
+vehicle's sheet, with the struck vehicle targeted. Choose a type or facing to
+override the geometry, for example when the defender picks a border case. The
+chat report lists every field where your choice and the geometry differ.
+**Sideswipe direction** works the same way. If the counters show the targeted
+vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
+vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. That
+box clears after each submission. A vehicle pair that stays in contact is not hit
+again: a new collision between them is possible only after a phase end finds their
+counters apart. A genuine second impact while they still touch is not supported yet;
+adjudicate it with the damage tool. If a collision is interrupted partway, it is not
+repeated. Adjudicate the rest with the damage tool.
+
+**Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
+Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
+touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
+- A head-on uses the leading face by default (the rear for a reversing vehicle).
+  It needs the obstacle's DM, which the rules leave to the GM and which only
+  matters if the obstacle breaks.
+- A sideswipe needs the side that scrapes.
+
+The vehicle rolls ram damage at its speed (a quarter of it for a sideswipe),
+adds any bumper-spike die, and multiplies the total by its own DM. The obstacle takes that damage and gives
+the same back, but never more than its remaining DP. The Region keeps the DP
+that is left; a destroyed obstacle loses its tag. A head-on into an obstacle
+that survives stops the vehicle, and one that breaks it leaves the vehicle at
+its Temporary Speed. A sideswipe never changes speed. Control rolls follow the
+vehicle collision rules. Staying in contact is not a new collision until a
+phase end finds the counter clear. A front ramplate impact, building walls that
+need two breaches, and concussion are left to the GM.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected
@@ -175,8 +208,76 @@ The GM sets each vehicle's **Road conditions** as it enters or leaves terrain.
 These settings apply weather, gravel, banked-turn and off-road handling/crash
 modifiers. Set a bank's inside direction relative to that vehicle's facing.
 Conditions persist between encounters; change them when the vehicle returns to
-clear pavement. Ordinary car wear is checked at turn beginnings. Terrain
-boundaries and other terrain-specific hazards still need adjudication.
+clear pavement. Ordinary car wear is checked at turn beginnings.
+
+### Terrain Regions
+
+The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
+with Foundry Regions. Draw a Region with one shape: an unrotated rectangle or a
+polygon, with no holes and no behaviors. Then tag it from a GM macro or the
+console:
+
+```js
+const region = canvas.scene.regions.getName("Creek");
+await game.ballisticAsphalt.configureTerrainRegion(region, {kind: "water", depthFeet: 1});
+```
+
+Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
+`rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
+`fixedObstacle` (`dp`). Pass `null` instead of the data to remove the tag.
+Mark a pothole or anything else that can't be lifted with `immovable: true`.
+
+After each vehicle move, the system checks the swept counter against tagged
+Regions in the order they are touched:
+
+- Entering debris rolls 1d6 − 3 for every tire and applies a D1 hazard, at most
+  once per vehicle each phase. Debris the vehicle started on is not hit;
+  leaving and re-entering it during the same move is reported for the GM.
+- Entering an obstacle rolls the same tire damage and applies a D3 hazard. Each
+  obstacle entered counts. Re-entering one during the same move is reported for
+  the GM to decide.
+- Entering water deeper than 6 inches applies a D2 hazard, and the result lists
+  the depth limit. While any part of a maneuver's path is in water, a maneuver
+  whose base difficulty is over D3 is refused. So is braking harder than D3
+  while the counter is in water. The vehicle sheet shows this limit while the
+  counter is in water. At the end of each turn, a vehicle whose counter is in
+  water loses 5 mph per half foot of the deepest water it is in (with off-road
+  suspension, only water over 1.5 ft counts). The GM sets the loss for other
+  depths and records a vehicle that drowns out.
+- Entering a ditch applies its crossing hazard at the current speed. Falling in,
+  ramps, wide ditches and speeds the rules don't cover are reported for the GM.
+- Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
+  collision** for fixed-obstacle impacts.
+
+Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
+resolve in the order the vehicle reaches them along its move. At the same
+point, terrain comes first. Automation stops at the first of these:
+- rubble or a fixed obstacle
+- a drowned-out vehicle
+- any ditch result other than a plain crossing
+- a second entry into the same water or ditch Region
+- any loss of control
+
+Everything the vehicle touches after that point is listed but not applied, and
+mines there are not set off. The GM applies those only if the vehicle got that
+far.
+Tagging a Region with an unsupported shape is refused. A Region whose
+elevation range or scene levels exclude the vehicle's token is skipped.
+
+Surface Regions (`paved`, `gravel`, `offroad`) set a vehicle's Road
+conditions surface. After a move, a crash movement or a bootlegger or T-stop
+step, the vehicle takes the surface of the Region under the centre of its
+counter, with the same handling-class change as choosing that surface by hand.
+The maneuver made during that move still uses the surface it started on. The
+surface is left unchanged, with a note in the result, when:
+- automation stopped earlier in the move
+- the saved counter is not where the move ended
+- the centre lies in surface Regions of different kinds
+- the vehicle left a surface Region for ground that no surface Region covers
+
+Scenes without surface Regions keep the surface the GM sets by hand. A tagged
+Region that cannot be read is named in the move result and ignored. Other
+terrain still needs adjudication.
 
 When a vehicle jumps from a ramp, the GM moves its counter to the landing
 point, then enters the ramp angle and landing slope on the vehicle sheet and
