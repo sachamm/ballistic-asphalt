@@ -236,7 +236,7 @@ const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slic
 // Takes a settled hit's records out of the state, turning each step left
 // started into a GM reconciliation note (state.reconcile); the caller saves
 // it in the same write that removes the hit from its queue.
-export function settleHitProgress(state,actor,key) {
+export function settleHitProgress(state,actor,key,hit=null) {
   // Notes held for this hit (its stops, a legacy hold) leave with it.
   if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
   const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
@@ -245,10 +245,17 @@ export function settleHitProgress(state,actor,key) {
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
   // An injury's note keeps its recorded damage and interception dice, the
   // only record the GM has to finish it without rolling again.
-  const crew=all[`${prefix}armor`]?.marker?.crew,detail=step=>{const entry=step.startsWith("injury:")&&Array.isArray(crew)?crew.find(member=>member?.id===step.slice(7)):null;return entry?` (${entry.received} damage${entry.kit!=null?`, kit die ${entry.kit}`:""}${entry.vest!=null?`, vest die ${entry.vest}`:""})`:"";};
+  // A crew member's comes from the armor record; a queued pedestrian's is the hit's.
+  const crew=all[`${prefix}armor`]?.marker?.crew,detail=step=>{
+    if(!step.startsWith("injury:"))return "";
+    const id=step.slice(7),entry=(Array.isArray(crew)?crew.find(member=>member?.id===id):null)??(hit&&id===actor.id&&isCount(hit.amount)?{received:hit.amount}:null);
+    return entry?` ${injuryDetail(entry)}`:"";
+  };
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
   for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
 }
+// An injury's recorded damage and interception dice, for a GM note.
+export const injuryDetail=({received,kit=null,vest=null})=>`(${received} damage${kit!=null?`, kit die ${kit}`:""}${vest!=null?`, vest die ${vest}`:""})`;
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
 // hit: the queue head's key, for a note the GM can answer by discarding it.
 export function noteForGM(state,id,text,hit=null) {

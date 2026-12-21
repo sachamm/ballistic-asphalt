@@ -1829,7 +1829,7 @@ hit with neither damaged. More than one wheelguard record for a hit is
 malformed, and a tire record's guard record is fully checked on every retry. A wheelguard record passing on more damage than the hit,
 a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
-when no guard intercepted), is malformed. A light plan is withdrawn unless the light is still a
+when no guard intercepted), is malformed. A light plan (including a no-change plan) is withdrawn unless the light is still a
 searchlight at its DP once the plan saves; a light hit with nothing to absorb
 is recorded as done, and a light removed after its confirmed damage lets the
 hit finish. The vehicle is read before any roll (such
@@ -1865,9 +1865,13 @@ aboard, checked once its start saves; otherwise it is not applied, and the
 GM's note is saved in the write that marks the step done. It is done only when
 the health, body armor, medical record, any incapacitated pedestrian's prone,
 pace and standing fields, and then the worn armor read back, against copies
-taken before the write; the person is checked before the worn armor is
-touched. An injury left uncertain keeps its recorded damage and interception
-dice in its GM note. The write that
+taken before the write (compared by content, whatever the key order); the
+person is checked before the worn armor is touched, and armor swapped or
+removed during that write leaves the injury uncertain. An injury left
+uncertain, or a crew member no longer aboard, keeps the recorded damage and
+interception dice (a queued pedestrian's, the hit's damage) in its GM note.
+Injuries that the earlier one-step version marked done are not repeated; ones
+it marked started hold the hit for the GM. The write that
 takes a settled hit out of its queue stores a reconciliation note for each step
 left uncertain; every phase-advance report repeats it until the GM acknowledges
 it (an Acknowledge button on a record sheet). Notes block play only as holds;

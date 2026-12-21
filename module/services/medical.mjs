@@ -16,6 +16,8 @@ const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
+// Structural equality: arrays in order, objects whatever their key order.
+const sameData=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>Object.hasOwn(b,key)&&sameData(a[key],b[key])));
 export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",vestReport="";
@@ -66,12 +68,15 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   // Read back against a copy taken before the write, so a hook that edits the
   // payload cannot change it: an update that resolves without saving is not an
   // injury. The person is checked before the worn armor is touched.
-  const expected=JSON.stringify(medical);
+  const expected=structuredClone(medical),wornId=person.system.wornArmor,wornBefore=person.items.get(wornId)?.system.kind==="personalArmor";
   await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
   const pedestrian=person.system.pedestrian;
-  if(person.system.health.value!==result.health||person.system.bodyArmor.value!==result.armor||JSON.stringify(person.system.medical)!==expected||(down&&(pedestrian?.standingUntil!==null||pedestrian?.pace!=="rest"||pedestrian?.prone!==true)))throw new Error(`${person.name}: the injury was not saved.`);
-  const worn=person.items.get(person.system.wornArmor);
-  if(worn?.system.kind==="personalArmor") {
+  if(person.system.health.value!==result.health||person.system.bodyArmor.value!==result.armor||!sameData(person.system.medical,expected)||(down&&(pedestrian?.standingUntil!==null||pedestrian?.pace!=="rest"||pedestrian?.prone!==true)))throw new Error(`${person.name}: the injury was not saved.`);
+  // The armor worn when the injury was computed: a change during the write
+  // leaves the injury uncertain rather than damaging another item.
+  const worn=person.items.get(wornId);
+  if(person.system.wornArmor!==wornId||(worn?.system.kind==="personalArmor")!==wornBefore)throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
+  if(wornBefore) {
     await worn.update({"system.durability.value":result.armor});
     if(person.items.get(worn.id)?.system.durability.value!==result.armor)throw new Error(`${person.name}: the injury was not saved (worn armor).`);
   }

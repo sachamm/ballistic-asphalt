@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,isValues,isTireEvents,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,recordedParts,tireTarget,tireSpec} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,injuryDetail,recordHitTarget,recordedParts,tireTarget,tireSpec} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1093,6 +1093,8 @@ function updateSaved(actor,update) {
 
 // Crew injuries with their recorded interception dice; each a step when keyed.
 async function injureCrew(actor,hit,state,key,crew) {
+  const grouped=key&&crew.length?groupedInjuries(state,actor,key,"the crew injuries"):null;
+  if(grouped)return [grouped];
   const reports=[];
   for(const {id,received,kit,vest} of crew) {
     const person=game.actors.get(id);
@@ -1102,7 +1104,7 @@ async function injureCrew(actor,hit,state,key,crew) {
     reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,async()=>{
       const now=game.actors.get(id);
       if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
-        const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
+        const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them ${injuryDetail({received,kit,vest})}; the GM applies or waives it`;
         if(key)noteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
         return text;
       }
@@ -1110,6 +1112,15 @@ async function injureCrew(actor,hit,state,key,crew) {
     },[person,actor]));
   }
   return reports.filter(Boolean);
+}
+
+// An encounter saved by the version that ran a hit's injuries as one step
+// (`injuries`): done is not repeated; started is held for the GM to finish by
+// hand and discard, never replayed person by person.
+function groupedInjuries(state,actor,key,label) {
+  if(!stepIssued(state,actor,key,"injuries"))return null;
+  if(stepIssued(state,actor,key,"injuries","done"))return `${actor.name}: ${label} from this hit already applied`;
+  throw new Error(`${actor.name}: ${label} from this hit were interrupted and are not repeated. Apply what is missing by hand, then discard the hit.`);
 }
 
 // The hit's fire effect is found by its id (the hit key), read back after each write.
@@ -1312,7 +1323,7 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift(),target=await fromUuid(hit.actorUuid);
   state.resolvedHits=(state.resolvedHits??0)+1;
-  settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key);
+  settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key,hit);
   await saveEncounter(state);
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
@@ -1345,7 +1356,7 @@ async function advancePhase(user,payload) {
         const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
         if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
       }
-      summaries.push(target.type==="driver"?await hitStep(state,target,key,`injury:${target.id}`,`${target.name}'s injury from this hit`,()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));
+      summaries.push(target.type==="driver"?groupedInjuries(state,target,key,"the injuries")??await hitStep(state,target,key,`injury:${target.id}`,`${target.name}'s injury from this hit`,()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));
     } catch(error) {
       // Every stop of a queued hit (a malformed record, a conflict, a part
       // gone) leaves one note, with its latest reason, that the GM can answer
@@ -1358,7 +1369,7 @@ async function advancePhase(user,payload) {
     // becoming a GM reconciliation note).
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
     // A removed target's records settle by its UUID.
-    settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},key);
+    settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},key,hit);
     await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {

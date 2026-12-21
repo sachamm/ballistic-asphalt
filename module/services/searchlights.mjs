@@ -115,7 +115,7 @@ export async function damageSearchlight(actor,hit,key,state) {
     // Nothing to absorb: a completed no-change record, so a retry after a
     // repair or removal does not apply the hit again.
     const dp={durability:light.system.durability.value};
-    await planHit(state,actor,key,"light",{key,light:light.id,from:dp,to:dp});await markWritten(state,actor,key,"light");
+    await planHit(state,actor,key,"light",{key,light:light.id,from:dp,to:dp},()=>{const now=actor.items.get(light.id);return now?.system.kind===SEARCHLIGHT_KIND&&now.system.durability.value===dp.durability;});await markWritten(state,actor,key,"light");
   }
   return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved DP matches.`:""}`;
 }

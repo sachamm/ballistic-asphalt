@@ -1565,3 +1565,56 @@ test("worn armor is not touched when the person's injury write does not save",as
   await assert.rejects(command("next"),/Driver: the injury was not saved/);
   assert.equal(armor.system.durability.value,durability);
 });
+
+for(const done of [true,false])test(`crew injuries ${done?"done":"started"} as one step by the earlier version are ${done?"not repeated":"held for the GM"}`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const restore=loseArmorAck(b);
+  await assert.rejects(command("next"),/lost acknowledgment/);restore();
+  const key=`${saved.id}:0`,health=p.system.health.value;
+  saved.hitProgress[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:injuries",...(done?["done:injuries"]:[])]};
+  if(done){assert.match(await command("next"),/the crew injuries from this hit already applied/);assert.equal(saved.pending.length,0);}
+  else await assert.rejects(command("next"),/the crew injuries from this hit were interrupted and are not repeated/);
+  assert.equal(p.system.health.value,health);
+});
+
+for(const done of [true,false])test(`a pedestrian injury ${done?"done":"started"} as one step by the earlier version is ${done?"not repeated":"held for the GM"}`,async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:1});const key=`${saved.id}:0`,health=p.system.health.value;
+  seedRaw(p,key,"steps",{actor:p.uuid,key,part:"steps",steps:["start:injuries",...(done?["done:injuries"]:[])]});
+  if(done){assert.match(await command("next"),/the injuries from this hit already applied/);assert.equal(saved.pending.length,0);}
+  else await assert.rejects(command("next"),/the injuries from this hit were interrupted and are not repeated/);
+  assert.equal(p.system.health.value,health);
+});
+
+test("an interrupted pedestrian injury's note keeps the hit's damage after the hit settles",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;
+  const update=p.update.bind(p);let armed=true;p.update=async changes=>{const result=await update(changes);if(armed&&"system.health.value" in changes){armed=false;throw new Error("socket lost");}return result;};
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:1});
+  await assert.rejects(command("next"),/socket lost/);
+  await command("next");assert.equal(saved.pending.length,0);
+  assert.ok(saved.reconcile.some(note=>/Walker's injury from hit \S+ \(1 damage\) was interrupted/.test(note.text)));
+});
+
+test("worn armor swapped during the person's injury write is not damaged, and the injury is left uncertain",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});
+  const durability=armor.system.durability.value,update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed&&"system.health.value" in changes){armed=false;p.system.wornArmor="";}return result;};
+  await command("start");queue(frontHit(b,25));
+  await assert.rejects(command("next"),/Driver: the injury was not saved \(worn armor changed during the write\)/);
+  assert.equal(armor.system.durability.value,durability);
+});
+
+test("a searchlight with nothing to absorb that changes while its no-change plan saves withdraws the plan",async()=>{
+  const {b,lamp}=await setup({light:true});lamp.system.durability.value=0;queue(lightHit(b,lamp));
+  afterSave(value=>entries(value).some(entry=>entry?.part==="light"&&entry.status==="planned"),()=>{lamp.system.kind="radio";});
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  assert.deepEqual(openRecords(b),[]);
+});
+
+test("a medical record saved with its keys reordered still reads back as the injury",async()=>{
+  const {p,b}=await setup();const update=p.update.bind(p);
+  p.update=async changes=>{const medical=changes["system.medical"];if(medical){const value=medical.value??medical,reordered=Object.fromEntries(Object.entries(value).reverse());for(const key of Object.keys(value))delete value[key];Object.assign(value,reordered);}return update(changes);};
+  queue(frontHit(b,25));const health=p.system.health.value;
+  await command("next");
+  assert.ok(p.system.health.value<health);assert.equal(saved.pending.length,0);
+});
