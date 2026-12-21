@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherRounds,planPersonalLauncherLoad,planPersonalLauncherShot} from "../module/rules/personal-grenade-launcher.mjs";
 import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
-import {saved,scene,driver,token,command,phases,resetGameplay,observer,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,token,command,phases,resetGameplay,observer,roadDrawing,gm} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {actorFunds,withFundsScope} from "../module/services/funds.mjs";
 
@@ -361,12 +361,12 @@ test("a failed refund is reported with the payment it leaves charged",async()=>{
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),80);
 });
 
-test("a setup load never writes campaign data, and its rollback leaves changes made meanwhile",async()=>{
+test("a setup load never writes campaign data, and a rejected launcher write is reported and left as found",async()=>{
   const {p,item}=await grenadier({funds:100});
   const writes=[];const update=p.update.bind(p);p.update=async changes=>{writes.push(changes);return update(changes);};
   applyThenFail(item,changes=>"system.grenadeRounds" in changes&&changes["system.grenadeRounds"].length,"launcher response lost",()=>{p.system.campaign.log.push({kind:"other"});});
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: launcher response lost$/);
-  assert.deepEqual(item.system.grenadeRounds,[]);assert.deepEqual(writes,[]);
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: launcher response lost Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
+  assert.deepEqual(item.system.grenadeRounds,["smoke"]);assert.deepEqual(writes,[]);
   assert.equal(actorFunds(p),100);assert.deepEqual(p.system.campaign.log,[{kind:"other"}]);
 });
 
@@ -501,11 +501,22 @@ test("a firing action spent while the token is resolved refuses the shot and spe
   assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
 });
 
-test("a launcher write and its restoration that both persist before rejecting still refund the purchase",async()=>{
+test("a launcher write that persists before rejecting is left loaded and keeps its payment",async()=>{
   const {p,item}=await grenadier({funds:100});
-  const update=item.update.bind(item);
-  item.update=async changes=>{const result=await update(changes);if("system.grenadeRounds" in changes)throw new Error(changes["system.grenadeRounds"].length?"launcher hook failed":"restore hook failed");return result;};
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher hook failed$/);
+  applyThenFail(item,changes=>"system.grenadeRounds" in changes,"launcher hook failed");
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),error=>{
+    assert.match(error.message,/^launcher hook failed Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
+    assert.match(error.message,/Payment \S+ was kept/);return true;
+  });
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),0);assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"]]);
+});
+
+test("a confirmed launcher write whose restoration persists before rejecting still refunds the purchase",async()=>{
+  const {p,item}=await grenadier({funds:100});
+  const update=item.update.bind(item);let armed=true;
+  // The load is confirmed; the encounter starting during it forces the rollback.
+  item.update=async changes=>{const result=await update(changes);if(changes["system.grenadeRounds"]?.length){await command("start");return result;}if(armed){armed=false;throw new Error("restore hook failed");}return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: An encounter started while the launcher was being loaded; nothing was loaded\.$/);
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
   assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
 });
@@ -557,12 +568,12 @@ test("a character who boards during the token lookup cannot fire the launcher",a
 });
 
 test("a launcher destroyed or stored while a purchase is paid loads nothing and refunds it",async()=>{
-  for(const change of [item=>{item.system.durability.value=0;},item=>{item.system.quantity=2;},item=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];}]) {
+  for(const change of [item=>{item.system.durability.value=0;},item=>{item.system.quantity=2;},item=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},item=>{item.system.storedIn="pack";}]) {
     resetGameplay();
     const {p,item}=await grenadier({funds:100});
     const update=p.update.bind(p);let armed=true;
     p.update=async changes=>{const result=await update(changes);if(armed&&ledgerKey(changes)){armed=false;change(item);}return result;};
-    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/destroyed|individual launcher|single five-round load/);
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/destroyed|individual launcher|single five-round load|Retrieve this launcher/);
     assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
     assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
   }
@@ -604,4 +615,25 @@ test("the sheet offers no launcher actions for a stored, destroyed or stacked la
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
   assert.match(template,/<p>Retrieve, repair or separate this launcher before loading it\.<\/p>/);
+});
+
+test("a setup load is undone when an encounter starts while the launcher write is pending",async()=>{
+  const {p,item}=await grenadier();
+  const update=item.update.bind(item);let armed=true;
+  item.update=async changes=>{const result=await update(changes);if(armed){armed=false;await command("start");}return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: An encounter started while the launcher was being loaded/);
+  assert.ok(saved.active);assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(item.system.ammunition.value,0);
+});
+
+test("a payment refused as a replay is never mistaken for a lost response",async()=>{
+  const {p,item}=await grenadier({funds:200});
+  await withFundsScope("launcherMessage9",()=>command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}));
+  assert.equal(actorFunds(p),100);
+  // A direct service call in the same scope reuses the id, bypassing the command-level replay
+  // check; the ledger already holds it.
+  const {loadPersonalGrenadeLauncher}=await import("../module/services/personal-grenade-launcher.mjs");
+  await withFundsScope("launcherMessage9",async()=>{
+    await assert.rejects(loadPersonalGrenadeLauncher(p,{itemId:item.id,rounds:["thermal"],paid:true},{active:false},gm),/already recorded/);
+  });
+  assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),100);assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"]]);
 });

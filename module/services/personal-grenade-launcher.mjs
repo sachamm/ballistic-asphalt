@@ -18,11 +18,11 @@ const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system
 // One tracked document write. Foundry resolves update() without a document when a
 // pre-update hook cancels it, so a write counts only when the document is returned and a
 // re-read shows the intended fields (the departure-mass check in gameplay.mjs does the same).
-// A write that rejects may or may not have persisted. Only a step whose written value is
-// specific to this command (restoreAmbiguous) is rolled back from that state; a firing action
-// looks the same whoever spent it, so after a rejected write it is reported and left spent.
-function tracked(label,document,read,changes,written,{restoreAmbiguous=false}={}) {
-  const step={label,document,read,changes,before:read(document.system),written,attempted:false,ambiguous:false,restoreAmbiguous};
+// A write that rejects may or may not have persisted, and another editor could have saved the
+// same values meanwhile, so a document found at the written state after a rejected write is
+// reported and left as found rather than reverted.
+function tracked(label,document,read,changes,written) {
+  const step={label,document,read,changes,before:read(document.system),written,attempted:false,ambiguous:false};
   step.is=value=>same(read(document.system),value);
   step.write=async()=>{
     // Foundry also resolves an empty-diff update without a document, so a write that would
@@ -49,7 +49,7 @@ async function rollback(steps) {
   const problems=[];
   for(const step of steps.filter(step=>step.attempted&&!step.is(step.before))) {
     if(!step.is(step.written)){problems.push(`${step.label} (changed elsewhere since this command wrote it)`);continue;}
-    if(step.ambiguous&&!step.restoreAmbiguous){problems.push(`${step.label} (its rejected write may instead have been recorded by another action; left as found)`);continue;}
+    if(step.ambiguous){problems.push(`${step.label} (its rejected write may instead have been recorded by another action; left as found)`);continue;}
     try {
       const updated=await step.document.update(step.changes(step.document.system,step.before));
       if(!updated||!step.is(step.before))problems.push(step.label);
@@ -101,18 +101,23 @@ async function loadLauncher(actor,payload,state,user,deps) {
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},{restoreAmbiguous:true});
+  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
+  // An encounter that started while the launcher write was pending undoes the load.
+  const settled=()=>{if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");};
   if(!paid) {
-    try { await step.write(); } catch(error) { await recover(error,[step]); }
+    try { await step.write();settled(); } catch(error) { await recover(error,[step]); }
   } else {
     const record={name:item.name,itemId:item.id,rounds:plan.addedRounds};
     // The id is taken up front, so a payment whose response was lost after it persisted is
     // still recognised from the ledger and the load goes ahead instead of leaving a charge.
-    const txId=nextTransactionId();let payment;
+    const txId=nextTransactionId(),ledger=()=>actor.system.campaign?.ledger??{};let payment;
+    // Only an entry this attempt created can stand in for a lost response; one already there
+    // means the command was resolved before.
+    if(Object.hasOwn(ledger(),txId))throw new Error(`Payment ${txId} was already recorded; review the launcher before loading again.`);
     try { payment=await applyFundsTransaction(actor,{txId,delta:-plan.addedCost,kind:"personalAmmunition",label:item.name,insufficient:`Insufficient campaign funds; these grenades cost $${plan.addedCost}.`},{"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalAmmunition",...record,amount:-plan.addedCost}]}); }
     catch(error) {
-      const entry=actor.system.campaign?.ledger?.[txId];
-      if(entry?.delta!==-plan.addedCost||entry?.kind!=="personalAmmunition")throw error;
+      const entry=ledger()[txId];
+      if(error?.code==="funds-replayed"||entry?.delta!==-plan.addedCost||entry?.kind!=="personalAmmunition")throw error;
       payment={txId};
     }
     if(payment.duplicate)throw new Error(`Payment ${txId} was already recorded; review the launcher before loading again.`);
@@ -124,7 +129,7 @@ async function loadLauncher(actor,payload,state,user,deps) {
       // and its load plan are validated again as they are now.
       if(launcher(actor,payload.itemId)!==item)throw new Error("The launcher changed while the purchase was being recorded; nothing was loaded.");
       planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-      await step.write();
+      await step.write();settled();
     } catch(error) {
       const problems=await rollback([step]);
       if(problems.length)throw Object.assign(incomplete(error,problems,` Payment ${payment.txId} was kept because the launcher may already hold these rounds.`),{txId:payment.txId});
@@ -175,7 +180,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const steps=[
-    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key},{restoreAmbiguous:true}),
+    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),
     tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"})
   ];
   try { for(const step of steps)await step.write(); }
