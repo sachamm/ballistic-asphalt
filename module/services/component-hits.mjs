@@ -6,7 +6,7 @@
 // is applied, equal to "from" is still missing, and anything else is a
 // conflict that stops for GM review. The rules are in docs/rules-sources.md
 // (retry safety).
-import {readEncounter,saveEncounter} from "./encounter-store.mjs";
+import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
@@ -44,12 +44,18 @@ export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marke
 // On retry, a record for this hit: the fields still to write with the
 // recorded "to" (none when applied; some when partly or not saved), or a
 // thrown conflict.
-export function recordedMissing(saved,marker,label) {
-  if(marker.written)return [];
+// record: the state of a validated GM encounter record ({written}), the only
+// kind whose written mark ends the check; a flag marker passes none. A record
+// not marked written whose change is already (even partly) saved holds for
+// the GM: that value may be this hit's unconfirmed write or another write's.
+export function recordedMissing(saved,marker,label,record=null) {
+  if(record?.written)return [];
   const missing=missingFields(saved,marker.from,marker.to);
   if(!missing)throw conflictError(label,saved,marker);
+  if(record&&missing.length<Object.keys(marker.to).filter(field=>marker.from[field]!==marker.to[field]).length)throw unconfirmedChange(label);
   return missing;
 }
+export const unconfirmedChange=label=>new Error(`${label} already shows this hit's damage, but its write was never confirmed, so it may be this hit's or another write's; nothing more was applied. Check it, then restore the value before the hit and advance again, or discard the hit. The hit stays pending for GM review.`);
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
 // A turret hit's fire effect carries the hit's key, so a retry finds this
@@ -78,7 +84,9 @@ function records(state,actor) {
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
   return all??{};
 }
-const STATUSES=["planned","written"];
+// planned: saved before its write; applied: its first write confirmed, later
+// writes outstanding; written: every write confirmed.
+const STATUSES=["planned","applied","written"];
 
 // This hit's stored record marker, else null; `written` once its write was
 // confirmed. Flag markers are never read (see holdLegacyHit).
@@ -88,10 +96,10 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   const raw=records(state,actor)[recordId(actor,key,part)];
   if(raw===undefined)return null;
   if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
-  const marker=raw.marker,written=raw.status==="written";
+  const marker=raw.marker,written=raw.status==="written",applied=raw.status!=="planned";
   for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
   if(!consistent(marker))throw malformedRecord(actor);
-  return {...marker,written};
+  return {...marker,written,applied};
 }
 
 // Saves one record change and confirms it in the saved encounter.
@@ -107,15 +115,19 @@ async function saveRecord(state,actor,id,value,what) {
   if(!sameValue(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Saves a marker as planned before its write; refused while another hit on the
-// actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
+// actor is unconfirmed. If `unchanged` fails (or throws its own refusal) after
+// the save, the plan is withdrawn, or the hit held if that cannot be saved.
 export async function planHit(state,actor,key,part,marker,unchanged=null) {
-  const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
+  const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&["planned","applied"].includes(entry.status));
   if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
   const id=recordId(actor,key,part);
   await saveRecord(state,actor,id,{actor:actor.uuid,key,part,status:"planned",marker},"planned damage");
-  if(unchanged&&!unchanged()) {
-    await saveRecord(state,actor,id,undefined,"plan withdrawn");
-    throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
+  let error=null;
+  try{if(unchanged&&!unchanged())error=new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);}
+  catch(refusal){error=refusal;}
+  if(error) {
+    await withdrawOrHold(state,actor,key,()=>saveRecord(state,actor,id,undefined,"plan withdrawn"),"planned damage",error);
+    throw error;
   }
 }
 // A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
@@ -129,10 +141,68 @@ export function tireTarget(actor,index,key) {
 export const recordHitTarget=(state,actor,key,{same:_,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
-// Records that the damage write was confirmed.
-export async function markWritten(state,actor,key,part) {
+// Withdraws a plan or issue mark whose write was refused. If that save fails,
+// the hit is held for the GM by a conflict record and note saved together on
+// the latest encounter (the failed save retires this action's copy); if that
+// fails too, the mark stays, and a retry finding its change saved
+// without confirmation holds the hit (recordedMissing, markedItemWrites).
+async function withdrawOrHold(state,actor,key,withdraw,what,error) {
+  try{await withdraw();return;}
+  catch(withdrawError) {
+    const text=`${actor.name}: hit ${key} was refused after its ${what} was saved, and that mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
+    // Each hold has its own note id.
+    const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID();
+    try {
+      await mutateEncounter(draft=>{
+        // Only while this hit is still this encounter's queue head.
+        if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
+        draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
+        noteForGM(draft,`conflict:${key}:${hold}`,text,key);
+        draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
+      });
+      if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
+      error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
+      // The hold's own note is the hit's one note.
+      error.held=true;
+    } catch(holdError){error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}) nor the hit held (${holdError.message}); the retry stops for the GM if that change is found saved.`;}
+  }
+}
+// A hit held by a conflict record waits on its GM note; once the GM has
+// undone any part applied and acknowledged it, the hit's records are cleared
+// and it applies in full.
+export async function holdConflictedHit(state,actor,key) {
+  const id=recordId(actor,key,"conflict"),raw=records(state,actor)[id];
+  if(raw===undefined)return;
+  // Checked in full, so an incomplete entry never clears the hit's records.
+  if(!plain(raw)||Object.keys(raw).some(field=>!["actor","key","part","status","marker","attempt"].includes(field))||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict"||raw.status!=="written"||!plain(raw.marker)||Object.keys(raw.marker).length!==2||raw.marker.key!==key||!isText(raw.marker.hold))throw malformedRecord(actor);
+  const noteId=`conflict:${key}:${raw.marker.hold}`,note=(state.reconcile??[]).find(entry=>entry?.id===noteId);
+  if(note)throw Object.assign(new Error(`${note.text}. Nothing was applied.`),{held:true});
+  // Released only by the GM's recorded acknowledgment; a note lost without one
+  // is saved again and the hit stays held.
+  if(!holdAcknowledged(state,noteId)) {
+    const text=`${actor.name}: hit ${key} is held because a refused write's mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
+    await saveNoteForGM(state,noteId,text,key);
+    throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
+  }
+  const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
+  for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
+  // The acknowledgment is consumed in the same save, so it never releases a later hold.
+  state.hitProgress=all;state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);
+  let error=null;
+  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
+  if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+}
+// Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
+export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
+// Whether this hit has a record for part, whatever its contents.
+export const hasRecord=(state,actor,key,part)=>records(state,actor)[recordId(actor,key,part)]!==undefined;
+// Withdraws a plan the retry finds stale before any of its change was saved.
+export const withdrawPlan=(state,actor,key,part)=>saveRecord(state,actor,recordId(actor,key,part),undefined,"stale plan withdrawn");
+// Records that the damage write was confirmed (status "written"), or only its
+// first write, with later writes outstanding ("applied").
+export async function markWritten(state,actor,key,part,status="written") {
   const id=recordId(actor,key,part),entry=records(state,actor)[id];
-  if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
+  if(entry&&entry.status!==status)await saveRecord(state,actor,id,{...entry,status},status==="written"?"damage written":"damage applied");
 }
 // For an encounter from before hit records (no hitRecords mark), counts the
 // hits up to the queue head (legacyHitsBefore). True when newly set, for the
@@ -166,10 +236,12 @@ function legacyHit(state,key,part) {
 export async function holdLegacyHit(state,actor,key,hit) {
   if(!legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor")||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
-  if(state.legacyHold===key&&!open)return;
+  // Released only by the GM's recorded acknowledgment, never by a missing note
+  // (one dropped by a partial write is saved again).
+  if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
   if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text,key);}
-  throw new Error(`${text}. Nothing was applied.`);
+  throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
 }
 
 // After a write: null when every field reads back as its recorded value.
@@ -222,8 +294,7 @@ export async function issuedWrite(state,actor,key,step,check) {
   await issueStep(state,actor,key,step);
   try{return check();}
   catch(error) {
-    try{await writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} not sent`);}
-    catch(withdrawError){error.message=`${error.message} Its issue mark could not be withdrawn (${withdrawError.message}), so the GM reconciles ${stepLabel(step)}.`;}
+    await withdrawOrHold(state,actor,key,()=>writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} not sent`),`issue mark for ${stepLabel(step)}`,error);
     throw error;
   }
 }
@@ -277,10 +348,11 @@ export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.re
 // item, and an airfoil may also record its cumulative impact damage.
 // live=false checks the records' shape only (a completed record's items may
 // since have been removed or remounted).
-export const isHitItems=(actor,{turret=false,live=true}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
+export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   if(!plain(entry)||!isText(entry.id)||(entry.mount!==undefined&&!isText(entry.mount)))return false;
   const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
+  if(present&&!item)return false;
   return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });

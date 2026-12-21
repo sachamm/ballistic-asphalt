@@ -96,7 +96,7 @@ export async function damageSearchlight(actor,hit,key,state) {
     throw new Error("The targeted searchlight is no longer installed.");
   }
   const recorded=key?recordMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},fits):null;
-  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light");return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
+  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`,{written:recorded.written}).length){if(!recorded.written)await markWritten(state,actor,key,"light");return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
   // With a marker whose DP is still missing, write its recorded DP, not a new result.
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
