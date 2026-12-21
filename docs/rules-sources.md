@@ -3015,8 +3015,8 @@ commands follow separately.
   attachment, other flags), and keeps the copy's display, restriction,
   elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
   elevation span and open bounds and is on at most one level. A placement that
-  may have moved is accepted only if one translation brings every point
-  within that pixel.
+  may have moved is accepted only if the translation of its first point
+  brings every other point within that pixel.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
