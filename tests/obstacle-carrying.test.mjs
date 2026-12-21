@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,weaponUseRefusal,WEAPON_ACTIONS,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,weaponUseRefusal,WEAPON_ACTIONS,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
 import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
@@ -854,7 +854,7 @@ test("only Region configuration the carried copy keeps may be picked up",async()
   await refuse({_shapeConstraints:{}},/shape constraints/);
   await refuse({somethingNew:1},/Region settings \("somethingNew"\) that carrying can't keep/);
   await refuse({visibility:7},/"visibility" setting can't be kept/);
-  await refuse({flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",customProperty:42}}}},/its terrain settings can't be kept/);
+  for(const customProperty of [42,false,0,"",[]])await refuse({flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",customProperty}}}},/its terrain settings can't be kept/);
   // Inert native values are fine and are what a recreated Region has.
   // Restriction settings, enabled or not, are carried whole and recreated.
   Object.assign(obstacle.source,{attachment:{token:null},restriction:{enabled:true,type:"move",priority:7},_shapeConstraints:null,behaviors:[],sort:3,_stats:{}});
@@ -945,6 +945,11 @@ test("placed shapes are compared field by field, and recovery accepts only the s
   assert.equal(shapesEquivalent([{...want[0],x:300}],want),false);
   assert.equal(shapesEquivalent([{...want[0],x:300,y:5}],want,{anyPosition:true}),true);
   assert.equal(shapesEquivalent([{...want[0],extra:"set"}],want),false);
+  // Anchors and rotation aren't pixels: no tolerance, either way.
+  for(const anyPosition of [false,true]) {
+    assert.equal(shapesEquivalent([{...want[0],anchorX:1}],want,{anyPosition}),false);
+    assert.equal(shapesEquivalent([{...want[0],rotation:1}],want,{anyPosition}),false);
+  }
   const poly=[{type:"polygon",points:[0,0,40,0,0,40],gridBased:false,hole:false}];
   assert.equal(shapesEquivalent([{type:"polygon",points:[100,100,140,100,100,141],hole:false}],poly,{anyPosition:true}),true);
   assert.equal(shapesEquivalent([{type:"polygon",points:[100,100,160,100,100,140],hole:false}],poly,{anyPosition:true}),false);
@@ -1004,4 +1009,28 @@ test("a pending put-down only places the obstacle it named",async()=>{
   await phases(4);
   assert.match(await command("next"),/put-down cancelled; the character now carries a different obstacle/);
   assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p).id,"other");
+});
+
+test("placements can't gain a restriction or spread across floors, even on recovery",()=>{
+  const expected={name:"Crate",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}},elevation:{bottom:0,top:10,topInclusive:false},levels:["a"]};
+  const region={...structuredClone(expected),levels:["b"]};
+  assert.equal(placedConfigMatches(region,expected,{placed:false}),true,"another floor is fine");
+  assert.equal(placedConfigMatches({...region,restriction:{enabled:true}},expected),false,"a copy with no restriction gains none");
+  assert.equal(placedConfigMatches({...region,restriction:{enabled:true}},expected,{placed:false}),false);
+  assert.equal(placedConfigMatches({...region,elevation:{bottom:0,top:null,topInclusive:false}},expected,{placed:false}),false,"widened elevation");
+  assert.equal(placedConfigMatches({...region,elevation:{bottom:5,top:25,topInclusive:false}},expected,{placed:false}),false,"taller span");
+  assert.equal(placedConfigMatches({...region,levels:[]},expected,{placed:false}),false,"level limit removed");
+  assert.equal(placedConfigMatches({...region,levels:["a","b"]},expected,{placed:false}),false);
+});
+
+test("a put-down saved without the obstacle it names is cancelled with its own explanation",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");
+  await command("putDownObstacle",p);
+  const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),key=`operation:${p.uuid}`;
+  delete store[key].entry;await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  await phases(4);
+  assert.match(await command("next"),/put-down cancelled; the command was saved by an earlier version/);
+  assert.ok(carriedEntry(p));assert.equal(scene.regions.length,0);
 });

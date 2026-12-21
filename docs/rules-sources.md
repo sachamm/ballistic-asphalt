@@ -3055,10 +3055,14 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   clears the carrier's record. Each write is read back, and a write that
   throws after it saved counts as saved. The created Region must carry the
   transfer marker and the expected shape, compared field by field (to a
-  pixel, ignoring field order and inert native defaults), and keep the copy's
+  pixel for coordinates and sizes, exactly for anchors and rotation, ignoring
+  field order and inert native defaults), gain no active movement restriction
+  the copy lacks, and keep the copy's
   display, restriction, elevation, level and terrain settings; otherwise it
   is removed and the copy kept. Recovery of an earlier placement checks the
-  same settings except elevation and level. If the copy can't be consumed, the
+  same settings except the exact elevation and level, which may differ when
+  placed from another floor; its elevation span, open bounds and number of
+  levels must still be the copy's. If the copy can't be consumed, the
   placed Region is removed again. If only the carrier's record fails to clear,
   the put-down stands and the next put-down finishes clearing it.
 - A pending operation's GM record is removed before it runs, so it runs at
@@ -3068,7 +3072,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   thrown. Each character's operation is handled once a phase, in one pass
   over the GM's records and the characters' mirrors. A put-down operation
   names the carried record it was given for, and is cancelled if the
-  character carries a different one by then.
+  character carries a different one by then (or, if saved before operations
+  named it, with that explanation).
 - Pixel sizes are converted between scenes with different pixels-per-inch
   scales, so the obstacle keeps its tabletop size.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:

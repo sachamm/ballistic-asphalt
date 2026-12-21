@@ -106,7 +106,8 @@ export function shapesCenteredAt(shapes,center,factor=1) {
 }
 
 // Whether persisted Region shapes are the expected ones, compared field by
-// field rather than as text: numbers within `tolerance` pixels, extra native
+// field rather than as text: coordinates and sizes within a pixel tolerance,
+// other numbers (anchors, rotation) exactly, extra native
 // fields only at an inert default, and an expected inert field that is
 // missing is accepted. With `anyPosition` the shapes may be moved as a whole
 // (size, outline and settings must still match), and the tolerance covers the
@@ -126,7 +127,8 @@ export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
       if(got===undefined&&inertShapeValue(value))continue;
       if(key==="points"){if(!Array.isArray(got)||got.length!==value.length||!value.every((point,at)=>near(got[at],point+(at%2?dy:dx))))return false;}
       else if(key==="x"||key==="y"){if(!near(got,value+(key==="x"?dx:dy)))return false;}
-      else if(typeof value==="number"){if(!near(got,value))return false;}
+      else if(["width","height"].includes(key)){if(!near(got,value))return false;}
+      else if(typeof value==="number"){if(got!==value)return false;}
       else if(got!==value)return false;
     }
     return Object.keys(have).every(key=>key in want||inertShapeValue(have[key]));
@@ -144,12 +146,26 @@ export function sameSettings(have,want) {
   if(Array.isArray(want))return have.length===want.length&&want.every((item,index)=>sameSettings(have[index],item));
   return Object.entries(want).every(([key,value])=>sameSettings(have[key],value))&&Object.keys(have).every(key=>key in want||inertValue(have[key]));
 }
+// For a Region placed from a floor that is no longer known: the elevation
+// span and its open bounds must be the copy's, and a copy limited to levels
+// must be on exactly one level (a copy without levels on none), so a placement
+// can't have been widened across floors.
+function placedFloorsMatch(persisted,expected) {
+  const have=persisted?.elevation??{},want=expected.elevation??{};
+  for(const bound of ["bottom","top"])if((have[bound]==null)!==(want[bound]==null))return false;
+  if(want.bottom!=null&&want.top!=null&&have.top-have.bottom!==want.top-want.bottom)return false;
+  if((have.topInclusive===true)!==(want.topInclusive===true))return false;
+  return Array.isArray(expected.levels)?Array.isArray(persisted?.levels)&&persisted.levels.length===1:!persisted?.levels?.length;
+}
 // Whether a placed Region keeps the carried copy's configuration: display
 // and restriction settings and the terrain flag, plus elevation and levels
 // when `placed` is the exact placement asked for (recovery checks a Region
 // that may have been placed from another floor).
 export function placedConfigMatches(persisted,expected,{placed=true}={}) {
   const keys=["name","color","visibility","highlightMode","displayMeasurements","locked","restriction",...(placed?["elevation","levels"]:[])];
+  // A copy without restriction settings must not gain an active restriction.
+  if(expected.restriction===undefined&&persisted?.restriction?.enabled===true)return false;
+  if(!placed&&!placedFloorsMatch(persisted,expected))return false;
   return keys.every(key=>expected[key]===undefined||sameSettings(persisted?.[key],expected[key]))
     &&sameSettings(persisted?.flags?.["ballistic-asphalt"]?.terrain,expected.flags?.["ballistic-asphalt"]?.terrain);
 }
@@ -219,7 +235,8 @@ export function carriedRegionLoss(source) {
   for(const key of ["name","color","visibility","highlightMode","displayMeasurements","locked"])
     if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
   // Terrain data the copy normalises must lose nothing but inert values.
-  if(!sameSettings(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
+  // Unknown terrain fields have no known inert value, so any of them refuses.
+  if(Object.keys(own.terrain??{}).some(key=>!["kind","immovable"].includes(key))||!sameSettings(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
   // Movement restriction settings are copied whole, or the pick-up is refused.
   if(source.restriction!=null&&JSON.stringify(source.restriction)!==JSON.stringify(kept.restriction))return "its movement restriction settings can't be kept";
   return null;

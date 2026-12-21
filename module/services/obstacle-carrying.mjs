@@ -476,6 +476,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
       const entry=carriedEntry(actor);
       if(!entry)throw new Error("the character is no longer carrying an obstacle");
       // Only the obstacle the command named is put down.
+      if(typeof operation.entry!=="string"||!operation.entry)throw new Error("the command was saved by an earlier version without the obstacle it names, so put it down again");
       if(entry.id!==operation.entry)throw new Error("the character now carries a different obstacle");
       report=await completePutDown(actor,token,tokenPose,entry);
     }
