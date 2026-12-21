@@ -1178,6 +1178,8 @@ test("campaign service saves repairs, failed-attempt time and one-time jury rigs
   await command("service",car,payload);assert.equal(weapon.system.durability.value,2);
   assert.equal(car.system.service.minutes,60);assert.equal(car.system.service.log[1].success,false);
   weapon.system.kind="projectile";weapon.system.durability.value=0;
+  // A complete four-case portable shop on the vehicle supplies the +1.
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"juryRig",tools:"portable"});
   assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.juryRigged,true);
   weapon.system.durability.value=0;
@@ -1240,6 +1242,7 @@ test("disposable launcher replacement preserves a paid spare across failed insta
   assert.equal(car.system.service.replacements[0].item.system.ammunition.value,1);
   await command("service",car,{...payload,operation:"replaceDisposable"});
   assert.equal(car.system.service.log.at(-1).success,false);assert.equal(car.system.service.replacements.length,1);
+  await car.createEmbeddedDocuments("Item",Array.from({length:4},()=>structuredClone(PRESETS.portableShopCase)));
   await command("service",car,{...payload,operation:"replaceDisposable",tools:"portable"});
   assert.equal(car.system.service.funds,0);assert.equal(car.system.service.minutes,90);
   assert.equal(weapon.system.ammunition.value,1);assert.equal(weapon.system.durability.value,2);

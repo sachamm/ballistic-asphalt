@@ -2,6 +2,7 @@
 import {finite,choice,die} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {characterSkill} from "./characters.mjs";
+import {counterCorners} from "./geometry.mjs";
 const point=value=>{finite(value.x,"Point X");finite(value.y,"Point Y");return value;};
 export const GRENADE_MAX_THROW_RANGE=5;
 export const GRENADE_FLIGHT_PHASES=5;
@@ -221,6 +222,71 @@ export function resolveGrenadeFlightHistory(origin,target,history,{distanceDie=1
     bounced:fuse!=="impact",
     crossedIds:[...new Set(ordered.map(entry=>entry.id).filter(id=>id!=null))]
   };
+}
+// Per-phase counter snapshots for a grenade in flight. Step s covers the s-th
+// equal share of the flight path and is sampled at the end of phase
+// activatedAt+s-1, once that phase's movement is final.
+const flightWindow=({activatedAt,landsAt})=>{
+  finite(activatedAt,"Activation stamp",{min:0,integer:true});
+  return finite(landsAt,"Landing stamp",{min:activatedAt,integer:true})-activatedAt;
+};
+function flightCounter(entry) {
+  if(!entry||typeof entry!=="object"||typeof entry.id!=="string"||!entry.id)throw new Error("Each recorded flight counter needs an identifier.");
+  return {id:entry.id,x:finite(entry.x,"Counter X"),y:finite(entry.y,"Counter Y"),rotation:finite(entry.rotation,"Counter rotation"),length:finite(entry.length,"Counter length",{min:1e-6}),width:finite(entry.width,"Counter width",{min:1e-6})};
+}
+function counterList(value) {
+  if(!Array.isArray(value))throw new Error("Flight counters must be an array.");
+  const counters=value.map(flightCounter);
+  if(new Set(counters.map(counter=>counter.id)).size!==counters.length)throw new Error("A grenade flight snapshot must not repeat a counter.");
+  return counters;
+}
+export function grenadeFlightCounters(value,schedule) {
+  const duration=flightWindow(schedule);
+  if(value===undefined)return [];
+  if(!Array.isArray(value))throw new Error("Grenade flight counter history must be an array.");
+  const steps=new Set();
+  return value.map(entry=>{
+    if(!entry||typeof entry!=="object"||!Array.isArray(entry.counters))throw new Error("Each grenade flight snapshot needs a counter list.");
+    const step=finite(entry.step,"Flight step",{min:1,max:duration,integer:true});
+    if(steps.has(step))throw new Error("Grenade flight snapshots must not repeat a step.");
+    steps.add(step);
+    return {step,counters:counterList(entry.counters)};
+  }).sort((a,b)=>a.step-b.step);
+}
+export function grenadeFlightSampleStep(schedule,stamp) {
+  const duration=flightWindow(schedule);finite(stamp,"Phase stamp",{min:0,integer:true});
+  const step=stamp+1-schedule.activatedAt;
+  return step>=1&&step<=duration?step:null;
+}
+// The first snapshot taken for a step is kept, so repeating an end-of-phase pass
+// cannot replace it with later positions.
+export function recordGrenadeFlightCounters(value,schedule,stamp,counters) {
+  const recorded=grenadeFlightCounters(value,schedule),step=grenadeFlightSampleStep(schedule,stamp);
+  if(!Array.isArray(counters))throw new Error("Flight counters must be an array.");
+  if(step===null||recorded.some(entry=>entry.step===step))return {snapshots:recorded,step:null};
+  return {snapshots:grenadeFlightCounters([...recorded,{step,counters}],schedule),step};
+}
+const counterSegments=counters=>counters.flatMap(counter=>{
+  const corners=counterCorners({x:counter.x,y:counter.y,rotation:counter.rotation},counter.length,counter.width);
+  return corners.map((a,index)=>({id:counter.id,kind:"vehicle",a,b:corners[(index+1)%corners.length]}));
+});
+// Checks each share of the actual path (origin to landing position) against the
+// counters recorded for that phase, and static walls against the whole path.
+// Steps without a snapshot use the counters at landing and are reported.
+export function grenadeFlightImpacts(origin,position,schedule,{snapshots,current=[],walls=[]}={}) {
+  point(origin);point(position);
+  const duration=flightWindow(schedule),recorded=grenadeFlightCounters(snapshots,schedule),now=counterList(current),missingSteps=[];
+  if(!Array.isArray(walls))throw new Error("Wall segments must be an array.");
+  const {activatedAt,landsAt}=schedule;
+  let history=[];
+  if(duration===0)({history}=recordGrenadeFlightObstacles(history,{stamp:landsAt,origin,target:position,segments:counterSegments(now),fullPath:true}));
+  for(let step=1;step<=duration;step++) {
+    const entry=recorded.find(snapshot=>snapshot.step===step);
+    if(!entry)missingSteps.push(step);
+    ({history}=recordGrenadeFlightObstacles(history,{stamp:activatedAt+step,origin,target:position,activatedAt,landsAt,segments:counterSegments(entry?.counters??now)}));
+  }
+  ({history}=recordGrenadeFlightObstacles(history,{stamp:landsAt,origin,target:position,segments:walls,fullPath:true}));
+  return {history,missingSteps};
 }
 export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=true,controlsReady=true,firingActionUsed=false,segments=[],reach=0.25,actionPhases=1,carryRemaining=Infinity,requiredGe=1,allowUnsafe=false}={}) {
   point(actorPosition);

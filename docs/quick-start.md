@@ -159,6 +159,20 @@ other vehicle. A collision labeled head-on can still involve another body face.
 A ramplate helps only when its installed front face participates; a packed spare
 does not help.
 
+**From counter contact** is the default for the type and both facings. It reads
+them from the saved token positions. Resolve the collision from the ramming
+vehicle's sheet, with the struck vehicle targeted. Choose a type or facing to
+override the geometry, for example when the defender picks a border case. The
+chat report lists every field where your choice and the geometry differ.
+**Sideswipe direction** works the same way. If the counters show the targeted
+vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
+vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. That
+box clears after each submission. A vehicle pair that stays in contact is not hit
+again: a new collision between them is possible only after a phase end finds their
+counters apart. A genuine second impact while they still touch is not supported yet;
+adjudicate it with the damage tool. If a collision is interrupted partway, it is not
+repeated. Adjudicate the rest with the damage tool.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected

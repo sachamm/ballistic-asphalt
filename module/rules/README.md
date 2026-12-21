@@ -4,13 +4,22 @@ Deterministic Classic rules use plain input/output data. Foundry globals and
 persistence remain in module/services and module/sheets.
 
 - movement.mjs: phase schedules, speed changes, braking and maneuver budgets.
+- movement-readiness.mjs: read-side reasons and remedies for refused vehicle speed, movement, maneuver and hazard commands.
+- utility-readiness.mjs: read-side reasons and remedies for refused Select feed, portable extinguisher and ignition commands.
 - geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
 - handling.mjs: reflexes, control, recovery and crash effects.
+- maneuver-readiness.mjs: read-side reasons and remedies for refused Continue special maneuver, crash movement and Waive remaining movement commands.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
+- collision-contact.mjs: combines GM collision choices with counter geometry and tracks continuing contacts.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
+- encounter-readiness.mjs: read-side reasons and remedies for refused GM Start, next-phase and End encounter commands.
+- weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
+- personal-readiness.mjs: read-side reasons and remedies for refused personal fire, reload and skill-check commands.
+- melee-aid-readiness.mjs: read-side reasons and remedies for refused adjacent melee and first-aid commands.
+- link-readiness.mjs: read-side reasons and remedies for refused Fire link, Fire linked group and linked-deployment commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,

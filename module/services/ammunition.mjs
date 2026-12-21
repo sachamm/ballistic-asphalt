@@ -10,7 +10,7 @@ export async function configureMagazines(actor,payload,state) {
   if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
   const operation=choice(payload.operation,["add","selector","select","queue"],"magazine operation");
   if(operation==="select") {
-    const id=selectMagazine(data,payload.magazineId);
+    const id=selectMagazine(data,payload.magazineId,{encounterActive:Boolean(state.active)});
     await weapon.update({"system.selectedMagazine":id});
     return `${weapon.name}: magazine selected without a firing action.`;
   }

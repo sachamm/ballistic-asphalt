@@ -6,6 +6,8 @@ import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
+import {portableShopReport} from "../rules/portable-shop.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -13,6 +15,7 @@ import {characterSkill} from "../rules/characters.mjs";
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
+  assertPortableShop(actor,payload.tools);
   const operation=payload.operation;
   const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
   service.funds??=0;
@@ -52,9 +55,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       cost=stats.tireCost;if(service.funds<cost)throw new Error(`A new matching tire requires $${cost}.`);
     }
   }
-  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools:payload.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
+  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools:payload.tools,cost:attempt.success?cost:0,...attempt});
+  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt});
   if(attempt.success) {
     service.funds-=cost;
     if(operation==="salvageTire") {
@@ -75,7 +79,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   }
   await actor.update({"system.service":service});
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
-  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes.`;
+  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
 }
 
 export async function transferInventory(actor,payload,user) {

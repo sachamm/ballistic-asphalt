@@ -49,7 +49,18 @@ export const PRESETS = {
   popup1: {name:"Concealed one-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2000,weight:300,spaces:3,capacity:1,durability:{value:1,max:1}}},
   popup2: {name:"Concealed two-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2500,weight:350,spaces:4,capacity:2,durability:{value:1,max:1}}},
   popup3: {name:"Concealed three-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:3500,weight:450,spaces:5,capacity:3,durability:{value:1,max:1}}},
-  ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}}
+  ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}},
+  decoyRamplate: {name: "Decoy ram face",type: "component",flags: reference(57),system: {kind: "decoyRamplate",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  bumperSpikesFront: {name: "Spiked front bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  bumperSpikesRear: {name: "Spiked rear bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  // Car/trike blades price from the body's plastic armor rate (construction.mjs).
+  bodyBlades: {name: "Body-mounted blade set",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  // One of the four separately recorded cases of a field workshop (p. 59).
+  portableShopCase: {name: "Field workshop case",type: "component",flags: reference(59),system: {kind: "portableShopCase",cost: 1000,weight: 75,spaces: 1,durability: {value: 2,max: 2}}},
+  brushcutter: {name: "Front brush blade",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}},
+  searchlight: {name: "Vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 200,weight: 50,spaces: 1,durability: {value: 1,max: 1}}},
+  armoredSearchlight: {name: "Armored vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 500,weight: 75,spaces: 1,durability: {value: 5,max: 5}}}
 };
 
 export const CYCLE_ACCESSORIES = {
@@ -63,6 +74,16 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   preset.system.cost *= 2;
   preset.system.infrared = true;
   PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
+}
+
+// A universal turret (Classic p. 58) adds $1,000 to any turret, with no
+// extra weight or space, and lifts the ordinary 45-degree elevation limit.
+for(const key of ["turret1","turret2","turret3","popup1","popup2","popup3"]) {
+  const preset=structuredClone(PRESETS[key]);
+  preset.name=`Universal ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
+  preset.system.cost+=1000;
+  preset.system.universal=true;
+  PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`]=preset;
 }
 
 // Classic's public PDF omits its table insert. Adopt only these matching

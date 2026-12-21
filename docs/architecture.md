@@ -56,7 +56,9 @@ service persists them through Foundry document APIs.
 Attack results are queued until phase end. All declared attacks can resolve even
 if an earlier queued hit disables the attacker. Construction, crew changes and
 refilling are restricted to time between encounters. A GM can explicitly waive
-movement or apply adjudicated damage. Collision counter positioning remains GM-led.
+movement or apply adjudicated damage. Collision type, facings and sideswipe direction can come from the touching
+counters, and the encounter records each pair's contact until a phase end finds
+them apart. Collision counter positioning and conforming movement remain GM-led.
 
 Pocket Box and Deluxe variations require explicit profiles rather than silently
 changing Classic mechanics. Publisher references remain outside Git and packages.

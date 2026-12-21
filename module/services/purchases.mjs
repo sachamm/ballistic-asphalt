@@ -7,6 +7,7 @@ import {accessoryPlan,installationProcedure,partPurchaseQuote,weaponPlan,weaponP
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
+import {assertPortableShop} from "./portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 
@@ -21,7 +22,10 @@ function purchaseContext(actor,payload,state,user) {
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
-  return {person,tools:mechanicToolChoice(person.items.contents,payload.tools)};
+  const tools=mechanicToolChoice(person.items.contents,payload.tools);
+  // Refuse a missing shop before the purchase is debited and stocked.
+  assertPortableShop(actor,tools);
+  return {person,tools};
 }
 
 export function originalAccessoryPlan(actor) {
