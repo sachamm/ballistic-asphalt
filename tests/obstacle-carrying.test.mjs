@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 23 obstacle pick-up, carrying and put-down on terrain Regions.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,CARRYING_WEAPON_REFUSAL,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
+import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
+import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
+import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
+import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
+import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
+import {obstacleCarryContext,NO_OBSTACLE_CHOSEN,NO_OBSTACLE_TOKEN} from "../module/sheets/obstacle-availability.mjs";
+import {obstacleChoices} from "../module/services/gameplay.mjs";
+import {phaseStamp} from "../module/rules/hazards.mjs";
+import {resetGameplay,driver,token,command,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function region(name,terrain,shape=rect(125,100,50,50)) {
+  const document=new RegionDocument();
+  document.name=name;document.documentName="Region";
+  Object.assign(document.source,{name,shapes:[shape],flags:{"ballistic-asphalt":{terrain}}});
+  document.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(document.source,path,value);return document;};
+  scene.regions.push(document);return document;
+}
+// Scene scale is 100 px per inch; this counter's square is centred at (1.125", 1.125").
+function walker(name="Carrier") {
+  const p=driver(name);p.system.pedestrian={pace:"stationary"};game.actors.push(p);
+  const foot=Object.assign(token(p,100,100,0),{width:0.25,height:0.25});canvas.scene=scene;
+  return {p,foot};
+}
+const crate=()=>region("Crate",{kind:"obstacle"});
+
+test("Classic p. 23 movable obstacles, reach and the carrying refusals",()=>{
+  assert.equal(obstacleCarryable({kind:"obstacle"}),true);
+  assert.equal(obstacleCarryable({kind:"obstacle",immovable:true}),false);
+  for(const kind of ["debris","rubble","fixedObstacle","water"])assert.equal(obstacleCarryable({kind}),false,kind);
+  assert.deepEqual(terrainRegionData({kind:"obstacle",immovable:true}),{kind:"obstacle",immovable:true});
+  assert.deepEqual(terrainRegionData({kind:"obstacle",immovable:false}),{kind:"obstacle"});
+  assert.throws(()=>terrainRegionData({kind:"obstacle",immovable:"yes"}),/true or false/);
+  const square=(x,y,size=0.5)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
+  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1.25,1)),true,"overlapping the adjacent square");
+  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1.5,1)),false,"touching only the far edge of the adjacent square");
+  assert.equal(obstacleInReach({x:1.125,y:1.125},square(1,1,0.25)),true,"under the carrier");
+  assert.deepEqual(shapesCenteredAt([rect(0,0,50,30)],{x:112.5,y:112.5}),[rect(88,98,50,30)]);
+  assert.deepEqual(shapesCenteredAt([{type:"polygon",points:[0,0,40,0,20,20]}],{x:100,y:100}),[{type:"polygon",points:[80,90,120,90,100,110]}]);
+  assert.throws(()=>shapesCenteredAt([{type:"ellipse"}],{x:0,y:0}),/cannot be carried/);
+  const system={onFoot:true,health:{value:3,max:3},pedestrian:{},carriedObstacle:{region:{name:"Crate"}}};
+  assert.equal(obstacleHandlingRefusal({system,state:{active:false},action:"pickUp"}),"This character is already carrying an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,carriedObstacle:{}},state:{active:false},action:"putDown"}),"This character is not carrying an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{prone:true}},state:{active:false},action:"putDown"}),"Stand up before handling an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,onFoot:false},state:{active:false},action:"putDown"}),"Leave the vehicle before handling an obstacle.");
+});
+
+test("a carrier moves one square per turn and can't sprint, crawl or climb stairs faster",()=>{
+  const p=driver("Runner");p.system.pedestrian={pace:"run",speed:12.5};
+  assert.equal(pedestrianSpeed(p.system),12.5);
+  p.system.carriedObstacle={region:{name:"Crate"}};
+  assert.equal(pedestrianSpeed(p.system),OBSTACLE_CARRY_SPEED);
+  const state={id:"e",turn:1,phase:1};
+  assert.equal([1,2,3,4,5].reduce((sum,phase)=>sum+pedestrianAllowance(p.system,{...state,phase}),0),0.25,"one quarter-inch square per turn");
+  p.system.campaign={skills:[{key:"running",level:3}],log:[]};
+  assert.equal(stairSquaresPerTurn(p.system),1);
+  p.system.carriedObstacle={};
+  assert.equal(stairSquaresPerTurn(p.system),4);
+});
+
+test("between encounters a pick-up and put-down move the Region onto and off the carrier at once",async()=>{
+  const {p}=walker(),obstacle=crate();
+  assert.deepEqual(obstacleChoices(scene.tokens[0]),[{id:obstacle.id,name:"Crate"}]);
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
+  assert.equal(scene.regions.length,0);
+  assert.equal(carryingObstacle(p.system),true);
+  assert.deepEqual(p.system.carriedObstacle.region.flags,{"ballistic-asphalt":{terrain:{kind:"obstacle"}}});
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/already carrying/);
+  assert.match(await command("putDownObstacle",p),/put down Crate/);
+  assert.equal(carryingObstacle(p.system),false);
+  assert.equal(scene.regions.length,1);
+  const placed=scene.regions[0].toObject();
+  assert.deepEqual(placed.shapes,[rect(88,88,50,50)],"centred on the carrier's square");
+  assert.deepEqual(placed.flags,{"ballistic-asphalt":{terrain:{kind:"obstacle"}}});
+  await assert.rejects(command("putDownObstacle",p),/not carrying an obstacle/);
+});
+
+test("immovable, fixed, unreachable and missing obstacles are refused",async()=>{
+  const {p}=walker();
+  const pothole=region("Pothole",{kind:"obstacle",immovable:true}),wall=region("Wall",{kind:"fixedObstacle",dp:10}),far=region("Far crate",{kind:"obstacle"},rect(400,400,50,50));
+  await assert.rejects(command("pickUpObstacle",p,{regionId:pothole.id}),/This obstacle can't be moved\./);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:wall.id}),/Only obstacle Regions can be picked up\./);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:far.id}),/Stand in or beside the obstacle to pick it up\./);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),new RegExp(NO_OBSTACLE_CHOSEN.replace(/\./g,"\\.")));
+  assert.deepEqual(obstacleChoices(scene.tokens[0]),[]);
+  assert.equal(scene.regions.length,3);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("in an encounter, handling takes one turn and a carrier can't use weapons",async()=>{
+  const {p}=walker(),q=driver("Target");q.system.pedestrian={pace:"stationary"};game.actors.push(q);token(q,600,600,0);
+  const obstacle=crate();
+  await command("setupPersonal",p,{preset:"heavyPistol"});const pistol=p.items.at(-1);
+  await command("start");
+  // The encounter resizes the counter; keep it beside the crate.
+  Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/completes in 5 phases/);
+  assert.equal(p.system.personalOperation.kind,"obstacleCarry");
+  await phases(4);
+  assert.equal(scene.regions.length,1,"the obstacle stays on the scene until the turn has passed");
+  assert.equal(carryingObstacle(p.system),false);
+  const report=await command("next");
+  assert.match(report,/picked up Crate/);
+  assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);assert.deepEqual(p.system.personalOperation,{});
+
+  await command("pedestrianPace",p,{pace:"run",speed:12.5});
+  assert.equal(pedestrianSpeed(p.system),2.5);
+  await assert.rejects(command("pedestrianPace",p,{pace:"sprint"}),/can't sprint or crawl/);
+
+  const fire=personalFireBlocker({person:p,weapon:pistol,items:p.items,state:saved,actors:game.actors});
+  assert.equal(fire.reason,CARRYING_WEAPON_REFUSAL);
+  await assert.rejects(command("personalAttack",p,{itemId:pistol.id,targetUuid:scene.tokens[1].uuid}),error=>error.message===CARRYING_WEAPON_REFUSAL);
+  const melee=meleeBlocker({person:p,state:saved});
+  assert.equal(melee.reason,CARRYING_WEAPON_REFUSAL);
+  await assert.rejects(command("meleeAttack",p,{targetUuid:scene.tokens[1].uuid}),error=>error.message===CARRYING_WEAPON_REFUSAL);
+  await assert.rejects(command("throwGrenade",p,{itemId:"none",x:1,y:1}),error=>error.message===CARRYING_WEAPON_REFUSAL);
+
+  await command("pedestrianPace",p,{pace:"stationary"});
+  assert.match(await command("putDownObstacle",p),/putting the obstacle down; completes in 5 phases/);
+  await phases(4);assert.equal(carryingObstacle(p.system),true);
+  assert.match(await command("next"),/put down Crate/);
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+  assert.equal(personalFireBlocker({person:p,weapon:pistol,items:p.items,state:saved,actors:game.actors})?.reason===CARRYING_WEAPON_REFUSAL,false);
+});
+
+test("a pick-up is cancelled when the obstacle is gone before the turn ends",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  scene.regions.splice(0,1);
+  await phases(4);
+  assert.match(await command("next"),/obstacle pick-up cancelled; Choose an obstacle Region/);
+  assert.equal(carryingObstacle(p.system),false);assert.deepEqual(p.system.personalOperation,{});
+});
+
+test("a failed second write rolls the first one back",async()=>{
+  const {p}=walker(),obstacle=crate(),remove=scene.deleteEmbeddedDocuments;
+  scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The obstacle Region was not removed/);
+  assert.equal(carryingObstacle(p.system),false,"the carried record is cleared again");
+  assert.equal(scene.regions.length,1);
+  scene.deleteEmbeddedDocuments=remove;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const update=p.update.bind(p);
+  p.update=async changes=>"system.carriedObstacle" in changes?p:update(changes);
+  await assert.rejects(command("putDownObstacle",p),/The carried obstacle was not saved/);
+  assert.equal(scene.regions.length,0,"the placed Region is removed again");
+  assert.equal(carryingObstacle(p.system),true);
+});
+
+test("the GM sets an obstacle down for a carrier who can't act",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/Only a carrier who can't act/);
+  p.system.health.value=1;
+  await assert.rejects(command("putDownObstacle",p),/This character cannot act\./);
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+});
+
+test("the sheet explains the same refusals the service gives",async()=>{
+  const {p}=walker();
+  const view=choices=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices}).obstacleCarry;
+  assert.equal(view(null).pickUpUnavailable,NO_OBSTACLE_TOKEN);
+  assert.equal(view([]).pickUpUnavailable,NO_OBSTACLE_CHOSEN);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),error=>error.message===NO_OBSTACLE_CHOSEN);
+  const obstacle=crate();
+  assert.equal(view(obstacleChoices(scene.tokens[0])).pickUpUnavailable,"");
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  assert.equal(view([]).carrying,"Crate");assert.equal(view([]).putDownUnavailable,"");
+  p.system.pedestrian.prone=true;
+  assert.equal(view([]).putDownUnavailable,"Stand up before handling an obstacle.");
+  await assert.rejects(command("putDownObstacle",p),error=>error.message===view([]).putDownUnavailable);
+  p.system.onFoot=false;p.system.pedestrian.prone=false;
+  assert.equal(view([]).putDownUnavailable,"Leave the vehicle before handling an obstacle.");
+  await assert.rejects(command("putDownObstacle",p),error=>error.message===view([]).putDownUnavailable);
+  p.system.carriedObstacle={};
+  assert.equal(obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[]}).obstacleCarry,null);
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  for(const action of ["pickUpObstacle","putDownObstacle","releaseObstacle"])assert.match(template,new RegExp(`data-action="${action}"`));
+  assert.match(template,/data-input="obstacleRegion"/);
+  assert.equal(phaseStamp({turn:1,phase:1})>=0,true);
+});

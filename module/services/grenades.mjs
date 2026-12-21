@@ -7,6 +7,7 @@ import {spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
+import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 import {phaseStamp,hazardTiming,hazardState,cloudDistance,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
@@ -41,6 +42,7 @@ function obstacles(scene,tokenPose,excludeActorUuid=null) {
   return segments;
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
+  if(actor?.type==="driver"&&carryingObstacle(actor.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Throw grenades from an on-foot participant in the current encounter.");

@@ -6,6 +6,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
+import {carryingObstacle,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -17,7 +18,12 @@ export function pedestrianTarget(system) {
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
 export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
+// Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
 export function pedestrianSpeed(system) {
+  const speed=uncappedSpeed(system);
+  return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
+}
+function uncappedSpeed(system) {
   const data=system.pedestrian??{},base=normalRunningSpeed(system);
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data)||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
@@ -40,6 +46,7 @@ export function choosePace(system,{pace,speed},state) {
   if(resting(data)&&pace!=="rest")throw new Error("Finish the required rest before acting again.");
   if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
   if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
+  if(carryingObstacle(system)&&["sprint","crawl"].includes(pace))throw new Error("A pedestrian carrying an obstacle can't sprint or crawl; put it down first.");
   if(pace==="sprint"&&stairsBlockingFloor(data,state))throw new Error("Sprinting cannot be used on stairs.");
   if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
   const base=normalRunningSpeed(system);

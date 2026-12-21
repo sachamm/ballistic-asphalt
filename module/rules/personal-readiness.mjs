@@ -12,6 +12,7 @@ import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "./obstacle-carrying.mjs";
 
 // One personal firing action per character per turn is keyed to the encounter and turn.
 export const personalTurnKey=state=>`${state.id}:${state.turn}`;
@@ -41,6 +42,7 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const system=person.system;
   if(!controlsAvailable(system))return blocker("This character cannot act.","The character must be conscious and not stunned.");
   if(system.personalOperation?.encounter)return blocker("Finish the pending personal equipment action before firing.","Firing is possible once the pending action completes.");
+  if(carryingObstacle(system))return blocker(CARRYING_WEAPON_REFUSAL,"Put the obstacle down (one turn) to use weapons again.");
   const {ped,boarding,standing,resting:rest}=busy(system,state);
   if(boarding||standing||rest)return blocker("Finish boarding, standing or resting before firing.","Firing is possible once that action completes.");
   const limit=personalCarryLimit(system);

@@ -2775,6 +2775,43 @@ rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
 
+## Carrying obstacles
+
+Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
+up takes one turn, the carrier moves one square per turn and cannot use a
+weapon, and putting it down takes one turn. Fixed hazards such as potholes
+cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
+`module/services/obstacle-carrying.mjs` the commands, and
+`tests/obstacle-carrying.test.mjs` drives them through the real command path.
+
+- Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
+  pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
+  carried.
+- During an encounter, pick-up and put-down are five-phase personal operations
+  on the same deadline pattern as backpack access. Between encounters they
+  complete at once. A new encounter cancels an unfinished one.
+- A pick-up saves the Region's source data on the carrier, then deletes the
+  Region. A put-down recreates it, then clears the carried record. Each write
+  is read back, and a failed second write rolls the first back.
+- One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
+  multiply mph by four for the movement-chart row), so the carrier moves one
+  quarter inch once a turn. Stairs are also limited to one square per turn.
+
+Interpretations for confirmation:
+- "In or beside": the Region must overlap the carrier's square or one of the
+  eight adjacent squares.
+- The obstacle is put down centred on the carrier's own square, keeping its
+  saved shape, elevation and flags.
+- "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
+  all melee, including unarmed strikes, because both hands hold the obstacle.
+  Sprinting and crawling are refused while carrying.
+- A carrier who becomes unable to act keeps the obstacle until the GM sets it
+  down on the carrier's square. Page 23 doesn't say whether an injured carrier
+  drops it.
+- Boarding a vehicle while carrying is not refused: the obstacle stays on the
+  person's record, as p. 23's note on vehicle cargo implies it can be carried
+  aboard. Its weight (50–100 lb) isn't added to the vehicle.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the

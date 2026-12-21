@@ -83,6 +83,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       pedestrian:state(),
       boarding:state(),
       personalOperation:state(),
+      carriedObstacle:state(),
       personalEffects:new SchemaField(Object.fromEntries(["unconscious","stunned","blind","gasSevere","gasMild"].map(key=>[key,count()]))),personalEffectLog:new ArrayField(new ObjectField()),
       seatedVehicle:text(),
       bodyArmor: resource(),
