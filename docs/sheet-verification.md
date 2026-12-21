@@ -668,6 +668,42 @@ render, screen-reader announcement or human/AT check was done. Personal combat,
 pedestrian movement, linked groups and other commands do not yet explain
 refusals in advance.
 
+## Pending-movement command explanations
+
+A second movement slice of #36 covers the commands that finish movement already
+under way. During an encounter, when one would be refused, the record sheet
+shows the service's exact refusal beside the control, linked through
+`aria-describedby`. A remedy follows only as a statement of the rule that
+produced the refusal; none predicts a later phase, distance or speed.
+
+- Continue special maneuver (shown while a bootlegger or sideways stop is
+  pending): destroyed vehicle, a pending crash (resolving a crash ends the
+  maneuver), a continuation already made or begun this phase, and no movement
+  left this phase.
+- Resolve next crash movement (shown while a crash is pending): destroyed
+  vehicle, a crash recorded this phase or already moved this phase, a skid
+  already made this phase, and no movement left this phase. A legacy vault
+  takes the same checks before its early dispatch.
+- Waive remaining movement (GM only): destroyed vehicle. The service otherwise
+  accepts it, so a ready vehicle gets no sentence.
+
+`module/rules/maneuver-readiness.mjs` runs the checks of `continueSpecial`,
+`resolveCrash` and the `skipMovement` branch in the same order, using the
+same phase record, phase stamp and movement chart. The sheet data sits under
+its own `maneuverCommandHelp` key. There are no document writes and no
+client-side gating, and the services are unchanged. The scene counter, contacts
+with other counters and movement order against other participants are not
+predicted; the service reports them when the command is sent. Unreadable
+records produce no sentence.
+
+`tests/maneuver-readiness.test.mjs` sends the real `continueSpecial`,
+`crash` and `skipMovement` commands for each explained state, including a
+bootlegger walked phase by phase and a non-GM waive, and asserts the refusal
+equals the explanation's reason. It also checks that remedies make no
+prediction, that records are not mutated, the sheet-unique description ids,
+template wiring and escaping. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
 ## Practice setup request state
 
 The practice-duel dialog (#36) sends one GM command that creates two drivers,

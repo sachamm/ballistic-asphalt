@@ -7,6 +7,7 @@ persistence remain in module/services and module/sheets.
 - movement-readiness.mjs: read-side reasons and remedies for refused vehicle speed, movement, maneuver and hazard commands.
 - geometry.mjs: rectangular counters, movement, arcs, swept contact and firing rays.
 - handling.mjs: reflexes, control, recovery and crash effects.
+- maneuver-readiness.mjs: read-side reasons and remedies for refused Continue special maneuver, crash movement and Waive remaining movement commands.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
