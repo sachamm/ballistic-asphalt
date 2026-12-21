@@ -367,6 +367,161 @@ Interpretations, flagged for Sacha on #13:
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 
+### Debris and obstacle production, December 21, 2026
+
+Classic pp. 22–23: a car that takes 10 or more points of damage in one phase
+leaves a debris counter next to it at the point hit, and debris from top or
+underbody damage goes behind it. Losing a wheel (not only a tire), taking 20 or
+more points in a phase or losing any metal armor leaves an obstacle instead.
+An exploding car scatters five debris counters. The pure rule
+`debrisOrObstacleGenerated` (December 14) is now applied, with
+`phaseDamageTaken` and `producedCounterCorners` (`module/rules/terrain.mjs`)
+and the service `module/services/debris-production.mjs`:
+
+- **Phase damage.** The encounter keeps each vehicle's damage points as the
+  phase began (`damageBaseline`, set when the encounter starts and at each
+  phase end). At the phase end, after pending hits and end-of-turn fire, the
+  vehicle is compared with that record.
+- **Placement.** A debris or obstacle terrain Region (a polygon) is created
+  touching the middle of the side hit, its long edge along that side. Its name
+  gives the vehicle, turn and phase. It goes on the scene of the vehicle's
+  counter, whichever scene the GM is viewing, and covers only that counter's
+  level and exactly its elevation, so a road above or below is unaffected. A
+  vehicle whose counter cannot be found is reported for the GM to place by
+  hand, and so is a Region that could not be created or read back (its kind,
+  source, placement, polygon (not a subtractive hole) and floor are all
+  checked). The phase still ends.
+- **Saved once per phase end.** Steps after the debris (the next phase's
+  grenades, for example) can damage vehicles before the phase advance is
+  saved. So straight after the debris step, the new phase-start records and
+  the reports are saved in their own GM setting (`phaseDebris`), marked with
+  the encounter, turn and phase and confirmed by read-back. A retry after a
+  failed advance repeats those reports and takes those records, so damage
+  dealt after the debris step counts toward the next phase. If that save
+  fails, the phase end stops before the grenades without giving the
+  reports (a counter placed by hand then would have no source record, and the
+  retry would place another); the GM advances again, and the retry runs the
+  debris step again as below. At the end of phase 5, the end-of-turn
+  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  are marked begun in the same record before any is applied, and saved as
+  done (with their reports) before the debris step, so a retry repeats their
+  reports instead of applying them again. An attempt that stopped after
+  they began is not run again on its own: the advance stops, and the GM
+  checks the vehicles and either confirms them applied or discards and
+  re-runs them (undoing by hand any already applied). The debris step is
+  marked begun too; running it again is safe. Only these steps are
+  checkpointed: general resumable phase ends remain #149/#164's scope. While
+  a step is marked begun or saved and waits on the advance, or the record is
+  damaged, every actor command is refused ("Finish advancing
+  the phase first"), so play in the old phase cannot change what was
+  recorded; the GM encounter controls still work. Starting an encounter
+  clears the record. When several Regions record the same counter, the
+  report says so and asks the GM to keep one. Limit: a record reset to empty by hand is
+  taken as no record, so the next advance works the debris out again and
+  may count damage dealt after the debris step toward this phase; wiping the
+  GM-only setting is a deliberate GM action. The record's digest covers its phase mark,
+  records, reports and placements, and is checked before the mark is trusted.
+  A record that fails its check, or one that cannot be read, stops the
+  advance before any phase-end effect (and again at the debris step), with a
+  note: working the
+  debris out again could count later damage toward this phase. The GM checks
+  the table and discards it (GM-only command `discardPhaseDebris`, a sheet
+  button shown only then), and the next advance works the debris out again.
+  A repeated report checks that each Region it says is in place (by the id
+  it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
+  other steps before the debris (and the end-of-turn effects when the GM
+  discards and re-runs them) are not resumable, so a
+  retry runs them again, and damage they deal on the retry counts toward the
+  next phase (resumable phase ends are #149/#164's scope). A damaged record
+  also refuses actor commands until it is discarded. The records
+  hold the same values as the vehicles' own data, which every client
+  already receives. (The encounter itself can't take a separate save
+  before the advance, because the store refuses a phase change made over a
+  save it did not read.)
+- **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it
+  came from, and its id is derived from that source, so a phase end that is
+  retried after a failed save finds it (by id only when its record was lost:
+  a Region recording another source is never taken for it; Foundry also
+  refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
+  polygon, elevation including its inclusive top, and level); one that does
+  not match is reported for the GM to fix. Each phase end goes through every
+  scene's Regions once (the scene recorded for each counter at the phase
+  start and the counters' current scenes included), but reads in full only
+  candidates: a Region with one of this phase end's derived ids, or whose
+  flags name one of its sources (flags that cannot be read make the check
+  inconclusive). It indexes them by source. The scan runs at every phase
+  end, even when no vehicle reached 10 damage, because a retry whose damage
+  was lowered or restored must still find the Region an earlier attempt
+  placed. If the retry calls for another kind or
+  side (more damage since), the report asks the GM to change it. A retry whose
+  damage no longer produces anything (lowered or restored after the failed
+  save) reports the Region to remove. When a Region may exist but could not be
+  confirmed, the report asks the GM to check before placing one by hand; an
+  unreadable Region gives one note that the check was inconclusive, and no
+  counter is placed while it might duplicate one. Tires are assumed to have
+  distinct corners, as the vehicle's wheel positions give them. Tires are matched by position, or by a corner only one tire has, so
+  a reordered tire list neither adds nor hides damage. Limit: a produced
+  obstacle picked up before its phase end is retried loses its source record,
+  so the retry places another; the GM removes it.
+- **Explosions.** The phase-end report tells the GM to drop the five debris
+  counters (the one-foot drop is done at the table, not simulated), once per
+  vehicle per encounter. When a vehicle's first explosion is rolled, a
+  pending note (`explosionPending`) is saved before its effects. The vehicle
+  update that destroys it also marks the vehicle with this encounter, turn
+  and phase (`turnState.explosion`). Once that update is confirmed, one save
+  turns the note into the five-counter reminder (`explosionReminders`) and
+  records the vehicle in `exploded`, so the reminder and the record cannot
+  diverge, and a wreck that rolls another explosion adds no more. A retry
+  that finds a pending note and the vehicle's mark for this phase end
+  completes that save, even if it rolls no explosion; a vehicle marked in
+  this encounter never gives a second instruction. Every attempt at that phase
+  end repeats both kinds of note, and they are cleared in the save that
+  advances the phase. If the effects were interrupted and the retry rolls no
+  explosion, the report says a possible incomplete explosion needs checking
+  instead of asking for counters. A retry after the end-of-turn effects were
+  saved does not roll fire again; one after they began but were not saved
+  waits for the GM (see Saved once per phase end). Discarding and re-running
+  them also removes this phase end's explosion records and vehicle marks, so
+  the re-run decides afresh; explosions of earlier phases stay recorded.
+  After a discard, play stays refused until the phase is advanced. The discard
+  saves its list of vehicles first, so an interrupted discard is finished
+  from that list; the list holds every vehicle with explosion provenance from
+  this phase end (a pending note, a five-counter reminder or its mark), and a mark that cannot be cleared
+  leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
+  on to the next phase counts as having finished this phase's
+  movement and cannot move again in it. With a damaged or discarded record,
+  movement and casualty selection (what the advance needs first) stay
+  possible; other play waits for the advance.
+
+Interpretations, flagged for Sacha on #13:
+- **What counts as damage.** Plastic and metal armor (sidecar armor and
+  wheelguard armor included; a wheelguard's metal counts as lost metal armor,
+  and its loss is placed at its wheel's side), every other item's DP except
+  personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
+  marker that stays 1 while its armor lasts, so it is not counted. Only
+  losses count, value by value: a part added or a value raised in the phase
+  does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **Known limit.** The phase end compares values with the phase start, not
+  each write, value by value: no gain offsets a loss elsewhere. A single
+  value that is raised and then damaged in the same phase counts only its
+  net loss. No command raises a vehicle value during an encounter (magazine
+  hardware, repairs and parts are fitted between encounters), so only a GM
+  edit can do this; Classic has no repairs within a phase.
+- **The point hit** is the side whose armor (a sidecar's sides count as the
+  vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
+  at the front or back for a centre wheel). Component damage has no side. A
+  wheel lost with no armor or tire loss on any side (its tire was already at
+  0 DP) puts the counter at that wheel's side. Otherwise, with
+  no armor or tire loss, or a tie, the counter goes behind the vehicle and the
+  report says the point is unclear so the GM can move it.
+- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
+  pick a random counter whose drawing may fill one or two squares; one size is
+  used. The obstacle counter's size is not given, so the same size is used.
+- **Explosion damage** also counts as phase damage, so an exploding car gets
+  its own counter at the point hit as well as the five scattered ones.
+
+Tests: `tests/debris-production.test.mjs`.
+
 ## Collision geometry and conforming movement helpers
 
 The pure-rules helpers in `module/rules/collision-geometry.mjs` extend counter

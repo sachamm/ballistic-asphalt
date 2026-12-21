@@ -66,6 +66,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -304,14 +305,20 @@ function taggedDocument(document,id,overrides={}) {
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
-  game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: () => {
+  // Open sheets re-render when the encounter or its phase-end record changes
+  // (the GM's recovery controls follow the record).
+  const refreshSheets=()=>{
     clearPreview();
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
-    const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
+    const records=[...actors,...(game.items??[]),...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
-  }});
+  };
+  game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
+  // The last phase end's debris records and reports, so a retried advance
+  // does not count later damage against the phase that ended.
+  game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
@@ -1159,6 +1166,9 @@ async function startEncounter(user) {
   const candidates=canvas.scene?canvas.scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
+  // No phase end is in progress in a new encounter; cleared before anything
+  // is reset, so a failure here changes nothing.
+  await clearPhaseDebris();
   const resetPeople=game.actors.filter(actor=>actor.type==="driver"&&(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter));
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
@@ -1200,6 +1210,8 @@ async function startEncounter(user) {
     stillStarting();
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck})});
   }
+  // Each vehicle's damage points as the first phase begins (debris production).
+  state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat keeps its latest value.
@@ -1286,6 +1298,9 @@ async function advancePhase(user,payload) {
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
+  // A damaged debris record stops the advance before any phase-end effect
+  // (checked again at the debris step).
+  assertPhaseDebrisUsable(state);
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
@@ -1323,7 +1338,26 @@ async function advancePhase(user,payload) {
     try{await saveEncounter(state);}
     catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}
   }
-  if(state.phase===5) for(const uuid of state.participants) {
+  // End-of-turn fire is applied once per phase end: a retry after the fire
+  // step was saved repeats its reports instead of rolling it again.
+  const fireDone=state.phase===5?endTurnFireDone(state):null,fireFrom=summaries.length;
+  if(fireDone) {
+    summaries.push(...fireDone);
+    // An explosion whose wreck update landed (the vehicle carries this phase
+    // end's mark) is recorded even though the effects are not run again.
+    const stamp=`${state.id}:${state.turn}:${state.phase}`;
+    for(const uuid of Object.keys(state.explosionPending??{})) {
+      const actor=await fromUuid(uuid);
+      if(actor?.system.destroyed!==true||actor.system.turnState?.explosion!==stamp)continue;
+      const {[uuid]:_done,...pending}=state.explosionPending;
+      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[uuid]:actor.name}});
+      await saveEncounter(state);
+    }
+  }
+  // Marked before any end-of-turn effect: an attempt stopped part-way is not
+  // run again without the GM's choice.
+  else if(state.phase===5)await beginEndTurnFire(state);
+  if(state.phase===5&&!fireDone) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
     if(actor.type==="driver") {
       const token=actor.getActiveTokens(false,true)[0];
@@ -1336,7 +1370,26 @@ async function advancePhase(user,payload) {
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
     const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
+    // A vehicle's first explosion in the encounter is recorded in steps.
+    // Before its effects, a pending note is saved, so an attempt interrupted
+    // part-way still tells the GM to check the vehicle. The update that
+    // destroys it also marks the vehicle (turnState.explosion, this encounter,
+    // turn and phase); the note then becomes the five-counter reminder and
+    // `exploded` keeps a wreck that rolls another explosion from adding
+    // more. A retry that finds a pending note and this phase end's mark
+    // completes the record, so a lost save after the update loses nothing.
+    // All are keyed by vehicle, so a retry never repeats one.
+    const stamp=`${state.id}:${state.turn}:${state.phase}`,mark=String(actor.system.turnState?.explosion??"");
+    const confirmExplosion=async()=>{
+      const {[actor.uuid]:_done,...pending}=state.explosionPending??{};
+      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
+      await saveEncounter(state);
+    };
+    if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
+    const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
+    if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
+    if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
@@ -1351,6 +1404,10 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
+    // An explosion whose wreck update did not land (refused without an error)
+    // stops here; the begun mark leaves the GM to recover it.
+    if(newExplosion&&(actor.system.destroyed!==true||actor.system.turnState?.explosion!==stamp))throw new Error(`${actor.name} exploded, but the update destroying it was not saved, so the phase was not advanced. Check the vehicle, then confirm the phase end applied or discard and re-run it.`);
+    if(newExplosion)await confirmExplosion();
     summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
@@ -1358,6 +1415,7 @@ async function advancePhase(user,payload) {
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
+  if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
   if(state.phase===5&&(state.detachedSidecars?.length??0)>0) {
     const remainingSidecars=[];
     for(const entry of state.detachedSidecars) {
@@ -1370,7 +1428,10 @@ async function advancePhase(user,payload) {
     }
     state.detachedSidecars=remainingSidecars;
   }
-  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[]});
+  // Debris and obstacles from this phase's damage (Classic pp. 22-23).
+  summaries.push(...Object.values(state.explosionReminders??{}).map(explosionDebrisNote),...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
+  summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));
@@ -1444,8 +1505,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
+  if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
+  if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
   if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return ["Encounter ended.",...recovery.map(entry=>entry.reason)].join(" ");}
+  // While a saved phase-end step waits on the advance, the old phase is over:
+  // play now could change what that step recorded.
+  if(current.active&&phaseEndInProgress(current,action))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
   const actor=await fromUuid(actorUuid);
+  if(current.active&&pedestrianMovedOn(actor,current))throw new Error("Finish advancing the phase first: this pedestrian has already moved on to the next phase.");
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -2131,9 +2198,15 @@ async function automaticFire(state) {
   return reports;
 }
 
+// Only a record of this encounter counts: one left from an earlier
+// encounter (at a later turn or phase) is not this phase's.
+const pedestrianMovedOn=(actor,state)=>actor?.type==="driver"&&actor.system.pedestrian?.encounter===state.id&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state);
 async function assertMovementComplete(state) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
+    // A failed advance may already have moved a pedestrian's record on to
+    // the next phase: its movement for this phase is done.
+    if(pedestrianMovedOn(actor,state))continue;
     if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
   }
 }
