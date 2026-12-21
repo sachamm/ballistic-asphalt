@@ -616,6 +616,37 @@ attempt time, authority, salvage transfer and avoiding repeated jury rigs.
 Recalculating a design preserves existing damage and consumables. Reference
 records and campaign histories remain distinct from free-form GM resource edits.
 
+The portable shop uses rendered Classic p. 59 with the p. 41 tool modifier, in
+`module/rules/portable-shop.mjs`. The p. 59 entry lists four separate cases of
+2 DP with $1,000, 75 lb and one space. The page leaves it unclear whether the
+price, weight and space are per case or for the whole shop. This project reads
+them per case, as the 1985 Deluxe Edition rules state outright and as
+the procedure inventory already records, so a full shop costs $4,000, weighs
+300 lb and fills four spaces. Each case is one separately recorded vehicle item
+("Field workshop case"), fitted or stowed as cargo; construction refuses grouped
+case records and more than four cases. Cases take ordinary component damage and
+keep working until their second DP is gone.
+
+The +1 "Portable workshop" service tool is no longer an unchecked GM
+declaration. It needs at least one working case on the vehicle being serviced,
+and that check runs before any roll, payment or write, including campaign
+purchases with installation. With all four cases working, the mechanic gets +1
+with no search. With one to three, a 1d100 roll at or below 25% per working
+case finds the part; otherwise the shop is no use for that attempt and the
+mechanic falls back to the tools they carry (a tool kit at +0, a compact kit
+at -1, or improvised tools at -2). The page states a percentage, so this is the
+only non-d6 roll the gameplay roller accepts. Each attempt searches again,
+reading "the particular repair attempted" as the single attempt. The search is
+rolled on the GM client and saved only in that attempt's service-log entry, in
+the same update as the attempt; a search result in the request is ignored, and
+malformed case records block the shop rather than raising its chance.
+
+Not implemented: a shop carried in a different vehicle from the one being
+repaired, cases carried by pedestrians, and campaign retrofit purchases of
+cases, which stay refused because no installation roll is verified. Interpretations
+to confirm: per-case pricing; the search is repeated for every attempt; a
+damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
+
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
 AI-assisted naming and original wording. The [active TODO list](todo.md) and
 [sourcebook inventory](sourcebooks.md) track that work. Publication listings and

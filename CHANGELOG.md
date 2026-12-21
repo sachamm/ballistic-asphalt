@@ -9,6 +9,11 @@
   vehicle's occupants −10 to fire. Vehicle weapons can target a light at −3.
 - Fix relative target speed for side-by-side vehicles: headings are compared the
   short way round, so 0° and 10° no longer count as moving toward each other.
+- Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
+  with 2 DP each. The +1 portable-workshop repair option now needs a working
+  case on the serviced vehicle. With cases missing or destroyed, a 1d100 part
+  search (25% per working case) decides each attempt, and a missing part leaves
+  the mechanic with the tools they carry.
 - During an encounter, explain beside a vehicle weapon's Fire weapon or Start
   auto button why the command would be refused and what would make it legal,
   and link that sentence to the button for screen readers. Cap system windows
