@@ -1243,6 +1243,40 @@ with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
+Phase-end component hits (a light, a tire or a turret) are made retry-safe;
+this is bookkeeping, not a rule. Each pending hit gets a key from the
+encounter id and the count of hits resolved so far, which is saved with the
+queue shift. The damage write carries a progress marker
+(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
+the component and records every field the write sets, before the hit and after
+it: the light's DP; the tire's DP and loss flags, HC and any handling change
+(with its tire-loss events); the wheelguard's armor and DP; or the turret's
+armor, fire effect and each turret weapon's DP and rockets. The fire effect
+carries the hit's key, so a retry finds it by that id and never mistakes an
+identical effect from an earlier hit for it; it is read back after each write, and an
+effect with that key whose modifier or expiry differs from the marker stops the hit
+for GM review. One rule
+compares saved values with the marker, after the write and again on retry. A
+value equal to the after value is applied. A value still equal to the before
+value is missing, and the retry writes the marker's recorded value for it, even
+when another field of the same write already saved; with a marker the damage
+is never computed again. Any other value, such as a hook's
+adjustment or later damage, stops the hit for GM review without overwriting
+it. Once the GM sets the before or the after value, the hit can go on. A write
+that changes a value is confirmed by the saved value. A hit that changes
+nothing, such as a turret hit on bare armor, is confirmed only when its whole
+marker saved. On retry, applied damage is skipped, missing turret weapon
+fields are written alone, and the later steps run. Turret weapon values are
+checked again after each armor write, first or retry, so a change made meanwhile
+(or a weapon removed) is kept and stops the hit. A null or malformed marker, a marker naming another component, or one
+whose after values would raise a value or clear a loss flag, stops the hit before
+any effect.
+Limitations: later steps that had partly run, such as a tire-loss hazard
+check before the one that failed, run again on retry. If a hook drops the
+marker from a write that changes the value, the hit goes on without retry
+protection, so a later failure in the same hit would apply it again. A direct
+GM damage command writes no marker.
+
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
 Before this change the comparison didn't wrap, so headings of 0° and 10°
