@@ -633,7 +633,10 @@ get no extra text.
   running, fueled, operational power unit) a separate sentence says so and
   notes that braking or holding speed is still allowed.
 - Commit movement: destroyed vehicle, pending special maneuver, a crash due
-  this phase, and no movement left this phase.
+  this phase, and no movement left this phase. The remedy names the next phase
+  with scheduled movement. For a stopped vehicle it repeats the Change speed
+  or acceleration refusal, and suggests a speed change this phase only when a
+  speed the vehicle can reach now has movement in this phase.
 - Maneuver choice (shown only when straight movement is still possible):
   missing wheels, a pending crash, no able driver at the controls, a driver
   busy at a door or seat, a maneuver already made this phase, and less than a
@@ -655,6 +658,8 @@ The assigned driver is a separate Actor. An open vehicle sheet listens for
 `updateActor` on that driver and re-renders only when the update changes an
 explanation, so recovery or incapacitation is reflected without a vehicle
 update. The hook is removed when the sheet closes.
+Encounter changes, such as another participant starting movement or the next
+phase, re-render open sheets through the existing encounter setting refresh.
 
 `tests/movement-readiness.test.mjs` runs the real speed, move and hazard
 commands through the gameplay fixture for each explained state and asserts the

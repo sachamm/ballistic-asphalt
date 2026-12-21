@@ -151,6 +151,44 @@ test("once part of a 5 mph half-move is spent, the pivot is gone and the refusal
   await assert.rejects(command("move",f.car,{...f.straight,kind:"pivot",angle:15}),/pivot replaces the complete half-move/,"the pivot is refused too");
 });
 
+test("braking to zero: the stopped-vehicle remedy reports the spent speed change instead of suggesting one",async()=>{
+  const f=await encounterFixture();
+  await command("speed",f.car,{speed:0});assert.equal(f.car.system.speed,0);
+  const move=vehicleMoveBlocker(input(f.car)),speed=vehicleSpeedBlocker(input(f.car));
+  assert.equal(speed.reason,"Speed has already changed this turn.");
+  assert.equal(move.remedy,"A stopped vehicle has no movement. Its speed cannot change now: Speed has already changed this turn.");
+  assert.doesNotMatch(move.remedy,/Change speed before movement starts/);
+  await sameRefusal(move,()=>command("move",f.car,f.straight),"stopped after braking");
+  await sameRefusal(speed,()=>command("speed",f.car,{speed:5}),"speed change spent");
+});
+
+test("a stopped vehicle's remedy follows every speed and acceleration blocker",async()=>{
+  const stoppedRemedy=car=>vehicleMoveBlocker(input(car)).remedy;
+  const started=await encounterFixture({speed:0});saved.movementStarted=true;
+  assert.equal(stoppedRemedy(started.car),"A stopped vehicle has no movement. Its speed cannot change now: Change speed before movement starts in this phase.");
+  await sameRefusal(vehicleSpeedBlocker(input(started.car)),()=>command("speed",started.car,{speed:5}),"movement started");
+  resetGameplay();
+  const unpowered=await encounterFixture({speed:0});unpowered.car.items.splice(0);
+  assert.match(stoppedRemedy(unpowered.car),/^A stopped vehicle has no movement\. It cannot accelerate now: Acceleration requires a running operational power unit/);
+  await sameRefusal(vehicleAccelerationBlocker(input(unpowered.car)),()=>command("speed",unpowered.car,{speed:5}),"no power unit");
+  resetGameplay();
+  const driverless=await encounterFixture({speed:0});driverless.car.system.crew=[];
+  assert.equal(stoppedRemedy(driverless.car),"A stopped vehicle has no movement. Its speed cannot change now: Assign an appropriate crew member first.");
+});
+
+test("a stopped vehicle is told to change speed only when a reachable speed moves this phase",async()=>{
+  const f=await encounterFixture({speed:0});
+  assert.match(vehicleMoveBlocker(input(f.car)).remedy,/Change speed before movement starts to move this phase\./,"5 mph moves in phase 1");
+  await command("speed",f.car,{speed:5});await command("move",f.car,f.straight);
+  resetGameplay();
+  // With 5 mph acceleration nothing reachable from a stop moves in phase 3.
+  const later=await encounterFixture({speed:0});await command("next");await command("next");assert.equal(saved.phase,3);
+  const blocked=vehicleMoveBlocker(input(later.car));
+  assert.match(blocked.remedy,/No speed it can reach now moves in this phase; a speed change now gives movement in a later phase\./);
+  await command("speed",later.car,{speed:5});
+  await assert.rejects(command("move",later.car,later.straight),/insufficient movement/,"accelerating did not give phase 3 movement");
+});
+
 test("a crash that blocks this phase blocks straight movement too",async()=>{
   const f=await encounterFixture();thisPhase(f.car,{crash:{kind:"roll",notBefore:phaseStamp(saved)}});
   await sameRefusal(vehicleMoveBlocker(input(f.car)),()=>command("move",f.car,f.straight),"due crash");

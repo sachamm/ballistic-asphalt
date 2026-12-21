@@ -9,6 +9,7 @@ class BaseSheet {
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}}};
 const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
 const {resetGameplay,driver,vehicle,token,command,scene}=await import("./support/gameplay-fixture.mjs");
+const {registerGameplay}=await import("../module/services/gameplay.mjs");
 
 test("open vehicle sheets re-render when the assigned driver's update changes a movement explanation",async()=>{
   resetGameplay();
@@ -58,4 +59,30 @@ test("malformed crew data yields no driver without throwing during render or a d
   }
   car.system.crew=[null,{role:"driver",actorId:pilot.id}];
   assert.equal(sheet._assignedDriver(),pilot,"a valid driver after a null entry is still found");
+});
+
+test("another participant's movement updates an open sheet's speed explanation through the encounter refresh",async()=>{
+  resetGameplay();
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot),rivalPilot=driver("Rival pilot"),rival=vehicle("Rival",rivalPilot);
+  game.actors.push(pilot,car,rivalPilot,rival);car.system.speed=10;rival.system.speed=20;
+  for(const vehicleRecord of [car,rival])await vehicleRecord.createEmbeddedDocuments("Item",[{name:"Power unit",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+  const own=token(car,0,400,0),other=token(rival,800,800,0);canvas.scene=scene;game.items=[];
+  globalThis.Hooks={on:()=>0,off:()=>{}};
+  // Foundry calls a world setting's onChange after it is stored.
+  let onChange;game.settings.register=(scope,key,config)=>{if(key==="encounter")onChange=config.onChange;};registerGameplay();
+  const store=game.settings.set;game.settings.set=async(...args)=>{await store(...args);onChange?.();};
+  await command("start");
+  const sheet=new BallisticActorSheet();let renders=0;sheet.document=car;sheet.render=()=>{renders++;sheet._movementAvailabilityView();};car.apps={sheet};
+  assert.equal(sheet._movementAvailabilityView().speedUnavailable,"");
+  const before=structuredClone({car:car.system,pilot:pilot.system}),rendersBefore=renders;
+  await command("move",rival,{tokenUuid:other.uuid,kind:"straight",distance:1});
+  assert.equal(game.settings.get("ballistic-asphalt","encounter").movementStarted,true);assert.deepEqual({car:car.system,pilot:pilot.system},before,"no local vehicle or driver update");
+  assert.ok(renders>rendersBefore,"the encounter update re-rendered the open sheet");
+  const started=sheet._movementAvailabilityView();
+  assert.equal(started.speedUnavailable,"Change speed before movement starts in this phase. Change speed at the start of a phase, before any counter moves.");
+  await assert.rejects(command("speed",car,{speed:15}),/Change speed before movement starts in this phase\./);
+  await command("move",car,{tokenUuid:own.uuid,kind:"straight",distance:1});
+  const rendersBeforeNext=renders;await command("next");
+  assert.ok(renders>rendersBeforeNext,"the next phase re-rendered the open sheet");
+  assert.equal(game.settings.get("ballistic-asphalt","encounter").movementStarted,false);assert.equal(sheet._movementAvailabilityView().speedUnavailable,"","the explanation clears at the next phase");
 });

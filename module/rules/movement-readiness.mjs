@@ -94,7 +94,8 @@ export function vehicleAccelerationBlocker({vehicle,items=[]}) {
 // Returns null when this vehicle could commit at least a quarter-inch straight
 // move this phase, or {reason, remedy}. Movement order, the scene counter and
 // contacts with other counters are checked when the command is sent.
-export function vehicleMoveBlocker({vehicle,state}) {
+export function vehicleMoveBlocker(input) {
+  const {vehicle,state}=input;
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state);
   if(local.special)return blocker("Continue the pending special maneuver instead of choosing another move.",SPECIAL_REMEDY);
@@ -102,10 +103,32 @@ export function vehicleMoveBlocker({vehicle,state}) {
   const allowance=movementSchedule(vehicle.speed)[state.phase-1];
   try{consumeMovement({allowance,spent:local.spent,maneuvered:local.maneuvered},{distance:0.25,kind:"straight",speed:vehicle.speed});}
   catch(error){
-    if(vehicle.speed===0)return blocker(error.message,"A stopped vehicle has no movement. Change speed before movement starts to move this phase.");
+    if(vehicle.speed===0)return blocker(error.message,stoppedRemedy(input,local));
     return blocker(error.message,[allowance===0?"This vehicle has no movement scheduled this phase.":"This vehicle has used its movement for this phase.",nextMovementText(vehicle.speed,state.phase)].join(" "));
   }
   return null;
+}
+
+// A stopped vehicle moves only after a speed change. Advice comes from the
+// same speed and acceleration blockers the Change speed control explains, and
+// promises movement this phase only if some speed the vehicle can reach now
+// (checked by the speed command's own rules) has movement in this phase.
+function stoppedRemedy(input,local) {
+  const {vehicle,state}=input,stopped="A stopped vehicle has no movement.";
+  const speed=vehicleSpeedBlocker(input);
+  if(speed)return `${stopped} Its speed cannot change now: ${speed.reason}`;
+  const acceleration=vehicleAccelerationBlocker(input);
+  if(acceleration)return `${stopped} It cannot accelerate now: ${acceleration.reason}`;
+  const reachable=[];
+  for(const direction of [1,-1]) {
+    if(direction<0&&vehicleFamily(vehicle.design?.body)==="cycle")continue;
+    for(let target=2.5*direction;Math.abs(target)<=Math.abs(vehicle.acceleration??0);target+=2.5*direction) {
+      try{changeSpeed({speed:0,target,acceleration:vehicle.acceleration,topSpeed:vehicle.topSpeed,changed:false,stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});reachable.push(target);}catch{/* Not a legal target now. */}
+    }
+  }
+  if(reachable.some(target=>movementSchedule(target)[state.phase-1]>0))return `${stopped} Change speed before movement starts to move this phase.`;
+  if(reachable.length)return `${stopped} No speed it can reach now moves in this phase; a speed change now gives movement in a later phase.`;
+  return `${stopped} No speed change is possible now.`;
 }
 
 // Returns null when a maneuver other than straight movement could be legal
