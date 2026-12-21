@@ -1877,6 +1877,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
     await damageVehicle(actor,hit,state,prepared);
     await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
     await actor.update({"system.speed":finalSpeed});
+    if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
     await refreshHandlingEquipment(actor);
   } catch(error) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, final speed ${finalSpeed} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
@@ -1912,7 +1913,13 @@ async function settleContacts(state,contactTokens) {
     const [first,second]=contactTokens.get(record.key)??[];
     if(record.kind===FIXED_OBSTACLE_CONTACT) {
       if(!first||!second||first.parent?.id!==record.scene||first.actor?.uuid!==record.actors[0])return false;
-      try{const obstacle=fixedObstacleRegion(first,record.region);return Boolean(obstacle)&&counterTouchesPolygon(tokenPose(first),obstacle.points);}catch{return false;}
+      // Only confirmed separation, or a Region that is gone or no longer a
+      // fixed obstacle, clears the record. Geometry that cannot be read now
+      // (an unsupported shape) keeps it, so contact is never re-charged.
+      let obstacle;
+      try{obstacle=fixedObstacleRegion(first,record.region);}catch{return true;}
+      if(!obstacle)return false;
+      try{return counterTouchesPolygon(tokenPose(first),obstacle.points);}catch{return true;}
     }
     if(!first||!second||!first.parent?.id||first.parent.id!==second.parent?.id)return false;
     // The tokens must still represent the recorded vehicles.

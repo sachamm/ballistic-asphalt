@@ -169,3 +169,29 @@ test("phase end forgets a contact whose obstacle was destroyed or removed",async
   scene.regions.splice(scene.regions.indexOf(tree),1);
   await command("next");assert.deepEqual(saved.collisionContacts,[]);
 });
+
+test("an unreadable obstacle shape at phase end keeps the contact record",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  await collide({type:"head-on",obstacleDm:"1"});car.system.speed=0;
+  const shapes=tree.source.shapes;tree.source.shapes=[{type:"ellipse",x:0,y:0,radiusX:1,radiusY:1}];
+  await command("next");assert.equal(saved.collisionContacts.length,1,"contact cannot be confirmed clear");
+  tree.source.shapes=shapes;car.system.speed=40;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/has stayed in contact with Tree/);
+});
+
+test("a final speed that does not save marks the collision interrupted",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);car.update=async data=>"system.speed" in data?car:update(data);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the final speed did not save\. The collision with Tree .* is recorded as interrupted/);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("a negative modified ram roll deals no damage instead of failing",async()=>{
+  const {car,tree,collide}=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});
+  const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6-2"){this.total=-1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try {
+    const report=await collide({type:"sideswipe",side:"right"});
+    assert.match(report,/impact 1d6-2 \[1\] = 0; 0 damage given, 0 taken by each\. Tree has 30 DP left/);
+    assert.equal(dpOf(tree),30);assert.equal(car.system.speed,40);
+  } finally {globalThis.Roll=Previous;}
+});
