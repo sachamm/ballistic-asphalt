@@ -1686,3 +1686,45 @@ test("a failed scheduling's rollback keeps an operation the GM deleted meanwhile
   try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/refused/);}finally{p.update=update;}
   assert.equal(obstacleOperation(p),null);
 });
+
+test("a put-down whose source Region is restored during creation removes only its placement",async()=>{
+  const {p}=walker(),obstacle=crate(),create=scene.createEmbeddedDocuments;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);scene.regions.push(obstacle);return result;};
+  try{await assert.rejects(command("putDownObstacle",p),/^Error: The original obstacle Region is still on its scene/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.deepEqual([...scene.regions].map(region=>region.id),[obstacle.id]);assert.equal(carriedEntry(p).placing,undefined);
+});
+
+test("a hook that edits a cloned committed operation still leaves nothing to run",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,key=`operation:${p.uuid}`;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  game.settings.set=async(scope,name,value)=>{if(value?.[key]?.committed===true){value=structuredClone(value);value[key].at+=100;}return set(scope,name,value);};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/was not saved/);}finally{game.settings.set=set;}
+  assert.equal(obstacleOperation(p),null);
+  await phases(5);
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("an adoption is undone when its stored copy is reassigned during a successful character update",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  const orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},other={...orphan,carrier:"Actor.elsewhere"};
+  await set("ballistic-asphalt","carriedObstacles",{"x.orphan":orphan});await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const update=p.update.bind(p);p.update=async changes=>{const result=await update(changes);if(changes["system.carriedObstacle"]?.value?.id)await set("ballistic-asphalt","carriedObstacles",{"x.orphan":other});return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: the GM's record of this obstacle changed during the adoption; the stored copy was left as it is/);}finally{p.update=update;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"x.orphan":other});assert.equal(carryingObstacle(p.system),false);
+});
+
+test("an adoption that stands without its character record is repaired by giving it again, placing nothing",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,copy=driver("Carrier copy"),set=game.settings.set;copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const update=copy.update.bind(copy);copy.update=async()=>{throw new Error("refused");};
+  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.carrier===p.uuid)throw new Error("disconnected");return set(scope,key,value);};
+  try{await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/^Error: refused; the stored copy could not be put back \(.*\), so the adoption stands and only the character's record is missing: give the obstacle to this character again to restore it \(no Region is placed\)\.$/);}
+  finally{copy.update=update;game.settings.set=set;}
+  assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(carryingObstacle(copy.system),false);
+  assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Crate",mode:"adopt"}]);
+  assert.match(await command("adoptCarriedObstacle",copy,{entryId:id}),/Carrier copy: the record of carrying Crate was restored/);
+  assert.equal(copy.system.carriedObstacle.id,id);assert.equal(scene.regions.length,0);assert.deepEqual(obstacleCorrections(copy,scene),[]);
+});
