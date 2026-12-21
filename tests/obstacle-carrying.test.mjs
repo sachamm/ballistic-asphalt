@@ -1933,23 +1933,27 @@ test("a recreated carrier's put-down advice follows the correction offered for i
 });
 
 test("a takeover reports a stored record changed while its Region was removed",async()=>{
-  for(const change of ["removed","reassigned","removed and another given"]){
+  for(const change of ["removed","reassigned","removed and another given","another given","removed and placed"]){
     const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let saves=0;
     game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
     scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
     try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
     const id=Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles"))[0];
     const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
-    scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));if(change==="reassigned")store[id].carrier="Actor.elsewhere";else delete store[id];if(change==="removed and another given")store.barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}};await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);return result;};
+    scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));if(change==="reassigned")store[id].carrier="Actor.elsewhere";else if(change!=="another given")delete store[id];if(change==="removed and placed"){const placed=region("Placed",{kind:"obstacle"});placed.source.flags["ballistic-asphalt"].placedFrom=id;scene.regions.push(placed);}if(change.endsWith("another given"))store.barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}};await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);return result;};
     let message;try{message=await command("pickUpObstacle",copy,{regionId:obstacle.id});}finally{scene.deleteEmbeddedDocuments=remove;}
     if(change==="removed"){
       // The last copy is saved again from the pick-up, as this character's.
       assert.match(message,/was removed while its Region was removed, so it was saved again from this pick-up; the GM must check which character carries it\.$/);
       const saved=game.settings.get("ballistic-asphalt","carriedObstacles")[id];assert.equal(saved?.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");
-    }else if(change==="removed and another given"){
-      // Saved again without a carrier, so the character keeps one stored obstacle.
-      assert.match(message,/this character now holds another obstacle, so it was saved again without a carrier; the GM can give it to a character with adoptCarriedObstacle\.$/);
+    }else if(change.endsWith("another given")){
+      // Kept (or saved again) without a carrier, so the character holds one stored obstacle.
+      assert.match(message,/This character now holds another obstacle, so Crate was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle\.$/,change);
       const store=game.settings.get("ballistic-asphalt","carriedObstacles");assert.equal(store[id].carrier,"");assert.equal(store[id].region.name,"Crate");assert.equal(store.barrel.carrier,copy.uuid);
+    }else if(change==="removed and placed"){
+      // A copy placed meanwhile is the obstacle now; nothing is saved again.
+      assert.match(message,/changed while its Region was removed, so the GM must check which character carries it\.$/);
+      assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id],undefined);
     }else{
       assert.match(message,/changed while its Region was removed, so the GM must check which character carries it\.$/);
       assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,"Actor.elsewhere","a reassignment is kept");
