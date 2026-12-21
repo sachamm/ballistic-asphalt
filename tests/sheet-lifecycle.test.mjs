@@ -593,6 +593,15 @@ for(const change of ["choice","controlled","hidden","unowned","multiple","scene"
 test("a chosen source UUID is captured before save and sent unchanged when it remains eligible",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));await sheet._command("move");assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);assert.notEqual(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,a.document.uuid);
 }));
+test("searchlight operation requires and sends the chosen source counter like other map actions",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});
+  assert.equal(sheet._usesSceneSource("operateSearchlight"),true);
+  a.controlled=true;b.controlled=true;await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});
+  assert.equal(requests.length,0);assert.match(sheet._sourceError,/counter/i);
+  a.controlled=false;b.controlled=false;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));
+  await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});assert.deepEqual(errors,[]);
+  assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);
+}));
 test("source changes are local, bypass autosave and preserve the pending named draft",()=>withSourceEnvironment(async({requests})=>{
   const {sheet,input,b,select}=sourceFixture();await sheet._onRender({},{});input.value="Keep this draft";input.dispatchEvent(new Event("input"));let remembered=0;sheet._rememberControls=()=>{remembered++;};select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet._onChangeForm({}, {target:{matches:()=>true}});
   assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(remembered,0);assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Keep this draft");

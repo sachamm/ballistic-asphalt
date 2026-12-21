@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add the searchlight ($200, 50 lb, 1 space, 1 DP) and the armored searchlight
+  ($500, 75 lb, 1 space, 5 DP). At night a crew member rolls to track a target
+  (3 or more), which removes the darkness penalty for vehicle-weapon and
+  hand-weapon fire at it this turn. A blinding attempt (6 or more, not through
+  smoke) also gives the target vehicle's occupants −10 on those attacks. Area
+  sweeps, tripods, grenades and melee do not use searchlights yet. Vehicle
+  weapons can target a light at −3.
+- Fix relative target speed for side-by-side vehicles: headings are compared the
+  short way round, so 0° and 10° no longer count as moving toward each other.
 - Show each vehicle's declared weapon ports on its sheet: the class from the
   weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
   location, never the exact weapon. A multi-fire rocket pod counts as one rocket.

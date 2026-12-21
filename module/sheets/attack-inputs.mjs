@@ -17,6 +17,7 @@ export const ATTACK_NUMBERS={
   ...MOVEMENT_NUMBERS,
   modifier:{label:"Additional attack modifier",blankZero:true},
   tire:{label:"Target tire number"},
+  searchlightNumber:{label:"Target searchlight number"},
   groundX:{label:"Ground X (tabletop inches)"},
   groundY:{label:"Ground Y (tabletop inches)"},
   personalModifier:{label:"Personal attack modifier",blankZero:true},
@@ -33,17 +34,17 @@ export const ATTACK_NUMBERS={
   exitSquareY:{label:"Exit square Y (tabletop inches)"}
 };
 
-const GROUPS={attack:["modifier","tire","groundX","groundY"],personalAttack:["personalModifier","personalTire"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
+const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],personalAttack:["personalModifier","personalTire"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
 export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false}={}) {
   if(action==="pedestrianPace")return pace==="run"?["pedestrianSpeed"]:[];
   if(action==="disembark")return exitAutomatic?[]:attackNumberGroup(action);
   if(action==="move")return movementNumberKeys(kind);
-  if(["throwGrenade","setGrenadeTimer","speed","hazard","injurePerson"].includes(action))return attackNumberGroup(action);
+  if(["throwGrenade","setGrenadeTimer","speed","hazard","injurePerson","operateSearchlight"].includes(action))return attackNumberGroup(action);
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action!=="attack"||!hasAim)return [];
-  return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:[])];
+  return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:targetType==="searchlight"?["searchlightNumber"]:[])];
 }
 
 export function grenadeActionLabels(items) {
