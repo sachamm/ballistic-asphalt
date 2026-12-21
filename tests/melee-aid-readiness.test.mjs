@@ -6,7 +6,7 @@ import {meleeBlocker,firstAidBlocker} from "../module/rules/melee-aid-readiness.
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "../module/sheets/melee-aid-availability.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {resetGameplay,driver,token,command,scene,saved,setSaved,observer} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,token,command,phases,scene,saved,setSaved,observer} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const melee=person=>meleeBlocker({person,state:saved});
@@ -66,8 +66,22 @@ test("the explained strike count follows Martial Arts exactly",async()=>{
     const explained=melee(f.p);
     assert.equal(explained.remedy,`This character's Martial Arts level allows ${attacks} melee attack${attacks===1?"":"s"} per turn. Strike again next turn.`);
     await refusedWithoutWrites(f,`${attacks} attacks used`);
-    await command("next");
+    await phases(5);assert.equal(melee(f.p),null,"a new turn restores the strikes");
   }
+});
+
+test("an invalid Martial Arts level is explained with the service refusal",async()=>{
+  const f=await meleeFixture({skills:[{key:"martialArts",level:1.5}]});
+  await refusedWithoutWrites(f,"fractional Martial Arts level");
+});
+
+test("malformed records produce no sentence and are left to the service",async()=>{
+  const f=await meleeFixture();f.p.system.campaign={skills:[null]};
+  assert.throws(()=>melee(f.p),TypeError);
+  assert.equal(meleeAvailabilityContext({sheetId:"sheet",person:f.p,state:saved,owner:true}).meleeUnavailable,"");
+  await assert.rejects(f.strike(),TypeError);
+  resetGameplay();const g=await aidFixture();g.p.system.health=null;
+  assert.equal(g.text(),"");await assert.rejects(g.aid(),TypeError);
 });
 
 test("a non-owner sees the service's ownership refusal",async()=>{
@@ -156,6 +170,16 @@ test("an unconscious casualty outside an encounter can be explained and treated"
   assert.equal(text(false),`${PREFIX}Confirm that the helper has reached the casualty. Tick Helper has reached casualty once the helper is in contact.`);
   assert.equal(text(true),"");
   await command("firstAid",p,{person:q.id,inContact:true});
+});
+
+test("a fatally injured casualty after the encounter ends matches the service",async()=>{
+  // Ending keeps the encounter id, so the same rescue clock still applies.
+  const f=await aidFixture();await command("end");assert.equal(saved.active,false);
+  assert.equal(f.text(),"");await f.aid();assert.equal(f.p.system.medical.attempted,true);
+  // A later encounter has a new id, so the older injury needs a GM ruling.
+  resetGameplay();const g=await aidFixture();setSaved({...saved,active:false,id:"later"});
+  const explained=g.blocked();assert.match(explained.reason,/GM adjudication/);
+  assert.equal(await aidRefusal(g,{},"after another encounter"),`${explained.reason} ${explained.remedy}`);
 });
 
 test("the dispatcher's helper admission refusal is explained exactly; an unsupported casualty is left to the service",async()=>{

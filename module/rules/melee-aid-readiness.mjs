@@ -15,6 +15,10 @@ import {firstAidEligibility} from "./medical.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const plural=(count,noun)=>`${count} ${noun}${count===1?"":"s"}`;
+// Rule refusals are Error or RangeError (from validation). Anything else, such
+// as a TypeError from a malformed record, is rethrown so the sheet adapter can
+// leave it to the service instead of showing a runtime message.
+const ruleRefusal=error=>{if(error?.constructor!==Error&&error?.constructor!==RangeError)throw error;return error.message;};
 
 // Returns null when no character-level rule blocks Strike adjacent target, or
 // {reason, remedy}. `person` is the character actor (plain object with
@@ -25,7 +29,7 @@ export function meleeBlocker({person,state,owner=true}) {
   if(!state?.active||!state.participants.includes(person.uuid)||system.onFoot===false)return blocker("Use an on-foot participant in the current encounter phase.",state?.active&&system.onFoot!==false?"Ask the GM to add this character to the encounter.":"");
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   let arts;
-  try{arts=martialArts(characterSkill(system,"martialArts"));}catch(error){return blocker(error.message);}
+  try{arts=martialArts(characterSkill(system,"martialArts"));}catch(error){return blocker(ruleRefusal(error));}
   const previous=data.melee?.turn===key?data.melee:{turn:key,count:0,vehicles:0};
   if(!controlsAvailable(system)||system.boarding?.encounter||system.personalOperation?.encounter||resting(data)||data.standingUntil>phaseStamp(state))return blocker("This character cannot make a melee attack while incapacitated or busy.","Melee needs the character conscious, not stunned, and finished boarding, any pending equipment action, resting or standing.");
   if(["sprint","crawl"].includes(data.pace))return blocker("Finish sprinting or crawling before melee.","Choose a pace other than sprinting or crawling.");
@@ -47,7 +51,8 @@ export function firstAidBlocker({patient,helper,inContact,state}) {
   if(helper.system.personalOperation?.encounter)return blocker("The helper must finish the pending personal equipment action before treatment.","Treatment is possible once that action completes.");
   if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))return blocker("The helper must finish resting or standing before treatment.","Treatment is possible once that action completes.");
   if(inContact!==true)return blocker("Confirm that the helper has reached the casualty.","Tick Helper has reached casualty once the helper is in contact.");
-  try{firstAidEligibility({health:patient.system.health.value,medical:patient.system.medical??{},encounter:state.id,at:phaseStamp(state)});}
-  catch(error){return blocker(error.message,/GM adjudication/.test(error.message)?"Record the outcome under Historical injury ruling instead.":"");}
+  const health=patient.system.health.value,medical=patient.system.medical??{},at=phaseStamp(state);
+  try{firstAidEligibility({health,medical,encounter:state.id,at});}
+  catch(error){const reason=ruleRefusal(error);return blocker(reason,/GM adjudication/.test(reason)?"Record the outcome under Historical injury ruling instead.":"");}
   return null;
 }
