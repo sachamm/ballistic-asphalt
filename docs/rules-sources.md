@@ -1720,7 +1720,7 @@ explicit center coordinates can select another legal square. Reservations do
 not add free construction space or occupants to other vehicles. Exit placement
 is checked again at completion. Unavailable people/vehicles, missing seats,
 closed doors and new encounters cancel unfinished operations without completing
-the move. Moving exits, opposed boarding and automatic handling of doors on
+the move. Moving exits other than the jump below, opposed boarding and automatic handling of doors on
 additional body facings remain unsupported.
 
 Open doors remain open until closed. For burst/area-effect hits on that side,
@@ -1736,6 +1736,64 @@ models a parked vehicle. Existing prepared vehicles default to running, preservi
 saved behavior rather than inventing an earlier shutdown. An interrupted start
 does not turn the engine on when another encounter begins. With ignition off,
 normal unpowered coasting and braking still apply.
+
+### Jumping from moving vehicles
+
+Rendered Classic p. 45 lets a driver or passenger jump from a moving vehicle.
+The jumper is injured as though struck by a damage-modifier-1 vehicle moving
+10 mph slower, then lands in an adjacent square and may move or fire from the
+next turn. Classic p. 25 also lets occupants jump from a rolling vehicle at any
+time. This profile rolls the shared collision ram dice for the reduced speed
+(reverse speed uses its magnitude; 10 mph or less rolls nothing), clamps a
+negative modified roll at zero and applies the result at once as physical-impact
+injury. Classic p. 46 therefore applies: ordinary and improved body armor do not
+absorb it, while intact impact armor halves it before absorbing it.
+
+Explicit profile choices, because the page does not address them: the jumper
+leaves through the selected left/right side. The jump rule names no door step,
+so it needs no separate door action (the timed door procedure applies to stopped
+vehicles) and leaves the saved door state unchanged; an engaged impact-seat harness
+must be released through the ordinary timed exit; the jump does not use the
+firing action, but it sets the turn's firing/movement marker so the jumper
+neither moves nor fires again until the next turn. The landing square reuses
+the automatic or explicit exit-square placement. The vehicle continues without
+that occupant; an abandoned driver's seat leaves the vehicle driverless under
+the existing controls. Crew-position reservations are retained.
+
+A landing square counts as a square the pedestrian enters (Classic p. 44). After
+the jump or a completed ordinary exit is saved, the landing runs the existing
+on-foot road effects once: spikes roll their entry check, and oil starts a
+fresh consecutive-square count with its footing roll. A jump applies its own
+injury before those checks.
+
+Write order (an implementation safeguard, not a rule): a jump first saves the
+occupant's encounter membership, then places the landing counter, then saves the
+on-foot state. Each write is confirmed by reading it back, because an update can
+resolve without applying. Before the on-foot state is saved, a failure restores
+the counter and leaves the occupant seated, so the jump can be retried; the
+restored counter is read back, and any part not restored is reported for the GM. After it,
+the jump is never repeated, and an injury or landing-effect failure is reported
+for the GM to resolve. A stopped exit uses the same placement, and its on-foot
+write also clears the exit record, so no state exists in which the person is
+outside with the exit still pending. Harness release and landing effects follow
+once. A leftover record for someone already outside is cleared, not replayed.
+Counter pixel positions use the first whole-pixel rounding, away from the
+vehicle first, whose final pixel rect stays inside the scene rectangle (token
+coordinates include scene padding) and clears the vehicle and every neighbouring
+counter; a square with no such rounding is refused, so a landing never overlaps
+the vehicle. The saved counter is checked again. Explicit exit squares sit on the
+quarter-inch grid. Pedestrian steps are relative to the counter, so automatic
+placement may also use a position flush with the door side when a diagonal
+vehicle leaves no clear quarter-inch square inside the door band. If the
+on-foot write fails while the person is still seated, the counter and the seat,
+phase and pedestrian records are restored, and anything not restored is
+reported for the GM.
+
+Classic p. 24 gives off-road jumps a different sideswipe-based figure without
+stating the striking vehicle's damage modifier or which sideswipe case applies.
+That case is not inferred. A jump from a vehicle whose saved surface is open
+country is rejected, and the GM records the adjudicated injury with the existing
+impact-injury control.
 
 ## Pedestrian targets and projectile bursts
 

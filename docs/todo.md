@@ -191,6 +191,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   checks on oil and turn-end burning-oil injuries; exclude pedestrian mine triggers.
 - [x] Add stationary boarding through reserved crew positions, timed doors and
   open-door damage, explicit occupant state, safe exit placement and vehicle startup.
+- [x] Add immediate jumps from moving on-road vehicles with ram injury at 10 mph
+  less, impact-armor-only protection, adjacent landing and next-turn action. Off-road
+  jump injury stays GM-adjudicated; live Foundry verification remains separate.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field
