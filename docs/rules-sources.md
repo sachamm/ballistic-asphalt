@@ -480,6 +480,12 @@ Interpretations for confirmation:
   on the same scene level. Evening-out is a tidy-up, not travel, so it
   triggers no hazards or zone effects. Only the GM's refusal names what would
   be touched, since a player may not be able to see it.
+  Ending exactly edge to edge with something is not contact, as for movement
+  and terrain elsewhere. Road fields are checked on every scene level, as
+  ordinary movement treats them; terrain Regions follow the counter's level.
+- **Recording.** A maneuver move allows evening-out only when the counter is
+  saved at the maneuver's end. The record is written after the move's road
+  effects, so a failure there is reported and the move still completes.
 
 Tests: `tests/evening-out.test.mjs`.
 

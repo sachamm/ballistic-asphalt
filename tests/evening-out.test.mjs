@@ -174,3 +174,28 @@ test("a maneuver whose counter move fails does not allow evening-out",async()=>{
 test("counter sizes must be whole squares regardless of the pixel tolerance",()=>{
   assert.throws(()=>gridOffsets({pose:{x:4,y:4,rotation:0},length:1,width:0.504},0.5/99+1e-6),/whole quarter-inch squares/);
 });
+
+test("a maneuver whose counter update is cancelled does not allow evening-out",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  // A pre-update hook cancelling the move resolves without changing the token.
+  const update=t.update;t.update=async()=>undefined;
+  await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1}).catch(()=>{});
+  t.update=update;assert.equal(t.x,410);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/follows a maneuver made this phase/);
+});
+
+test("a failed eligibility write does not interrupt the move's road effects",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  // Oil on the drift's path.
+  const oil=roadDrawing({x:400,y:300,rotation:0,shape:{width:100,height:60},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.endsWith("maneuverPhase")))throw new Error("eligibility write refused");return update(changes,...rest);};
+  const report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
+  a.update=update;
+  assert.match(report,/oil: direct contact/);
+  assert.match(report,/evening-out is not available after this maneuver \(eligibility write refused\)/);
+  assert.deepEqual(oil.getFlag("ballistic-asphalt","hazard").checked,[a.uuid]);
+  assert.equal(saved.movementStarted,true);
+});

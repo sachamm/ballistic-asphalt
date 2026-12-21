@@ -1414,8 +1414,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
-    // Evening-out eligibility is recorded only once the maneuver has moved the counter.
-    if(payload.kind!=="straight")await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid)).map(([key,value])=>[`system.turnState.${key}`,value])));
+    // Evening-out eligibility needs the maneuver to have actually moved the
+    // counter: an update a hook cancels leaves it where it was.
+    const landed=payload.kind!=="straight"&&(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6;})();
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
@@ -1430,6 +1431,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:geometry.pose.rotation,direction:Math.sign(payload.angle)||1,controlled:true})});
     }
     const reports=[control,...road,...specialReports,...surfaceReports].filter(Boolean);
+    // Recorded last, so a failed write cannot skip the move's road effects.
+    if(landed)try{await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid)).map(([key,value])=>[`system.turnState.${key}`,value])));}
+    catch(error){console.warn("ballistic-asphalt | evening-out eligibility not saved",error);reports.push(`evening-out is not available after this maneuver (${error.message})`);}
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
