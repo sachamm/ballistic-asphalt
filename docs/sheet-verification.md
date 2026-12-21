@@ -982,7 +982,8 @@ live Foundry render, screen-reader announcement or human/AT check was done.
 A #36 slice explains three encounter-time utility commands before they are
 sent. During an encounter, the record sheet shows a sentence before the
 button when the service would refuse it. The sentence gives the service's own
-refusal and, where its rules compute one, what would make the command legal.
+refusal and, where its rules compute one, a necessary condition. Remedies
+never promise legality, because a later check may still refuse.
 The button's `aria-describedby` points at it. Ready buttons get no extra text.
 
 - Select feed (vehicle weapon rows, for viewers who may inspect the weapons):

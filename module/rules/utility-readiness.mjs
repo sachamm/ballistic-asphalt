@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// Remedies name a necessary condition or a fact the rules compute; they never
+// promise that the command becomes legal, because later checks may still refuse.
 // Read-side explanations for encounter-time utility commands: choosing a
 // weapon's magazine feed, using a carried portable extinguisher and the seated
 // driver's ignition. These run the same checks and leaf rules as the magazine,
@@ -24,7 +26,7 @@ export function otherFeedBlocker({weapon,vehicle}) {
   if(vehicle?.destroyed)return every("This vehicle is destroyed.");
   if(weapon?.type!=="weapon")return every("Choose an installed weapon.");
   const data=weapon.system;
-  if(data.durability.value<=0)return every("The weapon is destroyed.","Repair or replace it between encounters.");
+  if(data.durability.value<=0)return every("The weapon is destroyed.","A feed choice needs a working weapon; repair happens between encounters.");
   if(data.kind==="laser"||data.disposable)return every("This weapon does not support magazine hardware.");
   const feeds=magazineFeeds(data),current=data.selectedMagazine??"";
   // Every feed other than the current one meets the same checks, so the
@@ -41,7 +43,7 @@ export function otherFeedBlocker({weapon,vehicle}) {
 
 function feedRemedy(message) {
   if(/automatic/.test(message))return "When the current magazine empties, the weapon moves on to the next loaded feed in its programmed order.";
-  if(/selector/.test(message))return "Empty the current magazine first, or install a magazine selector between encounters.";
+  if(/selector/.test(message))return "Changing feeds needs an empty current magazine or a magazine selector, installed between encounters.";
   return "";
 }
 
@@ -54,11 +56,11 @@ const turnKey=state=>`${state.id}:${state.turn}`;
 export function portableExtinguisherBlocker({person,item,state}) {
   const system=person.system,ped=system.pedestrian??{};
   if(!controlsAvailable(system)||system.boarding?.encounter||system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))
-    return blocker("This character is incapacitated or busy with another action.","It can be used once the character can act and any pending action, standing or rest is complete.");
-  if(system.lastFired===turnKey(state))return blocker("This character has already used this turn's firing action.","Each character has one firing action per turn. Use it next turn.");
+    return blocker("This character is incapacitated or busy with another action.","Using it needs a character who can act, with no pending action, standing or rest.");
+  if(system.lastFired===turnKey(state))return blocker("This character has already used this turn's firing action.","Using it needs this character's firing action, which renews next turn.");
   const data=item?.system;
   if(data?.kind!=="personalExtinguisher"||!data.personal||data.durability.value<=0||(data.quantity??1)!==1)return blocker("Choose an available carried portable extinguisher.");
-  if(data.charges.value<=0)return blocker("This portable extinguisher is empty.","Refill it between encounters ($20).");
+  if(data.charges.value<=0)return blocker("This portable extinguisher is empty.","Using it needs a refill, done between encounters ($20).");
   return null;
 }
 
@@ -79,17 +81,17 @@ export function occupiedEncounterVehicle({person,state,actors=[]}) {
 // targeted token is checked when the command is sent.
 export function ignitionBlocker({person,vehicle,state,start}) {
   const system=person.system;
-  if(!conscious(system))return blocker("This character cannot act.","The character must regain consciousness first.");
-  if(system.boarding?.encounter)return blocker("Finish the pending door or boarding action first.","Ignition is possible once that action completes.");
-  if(system.personalOperation?.encounter)return blocker("Finish the pending personal equipment action before a door or seat action.","Ignition is possible once that action completes.");
-  if(resting(system.pedestrian??{})||system.pedestrian?.standingUntil>phaseStamp(state))return blocker("Finish resting or standing before boarding actions.","Ignition is possible once that action completes.");
+  if(!conscious(system))return blocker("This character cannot act.","Ignition needs a conscious character.");
+  if(system.boarding?.encounter)return blocker("Finish the pending door or boarding action first.","Ignition needs that action complete.");
+  if(system.personalOperation?.encounter)return blocker("Finish the pending personal equipment action before a door or seat action.","Ignition needs that action complete.");
+  if(resting(system.pedestrian??{})||system.pedestrian?.standingUntil>phaseStamp(state))return blocker("Finish resting or standing before boarding actions.","Ignition needs the rest or standing complete.");
   const data=vehicle.system;
-  if(data.destroyed||data.speed!==0)return blocker("Use a stationary vehicle for boarding and door actions.",data.destroyed?"":"Bring the vehicle to a stop first.");
-  if(!controlsAvailable(system))return blocker("This character cannot operate vehicle controls.","The character must not be stunned.");
+  if(data.destroyed||data.speed!==0)return blocker("Use a stationary vehicle for boarding and door actions.",data.destroyed?"":"Ignition needs the vehicle stopped.");
+  if(!controlsAvailable(system))return blocker("This character cannot operate vehicle controls.","Ignition needs a character who is not stunned.");
   if(data.crew.find(member=>member.actorId===person.id)?.role!=="driver")return blocker("The seated driver operates ignition.");
   if(!start)return null;
-  if(data.ignition?.running!==false)return blocker("The vehicle is already running.","Choose Switch off targeted vehicle to stop it.");
-  if(data.ignition?.operation?.encounter)return blocker("The vehicle is already starting.","Starting completes fifteen phases after it began.");
+  if(data.ignition?.running!==false)return blocker("The vehicle is already running.","Starting needs the vehicle switched off.");
+  if(data.ignition?.operation?.encounter)return blocker("The vehicle is already starting.","A start completes fifteen phases after it began.");
   if(!installedWorking(vehicle.items.contents??vehicle.items,"plant")||data.power.value<=0)return blocker("Starting requires an operational power unit with fuel.");
   return null;
 }

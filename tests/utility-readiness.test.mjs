@@ -30,7 +30,7 @@ const feedState=f=>JSON.stringify({selected:f.weapon.system.selectedMagazine??""
 test("Select feed explains the selector refusal for another loaded-over feed, and choosing it succeeds once allowed",async()=>{
   const f=await feedFixture();
   const explained=otherFeedBlocker(feedInput(f));
-  assert.match(explained.remedy,/Empty the current magazine first, or install a magazine selector between encounters/);
+  assert.match(explained.remedy,/Changing feeds needs an empty current magazine or a magazine selector, installed between encounters/);
   await sameRefusal(explained,selectOther(f),"nonempty feed without selector",()=>feedState(f));
   await command("magazine",f.car,{itemId:f.weapon.id,operation:"select",magazineId:""});
   assert.equal(f.weapon.system.selectedMagazine??"","","reselecting the current feed is accepted");
@@ -44,7 +44,7 @@ const feedCases=[
   ["automatic weapon",f=>{f.weapon.system.magazineSwitch=true;f.weapon.system.automatic=true;},/next loaded feed in its programmed order/],
   ["automatic checked before the selector",f=>{f.weapon.system.automatic=true;},/next loaded feed/],
   ["current feed missing",f=>{f.weapon.system.selectedMagazine="gone";},/^$/],
-  ["destroyed weapon",f=>{f.weapon.system.durability.value=0;},/Repair or replace it/],
+  ["destroyed weapon",f=>{f.weapon.system.durability.value=0;},/needs a working weapon/],
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;f.weapon.system.durability.value=0;},/^$/],
 ];
 for(const [label,prepare,remedy] of feedCases)test(`Select feed explains the service refusal: ${label}`,async()=>{
@@ -80,19 +80,19 @@ test("Use extinguisher on target is not explained when the character and extingu
   await useExtinguisher(f)();
   assert.equal(f.item.system.charges.value,19);
   const spent=portableExtinguisherBlocker(extinguisherInput(f));
-  assert.match(spent.remedy,/one firing action per turn/);
+  assert.match(spent.remedy,/firing action, which renews next turn/);
   await sameRefusal(spent,useExtinguisher(f),"firing action used",()=>extinguisherState(f));
 });
 
 const extinguisherCases=[
-  ["stunned character",f=>{f.person.system.personalEffects={stunned:2};},/once the character can act/],
-  ["pending boarding action",f=>{f.person.system.boarding={encounter:saved.id,action:"door",at:99};},/pending action/],
-  ["pending personal equipment action",f=>{f.person.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},/pending action/],
-  ["busy before the firing action",f=>{f.person.system.personalEffects={stunned:2};f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/once the character can act/],
-  ["resting on foot",f=>{f.person.system.pedestrian={pace:"rest",restPhases:0,sprintPhases:10};},/once the character can act/],
-  ["standing up",f=>{f.person.system.pedestrian={pace:"stationary",standingUntil:999};},/once the character can act/],
-  ["firing action already used",f=>{f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/Use it next turn/],
-  ["empty extinguisher",f=>{f.item.system.charges.value=0;},/Refill it between encounters \(\$20\)/],
+  ["stunned character",f=>{f.person.system.personalEffects={stunned:2};},/needs a character who can act/],
+  ["pending boarding action",f=>{f.person.system.boarding={encounter:saved.id,action:"door",at:99};},/no pending action/],
+  ["pending personal equipment action",f=>{f.person.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},/no pending action/],
+  ["busy before the firing action",f=>{f.person.system.personalEffects={stunned:2};f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/needs a character who can act/],
+  ["resting on foot",f=>{f.person.system.pedestrian={pace:"rest",restPhases:0,sprintPhases:10};},/needs a character who can act/],
+  ["standing up",f=>{f.person.system.pedestrian={pace:"stationary",standingUntil:999};},/needs a character who can act/],
+  ["firing action already used",f=>{f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/renews next turn/],
+  ["empty extinguisher",f=>{f.item.system.charges.value=0;},/needs a refill, done between encounters \(\$20\)/],
   ["destroyed extinguisher",f=>{f.item.system.durability.value=0;},/^$/],
   ["grouped extinguisher record",f=>{f.item.system.quantity=2;},/^$/],
 ];
@@ -118,7 +118,7 @@ test("ignition explains only what the occupied vehicle's state refuses, and swit
   assert.equal(occupiedEncounterVehicle({person:f.pilot,state:saved,actors:game.actors}),f.car);
   assert.equal(ignitionBlocker(ignitionInput(f,false)),null);
   const running=ignitionBlocker(ignitionInput(f,true));
-  assert.match(running.remedy,/Choose Switch off targeted vehicle/);
+  assert.match(running.remedy,/needs the vehicle switched off/);
   await sameRefusal(running,ignite(f,true),"already running",()=>ignitionState(f));
   await ignite(f,false)();
   assert.equal(ignitionBlocker(ignitionInput(f,false)),null,"switching off again is accepted");
@@ -132,13 +132,13 @@ test("ignition explains only what the occupied vehicle's state refuses, and swit
 });
 
 const ignitionCases=[
-  ["unconscious driver",f=>{f.pilot.system.health.value=1;},[true,false],/regain consciousness/],
-  ["pending door action",f=>{f.pilot.system.boarding={encounter:saved.id,action:"door",at:99};},[true,false],/once that action completes/],
-  ["pending personal equipment action",f=>{f.pilot.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},[true,false],/once that action completes/],
-  ["standing up",f=>{f.pilot.system.pedestrian={pace:"stationary",standingUntil:999};},[true,false],/once that action completes/],
-  ["moving vehicle",f=>{f.car.system.speed=10;},[true,false],/Bring the vehicle to a stop/],
+  ["unconscious driver",f=>{f.pilot.system.health.value=1;},[true,false],/needs a conscious character/],
+  ["pending door action",f=>{f.pilot.system.boarding={encounter:saved.id,action:"door",at:99};},[true,false],/needs (that action|the rest or standing) complete/],
+  ["pending personal equipment action",f=>{f.pilot.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},[true,false],/needs (that action|the rest or standing) complete/],
+  ["standing up",f=>{f.pilot.system.pedestrian={pace:"stationary",standingUntil:999};},[true,false],/needs (that action|the rest or standing) complete/],
+  ["moving vehicle",f=>{f.car.system.speed=10;},[true,false],/needs the vehicle stopped/],
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},[true,false],/^$/],
-  ["stunned driver",f=>{f.pilot.system.personalEffects={stunned:2};},[true,false],/must not be stunned/],
+  ["stunned driver",f=>{f.pilot.system.personalEffects={stunned:2};},[true,false],/not stunned/],
   ["switched off without a working power unit",f=>{f.car.system.ignition={running:false,operation:{}};f.car.items.find(item=>item.system.kind==="plant").system.durability.value=0;},[true],/^$/],
   ["switched off without fuel",f=>{f.car.system.ignition={running:false,operation:{}};f.car.system.power.value=0;},[true],/^$/],
 ];
@@ -183,7 +183,7 @@ test("the occupied vehicle is found only for a seated occupant of exactly one en
 test("the sheet context keys each refused utility command with a unique help id, only in an encounter",async()=>{
   const f=await feedFixture();
   const feeds=(sheetId="sheet",state=saved)=>feedSelectHelp({sheetId,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state});
-  assert.deepEqual(feeds(),{[f.weapon.id]:{selectUnavailable:"Install a magazine selector to change a nonempty feed. Empty the current magazine first, or install a magazine selector between encounters.",selectHelpId:`sheet-feed-select-unavailable-${f.weapon.id}`,selectAll:false}});
+  assert.deepEqual(feeds(),{[f.weapon.id]:{selectUnavailable:"Install a magazine selector to change a nonempty feed. Changing feeds needs an empty current magazine or a magazine selector, installed between encounters.",selectHelpId:`sheet-feed-select-unavailable-${f.weapon.id}`,selectAll:false}});
   f.weapon.system.durability.value=0;
   assert.equal(feeds()[f.weapon.id].selectAll,true,"a destroyed weapon refuses every feed, including the current one");
   await assert.rejects(command("magazine",f.car,{itemId:f.weapon.id,operation:"select",magazineId:""}),/The weapon is destroyed/);
@@ -202,12 +202,12 @@ test("the sheet context keys each refused utility command with a unique help id,
 test("the character sheet context covers extinguishers and the occupied vehicle's ignition for its owner",async()=>{
   const f=await extinguisherFixture();
   f.item.system.charges.value=0;
-  assert.deepEqual(extinguisherHelp({sheetId:"sheet",person:f.person,items:f.person.items.contents,state:saved}),{[f.item.id]:{useUnavailable:"This portable extinguisher is empty. Refill it between encounters ($20).",useHelpId:`sheet-extinguisher-unavailable-${f.item.id}`}});
+  assert.deepEqual(extinguisherHelp({sheetId:"sheet",person:f.person,items:f.person.items.contents,state:saved}),{[f.item.id]:{useUnavailable:"This portable extinguisher is empty. Using it needs a refill, done between encounters ($20).",useHelpId:`sheet-extinguisher-unavailable-${f.item.id}`}});
   assert.deepEqual(extinguisherHelp({sheetId:"sheet",person:f.person,items:f.person.items.contents,state:{...saved,active:false}}),{});
   f.item.system.charges=undefined;
   assert.deepEqual(extinguisherHelp({sheetId:"sheet",person:f.person,items:f.person.items.contents,state:saved}),{},"malformed records are left to the service");
   const help=user=>ignitionHelp({sheetId:"sheet",person:f.person,state:saved,actors:game.actors,user});
-  assert.deepEqual(help(gm),{vehicleName:"Burning car",startUnavailable:"The vehicle is already running. Choose Switch off targeted vehicle to stop it.",startHelpId:"sheet-ignition-start-unavailable",stopUnavailable:"",stopHelpId:""});
+  assert.deepEqual(help(gm),{vehicleName:"Burning car",startUnavailable:"The vehicle is already running. Starting needs the vehicle switched off.",startHelpId:"sheet-ignition-start-unavailable",stopUnavailable:"",stopHelpId:""});
   assert.equal(help(observer),null,"a viewer who does not own the vehicle gets no prediction");
   f.car.system.ignition={running:false,operation:{}};
   assert.equal(help(gm).startUnavailable,"Starting requires an operational power unit with fuel.","an unbuilt vehicle has no power unit");
@@ -229,4 +229,44 @@ test("the record sheet links each unavailable utility command to its visible exp
     assert.match(template,new RegExp(`<button type="button" data-action="${action}"\\{\\{#with utilityCommandHelp\\.ignition as \\|help\\|\\}\\}\\{\\{#if help\\.${key}Unavailable\\}\\} aria-describedby="\\{\\{help\\.${key}HelpId\\}\\}"\\{\\{/if\\}\\}\\{\\{/with\\}\\}>${label}</button>`),label);
   }
   assert.doesNotMatch(template,/\{\{\{help\.(select|use|start|stop)Unavailable/,"explanations stay escaped");
+});
+
+// A remedy names a necessary condition; it must never promise that the command
+// becomes legal while another blocker remains.
+const PROMISE=/\b(?:is possible|will (?:work|be)|can be used|use it next turn|once\b)/i;
+test("remedies never promise legality while another blocker remains",async()=>{
+  const e=await extinguisherFixture();
+  e.item.system.charges.value=0;e.person.system.lastFired=`${saved.id}:${saved.turn}`;
+  const spentAndEmpty=portableExtinguisherBlocker(extinguisherInput(e));
+  assert.equal(spentAndEmpty.reason,"This character has already used this turn's firing action.");
+  assert.doesNotMatch(spentAndEmpty.remedy,PROMISE);
+  await sameRefusal(spentAndEmpty,useExtinguisher(e),"spent and empty",()=>extinguisherState(e));
+  e.person.system.lastFired="";e.person.system.personalEffects={stunned:2};
+  assert.doesNotMatch(portableExtinguisherBlocker(extinguisherInput(e)).remedy,PROMISE,"busy and empty");
+
+  resetGameplay();
+  const f=await ignitionFixture();
+  const gunner=driver("Gunner");game.actors.push(gunner);f.car.system.crew.push({actorId:gunner.id,role:"gunner"});gunner.system.onFoot=false;gunner.system.seatedVehicle=f.car.uuid;
+  for(const [label,prepare] of [
+    ["pending equipment action",()=>{gunner.system.personalOperation={encounter:saved.id,kind:"reload",at:99};}],
+    ["pending door action",()=>{gunner.system.boarding={encounter:saved.id,action:"door",at:99};}],
+    ["standing up",()=>{gunner.system.pedestrian={pace:"stationary",standingUntil:999};}],
+    ["unconscious",()=>{gunner.system.health.value=1;}],
+    ["stunned",()=>{gunner.system.personalEffects={stunned:2};}],
+    ["moving vehicle",()=>{f.car.system.speed=10;}],
+  ]) {
+    gunner.system.personalOperation={};gunner.system.boarding={};gunner.system.pedestrian={};gunner.system.health.value=3;gunner.system.personalEffects={};f.car.system.speed=0;
+    prepare();
+    for(const start of [true,false]) {
+      const explained=ignitionBlocker(ignitionInput(f,start,gunner));
+      assert.doesNotMatch(explained.remedy,PROMISE,`gunner, ${label}`);
+      await sameRefusal(explained,ignite(f,start,gunner),`gunner, ${label}`,()=>ignitionState(f));
+    }
+  }
+});
+
+test("no utility remedy text promises legality",()=>{
+  const source=readFileSync(new URL("../module/rules/utility-readiness.mjs",import.meta.url),"utf8");
+  for(const [,remedy] of source.matchAll(/(?:blocker|every)\("[^"]*","([^"]+)"\)/g))assert.doesNotMatch(remedy,PROMISE,remedy);
+  assert.doesNotMatch(source,/is possible once|will be possible|can be used once/);
 });

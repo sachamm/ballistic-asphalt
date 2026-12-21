@@ -79,3 +79,16 @@ test("a vehicle that seats the character becomes relevant, and vehicle sheets do
   const vehicleSheet=new BallisticActorSheet();vehicleSheet.document=f.car;vehicleSheet._bindUtilityHelp();
   assert.equal(bound,0);
 });
+
+test("removing the character from one of two unrecorded seats refreshes the now-unambiguous ignition explanation",async()=>{
+  const f=await seatedDriver();
+  f.other.system.crew.push({actorId:f.pilot.id,role:"driver"});
+  f.sheet._utilityHelpView();f.sheet._bindUtilityHelp();
+  assert.equal(f.sheet._utilityHelpView().ignition,null,"two candidate vehicles and no recorded seat");
+  f.other.system.crew=f.other.system.crew.filter(member=>member.actorId!==f.pilot.id);
+  await f.fire("updateActor",f.other);
+  assert.equal(f.renders(),1,"the crew removal re-renders");
+  assert.equal(f.sheet._utilityHelpView().ignition.vehicleName,"Car");
+  await f.fire("updateActor",f.other);
+  assert.equal(f.renders(),1,"the former candidate is no longer relevant once nothing changes");
+});

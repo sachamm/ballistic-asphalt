@@ -871,18 +871,21 @@ function recordSheet(Base) {
       if(document?.type==="driver") {
         this._utilityHelpSignature=JSON.stringify(view.ignition);
         this._utilityVehicleId=state?.active?occupiedVehicleId({person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):"";
+        // Every vehicle that seated this character at the last check: removing
+        // the character from one of several can make another the occupied one.
+        this._utilityCandidateIds=new Set((game.actors?.contents??[...(game.actors??[])]).filter(actor=>this._namesCharacter(actor)).map(actor=>actor.id));
       }
       return view;
+    }
+    _namesCharacter(actor) {
+      if(actor?.type!=="vehicle")return false;
+      try{const person=this.document.id;return Boolean(actor.system?.crew?.some?.(member=>member?.actorId===person)||actor.system?.sidecar?.passengerId===person);}
+      catch{return false;}
     }
     _bindUtilityHelp() {
       if(this._utilityHelpHooks||this.document?.documentName!=="Actor"||this.document.type!=="driver")return;
       // The occupied vehicle, or one that might become it by seating this character.
-      const relevant=actor=>{
-        if(actor?.type!=="vehicle")return false;
-        if(actor.id===this._utilityVehicleId)return true;
-        try{const person=this.document.id;return Boolean(actor.system?.crew?.some?.(member=>member?.actorId===person)||actor.system?.sidecar?.passengerId===person);}
-        catch{return false;}
-      };
+      const relevant=actor=>actor?.type==="vehicle"&&(actor.id===this._utilityVehicleId||this._utilityCandidateIds?.has(actor.id)||this._namesCharacter(actor));
       const refresh=actor=>{
         if(this._closing||!this.rendered||!relevant(actor)||this._utilityHelpQueued)return;
         this._utilityHelpQueued=true;
