@@ -29,15 +29,17 @@ async function confirmedUpdate(document,changes,saved,label) {
 // the authority on what a character carries; the actor field mirrors it for
 // display and the movement and weapon limits.
 const carriedStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
-// The carrier's entry. The GM also reaches an entry through the actor's
-// mirrored id, so an unlinked counter recreated with a new UUID can still be
-// set down.
+// The carrier's entry. The GM also reaches an orphaned entry, whose carrier
+// no longer exists, through the actor's mirrored id, so an unlinked counter
+// recreated with a new UUID can still be set down. A live carrier's entry is
+// never reached through another actor.
 export function carriedEntry(actor,{gm=false}={}) {
   const store=carriedStore(),own=Object.values(store).find(entry=>entry?.carrier===actor.uuid);
   if(own)return own;
   const marked=store[actor.system.carriedObstacle?.id];
-  return gm&&marked?marked:null;
+  return gm&&marked&&!globalThis.foundry?.utils?.fromUuidSync?.(marked.carrier)?marked:null;
 }
+const orphaned=(actor,entry)=>Boolean(entry)&&entry.carrier!==actor.uuid;
 // The actor's system data with the carried record taken from the store.
 const authoritative=(actor,entry)=>entry?{...actor.system,carriedObstacle:{id:entry.id,name:entry.name}}:actor.system;
 async function writeCarried(id,entry) {
@@ -51,7 +53,8 @@ async function writeCarried(id,entry) {
 // the mirrored id already placed its Region (the service then just clears it).
 export function carriedStatus(actor,{gm=false}={}) {
   const entry=carriedEntry(actor,{gm});
-  return {entry,placed:!entry&&Boolean(actor.system.carriedObstacle?.id)&&placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0};
+  // The GM can always clear a record with no stored copy behind it.
+  return {entry,placed:!entry&&Boolean(actor.system.carriedObstacle?.id)&&(gm||placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0)};
 }
 // Regions a put-down of this record created, on any scene.
 const placedRegions=(id,scenes)=>scenes.flatMap(scene=>scene?.regions?.filter?.(region=>region.toObject(true).flags?.[ID]?.placedFrom===id)??[]);
@@ -88,6 +91,7 @@ const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObsta
 // Stores the sanitised Region, records it on the carrier, then removes it.
 async function completePickUp(actor,token,region,tokenPose) {
   if(carriedEntry(actor))throw new Error("This character is already carrying an obstacle.");
+  const snapshot=JSON.stringify(region.toObject(true));
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
   const record={id:`${token.parent.id}.${region.id}.${foundry.utils.randomID()}`,name:data.name};
   const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
@@ -105,6 +109,13 @@ async function completePickUp(actor,token,region,tokenPose) {
   const pending=actor.system.personalOperation?.kind==="obstacleCarry";
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...pace,...(pending?{"system.personalOperation":replace({})}:{})},carriedSaved(record),"The carried obstacle");}
   catch(error){return undoStore(error);}
+  // Refuse if the Region changed while the copy was being saved.
+  const current=token.parent.regions?.get(region.id);
+  if(!current||JSON.stringify(current.toObject(true))!==snapshot) {
+    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The carried obstacle");}
+    catch{/* The store decides; the mirrored id alone carries nothing. */}
+    return undoStore(new Error("The obstacle Region changed during the pick-up; try again"));
+  }
   let failure;
   try{await token.parent.deleteEmbeddedDocuments("Region",[region.id]);}catch(error){failure=error;}
   if(token.parent.regions?.get(region.id)) {
@@ -148,11 +159,15 @@ async function completePutDown(actor,token,tokenPose,entry) {
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
   const remove=async ids=>{try{if(ids.length)await scene.deleteEmbeddedDocuments("Region",ids);}catch{/* Checked by the caller. */}};
-  const before=new Set(placedRegions(entry.id,[scene]).map(region=>region.id));
+  // An earlier, interrupted put-down already placed it: finish that one.
+  if(placedRegions(entry.id,game.scenes?.contents??[scene]).length) {
+    await writeCarried(entry.id,null);
+    return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
+  }
   let failure,created;
   try{created=await scene.createEmbeddedDocuments("Region",[data]);}catch(error){failure=error;}
   // Find what was actually created, even if the call threw after saving.
-  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id).filter(id=>!before.has(id))])];
+  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id)])];
   const id=ids[0],document=id&&scene.regions?.get(id);
   if(ids.length!==1||!document||document.toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle"||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
     await remove(ids);
@@ -198,9 +213,12 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(kind==="putDown"&&!entry) {
     // A put-down whose last write failed left only the mirrored id: finish it.
     if(placedRegions(actor.system.carriedObstacle?.id,game.scenes?.contents??[token.parent]).length)return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
+    // The GM clears a record that no stored copy backs.
+    if(user.isGM)return `${actor.name}: no stored obstacle matches this character's record, so the record was cleared. Recreate the obstacle if it should still exist.${await clearCarrier(actor)}`;
     throw new Error(`${MISSING_RECORD}.`);
   }
-  if(!state.active||gmRelease)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose):completePutDown(actor,token,tokenPose,entry);
+  // Recovering an orphaned copy is a GM correction and completes at once.
+  if(!state.active||gmRelease||orphaned(actor,entry))return kind==="pickUp"?completePickUp(actor,token,region,tokenPose):completePutDown(actor,token,tokenPose,entry);
   const operation={kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",at:phaseStamp(state)+OBSTACLE_HANDLING_PHASES};
   await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;

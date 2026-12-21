@@ -2810,8 +2810,16 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   refused rather than stripped, so nothing is lost.
 - The stored copy, not the actor's record, decides what a character carries:
   clearing the actor's record doesn't allow a second pick-up. The GM can also
-  reach a copy through the actor's mirrored id, to set down an obstacle whose
-  unlinked counter was recreated with a new UUID.
+  reach an orphaned copy (its carrier no longer exists) through the actor's
+  mirrored id, to set down an obstacle whose unlinked counter was recreated;
+  that correction completes at once. The GM can clear a carrier's record that
+  no stored copy backs. A Region edited while it is being picked up is left
+  in place, and a put-down interrupted after placing the Region is finished,
+  not repeated, by the next put-down.
+- The movement and weapon limits read the carrier's own record, like the
+  other owner-editable personal fields (pace, pending operations). The service
+  keeps scene Regions safe from those edits, but doesn't police an owner who
+  edits the record directly.
 - A put-down recreates the Region from that copy, consumes the copy, then
   clears the carrier's record. Each write is read back, and a write that
   throws after it saved counts as saved. If the copy can't be consumed, the

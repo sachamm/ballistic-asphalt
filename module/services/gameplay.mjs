@@ -62,7 +62,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,reachableObstacles,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,carriedRegionLoss,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
@@ -224,7 +224,8 @@ const facing = (source,target) => {
 
 // Movable obstacles within reach of a character's counter, for the sheet.
 export function obstacleChoices(token) {
-  try{return reachableObstacles(token,tokenPose).map(region=>({id:region.id,name:region.name}));}catch{return [];}
+  // Regions a pick-up would refuse for losing data are not offered.
+  try{return reachableObstacles(token,tokenPose).filter(region=>!carriedRegionLoss(token.parent.regions?.get(region.id)?.toObject(true))).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
