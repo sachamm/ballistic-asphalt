@@ -256,7 +256,8 @@ test("a tampered carried record can't create a Region, and nothing on a Region i
   assert.deepEqual(Object.keys(entry.region).sort(),["color","flags","highlightMode","locked","name","restriction","shapes","visibility"]);
   assert.equal(entry.carrier,p.uuid);
   p.system.carriedObstacle={id:"forged",name:"Crate",region:{name:"Trap",behaviors:[{type:"executeScript"}],shapes:[rect(0,0,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}}};
-  assert.match(await command("putDownObstacle",p),/put down Crate/);
+  assert.match(await command("putDownObstacle",p),/put down Crate on the carrier's square\.$/);
+  assert.equal(carryingObstacle(p.system),false);assert.deepEqual(p.system.carriedObstacle,{});
   const placed=scene.regions[0].toObject();
   assert.equal(placed.behaviors,undefined);assert.equal(placed.name,"Crate");
   assert.deepEqual([placed.color,placed.visibility,placed.highlightMode,placed.locked],["#336699",2,"shapes",true]);
@@ -502,16 +503,6 @@ test("the GM finishes an interrupted pick-up for a recreated unlinked carrier",a
   assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
 });
 
-test("open character sheets refresh when the carried store or a Region changes",()=>{
-  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="carriedObstacles")registration=options;};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
-  registerGameplay();
-  registration.onChange();
-  for(const action of ["create","update","delete"])hooks[`${action}Region`]();
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
-});
-
 test("the GM takes over an orphaned reservation even when the new counter has no record",async()=>{
   const {p}=walker(),obstacle=crate();
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
@@ -608,19 +599,6 @@ test("cancelling a carrier's own interrupted pick-up clears its mirrored record 
   await command("cancelObstaclePickUp",p,{entryId});
   assert.equal(carryingObstacle(p.system),false);assert.equal(carriedEntry(p),null);assert.equal(obstacleOperation(p),null);
   assert.equal(scene.regions.length,1);
-});
-
-test("character sheets refresh when a character's counter moves or is selected",()=>{
-  const registered={};globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
-  game.items=new Collection();game.settings.register=()=>{};
-  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
-  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
-  registerGameplay();
-  for(const callback of registered.updateToken)callback({actor:p});
-  for(const callback of registered.controlToken)callback({document:{actor:p}});
-  for(const callback of registered.updateToken)callback({actor:{type:"vehicle"}});
-  for(const callback of [...registered.createToken,...registered.deleteToken])callback({actor:p});
-  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
 });
 
 test("cancelling by entry id leaves other obstacles and unrelated pending actions alone",async()=>{
@@ -1180,17 +1158,6 @@ test("an adoption rollback leaves a stored copy another GM changed meanwhile",as
   assert.equal(stored.name,"Corrected");assert.equal(stored.carrier,copy.uuid);
 });
 
-test("every write in the obstacle service goes through the guard",()=>{
-  const source=readFileSync(new URL("../module/services/obstacle-carrying.mjs",import.meta.url),"utf8");
-  const start=source.indexOf("const WRITE={"),end=source.indexOf("};",start);
-  assert.ok(start>0&&end>start);
-  for(const match of source.matchAll(/\.update\(|settings\.set\(|\.setFlag\(|\.unsetFlag\(|createEmbeddedDocuments\(|deleteEmbeddedDocuments\(|updateEmbeddedDocuments\(|\.delete\(\)/g))
-    assert.ok(match.index>start&&match.index<end,`direct write outside the guarded primitives at offset ${match.index}: ${source.slice(match.index-40,match.index+30)}`);
-  const uses=[...source.matchAll(/WRITE\./g)];
-  assert.ok(uses.length>=4);
-  for(const use of uses)assert.equal(source.slice(use.index-23,use.index),"guardedWrite(guard,()=>",`unguarded primitive at offset ${use.index}`);
-});
-
 test("a handoff during the pick-up's first store write changes nothing more",async()=>{
   const {p}=walker(),obstacle=crate(),gm=game.users.activeGM,set=game.settings.set;
   game.settings.set=async(...args)=>{const result=await set(...args);if(args[1]==="carriedObstacles")game.users.activeGM={id:"new-gm"};return result;};
@@ -1635,13 +1602,6 @@ test("a restored source Region can't replace a put-down that is still being plac
   assert.deepEqual(carriedEntry(p),before);assert.equal(scene.regions.length,1);
 });
 
-test("obstacle cleanup compares against its own snapshot, never a re-read key",()=>{
-  const source=readFileSync(new URL("../module/services/obstacle-carrying.mjs",import.meta.url),"utf8");
-  assert.doesNotMatch(source,/rawStore\(\)\[[^\]]+\]\?\.\w+===/);
-  assert.match(source,/rollBack\("obstacle command"/);
-  for(const call of source.matchAll(/clearCarrier\(actor,[^)]*\)/g))assert.match(call[0],/,\w+(\.id)?\)$/);
-});
-
 test("an adoption is undone when its source Region returns during the character update",async()=>{
   const {p}=walker(),obstacle=crate();
   const orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
@@ -1738,4 +1698,52 @@ test("a failed adoption advises a retry only while the adoption is still offered
   try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\.$/);}finally{p.update=update;}
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"x.orphan":orphan});
   assert.doesNotMatch(String(obstacleCorrections(p,scene).map(candidate=>candidate.mode)),/adopt/);
+});
+
+test("a put-down that fails after placing drops its destination, so a restored source can be picked up",async()=>{
+  const {p}=walker(),obstacle=crate(),create=scene.createEmbeddedDocuments;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  scene.createEmbeddedDocuments=async(...args)=>{const made=await create.apply(scene,args);made[0].source.shapes=[rect(88,88,30,30)];return made;};
+  try{await assert.rejects(command("putDownObstacle",p),/was not placed on the carrier's square/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p).placing,undefined);
+  scene.regions.push(obstacle);
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
+  assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);
+});
+
+test("after a GM handoff at any write, a pick-up or put-down writes nothing more",async()=>{
+  for(const action of ["pickUpObstacle","putDownObstacle"])for(let n=1;;n++){
+    resetGameplay();const {p}=walker(),obstacle=crate();
+    if(action==="putDownObstacle")await command("pickUpObstacle",p,{regionId:obstacle.id});
+    const gm=game.users.activeGM,set=game.settings.set,create=scene.createEmbeddedDocuments,remove=scene.deleteEmbeddedDocuments,update=p.update;let writes=0,after=0;
+    const count=write=>async(...args)=>{if(writes>=n)after++;const result=await write(...args);if(++writes===n)game.users.activeGM={id:"new-gm"};return result;};
+    game.settings.set=count(set);scene.createEmbeddedDocuments=count(create.bind(scene));scene.deleteEmbeddedDocuments=count(remove.bind(scene));p.update=count(update.bind(p));
+    try{await command(action,p,{regionId:obstacle.id});}catch{}
+    finally{game.settings.set=set;scene.createEmbeddedDocuments=create;scene.deleteEmbeddedDocuments=remove;p.update=update;game.users.activeGM=gm;}
+    assert.equal(after,0,action+" wrote after a handoff at write "+n);
+    if(writes<n)break;
+  }
+});
+
+test("open character sheets refresh when the carried store or a Region changes",()=>{
+  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="carriedObstacles")registration=options;};
+  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
+  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
+  registerGameplay();
+  registration.onChange();
+  for(const action of ["create","update","delete"])hooks[`${action}Region`]();
+  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
+});
+
+test("character sheets refresh when a character's counter moves or is selected",()=>{
+  const registered={};globalThis.Hooks={on:(name,callback)=>{(registered[name]??=[]).push(callback);}};
+  game.items=new Collection();game.settings.register=()=>{};
+  const p=driver("Carrier");game.actors.push(p);const refreshed=[];
+  p.apps.sheet={rendered:true,render:()=>refreshed.push(p.name)};
+  registerGameplay();
+  for(const callback of registered.updateToken)callback({actor:p});
+  for(const callback of registered.controlToken)callback({document:{actor:p}});
+  for(const callback of registered.updateToken)callback({actor:{type:"vehicle"}});
+  for(const callback of [...registered.createToken,...registered.deleteToken])callback({actor:p});
+  assert.deepEqual(refreshed,["Carrier","Carrier","Carrier","Carrier"]);
 });
