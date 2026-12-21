@@ -32,14 +32,28 @@ function uncappedSpeed(system) {
   return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
 export function pedestrianAllowance(system,state) {
+  // Classic p. 37: a step through rubble is the whole turn's movement.
+  if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
   const allowance=uncappedAllowance(system,state);
   if(!carryingObstacle(system))return allowance;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
+// Conditions that stop all pedestrian movement this phase, whatever the pace.
+function movementStopped(system,state) {
+  const data=system.pedestrian??{};
+  return !conscious(system)||system.onFoot===false||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`;
+}
+// Whether the pedestrian may take a step at its own pace this turn, ignoring
+// the phase schedule (used for the fixed one-square rubble rate, p. 37).
+export function pedestrianCanMove(system,state) {
+  if(movementStopped(system,state))return false;
+  if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
+  return pedestrianSpeed(system)>0;
+}
 function uncappedAllowance(system,state) {
   const data=system.pedestrian??{};
-  if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data,state)||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
+  if(movementStopped(system,state))return 0;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(30)[state.phase-1]/4:[2,4].includes(state.phase)?0.25:0;}
   return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
 }

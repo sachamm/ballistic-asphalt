@@ -190,6 +190,46 @@ Interpretations, flagged for Sacha on #13:
 Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
 `tests/movement-scene-inputs.test.mjs`.
 
+### Pedestrians in rubble, December 21, 2026 (Issue #13, slice d)
+
+Classic p. 37 lets pedestrians move through rubble at one square per second
+(one turn), moving only in phase 1. The pedestrian step command now applies
+this to rubble Regions:
+
+- A step counts as rubble movement when the pedestrian's quarter-inch square
+  overlaps a rubble Region's interior at the start, during or at the end of the
+  step. "During" is checked continuously with the terrain detector's swept
+  footprint, so a diagonal step that clips a Region's corner counts. Touching the
+  Region's edge does not count.
+- A rubble step is allowed only in phase 1, and only if the pedestrian has not
+  moved, or finished moving, yet that turn. Finishing movement records an
+  explicit marker for the turn, so a crawler that declines in phase 1 (where its
+  schedule gives it nothing) has still given up the square. It is the pedestrian's whole
+  movement for the turn, so no open-ground step follows it.
+- The square replaces the pace's phase schedule. Any pace that can move
+  (running, sprinting, or crawling while prone) may take it. Standing still,
+  resting, standing up and having fired this turn still prevent it.
+- A rubble Region whose shape cannot be read is named in the step report.
+- The rubble square is the whole turn's movement, so it is recorded as the
+  turn's full movement budget. Turn-wide limits then treat it as a full move:
+  melee, which needs no more than half the turn's movement, is refused after it.
+
+Interpretations for confirmation:
+- **Leaving rubble.** Stepping out of rubble is also moving through rubble, so
+  it takes the turn's phase-1 square.
+- **Earlier movement.** A pedestrian who has already moved this turn on open
+  ground cannot enter rubble until the next turn's phase 1.
+- **Crawling.** Crawlers normally move only in phases 2 and 4. Here they take
+  their rubble square in phase 1 like everyone else.
+
+Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
+unspent movement, which may make slower movers wait. "Finish movement here"
+declines it. This change does not touch rubble's attack modifiers (p. 37) or
+the GM's personal cover choice, and standing in a rubble Region does not set
+that cover. Building collapse does not create rubble Regions; the GM draws them.
+
+Tests: `tests/pedestrian-rubble.test.mjs`.
+
 ### Water travel, December 21, 2026
 
 Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
