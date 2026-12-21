@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Read-side explanations for a configured equipment link's encounter commands:
-// Fire link, and Raise/Lower all linked mechanisms. These run the same checks
+// Fire link, and Raise/Lower all linked mechanisms, and for a weapon row's
+// Fire linked group (its older Linked fire group name). These run the same checks
 // and leaf rules as the volley and linked-deployment services, in the same
 // order, for checks that depend only on this vehicle, its equipment and the
 // current turn. Design-time link problems are reported by link-validation.mjs
@@ -77,6 +78,12 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false}) {
     try{linkedWeapons(items,identity(link),{trike});}catch{return null;}
     return blocker(error.message,"Repair the nested link between encounters.");
   }
+  return volleyBlocker({group,items,vehicle,state});
+}
+
+// The volley's checks once its weapons and aimed type are known, shared by
+// Fire link and Fire linked group.
+function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
   const energy=group.weapons.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
   if(energy>vehicle.power.value)return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked beam weapon.");
@@ -86,6 +93,36 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false}) {
     if(result)return {...result,memberId:identity(weapon)};
   }
   return null;
+}
+
+// For Fire linked group the volley service gathers every weapon sharing the
+// row weapon's Linked fire group name into a temporary ordinary link aimed at
+// the row weapon's type. Nothing reports this group's configuration elsewhere,
+// so its refusals are explained here, with generic remedies.
+const LEGACY_ROOT="legacy-trigger";
+function legacyGroupRemedy(message) {
+  if(/two distinct/.test(message))return "A linked fire group needs at least two weapons with the same group name. Fire weapon fires this weapon alone.";
+  if(/^Install linked/.test(message))return "Install the packed weapon, or clear its linked fire group name, between encounters.";
+  if(/aimed weapon that belongs/.test(message))return "A dropped weapon cannot aim the group. Use Fire linked group on a direct-fire weapon in the group.";
+  if(/smart link/.test(message))return "Aimed weapons of one type in a linked fire group must share a location. A configured smart link can join different locations.";
+  return "";
+}
+
+// Returns null when no vehicle-, group- or member-level rule blocks a weapon
+// row's Fire linked group command, or {reason, remedy, memberId} as for
+// fireLinkBlocker. `weapon` is the row's weapon, whose type is aimed.
+export function legacyLinkFireBlocker({weapon,items=[],vehicle,state,trike=false}) {
+  const wrecked=destroyed(vehicle);
+  if(wrecked)return wrecked;
+  const members=items.filter(item=>item.type==="weapon"&&item.system.link===weapon.system.link);
+  const root={id:LEGACY_ROOT,type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:members.map(identity)}};
+  let group;
+  try{group=linkedWeapons([...items,root],LEGACY_ROOT,{trike,operational:true,aimedWeaponId:identity(weapon)});}
+  catch(error){
+    const packed=/^Install linked/.test(error.message)?members.find(item=>item.system.location==="cargo"):null;
+    return blocker(error.message,legacyGroupRemedy(error.message),packed?identity(packed):"");
+  }
+  return volleyBlocker({group,items,vehicle,state});
 }
 
 // Returns null when no vehicle-level rule blocks raising (raised=true) or

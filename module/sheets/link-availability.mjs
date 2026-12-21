@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {fireLinkBlocker,linkDeploymentBlocker} from "../rules/link-readiness.mjs";
+import {fireLinkBlocker,legacyLinkFireBlocker,linkDeploymentBlocker} from "../rules/link-readiness.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {LINK_KINDS} from "../rules/equipment.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -26,6 +26,21 @@ export function linkAvailabilityContext({sheetId,link,items,vehicle,vehicleUuid,
   }catch{
     // Malformed records are reported by the service when a command is sent.
     return {...EMPTY};
+  }
+  return context;
+}
+
+// View-only explanation for a weapon row's Fire linked group command, for a
+// weapon with a Linked fire group name. The command stays enabled.
+export function legacyLinkAvailabilityContext({sheetId,weapon,items,vehicle,vehicleUuid,state,labels}) {
+  const context={groupFireUnavailable:"",groupFireHelpId:""};
+  if(!state?.active||!state.participants?.includes(vehicleUuid)||weapon?.type!=="weapon"||!weapon.system?.link)return context;
+  try{
+    const result=legacyLinkFireBlocker({weapon,items,vehicle,state,trike:vehicleFamily(vehicle.design.body)==="trike"});
+    if(result)Object.assign(context,{groupFireUnavailable:sentence(result,labels,items),groupFireHelpId:`${sheetId}-group-fire-unavailable-${weapon.id??weapon._id}`});
+  }catch{
+    // Malformed records are reported by the service when the command is sent.
+    return {groupFireUnavailable:"",groupFireHelpId:""};
   }
   return context;
 }
