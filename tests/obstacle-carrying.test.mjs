@@ -141,7 +141,7 @@ test("a failed second write rolls the first one back",async()=>{
 test("the GM sets an obstacle down for a carrier who can't act",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});
-  await assert.rejects(command("putDownObstacle",p,{release:true}),/Only a carrier who can't act/);
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/Only a carrier who can't act or is prone/);
   p.system.health.value=1;
   await assert.rejects(command("putDownObstacle",p),/This character cannot act\./);
   // An owner asking for a release is refused, with nothing changed.
@@ -2445,4 +2445,19 @@ test("a failed adoption puts back the copied mirror it cleared, even one saved d
   p.update=async changes=>{const result=await update(changes);p.update=update;scene.regions.push(obstacle);return result;};
   try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/^Error: The adoption stopped: its source Region is back; the adoption was undone\.$/);}finally{game.settings.set=set;p.update=update;}
   assert.deepEqual(p.system.personalOperation,mirror);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")[key],operation);
+});
+
+test("the GM releases a conscious carrier lying prone, and stops if the carrier stands up first",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  p.system.pedestrian.prone=true;
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{}},owner),/^Error: Stand up before handling an obstacle\.$/);
+  // Standing up while the destination is saved stops the release.
+  const set=game.settings.set,stored=structuredClone(carriedEntry(p));
+  game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;p.system.pedestrian.prone=false;return result;};
+  try{await assert.rejects(command("putDownObstacle",p,{release:true}),/the carrier can act again, so it puts the obstacle down itself/);}finally{game.settings.set=set;}
+  assert.equal(scene.regions.length,0);assert.deepEqual(carriedEntry(p),stored);
+  p.system.pedestrian.prone=true;
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.equal(carryingObstacle(p.system),false);
 });

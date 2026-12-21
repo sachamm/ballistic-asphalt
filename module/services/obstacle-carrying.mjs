@@ -794,6 +794,8 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // The GM may set down an obstacle held by a carrier who can no longer act.
   if(kind==="putDown"&&payload.release===true&&!user.isGM)throw new Error("Only the GM sets down an obstacle for a carrier who can't act.");
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
+  // Released by the GM: a carrier who can't act, or a conscious one lying prone.
+  const releasable=()=>!controlsAvailable(actor.system)||Boolean(actor.system.pedestrian?.prone);
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
@@ -809,7 +811,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const key=OPERATION+actor.uuid,checkedOperation=rawStore()[key]??null,former=formerOperation(kind==="putDown"?entry:resumable,actor);
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
-    if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
+    if(!releasable()&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act or is prone is released by the GM; the carrier puts it down.");
     if(actor.system.onFoot===false)throw new Error("Place this character's counter on foot before setting the obstacle down.");
   } else {
     // The GM's record, not the owner-editable mirror, says what is pending.
@@ -851,7 +853,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     const superseded=gmRelease||checkedOperation&&!(state.active&&checkedOperation.committed===true&&checkedOperation.encounter===state.id);
     // A GM release holds only while the carrier still can't act, on foot,
     // checked again at every write before the copy is consumed.
-    const released=gmRelease?()=>actor.system.onFoot===false?"the carrier is no longer on foot":controlsAvailable(actor.system)?"the carrier can act again, so it puts the obstacle down itself":null:null;
+    const released=gmRelease?()=>actor.system.onFoot===false?"the carrier is no longer on foot":!releasable()?"the carrier can act again, so it puts the obstacle down itself":null:null;
     const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null,former,released};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
