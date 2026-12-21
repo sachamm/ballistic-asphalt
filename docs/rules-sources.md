@@ -485,9 +485,13 @@ and the service `module/services/debris-production.mjs`:
   the re-run decides afresh; explosions of earlier phases stay recorded.
   After a discard, play stays refused until the phase is advanced. The discard
   saves its list of vehicles first, so an interrupted discard is finished
-  from that list. An advance resumed after its debris record was saved
-  treats a pedestrian already moved on to the next phase as having finished
-  this phase's movement.
+  from that list; the list holds the vehicles marked by this phase end and
+  those with its five-counter reminder, and a mark that cannot be cleared
+  leaves the discard to be finished. A pedestrian already moved on to the
+  next phase by a failed advance counts as having finished this phase's
+  movement and cannot move again in it. With a damaged or discarded record,
+  movement and casualty selection (what the advance needs first) stay
+  possible; other play waits for the advance.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor and

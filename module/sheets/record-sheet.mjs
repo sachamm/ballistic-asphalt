@@ -25,7 +25,7 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {phaseDebrisStatus} from "../services/debris-production.mjs";
+import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -457,11 +457,7 @@ function recordSheet(Base) {
       return {actors:game.actors,scenes:game.scenes?.contents??[canvas.scene].filter(Boolean),viewed:canvas.scene??null,resolve:uuid=>foundry.utils.fromUuidSync(uuid)};
     }
     // GM recovery controls for a phase end that stopped part-way.
-    _phaseEndRecovery(state) {
-      if(!game.user.isGM||!state.active)return {debrisRecordDamaged:false,phaseEndUnconfirmed:false};
-      const {status}=phaseDebrisStatus(state);
-      return {debrisRecordDamaged:status==="damaged"||status==="fireStarted",phaseEndUnconfirmed:status==="fireStarted"};
-    }
+    _phaseEndRecovery(state) {return phaseEndRecoveryControls(state,game.user);}
     _gmEncounterHelp(state=encounter()) {
       if(this._rulesSupported===false)return {};
       return gmEncounterHelpContext({sheetId:this.id,user:game.user,state,...this._gmEncounterSources()});

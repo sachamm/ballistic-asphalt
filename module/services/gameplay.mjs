@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseDebrisStatus,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -1146,7 +1146,7 @@ async function advancePhase(user,payload) {
   assertPhaseDebrisUsable(state);
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
-  await assertMovementComplete(state,{resumed:phaseDebrisStatus(state).status==="use"});
+  await assertMovementComplete(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
@@ -1320,8 +1320,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   // While a saved phase-end step waits on the advance, the old phase is over:
   // play now could change what that step recorded.
-  if(current.active&&phaseEndInProgress(current))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
+  if(current.active&&phaseEndInProgress(current,action))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
   const actor=await fromUuid(actorUuid);
+  if(current.active&&pedestrianMovedOn(actor,current))throw new Error("Finish advancing the phase first: this pedestrian has already moved on to the next phase.");
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);
   if(actor)for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -2007,13 +2008,13 @@ async function automaticFire(state) {
   return reports;
 }
 
-async function assertMovementComplete(state,{resumed=false}={}) {
+const pedestrianMovedOn=(actor,state)=>actor?.type==="driver"&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state);
+async function assertMovementComplete(state) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
-    // A resumed advance (this phase end's debris is saved) may already have
-    // moved a pedestrian's record on to the next phase: its movement for
-    // this phase is done.
-    if(resumed&&actor.type==="driver"&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state))continue;
+    // A failed advance may already have moved a pedestrian's record on to
+    // the next phase: its movement for this phase is done.
+    if(pedestrianMovedOn(actor,state))continue;
     if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
   }
 }

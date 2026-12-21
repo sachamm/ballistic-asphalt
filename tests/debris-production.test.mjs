@@ -10,7 +10,7 @@ import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {owner,resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
-import {producedRegionId} from "../module/services/debris-production.mjs";
+import {producedRegionId,phaseEndRecoveryControls} from "../module/services/debris-production.mjs";
 
 beforeEach(resetGameplay);
 
@@ -878,6 +878,11 @@ test("a running pedestrian moved on by a failed advance does not block the retry
   assert.equal(saved.phase,1);
   assert.equal(p.system.pedestrian.phase,`${saved.id}:1:2`,"the pedestrian record was moved on to phase 2");
   await assert.rejects(command("finishPedestrianMove",p),/Finish advancing the phase first/);
+  // The record is then damaged and discarded: the pedestrian still counts
+  // as moved, and cannot move again in the old phase.
+  await game.settings.set(ID,"phaseDebris",{...game.settings.get(ID,"phaseDebris"),digest:"forged"});
+  await command("discardPhaseDebris");
+  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/already moved on to the next phase/);
   await command("next");
   assert.equal(saved.phase,2);
   await command("movePedestrian",p,{dx:1,dy:0});
@@ -912,11 +917,70 @@ test("an interrupted phase-5 discard is finished from its saved list, not the cl
   finally{game.settings.set=set;}
   assert.equal(saved.exploded[b.uuid],true,"not yet dropped");
   await assert.rejects(command("next"),/A discard of this phase end was interrupted/);
+  assert.deepEqual(phaseEndRecoveryControls(saved,game.user),{debrisRecordDamaged:true,phaseEndUnconfirmed:false},"the GM sheet offers the discard again");
+  assert.deepEqual(phaseEndRecoveryControls(saved,owner),{debrisRecordDamaged:false,phaseEndUnconfirmed:false});
   await assert.rejects(command("damage",b,{side:"front",amount:1}),/Finish advancing the phase first/);
   assert.match(await command("discardPhaseDebris"),/Debris record discarded/);
   assert.equal(saved.exploded?.[b.uuid],undefined);
   assert.equal(saved.explosionReminders?.[b.uuid],undefined);
   assert.equal(b.system.turnState.explosion,null);
+  assert.doesNotMatch(await command("next"),/exploded/);
+});
+
+test("a damaged record leaves movement and casualty selection possible, so the phase can still be advanced",async()=>{
+  const {b}=await duel();
+  await command("next");
+  b.system.speed=60;b.system.turnState.turnStartSpeed=60;
+  await game.settings.set(ID,"phaseDebris",{stamp:"x",digest:"forged"});
+  await assert.rejects(command("damage",b,{side:"front",amount:1}),/Finish advancing the phase first/);
+  await command("discardPhaseDebris");
+  // Phase 2: B must still move; the move is allowed, other play is not.
+  await assert.rejects(command("next"),/still has movement/);
+  await command("skipMovement",b);
+  await assert.rejects(command("damage",b,{side:"front",amount:1}),/Finish advancing the phase first/);
+  await command("next");
+  assert.equal(saved.phase,3);
+  await command("damage",b,{side:"front",amount:1});
+});
+
+test("a discard covers a vehicle the GM fully restored before discarding",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  await b.update({"system.destroyed":false,"system.burning":false,"system.turnState.explosion":null});
+  await command("discardPhaseDebris");
+  assert.equal(saved.exploded?.[b.uuid],undefined);
+  assert.equal(saved.explosionReminders?.[b.uuid],undefined);
+  assert.doesNotMatch(await command("next"),/exploded/);
+});
+
+test("a refused mark update leaves the discard to be finished",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  // A Foundry hook refuses the mark update without an error.
+  const update=b.update;b.update=async function(data){if(Object.hasOwn(data,"system.turnState.explosion"))return this;return update.call(this,data);};
+  try{await assert.rejects(command("discardPhaseDebris"),/explosion mark could not be cleared/);}
+  finally{b.update=update;}
+  assert.equal(saved.exploded?.[b.uuid],undefined,"the encounter records went first");
+  // The GM restores the vehicle completely, mark included, then finishes.
+  await b.update({"system.destroyed":false,"system.burning":false,"system.turnState.explosion":null});
+  assert.match(await command("discardPhaseDebris"),/Debris record discarded/);
+  assert.equal(saved.explosionReminders?.[b.uuid],undefined);
   assert.doesNotMatch(await command("next"),/exploded/);
 });
 

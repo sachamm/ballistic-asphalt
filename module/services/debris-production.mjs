@@ -157,11 +157,21 @@ export function assertPhaseDebrisUsable(state) {
  * then could change what that record says happened, so gameplay commands
  * are refused until the phase is advanced.
  */
-export function phaseEndInProgress(state) {
-  // A damaged record stops the advance, so it stops play too until the GM
-  // discards it.
-  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded","discarding"].includes(phaseDebrisStatus(state).status);
+export function phaseEndInProgress(state,action) {
+  const {status}=phaseDebrisStatus(state);
+  // With a damaged or discarded record the phase end works everything out
+  // again, so what the advance needs first (movement, casualty selection)
+  // stays possible; all else waits for the advance.
+  if(["damaged","discarded"].includes(status)&&PHASE_PREREQUISITES.has(action))return false;
+  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded","discarding"].includes(status);
 }
+/** The GM sheet's recovery controls: which buttons to show. */
+export function phaseEndRecoveryControls(state,user) {
+  if(!user?.isGM||!state.active)return {debrisRecordDamaged:false,phaseEndUnconfirmed:false};
+  const {status}=phaseDebrisStatus(state);
+  return {debrisRecordDamaged:["damaged","fireStarted","discarding"].includes(status),phaseEndUnconfirmed:status==="fireStarted"};
+}
+const PHASE_PREREQUISITES=new Set(["move","skipMovement","movePedestrian","finishPedestrianMove","selectSweepCasualties"]);
 
 /**
  * End-of-turn fire (phase 5) is applied once per phase end: the reports of a
@@ -225,8 +235,11 @@ export async function discardPhaseDebris(state) {
     const stamp=phaseStamp(state);
     let vehicles=status==="discarding"?ledger.vehicles:null;
     if(!vehicles) {
-      vehicles=[];
+      // Vehicles marked by this phase end, and any with this phase end's
+      // reminder (a vehicle the GM restored has no mark).
+      vehicles=Object.keys(state.explosionReminders??{});
       for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)vehicles.push(uuid);}
+      vehicles=[...new Set(vehicles)];
       const pending={stamp,step:"discard",vehicles};pending.digest=recordDigest(pending);
       const problem=await saveLedger(pending);
       if(problem)throw new Error(`The discard could not be started (${problem}); nothing was changed. Try again.`);
@@ -234,6 +247,9 @@ export async function discardPhaseDebris(state) {
     const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!vehicles.includes(uuid)));
     await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending)});});
     for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)await actor.update({"system.turnState.explosion":null});}
+    // A mark still there (an update refused without an error) leaves the
+    // discard to be finished.
+    for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)throw new Error(`${actor.name}'s explosion mark could not be cleared; use "Discard and re-run" again.`);}
   }
   const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
   let error=null,confirmed=false;
