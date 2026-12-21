@@ -112,6 +112,7 @@ function legacyGroupRemedy(message) {
 // row's Fire linked group command, or {reason, remedy, memberId} as for
 // fireLinkBlocker. `weapon` is the row's weapon, whose type is aimed.
 export function legacyLinkFireBlocker({weapon,items=[],vehicle,state,trike=false}) {
+  if(!weapon?.system?.link)return null;
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   const members=items.filter(item=>item.type==="weapon"&&item.system.link===weapon.system.link);
@@ -119,6 +120,8 @@ export function legacyLinkFireBlocker({weapon,items=[],vehicle,state,trike=false
   let group;
   try{group=linkedWeapons([...items,root],LEGACY_ROOT,{trike,operational:true,aimedWeaponId:identity(weapon)});}
   catch(error){
+    // Only the group rule's own refusals; anything else is a malformed record.
+    if(error?.constructor!==Error)throw error;
     const packed=/^Install linked/.test(error.message)?members.find(item=>item.system.location==="cargo"):null;
     return blocker(error.message,legacyGroupRemedy(error.message),packed?identity(packed):"");
   }

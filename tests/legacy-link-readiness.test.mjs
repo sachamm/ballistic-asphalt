@@ -62,6 +62,11 @@ for(const [label,prepare,remedy,member] of cases)test(`Fire linked group explain
   await sameRefusal(explained,fireGroup(f),f,label);
 });
 
+test("a weapon without a group name has no group explanation",async()=>{
+  const f=await groupFixture();f.first.system.link=f.second.system.link="";
+  assert.equal(legacyLinkFireBlocker(input(f)),null);
+});
+
 test("the row weapon's type is aimed, so a mixed group explains its unaimed member",async()=>{
   const f=await groupFixture();
   f.second.system.damage="2d6";f.second.system.mount="turret";
@@ -93,7 +98,8 @@ test("a nonparticipant vehicle gets no explanation and the service refuses for i
 
 test("the weapon row links Fire linked group to its visible explanation",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if legacyLink\}\}\{\{#if groupFireUnavailable\}\}<p id="\{\{groupFireHelpId\}\}" class="ba-action-unavailable" data-group-fire-unavailable>Fire linked group unavailable now: \{\{groupFireUnavailable\}\}<\/p>\{\{\/if\}\}<button type="button" data-action="fire" data-item-id="\{\{id\}\}" aria-label="Fire linked group: \{\{weaponActionLabel\}\}"\{\{#if groupFireUnavailable\}\} aria-describedby="\{\{groupFireHelpId\}\}"\{\{\/if\}\}>Fire linked group<\/button>/);
+  assert.match(template,/Start auto unavailable: \{\{automaticUnavailable\}\}<\/p>\{\{\/if\}\}\{\{#if legacyLink\}\}\{\{#if groupFireUnavailable\}\}<p id="\{\{groupFireHelpId\}\}" class="ba-action-unavailable" data-group-fire-unavailable>Fire linked group unavailable now: \{\{groupFireUnavailable\}\}<\/p>\{\{\/if\}\}\{\{\/if\}\}<button type="button" data-action="fire" data-single/);
+  assert.match(template,/\{\{#if legacyLink\}\}<button type="button" data-action="fire" data-item-id="\{\{id\}\}" aria-label="Fire linked group: \{\{weaponActionLabel\}\}"\{\{#if groupFireUnavailable\}\} aria-describedby="\{\{groupFireHelpId\}\}"\{\{\/if\}\}>Fire linked group<\/button>/);
   assert.doesNotMatch(template,/\{\{\{groupFire/,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/\.\.\.\(weapon&&vehicle&&active&&item\.system\.link\?legacyLinkAvailabilityContext\(\{sheetId:this\.id,weapon:item,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state,labels:equipmentLabels\}\):\{\}\),/);
