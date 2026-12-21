@@ -39,6 +39,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,HIT_MARKER_PATH,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
+import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
@@ -535,7 +536,12 @@ async function removeMineCounter(scene,drawingId) {
 }
 async function settleMineCleanup(state,entry) {
   const scene=cleanupScene(entry.scene),removed=scene?(!scene.drawings?.get?.(entry.drawing)||await removeMineCounter(scene,entry.drawing)):false;
-  if(removed)state.mineCleanup=(state.mineCleanup??[]).filter(other=>other.key!==entry.key);
+  if(removed) {
+    state.mineCleanup=(state.mineCleanup??[]).filter(other=>other.key!==entry.key);
+    // Saved at once, so a settled entry never blocks ending the encounter; if
+    // this save fails, the next save (or ending the encounter) settles it.
+    try{await saveEncounter(state);}catch(error){console.warn("ballistic-asphalt | mine cleanup not saved",error);}
+  }
   return removed;
 }
 async function retryMineCleanup(state) {
@@ -1369,7 +1375,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
-  if(action==="end") {requireGM(user);const state=encounter();if(state.pendingSweeps?.length)throw new Error("Resolve pending area-sweep casualty selection before ending the encounter.");if(state.pending.length)throw new Error("Resolve pending phase damage before ending the encounter.");if(state.grenades?.length)throw new Error("Resolve active grenade flights and timers before ending the encounter.");await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
+  if(action==="end") {requireGM(user);const state=encounter();
+    // Counters already gone (removed by hand, or after an unsaved success) settle their cleanup entries first.
+    if(state.mineCleanup?.length)await retryMineCleanup(state);
+    const [outstanding]=outstandingRecovery(state);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);

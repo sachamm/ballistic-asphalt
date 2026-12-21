@@ -484,3 +484,32 @@ test("an underbody mine hit whose armor write saved and then threw is not applie
   assert.equal(run.b.system.armor.underbody.value,14,"no second reduction (20 -> 14, not 8)");
   assert.deepEqual(saved.mineDamage??[],[]);
 });
+
+test("the encounter cannot end while interrupted mine damage is outstanding",async()=>{
+  const run=await crossing();
+  const update=run.b.update.bind(run.b);let armed=true;
+  run.b.update=async(changes,...rest)=>{if(armed&&Object.keys(changes).some(key=>key.startsWith("system.armor"))){armed=false;throw new Error("socket lost");}return update(changes,...rest);};
+  await assert.rejects(run.move(),/Mine damage was interrupted/);
+  run.b.update=update;run.restore();
+  assert.equal(saved.mineDamage.length,1);
+  await assert.rejects(command("end"),/Resolve the interrupted mine damage before ending the encounter/);
+  assert.equal(saved.active,true);assert.equal(saved.mineDamage.length,1);
+  run.b.system.speed=0;await command("next");
+  assert.equal(await command("end"),"Encounter ended.");
+});
+
+test("the encounter cannot end while a detonated mine counter is still on the scene",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>[];
+  try {
+    await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+    saved.pending=[];
+    await assert.rejects(command("end"),/Remove the detonated mine counters still on the scene before ending the encounter/);
+    assert.equal(saved.active,true);assert.equal(saved.mineCleanup.length,1);
+  } finally {scene.deleteEmbeddedDocuments=remove;}
+  // Once the GM removes the counter by hand, ending settles the entry.
+  scene.drawings.splice(0,scene.drawings.length);
+  assert.equal(await command("end"),"Encounter ended.");
+  assert.equal(saved.active,false);assert.deepEqual(saved.mineCleanup,[]);
+});

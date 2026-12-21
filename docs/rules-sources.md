@@ -3195,6 +3195,11 @@ mines off takes the underbody damage, and the counter is removed.
   the move continues, the detonation save's cleanup entry stays, and each
   phase change retries the removal (reporting it to the GM) until the counter
   is gone. The field can never go off again by contact or remote control.
+  The encounter cannot end while any recovery queue is outstanding: pending
+  hits or sweeps, interrupted mine damage, detonated counters still to remove,
+  or grenades (one shared check, `outstandingRecovery`, used by the command
+  and the sheet). Ending first settles cleanup entries whose counters are
+  already gone, such as one the GM removed by hand.
 - **Who the blast reaches.** Contact and remote detonation share one rule:
   each vehicle once, with every tire within 1" across all of its tokens, and
   its hits take the pose of the first of its tokens the blast reaches. For a

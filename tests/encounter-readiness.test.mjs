@@ -95,6 +95,7 @@ test("End encounter explains: pending phase damage, which the phase advance appl
   assert.equal(encounter().pending.length,0);
   assert.equal(explain("end"),null);
 });
+test("End encounter explains: interrupted mine damage, which the phase advance finishes",async()=>{await started();setSaved({...saved,mineDamage:[{id:"plan",hits:[{actorUuid:"x",side:"underbody",amount:1,key:"plan:0"}]}]});await sameRefusal("end",{remedy:/^Resolve damage & next phase finishes it\.$/});});
 test("End encounter explains: an active grenade",async()=>{await started();setSaved({...saved,grenades:[{id:"g"}]});await sameRefusal("end",{remedy:/phases advance/});});
 
 test("a malformed participant record gives no sentence; the service reports its own refusal",async()=>{
