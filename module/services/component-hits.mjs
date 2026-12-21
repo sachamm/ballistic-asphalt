@@ -1,27 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for keyed hits: phase-end component hits (light, tire,
-// wheelguard, turret) and armor hits. Each hit's progress is a record in the
-// GM-controlled encounter state (`hitProgress`), keyed by the actor's UUID,
-// the hit's key and the component part, so overlapping hits never overwrite
-// each other and an actor's owner cannot edit it.
-//
-// The damage marker is saved as "planned" before the damage write and
-// "written" once the write is confirmed by read-back. It records the written
-// values before the hit (from) and after it (to). A written record's damage is
-// never applied again, whatever later hits do to the same component. For a
-// planned record one rule compares saved values with it, field by field: equal
-// to "to" is applied, equal to "from" is still missing, and anything else is a
-// conflict that stops for GM review without overwriting it. A retry writes the
-// recorded "to" for each missing field and never recomputes the damage. While
-// one hit's damage write is unconfirmed, a new keyed hit on the same actor
-// waits (it is refused, and its queue resolves it later), so hits on one
-// component are applied in order.
-//
-// Follow-up steps (injuries, hazards, tire-loss events) are tracked in the
-// same state as started and done. The records are cleared once the hit leaves
-// its queue. A malformed record stops before any effect.
-// Records are read from and saved through the encounter snapshot the hit is
-// resolved with (the queue's own state), each save confirmed by read-back.
+// Retry safety for keyed hits (light, tire, wheelguard, turret and armor):
+// per-hit progress records in the GM's encounter state (`hitProgress`), keyed
+// by actor UUID, hit key and part. The rules are in docs/rules-sources.md
+// (retry safety): a planned marker's fields are compared with saved values,
+// a written one is never applied again, and follow-up steps run at most once.
 import {readEncounter,saveEncounter} from "./encounter-store.mjs";
 
 const ID="ballistic-asphalt",LEGACY="componentHit";
@@ -48,15 +30,9 @@ function records(state,actor) {
 }
 const STATUSES=["planned","written"];
 
-// This hit's stored marker, else null. Fields maps each required field to its
-// check; consistent checks the marker as a whole. The result carries
-// `written` when the damage write was confirmed. `legacy`: the document that
-// may hold a marker an earlier version saved in its flags with the damage
-// write. It is read only for a hit already queued when the upgraded version
-// first advanced the phase of an encounter started before it (legacyHitCutoff),
-// and never as written: its fields are reconciled one by one, as that version
-// did, since a later write of the same hit (a turret weapon's damage) may not
-// have saved. Once reconciled it is copied into the encounter (markWritten).
+// This hit's stored marker, else null; `written` once its write was confirmed.
+// `legacy`: a document whose flags may hold an earlier version's marker, read
+// only for the queue head at the upgrade (legacyHitCutoff), never as written.
 export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
@@ -77,9 +53,6 @@ export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy
   return {...marker,written};
 }
 
-// Saves a hit's marker as planned, before its damage write. Refused while
-// another hit on this actor has an unconfirmed damage write, so damage to
-// one component is never applied out of order.
 // Saves one record change and confirms it in the saved encounter.
 async function saveRecord(state,actor,id,value,what) {
   const all=records(state,actor);
@@ -89,9 +62,8 @@ async function saveRecord(state,actor,id,value,what) {
   try{await saveEncounter(state);}catch(caught){error=caught;}
   if(!same(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
-// `unchanged` confirms the values the marker records as "from" still hold: if
-// another write changed them while the plan saved, the plan is withdrawn and nothing is
-// written, so a stale value never overwrites that change; a retry recomputes.
+// Saves a marker as planned before its write; refused while another hit on the
+// actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
 export async function planHit(state,actor,key,part,marker,unchanged=null) {
   const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
   if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
@@ -117,10 +89,8 @@ export async function markWritten(state,actor,key,part,recorded=null) {
   }
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
-// An encounter started before hit records moved to the encounter (no
-// hitRecords mark) reads flag markers only for the hit at the queue's head
-// when a GM first loaded this version (before it accepts any new hit):
-// legacyHitsBefore counts the hits up to it, saved once. Returns whether it was newly set (and needs saving).
+// For an encounter from before hit records (no hitRecords mark), counts the
+// hits up to the queue head (legacyHitsBefore); true when newly set, to save.
 export function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
   // The earlier version stopped at the first failing hit, so only the queue
@@ -181,13 +151,9 @@ const stepsOf=(state,actor,key)=>{
   return steps;
 };
 const writeSteps=(state,actor,key,steps,what)=>saveRecord(state,actor,recordId(actor,key,"steps"),{actor:actor.uuid,key,part:"steps",steps},what);
-// Runs one follow-up step of a keyed hit at most once. A step marked done is
-// not run again. A step marked started but not done may or may not have
-// applied: it is never run again, and the result says so for the GM to
-// reconcile. Otherwise the step is marked started, run, then marked done. A
-// step that throws stays marked started unless `untouched` confirms by
-// read-back that it changed nothing; then the mark is removed and a retry
-// runs it cleanly.
+// Runs one follow-up step of a keyed hit at most once (started, then done).
+// A step left started is never rerun (the GM reconciles it) unless
+// `untouched` confirms by read-back that its throw changed nothing.
 export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   const steps=stepsOf(state,actor,key);
   if(steps.includes(`done:${step}`))return {status:"done"};
@@ -227,11 +193,9 @@ export async function finishStep(state,actor,key,step) {
 }
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
 const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slice(7))?.name??"a crew member"}'s injury`:step==="hazard"?"the damage hazard":step==="tireCrash"?"the wheel-loss crash":step.startsWith("tireHazard:")?"a tire-loss hazard":step==="items"?"the item damage write":step;
-// Takes a settled hit's records out of the encounter. A step left started but
-// not done becomes a GM reconciliation note (state.reconcile), shown with
-// every phase advance until the GM acknowledges it. Changes the state only:
-// the caller saves it in the same write that removes the hit from its queue,
-// so the note and the removal never diverge.
+// Takes a settled hit's records out of the state, turning each step left
+// started into a GM reconciliation note (state.reconcile); the caller saves
+// it in the same write that removes the hit from its queue.
 export function settleHitProgress(state,actor,key) {
   const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;

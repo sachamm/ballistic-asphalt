@@ -687,10 +687,11 @@ test("a progress record whose injury names a non-crew actor or more than penetra
   assert.deepEqual([p.system.health.value,q.system.health.value],health);assert.equal(saved.pending.length,1);
 });
 
-test("an upgrade keeps the interrupted queue head's legacy flag marker, and ignores flags for any other hit",async()=>{
+// Without the load-time save, the first command saves the cutoff before any hit.
+for(const load of [true,false])test(`an upgrade${load?"":" not saved at load"} keeps the interrupted queue head's legacy flag marker, and ignores flags for any other hit`,async()=>{
   const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));
   // An encounter started before the upgrade has no hitRecords mark.
-  assert.equal(saved.hitRecords,true);delete saved.hitRecords;await migrateLegacyHitCutoff();
+  assert.equal(saved.hitRecords,true);delete saved.hitRecords;if(load)await migrateLegacyHitCutoff();
   // The earlier version saved the head's tire damage with its marker, then failed.
   const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
   b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
@@ -926,16 +927,6 @@ test("open reconciliation notes are reported when the encounter ends, without bl
   assert.equal(await command("end"),"Encounter ended. 1 interrupted hit step still to reconcile.");
 });
 
-test("a turret weapon another write lowers exactly to this hit's result before its item write stops for GM review",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const original=b.update.bind(b);let armed=true;
-  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.top.value" in update){armed=false;weapon.system.durability.value=1;}return result;};
-  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written; nothing more was applied/);
-  assert.equal(weapon.system.durability.value,1);
-  await assert.rejects(command("next"),/changed by another write/,"the retry does not count the other write as this hit's");
-  assert.equal(saved.pending.length,1);
-});
-
 test("an unconfirmed tire write is not completed on a different tire after the tires are reordered",async()=>{
   const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});queue(tireHit(b));
   const original=b.update.bind(b);let armed=true;
@@ -959,31 +950,6 @@ test("an older encounter with an empty queue at load reads no flag marker for la
   assert.equal(saved.legacyHitsBefore,0);
   queue(lightHit(b,lamp));lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
   await command("next");assert.equal(lamp.system.durability.value,2);
-});
-
-test("an older encounter whose cutoff was not saved at load saves it before the first command, so the head's saved damage is not repeated",async()=>{
-  const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;
-  // The earlier version saved the head's tire damage, then failed; the load-time save did not run.
-  const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
-  b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
-  assert.match(await command("next"),/tire 1 damage was already recorded \(3 damage, DP 6\)/);
-  assert.equal(saved.legacyHitsBefore,1);assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
-});
-
-test("a turret weapon another write damages while the item step's issue saves is not overwritten",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const set=game.settings.set;let armed=true;
-  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.durability.value=2;}return result;};
-  await assert.rejects(command("next"),/Test gun durability is 2, neither its value before this hit \(3\) nor after it \(1\); nothing more was applied/);
-  assert.equal(weapon.system.durability.value,2);assert.equal(saved.pending.length,1);
-});
-
-test("a turret weapon remounted while the item step's issue saves is not damaged as the turret weapon",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const set=game.settings.set;let armed=true;
-  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.mount="front";}return result;};
-  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/);
-  assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
 });
 
 test("a confirmed wheelguard interception does not transfer to a different tire after the tires are reordered",async()=>{
@@ -1011,16 +977,6 @@ test("a keyed penetrating hit on a body-mounted weapon is not treated as a turre
   const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");b.system.armor.front.value=1;queue(frontHit(b,6));
   await command("next");
   assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3,"the front weapon takes its share");
-});
-
-test("an item write refused after its issue saved is not counted as issued on retry",async()=>{
-  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
-  const set=game.settings.set;let armed=true;
-  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"))){armed=false;weapon.system.durability.value=1;}return result;};
-  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
-  assert.ok(!Object.values(saved.hitProgress).some(entry=>entry.steps?.includes("start:items")),"the issue mark is withdrawn");
-  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/,"the other write is not taken as this hit's");
-  assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
 });
 
 test("tires reordered while a wheelguard's interception saves do not move the reduced damage to another tire",async()=>{
@@ -1052,4 +1008,23 @@ test("a confirmed tire hit settles after the struck tire is removed",async()=>{
   await assert.rejects(command("next"),/control hook failed/);
   assert.equal(b.system.tires[1].value,6);b.system.tires.pop();
   await command("next");assert.equal(saved.pending.length,0);
+});
+
+// Another write changes the turret weapon after the armor write: before its
+// item write is issued, or while the issue saves (so the write is never sent).
+const ISSUED=value=>Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes("start:items"));
+for(const [label,when,change,error,retry=error] of [
+  ["lowered to this hit's result before its issue","armor",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
+  ["lowered to this hit's result while its issue saves","issue",weapon=>{weapon.system.durability.value=1;},/Test gun was changed by another write before this hit's damage was written/],
+  ["damaged to another value while its issue saves","issue",weapon=>{weapon.system.durability.value=2;},/Test gun durability is 2, neither its value before this hit \(3\) nor after it \(1\); nothing more was applied/],
+  ["remounted while its issue saves","issue",weapon=>{weapon.system.mount="front";},/Test gun changed \(remounted or reconfigured\) since this hit struck; nothing more was applied/,MALFORMED("Target car")]
+])test(`a turret weapon ${label} is kept, and the retry does not take the change as this hit's`,async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  let armed=true;const fire=()=>{if(armed){armed=false;change(weapon);}};
+  if(when==="armor"){const original=b.update.bind(b);b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)fire();return result;};}
+  else{const set=game.settings.set;game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(ISSUED(value))fire();return result;};}
+  await assert.rejects(command("next"),error);const kept=structuredClone(weapon.system);
+  assert.ok(!ISSUED(saved),"no issue mark stands for a write never sent");
+  await assert.rejects(command("next"),retry);
+  assert.deepEqual(weapon.system,kept);assert.equal(saved.pending.length,1);
 });

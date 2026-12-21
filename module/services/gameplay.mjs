@@ -859,9 +859,6 @@ async function damageTireIndex(actor, index, hit, state, key) {
 // A keyed hit's follow-up step runs once (runHitStep); after a throw it is
 // unapplied only if the `watched` documents are unchanged.
 const stepState=documents=>JSON.stringify(documents.map(document=>[document?.system,[...(document?.items??[])].map(item=>item.system)]));
-// A step left the watched documents unchanged has no observable effect, so
-// running it again is safe (a write it reached either did not save or set
-// the values already there).
 async function hitStep(state,actor,key,step,label,run,watched=[]) {
   if(!key)return await run();
   const before=stepState(watched);
@@ -973,11 +970,9 @@ const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Objec
 const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:field==="impactDamage"?item.system.impactDamage??0:item.system.durability.value]));
 const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:actor.system.armor[side].metal});
 const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapon damage"]:["a component","components","component damage"];
-// The writes completing each recorded item's missing fields. An item no
-// longer installed, or one whose value conflicts, stops the hit before any write.
-// Before this hit's item write was issued, every field must still be at its
-// value before the hit: one already at the recorded result was set by another
-// write, so the GM reconciles it rather than this hit's damage being lost.
+// The writes completing each recorded item's missing fields; a removed or
+// conflicting item stops the hit. Before the write is issued, a field already
+// at the recorded result was set by another write, and the GM reconciles it.
 function markedItemWrites(actor,records,turret,issued) {
   const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
   // An outstanding write goes only to the item as it was struck: still a
@@ -1070,9 +1065,8 @@ async function resumeArmorHit(actor,hit,state,key) {
   if(!pendingInjuries.every(entry=>actor.system.crew.some(member=>member.actorId===entry.id)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
   const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),{...far,written:recorded.written},`${actor.name}: ${far.side} armor`):[];
-  // Check every recorded item before any write, so a conflict writes nothing,
-  // and again after the armor write, since its hooks may change or remove an
-  // item. A written record's damage is complete and never checked again.
+  // Items are checked before any write and again after the armor write; a
+  // written record is complete and never checked again.
   const items=recorded.written?[]:recorded.items,issued=Boolean(recorded.legacy)||steps.has("items");
   markedItemWrites(actor,items,turret,issued);
   const effects=actor.system.turnState.fireEffects??[],fireMissing=!recorded.written&&Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
