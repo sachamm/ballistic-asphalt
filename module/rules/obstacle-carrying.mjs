@@ -92,7 +92,10 @@ export function shapesCenteredAt(shapes,center,factor=1) {
   const [shape]=shapes;
   if(!["rectangle","polygon"].includes(shape?.type))throw new RangeError(`Region shape type "${shape?.type}" cannot be carried.`);
   if(shape.type==="polygon"&&(!Array.isArray(shape.points)||shape.points.length<6||shape.points.length%2))throw new RangeError("Obstacle polygons need at least three points.");
-  const outline=shapeOutline(shape).map(point=>({x:finite(point.x,"Shape x")*factor,y:finite(point.y,"Shape y")*factor}));
+  // Offsets from the first corner are scaled, so the result doesn't depend
+  // on where the shape sat on its original scene.
+  const corners=shapeOutline(shape),origin={x:finite(corners[0].x,"Shape x"),y:finite(corners[0].y,"Shape y")};
+  const outline=corners.map(point=>({x:(finite(point.x,"Shape x")-origin.x)*factor,y:(finite(point.y,"Shape y")-origin.y)*factor}));
   const anchor=interiorPoint(outline),dx=center.x-anchor.x,dy=center.y-anchor.y;
   // The rounded result is checked too: scaling down can collapse a thin
   // shape, which would no longer be the obstacle that was picked up.
@@ -261,6 +264,15 @@ export function simplePolygon(points) {
   return true;
 }
 
+// Why an obstacle Region couldn't be put down with its interior point at
+// `center` (pixels, scaled by `factor`), or null. The pick-up runs this at
+// the carrier's own centre and scene scale before anything changes, so an
+// admitted obstacle can always be put down where it was picked up.
+export function putDownRefusal(source,center,factor=1) {
+  try{shapesCenteredAt(obstacleRegionData(source).shapes,center,factor);return null;}
+  catch(error){if(error instanceof RangeError)return error.message;throw error;}
+}
+
 // The placed shape's outline in tabletop inches, for the reach check.
 export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({x:point.x/scale,y:point.y/scale}));
 
@@ -291,6 +303,7 @@ export function obstacleRegionData(source) {
   if(Number.isInteger(source.visibility)&&source.visibility>=0&&source.visibility<=2)data.visibility=source.visibility;
   if(["coverage","shapes"].includes(source.highlightMode))data.highlightMode=source.highlightMode;
   for(const key of ["displayMeasurements","locked"])if(typeof source[key]==="boolean")data[key]=source[key];
+  if(source.elevation?.topInclusive!==undefined&&source.elevation.topInclusive!==null&&typeof source.elevation.topInclusive!=="boolean")throw new RangeError("Region elevation topInclusive must be true or false.");
   if(source.elevation&&typeof source.elevation==="object")data.elevation={bottom:bound(source.elevation.bottom),top:bound(source.elevation.top),topInclusive:source.elevation.topInclusive===true};
   if(Array.isArray(source.levels))data.levels=source.levels.filter(level=>typeof level==="string").slice(0,64);
   if(plainSettings(source.restriction))data.restriction={...source.restriction};
