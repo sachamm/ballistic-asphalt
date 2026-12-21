@@ -107,8 +107,12 @@ async function clearIfUnchanged(document,clears,{set={},saved=(current,result)=>
 // pending action that still shows is cleared at the next phase, and only then
 // can Put down as GM clear a record that still names the copy. A character
 // holding another stored obstacle has its record repaired instead.
-// The repair is advised only while orphanHolds("repair") allows it.
-const repairAdvice=(actor,held)=>{const why=orphanHolds(held,"repair",actor,null);return why?`the GM must check it, as no repair is offered because ${why}`:`repair the record with adoptCarriedObstacle for ${held.id}`;};
+// Giving an orphaned copy to a character and repairing a record arrive with
+// the stacked adoption PR (#174); until then this advice, the one place that
+// would offer them, says so and names the fix by hand.
+const ADOPT_LATER="giving it to a character is not yet available, so the GM must edit its stored record to name a carrier";
+// Naming a copy whose source Region is back or that was placed would duplicate it.
+const repairAdvice=(actor,held)=>{const why=sourceBack(held,correctionScene(actor)??{})?"its source Region is back":placedRegions(held.id,scenesOf(correctionScene(actor))).length?"a placed copy of it exists":null;return why?`the GM must check it, as ${why}`:`repairing the record is not yet available, so the GM must edit the character's record to name ${held.id}`;};
 function leftOnCharacter(actor,recordId,pendingOf) {
   const record=Boolean(recordId)&&actor.system.carriedObstacle?.id===recordId,operation=Boolean(pendingOf?.(actor.system.personalOperation)),held=carriedEntry(actor,{gm:true});
   if(record&&held&&held.id!==recordId)return `the character's record still names it while the character holds ${held.name||"another obstacle"} (${held.id}); ${repairAdvice(actor,held)}${operation?", and its pending action is cleared at the next phase":""}`;
@@ -152,8 +156,7 @@ async function writeStoreKeys(changes,label,guard) {
 // placed Region since `prior` (twinned), which would duplicate it, nor then an
 // operation of the same write. A key a hook
 // deleted from the failed request counts as submitted. An entry whose carrier
-// now holds another obstacle goes back without a carrier, reported for
-// adoptCarriedObstacle.
+// now holds another obstacle goes back without a carrier (ADOPT_LATER).
 async function rollBack(what,changes,before,error=null,prior=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
   // Only a missing entry can duplicate one; reverting a stored one can't.
@@ -163,7 +166,7 @@ async function rollBack(what,changes,before,error=null,prior=null) {
   const orphan=key=>Boolean(before[key]?.carrier)&&!carrierGone(before[key])&&holdsOther(before[key].carrier,key),orphans=keys.filter(orphan);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,orphans.includes(key)?{...before[key],carrier:""}:before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(key=>own(key)&&orphan(key)===orphans.includes(key))?null:conflict));
   if(Object.keys(changes).some(key=>!keys.includes(key)&&!holds(key,before[key])))throw new TransferStopped(what,conflict);
-  if(orphans.length)throw new TransferStopped(what,`its carrier now holds another obstacle, so ${orphans.map(key=>`${before[key].name} (${key})`).join(", ")} went back without a carrier; the GM can give it to a character with adoptCarriedObstacle`,true);
+  if(orphans.length)throw new TransferStopped(what,`its carrier now holds another obstacle, so ${orphans.map(key=>`${before[key].name} (${key})`).join(", ")} went back without a carrier; ${ADOPT_LATER}`,true);
 }
 const writeStoreKey=(key,value,label,guard)=>writeStoreKeys({[key]:value},label,guard);
 // The authorised pending obstacle operation for this character, or null.
@@ -289,22 +292,14 @@ function placementRefusal(token,region,tokenPose) {
 // - "cancel": an interrupted pick-up (its source Region still exists) by this
 //   character, mirrored on it, or orphaned on its scene; an entry with a
 //   saved destination has gone past its pick-up and is never offered;
-// - "adopt": an orphaned carried obstacle (its carrier no longer exists and
-//   no put-down of it is pending), which this character may take over when it
-//   carries nothing.
 export function obstacleCorrections(actor,scene) {
   const mirrored=actor.system.carriedObstacle?.id,list=[];
   for(const entry of Object.values(carriedStore())) {
     const offer=mode=>list.push({entryId:entry.id,name:entry.name,mode});
     // A cancellation is offered for this character's own or mirrored copy,
-    // or an orphan on its scene. A changed placement must be removed before
-    // an orphan can be given to a character.
+    // or an orphan on its scene.
     if(!orphanHolds(entry,"cancel",actor,scene)&&(entry.carrier===actor.uuid||entry.id===mirrored||entry.from?.scene===scene?.id))offer("cancel");
     else if(!orphanHolds(entry,"reconcile",actor,scene))offer("reconcile");
-    else if(!orphanHolds(entry,"adopt",actor,scene))offer("adopt");
-    // This character's own copy that its record doesn't name (a failed
-    // adoption): giving it again only restores the record.
-    else if(mirrored!==entry.id&&!orphanHolds(entry,"repair",actor,scene))offer("adopt");
   }
   return list;
 }
@@ -313,24 +308,13 @@ export function obstacleCorrections(actor,scene) {
 // and after each of its writes, and the sheet offers only what it allows.
 // - cancel: the source Region is still there and no put-down has begun; the
 //   carrier is this character or gone;
-// - reconcile: an orphan (source and carrier gone) placed once, as stored;
-// - adopt: an orphan with no placed copy, for a character that may carry it;
-// - repair: this character's own copy, its source gone and no placed copy.
-// adopt and repair also need the recipient to carry no other obstacle, as the
-// GM resolves it (its own copies, or an orphan its record still names), so
-// only a retry of this same copy passes.
+// - reconcile: an orphan (source and carrier gone) placed once, as stored.
 function orphanHolds(entry,kind,actor,scene) {
   const source=sceneById(entry.from?.scene)?.regions?.get(entry.from?.region),placed=entryPlacements(entry,scenesOf(scene));
   if(kind==="cancel")return !source?"the obstacle Region is no longer on its scene":entry.placing||placed.length?"a put-down of it has begun":entry.carrier!==actor.uuid&&!carrierGone(entry)?"its carrier exists again":null;
   if(source)return "its source Region is back";
-  const held=carriedEntry(actor,{gm:true}),other=Object.values(carriedStore()).some(copy=>copy?.carrier===actor.uuid&&copy.id!==entry.id)||Boolean(held)&&held.id!==entry.id;
-  if(kind==="repair")return entry.carrier!==actor.uuid?"it no longer belongs to this character":placed.length?"a placed copy of it exists":other?"another obstacle was given to this character meanwhile":null;
   if(!carrierGone(entry))return "its carrier exists again";
-  if(kind==="reconcile")return placed.length===1&&placementMatches(placed[0],entry)?null:"the placed Region changed or was removed";
-  if(placed.length)return "a placed copy of it exists";
-  if(other)return "another obstacle was given to this character meanwhile";
-  // A carrier is on foot and can't sprint or crawl, so neither can a recipient.
-  return actor.system.onFoot===false?"the character is not on foot":["sprint","crawl"].includes(actor.system.pedestrian?.pace)?"the character is sprinting or crawling":null;
+  return placed.length===1&&placementMatches(placed[0],entry)?null:"the placed Region changed or was removed";
 }
 const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean);
 // The one pattern of every GM correction's store write:
@@ -449,59 +433,6 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
     // operation of the same attempt, is cleared too, as each is at the write.
     return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.${await clearCorrected(actor,guard,entry,copyOf(former),"correction")}`;
   },true);
-}
-
-// GM correction: this character takes over the orphaned carried obstacle
-// stored as `payload.entryId`.
-async function adoptCarriedObstacle(actor,payload,user) {
-  if(!user.isGM)throw new Error("Only the GM can give a character an orphaned obstacle.");
-  const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
-  const entry=target&&carriedStore()[target.entryId];
-  if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
-  return settled(actor,()=>entry,"adoption",scene,()=>adopt(actor,entry,scene));
-}
-async function adopt(actor,entry,scene) {
-  // A destination left by an earlier put-down is dropped: no placed copy of
-  // it exists (orphanHolds), and a stale one would block the record repair.
-  const {placing,...unplaced}=entry,record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{}),adopted={...unplaced,carrier:actor.uuid};
-  // Already this character's: only its record is written, while the stored
-  // copy, the record and orphanHolds("repair") all hold, rechecked once written.
-  if(entry.carrier===actor.uuid) {
-    const copy=JSON.stringify(entry),held=()=>JSON.stringify(carriedStore()[entry.id]??null)===copy?orphanHolds(entry,"repair",actor,scene):"the GM's record of this obstacle changed";
-    const unchanged=guardOf("record repair",()=>held()??(JSON.stringify(actor.system.carriedObstacle??{})===JSON.stringify(previous)?null:"the character's record changed"));
-    await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},document=>document.system.carriedObstacle?.id===entry.id,"The carried obstacle",unchanged);
-    const late=checked(held);
-    if(!late)return `${actor.name}: the record of carrying ${entry.name} was restored.`;
-    // The copy changed while the record was written: settled() reconciles the
-    // record with the stored copy as it ends up.
-    throw new Error(`The record repair stopped: ${late.message}`);
-  }
-  // orphanHolds("adopt"), and the recipient's record still as it was (or,
-  // once this adoption wrote it, naming this copy): checked before each
-  // write and after the last.
-  let written=false;
-  const free=()=>JSON.stringify(actor.system.carriedObstacle??{})!==JSON.stringify(previous)&&!(written&&actor.system.carriedObstacle?.id===entry.id)?"another obstacle was given to this character meanwhile":orphanHolds(entry,"adopt",actor,scene);
-  // Every key it writes is snapshotted here, before the first await: the
-  // stored copy and the departed carrier's pending operation on it.
-  const former=formerOperation(entry,actor),changes={[entry.id]:adopted,...ended(former)},before={[entry.id]:entry,...former},snapshot=rawStore();
-  const copied=copyOf(former);
-  const guard=await correctionWrite("adoption",changes,free);
-  let failure;
-  try{
-    written=true;
-    // A copy of the ended operation is cleared only if the mirror still is one at the write.
-    await clearIfUnchanged(actor,{"system.personalOperation":copied},{set:{"system.carriedObstacle":replace(record)},saved:(document,result)=>carriedSaved(record)(document)&&!result.unsaved.length,label:"The carried obstacle",guard});
-    const reason=checked(guard.expect);
-    if(!reason)return `${actor.name}: now carries ${entry.name}.`;
-    failure=new Error(`The adoption stopped: ${reason.message}`);
-  }catch(error){failure=error;}
-  // Its store keys are put back, each only while it still holds (rollBack),
-  // so the recipient never keeps it beside an obstacle given meanwhile.
-  // Restoring the character's record and a cleared mirror, with advice from
-  // what persisted, arrives in the stacked adoption-recovery PR.
-  let undone="the GM's records were put back";
-  try{await rollBack("adoption",changes,before,null,snapshot);}catch(rollback){undone=`the GM's records could not all be put back (${rollback.message.replace(/\.$/,"")})`;}
-  throw new Error(`${failure.message.replace(/\.$/,"")}; ${undone}, and restoring the character's record is not yet available, so the GM must check it.`);
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
@@ -783,7 +714,7 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null},own) {
 }
 
 // The single ownership post-condition of every consuming command (pick-up,
-// put-down, cancel, reconcile, adoption): settled() runs it once the command
+// put-down, cancel, reconcile): settled() runs it once the command
 // ends, whether it succeeded or failed. `entry()` is the command's stored
 // copy (null before it is known), `before` the store when the command began.
 // From the final store alone:
@@ -830,7 +761,7 @@ async function settleOwnership(actor,before,entry,what,scene,consumed) {
         return {refuse:true,note:` This character holds another obstacle, ${why}${gone()?"; the GM must recreate it if it should still exist":rawStore()[id]?.carrier===actor.uuid?`; ${id} and ${others[0].id} are both stored for this character, so the GM must edit the stored record to remove one carrier`:`, so the GM must check which character carries ${name}`}.`};
       }
     }
-    return {refuse:true,note:` This character now holds another obstacle, so ${name} was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle.${record.id===id?` The character's record still names it; ${repairAdvice(actor,others[0])}.`:""}`};
+    return {refuse:true,note:` This character now holds another obstacle, so ${name} was stored without a carrier; ${ADOPT_LATER}.${record.id===id?` The character's record still names it; ${repairAdvice(actor,others[0])}.`:""}`};
   }
   if(record.id!==id||now?.carrier===actor.uuid)return {};
   const lost=now?(now.carrier!==before[id]?.carrier?`The GM's record of ${name} was given to ${now.carrier?"another character":"no character"} meanwhile`:null)
@@ -869,15 +800,15 @@ async function clearCarrier(actor,guard,recordId,seen) {
 export async function obstacleAction(actor,action,payload,state,user,{tokenFor,tokenPose,assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to handle an obstacle.");
   if(action==="cancelObstaclePickUp")return cancelInterruptedPickUp(actor,payload,user);
-  if(action==="adoptCarriedObstacle")return adoptCarriedObstacle(actor,payload,user);
+  if(action==="adoptCarriedObstacle")throw new Error(`Giving an orphaned obstacle to a character is not yet available; the GM must edit its stored record to name a carrier.`);
   if(action==="reconcileObstaclePutDown")return reconcileOrphanedPutDown(actor,payload,user);
   if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   if(kind==="putDown"&&payload.release===true)throw new Error(`${NO_RELEASE[0].toUpperCase()}${NO_RELEASE.slice(1)}.`);
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // Setting down a departed carrier's copy through a recreated one follows
-  // with the GM release; adopting it first makes it this character's own.
-  if(kind==="putDown"&&orphaned(actor,entry))throw new Error(`This character's obstacle is stored for a carrier that no longer exists; ${{cancel:"the GM can cancel its interrupted pick-up with cancelObstaclePickUp",reconcile:"the GM can finish the orphaned put-down with reconcileObstaclePutDown",adopt:"the GM can give it to this character first with adoptCarriedObstacle"}[obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.entryId===entry.id)?.mode]??"no correction is offered for it now, so the GM must check it; a placed Region that no longer matches must be removed first"}, and a put-down through a recreated carrier is not yet available.`);
+  // with the GM release.
+  if(kind==="putDown"&&orphaned(actor,entry))throw new Error(`This character's obstacle is stored for a carrier that no longer exists; ${{cancel:"the GM can cancel its interrupted pick-up with cancelObstaclePickUp",reconcile:"the GM can finish the orphaned put-down with reconcileObstaclePutDown"}[obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.entryId===entry.id)?.mode]??(placedRegions(entry.id,scenesOf(correctionScene(actor))).length?"no correction is offered for it now, so the GM must check it; a placed Region that no longer matches must be removed first":ADOPT_LATER)}, and a put-down through a recreated carrier is not yet available.`);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
   // The GM can also take over an orphaned reservation found by its source
@@ -908,7 +839,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(kind==="putDown"&&!entry) {
     // A departed carrier's stored copy is resolved only by a GM correction.
     const backing=carriedStore()[actor.system.carriedObstacle?.id];
-    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it with a GM correction (cancelObstaclePickUp, reconcileObstaclePutDown or adoptCarriedObstacle).");
+    if(!user.isGM&&backing&&carrierGone(backing))throw new Error("This character's obstacle record belongs to a stored copy whose carrier no longer exists; the GM must finish or correct it with a GM correction (cancelObstaclePickUp or reconcileObstaclePutDown).");
     // Cleared only while this character has no stored copy and mirrors this id.
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
