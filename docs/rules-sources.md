@@ -1794,11 +1794,10 @@ are made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a ke
 encounter id and the count of hits resolved so far, which is saved with the
 queue shift.
 
-Light and tire hits: the damage write carries a progress marker
+Light hits: the damage write carries a progress marker
 (`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
 the component and records every field the write sets, before the hit and after
-it: the light's DP; the tire's DP and loss flags, HC and any handling change
-(with its tire-loss events); or the wheelguard's armor and DP. One rule
+it: the light's DP. One rule
 compares saved values with the marker, after the write and again on retry. A
 value equal to the after value is applied. A value still equal to the before
 value is missing, and the retry writes the marker's recorded value for it, even
@@ -1809,25 +1808,35 @@ it. Once the GM sets the before or the after value, the hit can go on. A null
 or malformed marker, a marker naming another component, or one
 whose after values would raise a value or clear a loss flag, stops the hit before
 any effect.
-Limitations, until their follow-up changes move them to the records below:
-these markers are owner-editable flags; later steps that had partly run, such
-as a tire-loss hazard check before the one that failed, run again on retry; and
-if a hook drops the marker from a write that changes the value, the hit goes on
-without retry protection.
+Limitations, until a follow-up change moves lights to the records below:
+these markers are owner-editable flags, and if a hook drops the marker from a
+write that changes the value, the hit goes on without retry protection.
 
-Turret and armor hits: before the damage write, the hit saves a progress record in the
+Tire, wheelguard, turret and armor hits: before the damage write, the hit saves a progress record in the
 GM-controlled encounter state (`hitProgress`, never owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It records
-every field the write sets, before and after (armor, fire effect, and each
-struck weapon's DP and rockets), and each crew injury with its interception
+every field the write sets, before and after (armor, fire effect, each
+struck weapon's DP and rockets; the tire's DP and loss flags, HC and any
+handling change, with its tire-loss events; the wheelguard's armor and DP),
+and each crew injury with its interception
 dice. A total other than the queued hit's, absorbed and penetrated damage
 that do not add up to it, an injury larger than what penetrated, or a face
 other than the hit's (or, for the far face, its opposite), is malformed. The fire effect carries the
 hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review. The vehicle is read before any roll (such
+expiry stops the hit for GM review. A keyed tire hit first saves the struck tire's identity: its corner, its
+place among that corner's tires, and their labels, maximums and DP (but its
+own). Every attempt, and each read-back, finds the tire by it, never by index:
+a reorder is followed, and any other change at the corner stops the hit for GM
+review. A tire or wheelguard record without that identity is malformed. A
+tire plan is withdrawn if any tire changes while it saves, and a wheelguard
+plan if the guard moves or its armor or armor type changes. The wheelguard
+interception is found by the hit, so a guard removed after its confirmed
+interception still reduces the tire damage without a new roll. A confirmed tire
+hit settles even if the tire was removed since. An unkeyed tire write is read
+back too. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
@@ -1850,8 +1859,8 @@ hit. A completed record or step is checked for shape only, so a remounted or
 removed item does not block it. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
-Follow-up steps (hazards, injuries) are marked started, then done; a retry runs
-only steps not done. A hazard or crash is done only when its write reads back
+Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked started, then done; a retry runs
+only steps not done. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. A hit's crew injuries (or a queued
@@ -1866,12 +1875,12 @@ ending reports them, and they carry into the next encounter.
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
 the earlier version could have left interrupted (taken only once the
-hit count is well formed). That version kept turret
-progress in owner-editable flags, which are no longer read for turret or armor
+hit count is well formed). That version kept tire and turret
+progress in owner-editable flags, which are no longer read for tire, turret or armor
 hits, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
-is a separate follow-up change.) A light or tire head keeps its flag marker
+is a separate follow-up change.) A light head keeps its flag marker
 and is not held. Any error that stops a queued hit leaves one note for it,
 replaced on each stop. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied

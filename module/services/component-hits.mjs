@@ -171,6 +171,17 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
     throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
   }
 }
+// A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
+// among that corner's tires (same), and their labels, maximums and DP (but its own).
+export const tireSpec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
+export function tireTarget(actor,index,key) {
+  const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
+  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),same};
+}
+// A hit's target identity (gameplay.mjs struckTire), saved before any plan.
+export const recordHitTarget=(state,actor,key,{same:_,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
+// The parts with a record for this hit whose name starts with prefix.
+export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Records that the damage write was confirmed.
 export async function markWritten(state,actor,key,part) {
   const id=recordId(actor,key,part),entry=records(state,actor)[id];
@@ -196,9 +207,9 @@ function legacyHit(state,key) {
 // owner-editable flags, which turret and armor hits no longer read, so without a record here the
 // hit may be partly applied. It waits on a stored GM note; once the GM has
 // undone any part already applied and acknowledged it, the hit applies in full
-// (or the GM discards it). Light and tire hits still use their flag markers.
+// (or the GM discards it). Light hits still use their flag markers.
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  if(hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open)return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
