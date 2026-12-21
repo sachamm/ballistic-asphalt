@@ -390,7 +390,7 @@ function recordSheet(Base) {
       const help=this.element?.querySelector("[data-service-unavailable]"),button=this.element?.querySelector('[data-action="service"]');
       if(!help||!button)return;
       const document=this.document,selection=Object.fromEntries(Object.entries(SERVICE_INPUTS).map(([key,input])=>[key,this._input(input)]));
-      const text=serviceAvailabilityText({vehicle:document,user:game.user,active:encounter().active,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items)});
+      const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items)});
       if(help.textContent!==text)help.textContent=text;
       help.hidden=!text;
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
@@ -873,8 +873,8 @@ function recordSheet(Base) {
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindReloadInputs(listenerOptions);
-      this._bindServiceAvailability(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
+      this._bindServiceAvailability(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {

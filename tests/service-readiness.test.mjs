@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {execute,encounter,designFor} from "../module/services/gameplay.mjs";
+import {execute,encounter,phaseKey,designFor} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {repairPartsCost} from "../module/rules/maintenance.mjs";
 import {serviceBlocker} from "../module/rules/service-readiness.mjs";
@@ -21,7 +21,7 @@ const explain=(f,payload,user=gm)=>serviceBlocker({
   destination:payload.destinationUuid?game.actors.find(actor=>actor.uuid===payload.destinationUuid):undefined,
   vehicleUuid:f.car.uuid,designFor:items=>designFor(f.car,items)
 });
-const service=(f,payload,user=gm)=>()=>execute({action:"service",actorUuid:f.car.uuid,payload},user);
+const service=(f,payload,user=gm)=>()=>execute({action:"service",actorUuid:f.car.uuid,payload:{phase:phaseKey(encounter()),...payload}},user);
 // The explanation's reason must be the service's own refusal for the same
 // selection, and the refused attempt must record no time, cost or log entry.
 async function sameRefusal(f,payload,{user=gm,remedy=/^$/}={}) {
@@ -63,6 +63,15 @@ const cases=[
   ["a stale stored part",async()=>({operation:"installPart",target:"stock:gone"})],
   ["a destroyed stored part",async f=>{const part=structuredClone(f.weapon.toObject?.()??{name:f.weapon.name,type:f.weapon.type,system:f.weapon.system});part.system.durability.value=0;part.inventoryId="spare";f.car.system.service.salvaged.push(part);return {operation:"installPart",target:"stock:spare"};}],
   ["a transfer without a destination",async()=>({operation:"transferStock",target:"stock:spare"})],
+  ["a transfer to the same vehicle",async f=>({operation:"transferStock",target:"stock:spare",destinationUuid:f.car.uuid})],
+  ["a transfer of a stale stored part",async f=>{const other=vehicle("Other",driver("Other driver"));game.actors.push(other);return {operation:"transferStock",target:"stock:gone",destinationUuid:other.uuid};}],
+  ["a transfer of a non-stock target",async f=>{const other=vehicle("Other",driver("Other driver"));game.actors.push(other);return {operation:"transferStock",destinationUuid:other.uuid};}],
+  ["a disposable launcher that still holds its round",async f=>{await command("preset",f.car,{preset:"rocket"});return {operation:"replaceDisposable",target:f.car.items.at(-1).id};}],
+  ["a pending launcher installation blocks other work",async f=>{f.car.system.service.replacements=[{itemId:f.weapon.id}];f.weapon.system.durability.value=2;return {};}],
+  ["a destroyed weapon cannot be reloaded",async f=>{f.weapon.system.durability.value=0;f.weapon.system.ammunition.value=1;return {operation:"reload"};}],
+  ["a missing selected magazine",async f=>{f.weapon.system.ammunition.value=1;f.weapon.system.selectedMagazine="gone";return {operation:"reload"};}],
+  ["a wheelguard layer target without a layer",async f=>({target:`guard:${f.weapon.id}`})],
+  ["a wheelguard layer target that is not a wheelguard",async f=>({target:`guard:${f.weapon.id}:plastic`})],
 ];
 for(const [label,prepare,options] of cases)test(`Attempt service explains the service refusal: ${label}`,async()=>{
   const f=await fixture();
@@ -103,6 +112,21 @@ test("a job beyond the mechanic names the lowest Mechanic level the table allows
   await sameRefusal(f,payload(f,{operation:"juryRig"}),{remedy:/Mechanic \+1 or better/});
 });
 
+test("a disposable launcher replacement shortfall names the exact amount",async()=>{
+  const f=await fixture({funds:0});await command("preset",f.car,{preset:"rocket"});const launcher=f.car.items.at(-1);launcher.system.ammunition.value=0;
+  const explained=await sameRefusal(f,payload(f,{operation:"replaceDisposable",target:launcher.id}),{remedy:/^Add \$/});
+  assert.equal(explained.remedy,`Add $${launcher.system.cost} to this vehicle's service funds.`);
+  f.car.system.service.funds=launcher.system.cost;
+  assert.equal(explain(f,payload(f,{operation:"replaceDisposable",target:launcher.id})),null);
+});
+
+test("a wound never changes whether the table allows the job",async()=>{
+  const f=await fixture({level:-1});f.weapon.system.durability.value=2;f.mechanic.system.health.value=2;
+  await sameRefusal(f,payload(f),{remedy:/^Choose a mechanic with Mechanic \+0 or better\.$/});
+  f.mechanic.system.mechanic=0;
+  assert.equal(explain(f,payload(f)),null);
+});
+
 test("a working portable shop clears the tools refusal",async()=>{
   const f=await fixture();f.weapon.system.durability.value=2;
   await sameRefusal(f,payload(f,{tools:"portable"}),{remedy:/portable shop case/});
@@ -110,17 +134,49 @@ test("a working portable shop clears the tools refusal",async()=>{
   assert.equal(explain(f,payload(f,{tools:"portable"})),null);
 });
 
-test("the sheet adapter prefixes the explanation and stays quiet when legal or unreadable",async()=>{
+test("the sheet adapter prefixes the explanation and explains selected-record admission",async()=>{
   const f=await fixture();
   const selection={mechanic:f.mechanic.id,target:f.weapon.id,operation:"repair",destination:"",tire:"1",tools:"basic"};
-  const view=extra=>serviceAvailabilityText({vehicle:f.car,user:gm,active:false,selection:{...selection,...extra},actors:game.actors,resolveUuid:()=>null,designFor:items=>designFor(f.car,items)});
+  const view=(extra,user=gm)=>serviceAvailabilityText({vehicle:f.car,user,active:false,encounterRules:encounter().rules,selection:{...selection,...extra},actors:game.actors,resolveUuid:uuid=>game.actors.find(actor=>actor.uuid===uuid)??null,designFor:items=>designFor(f.car,items)});
+  const send=extra=>service(f,{operation:extra.operation??"repair",target:extra.target??f.weapon.id,person:extra.mechanic??f.mechanic.id,tools:extra.tools??"basic",tire:Number(extra.tire??1)-1,destinationUuid:extra.destination??""})();
   assert.equal(view(),"Attempt service unavailable for this selection: This component is undamaged.");
   assert.equal(view({tools:"portable"}),"Attempt service unavailable for this selection: This vehicle carries no working portable shop case. Choose other tools, or carry a working portable shop case on this vehicle.");
+  assert.equal(view({},owner),"Attempt service unavailable for this selection: The GM resolves campaign service attempts.");
+  const permission=f.car.testUserPermission;f.car.testUserPermission=()=>false;
+  const unowned=view();
+  assert.equal(unowned,"Attempt service unavailable for this selection: You must own this vehicle.");
+  await assert.rejects(send({}),error=>{assert.equal(unowned,`Attempt service unavailable for this selection: ${error.message}`);return true;});
+  f.car.testUserPermission=permission;
+  // The one-based destination tire entered on the sheet is converted as the sheet sends it.
+  f.car.system.tires[0].missing=true;
+  const part={inventoryId:"tire",name:"Spare tire",type:"component",tireSpec:{},system:{kind:"tire",durability:{value:9,max:9}}};
+  f.car.system.service.salvaged.push(part);
+  const tire={operation:"installPart",target:"stock:tire",tire:"1"};
+  const text=view(tire);
+  assert.equal(text,"Attempt service unavailable for this selection: The salvaged tire must match the vehicle's tire specification.");
+  await assert.rejects(send(tire),error=>{assert.equal(text,`Attempt service unavailable for this selection: ${error.message}`);return true;});
+  assert.equal(view({...tire,tire:"2"}),"Attempt service unavailable for this selection: Destination tire must be an integer from 0 to 0.");
   f.weapon.system.durability.value=2;
   assert.equal(view(),"");
-  // Unsupported records are refused at admission; that is not explained here.
-  f.mechanic.system.rules={...f.mechanic.system.rules,profileVersion:99};
-  assert.equal(view({mechanic:f.mechanic.id,tools:"portable"}),"");
+  // The dispatcher admits the selected destination and mechanic for every
+  // operation; that refusal is the same message the command gives.
+  const other=vehicle("Other",driver("Other driver"));game.actors.push(other);other.system.rules={...other.system.rules,profileVersion:99};
+  const destinationText=view({destination:other.uuid});
+  assert.match(destinationText,/Unsupported rules profile/);
+  await assert.rejects(send({destination:other.uuid}),error=>{assert.equal(destinationText,`Attempt service unavailable for this selection: ${error.message}`);return true;});
+  // A mechanic outside this vehicle's crew is admitted as the selected person.
+  const outside=driver("Outside mechanic");game.actors.push(outside);outside.system.rules={profileVersion:99};
+  const mechanicText=view({mechanic:outside.id,tools:"portable"});
+  assert.match(mechanicText,/Unsupported rules profile/);
+  await assert.rejects(send({mechanic:outside.id,tools:"portable"}),error=>{assert.equal(mechanicText,`Attempt service unavailable for this selection: ${error.message}`);return true;});
+  // An unsupported vehicle or crew record is left to the service.
+  f.mechanic.system.rules={profileVersion:99};
+  assert.equal(view(),"");
+  f.mechanic.system.rules=undefined;
+  assert.equal(view({target:"armor:front"}),"Attempt service unavailable for this selection: This component is undamaged.");
+  f.car.system.rules={...f.car.system.rules,profileVersion:99};
+  assert.equal(view({tools:"portable"}),"");
+  assert.equal(serviceAvailabilityText({vehicle:f.car,user:gm,active:true,encounterRules:encounter().rules,selection,actors:game.actors,resolveUuid:()=>null,designFor:()=>({})}),"");
   assert.deepEqual(Object.keys(SERVICE_INPUTS),["mechanic","target","operation","destination","tire","tools"]);
 });
 

@@ -40,7 +40,9 @@ function portableShop(items,tools) {
 }
 
 // Mirrors maintenanceAttempt's requirement check. When the job is beyond this
-// mechanic, the remedy names the lowest level the same table allows.
+// mechanic, the remedy names the lowest level the same table allows. A wound
+// changes only the roll modifier, never whether the table allows the job, and
+// level -1 can never be the answer because the current level already failed.
 function mechanicCanAttempt(mechanic,difficulty,tools) {
   const skill=characterSkill(mechanic.system,"mechanic"),wounded=mechanic.system.health.value===2;
   try{maintenanceRequirements({skill,difficulty,tools,wounded});}
@@ -60,8 +62,9 @@ function transferChecks({system,target,destination,vehicleUuid,user}) {
   validateRulesContext(part.system.rules);
 }
 
+// inventoryService repeats the tool choice and portable-shop check already
+// made by performService with the same inputs, so they are not repeated here.
 function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,tools,designFor}) {
-  portableShop(items,tools);
   const service=system.service??{funds:0,minutes:0,log:[],salvaged:[]},funds=service.funds??0;
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
@@ -145,7 +148,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     requireFunds(funds,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }
-  portableShop(items,tools);
+  // resolvePortableShop repeats the portable-shop check made earlier.
   mechanicCanAttempt(mechanic,difficulty,tools);
 }
 

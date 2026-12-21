@@ -817,10 +817,12 @@ transfer destination, already say what is wrong and get no added remedy.
 the same order and with the same leaf rules (`serviceDifficulty`,
 `restoreDurability`, `repairPartsCost`, `maintenanceRequirements`,
 `portableShopCases`, `installationProcedure` and the design check). Nothing is
-gated client-side and the services are unchanged. Record admission (rules
-profiles) is left to the service: an unsupported vehicle, mechanic, transfer
-destination or sidecar passenger produces no sentence, and so do unreadable
-records. The portable-shop part search and the 2d6 attempt are not predicted.
+gated client-side and the services are unchanged. The command dispatcher
+admits the selected mechanic and transfer destination for every operation,
+because the sheet always sends both, and then requires an owned vehicle; those
+refusals are explained with the same messages. An unsupported vehicle, crew
+member or sidecar passenger is admitted in a different order, so it produces no
+sentence and is left to the service, as are unreadable records. The portable-shop part search and the 2d6 attempt are not predicted.
 A mechanic changed elsewhere is re-read only when a service control changes or
 the button gains focus. Campaign purchases are not covered.
 
@@ -828,8 +830,9 @@ the button gains focus. Campaign purchases are not covered.
 gameplay fixture for each explained state. It asserts that the refusal message
 equals the explanation's reason and that the refused attempt changes no service
 time, funds or log. It checks the exact shortfall and Mechanic-level remedies,
-that meeting them clears the explanation, the sheet adapter's text and silence
-on unsupported records, and the template and `aria-describedby` wiring. No
+that meeting them clears the explanation, the sheet adapter's text, its
+explained admission and ownership refusals, its silence on unsupported vehicle
+records, and the template and `aria-describedby` wiring. No
 live Foundry render, screen-reader announcement or human/AT check was done.
 
 ## Remaining acceptance boundaries
