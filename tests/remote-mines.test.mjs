@@ -544,9 +544,7 @@ test("overlapping detonations keep separate progress, so an interrupted first hi
   await assert.rejects(run.move(),/Mine damage was interrupted \(socket lost\)/);
   run.b.update=update;run.b.system.speed=0;
   assert.equal(run.b.system.armor.underbody.value,14);
-  // A second dual field beside the first car; a third car crossing it sets it
-  // off, and its blast reaches the first car's tires, writing that car's
-  // progress for a new hit before the first plan resumes.
+  // A third car sets off a second field whose blast reaches the first car.
   const second=roadDrawing({...field,x:run.u.x+55,y:run.u.y});second.flags["ballistic-asphalt"].hazard.checked=[];second.flags["ballistic-asphalt"].hazard.contacts={};
   const r=driver("Third"),c=vehicle("Third car",r);game.actors.push(r,c);const w=token(c,run.u.x+55,run.u.y+100,0);
   saved.participants.push(c.uuid);c.system.speed=10;
@@ -560,7 +558,7 @@ test("overlapping detonations keep separate progress, so an interrupted first hi
 });
 
 test("a partly saved ammunition charge is refunded field by field when the field is withdrawn",async()=>{
-  // The charge saves the ammunition but a hook rejects lastFired, then throws.
+  // Ammunition saved, lastFired rejected, then a throw.
   const run=await layer();
   const update=run.item.update.bind(run.item);let armed=true;
   run.item.update=async(changes,...rest)=>{
@@ -569,7 +567,7 @@ test("a partly saved ammunition charge is refunded field by field when the field
   };
   try{await assert.rejects(run.fire(),/ammunition was not charged \(hook rejected lastFired\); the field was withdrawn and nothing was spent/);}finally{run.item.update=update;}
   nothingLeft(run);
-  // The other way round: lastFired saves, the ammunition does not, and no error is reported.
+  // The reverse, without an error.
   resetGameplay();
   const again=await layer(),write=again.item.update.bind(again.item);let once=true;
   const prior=again.item.system.lastFired;

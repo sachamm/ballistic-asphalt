@@ -504,11 +504,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
   return summaries;
 }
 
-// The vehicles a mine blast reaches (Classic p. 32), contact or remote: each
-// vehicle once, with every tire within one inch of the field and whether a
-// counter of it is over the field, across all of its tokens. Its hits take the
-// pose of the first of its tokens the blast reaches, in scene order with
-// `first` (the crossing token, at `firstPose`) ahead of the rest.
+// The vehicles a mine blast reaches (p. 32): each once, tires across all its
+// tokens, posed by its first token reached (`first`, at `firstPose`, leads).
 function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
   const vehicles=new Map();
   for(const token of [...(first?[first]:[]),...[...scene.tokens].filter(token=>token!==first)]) {
@@ -523,10 +520,8 @@ function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
   return [...vehicles.values()].filter(entry=>entry.pose).map(entry=>({...entry,tires:[...entry.tires].sort((a,b)=>a-b)}));
 }
 
-// A detonated field's counter is removed right after the detonation is
-// recorded, before any damage. The detonation save carries a cleanup entry,
-// dropped once the counter is gone; while it stays, each phase change retries
-// the removal and reports it to the GM. The field is gone off either way.
+// A detonated counter goes before any damage; a failed removal keeps the
+// save's cleanup entry, retried at each phase change and reported to the GM.
 const mineCleanupEntry=(scene,drawing,key)=>({key,scene:scene.id,drawing:drawing.id});
 const cleanupScene=id=>game.scenes?.get?.(id)??(canvas?.scene?.id===id?canvas.scene:null);
 async function removeMineCounter(scene,drawingId) {
@@ -538,8 +533,7 @@ async function settleMineCleanup(state,entry) {
   const scene=cleanupScene(entry.scene),removed=scene?(!scene.drawings?.get?.(entry.drawing)||await removeMineCounter(scene,entry.drawing)):false;
   if(removed) {
     state.mineCleanup=(state.mineCleanup??[]).filter(other=>other.key!==entry.key);
-    // Saved at once, so a settled entry never blocks ending the encounter; if
-    // this save fails, the next save (or ending the encounter) settles it.
+    // Saved at once so it never blocks ending; a failure settles later.
     try{await saveEncounter(state);}catch(error){console.warn("ballistic-asphalt | mine cleanup not saved",error);}
   }
   return removed;
@@ -552,9 +546,8 @@ async function retryMineCleanup(state) {
 
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
-// Resolves the remaining hits of one saved mine damage plan, in order, each
-// with its own progress key; each resolved hit is removed in a confirmed
-// save. `context` adds the triggering move's control callbacks to a hit.
+// Resolves a saved mine damage plan's hits in order, each keyed and removed
+// in a confirmed save; `context` adds the move's control callbacks.
 async function resolveMineDamage(state,planId,context=()=>({})) {
   const summaries=[];
   for(;;) {
@@ -581,12 +574,8 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
-  // A detonating mine (Classic p. 32) rolls everything first, then one
-  // encounter save records the field as gone off together with its damage
-  // plan and pedestrian burst hits. The plan's hits are then resolved at once
-  // through the keyed hit machinery (each write carries a progress marker), so
-  // an interrupted hit resumes at phase end and never applies twice; if the
-  // save fails, nothing is applied and the field stays live.
+  // A detonating mine (p. 32) rolls first; one save records it with its damage
+  // plan and burst hits, then the plan resolves through keyed hits.
   if(detonation) {
     const plan=[],key=mineFieldKey(token.parent,zone.drawing);
     // The crossing token comes first, at its contact pose, so its own hits
@@ -928,12 +917,8 @@ async function damageTireIndex(actor, index, hit, state, key) {
 // key: a pending phase-end hit's progress key (pendingHitKey). Light, tire
 // and turret hits then record their damage once, so a retry after a later
 // failure skips the damage and finishes the hazard steps.
-// A keyed hit's follow-up step runs once (component-hits.mjs runHitStep);
-// an unkeyed hit runs it directly. Returns the step's report, or the note
-// for a step already applied or interrupted.
-// `watched`: the documents the step writes. It is taken as unapplied after a
-// throw only when none of them changed (and, for a control check, it never
-// reached its write).
+// A keyed hit's follow-up step runs once (runHitStep); after a throw it is
+// unapplied only if the `watched` documents are unchanged.
 const stepState=documents=>JSON.stringify(documents.map(document=>[document?.system,[...(document?.items??[])].map(item=>item.system)]));
 async function hitStep(document,key,step,label,run,watched=[],{control=null}={}) {
   if(!key)return await run();
@@ -975,9 +960,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
     }
   }
   if(prepared&&prepared.actor!==actor)throw new Error("Prepared damage target differs.");
-  // Every keyed hit (a pending phase-end hit, or a hit of a saved mine damage
-  // plan) writes a progress marker with its armor damage, so a retry completes
-  // it from the marker and never applies the damage twice.
+  // Every keyed hit writes its progress marker with its armor damage.
   const markerKey=!prepared?key:undefined,resumed=markerKey&&await resumeArmorHit(actor,hit,state,markerKey);
   if(resumed)return resumed;
   const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice}=prepared??await prepareVehicleDamage(actor,hit,state);
@@ -994,8 +977,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
     if (kind === "item")itemRecords.push(itemDamage(actor.items.get(id),change.value));
     if (kind === "crew")crew.push({id,received:result.events.find(event=>event.id===change.id)?.received??0,kit:personalDice.get(id)?.kit??null,vest:personalDice.get(id)?.vest??null});
   }
-  // A keyed hit records its airfoil impact damage with the other item damage,
-  // so a retry never adds it twice (Classic airdam/spoiler rule, equipment.mjs).
+  // A keyed hit records airfoil impact damage with its items, so never twice.
   const aero=markerKey&&!hit.turret?[[side,amount,armor],...(farRecord?[[opposite,result.remaining,farRecord.to]]:[])].flatMap(([face,dealt,left])=>aerodynamicDamage(actor.items.contents,{side:face,amount:dealt,armorLost:left.plastic+left.metal===0,metalArmor:data.armor[face].metalMax>0})):[];
   for(const change of aero) {
     const item=actor.items.get(change._id),record=itemRecords.find(entry=>entry.id===change._id)??(itemRecords.push(itemDamage(item,item.system.durability.value)),itemRecords.at(-1));
@@ -1082,9 +1064,7 @@ async function controlStep(document,key,actor,check) {
   return await hitStep(document,key,"hazard","the damage hazard",()=>check(control),[actor],{control});
 }
 
-// Each injured crew member, with the interception dice rolled for the hit. A
-// keyed hit runs each injury as a step, so a retry resumes the ones not yet
-// applied and hands any interrupted one to the GM.
+// Crew injuries with their recorded interception dice; each a step when keyed.
 async function injureCrew(actor,hit,state,key,crew) {
   const reports=[];
   for(const {id,received,kit,vest} of crew) {
@@ -2531,15 +2511,8 @@ function remoteMineRecord(actor,weapon) {
 }
 const remoteOnly=data=>["mine","improvedMine"].includes(data?.kind)&&data.trigger==="remote";
 
-// Setting off one of this vehicle's remote or dual mine fields is a firing
-// action (p. 32). The mines go off as if run over and triggered: each tire
-// within 1" of the counter's edge takes the tire damage, and the field is
-// removed. Interpretations: the underbody damage, which p. 32 gives to "the
-// vehicle that set the mines off", goes to every vehicle whose counter is over
-// the mine counter; the control works at any range; and pedestrians within the
-// burst radius take the ordinary mine burst. As a firing action, its damage is
-// rolled now and resolved at phase end with weapon fire, through the pending
-// hits, which resume safely after a failed write.
+// Setting off a remote or dual field is a firing action (p. 32); see
+// docs/rules-sources.md for its interpretations.
 async function detonateMines(actor,payload,state,user) {
   if(actor.type!=="vehicle")throw new Error("Set off mines from the vehicle that laid them.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
@@ -2558,10 +2531,8 @@ async function detonateMines(actor,payload,state,user) {
   // deployment the layer recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if((state.detonatedMines??[]).includes(key))throw new Error("These mines have already gone off.");
-  // Roll everything before the firing action is spent, so a failed roll leaves
-  // it available; the hits resolve at phase end. Each vehicle is hit once,
-  // whatever number of its tokens are on the scene, and its hits carry the
-  // heading of the first of its tokens (in scene order) that the blast reaches.
+  // Every die is rolled before the firing action is spent; each vehicle is hit
+  // once, posed by its first token the blast reaches.
   const effect=zoneEffect(zone.data.kind,{roll:1}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
     const travelHeading=travelHeadingOf(pose,other.system.speed);
@@ -2579,10 +2550,8 @@ async function detonateMines(actor,payload,state,user) {
   // As for contact detonation, a vehicle over the mine does not shield the burst.
   const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true});
   summaries.push(...burst.reports);
-  // Spend the firing action (confirmed by read-back), then one encounter save
-  // queues the hits and records the field as gone off, so it can never go off
-  // again even if removing its counter fails. If that save does not land, the
-  // firing action is given back.
+  // The firing action, then one save queuing the hits and recording the field;
+  // if that save does not land, the action is given back.
   const prior=gunner.system.lastFired??null;
   // Judged by read-back: a write saved before it threw still counts.
   let fireError=null;
@@ -2623,12 +2592,8 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   const deployment=`${foundry.utils.randomID()}:${weapon.id}:${phaseKey(state)}`;
   let placed,createError=null;
   try{placed=await token.parent.createEmbeddedDocuments("Drawing",[{x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{deployment,hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}]);}catch(error){createError=error;}
-  // Three steps, each confirmed by read-back, and later failures roll back the
-  // earlier ones: the counter is placed (found by its deployment id, so a
-  // creation that saved and then failed is still found and withdrawn); a
-  // remote or dual field is registered in the encounter (only a registered
-  // field can be set off by remote control, p. 32); then the ammunition and
-  // firing action are charged.
+  // Placed (found by deployment id), registered, then charged: each confirmed by
+  // read-back, and a later failure rolls back the earlier steps.
   const scene=token.parent,onScene=()=>(scene.drawings?.contents??[...(scene.drawings??[])]).find(entry=>entry?.flags?.[ID]?.deployment===deployment)??null;
   const drawing=onScene();
   if(createError||!drawing) {
