@@ -973,6 +973,14 @@ function storedHolds(stored,intended) {
 // intended values are copied first and a separate copy is submitted, so a
 // hook editing the submitted object can't change what is checked. All held
 // means saved; otherwise the error, or a refusal if the save resolved.
+// After a refused save, a recorded original armor profile other than the one
+// intended is marked unrecorded (and read back), so nothing trusts it; the
+// next build, encounter start or purchase records a labelled legacy snapshot.
+async function distrustOriginalArmor(actor,intended) {
+  if(!actor.system.originalArmor?.recorded||storedHolds(actor.system.originalArmor,intended))return "";
+  try{await actor.update({"system.originalArmor.recorded":false});}catch{}
+  return actor.system.originalArmor?.recorded?" The stored original armor profile differs from the one intended and could not be marked unrecorded; check it before buying armor.":" The stored original armor profile differed from the one intended, so it was marked unrecorded.";
+}
 async function confirmedSave(actor,update,label) {
   const intended=structuredClone(update);
   let failure;
@@ -1025,11 +1033,12 @@ async function buildVehicle(actor,state) {
   catch(error) {
     // A first build that didn't save as intended is left uninitialized, so a
     // retry recomputes the original armor profile instead of keeping this one.
-    if(wasInitialized||!actor.system.initialized)throw error;
+    const note=await distrustOriginalArmor(actor,originalArmor);
+    if(wasInitialized||!actor.system.initialized)throw note?new Error(`${error.message}${note}`):error;
     let undone=false;
     try{await actor.update({"system.initialized":false});}catch{}
     undone=actor.system.initialized!==true;
-    throw new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.`);
+    throw new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.${note}`);
   }
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
@@ -1070,7 +1079,11 @@ async function startEncounter(user) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
-    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await confirmedSave(actor,{"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})},"The vehicle's original armor profile was not saved");
+    if(actor.system.initialized&&!actor.system.originalArmor?.recorded) {
+      const legacy=armorPlan(actor.system.design,actor.system.armor,{legacy:true});
+      try{await confirmedSave(actor,{"system.originalArmor":legacy},"The vehicle's original armor profile was not saved");}
+      catch(error){throw new Error(`${error.message}${await distrustOriginalArmor(actor,legacy)}`);}
+    }
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});

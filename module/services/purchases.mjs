@@ -72,8 +72,14 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
     partial:`The purchase of ${part.name} was only partly saved.`,
     check:"service funds, purchased parts inventory and service log"
   },{delta:-quote.total,kind:"purchase",label:part.name,insufficient});
-  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
-  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning} ${result}`;
+  const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
+  // The payment is saved, so an installation problem is reported with the
+  // receipt instead of thrown, and a retry can't pay twice.
+  try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
+  catch(error) {
+    const held=(actor.system.service?.salvaged??[]).some(entry=>entry?.inventoryId===part.inventoryId);
+    return `${head} Installation was not completed: ${error.message.replace(/\.$/,"")}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
+  }
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
@@ -111,7 +117,8 @@ const serviceLog=actor=>foundry.utils.deepClone(actor.system.service?.log??[]);
 // Stock bought before the body or armor material changed cannot be fitted.
 function assertStockFits(design,stock) {
   choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
-  finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
+  const total=finite(stock.totalPoints,"Purchased paid armor points",{min:1,integer:true});
+  finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,max:total,integer:true});
   // The batch is the installation procedure's, never an edited record's.
   if(stock.batchSize!==undefined&&stock.batchSize!==installationProcedure({category:"armor"}).batchSize)throw new Error("Paid armor stock records a different installation batch; resolve it before buying or installing armor.");
   if(!stock.body||design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");

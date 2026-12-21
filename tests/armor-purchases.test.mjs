@@ -254,7 +254,7 @@ test("a failed build retried after an armor change records the armor actually bu
 
 test("paid armor stock needs a matching body and a unique stock id",async()=>{
   const {a,payload}=await builtCar();
-  const entry={stockId:"s1",facing:"front",layer:"plastic",remainingPoints:2,armorType:"plastic",body:a.system.design.body};
+  const entry={stockId:"s1",facing:"front",layer:"plastic",totalPoints:2,remainingPoints:2,armorType:"plastic",body:a.system.design.body};
   a.system.service.armorStock=[{...entry,body:""}];
   await assert.rejects(command("purchaseArmor",a,payload),/does not match the vehicle body/);
   a.system.service.armorStock=[entry,{...entry}];
@@ -301,6 +301,36 @@ test("a partial weapon purchase points the GM at the parts inventory, and stock 
   await assert.rejects(command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"}),error=>/only partly saved/.test(error.message)&&/purchased parts inventory/.test(error.message)&&!/armor stock/.test(error.message));
   resetGameplay();
   const second=await builtCar();
-  second.a.system.service.armorStock=[{stockId:"s1",facing:"front",layer:"plastic",remainingPoints:2,armorType:"plastic",body:second.a.system.design.body,batchSize:10}];
+  second.a.system.service.armorStock=[{stockId:"s1",facing:"front",layer:"plastic",totalPoints:2,remainingPoints:2,armorType:"plastic",body:second.a.system.design.body,batchSize:10}];
   await assert.rejects(command("purchaseArmor",second.a,second.payload),/records a different installation batch/);
+  second.a.system.service.armorStock=[{stockId:"s1",facing:"front",layer:"plastic",totalPoints:2,remainingPoints:5,armorType:"plastic",body:second.a.system.design.body}];
+  await assert.rejects(command("purchaseArmor",second.a,second.payload),/Remaining paid armor stock/);
+  assert.equal(fundsBalance(second.a.system.service),500);
+});
+
+test("a legacy profile a hook altered on a refused save is marked unrecorded, on rebuild and at encounter start",async()=>{
+  const corrupt=update=>{const profile=update["system.originalArmor"];if(profile)profile.facings.front.plastic=99;return update;};
+  // Rebuild: the recorded profile is resubmitted and altered by a hook.
+  const {a}=await builtCar();
+  interceptUpdates(a,undefined,{mutate:corrupt});
+  await assert.rejects(command("build",a),/was not saved\. The stored original armor profile differed from the one intended, so it was marked unrecorded\./);
+  assert.equal(a.system.originalArmor.recorded,false);
+  // Encounter start: the legacy snapshot is altered by a hook.
+  const update=a.update;a.update=async function(changes){return update.call(this,corrupt(changes));};
+  try{await assert.rejects(command("start"),/original armor profile was not saved\. The stored original armor profile differed/);}finally{a.update=update;}
+  assert.equal(a.system.originalArmor.recorded,false);
+  // A later purchase records a fresh legacy snapshot and prices from it.
+  const {p}=await builtCar();
+  const report=await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"});
+  assert.match(report,/\$88, including \$8 retrofit/);assert.equal(a.system.originalArmor.facings.front.plastic,20);
+});
+
+test("a weapon purchase whose installation throws keeps the receipt and the paid part",async()=>{
+  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
+  // The installation roll fails after the payment is saved.
+  globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+  const report=await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"}).catch(error=>error.message);
+  globalThis.Roll=BaseRoll;
+  assert.match(report,/^Purchased .*\$1600.*Installation was not completed: Dice server unavailable\. The part stays in the parts inventory/);
+  assert.equal(fundsBalance(a.system.service),3400);assert.equal(a.system.service.salvaged.length,1);
 });
