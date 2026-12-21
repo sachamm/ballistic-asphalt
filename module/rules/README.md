@@ -13,6 +13,7 @@ persistence remain in module/services and module/sheets.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
 - weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
+- personal-readiness.mjs: read-side reasons and remedies for refused personal fire, reload and skill-check commands.
 - link-readiness.mjs: read-side reasons and remedies for refused Fire link and linked-deployment commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
 
