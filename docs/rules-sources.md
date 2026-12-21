@@ -2801,8 +2801,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   on the same deadline pattern as backpack access. Between encounters they
   complete at once. A new encounter cancels an unfinished one; until then it
   doesn't block handling between encounters.
-- A pick-up keeps a sanitised copy of the Region in a GM-only world setting
-  (`carriedObstacles`), keyed by a record id and naming the carrier's UUID.
+- A pick-up keeps a sanitised copy of the Region in a world setting
+  (`carriedObstacles`) that only the GM can write (players can read it), keyed by a record id and naming the carrier's UUID.
   It mirrors only that id and the name on the carrier, then deletes the
   Region. The copy keeps only the name, display settings, one supported shape,
   elevation, levels and the movable-obstacle terrain flag, so editing the
@@ -2813,9 +2813,12 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   reach an orphaned copy (its carrier no longer exists) through the actor's
   mirrored id, to set down an obstacle whose unlinked counter was recreated;
   that correction completes at once. The GM can clear a carrier's record that
-  no stored copy backs. A Region edited while it is being picked up is left
-  in place, and a put-down interrupted after placing the Region is finished,
-  not repeated, by the next put-down.
+  no stored copy backs. A Region edited during the pick-up's final writes is
+  left in place (an edit earlier in the turn is picked up as edited). A
+  put-down interrupted after placing the Region is finished, not repeated, by
+  the next put-down, once that placement checks out. A Region whose put-down
+  isn't finished can't be picked up, and a put-down is refused while the
+  original Region is still on its scene.
 - The movement and weapon limits read the carrier's own record, like the
   other owner-editable personal fields (pace, pending operations). The service
   keeps scene Regions safe from those edits, but doesn't police an owner who

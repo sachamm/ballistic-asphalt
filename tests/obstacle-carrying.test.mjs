@@ -480,3 +480,30 @@ test("the sheet doesn't offer Regions a pick-up would refuse for losing data",()
   scripted.source.behaviors=[{type:"executeScript"}];
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[plain.id]);
 });
+
+test("interrupted transfers can't be used to copy an obstacle",async()=>{
+  const {p}=walker(),obstacle=crate(),other=driver("Helper");other.system.pedestrian={pace:"stationary"};game.actors.push(other);
+  Object.assign(token(other,100,100,0),{width:0.25,height:0.25});
+  // A pick-up whose Region delete never happened: the original is still there.
+  const remove=scene.deleteEmbeddedDocuments;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  scene.regions.push(obstacle);
+  await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene/);
+  assert.equal(scene.regions.length,1);
+  scene.regions.splice(0,1);
+  // A put-down that placed the Region but kept its copy: nobody else can
+  // pick that Region up until the carrier finishes the put-down.
+  const set=game.settings.set;game.settings.set=async()=>{throw new Error("disconnected");};
+  scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p),/must remove one copy/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  const placed=scene.regions[0];
+  await assert.rejects(command("pickUpObstacle",other,{regionId:placed.id,tokenUuid:scene.tokens[1].uuid}),/last put-down isn't finished/);
+  // A misplaced earlier copy is not accepted on retry.
+  placed.source.shapes=[rect(700,700,50,50)];
+  await assert.rejects(command("putDownObstacle",p),/left a misplaced copy/);
+  assert.ok(carriedEntry(p),"the stored copy is kept");
+  placed.source.shapes=[rect(88,88,50,50)];
+  assert.match(await command("putDownObstacle",p),/already put down/);
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+});

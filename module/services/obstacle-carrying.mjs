@@ -76,6 +76,9 @@ function reachableRegion(token,regionId,tokenPose) {
   // Refuse a shape that could not be put down again before anything changes:
   // it must sanitise and, placed on the carrier's square, be in reach.
   const shape=tokenPose(token);
+  // A put-down of this Region that wasn't reconciled still holds its copy.
+  const placedFrom=source.flags?.[ID]?.placedFrom;
+  if(placedFrom&&carriedStore()[placedFrom])throw new Error("This obstacle's last put-down isn't finished; its carrier must put it down again first.");
   try{
     const loss=carriedRegionLoss(source);
     if(loss)throw new Error(loss);
@@ -159,8 +162,13 @@ async function completePutDown(actor,token,tokenPose,entry) {
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
   const remove=async ids=>{try{if(ids.length)await scene.deleteEmbeddedDocuments("Region",ids);}catch{/* Checked by the caller. */}};
-  // An earlier, interrupted put-down already placed it: finish that one.
-  if(placedRegions(entry.id,game.scenes?.contents??[scene]).length) {
+  // The original Region is still on its scene after an interrupted pick-up.
+  if(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null))throw new Error("The original obstacle Region is still on its scene, so the GM must remove one copy");
+  // An earlier, interrupted put-down already placed it: finish that one, if
+  // that placement is a valid obstacle in this carrier's reach.
+  const earlier=placedRegions(entry.id,game.scenes?.contents??[scene]);
+  if(earlier.length) {
+    if(earlier.length!==1||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===earlier[0].id))throw new Error("An earlier put-down left a misplaced copy of this obstacle, so the GM must remove it");
     await writeCarried(entry.id,null);
     return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
   }
