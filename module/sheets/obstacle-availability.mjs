@@ -68,6 +68,7 @@ function carryContext({sheetId,person,state,choices,entry,placed,gm,corrections=
     choices:choices??[],
     pickUpUnavailable:carrying?"":pick,pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,
     putDownUnavailable:carrying?drop:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,
-    release:gm&&carrying&&system.onFoot!==false&&!controlsAvailable(system)
+    // The GM release: a carrier on foot who can't act, or lies prone.
+    release:gm&&carrying&&system.onFoot!==false&&(!controlsAvailable(system)||Boolean(system.pedestrian?.prone))
   }};
 }

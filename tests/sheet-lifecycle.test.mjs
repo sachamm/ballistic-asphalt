@@ -1269,9 +1269,12 @@ test("the rendered obstacle controls send the selected obstacle and each correct
   }return sent;};
   press(html);
   assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"s"}],["cancelObstaclePickUp",{entryId:"s.cancel"}],["adoptCarriedObstacle",{entryId:"s.adopt"}],["reconcileObstaclePutDown",{entryId:"s.placed"}]]);
-  // A carried obstacle offers Put down, and the GM's release once the carrier can't act.
+  // A carried obstacle offers Put down, and the GM's release once the carrier can't act or lies prone.
   const carrier={...person,system:{...person.system,health:{value:0,max:3}}},entry={id:"s.held",name:"Crate"};
   assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:carrier,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
+  const prone={...person,system:{...person.system,pedestrian:{...person.system.pedestrian,prone:true}}};
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:prone,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined]],"a carrier who can act and stands gets no release");
   // A player's sheet renders no correction buttons.
   const player=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[],corrections,gm:false}));
   assert.doesNotMatch(player,/data-entry-id/);
