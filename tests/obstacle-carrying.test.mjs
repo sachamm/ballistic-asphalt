@@ -1015,12 +1015,33 @@ test("placements can't gain a restriction or spread across floors, even on recov
   const expected={name:"Crate",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}},elevation:{bottom:0,top:10,topInclusive:false},levels:["a"]};
   const region={...structuredClone(expected),levels:["b"]};
   assert.equal(placedConfigMatches(region,expected,{placed:false}),true,"another floor is fine");
-  assert.equal(placedConfigMatches({...region,restriction:{enabled:true}},expected),false,"a copy with no restriction gains none");
+  const same=structuredClone(expected);
+  assert.equal(placedConfigMatches(same,expected),true,"the unrestricted control matches");
+  assert.equal(placedConfigMatches({...same,restriction:{enabled:true}},expected),false,"a copy with no restriction gains none");
   assert.equal(placedConfigMatches({...region,restriction:{enabled:true}},expected,{placed:false}),false);
   assert.equal(placedConfigMatches({...region,elevation:{bottom:0,top:null,topInclusive:false}},expected,{placed:false}),false,"widened elevation");
   assert.equal(placedConfigMatches({...region,elevation:{bottom:5,top:25,topInclusive:false}},expected,{placed:false}),false,"taller span");
-  assert.equal(placedConfigMatches({...region,levels:[]},expected,{placed:false}),false,"level limit removed");
+  // A carrier without a level places a level-limited copy on none, as placedObstacleData does.
+  assert.equal(placedConfigMatches({...region,levels:[]},expected,{placed:false}),true);
   assert.equal(placedConfigMatches({...region,levels:["a","b"]},expected,{placed:false}),false);
+  // Level lists as placed: absent stays absent; a list (even empty) becomes at most one level.
+  const noLevels={...expected};delete noLevels.levels;
+  assert.equal(placedConfigMatches({...region,levels:undefined},noLevels,{placed:false}),true);
+  assert.equal(placedConfigMatches(region,noLevels,{placed:false}),false);
+  for(const levels of [[],["z"]])assert.equal(placedConfigMatches({...region,levels},{...expected,levels:[]},{placed:false}),true);
+  assert.equal(placedConfigMatches({...region,levels:["y","z"]},{...expected,levels:[]},{placed:false}),false);
+  // Fractional elevation moved to another floor keeps its span.
+  const fractional={...expected,elevation:{bottom:0.1,top:0.3,topInclusive:false}};
+  assert.equal(placedConfigMatches({...region,elevation:{bottom:10.1,top:10.3,topInclusive:false}},fractional,{placed:false}),true);
+  // Terrain fields the pick-up would refuse are refused at placement too.
+  for(const customProperty of [false,0,"",[]]) {
+    const added={...same,flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",customProperty}}}};
+    assert.equal(placedConfigMatches(added,expected),false);assert.equal(placedConfigMatches(added,expected,{placed:false}),false);
+  }
+  // Sizes get one pixel even on recovery; only coordinates get two.
+  const box=[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
+  assert.equal(shapesEquivalent([{...box[0],x:50,width:12}],box,{anyPosition:true}),false);
+  assert.equal(shapesEquivalent([{...box[0],x:50,width:11}],box,{anyPosition:true}),true);
 });
 
 test("a put-down saved without the obstacle it names is cancelled with its own explanation",async()=>{

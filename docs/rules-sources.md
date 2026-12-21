@@ -3061,8 +3061,10 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   display, restriction, elevation, level and terrain settings; otherwise it
   is removed and the copy kept. Recovery of an earlier placement checks the
   same settings except the exact elevation and level, which may differ when
-  placed from another floor; its elevation span, open bounds and number of
-  levels must still be the copy's. If the copy can't be consumed, the
+  placed from another floor; its elevation span and open bounds must still
+  be the copy's, and it may be on at most one level (none if the copy had no
+  level list), as a put-down places it. Placed terrain may hold only the
+  fields a pick-up accepts, so a placed obstacle can be picked up again. If the copy can't be consumed, the
   placed Region is removed again. If only the carrier's record fails to clear,
   the put-down stands and the next put-down finishes clearing it.
 - A pending operation's GM record is removed before it runs, so it runs at

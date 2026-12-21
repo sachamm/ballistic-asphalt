@@ -995,7 +995,8 @@ async function startEncounter(user) {
   const reflexReports=[];
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
   for(const person of withOperations([...game.actors,...actors])){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
-  await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withOperations([...game.actors,...actors])});
+  // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
+  const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withOperations([...game.actors,...actors])});
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -1019,7 +1020,7 @@ async function startEncounter(user) {
   }
   await saveEncounter(state);
   const wear=[];for(const actor of actors.filter(actor=>actor.type==="vehicle")){const summary=await offroadWear(actor,state);if(summary)wear.push(summary);}
-  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${wear.length?` ${wear.join("; ")}`:""}`;
+  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
 async function offroadWear(actor,state) {

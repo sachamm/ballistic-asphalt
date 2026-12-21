@@ -116,7 +116,9 @@ const inertShapeValue=value=>value==null||value===false||value===0||value==="";
 const shapeOrigin=shape=>shape.type==="rectangle"?{x:shape.x,y:shape.y}:{x:shape.points?.[0],y:shape.points?.[1]};
 export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
   if(!Array.isArray(actual)||!Array.isArray(expected)||actual.length!==expected.length)return false;
-  const tolerance=anyPosition?2:1,near=(have,want)=>typeof have==="number"&&Number.isFinite(have)&&Math.abs(have-want)<=tolerance;
+  // Translating the origin adds rounding to coordinates only, not to sizes.
+  const within=tolerance=>(have,want)=>typeof have==="number"&&Number.isFinite(have)&&Math.abs(have-want)<=tolerance;
+  const near=within(anyPosition?2:1),size=within(1);
   return expected.every((want,index)=>{
     const have=actual[index];
     if(!have||typeof have!=="object"||have.type!==want.type)return false;
@@ -127,7 +129,7 @@ export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
       if(got===undefined&&inertShapeValue(value))continue;
       if(key==="points"){if(!Array.isArray(got)||got.length!==value.length||!value.every((point,at)=>near(got[at],point+(at%2?dy:dx))))return false;}
       else if(key==="x"||key==="y"){if(!near(got,value+(key==="x"?dx:dy)))return false;}
-      else if(["width","height"].includes(key)){if(!near(got,value))return false;}
+      else if(["width","height"].includes(key)){if(!size(got,value))return false;}
       else if(typeof value==="number"){if(got!==value)return false;}
       else if(got!==value)return false;
     }
@@ -153,10 +155,16 @@ export function sameSettings(have,want) {
 function placedFloorsMatch(persisted,expected) {
   const have=persisted?.elevation??{},want=expected.elevation??{};
   for(const bound of ["bottom","top"])if((have[bound]==null)!==(want[bound]==null))return false;
-  if(want.bottom!=null&&want.top!=null&&have.top-have.bottom!==want.top-want.bottom)return false;
+  if(want.bottom!=null&&want.top!=null&&!(Math.abs((have.top-have.bottom)-(want.top-want.bottom))<=1e-9))return false;
   if((have.topInclusive===true)!==(want.topInclusive===true))return false;
-  return Array.isArray(expected.levels)?Array.isArray(persisted?.levels)&&persisted.levels.length===1:!persisted?.levels?.length;
+  // As placedObstacleData places it: a copy with a level list (even an empty
+  // one) goes on the carrier's level, or none if the carrier has no level.
+  return Array.isArray(expected.levels)?(persisted?.levels?.length??0)<=1:!persisted?.levels?.length;
 }
+// Obstacle terrain fields a carried copy keeps. Admission and placement
+// checks share them, so a placed obstacle can always be picked up again.
+const TERRAIN_FIELDS=["kind","immovable"];
+const terrainKept=(have,want)=>Boolean(have)&&typeof have==="object"&&Object.keys(have).every(key=>TERRAIN_FIELDS.includes(key))&&sameSettings(have,want);
 // Whether a placed Region keeps the carried copy's configuration: display
 // and restriction settings and the terrain flag, plus elevation and levels
 // when `placed` is the exact placement asked for (recovery checks a Region
@@ -167,7 +175,7 @@ export function placedConfigMatches(persisted,expected,{placed=true}={}) {
   if(expected.restriction===undefined&&persisted?.restriction?.enabled===true)return false;
   if(!placed&&!placedFloorsMatch(persisted,expected))return false;
   return keys.every(key=>expected[key]===undefined||sameSettings(persisted?.[key],expected[key]))
-    &&sameSettings(persisted?.flags?.["ballistic-asphalt"]?.terrain,expected.flags?.["ballistic-asphalt"]?.terrain);
+    &&terrainKept(persisted?.flags?.["ballistic-asphalt"]?.terrain,expected.flags?.["ballistic-asphalt"]?.terrain);
 }
 
 // The placed shape's outline in tabletop inches, for the reach check.
@@ -236,7 +244,7 @@ export function carriedRegionLoss(source) {
     if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
   // Terrain data the copy normalises must lose nothing but inert values.
   // Unknown terrain fields have no known inert value, so any of them refuses.
-  if(Object.keys(own.terrain??{}).some(key=>!["kind","immovable"].includes(key))||!sameSettings(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
+  if(!terrainKept(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
   // Movement restriction settings are copied whole, or the pick-up is refused.
   if(source.restriction!=null&&JSON.stringify(source.restriction)!==JSON.stringify(kept.restriction))return "its movement restriction settings can't be kept";
   return null;
