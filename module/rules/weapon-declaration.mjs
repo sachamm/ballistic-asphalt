@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 55: when a vehicle is described to other players, each weapon is
+// declared only by its firing-port class and location. The exact weapon stays
+// unknown until it fires. A multi-fire rocket pod counts as a single rocket.
+// The classes are the pp. 55-56 weapon headings.
+import {PRESETS} from "../data/equipment.mjs";
+import {weaponType} from "./equipment.mjs";
+import {FACINGS} from "./construction.mjs";
+
+export const DECLARATION_CLASSES=Object.freeze({
+  smallBore:"Small-bore projectile",
+  largeBore:"Large-bore projectile",
+  rocket:"Rocket",
+  laser:"Laser",
+  flamethrower:"Flamethrower",
+  droppedSolid:"Dropped solid",
+  droppedLiquid:"Dropped liquid",
+  droppedGas:"Dropped gas",
+  unclassified:"Unclassified weapon"
+});
+const CLASS_ORDER=Object.keys(DECLARATION_CLASSES);
+const LOCATION_ORDER=[...FACINGS,"turret"];
+const SORT_ORDER=[...LOCATION_ORDER,"unrecorded"];
+
+// Kinds whose pp. 55-56 heading needs no further evidence.
+const KIND_CLASSES=Object.freeze({
+  laser:"laser",
+  flame:"flamethrower",
+  grenadeLauncher:"largeBore",
+  projectedSpikes:"largeBore",
+  mine:"droppedSolid",
+  improvedMine:"droppedSolid",
+  spikes:"droppedSolid",
+  oil:"droppedLiquid",
+  burningOil:"droppedLiquid",
+  smoke:"droppedGas",
+  paint:"droppedGas"
+});
+// Plain projectile presets share one kind, so their heading comes from an exact
+// catalogue match. Rockets are recognized by their rocket repair class instead.
+const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore"});
+const PROJECTILE_SIGNATURES=new Map(Object.entries(PROJECTILE_CLASSES).map(([key,category])=>[weaponType(PRESETS[key].system),category]));
+
+const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+
+export function weaponDeclarationClass(data) {
+  if(!record(data))return "unclassified";
+  if(typeof data.kind!=="string")return "unclassified";
+  if(Object.hasOwn(KIND_CLASSES,data.kind))return KIND_CLASSES[data.kind];
+  if(data.kind!=="projectile")return "unclassified";
+  if(data.repairClass==="rocket"||data.rocketPod===true)return "rocket";
+  let signature;
+  try{signature=weaponType(data);}catch{return "unclassified";}
+  return PROJECTILE_SIGNATURES.get(signature)??"unclassified";
+}
+
+// An absent mount is the schema's front default. Any other unknown value is
+// reported as unrecorded rather than guessed.
+function declaredLocation(data) {
+  const mount=data.mount===undefined?"front":LOCATION_ORDER.includes(data.mount)?data.mount:"unrecorded";
+  return {mount,sidecar:data.onSidecar===true};
+}
+
+// Lists the public declaration of a vehicle's installed weapons. Personal and
+// packed weapons are not vehicle weapons. Weapons in a concealed (lowered)
+// pop-up turret are omitted because that turret is hidden inside the vehicle (p. 58).
+export function weaponDeclaration(items) {
+  if(!Array.isArray(items))throw new Error("Choose the vehicle's installed items.");
+  const systems=items.filter(record).map(item=>({type:item.type,data:"system" in item?item.system:item})).filter(({data})=>record(data));
+  // Turret weapons are hidden only when every installed turret on their hull
+  // (main vehicle or sidecar) is a lowered pop-up turret, whatever the item order.
+  const turretHidden=sidecar=>{
+    const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar);
+    return turrets.length>0&&turrets.every(({data})=>data.popUp===true&&data.turretRaised!==true);
+  };
+  const groups=new Map();
+  for(const {type,data}of systems) {
+    if(type!=="weapon"||data.location==="cargo"||data.personal===true)continue;
+    // An explicit zero (or negative) quantity records no weapon.
+    if(Number.isInteger(data.quantity)&&data.quantity<=0)continue;
+    const {mount,sidecar}=declaredLocation(data);
+    if(mount==="turret"&&turretHidden(sidecar))continue;
+    const category=weaponDeclarationClass(data);
+    const quantity=Number.isInteger(data.quantity)?data.quantity:1;
+    const key=`${category}|${sidecar}|${mount}`;
+    const group=groups.get(key)??{category,label:DECLARATION_CLASSES[category],mount,sidecar,count:0};
+    // A pod is one launcher item however many rockets it releases.
+    group.count+=quantity;
+    groups.set(key,group);
+  }
+  return [...groups.values()].sort((a,b)=>CLASS_ORDER.indexOf(a.category)-CLASS_ORDER.indexOf(b.category)||Number(a.sidecar)-Number(b.sidecar)||SORT_ORDER.indexOf(a.mount)-SORT_ORDER.indexOf(b.mount))
+    .map(group=>({...group,text:`${group.count>1?`${group.count} × `:""}${group.label.toLocaleLowerCase()}, ${group.sidecar?"sidecar ":""}${group.mount==="unrecorded"?"unrecorded location":group.mount}`}));
+}
