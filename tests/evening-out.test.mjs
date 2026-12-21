@@ -212,13 +212,6 @@ test("evening-out comes straight out of the maneuver: not after the counter turn
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
 });
 
-test("a refused counter update leaves the phase's evening-out spent",async()=>{
-  const {a,t}=await drifted();
-  const update=t.update;t.update=async()=>undefined;
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter was not moved/);
-  t.update=update;assert.equal(t.x,435);
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
-});
 
 test("ending edge to edge with another counter is allowed and spends no movement",async()=>{
   const {a,t}=await drifted();
@@ -236,13 +229,6 @@ test("evening-out is refused after the counter changes level",async()=>{
   assert.equal(t.x,435);
 });
 
-test("a counter moved during the record write is not moved again",async()=>{
-  const {a,t}=await drifted();
-  const update=a.update.bind(a);
-  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))t.x=900;return result;};
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved while evening out was being recorded/);
-  a.update=update;assert.equal(t.x,900);
-});
 
 test("the maneuver's landing level is the one it landed on, not one set during road effects",async()=>{
   const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
@@ -257,23 +243,13 @@ test("the maneuver's landing level is the one it landed on, not one set during r
   assert.equal(t.x,435);
 });
 
-test("a counter that enters the swept area during the record write stops evening-out",async()=>{
-  const {a,t}=await drifted();
-  // The car spans x 435-485 px and moves left to 425. A walker starts well clear.
-  const q=driver("Walker");game.actors.push(q);const walker=token(q,900,300,0);
-  const update=a.update.bind(a);
-  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))walker.x=380;return result;};
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/would now bring the counter into contact with Walker .*it was not moved, and this phase's evening-out is spent/);
-  a.update=update;assert.equal(t.x,435);
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
-});
 
 // A fixed-obstacle terrain Region, in scene pixels.
-function terrainRegion(name,{x,y,width,height},{level=true}={}) {
+function terrainRegion(name,{x,y,width,height},{level=null,terrain={kind:"fixedObstacle",dp:20}}={}) {
   const document=new RegionDocument();
   document.name=name;document.documentName="Region";document.uuid=`Scene.scene.Region.${document.id}`;
-  Object.assign(document.source,{name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}});
-  document.includedInLevel=()=>level;
+  Object.assign(document.source,{name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});
+  document.fixtureLevel=level;
   scene.regions.push(document);return document;
 }
 
@@ -291,9 +267,62 @@ test("a terrain Region in the swept area refuses evening-out; one already touche
   assert.equal(u.x,425);
 });
 
-test("a terrain Region on another scene level does not block evening-out",async()=>{
+test("a terrain Region on another scene level does not block evening-out",async(context)=>{
+  // The native check admits only the stock Region methods, so the fixture's
+  // level test is replaced on the prototype for this test.
+  const original=RegionDocument.prototype.includedInLevel;
+  RegionDocument.prototype.includedInLevel=function(level){return this.fixtureLevel==null||this.fixtureLevel===level;};
+  context.after(()=>{RegionDocument.prototype.includedInLevel=original;});
   const {a,t}=await drifted();
-  terrainRegion("Upper stump",{x:427,y:320,width:5,height:20},{level:false});
+  terrainRegion("Upper stump",{x:427,y:320,width:5,height:20},{level:"upperLevel"});
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
   assert.equal(t.x,425);
+});
+
+test("a refused counter update spends nothing; evening-out is still available",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update;t.update=async()=>undefined;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/counter was not moved.*still available/);
+  t.update=update;assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,undefined);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("a record that fails after the move cannot allow a second adjustment",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))throw new Error("record refused");return update(changes,...rest);};
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  a.update=update;
+  assert.match(report,/evened out onto the grid lines.*record was not saved \(record refused\); .*cannot even out again/);
+  assert.equal(t.x,425);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/comes straight out of the maneuver/);
+  assert.equal(t.x,425);
+});
+
+test("a wall or scene bound that would shorten the move refuses it before anything is spent",async()=>{
+  const {a,t}=await drifted();
+  // The native movement check reports the endpoint as constrained.
+  t.object.constraint=[[{x:435,y:300},{x:430,y:300}],true];
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/native movement constraint/);
+  assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,undefined);
+  delete t.object.constraint;
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("ending edge to edge with a road field is not contact",async()=>{
+  const {a,t}=await drifted();
+  // The car moves from 435-485 to 450-500 px; the oil starts at 500.
+  roadDrawing({x:500,y:300,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,450);
+});
+
+test("evening-out may not move the counter's centre onto a different road surface",async()=>{
+  const {a,t}=await drifted();
+  // The car already overlaps the gravel (from 470 px); its centre would move from 460 to 475.
+  terrainRegion("Gravel verge",{x:470,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre onto a different road surface \(Gravel verge\)/);
+  assert.equal(t.x,435);
+  // Moving left keeps the centre off the gravel.
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
 });

@@ -4,8 +4,9 @@
 import {evenOutPose,parallelToGrid,convexHull} from "../rules/evening-out.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
-import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,surfaceAtPoint} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
+import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 
 // The phase key, counter and end pose recorded by a maneuver move, read by the
 // evening-out command: only the counter that maneuvered, still where the
@@ -35,7 +36,7 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
   const swept=area(0),inner=area(1e-8);
   const {regions}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
   for(const region of regions)if(polygonsOverlapInterior(swept,region.points))found.add(`region:${region.name} (${region.id})`);
-  for(const zone of roadZones(scene,shape.scale,state))if(overlaps(swept,counterCorners(zone.pose,zone.length,zone.width)))found.add(`field:${zone.data.kind} (${zone.drawing.id})`);
+  for(const zone of roadZones(scene,shape.scale,state))if(polygonsOverlapInterior(swept,counterCorners(zone.pose,zone.length,zone.width)))found.add(`field:${zone.data.kind} (${zone.drawing.id})`);
   for(const other of scene.tokens) {
     if(other.id===token.id||!other.actor||!["vehicle","driver"].includes(other.actor.type)||other.actor.system.onFoot===false||levelOf(other)!==levelOf(token))continue;
     const body=tokenPose(other);
@@ -44,10 +45,12 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
   return found;
 }
 
-export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updatePose,localState,roadZones,phaseKey}) {
+export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey}) {
   const phase=phaseKey(state),local=localState(actor,state);
   const early=evenOutRefusal(local,phase);if(early)throw new Error(early);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
+  // From here to the counter update there is no await: every check below
+  // sees the scene as the counter is moved.
   const refusal=evenOutRefusal(local,phase,token.uuid);if(refusal)throw new Error(refusal);
   if(!parallelToGrid(shape.pose.rotation))throw new Error("Evening-out needs the counter parallel to the grid lines.");
   // Saved token x/y are whole pixels; allow up to that rounding.
@@ -56,29 +59,32 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   // Saved token x/y are whole pixels: half a pixel is the alignment tolerance.
   const ideal=evenOutPose(shape,{dx:payload.dx,dy:payload.dy},0.5/shape.scale+1e-6);
   // Check and save the position the token will actually hold: whole pixels.
-  const pixel=(value,offset)=>(Math.round(value*shape.scale-offset)+offset)/shape.scale;
-  const target={...ideal,x:pixel(ideal.x,shape.offsetX),y:pixel(ideal.y,shape.offsetY)};
+  const patch={x:Math.round(ideal.x*shape.scale-shape.offsetX),y:Math.round(ideal.y*shape.scale-shape.offsetY)};
+  const target={...ideal,x:(patch.x+shape.offsetX)/shape.scale,y:(patch.y+shape.offsetY)/shape.scale};
   // Evening-out only tidies the position: it may not reach anything new.
   // Only the GM is told what would be touched: it may be hidden from players.
-  const deps={tokenPose,roadZones,state};
-  const newContacts=()=>{const before=contacts(token,shape,deps,shape.pose);return [...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));};
-  const contactText=added=>`contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}`;
-  const added=newContacts();
-  if(added.length)throw new Error(`Evening-out cannot bring the counter into ${contactText(added)}; move it there by ordinary movement instead.`);
-  // Use the phase's evening-out first: a failure after this leaves it spent
-  // rather than allowing a second free adjustment.
-  await actor.update({"system.turnState.evenedOut":phase});
-  if(actor.system.turnState?.evenedOut!==phase)throw new Error("The evening-out record was not saved; the counter was not moved.");
-  // The counter must not have moved during that write: the target and the
-  // contact check were computed from where it stood.
-  const now=tokenPose(token);
-  if(!samePose(now.pose,shape.pose,1e-9)||levelOf(token)!==local.maneuverPose.level)throw new Error("The counter moved while evening out was being recorded; it was not moved, and this phase's evening-out is spent.");
-  // Anything else may have moved during that write too. Repeat the full
-  // contact check with no await between it and the counter update.
-  const late=newContacts();
-  if(late.length)throw new Error(`Evening-out would now bring the counter into ${contactText(late)}; it was not moved, and this phase's evening-out is spent.`);
-  await updatePose(token,target,shape.scale);
-  if(!samePose(tokenPose(token).pose,target,pixelTolerance))throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
+  const deps={tokenPose,roadZones,state},before=contacts(token,shape,deps,shape.pose);
+  const added=[...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!before.has(entry));
+  if(added.length)throw new Error(`Evening-out cannot bring the counter into contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}; move it there by ordinary movement instead.`);
+  // The vehicle is on the surface under its counter's centre. Evening-out
+  // settles no road conditions, so it may not change that surface.
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  const surfaceBefore=surfaceAtPoint(regions,shape.pose),surfaceAfter=surfaceAtPoint(regions,target);
+  if(surfaceBefore.surface!==surfaceAfter.surface||surfaceBefore.conflict!==surfaceAfter.conflict)throw new Error(`Evening-out cannot move the counter's centre onto a different road surface${user.isGM?` (${surfaceAfter.regions.map(region=>region.name).join(", ")||"no surface Region"})`:""}; move it there by ordinary movement instead.`);
+  // Walls and scene bounds: the same native endpoint check as ordinary movement.
+  verifyNativeTokenMovement(token,patch);
+  await token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false});
+  if(!samePose(tokenPose(token).pose,target,pixelTolerance))throw new Error("The counter was not moved (its update was refused); evening-out is still available this phase.");
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
-  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
+  const report=`${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
+  // Recorded after the move. A failed record cannot allow a second
+  // adjustment: the counter is no longer where the maneuver left it.
+  try {
+    await actor.update({"system.turnState.evenedOut":phase});
+    if(actor.system.turnState?.evenedOut!==phase)throw new Error("the record was not saved");
+  } catch(error) {
+    console.warn("ballistic-asphalt | evening-out record not saved",error);
+    return `${report} The evening-out record was not saved (${error.message}); the counter has left the maneuver's end position, so it cannot even out again.`;
+  }
+  return report;
 }

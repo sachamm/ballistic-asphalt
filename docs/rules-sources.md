@@ -469,12 +469,8 @@ Interpretations for confirmation:
   counter that made the maneuver may even out, and only while it is still
   where the maneuver left it (not after it has moved, turned or changed scene
   level). Its landing pose and level are read together as it lands, before
-  road effects. If the counter moves during the evening-out record write, it
-  is not moved again. If anything else comes into the swept area during that
-  write, the counter is not moved either: the full contact check is repeated
-  immediately before the counter update. Either way the phase's evening-out
-  is spent. Braking and special-maneuver continuations don't qualify. It is refused while a crash or
-  special maneuver is pending.
+  road effects. Braking and special-maneuver continuations don't qualify. It
+  is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
   corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
   pixels, so a counter within half a pixel of a line counts as on it and keeps
@@ -486,14 +482,22 @@ Interpretations for confirmation:
   on the same scene level. Evening-out is a tidy-up, not travel, so it
   triggers no hazards or zone effects. Only the GM's refusal names what would
   be touched, since a player may not be able to see it.
-  Ending exactly edge to edge with something is not contact, as for movement
-  and terrain elsewhere. Road fields are checked on every scene level, as
-  ordinary movement treats them; terrain Regions follow the counter's level.
+  Ending exactly edge to edge with something (a road field included) is not
+  contact, as for movement and terrain elsewhere. Road fields are checked on
+  every scene level, as ordinary movement treats them; terrain Regions follow
+  the counter's level. The move also may not take the counter's centre onto a
+  different road surface (the surface Regions under the centre decide it, as
+  for movement), because evening-out settles no road conditions. Walls and
+  scene bounds are checked with the same native endpoint check as ordinary
+  movement, and a move they would shorten is refused.
 - **Recording.** A maneuver move allows evening-out only when the counter is
   saved at the maneuver's end. The record is written after the move's road
   effects, so a failure there is reported and the move still completes.
-  Evening-out records its use before moving the counter, so if the counter
-  update is refused the phase's evening-out is spent rather than repeatable.
+  Evening-out runs every check with no await between them and the counter
+  update. A refused update spends nothing. Its use is recorded after the move;
+  if that record fails, the move stands and is reported. No second adjustment
+  is possible either way, because the counter has left the maneuver's end
+  position.
 
 Tests: `tests/evening-out.test.mjs`.
 
