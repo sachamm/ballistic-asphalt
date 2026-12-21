@@ -1834,7 +1834,7 @@ function fixedObstacleRegion(token,regionId) {
 async function collideFixedObstacle(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
-  if(!fixedObstacleChoices(terrainRegionSources(scene,source)).available)throw new Error(NO_FIXED_OBSTACLE);
+  if(!fixedObstacleChoices(terrainRegionSources(scene,source)).tagged)throw new Error(NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId):null;
   if(!obstacle)throw new Error(CHOOSE_OBSTACLE);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
@@ -1896,6 +1896,8 @@ async function collideFixedObstacle(actor,payload,state,user) {
     if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the obstacle was saved; the final speed was not written over it.`);
     await refreshHandlingEquipment(actor);
     await damageVehicle(actor,hit,state,prepared);
+    // The control roll is made at the original speed (p. 20).
+    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the collision was being applied; the control roll and final speed were not applied.`);
     await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
     // Damage and control rolls here never write speed, so any change since the
     // start is someone else's edit and is not overwritten. A sideswipe keeps

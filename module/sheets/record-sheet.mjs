@@ -697,7 +697,8 @@ function recordSheet(Base) {
       const notes=[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
-      return {...ids,...view,notes,dms:OBSTACLE_DMS};
+      notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
+      return {...ids,...view,sceneId:token?.parent?.id??null,notes,dms:OBSTACLE_DMS};
     }
     _sourcePresentation() {
       const view=sceneSourceView(this._sceneSourceState());
@@ -806,14 +807,16 @@ function recordSheet(Base) {
       // Read focus before disabling: a browser blurs a control as it is disabled.
       const active=group.ownerDocument?.activeElement;
       if(select) {
-        const signature=JSON.stringify(view.options);
+        // Region ids are per scene: a different scene is a different obstacle list.
+        const signature=JSON.stringify([view.sceneId,view.options]);
         if(select._baObstacleSignature!==signature) {
           // A selection that disappears is never replaced by another obstacle:
           // the placeholder is selected and the command refuses it.
           const previous=select.value,dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
           select.replaceChildren(option("","Choose an obstacle"),...view.options.map(row=>option(row.value,row.label)));
           select._baObstacleSignature=signature;
-          const kept=view.options.some(row=>row.value===previous);
+          const kept=select._baObstacleScene===view.sceneId&&view.options.some(row=>row.value===previous);
+          select._baObstacleScene=view.sceneId;
           select.value=kept?previous:"";
           // Keep the cached control value in step so a later render cannot restore it.
           if(!kept&&this._controlValues)this._controlValues.set("obstacleRegion","");
@@ -821,11 +824,12 @@ function recordSheet(Base) {
         }
         if(select.value||!view.available)select._baObstacleLost=false;
         // The obstacle DM belongs to one obstacle: a different choice clears it.
-        if(select._baLastObstacle!==undefined&&select._baLastObstacle!==select.value) {
+        const identity=`${view.sceneId}|${select.value}`;
+        if(select._baLastObstacle!==undefined&&select._baLastObstacle!==identity) {
           const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";
           this._controlValues?.set("obstacleDm","");
         }
-        select._baLastObstacle=select.value;
+        select._baLastObstacle=identity;
         if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
         select.disabled=!view.available;
       }

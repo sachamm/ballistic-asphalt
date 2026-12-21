@@ -1052,7 +1052,7 @@ test("the fixed-obstacle control maps its inputs and explains an unavailable obs
     let view=sheet._fixedObstacleView();
     assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
     assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
-    const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+    const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
     scene.regions.contents.push(region);sheet.document.system.speed=30;
     view=sheet._fixedObstacleView();
     assert.deepEqual([view.available,view.options,view.notes.length],[true,[{value:"r1",label:"Tree (20 DP)"}],2]);
@@ -1069,8 +1069,8 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
   const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:selector==='[data-input="obstacleDm"]'?dmSelect:null});
   const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
   sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:selector==='[data-obstacle-group] [data-input="obstacleRegion"]'?obstacle:null};
-  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
-  const counter={parent:{regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
   sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
   let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map([["obstacleRegion","r1"]]);
   sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
@@ -1090,11 +1090,16 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     obstacle.value="";obstacleChange();assert.equal(dmSelect.value,"","switching obstacles clears the obstacle DM");
     dmSelect.value="3";obstacle.value="r1";obstacleChange();assert.equal(dmSelect.value,"");assert.equal(sheet._controlValues.get("obstacleDm"),"");
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
-    const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
+    const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
     counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
     assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
     assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
     obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
+    // The same Region id on another scene is another obstacle: the choice and DM clear.
+    dmSelect.value="3";const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
+    counter.parent=otherScene;sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.equal(dmSelect.value,"");
+    counter.parent=home;obstacle.value="r2";obstacleChange();
     // An emptied list resets the warning before a new obstacle appears, and
     // focus on the now-disabled select moves to the explaining status.
     // A browser blurs a control as it is disabled; the stub does the same.

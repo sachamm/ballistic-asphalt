@@ -3,7 +3,7 @@
 // it points to) through the pure rules and the GM collision command.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute} from "../module/services/gameplay.mjs";
@@ -301,8 +301,9 @@ test("a speed edited during vehicle damage is not overwritten; the collision is 
   const {car,collide}=await setup({dp:40});
   const update=car.update.bind(car);let edited=false;
   car.update=async data=>{const result=await update(data);if(!edited&&Object.keys(data).some(key=>key.startsWith("system.armor"))){edited=true;car.system.speed=25;}return result;};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the vehicle's speed changed while the collision was being applied; the final speed was not written over it\. The collision with Tree .* is recorded as interrupted/);
-  assert.ok(edited);assert.equal(car.system.speed,25);
+  const handling=car.system.handling;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the vehicle's speed changed while the collision was being applied; the control roll and final speed were not applied\. The collision with Tree .* is recorded as interrupted/);
+  assert.ok(edited);assert.equal(car.system.speed,25);assert.equal(car.system.handling,handling,"no control roll after the conflict");
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
@@ -311,4 +312,14 @@ test("a sideswipe writes no speed",async()=>{
   const update=car.update.bind(car),writes=[];car.update=async data=>{writes.push(...Object.keys(data));return update(data);};
   await collide({type:"sideswipe",side:"right"});
   assert.equal(writes.includes("system.speed"),false);assert.equal(car.system.speed,40);
+});
+
+test("obstacles with unsupported shapes are listed with their reason, not offered",()=>{
+  const good={id:"r1",name:"Tree",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:20}};
+  const bad={id:"r2",name:"Wall",shapes:[rect(0,0,10,10),rect(20,0,10,10)],terrain:{kind:"fixedObstacle",dp:30}};
+  const both=fixedObstacleChoices([good,bad]);
+  assert.deepEqual(both.options,[{value:"r1",label:"Tree (20 DP)"}]);assert.deepEqual(both.unsupported,["Wall: Terrain regions need exactly one shape."]);
+  const only=fixedObstacleChoices([bad]);
+  assert.deepEqual([only.available,only.tagged,only.status],[false,true,NO_FIXED_OBSTACLE]);
+  assert.deepEqual(fixedObstacleChoices([{id:"x",terrain:{kind:"water",depthFeet:1}}]).tagged,false);
 });

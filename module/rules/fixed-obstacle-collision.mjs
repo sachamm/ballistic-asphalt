@@ -6,6 +6,7 @@ import { counterCorners } from "./geometry.mjs";
 import { polygonsOverlapInterior, fixedObstacleImpact } from "./terrain.mjs";
 import { ramDice, temporarySpeed, damageModifier } from "./collision.mjs";
 import { choice, finite, nonnegative } from "./validation.mjs";
+import { sceneTerrainRegions } from "./terrain-scene.mjs";
 
 export const FIXED_OBSTACLE_TYPES = ["head-on", "sideswipe"];
 export const AUTOMATIC = "auto";
@@ -30,9 +31,16 @@ export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another veh
  * the sheet's unavailable state carries the command's own refusal.
  */
 export function fixedObstacleChoices(sources) {
-  const options = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "fixedObstacle")
-    .map(source => ({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` }));
-  return { options, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene and level.` : NO_FIXED_OBSTACLE };
+  const tagged = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "fixedObstacle");
+  // An obstacle whose shape or data cannot be converted is listed with the
+  // reason the command would give, not offered for selection.
+  const unsupported = [], options = [];
+  for (const source of tagged) {
+    const [problem] = sceneTerrainRegions([source], 1).unsupported;
+    if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` });
+  }
+  return { options, unsupported, tagged: tagged.length > 0, available: options.length > 0, status: options.length ? `${options.length} fixed obstacle${options.length === 1 ? "" : "s"} on this counter's scene and level.` : NO_FIXED_OBSTACLE };
 }
 
 /** Parse a printed DM label ("1/3", "2/3", "1"–"20") or the matching number. */
