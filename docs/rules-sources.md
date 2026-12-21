@@ -2775,6 +2775,27 @@ rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
 
+## Graded Climbing checks
+
+Classic (2014), p. 40, gives everyone Climbing at base level and grades the
+task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll itself is
+the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
+on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
+`climbingTask` in `module/rules/characters.mjs` hold the five grades. The
+existing `skillCheck` command takes an optional `climbingTask`, adds its
+modifier on top of the free additional modifier, the wounded −2 and the
+character's Climbing level, and names the task in the report. A task sent
+with any other skill is refused before rolling. The sheet's skill controls
+offer the grades and send one only with a Climbing check.
+
+Interpretations for confirmation: the building grade is chosen from the
+sheet like the free modifier, so the GM's p. 40 call is applied by whoever
+rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
+duration, height per check or the result of a failed climb, so the check
+reports only success or failure. Moving the counter, timing and any fall
+injury stay with the GM (see "Explicit GM personal-fall amount").
+`tests/climbing-check.test.mjs` drives the command path.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
