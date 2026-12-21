@@ -671,10 +671,11 @@ const STALE_PLACEMENT="The stored obstacle was changed after an earlier put-down
 async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,former:given=null,released=null}={}) {
   if(!entry)throw new Error(MISSING_RECORD);
   // Through a recreated carrier, every write up to the consuming one needs the
-  // departed carrier still gone and its pending operation still as found.
-  const former=given??formerOperation(entry,actor);let consumed=false;
+  // departed carrier still gone and its pending operation still as found
+  // (none included: one saved meanwhile stops it too).
+  const former=given??formerOperation(entry,actor),watched=Object.keys(former).length||entry.carrier===actor.uuid?former:{[OPERATION+entry.carrier]:null};let consumed=false;
   // A GM release also needs the carrier still unable to act (`released`).
-  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(former)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid;
+  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid;
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
   let consumedWrite=null;
   const consume=async()=>{

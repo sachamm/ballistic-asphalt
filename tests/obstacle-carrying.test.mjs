@@ -1965,6 +1965,21 @@ test("a consuming write that saves only part of a release is put back key by key
   }
 });
 
+test("a departed carrier's pending action saved during a put-down through a recreated carrier is kept",async()=>{
+  for(const when of ["placing","consuming"]){
+    const {p}=await carrying(),id=carriedEntry(p).id,stored=carriedEntry(p),set=game.settings.set,key=`operation:${p.uuid}`;
+    const late={kind:"obstacleCarry",action:"putDown",owner:p.uuid,entry:id,attempt:"late",committed:true,encounter:"x",at:0},copy=carrierCopy({carriedObstacle:{id,name:"Crate"}},p);
+    // Saved once the destination (placing) or the consuming write is saved.
+    afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&(when==="placing"?value[id]?.placing:!value[id])){game.settings.set=set;await set(scope,name,{...carriedStore(),[key]:late});}});
+    try{
+      // Found before the consuming write, it stops the put-down; once that write is saved the transfer is complete.
+      if(when==="placing"){await assert.rejects(command("putDownObstacle",copy),/the former carrier's pending action changed during the put-down/);assert.deepEqual(carriedStore(),{[id]:stored,[key]:late});assert.equal(scene.regions.length,0);}
+      else{assert.match(await command("putDownObstacle",copy),/put down Crate/);assert.deepEqual(carriedStore(),{[key]:late});assert.equal(scene.regions.length,1);}
+    }finally{game.settings.set=set;}
+    resetGameplay();
+  }
+});
+
 test("a put-down through a recreated carrier is undone when the departed carrier returns during the consuming write",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=carriedEntry(p),set=game.settings.set;
