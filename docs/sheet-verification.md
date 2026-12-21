@@ -800,7 +800,7 @@ another type is checked when sent. The selected Firer (absent, unable to act,
 on foot, a passenger or already acted this turn), the source counter, the
 target, the trike common front arc, range, line of fire and unfinished
 movement are not predicted. Unreadable records produce no sentence. The legacy
-Fire linked group button on weapon rows is not covered.
+Fire linked group button on weapon rows is covered in the next section.
 
 `tests/link-readiness.test.mjs` runs the real `attack` and
 `deployEquipmentLink` commands through the gameplay fixture for each explained
@@ -810,6 +810,33 @@ also checks check order, remedies, stable sheet-unique description ids,
 template wiring and escaping, and that the services still raise each
 explained refusal. No live Foundry render, screen-reader announcement or
 human/AT check was done.
+
+## Fire linked group explanations
+
+A later #36 slice gives a weapon row's older Fire linked group button (shown
+when the weapon has a Linked fire group name) the same kind of sentence, linked
+by `aria-describedby` and shown only during an encounter that includes the
+vehicle. The volley service gathers every weapon with the same group name into
+a temporary ordinary link aimed at the row weapon's type, then runs the Fire
+link checks. `legacyLinkFireBlocker` in `link-readiness.mjs` builds the same
+group, aims the row weapon and reuses the Fire link volley checks; the sheet
+helper reuses `link-availability.mjs`'s sentence.
+
+Unlike a configured link, nothing else reports a linked fire group's
+configuration, so its refusals are explained here with their exact service
+text and a generic remedy: a group of only one weapon, a packed member (named),
+a dropped row weapon in a group with direct-fire weapons, and aimed weapons at
+different locations. A cycle and sidecar mix gives the reason only.
+
+The same limits as Fire link apply: the selected Firer, the source counter, the
+target, the trike common front arc, range, line of fire and unfinished
+movement are not predicted, and unreadable records produce no sentence.
+`tests/legacy-link-readiness.test.mjs` runs the real `attack` command without
+`single` for each explained state and asserts that the refusal equals the
+explanation's reason, that the crew action is not spent and which member is
+named. It also checks sheet-unique ids, template wiring and escaping, and that
+the service still gathers the group the same way. No live Foundry render,
+screen-reader announcement or human/AT check was done.
 
 ## Weapon command explanations and window height
 
