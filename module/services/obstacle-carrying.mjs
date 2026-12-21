@@ -338,44 +338,44 @@ async function adoptCarriedObstacle(actor,payload,user) {
   const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
-  const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
-  // The recipient must still carry nothing: no other stored copy and the
-  // same record, rechecked after the store write and before its record.
-  const recipient=JSON.stringify(previous);
-  // The copy must also still be orphaned: its carrier gone, and neither its
-  // source Region nor a placed copy back on any scene.
-  const free=()=>{
-    if(JSON.stringify(actor.system.carriedObstacle??{})!==recipient||Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id))return "another obstacle was given to this character meanwhile";
+  const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{}),adopted={...entry,carrier:actor.uuid};
+  // The copy must still be orphaned (its carrier gone, neither its source
+  // Region nor a placed copy back) and the recipient must carry nothing else:
+  // no other stored copy, and its record still as it was (or, once written,
+  // this adoption's), checked before each write and after the last.
+  const free=(mirror=JSON.stringify(previous))=>{
+    if(JSON.stringify(actor.system.carriedObstacle??{})!==mirror&&!(mirror===null&&actor.system.carriedObstacle?.id===entry.id)||Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id))return "another obstacle was given to this character meanwhile";
     if(!carrierGone(entry))return "its carrier exists again";
     if(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region))return "its source Region is back";
     return entryPlacements(entry,scenesOf(scene)).length?"a placed copy of it exists":null;
   };
-  const guard=await correctionWrite("adoption",{[entry.id]:{...entry,carrier:actor.uuid}},free);
-  try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",{...guard,expect:()=>guard.expect()??free()});}
-  catch(error){
-    // Stopped before the record was written: only this adoption's copy goes back.
-    if(error instanceof TransferStopped){try{await writeCarried(entry.id,entry,guard);}catch{}throw error;}
-    // Only this adoption is undone, and only while it still holds: first the
-    // character's record, if it saved this adoption's id (even renamed by a
-    // hook), then the stored copy.
-    // The advice depends on which undo saved, so both are tried first.
-    let mirrorStuck="",storeStuck=null;
-    if(actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
-      const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
-      try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
-      catch(rollback){mirrorStuck=`; the character's record still names the obstacle (${rollback.message.replace(/\.$/,"")})`;}
-    }
-    try{await writeCarried(entry.id,entry,guard);}catch(rollback){storeStuck=rollback;}
-    const head=error.message.replace(/\.$/,"");
-    if(!storeStuck&&!mirrorStuck)throw error;
-    // The copy is orphaned again, so the adoption can be given again.
-    if(!storeStuck)throw new Error(`${head}${mirrorStuck}, so give the obstacle to this character again to finish the adoption.`);
-    if(storeStuck instanceof TransferStopped)throw new Error(`${head}${mirrorStuck}; the stored copy was left as it is, because ${storeStuck.reason}.`);
-    // Neither undo saved: the copy and the record both name this character.
-    if(mirrorStuck)throw new Error(`${head}${mirrorStuck}, and the stored copy could not be put back (${storeStuck.message.replace(/\.$/,"")}), so the adoption stands: this character now carries ${entry.name}.`);
-    throw new Error(`${head}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
+  const guard=await correctionWrite("adoption",{[entry.id]:adopted},free);
+  let failure,late=false;
+  try{
+    await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",{...guard,expect:()=>guard.expect()??free()});
+    const reason=checked(()=>free(null));
+    if(!reason)return `${actor.name}: now carries ${entry.name}.`;
+    failure=new Error(`The adoption stopped: ${reason.message}`);late=true;
+  }catch(error){failure=error;}
+  // Only this adoption is undone, and only while it still holds: the
+  // character's record if it saved this adoption's id (even renamed by a hook)
+  // and was not that id before, then the stored copy, through rollBack.
+  const head=failure.message.replace(/\.$/,"");
+  let mirrorError="",storeError=null;
+  if(!(failure instanceof TransferStopped)&&actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
+    const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
+    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
+    catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
-  return `${actor.name}: now carries ${entry.name}.`;
+  try{await rollBack("adoption",{[entry.id]:adopted},{[entry.id]:entry});}catch(rollback){storeError=rollback;}
+  // The advice follows what persisted, read back from the store and the record.
+  const stored=rawStore()[entry.id],names=actor.system.carriedObstacle?.id===entry.id,orphan=JSON.stringify(stored??null)===JSON.stringify(entry);
+  if(stored?.carrier===actor.uuid&&!(storeError instanceof TransferStopped))
+    throw new Error(names?`${head}${mirrorError?`; the character's record still names it${mirrorError}`:""}; the stored copy could not be put back (${storeError?.message.replace(/\.$/,"")}), so the adoption stands: this character now carries ${entry.name}.`:`${head}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
+  const left=storeError instanceof TransferStopped?`; the stored copy was left as it is, because ${storeError.reason}`:"";
+  if(orphan&&names)throw new Error(`${head}; the character's record still names the obstacle${mirrorError}, so give the obstacle to this character again to finish the adoption.`);
+  if(left)throw new Error(`${head}${names?`; the character's record still names the obstacle${mirrorError}`:""}${left}.`);
+  throw late?new Error(`${head}; the adoption was undone.`):failure;
 }
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
