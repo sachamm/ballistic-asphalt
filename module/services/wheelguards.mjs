@@ -69,6 +69,8 @@ export async function interceptWheelguard(actor,index,hit,roll) {
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,to={plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0};
   await guard.update(Object.fromEntries(Object.entries(to).map(([field,value])=>[GUARD_PATHS[field],value])));
+  const saved=actor.items.get(guard.id)?.system;
+  if(saved?.guardArmor.value!==to.plastic||saved.guardMetal.value!==to.metal||saved.durability.value!==to.durability)throw new Error(`${actor.name}: ${guard.name} damage was not saved.`);
   await refreshHandlingEquipment(actor);
   return {amount:result.remaining,summary};
 }

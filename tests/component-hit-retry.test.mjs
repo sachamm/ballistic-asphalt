@@ -65,14 +65,47 @@ test("a light hit whose control check throws after the damage saved applies the 
 });
 
 test("an interrupted tire hit holds for the GM until discarded, and its damage is not repeated",async()=>{
-  const {b}=await setup();queue(tireHit(b));failControlOnce(b);
-  await assert.rejects(command("next"),/control hook failed/);
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.tires" in update){armed=false;throw new Error("tire hook failed");}return result;};
+  await assert.rejects(command("next"),/tire hook failed/);
   const key=`${saved.id}:0`;
   await assert.rejects(command("next"),/tire 1 damage was interrupted and is not repeated/);
   assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`&&note.hit===key));
   assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,1);
   assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
   assert.equal(saved.pending.length,0);assert.equal(b.system.tires[0].value,6);assert.ok(!saved.reconcile.some(note=>note.hit===key));
+});
+
+test("a cancelled tire write is retried, and a tire hit's control check is its own step",async()=>{
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;return undefined;}return original(update);};
+  await assert.rejects(command("next"),/Target car: the tire damage was not saved/);
+  assert.equal(b.system.tires[0].value,9);failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.equal(b.system.tires[0].value,6);
+  assert.match(await command("next"),/tire 1 damage already applied/);
+  assert.equal(b.system.tires[0].value,6);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
+});
+
+test("a cancelled wheelguard write stops the hit before the tire is damaged",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue(tireHit(b));guard.update=async()=>guard;
+  await assert.rejects(command("next"),/Target car: .* damage was not saved/);
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a queued pedestrian injury whose medical record is stripped is not applied again",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;
+  const update=p.update.bind(p);let armed=true;p.update=async changes=>{if(armed&&"system.medical" in changes){armed=false;const {"system.medical":_,...rest}=changes;return update(rest);}return update(changes);};
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:1});const health=p.system.health.value;
+  await assert.rejects(command("next"),/Walker: the injury was not saved/);
+  assert.equal(p.system.health.value,health-1);
+  assert.match(await command("next"),/injury from this hit was interrupted and may or may not have applied/);
+  assert.equal(p.system.health.value,health-1);assert.equal(saved.pending.length,0);
 });
 
 test("a turret hit whose control check throws after the damage saved applies the damage once on retry",async()=>{

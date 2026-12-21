@@ -1803,9 +1803,10 @@ note for it, replaced on each stop. A held or stopped head is never stuck: the G
 records; any part already applied stays.
 
 Interim, until tire tracking (a follow-up change) merges: a queued tire hit,
-with its wheelguard interception, tire-loss effects and control check, runs as
-one step. If it stops after changing anything, it is not repeated; it holds on
-its note for the GM to finish by hand and discard. No release should be cut
+with its wheelguard interception and tire-loss effects, runs as one step, read
+back, and its control check as another. If the tire step stops after changing
+anything, it is not repeated; it holds on its note for the GM to finish by hand
+and discard. A queued hit on a pedestrian is one injury step. No release should be cut
 with this interim rule.
 Not covered: sidecar hits, direct GM damage commands and queued pedestrian
 injuries.

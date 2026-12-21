@@ -840,11 +840,14 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   if (hit.tire !== undefined) {
     if (!key) return damageTireIndex(actor, hit.tire, hit, state);
     // Interim until tire tracking (a follow-up change): a keyed tire hit runs
-    // once as one step; a retry after it changed anything holds for the GM.
+    // once as one step, its control check as another; a retry after the tire
+    // step changed anything holds for the GM.
     const before = stepState([actor]);
-    const {status, value} = await runHitStep(state, actor, key, "tire", () => damageTireIndex(actor, hit.tire, hit, state), () => stepState([actor]) === before);
+    const {status, value} = await runHitStep(state, actor, key, "tire", () => damageTireIndex(actor, hit.tire, {...hit, controlAmount: 0}, state), () => stepState([actor]) === before);
     if (status === "unknown") throw new Error(`tire ${hit.tire + 1} damage was interrupted and is not repeated. Apply what is missing by hand, then discard the hit.`);
-    return status === "ran" ? value : `${actor.name}: tire ${hit.tire + 1} damage already applied`;
+    const hazard = hit.wheelDamage && damageHazard(hit.controlAmount ?? hit.amount);
+    const control = hazard ? await controlStep(state, key, actor, control => applyControl(actor, hazard, 2, state, hit.travelHeading, {result: control})) : "";
+    return [status === "ran" ? value : `${actor.name}: tire ${hit.tire + 1} damage already applied`, control].filter(Boolean).join(" ");
   }
   if (hit.searchlight) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
@@ -1257,7 +1260,7 @@ async function advancePhase(user,payload) {
         const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
         if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
       }
-      summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state,undefined,key));
+      summaries.push(target.type==="driver"?await hitStep(state,target,key,`injury:${target.id}`,`${target.name}'s injury from this hit`,()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));
     } catch(error) {
       // Every stop of a queued hit (a malformed record, a conflict, a part
       // gone) leaves one note, with its latest reason, that the GM can answer
@@ -1734,7 +1737,9 @@ async function updateTires(actor,tires,state,heading,progress) {
   const {control,onLoss}=progress??{};
   const result=tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[];
-  await actor.update({"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{})});
+  const handlingClass=actor.system.handlingClass+result.classChange,flag=value=>Boolean(value);
+  await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,...(result.handlingLost?{"system.handling":-6}:{})});
+  if(actor.system.handlingClass!==handlingClass||(result.handlingLost&&actor.system.handling!==-6)||tires.some((tire,index)=>{const saved=actor.system.tires[index];return saved?.value!==tire.value||flag(saved?.wheelLost)!==flag(tire.wheelLost)||flag(saved?.missing)!==flag(tire.missing);}))throw new Error(`${actor.name}: the tire damage was not saved.`);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     onLoss?.();
