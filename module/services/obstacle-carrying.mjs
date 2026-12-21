@@ -339,7 +339,9 @@ const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean)
 // Returns a guard for the steps that follow: this write must still stand.
 // Its settle() rechecks both after each later write, putting back as in 4.
 // `holds` is built on orphanHolds, so every correction relies on one list.
-async function correctionWrite(what,changes,holds) {
+// `transferred`: if another character picked up the consumed copy meanwhile,
+// this character no longer holds it; it clears its record (clearCorrected).
+async function correctionWrite(what,changes,holds,transferred) {
   const before=rawStore(),keys=Object.keys(changes);
   const same=values=>keys.every(key=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(values[key]??null));
   const changed=`the GM's record of this obstacle changed during the ${what}`;
@@ -347,7 +349,10 @@ async function correctionWrite(what,changes,holds) {
   const putBack=async(message,failed=null)=>{
     const head=message.replace(/\.$/,"");
     try{await rollBack(what,changes,before,failed);return `${head}; the GM's records were put back.`;}
-    catch(error){return `${head}; ${error instanceof TransferStopped?stoppedNote(error,"the GM's records it still held were put back and the others left as they are"):"the GM's records could not be put back, so the GM must check them"}.`;}
+    catch(error){
+      const gone=error instanceof TransferStopped&&keys.some(key=>!key.startsWith(OPERATION)&&!rawStore()[key]&&twinned(key,before[key]?.from,before[key]?.placing)),note=gone?await transferred():"";
+      return `${head}; ${error instanceof TransferStopped?stoppedNote(error,"the GM's records it still held were put back and the others left as they are"):"the GM's records could not be put back, so the GM must check them"}${gone?`; this character no longer carries it, ${note?`but its record was not cleared.${note}`:"so its record was cleared."}`:"."}`;
+    }
   };
   try{await writeStoreKeys(changes,"The GM's carried-obstacle record was not saved",guardOf(what,()=>same(before)?holds():changed));}
   catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,error);throw error;}
@@ -357,6 +362,8 @@ async function correctionWrite(what,changes,holds) {
   guard.settle=async()=>{const late=checked(guard.expect);if(late)throw new Error(await putBack(`The ${what} stopped: ${late.message}`));};
   return guard;
 }
+// Clears the character's record after a correction's copy went to another character.
+const released=(actor,entry,pendingOf,what)=>()=>clearCorrected(actor,{...guardOf(what,()=>null),settle:async()=>{}},entry,pendingOf,what);
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
 // A GM correction works on the named counter's scene, once that counter is
 // checked to be this character's; without one, on the character's own scene.
@@ -389,7 +396,7 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   const attempt=matches(live)?live.attempt:owner&&mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null;
   const cancelled=operation=>attempt!==null&&operation?.kind==="obstacleCarry"&&matches(operation)&&operation.attempt===attempt;
   // The original Region must still be there, or cancelling would lose both copies.
-  const guard=await correctionWrite("cancellation",removals,()=>orphanHolds(entry,"cancel",actor,scene));
+  const guard=await correctionWrite("cancellation",removals,()=>orphanHolds(entry,"cancel",actor,scene),released(actor,entry,cancelled,"cancellation"));
   return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${await clearCorrected(actor,guard,entry,cancelled,"cancellation")}`;
 }
 
@@ -438,7 +445,7 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   // The placed Region must still be the stored obstacle, or the last copy goes.
   // The departed carrier's pending put-down of it ends with it; others stay.
   const former=formerOperation(entry,actor);
-  const guard=await correctionWrite("correction",{[entry.id]:null,...ended(former)},()=>orphanHolds(entry,"reconcile",actor,scene));
+  const guard=await correctionWrite("correction",{[entry.id]:null,...ended(former)},()=>orphanHolds(entry,"reconcile",actor,scene),released(actor,entry,copyOf(former),"correction"));
   // A recreated carrier still mirroring this record, or a copy of the ended
   // operation of the same attempt, is cleared too, as each is at the write.
   return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.${await clearCorrected(actor,guard,entry,copyOf(former),"correction")}`;
