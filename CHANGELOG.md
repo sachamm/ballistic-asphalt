@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show each vehicle's declared weapon ports on its sheet: the class from the
+  weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
+  location, never the exact weapon. A multi-fire rocket pod counts as one rocket.
+  Weapons in a lowered concealed turret aren't listed.
 - Add the portable shop as four $1,000, 75 lb, one-space field workshop cases
   with 2 DP each. The +1 portable-workshop repair option now needs a working
   case on the serviced vehicle. With cases missing or destroyed, a 1d100 part
