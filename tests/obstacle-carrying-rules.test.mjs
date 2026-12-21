@@ -244,8 +244,13 @@ test("the pick-up preflight guarantees the put-down at the same centre, and plac
   assert.equal(putDownRefusal(obstacle(),{x:100,y:100}),null);
   // Translation invariance: the same polygon from two original positions.
   const at=x=>({type:"polygon",points:[x,0,x+5,0,x+5,50,x,50]});
-  const place=x=>{try{return shapesCenteredAt([at(x)],{x:100,y:100},0.2);}catch(error){return error.message;}};
+  // At 0.2 the 5 px side is exactly one pixel: placed the same from either position.
+  const place=x=>shapesCenteredAt([at(x)],{x:100.5,y:100.5},0.2);
   assert.deepEqual(place(159),place(0));
+  assert.deepEqual(place(0),[{type:"polygon",points:[100,96,101,96,101,106,100,106],gridBased:false,hole:false}]);
+  // And refused the same from either position when a side drops under a pixel.
+  const thinAt=x=>()=>shapesCenteredAt([{type:"polygon",points:[x,0,x+4,0,x+4,50,x,50]}],{x:100.5,y:100.5},0.2);
+  for(const x of [0,159])assert.throws(thinAt(x),/too small to place/);
   // topInclusive must be a boolean when given.
   assert.match(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:1}})),/topInclusive must be true or false/);
   assert.equal(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:true}})),null);
