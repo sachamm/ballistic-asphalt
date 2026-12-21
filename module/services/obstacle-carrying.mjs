@@ -379,8 +379,8 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     throw error;
   }
   const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guard);}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
-  // A source Region restored meanwhile ends the put-down: the destination is
-  // dropped, once no placed copy of this put-down is left.
+  // A put-down that ends unfinished drops its destination once no placed
+  // copy of it is left, so the obstacle can be handled again.
   const unplace=async error=>{
     try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry});}
     catch(rollback){error.message+=`; the GM's stored copy still records the put-down (${rollback.message.replace(/\.$/,"")}), so the GM must check it`;}
@@ -398,7 +398,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     const stopped=await remove(leftover);
     if(stopped)throw new Error(`${error.message.replace(/\.$/,"")}; ${stopped.replace(/^The/,"the").replace(/\.$/,"")}, so the placed copy was left for the active GM to check against this character's carried obstacle`);
     if(leftover.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the placed copy was not removed, so the GM must remove it`);
-    throw error;
+    return unplace(error);
   };
   // The persisted Region must be the one asked for: obstacle terrain, its
   // transfer marker and the expected shape, in the carrier's reach.
@@ -416,14 +416,14 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     if(!expected||!shapesEquivalent(expected.shapes,placing.data.shapes)||JSON.stringify(expected.elevation??null)!==JSON.stringify(placing.data.elevation??null)||JSON.stringify(expected.levels??null)!==JSON.stringify(placing.data.levels??null))return "The character moved during the put-down";
   });
   if(moved)return undo(moved,[id]);
-  if(sourceBack(entry,scene)){const back=new Error(SOURCE_BACK);await undo(back,[id]).catch(error=>{if(error!==back)throw error;});return unplace(back);}
+  if(sourceBack(entry,scene))return undo(new Error(SOURCE_BACK),[id]);
   try{await consume();}
   catch(error){
     if(error instanceof TransferStopped)throw new Error(`${error.message}; the placed obstacle Region was left for the active GM to check against this character's carried obstacle`);
     const stopped=await remove([id]);
     if(stopped)throw new Error(`${error.message.replace(/\.$/,"")}; ${stopped.replace(/^The/,"the").replace(/\.$/,"")}, so the placed copy was left for the active GM to check against this character's carried obstacle`);
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
-    throw error;
+    return unplace(error);
   }
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id)}`;
 }
@@ -432,8 +432,8 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
 // note when that write didn't save (the store already says nothing is held).
 // The guard is the caller's: the write only happens while it still holds.
 async function clearCarrier(actor,guard,recordId) {
-  const live=obstacleOperation(actor),mirror=actor.system.personalOperation;
-  const unchanged={...guard,expect:()=>guard.expect?.()??(carriedEntry(actor,{gm:true})?"another obstacle was given to this character":![recordId,undefined].includes(actor.system.carriedObstacle?.id)||JSON.stringify(obstacleOperation(actor))!==JSON.stringify(live)?"the character's record changed":null)};
+  const live=obstacleOperation(actor),mirror=actor.system.personalOperation,seen=actor.system.carriedObstacle?.id;
+  const unchanged={...guard,expect:()=>guard.expect?.()??(carriedEntry(actor,{gm:true})?"another obstacle was given to this character":![recordId,undefined,seen].includes(actor.system.carriedObstacle?.id)||JSON.stringify(obstacleOperation(actor))!==JSON.stringify(live)?"the character's record changed":null)};
   const pending=mirror?.kind==="obstacleCarry"&&!(live&&live.attempt===mirror.attempt);
   const operationCleared=document=>!pending||document.system.personalOperation?.kind!=="obstacleCarry";
   let failure;
