@@ -1254,3 +1254,13 @@ test("a placement without a saved destination is never recovered automatically",
   await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/No orphaned put-down with that record can be finished/);
   assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id],"the stored copy is still there for the GM to correct");
 });
+
+test("the GM clears a duplicate's copied record without touching the live carrier's copy",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const {p:twin}=walker("Twin");twin.system.carriedObstacle={...p.system.carriedObstacle};
+  assert.equal(carriedEntry(twin,{gm:true}),null,"the live carrier's copy isn't reached through the duplicate");
+  assert.match(await command("putDownObstacle",twin,{tokenUuid:scene.tokens.at(-1).uuid}),/no stored obstacle matches this character's record, so the record was cleared/);
+  assert.equal(carryingObstacle(twin.system),false);
+  assert.equal(carriedEntry(p).name,"Crate");assert.equal(carryingObstacle(p.system),true);
+});

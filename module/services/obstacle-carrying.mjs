@@ -491,8 +491,11 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const token=await tokenFor(actor,payload.tokenUuid,user);
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
-    // Cleared only while no stored copy appears behind the mirrored id.
-    const unbacked=tracked("put-down",actor.system.carriedObstacle?.id??"",null);
+    // Cleared only while this character still has no stored copy of its own
+    // and mirrors the same id; another live carrier's copy of that id (a
+    // duplicated character) is left alone.
+    const mirroredId=actor.system.carriedObstacle?.id;
+    const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
     // A put-down whose last write failed left only the mirrored id: finish it.
     if(placedRegions(actor.system.carriedObstacle?.id,game.scenes?.contents??[token.parent]).length)return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,unbacked)}`;
     // The GM clears a record that no stored copy backs.
