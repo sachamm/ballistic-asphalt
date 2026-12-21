@@ -3070,7 +3070,10 @@ Interpretations for confirmation:
   under the carrier. A shape that would collapse at the new scene's scale
   (a side or edge under one pixel before rounding, an outline that touches
   itself, or a drop point that isn't strictly inside the rounded shape) is
-  refused.
+  refused. Scaled offsets are taken from the shape's first corner, so the
+  result doesn't depend on where it sat. A pick-up first runs the same
+  placement at the carrier's own centre and scale (`putDownRefusal`), so an
+  admitted obstacle can always be put down where it was picked up.
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).

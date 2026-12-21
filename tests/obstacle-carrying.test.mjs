@@ -1024,3 +1024,16 @@ test("a pick-up rollback reports a pace that didn't come back",async()=>{
   await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/carried-obstacle record was not cleared/);
   scene.deleteEmbeddedDocuments=remove;p.update=update;
 });
+
+test("a pick-up is refused where the same obstacle couldn't be put down again",async()=>{
+  // On a 200 px grid the carrier's centre is a whole pixel; a one-pixel-wide
+  // obstacle can't sit strictly around it, so it isn't taken.
+  const {p}=walker();scene.grid.size=200;Object.assign(scene.tokens[0],{x:200,y:200});
+  const thin=region("Post",{kind:"obstacle"},rect(250,240,1,20));
+  await assert.rejects(command("pickUpObstacle",p,{regionId:thin.id}),/can't be carried: The obstacle can't be placed over the carrier's square/);
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+  // A wider one is taken and put back down on the same square.
+  const post=region("Wide post",{kind:"obstacle"},rect(250,240,10,20));
+  assert.match(await command("pickUpObstacle",p,{regionId:post.id}),/picked up Wide post/);
+  assert.match(await command("putDownObstacle",p),/put down Wide post/);
+});
