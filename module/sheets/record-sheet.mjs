@@ -33,7 +33,7 @@ import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
-import {SKILLS,CLIMBING_TASKS,characterSkill} from "../rules/characters.mjs";
+import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
 import {searchlightStatus} from "../rules/searchlights.mjs";
@@ -214,6 +214,7 @@ function recordSheet(Base) {
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"?this._input("climbingTask"):"";return this._command("skillCheck",{skill,modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
+        skillContest: function() {return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true)});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
@@ -1427,6 +1428,9 @@ function recordSheet(Base) {
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
+        // The GM's Contest of skills control (Classic p. 39): the other side is
+        // another conscious character, with plain skill names since its levels differ.
+        ...(document.type==="driver"&&game.user.isGM?{contestOpponents:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})),contestSkills:Object.entries(SKILLS).map(([value,label])=>({value,label})),contestKinds:Object.entries(CONTEST_KINDS).map(([value,label])=>({value,label}))}:{}),
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
         characterSkills:document.type==="driver"?Object.entries(SKILLS).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
