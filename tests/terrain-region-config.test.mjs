@@ -378,3 +378,15 @@ test("another user's change clears an earlier success message (pre-review)",asyn
   creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};await fire("updateRegion",creek,{},{},"other-gm");await app.rendering;
   assert.equal(app.terrainStatus,"");assert.equal(app.element.status.textContent,"");
 });
+
+test("an overlapping write that wins is reported as an overlap, and the next save is decided afresh (pre-review)",async()=>{
+  const creek=region("Creek"),{app,TerrainRegionConfig}=await openForm(creek),update=creek.update;
+  // Another GM's write lands after the form's, so the read-back finds theirs.
+  creek.update=async(data,options={})=>{const result=await update(data);await fire("updateRegion",creek,data,options,"gm");creek.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};await fire("updateRegion",creek,{},{},"other-gm");return result;};
+  type(app,{kind:"debris"});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,TERRAIN_OVERLAPPED);assert.deepEqual(tag(creek),{kind:"rubble"});
+  creek.update=update;type(app,{kind:"debris"});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(app.terrainError,"");assert.deepEqual(tag(creek),{kind:"debris"});
+});

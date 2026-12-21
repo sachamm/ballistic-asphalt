@@ -3,7 +3,7 @@
 // replaces the console helper for ordinary use; both save through
 // configureTerrainRegion, which is GM-only and admits a tag only if the
 // movement engine reads it.
-import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED} from "../services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -136,8 +136,10 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
           if(this.terrainIntervened)throw new Error(TERRAIN_OVERLAPPED);
           return result;
         } catch(error) {
-          if([TERRAIN_CHANGED,TERRAIN_OVERLAPPED].includes(error?.message))this.terrainRetake=true;
-          throw error;
+          // An observed overlap explains a failed read-back too.
+          const reported=this.terrainIntervened&&error?.message===TERRAIN_UNCONFIRMED?new Error(TERRAIN_OVERLAPPED):error;
+          if([TERRAIN_CHANGED,TERRAIN_OVERLAPPED].includes(reported?.message))this.terrainRetake=true;
+          throw reported;
         }
       },
       render:async()=>{if(this.rendered!==false)await this.render();},control
