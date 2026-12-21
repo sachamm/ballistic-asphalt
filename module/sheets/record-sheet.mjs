@@ -12,6 +12,7 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {crewMechanismHelp} from "./crew-availability.mjs";
+import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -382,6 +383,25 @@ function recordSheet(Base) {
         if(notice.textContent!==message)notice.textContent=message;
         if(message)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
       }
+    }
+    // Campaign service: explains the current selection's refusal on the
+    // Attempt service button. View-only; the command stays enabled.
+    _refreshServiceAvailability() {
+      const help=this.element?.querySelector("[data-service-unavailable]"),button=this.element?.querySelector('[data-action="service"]');
+      if(!help||!button)return;
+      const document=this.document,selection=Object.fromEntries(Object.entries(SERVICE_INPUTS).map(([key,input])=>[key,this._input(input)]));
+      const text=serviceAvailabilityText({vehicle:document,user:game.user,active:encounter().active,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items)});
+      if(help.textContent!==text)help.textContent=text;
+      help.hidden=!text;
+      if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
+    }
+    _bindServiceAvailability(options) {
+      if(!this.element?.querySelector("[data-service-unavailable]"))return;
+      this._refreshServiceAvailability();
+      const refresh=()=>this._refreshServiceAvailability();
+      for(const key of Object.values(SERVICE_INPUTS))for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
+      // Records outside this sheet (the mechanic) can change without a render.
+      this.element.querySelector('[data-action="service"]')?.addEventListener("focus",refresh,options);
     }
     _bindReloadInputs(options) {
       this._refreshReloadErrors();
@@ -853,6 +873,7 @@ function recordSheet(Base) {
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindReloadInputs(listenerOptions);
+      this._bindServiceAvailability(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
@@ -1104,6 +1125,7 @@ function recordSheet(Base) {
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,
+        serviceHelpId:`${this.id}-service-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],

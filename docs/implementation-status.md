@@ -374,6 +374,10 @@ Concealed turret and retractable wheelguard pair buttons also [explain
 mechanism-level refusals](sheet-verification.md#crew-mechanism-command-explanations)
 in advance. The selected crew member is still checked only after sending.
 
+The GM's Campaign service Attempt service button also [explains the current
+selection's refusal](sheet-verification.md#campaign-service-explanations)
+in advance. Campaign purchases still report refusals only after sending.
+
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
 substitutions are reproduced and blocked; clear controls, Preview, refreshed-wall
