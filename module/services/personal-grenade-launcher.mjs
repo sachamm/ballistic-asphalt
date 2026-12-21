@@ -5,6 +5,7 @@ import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery,personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
+import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
@@ -202,8 +203,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const planned=JSON.parse(JSON.stringify(data));
   const aim=current=>{
     const clouds=(deps.roadZones?.(scene,pose.scale,current)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-    const vision=personalVision(actor,{night:current.nightCombat});
-    return planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse});
+    const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose});
+    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
@@ -247,5 +248,5 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // A save the encounter store could not confirm reads the same as one that did not persist.
   if(!saved)await recover(saveError&&saveError.code!=="encounter-unconfirmed"?saveError:new Error("The launched grenade was not confirmed saved in the encounter."),steps);
   if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
-  return `${actor.name}, ${item.name}: launched ${shot.round} grenade (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
+  return `${actor.name}, ${item.name}: launched ${shot.round} grenade${grenadeLightNote(shot.lit)} (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

@@ -190,6 +190,46 @@ Interpretations, flagged for Sacha on #13:
 Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
 `tests/movement-scene-inputs.test.mjs`.
 
+### Pedestrians in rubble, December 21, 2026 (Issue #13, slice d)
+
+Classic p. 37 lets pedestrians move through rubble at one square per second
+(one turn), moving only in phase 1. The pedestrian step command now applies
+this to rubble Regions:
+
+- A step counts as rubble movement when the pedestrian's quarter-inch square
+  overlaps a rubble Region's interior at the start, during or at the end of the
+  step. "During" is checked continuously with the terrain detector's swept
+  footprint, so a diagonal step that clips a Region's corner counts. Touching the
+  Region's edge does not count.
+- A rubble step is allowed only in phase 1, and only if the pedestrian has not
+  moved, or finished moving, yet that turn. Finishing movement records an
+  explicit marker for the turn, so a crawler that declines in phase 1 (where its
+  schedule gives it nothing) has still given up the square. It is the pedestrian's whole
+  movement for the turn, so no open-ground step follows it.
+- The square replaces the pace's phase schedule. Any pace that can move
+  (running, sprinting, or crawling while prone) may take it. Standing still,
+  resting, standing up and having fired this turn still prevent it.
+- A rubble Region whose shape cannot be read is named in the step report.
+- The rubble square is the whole turn's movement, so it is recorded as the
+  turn's full movement budget. Turn-wide limits then treat it as a full move:
+  melee, which needs no more than half the turn's movement, is refused after it.
+
+Interpretations for confirmation:
+- **Leaving rubble.** Stepping out of rubble is also moving through rubble, so
+  it takes the turn's phase-1 square.
+- **Earlier movement.** A pedestrian who has already moved this turn on open
+  ground cannot enter rubble until the next turn's phase 1.
+- **Crawling.** Crawlers normally move only in phases 2 and 4. Here they take
+  their rubble square in phase 1 like everyone else.
+
+Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
+unspent movement, which may make slower movers wait. "Finish movement here"
+declines it. This change does not touch rubble's attack modifiers (p. 37) or
+the GM's personal cover choice, and standing in a rubble Region does not set
+that cover. Building collapse does not create rubble Regions; the GM draws them.
+
+Tests: `tests/pedestrian-rubble.test.mjs`.
+
 ### Water travel, December 21, 2026
 
 Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
@@ -444,6 +484,83 @@ contact record names the Region, not its terrain kind: if the GM retags a
 Region from fixed obstacle to ditch (or back) while a counter still touches it,
 the earlier record stands until a phase end finds the counter clear.
 
+
+## Evening-out, December 21, 2026 (Issue #12)
+
+Classic p. 14: after a maneuver that leaves the counter parallel to the grid
+lines, the owner may move it a fraction of a square in any direction so that
+it sits exactly on the grid lines. This is a D0 maneuver and changes neither
+speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+onto the grid" control apply it:
+
+- The counter must face a multiple of 90 degrees, and its length and width
+  must be whole quarter-inch squares.
+- For each axis that is off the grid, the owner chooses which grid line to
+  move to. The near edge (left or top) lands on that quarter-inch line, so the
+  move on each axis is under one square. An axis already on the grid takes no
+  direction.
+- There is no control roll. Speed, handling and the phase's movement are
+  unchanged.
+
+Interpretations for confirmation:
+- **When.** Evening-out is allowed in the phase of a maneuver move (any kind
+  other than straight), once per phase, after the maneuver. It doesn't use up
+  the phase's one maneuver, since it is part of coming out of one. Only the
+  counter that made the maneuver may even out, and only while it is still
+  where the maneuver left it (not after it has moved, turned or changed scene
+  level, or been resized). Its landing snapshot (saved position, size,
+  rotation, scene level and elevation) is read as it lands, before road
+  effects, along with the token's last modification time. Every pose
+  confirmation compares that whole snapshot. Any later
+  change to the token, even a move away and back, changes that time and ends
+  eligibility. A token without a modification time cannot even out, so the
+  check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
+  is refused while a crash or special maneuver is pending.
+- **Grid.** Grid lines are every quarter inch from the canvas's upper-left
+  corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
+  pixels, so a counter within half a pixel of a line counts as on it and keeps
+  its saved coordinate on that axis, and the
+  contact check below uses the whole-pixel position the token will be saved at.
+- **Contact.** Nowhere in the area it sweeps may the move bring the counter
+  into contact with anything it was not already touching: terrain Regions (including surface Regions),
+  road fields such as oil or mines, and other vehicle or pedestrian counters
+  on the same scene level. Evening-out is a tidy-up, not travel, so it
+  triggers no hazards or zone effects. Only the GM's refusal names what would
+  be touched, since a player may not be able to see it.
+  Ending exactly edge to edge with something (a road field included) is not
+  contact, as for movement and terrain elsewhere. Road fields are checked on
+  every scene level, as ordinary movement treats them; terrain Regions follow
+  the counter's level. The counter's centre also may not pass over or end on a
+  different road surface anywhere along its path (the surface Regions under
+  the centre decide it, as for movement), because evening-out settles no road
+  conditions. Walls and
+  scene bounds are checked with the same native endpoint check as ordinary
+  movement, and a move they would shorten is refused.
+- **Recording.** A maneuver move allows evening-out only when the counter is
+  saved at the maneuver's end. The record is written after the move's road
+  effects, so a failure there is reported and the move still completes.
+  The record is confirmed by reading back all of it, the whole snapshot
+  included.
+  The phase's use is the source of truth. Evening-out runs every check, then
+  spends the use with a confirmed write before the counter moves. It then
+  repeats the same checks against the scene as it now stands, with no await
+  before the counter update. If that second check refuses, nothing moved and
+  the use is refunded through a guarded write; the report then says separately
+  whether the counter can still even out, since an edit in between may have
+  ended its eligibility. If the refund cannot be saved, the use stays spent. Every write is judged by reading it back, whether or not
+  the call threw. A spend that is saved but reports an error is refunded
+  (nothing has moved); if that refund cannot be confirmed, the outcome is
+  reported as uncertain for the GM. A counter update that is saved but reports
+  an error counts as done. A landing whose token has no modification time
+  records no eligibility, and the move result says evening-out is unavailable.
+  Once the counter update has been attempted, the use
+  stays spent: a refused update leaves it spent, and an update that puts the
+  counter anywhere but the checked snapshot (position, size, rotation, level
+  or elevation) is reported to the GM for
+  review. Moving the counter back to where the maneuver left it never regains
+  the use.
+
+Tests: `tests/evening-out.test.mjs`.
 
 ## Jumping, falling, and edge drops, December 14, 2026
 
@@ -1245,6 +1362,33 @@ The controlled-skid distance continuation above is an explicit interpretation
 for declared controlled skids, not a change to the p. 17 half-move limit for
 uncontrolled table skids.
 
+Crash Table 1 (p. 17) moves a skidding or spinning vehicle along the direction
+it was travelling before the maneuver or hazard that caused the crash, which may
+differ from where it points. Every crash heading is therefore its direction of
+travel: the counter's facing, or the opposite direction while it reverses. This
+covers maneuvers, controlled skids, speed-change and GM hazards, road zones,
+jump landings, tire and wheel loss, bootleggers, cycle blades, sidecar jettison
+and queued hits (gunfire, grenade blasts, melee and personal fire), as well as
+collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
+target's speed when the hit is queued. A control roll given no heading (sidecar
+jettison, area-sweep and mine-burst hits) reads the counter's current facing and
+speed; it used to default to 0 degrees. GM hazards, braking and jump landings
+also read the counter's current facing rather than the facing recorded at the
+last move, because crash movement such as a fishtail can turn the counter
+without recording a move.
+A crash that replaces one under way, or pending from an earlier phase, keeps the
+recorded heading, since the vehicle is still moving that way. Later replacements
+in the same phase keep it too (the record marks the heading as inherited). A crash recorded
+earlier in the same phase has not moved the vehicle yet, so a worse one replacing
+it (for example a maneuver's crash after a road hazard on the same move) uses its
+own heading. After a skid's slide, the rest of
+the phase's move is ordinary travel, so a reversing vehicle continues backwards.
+A road zone met while a crash moves the counter takes the crash's heading on the
+slide itself and ordinary travel on the rest of a skid's move, including in the
+crash's final phase after its record is cleared. A crash from a contact on that
+ordinary-travel part takes the ordinary heading even when a follow-up skid is
+already pending.
+
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.
 Solid road fields therefore check movement paths, while burning-oil exposure
@@ -1497,8 +1641,21 @@ turn takes no night penalty. That includes the reduced −1 for night optics,
 since the entry is "no penalty for darkness". Vehicle weapon fire (aimed,
 linked and fixed automatic), hand-weapon fire, area sweeps, tripod weapons and
 melee read searchlight state. An area sweep checks each pedestrian in its
-cluster separately, so only the tracked ones lose the night entry. Thrown or
-launched grenades still take the night penalty against a tracked target.
+cluster separately, so only the tracked ones lose the night entry.
+
+Grenades (thrown on foot or from a vehicle, vehicle grenade launchers and the
+hand-held launcher) read searchlight state too. A grenade is aimed at a point
+(p. 35), not at an object. Interpretation: it attacks a tracked object when the
+aimed point lies on that object's counter, edges included, so it then takes no
+night penalty. A point off every tracked counter keeps the night entry, even if
+the blast would reach a tracked object. A grenade placed in an adjacent square
+makes no landing roll, so no modifier applies to it. A grenade thrown from a
+vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
+occupants are blinded this turn. A launcher fired from the lamp car is not
+blinded by its own light, and on-foot throwers and hand-held launchers are
+never blinded, as above. The throw or launch report names either adjustment.
+Counter levels are not compared, because grenades do not yet model scene
+levels.
 
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons

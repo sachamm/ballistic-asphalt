@@ -304,7 +304,7 @@ test("the GM can set down an obstacle whose unlinked carrier's counter was recre
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle=structuredClone(p.system.carriedObstacle);
   game.actors.push(copy);scene.tokens[0].actor=copy;
   await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/record of this carried obstacle is missing/);
-  // A live carrier's copy isn't reachable through another actor.
+  // A live carrier's copy isn't reachable.
   assert.equal(carriedEntry(copy,{gm:true}),null);
   documents.delete(p.uuid);
   // Recovery is a GM correction and completes at once, even in an encounter.
@@ -564,7 +564,7 @@ test("the GM takes over an orphaned reservation even when the new counter has no
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
   game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
   await assert.rejects(execute({action:"pickUpObstacle",actorUuid:copy.uuid,payload:{regionId:obstacle.id}},owner),/Another character's pick-up of this obstacle isn't finished/);
-  // The named counter's scene, not the GM's view or first counter.
+  // The named counter's scene is searched.
   const real=scene.tokens[0],other={id:"other",regions:new Collection()};game.scenes={contents:[scene,other],get:id=>[scene,other].find(s=>s.id===id)};
   copy.getActiveTokens=()=>[{documentName:"Token",actor:copy,parent:other},real];canvas.scene=other;
   assert.match(await command("pickUpObstacle",copy,{regionId:obstacle.id,tokenUuid:real.uuid}),/picked up Crate/);
@@ -775,11 +775,18 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   assert.deepEqual(view.reconcilable.map(fix=>fix.entryId),[id]);
   assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="reconcileObstaclePutDown"/);
   await assert.rejects(execute({action:"reconcileObstaclePutDown",actorUuid:copy.uuid,payload:{entryId:id}},owner),/Only the GM/);
+  await assert.rejects(command("pickUpObstacle",copy,{regionId:scene.regions[0].id}),/its carrier no longer exists; the GM must finish the orphaned put-down/);
+  // Another GM removes the placed Region while the copy is being consumed: the copy is put back.
+  const placed=scene.regions[0];let once=true;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await remove.call(scene,"Region",[placed.id]);}return result;};
+  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/The placed Region of Crate changed or was removed while its put-down was being finished; the stored copy was kept\.$/);
+  game.settings.set=set;assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id]);
+  scene.regions.push(placed);
   assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),/interrupted put-down was finished/);
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.equal(scene.regions.length,1);
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[scene.regions[0].id],"the placed obstacle can be picked up again");
   // A cancellation that can't save leaves both the reservation and its operation.
-  const store={"r":{id:"r",name:"Crate",carrier:copy.uuid,region:{},from:{scene:scene.id,region:scene.regions[0].id}},[`operation:${copy.uuid}`]:{kind:"obstacleCarry",action:"pickUp",scene:scene.id,region:scene.regions[0].id,committed:true,encounter:"x",at:0}};
+  const store={"r":{id:"r",name:"Crate",carrier:copy.uuid,region:{},from:{scene:scene.id,region:scene.regions[0].id}},[`operation:${copy.uuid}`]:{kind:"obstacleCarry",action:"pickUp",owner:copy.uuid,scene:scene.id,region:scene.regions[0].id,committed:true,encounter:"x",at:0}};
   await set("ballistic-asphalt","carriedObstacles",store);
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")throw new Error("disconnected");return set(...args);};
   await assert.rejects(command("cancelObstaclePickUp",copy,{entryId:"r"}),/disconnected/);

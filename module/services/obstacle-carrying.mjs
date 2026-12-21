@@ -140,8 +140,8 @@ function entryPlacements(entry,scenes) {
   const found=placedRegions(entry.id,scenes),saved=entry.placing&&scenes.find(scene=>scene?.id===entry.placing.scene)?.regions?.get(entry.placing.id);
   return saved&&!found.includes(saved)?[...found,saved]:found;
 }
-// Regions belonging to an unfinished put-down's saved destination.
-const savedDestination=region=>Object.values(carriedStore()).some(entry=>entry?.placing?.id===region.id&&entry.placing.scene===region.parent?.id);
+// The stored copy whose unfinished put-down saved this Region as its destination.
+const savedDestination=region=>Object.values(carriedStore()).find(entry=>entry?.placing?.id===region.id&&entry.placing.scene===region.parent?.id)??null;
 // The stored obstacle a saved destination was computed from (without carrier
 // or destination); a later correction makes the placement stale.
 const obstacleFingerprint=entry=>{const {carrier,placing,...rest}=entry??{};return JSON.stringify(rest);};
@@ -170,13 +170,15 @@ const sceneById=id=>globalThis.game?.scenes?.get?.(id)??(globalThis.canvas?.scen
 // A stored copy whose pick-up never removed its source Region.
 const unfinishedPickUp=(scene,regionId)=>Object.values(carriedStore()).find(entry=>entry?.from?.scene===scene?.id&&entry.from.region===regionId)??null;
 const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its carrier must put it down again first.";
+const ORPHANED_PUT_DOWN="This obstacle's last put-down isn't finished and its carrier no longer exists; the GM must finish the orphaned put-down from a character's sheet, or remove this Region if it no longer matches the stored obstacle.";
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
-  if(placedFrom&&carriedStore()[placedFrom]||savedDestination(region))return UNFINISHED_PUT_DOWN;
+  const putDown=placedFrom&&carriedStore()[placedFrom]||savedDestination(region);
+  if(putDown)return carrierGone(putDown)?ORPHANED_PUT_DOWN:UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
   // The GM may take over a reservation whose carrier no longer exists.
   if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)))return OTHER_PICK_UP;
@@ -219,16 +221,19 @@ export function obstacleCorrections(actor,scene) {
     const gone=carrierGone(entry),mine=entry.carrier===actor.uuid||entry.id===mirrored&&gone;
     if(sourceExists&&!entry.placing&&(mine||gone&&entry.from.scene===scene?.id))list.push({entryId:entry.id,name:entry.name,mode:"cancel"});
     else if(!sourceExists&&gone) {
-      const placed=(globalThis.game?.scenes?.contents??[scene].filter(Boolean)).flatMap(candidate=>entryPlacements(entry,[candidate]).map(region=>({region,scene:candidate})));
+      const placed=entryPlacements(entry,scenesOf(scene));
       // Placed by an interrupted put-down: the GM only needs to finish it,
       // if the placed Region is the stored obstacle. A changed placement
       // must be removed first; the copy can then be given to a character.
-      if(placed.length===1&&placementMatches(placed[0].region,entry))list.push({entryId:entry.id,name:entry.name,mode:"reconcile"});
+      if(placed.length===1&&placementMatches(placed[0],entry))list.push({entryId:entry.id,name:entry.name,mode:"reconcile"});
       else if(!placed.length&&!holds)list.push({entryId:entry.id,name:entry.name,mode:"adopt"});
     }
   }
   return list;
 }
+const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean);
+// The one placed Region that is this stored obstacle, or null.
+const matchingPlacement=(entry,scene)=>{const placed=entryPlacements(entry,scenesOf(scene));return placed.length===1&&placementMatches(placed[0],entry)?placed[0]:null;};
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
 
 // GM correction: cancel the interrupted pick-up stored as `payload.entryId`.
@@ -240,7 +245,7 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="cancel"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No interrupted pick-up of that obstacle can be cancelled for this character.");
-  const matches=operation=>operation?.action==="pickUp"&&operation.scene===entry.from.scene&&operation.region===entry.from.region;
+  const matches=operation=>operation?.action==="pickUp"&&operation.owner===entry.carrier&&operation.scene===entry.from.scene&&operation.region===entry.from.region;
   // Remove the reservation and the operation the GM's record ties to it (its
   // carrier's matching pick-up) in one write. The mirror decides nothing: any
   // other character's pending pick-up of the same Region is its own action.
@@ -262,10 +267,19 @@ async function cancelInterruptedPickUp(actor,payload,user) {
 // by consuming the stored copy. The placed Region stays.
 async function reconcileOrphanedPutDown(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can finish an orphaned put-down.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
-  if(!target)throw new Error("No orphaned put-down with that record can be finished.");
-  const guard=tracked("correction",target.entryId,carriedStore()[target.entryId]);
-  await writeCarried(target.entryId,null,guard);
+  const scene=correctionScene(actor),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
+  const entry=target&&carriedStore()[target.entryId];
+  if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
+  // The placement is checked again just before the copy is consumed, and
+  // after: if it went meanwhile, the stored copy is put back.
+  const tracking=tracked("correction",entry.id,entry),gone=()=>matchingPlacement(entry,scene)?null:"the placed Region changed or was removed";
+  await writeCarried(entry.id,null,{...tracking,expect:()=>tracking.expect()??gone()});
+  if(gone()) {
+    let kept="the stored copy was kept";
+    try{await writeCarried(entry.id,entry,tracking);}catch(error){kept=`the stored copy could not be put back (${error.message.replace(/\.$/,"")})`;}
+    throw new Error(`The placed Region of ${entry.name} changed or was removed while its put-down was being finished; ${kept}.`);
+  }
+  const guard=tracking;
   // A recreated carrier that still mirrors this record is cleared too.
   let note="";
   if(actor.system.carriedObstacle?.id===target.entryId) {
