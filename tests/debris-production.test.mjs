@@ -7,7 +7,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {owner,resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {producedRegionId} from "../module/services/debris-production.mjs";
 
@@ -39,6 +40,9 @@ test("the rules: phase damage counts armor, metal, components and tires, and nam
   assert.deepEqual([top.phaseDamage,top.hitLocation],[10,"rear"]);
   const wheel=phaseDamageTaken(before,record({tires:{0:{corner:"front-left",value:0,wheelLost:true}}}));
   assert.deepEqual([wheel.phaseDamage,wheel.wholeWheelLost,wheel.hitLocation],[5,true,"left"]);
+  // A wheel lost when its tire was already at 0 DP still names its side.
+  const bare=phaseDamageTaken(record({tires:{0:{corner:"front-right",value:0,wheelLost:false}}}),record({tires:{0:{corner:"front-right",value:0,wheelLost:true}}}));
+  assert.deepEqual([bare.phaseDamage,bare.wholeWheelLost,bare.hitLocation,bare.located],[0,true,"right",true]);
   // Component damage alone, or a tie between sides, leaves the point unclear.
   assert.deepEqual(phaseDamageTaken(before,record({components:{plant:0}})),{phaseDamage:10,metalArmorLost:0,wholeWheelLost:false,hitLocation:"rear",located:false});
   assert.equal(phaseDamageTaken(before,record({armor:sides({front:{plastic:5},rear:{plastic:5}})})).located,false);
@@ -197,6 +201,16 @@ test("a damaged debris record stops the advance until the GM discards it, even w
   assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it/);
   assert.equal(saved.phase,2);
   await assert.rejects(command("discardPhaseDebris"),/not damaged; nothing was discarded/);
+});
+
+test("only the GM can discard a damaged debris record",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:1`,baseline:{},summaries:[],placements:[],digest:"forged"});
+  const damaged=JSON.stringify(game.settings.get(ID,"phaseDebris"));
+  await assert.rejects(execute({action:"discardPhaseDebris",payload:{}},owner),/Only the GM/);
+  assert.equal(JSON.stringify(game.settings.get(ID,"phaseDebris")),damaged);
+  await assert.rejects(command("next"),/damaged or unreadable/);
 });
 
 test("an unreadable debris record stops the advance before any phase-end effect, however often it is tried",async()=>{

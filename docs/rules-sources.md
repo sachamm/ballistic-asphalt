@@ -480,7 +480,9 @@ Interpretations, flagged for Sacha on #13:
   repairs within a phase, so this is left for the GM.
 - **The point hit** is the side whose armor (a sidecar's sides count as the
   vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
-  at the front or back for a centre wheel). Component damage has no side. With
+  at the front or back for a centre wheel). Component damage has no side. A
+  wheel lost with no armor or tire loss on any side (its tire was already at
+  0 DP) puts the counter at that wheel's side. Otherwise, with
   no armor or tire loss, or a tie, the counter goes behind the vehicle and the
   report says the point is unclear so the GM can move it.
 - **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules

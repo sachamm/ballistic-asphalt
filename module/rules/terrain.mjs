@@ -522,7 +522,7 @@ export function phaseDamageTaken(before, after) {
   // the corner there is unchanged, otherwise by a corner that only one tire
   // has in each record, so a reordered list neither adds nor hides damage.
   const tireList = tires => Object.entries(tires ?? {}).filter(([, tire]) => tire).map(([index, tire]) => ({ index, tire, corner: String(tire.corner ?? "") }));
-  const earlierTires = tireList(before.tires), laterTires = tireList(after.tires);
+  const earlierTires = tireList(before.tires), laterTires = tireList(after.tires), lostWheelSides = new Set();
   const single = (list, corner) => { const found = list.filter(entry => entry.corner === corner); return found.length === 1 ? found[0] : null; };
   for (const { index, tire: was, corner } of earlierTires) {
     const same = laterTires.find(entry => entry.index === index && entry.corner === corner);
@@ -531,10 +531,13 @@ export function phaseDamageTaken(before, after) {
     const tireLoss = loss(was.value, now.value);
     phaseDamage += tireLoss;
     bySide[tirePlacement(now.corner)] += tireLoss;
-    if (!was.wheelLost && now.wheelLost) wholeWheelLost = true;
+    if (!was.wheelLost && now.wheelLost) { wholeWheelLost = true; lostWheelSides.add(tirePlacement(now.corner)); }
   }
   const most = Math.max(...Object.values(bySide));
   const sides = DAMAGE_PLACEMENTS.filter(side => bySide[side] === most);
+  // With no armor or tire loss on any side (a wheel lost whose tire was
+  // already at 0 DP), the lost wheel's side is the point hit.
+  if (most <= 0 && lostWheelSides.size === 1) { const [side] = lostWheelSides; return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: side, located: true }; }
   const located = most > 0 && sides.length === 1;
   return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: located ? sides[0] : "rear", located };
 }
