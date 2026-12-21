@@ -727,11 +727,18 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
   assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Crate",mode:"reconcile"}]);
   await assert.rejects(execute({action:"reconcileObstaclePutDown",actorUuid:copy.uuid,payload:{entryId:id}},owner),/Only the GM/);
+  await assert.rejects(command("pickUpObstacle",copy,{regionId:scene.regions[0].id}),/its carrier no longer exists; the GM must finish the orphaned put-down/);
+  // Another GM removes the placed Region while the copy is being consumed: the copy is put back.
+  const placed=scene.regions[0];let once=true;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await remove.call(scene,"Region",[placed.id]);}return result;};
+  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/The placed Region of Crate changed or was removed while its put-down was being finished; the stored copy was kept\.$/);
+  game.settings.set=set;assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id]);
+  scene.regions.push(placed);
   assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),/interrupted put-down was finished/);
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.equal(scene.regions.length,1);
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[scene.regions[0].id],"the placed obstacle can be picked up again");
   // A cancellation that can't save leaves both the reservation and its operation.
-  const store={"r":{id:"r",name:"Crate",carrier:copy.uuid,region:{},from:{scene:scene.id,region:scene.regions[0].id}},[`operation:${copy.uuid}`]:{kind:"obstacleCarry",action:"pickUp",scene:scene.id,region:scene.regions[0].id,committed:true,encounter:"x",at:0}};
+  const store={"r":{id:"r",name:"Crate",carrier:copy.uuid,region:{},from:{scene:scene.id,region:scene.regions[0].id}},[`operation:${copy.uuid}`]:{kind:"obstacleCarry",action:"pickUp",owner:copy.uuid,scene:scene.id,region:scene.regions[0].id,committed:true,encounter:"x",at:0}};
   await set("ballistic-asphalt","carriedObstacles",store);
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")throw new Error("disconnected");return set(...args);};
   await assert.rejects(command("cancelObstaclePickUp",copy,{entryId:"r"}),/disconnected/);
