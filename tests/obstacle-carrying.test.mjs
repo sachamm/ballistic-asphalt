@@ -1578,7 +1578,7 @@ test("every GM correction rechecks the orphan's state after each write",async()=
   resetGameplay();({p}=walker());obstacle=crate();await removeRegion(obstacle);
   await setStore(set,{"x.orphan":orphanOf(obstacle,{carrier:p.uuid})});
   update=p.update.bind(p);afterUpdate(p,update,async changes=>{if(changes["system.carriedObstacle"]?.value?.id)await setStore(set,{"x.orphan":orphanOf(obstacle,{carrier:"Actor.elsewhere"})});});
-  try{await adoptRefused(p,"x.orphan",/^Error: The record repair stopped: the GM's record of this obstacle changed; the character's record was put back\.$/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.orphan",/^Error: The record repair stopped: the GM's record of this obstacle changed\. The GM's record of Crate was given to another character meanwhile; this character no longer carries it, so its record was cleared\.$/);}finally{p.update=update;}
   assert.deepEqual(p.system.carriedObstacle,{});
   // A reconciliation is put back when the source Region returns during its write.
   resetGameplay();({p}=walker());obstacle=crate();
@@ -2009,9 +2009,11 @@ test("a recreated carrier's put-down advice follows the correction offered for i
 });
 
 test("a takeover reports a stored record changed while its Region was removed",async()=>{
-  for(const change of ["removed","reassigned","removed and another given","another given","another given, orphaning fails","removed and placed","removed and picked up"]){
+  for(const change of ["removed","reassigned","removed and another given","another given","another given, orphaning fails","another given, orphaning drops it","another given, orphaning drops it twice","removed and placed","removed and picked up"]){
     const {obstacle,copy}=await orphanedReservation(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments,id=Object.keys(carriedStore())[0];
-    scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(carriedStore());if(change==="reassigned")store[id].carrier="Actor.elsewhere";else if(!change.startsWith("another given"))delete store[id];if(change==="removed and placed"){const placed=region("Placed",{kind:"obstacle"});placed.source.flags["ballistic-asphalt"].placedFrom=id;scene.regions.push(placed);}if(change==="removed and picked up")store.twin={id:"twin",name:"Crate",carrier:"Actor.someone",region:{},from:{scene:scene.id,region:obstacle.id}};if(change.includes("another given"))store.barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}};await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);if(change.endsWith("fails"))game.settings.set=async()=>{game.settings.set=set;cut();};return result;};
+    scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;const store=structuredClone(carriedStore());if(change==="reassigned")store[id].carrier="Actor.elsewhere";else if(!change.startsWith("another given"))delete store[id];if(change==="removed and placed"){const placed=region("Placed",{kind:"obstacle"});placed.source.flags["ballistic-asphalt"].placedFrom=id;scene.regions.push(placed);}if(change==="removed and picked up")store.twin={id:"twin",name:"Crate",carrier:"Actor.someone",region:{},from:{scene:scene.id,region:obstacle.id}};if(change.includes("another given"))store.barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}};await set.call(game.settings,"ballistic-asphalt","carriedObstacles",store);if(change.endsWith("fails"))game.settings.set=async()=>{game.settings.set=set;cut();};
+      // A hook deleting the copy from that write (once, or from its retry too).
+      let drops=change.endsWith("twice")?2:change.endsWith("drops it")?1:0;if(drops)game.settings.set=async(scope,key,value)=>{if(!--drops)game.settings.set=set;delete value[id];return set(scope,key,value);};return result;};
     let message;try{message=await outcome(pickingUp(copy,obstacle));}finally{scene.deleteEmbeddedDocuments=remove;}
     if(change==="removed"){
       // The last copy is saved again from the pick-up, as this character's.
@@ -2019,8 +2021,11 @@ test("a takeover reports a stored record changed while its Region was removed",a
       const saved=carriedStore()[id];assert.equal(saved?.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");
     }else if(change==="another given, orphaning fails"){
       // Both stay stored for the character, and the GM is told exactly that, instead of success.
-      assert.match(message,new RegExp(`^Error: .*This character holds another obstacle, and storing Crate without a carrier failed \\(disconnected\\); ${id.replace(/\./g,"\\.")} and barrel are both stored for this character, so the GM must edit the stored record to remove one carrier\\.$`));
-    }else if(change.endsWith("another given")){
+      assert.match(message,new RegExp(`^Error: .*This character holds another obstacle, storing Crate without a carrier failed \\(disconnected\\); ${id.replace(/\./g,"\\.")} and barrel are both stored for this character, so the GM must edit the stored record to remove one carrier\\.$`));
+    }else if(change.endsWith("twice")){
+      // Lost to the hook twice: reported, not hidden behind the conflict.
+      assert.match(message,/^Error: .*This character holds another obstacle, storing Crate without a carrier failed \(.*\), and saving Crate \([^)]+\) again failed \(.*\); the GM must recreate it if it should still exist\.$/);
+    }else if(change.endsWith("another given")||change.endsWith("drops it")){
       // Kept (or saved again) without a carrier, so the character holds one stored obstacle; reported instead of success.
       assert.match(message,/^Error: .*This character now holds another obstacle, so Crate was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle\. The character's record still names it; repair the record with adoptCarriedObstacle for barrel\.$/,change);assert.equal(copy.system.carriedObstacle.id,id);
       const store=carriedStore();assert.equal(store[id].carrier,"");assert.equal(store[id].region.name,"Crate");assert.equal(store.barrel.carrier,copy.uuid);
@@ -2140,11 +2145,10 @@ test("every consuming command settles who holds the obstacle from the final stor
   // ("actor", "other", "" or null when gone), and the copies stored for the character].
   const twoKept=[/ This character now holds another obstacle, so Crate was stored without a carrier; the GM can give it to a character with adoptCarriedObstacle\. The character's record still names it; repair the record with adoptCarriedObstacle for barrel\.$/,true,"",["barrel"]];
   const cleared=lost=>[new RegExp(` ${lost}; this character no longer carries it, so its record was cleared\\.$`),false];
-  const expected={
-    "pick-up":{"two entries kept":twoKept,"removed then picked up":[...cleared("Another character picked up Crate from its Region meanwhile"),null,[]],"removed then placed":[...cleared("Crate was placed meanwhile"),null,[]],"same-key reassignment":[...cleared("The GM's record of Crate was given to another character meanwhile"),"other",[]]},
-    "cancel":{"two entries kept":twoKept,"removed then picked up":[...cleared("Another character picked up Crate from its Region meanwhile"),null,[]],"removed then placed":[/^Error: The cancellation stopped: a put-down of it has begun; the GM's records were put back\.$/,true,"departed",[]],"same-key reassignment":[...cleared("The GM's record of Crate was given to another character meanwhile"),"other",[]]},
-    "reconcile":{"two entries kept":twoKept,"removed then picked up":[...cleared("Another character picked up Crate from its Region meanwhile"),null,[]],"removed then placed":[/^Error: The correction stopped: the placed Region changed or was removed; the GM's records were put back\.$/,true,"departed",[]],"same-key reassignment":[...cleared("The GM's record of Crate was given to another character meanwhile"),"other",[]]},
-  };
+  const row=placed=>({"two entries kept":twoKept,"removed then picked up":[...cleared("Another character picked up Crate from its Region meanwhile"),null,[]],"removed then placed":placed,"same-key reassignment":[...cleared("The GM's record of Crate was given to another character meanwhile"),"other",[]]});
+  // A correction the placed copy stops is put back, and the record kept with it.
+  const back=head=>[new RegExp(`^Error: The ${head}; the GM's records were put back\\.$`),true,"departed",[]];
+  const expected={"pick-up":row([...cleared("Crate was placed meanwhile"),null,[]]),"cancel":row(back("cancellation stopped: a put-down of it has begun")),"reconcile":row(back("correction stopped: the placed Region changed or was removed"))};
   for(const [command,setup] of Object.entries(commands))for(const [change,apply] of Object.entries(changes)){
     resetGameplay();
     const context=await setup(),id=Object.keys(carriedStore()).find(key=>!key.startsWith("operation:")),other=driver("Other");game.actors.push(other);
@@ -2203,6 +2207,7 @@ test("a rollback puts an obstacle back without a carrier who now holds another",
   const {p,obstacle}=await carrying(),id=carriedEntry(p).id,set=game.settings.set;
   // Once the put-down is consumed, the carrier is given another obstacle and the placed Region goes.
   afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;await saveStore({...carriedStore(),barrel:{...goneCopy("barrel","Barrel",obstacle.id+"b"),carrier:p.uuid}});await scene.deleteEmbeddedDocuments("Region",[scene.regions[0].id]);}});
-  try{await assert.rejects(puttingDown(p),/the GM's records were put back, but its carrier now holds another obstacle, so Crate \([^)]+\) went back without a carrier; the GM can give it to a character with adoptCarriedObstacle/);}finally{game.settings.set=set;}
-  const store=carriedStore();assert.equal(store[id].carrier,"");assert.equal(store[id].name,"Crate");assert.equal(store.barrel.carrier,p.uuid);
+  try{await assert.rejects(puttingDown(p),/the GM's records were put back, but its carrier now holds another obstacle, so Crate \([^)]+\) went back without a carrier; the GM can give it to a character with adoptCarriedObstacle\..* this character no longer carries it, but it holds Barrel \(barrel\), so its record was kept; repair the record with adoptCarriedObstacle for barrel\.$/);}finally{game.settings.set=set;}
+  // Its record is repaired to name Barrel, never cleared through a put-down that would move Barrel.
+  const store=carriedStore();assert.equal(store[id].carrier,"");assert.equal(store[id].name,"Crate");assert.equal(store.barrel.carrier,p.uuid);assert.equal(p.system.carriedObstacle.id,id);
 });
