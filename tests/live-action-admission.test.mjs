@@ -94,10 +94,19 @@ for(const crossing of [false,true])test(`a first unaimed member ${crossing?"with
   const trace=observe();try{await execute({action:"attack",actorUuid:f.car.uuid,payload:f.payload},owner);assert.equal(f.weapon.system.ammunition.value,19);assert.equal(second.system.ammunition.value,19);assert.equal(saved.pending.length,crossing?2:1);assert.equal(f.pilot.system.lastFired,"duel:1");assert.deepEqual(trace.rolls,crossing?["2d6","1d6","2d6","2d6"]:["2d6","2d6"]);}finally{trace.stop();}
 });
 
-for(const action of ["move","attack"])test(`${action}: an omitted source is pinned when active Token ordering changes`,async()=>{
-  const f=await fixture(action),second=token(f.car,action==="move"?600:50,400,0),payload={...f.payload};delete payload.tokenUuid;const original=JSON.stringify(payload),resolve=fromUuid,lookups=[];let selections=0;
-  f.car.getActiveTokens=()=>++selections===1?[f.source,second]:[second,f.source];
-  globalThis.fromUuid=async uuid=>{if([f.source.uuid,second.uuid].includes(uuid))lookups.push(uuid);return resolve(uuid);};
-  try{await execute({action,actorUuid:f.car.uuid,payload},owner);assert.equal(JSON.stringify(payload),original);assert.equal(selections,1);assert(lookups.length>=2);assert(lookups.every(uuid=>uuid===f.source.uuid));if(action==="move"){assert.equal(f.source.y,300);assert.equal(second.y,400);}else{assert.equal(f.weapon.system.ammunition.value,19);assert.equal(saved.pending.length,1);}}
+for(const action of ["move","attack"])test(`${action}: an omitted source is pinned to the only counter`,async()=>{
+  const f=await fixture(action),payload={...f.payload};delete payload.tokenUuid;const original=JSON.stringify(payload),resolve=fromUuid,lookups=[];let selections=0;
+  f.car.getActiveTokens=()=>(++selections,[f.source]);
+  globalThis.fromUuid=async uuid=>{lookups.push(uuid);return resolve(uuid);};
+  try{await execute({action,actorUuid:f.car.uuid,payload},owner);assert.equal(JSON.stringify(payload),original);assert.equal(selections,1);assert(lookups.filter(uuid=>uuid===f.source.uuid).length>=2);if(action==="move")assert.equal(f.source.y,300);else{assert.equal(f.weapon.system.ammunition.value,19);assert.equal(saved.pending.length,1);}}
   finally{globalThis.fromUuid=resolve;}
+});
+
+for(const action of ["move","attack"])test(`${action}: with two counters an unnamed source is refused and a named one acts`,async()=>{
+  const f=await fixture(action),second=token(f.car,action==="move"?600:50,400,0),payload={...f.payload};delete payload.tokenUuid;
+  const trace=observe();
+  try{await assert.rejects(execute({action,actorUuid:f.car.uuid,payload},owner),/^Error: This record has 2 counters on one scene, so the command can't tell which one acts\. Select the counter that should act on its scene, then send the command again\.$/);assert.deepEqual(trace.rolls,[]);assert.equal(trace.writes.length,0);}finally{trace.stop();}
+  assert.equal(f.source.y,400);assert.equal(second.y,400);assert.equal(f.weapon?.system.ammunition.value??20,20);
+  await execute({action,actorUuid:f.car.uuid,payload:{...payload,tokenUuid:f.source.uuid}},owner);
+  if(action==="move"){assert.equal(f.source.y,300);assert.equal(second.y,400,"the other counter stays");}else{assert.equal(f.weapon.system.ammunition.value,19);assert.equal(saved.pending.length,1);}
 });
